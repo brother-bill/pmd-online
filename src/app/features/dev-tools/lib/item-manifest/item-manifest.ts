@@ -11,7 +11,7 @@ import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
 import { FLOWER_SPECIES, FLOWER_SPECIES_DEFS, wildRowFor } from '../../../../shared/config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../../shared/config/furniture-registry';
-import { isReplacedFurniture } from '../../../../shared/config/furniture-swaps.config';
+import { isReplacedFurniture } from '../../../../shared/config/furniture-old.config';
 import { GARDEN_CAN_IDS, ITEM_REGISTRY, POKE_MONEY_ITEM_ID, WATERING_CAN_ID } from '../../../../shared/config/item-registry';
 import type { ItemDef } from '../../../../shared/config/item-registry';
 import { dungeonStallCandidates } from '../../../../shared/config/shops/kecleon-shop.config';

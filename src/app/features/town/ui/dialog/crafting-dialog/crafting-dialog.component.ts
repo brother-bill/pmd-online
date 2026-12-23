@@ -1,4 +1,4 @@
-import { isConvertedFurniture } from '../../../../../shared/config/furniture-swaps.config';
+import { isConvertedFurniture } from '../../../../../shared/config/furniture-old.config';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';

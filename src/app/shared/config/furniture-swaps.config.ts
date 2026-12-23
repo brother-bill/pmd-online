@@ -4,11 +4,13 @@
  * piece can come back from a listing, a parcel or a gift long after the rest
  * was converted (`furniture-conversion.ts`).
  *
+ * Loaded with the conversion only. What the rest of the game asks, whether a
+ * piece is one of these, is `furniture-old.config.ts`: a row added here is
+ * added there.
+ *
  * Not here: the flowers, which keep their ids, and the Crafting Table, which
  * crafting still needs in the home.
  */
-import { furnitureConverts } from './furniture-switch';
-
 /** The old piece, the ware that takes its place, what the old one is worth, and what the new one costs. */
 export const FURNITURE_SWAPS: readonly (readonly [id: string, ware: string, worth: number, price: number])[] = [
     ['apple_display', '164/R164_Basket_1', 260, 260],
@@ -359,30 +361,3 @@ export const FURNITURE_REFUNDS: readonly (readonly [id: string, kind: 'money' | 
     ['wall_guild_tapestry', 'money', 850],
     ['wonder_tile_plinth', 'money', 260],
 ];
-
-const OLD: ReadonlySet<string> = new Set([...FURNITURE_SWAPS, ...FURNITURE_REFUNDS].map(([id]) => id));
-
-/** One of the old pieces, whether or not this page converts them: what the server's lists of tradeable and giftable items are made without. */
-export function isReplacedFurniture(id: string): boolean {
-    return OLD.has(id);
-}
-
-/**
- * A piece that is converted, so it is made, sold and bought nowhere any
- * more: it would be paid for once in every save it passes through.
- */
-export function isConvertedFurniture(id: string): boolean {
-    return furnitureConverts() && OLD.has(id);
-}
-
-const REFUNDED: ReadonlySet<string> = new Set(FURNITURE_REFUNDS.map(([id]) => id));
-
-/** A converted piece that nothing takes the place of: a prize shelf no longer offers it, as it would only be paid back. */
-export function isRefundedFurniture(id: string | undefined): boolean {
-    return furnitureConverts() && id !== undefined && REFUNDED.has(id);
-}
-
-/** The same as `isConvertedFurniture`, of a piece standing in a saved room. */
-export function isConvertedPiece(piece: Readonly<Record<string, unknown>> | null | undefined): boolean {
-    return isConvertedFurniture(String(piece?.['furnitureId']));
-}

@@ -706,6 +706,10 @@
             "count": 1,
             "reason": "internal 1: reason doc field of a hidden 3D row, never rendered"
         },
+        "src/app/shared/config/furniture-old.config.ts": {
+            "count": 2,
+            "reason": "internal 2: the ids of the old furniture, one string each"
+        },
         "src/app/shared/config/furniture-palette.config.ts": {
             "count": 11,
             "reason": "dev-only 11: palette entry name, read only by the dev-tools material audit (audit-plan.ts)"

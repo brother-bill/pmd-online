@@ -88,7 +88,7 @@ import {
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
-import { isConvertedFurniture } from '../../../shared/config/furniture-swaps.config';
+import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
 import { rowsFit } from '../../../shared/lib/items/item-stacking';
 import {
     balanceStorage,

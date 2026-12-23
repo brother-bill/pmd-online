@@ -1,4 +1,4 @@
-import { isConvertedFurniture, isReplacedFurniture } from './furniture-swaps.config';
+import { isConvertedFurniture, isReplacedFurniture } from './furniture-old.config';
 import type { StatusType } from '../types/status';
 import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { TypeName } from '@pkmn/data';
@@ -535,7 +535,7 @@ export interface ItemDef {
     retired?: true;
     /**
      * An old piece of furniture that the art packs' took the place of
-     * (`furniture-swaps.config.ts`). It never changes hands, in any build:
+     * (`furniture-old.config.ts`). It never changes hands, in any build:
      * `isTradeable`, the market table and pmd-contracts' gift lists leave it
      * out. Where the furniture is converted it is `retired` as well.
      */

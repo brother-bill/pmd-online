@@ -2,7 +2,7 @@ import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { isConvertedPiece } from '../../../shared/config/furniture-swaps.config';
+import { isConvertedPiece } from '../../../shared/config/furniture-old.config';
 import { MODEL_HOMES } from '../config/model-homes';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { rankForRp } from '../../dungeon/lib/progression';

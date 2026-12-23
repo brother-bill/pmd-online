@@ -15,7 +15,7 @@
  *   (T1) lets a player say that they did not have yesterday.
  */
 
-import { isRefundedFurniture } from '../../../shared/config/furniture-swaps.config';
+import { isRefundedFurniture } from '../../../shared/config/furniture-old.config';
 
 export type YardPrizeKind = 'furniture' | 'phrase';
 

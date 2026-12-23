@@ -8,6 +8,7 @@ async function load(converts: boolean) {
     packs.convertFurniture(converts);
     return {
         items: (await import('./item-registry')).ITEM_REGISTRY,
+        old: await import('./furniture-old.config'),
         swaps: await import('./furniture-swaps.config'),
         fishing: await import('./fishing/fishing.config'),
     };
@@ -17,10 +18,18 @@ describe('the old furniture, once it is converted', () => {
     afterEach(() => vi.resetModules());
 
     it('stands in no shop and sells for nothing', async () => {
-        const { items, swaps } = await load(true);
-        const old = Object.values(items).filter(({ id }) => swaps.isConvertedFurniture(id));
+        const { items, old: { isConvertedFurniture }, swaps } = await load(true);
+        const old = Object.values(items).filter(({ id }) => isConvertedFurniture(id));
         expect(old.length).toBe(swaps.FURNITURE_SWAPS.length + swaps.FURNITURE_REFUNDS.length);
         expect(old.filter(item => item.shopWeight || item.sellPrice || item.stallWeight || !item.retired).map(({ id }) => id)).toEqual([]);
+    });
+
+    it('is the same furniture to the whole game as in the table of what each piece becomes', async () => {
+        const { items, old, swaps } = await load(true);
+        const furniture = Object.keys(items);
+        const back = swaps.FURNITURE_REFUNDS.map(([id]) => id);
+        expect(furniture.filter(id => old.isReplacedFurniture(id)).sort()).toEqual([...swaps.FURNITURE_SWAPS.map(([id]) => id), ...back].sort());
+        expect(furniture.filter(id => old.isRefundedFurniture(id)).sort()).toEqual([...back].sort());
     });
 
     it('leaves the pond wall when nothing takes its place, and stays in its table for whoever is owed one', async () => {

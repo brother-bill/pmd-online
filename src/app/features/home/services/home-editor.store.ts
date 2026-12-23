@@ -24,7 +24,7 @@ import {
     nextRotation,
 } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { isConvertedPiece } from '../../../shared/config/furniture-swaps.config';
+import { isConvertedPiece } from '../../../shared/config/furniture-old.config';
 import {
     getSwatchDef,
     sanitizeSwatchRef,

@@ -15,7 +15,7 @@
  */
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../balance.config';
-import { isRefundedFurniture } from '../furniture-swaps.config';
+import { isRefundedFurniture } from '../furniture-old.config';
 import { emotePrizeId, fishingEmotes } from '../emotes/emote-registry';
 
 // ─── Tiers ───
