@@ -34,6 +34,14 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 
 ## Owner decisions
 
+### Polish (2026-12-22)
+
+**Owner:** fix all 12 findings of the [polish report](64-colosseum-polish.md).
+Three of them change this design once their tickets land: fights start at 1×
+(§2.4 has 3×), control is open from turn 1 in every bout (§2.2 recommended it;
+the shipped numbers are still v1's), and `opponentLevelGap` is tuned again
+(§9.6). Each ticket updates the section it changes.
+
 ### The starter pick (2026-10-30)
 
 **Owner**, verbatim: *"when starting the first bout, maybe give an option of
