@@ -130,9 +130,9 @@ export type QueuedRunReport = QueuedRegistryWrite<RunStartReport | RunEndReport>
 
 /**
  * A Pokémon the player earned but could not take home because the roster was
- * at cap: a raid legendary, a Pit trial's, or an ordinary shiny recruit
- * (doc 93 §5.3). It waits on the register (doc 28 §4) instead of
- * evaporating — the Register page claims it the moment there is space.
+ * at cap: a raid legendary or a Pit trial's. It waits on the register
+ * (doc 28 §4) instead of evaporating — the Register page claims it the moment
+ * there is space.
  */
 export interface PendingPrize {
     /** Stable id so a double-claim can't materialize the same prize twice. */
@@ -148,7 +148,12 @@ export interface PendingPrize {
      * legendaries), which are simply handed over.
      */
     weekKey?: string;
-    /** How the register files it once claimed. */
+    /**
+     * How the register files it once claimed. Only a prize is held now
+     * (owner, 2026-12-22, doc 93 §5.3), but a save may still hold a `wild`, a
+     * `pond` or an unprized `boss` from the day they were, and it is handed
+     * over like the rest.
+     */
     origin: 'raid' | 'boss' | 'wild' | 'pond';
     /**
      * The prize rule it was won under, handed to `addToRoster` when it is
@@ -162,7 +167,7 @@ export interface PendingPrize {
      * `RegistryService.claimPrize` says what those read as.
      */
     prizeSource?: PrizeSource | null;
-    /** The spots a shiny Spinda was seen with (doc 94 §7), kept through the hold. */
+    /** The spots a shiny Spinda was seen with (doc 94 §7), from the day a wild one could be held. */
     spotSeed?: number;
     /**
      * The run it was won in — dungeon, floor and the party's shared run seed.
@@ -177,17 +182,14 @@ export interface PendingPrize {
 }
 
 /**
- * What `RegistryService.holdPrize` takes. Every caller answers whether it is
- * a prize: a raid always names its rule, a wild or pond recruit never has
- * one, and a `boss` row says which of the two it is (a Pit trial names
- * `pit-trial`, a guardian who asked to join is `null`).
+ * What `RegistryService.holdPrize` takes: a raid's prize or a Pit trial's
+ * (`boss`), always with the rule it was won under. Any other Pokémon is
+ * refused when there is no room, a shiny too (owner, 2026-12-22, doc 93 §5.3).
  */
-export type PrizeToHold = Omit<PendingPrize, 'id' | 'wonAt' | 'origin' | 'prizeSource'> &
-    (
-        | { origin: 'raid'; prizeSource: PrizeSource }
-        | { origin: 'boss'; prizeSource: PrizeSource | null }
-        | { origin: 'wild' | 'pond'; prizeSource: null }
-    );
+export type PrizeToHold = Omit<PendingPrize, 'id' | 'wonAt' | 'origin' | 'prizeSource' | 'spotSeed'> & {
+    origin: 'raid' | 'boss';
+    prizeSource: PrizeSource;
+};
 
 /** Canonical API envelope; exact signed bytes travel unchanged to peers and cache. */
 export type {

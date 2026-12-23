@@ -5452,7 +5452,6 @@
                 "tickets": "Whiscash te entrega {{n}} boleto(s) del estanque.",
                 "contest": "¡La captura del concurso de hoy: un {{species}}! ¡{{n}} boletos extra!",
                 "storageFull": "{{species}} se revuelve y se suelta. El almacén del equipo está lleno, así que Whiscash lo libera con cuidado.",
-                "shinyHeld": "El almacén del equipo está lleno, así que el {{species}} variocolor te espera en el Registro del Gremio. Reclámalo en el mostrador de Chansey.",
                 "linesComplete": "Era el último de los sedales perdidos de Whiscash. El viejo pozo de historias vuelve a estar completo.",
                 "rodUnlocked": {
                     "good": "Whiscash asiente despacio. «Toma la Caña Buena. Las aguas profundas ya son tuyas».",
@@ -20467,7 +20466,6 @@
                 "quiet": "El agua de aquí se ha quedado en calma.",
                 "caught": "¡Has pescado a {{species}}! ({{size}} cm) Fue enviado al almacén de Kangaskhan.",
                 "shiny": "✨ Le brilla el pelaje… ¡es variocolor!",
-                "held": "¡Has pescado a {{species}}! ({{size}} cm) El almacén del equipo está lleno, así que te espera en el Registro del Gremio. Reclámalo en el mostrador de Chansey.",
                 "storage-full": "{{species}} ha picado, pero el almacén del equipo está lleno, así que lo dejas ir.",
                 "tickets": "Boletos del estanque ganados: {{n}}.",
                 "ticket-cap-hit": "Es el último boleto del estanque de hoy: las capturas dan {{cap}} al día. Mañana habrá más.",

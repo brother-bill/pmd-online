@@ -3049,7 +3049,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
                 'In a party, a teammate who already has that boss is not asked, and that counts one from the weekly raid or a trial of the Pit. Teammates who do not have it are asked, and the log tells the one who was passed over why.',
                 'A swarm boss never asks to join, on any visit.',
-                `With a full roster, ${commas(BALANCE.rosterCap)} Pokémon, a wild Pokémon does not ask to join. A shiny that would have joined, wild or a boss on a later visit, waits at the Guild Register until you make room, as a raid or Pit prize does.`,
+                `With a full roster, ${commas(BALANCE.rosterCap)} Pokémon, a wild Pokémon does not ask to join.`,
             ], table: RECRUIT_LEVEL_TABLE,
             difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.',
             links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: why a recruit needs a home, and where to buy one')] },
@@ -3531,7 +3531,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'At first only Pokémon at the start of their evolution line bite, along with a few weak ones that never evolve. An evolved Pokémon bites once your team has cleared a dungeon as deep as the first one it lives in.',
                 'A kind of Pokémon with nothing open to you yet never bites, and its share goes to the others.',
                 `Every catch arrives at level ${BALANCE.fishCatchLevel}, or at your leader’s level if that is lower, and goes to your storage.`,
-                `When your storage is full, at ${commas(BALANCE.rosterStorageCap)} Pokémon, a catch is let go, except a shiny, which waits for you at the Guild Register.`,
+                `When your storage is full, at ${commas(BALANCE.rosterStorageCap)} Pokémon, a catch is let go.`,
                 'Legendary and mythical Pokémon never bite.',
             ] },
             { title: 'Tickets and the daily contest', paragraphs: [
@@ -3752,7 +3752,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Setting a registered Pokémon free ends its registration for good. It can never be registered again. Your starter, your partner and your leader cannot be set free.',
                 'To clear out duplicates at Chansey’s desk, press Select, Show duplicates, then Select all duplicates. One of each always stays, and favorites, your party, starters, partners, raid prizes and gifts are left unmarked.',
                 `Chansey thanks you for spare duplicates with Gummis. Every ${BALANCE.duplicateThanks.pointsPerGummi} spares you set free together give 1, and a spare shiny counts as ${BALANCE.duplicateThanks.shinyPoints}. You can get ${BALANCE.duplicateThanks.gummisPerDay} a day, of the type most of the spares have, and what is left over does not carry to the next time. One copy has to stay with you. Starters, partners, raid prizes, gifts, and Pokémon from the Trade Post, Minecraft or Twitch do not count.`,
-                `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room. A shiny that would have joined, wild or a boss on a later visit, waits here the same way.`,
+                `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room.`,
             ] },
             { title: 'Registered goods', paragraphs: [
                 'Items in your bag and storage are never registered. The registered goods are the items, Pokémon and Poké in your Post Vault at Pelipper’s Trade Post: the server made them and holds them, which is why only they can be sold there.',
