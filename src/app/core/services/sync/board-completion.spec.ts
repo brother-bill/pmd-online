@@ -18,6 +18,21 @@ describe('boardCompletionOutcome', () => {
         });
     });
 
+    it('carries what a first completion paid into the vault, or why it paid nothing', () => {
+        const credit = { paid: 100, reason: null };
+        expect(boardCompletionOutcome(201, { ...paid, alreadyCompleted: false, postCredit: credit })).toEqual({
+            kind: 'recorded', credited: true, postCredit: credit,
+        });
+        const none = { paid: 0, reason: 'no-run' };
+        expect(boardCompletionOutcome(201, { ...paid, alreadyCompleted: false, postCredit: none })).toEqual({
+            kind: 'recorded', credited: false, postCredit: none,
+        });
+        // A replay pays nothing again, whatever the stored outcome says.
+        expect(boardCompletionOutcome(201, { ...paid, alreadyCompleted: true, postCredit: credit })).toEqual({
+            kind: 'recorded', credited: false,
+        });
+    });
+
     it('an unreadable 2xx claims no credit', () => {
         expect(boardCompletionOutcome(201, null)).toEqual({ kind: 'recorded', credited: false });
         expect(boardCompletionOutcome(200, { alreadyCompleted: false })).toEqual({ kind: 'recorded', credited: false });

@@ -34,4 +34,6 @@ export const environment = {
     worldUrl: '',
     repositoryUrl: '',
     serviceWorker: false,
+    // A production build: always the published key (environment.ts says more).
+    registryPublicKey: '',
 };

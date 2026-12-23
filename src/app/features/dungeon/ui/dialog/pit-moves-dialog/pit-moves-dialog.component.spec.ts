@@ -13,6 +13,7 @@ import { PIT_ENTRY_LEVEL } from '../../../../../shared/config/pit-config';
 import { MAX_MOVES } from '../../../../../shared/types/pokemon';
 import { EN_PACK, enInstant } from '../../../../../../testing/en-pack';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
+import { PitGateWaitService } from '../../../../multiplayer/services/pit-gate-wait.service';
 import { relearnableMoves } from '../../../lib/progression';
 import { readPitMovePick, writePitMovePick } from '../../../lib/progression/pit-move-picks';
 import { pitCopyOf } from '../../../lib/progression/run-copy';
@@ -56,16 +57,22 @@ describe('PitMovesDialogComponent', () => {
     let party: PmdRosterEntry[];
     let restoreVisibility: () => void;
     const reported = vi.fn();
+    /** The picker closed (`PitGateWaitService.choosing`'s answer). */
+    const pickerClosed = vi.fn();
+    const choosing = vi.fn((_close: () => void) => pickerClosed);
 
     beforeEach(() => {
         party = [PIKACHU, BULBASAUR];
         reported.mockClear();
+        choosing.mockClear();
+        pickerClosed.mockClear();
         restoreVisibility = makeElementsVisible();
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
                 { provide: SaveService, useValue: { getParty: async () => party, getRoster: async () => party } },
                 { provide: TranslationService, useValue: { instant: enInstant } },
+                { provide: PitGateWaitService, useValue: { choosing } },
                 { provide: CrashReportService, useValue: { reportRejection: () => reported } },
                 {
                     provide: LibGamepadService,
@@ -91,6 +98,23 @@ describe('PitMovesDialogComponent', () => {
         tick();
         expect(document.querySelector('app-pit-moves-dialog')).toBeNull();
     }
+
+    it('tells the party the picker is open for as long as it is (doc 97 §5.4)', async () => {
+        await open();
+        expect(choosing).toHaveBeenCalledOnce();
+        expect(pickerClosed).not.toHaveBeenCalled();
+        close();
+        expect(pickerClosed).toHaveBeenCalledOnce();
+    });
+
+    it('closes, saving nothing, when the party has waited too long for a player who is away', async () => {
+        await open();
+        choosing.mock.lastCall![0]();
+        tick();
+        expect(document.querySelector('app-pit-moves-dialog')).toBeNull();
+        expect(pickerClosed).toHaveBeenCalledOnce();
+        expect(readPitMovePick(PIKACHU.id)).toBeNull();
+    });
 
     const tick = () => TestBed.inject(ApplicationRef).tick();
 

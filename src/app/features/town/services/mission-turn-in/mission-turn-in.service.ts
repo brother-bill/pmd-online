@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { MARKET_CONFIG, boardEgg } from '@singularity/pmd-contracts';
-import type { Mission } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG, boardEgg, isPostCreditReason } from '@singularity/pmd-contracts';
+import type { Mission, PostCredit, PostCreditReason } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
@@ -18,6 +18,7 @@ import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { noticeEgg } from '../../lib/eggs/board-egg';
 import { boardDust } from '../../lib/missions/board-dust';
 import { boardRecruitOffer, type BoardRecruitOffer } from '../../lib/missions/board-recruit';
+import type { MissionTitleText } from '../../lib/missions/mission-title';
 import { MissionPayoutService } from './mission-payout.service';
 import type { MissionPayment, TurnInVia } from './mission-payout.service';
 
@@ -33,6 +34,25 @@ export function postCreditPoke(mission: Pick<Mission, 'reward'>): number {
     return Math.floor(mission.reward.money * MARKET_CONFIG.postCreditRate);
 }
 
+/** Why a claim paid no Post credit, in words (`POST_CREDIT_REASONS`). */
+const POST_CREDIT_REASON_KEYS: Readonly<Record<PostCreditReason, string>> = {
+    'no-run': 'story.board.no-credit.no-run',
+    'daily-cap': 'story.board.no-credit.daily-cap',
+    'pair-cap': 'story.board.no-credit.pair-cap',
+    'reward-taken': 'story.board.no-credit.reward-taken',
+};
+
+/**
+ * What a claim paid into the Post Vault, or why it paid nothing (doc 100 §6),
+ * from the server's own `postCredit`. '' when there is nothing to say: an
+ * older server sent none, or it gave no reason this build has words for.
+ */
+export function postCreditLine(credit: PostCredit | undefined, t: MissionTitleText): string {
+    if (!credit) return '';
+    if (credit.paid > 0) return t('story.board.vault-credit', { poke: credit.paid });
+    return credit.reason !== null && isPostCreditReason(credit.reason) ? t(POST_CREDIT_REASON_KEYS[credit.reason]) : '';
+}
+
 /**
  * A board rescue as the server confirmed it (`RescueConfirmService`). The
  * caller confirms; the turn-in pays these terms, not the doc's own copy.
@@ -46,6 +66,8 @@ export interface ConfirmedRescue {
     pointsOnly: boolean;
     /** Past the pair caps (#6390): the rescue counts, the rank points do not. */
     rpWithheld: boolean;
+    /** What the completion paid into the Post Vault, or why nothing; absent from an older server. */
+    postCredit?: PostCredit;
 }
 
 /** A turn-in that paid. Everything a caller needs to say what was paid. */
@@ -56,6 +78,11 @@ export interface TurnInPaid {
     mission: Mission;
     /** The server recorded a first completion and minted the vault's Post credit. */
     vaultCredited: boolean;
+    /**
+     * What the server says the claim paid into the vault, or why it paid
+     * nothing (doc 100 §6); absent when it did not say (an older server).
+     */
+    postCredit?: PostCredit;
     /** The SOS thank-you offer paid, if any. */
     bonusItem: string | null;
     /** A top-rank daily notice's treasure (`boardTreasure`), if any. */
@@ -115,6 +142,7 @@ interface Asked {
     kind: 'asked';
     egg: NewEgg | null;
     vaultCredited: boolean;
+    postCredit?: PostCredit;
 }
 
 export interface TurnInOptions {
@@ -222,13 +250,14 @@ export class MissionTurnInService {
         // other answer pays locally as a turn-in always has; only a first
         // completion (`credited`) minted the vault's Post credit.
         let vaultCredited = false;
+        let postCredit: PostCredit | undefined;
         if (doc.boardDate) {
             asking?.();
             const completion = await this.sync.completeBoardMission(doc.boardDate, doc.id);
             if (completion.kind === 'window-closed') return this.expire(doc);
-            vaultCredited = completion.kind === 'recorded' && completion.credited;
+            if (completion.kind === 'recorded') ({ credited: vaultCredited, postCredit } = completion);
         }
-        return { kind: 'asked', egg, vaultCredited };
+        return { kind: 'asked', egg, vaultCredited, postCredit };
     }
 
     /** The payout, once `ask` cleared it. */
@@ -247,6 +276,9 @@ export class MissionTurnInService {
         // Or its type Dust (doc 88 §5): never both.
         const dust = boardDust(mission);
         const quest = (mission.kind === 'story' ? getStoryQuest(mission.id.replace(/^story-/, '')) : undefined) ?? null;
+        // The server's own figure when it gave one, else the rule both sides know.
+        const postCredit = rescue?.postCredit ?? asked.postCredit;
+        const vaultCredited = postCredit ? postCredit.paid > 0 : asked.vaultCredited;
         // The quest's flags go in the payout's one commit with the money
         // (doc 82 §6), so a reload cannot pay one without the other.
         const payment = await this.payout.pay(doc, paidMission, {
@@ -257,7 +289,7 @@ export class MissionTurnInService {
             pointsOnly,
             flags: quest?.setsFlags,
             via: options.via,
-            vaultPoke: asked.vaultCredited ? postCreditPoke(paidMission) : undefined,
+            vaultPoke: vaultCredited ? (postCredit?.paid ?? postCreditPoke(paidMission)) : undefined,
         });
         if (!payment) return { kind: 'already-turned-in' };
         // The quest's beat, after the commit (`markBeat` is idempotent).
@@ -266,7 +298,8 @@ export class MissionTurnInService {
             kind: 'paid',
             payment,
             mission: paidMission,
-            vaultCredited: asked.vaultCredited,
+            vaultCredited,
+            postCredit,
             bonusItem,
             treasure,
             dust,

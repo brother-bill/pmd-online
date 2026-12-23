@@ -211,7 +211,7 @@ import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
-import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
+import type { KeeperKind } from '../../config/secret-bazaar.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { treasureBoxLeftBy } from '../../../../shared/lib/items/treasure-box';
 import {
@@ -444,7 +444,9 @@ export type AnimationAwaitLabel =
     | 'player-attack'
     | 'mp-player-move'
     | 'puppet-player-move'
+    | 'puppet-enemy-walk'
     | 'puppet-enemy-attack'
+    | 'puppet-damage-flash'
     | 'entity-attack'
     | 'movement-batch'
     | 'speed-movement-batch'
@@ -715,6 +717,14 @@ export class TurnEngine implements TurnEngineContext {
     }) => Promise<'party' | 'storage' | null>;
 
     /**
+     * Whether the local roster can take one more, asked once a wild would
+     * join (doc 93 §5.3). At the cap it does not ask, so the "wants to join"
+     * line is not logged; `onWildRecruit` still hears of it and says what
+     * became of it. Unset means there is room.
+     */
+    hasRecruitRoom?: () => Promise<boolean>;
+
+    /**
      * The team-rank recruit bonus (doc 04), set by the scene when the floor
      * starts. Rank cannot change mid-floor, so a stored value is safe. The
      * leader's held item is NOT stored here: `tryWildRecruit` reads it off the
@@ -859,7 +869,7 @@ export class TurnEngine implements TurnEngineContext {
      * purchase is a command the player made, and a seeded attempt's input
      * log would otherwise show the step onto the counter and nothing bought.
      */
-    onBazaarStall?: (kind: BazaarServiceKind) => Promise<string | null | undefined>;
+    onBazaarStall?: (kind: KeeperKind) => Promise<string | null | undefined>;
     /**
      * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
      * local enemy phase (AI, movement, attacks, status ticks) is skipped and
@@ -867,6 +877,15 @@ export class TurnEngine implements TurnEngineContext {
      * callback, not a boolean, so host migration flips behavior live.
      */
     puppetEnemyPhase?: () => boolean;
+    /**
+     * MP, off the floor host: is this client several world rounds behind the
+     * host's stream (`FloorSyncService.isFarBehind`)? The replay then waits
+     * for no animation and stands bodies on their tiles. Every round it waits
+     * on is a round the host is further ahead, and the player's turn opens
+     * only once the backlog is gone (doc 51 §3.2). Only what is drawn
+     * changes: the same ticks run, in the same order.
+     */
+    replayFarBehind?: () => boolean;
     /**
      * MP host: one enemy action resolved locally — replicate it to the
      * party. Attacks include the host-resolved hits (targets/damage/
@@ -941,6 +960,12 @@ export class TurnEngine implements TurnEngineContext {
      * (solo) = this engine's ledger (`regularOnlyMarks`).
      */
     partyRegularOnlyKill?: (enemyId: string) => boolean;
+    /**
+     * MP: what a felled foe pays as on this floor (`party-foe-worth.ts`), or
+     * null for one it could not hold. Set on a party floor, where another
+     * game can name a foe and its level; unset (solo) = the foe as it stood.
+     */
+    partyFoeWorth?: (foe: { speciesName: string; level: number }) => { speciesName: string; level: number } | null;
     /**
      * MP spectator-down (doc 10 §5): true while at least one teammate is
      * still standing — our faint DOWNS us (hp 0, engine keeps running, we
@@ -1362,6 +1387,15 @@ export class TurnEngine implements TurnEngineContext {
      */
     onStageRosterTeach?: (entity: DungeonEntity, move: string) => Promise<boolean>;
 
+    /** Party floors: see `TurnEngineContext.floorItemRefusal`. The scene sets it; solo has none. */
+    floorItemRefusal?: (at: GridPosition) => LogLine | null;
+
+    /** Party floors: did what lies on `at` come out of a player's bag? Solo has none. */
+    floorItemIsGoods?: (at: GridPosition) => boolean;
+
+    /** Wild Pokémon holding an item that came out of a player's bag (`wildPickUp`). */
+    private readonly carriesGoods = new WeakSet<DungeonEntity>();
+
     /**
      * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
      * onto the tile; resolves with its index, or null to leave the item.
@@ -1439,7 +1473,9 @@ export class TurnEngine implements TurnEngineContext {
         // A full bag reaches a ware only on a hostile carpet (a calm one
         // refuses with its own line): swapped off the shelf, it is stolen
         // all the same (`TileInteractionHandler.pickUpTileItem`).
-        const stolenPrice = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem?.shopPrice;
+        const taken = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
+        const stolenPrice = taken?.shopPrice;
+        const own = taken?.own ? { own: true as const } : {};
         this.dungeonState.pickUpItem(pos.x, pos.y);
         this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
         if (stolenPrice !== undefined) this.store.bookStolenWare(stolenPrice);
@@ -1451,6 +1487,7 @@ export class TurnEngine implements TurnEngineContext {
             itemKey,
             count,
             missionId,
+            ...own,
         });
         EventBus.emit(AppEvents.ITEM_DROPPED, {
             x: pos.x,
@@ -1656,9 +1693,10 @@ export class TurnEngine implements TurnEngineContext {
      * leader's Trip-trap fall, the debug drop) for a co-op refund (#6482);
      * a foe's box and an ally's or a foe's fall leave it off.
      * `count` is the stack laid down (a Pay Day pile's Poké); the event
-     * carries it only above 1, where an absent count reads as 1.
+     * carries it only above 1, where an absent count reads as 1. `spawned`
+     * marks what a beaten foe left, which is nobody's goods.
      */
-    private scatterItem(itemKey: string, from: GridPosition, fromBag = false, count = 1): boolean {
+    private scatterItem(itemKey: string, from: GridPosition, fromBag = false, count = 1, spawned = false): boolean {
         const pos = this.freeFloorItemTile(from);
         if (!pos) return false;
         this.dungeonState.setItemAt(pos.x, pos.y, itemKey, count);
@@ -1668,6 +1706,7 @@ export class TurnEngine implements TurnEngineContext {
             itemKey,
             ...(count > 1 ? { count } : {}),
             ...(fromBag ? { fromBag: true as const } : {}),
+            ...(spawned ? { spawned: true as const } : {}),
         });
         return true;
     }
@@ -1856,6 +1895,7 @@ export class TurnEngine implements TurnEngineContext {
         // left over from the last one would make the new enemy-0 queue its
         // first step behind a destroyed sprite's animation.
         this.replicatedMoveAnims.clear();
+        this.replicatedMoveSnaps.clear();
 
         // Init PP tracking for all enemies
         for (const enemy of enemies) {
@@ -3048,7 +3088,9 @@ export class TurnEngine implements TurnEngineContext {
         const itemKey = defeated.heldItem;
         if (!itemKey || !isEnemy(defeated) || this.isPuppet()) return;
         defeated.heldItem = null;
-        if (!this.scatterItem(itemKey, at)) return;
+        // Off a teammate's drop it is still a player's goods; anything else a
+        // foe held is what the floor made.
+        if (!this.scatterItem(itemKey, at, false, 1, !this.carriesGoods.has(defeated))) return;
         this.addMessage('dungeon.log.item.dropped-carried', { name: who(defeated), item: indefiniteItem(itemKey) });
     }
 
@@ -3075,7 +3117,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!isPayDay(killingMove) || !candidate.isEnemy || candidate.isBoss) return;
         if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly) || this.isPuppet()) return;
         const amount = payDayPile(() => this.dungeonState.rollMoneyPile(gameplayRng));
-        if (!this.scatterItem(POKE_MONEY_ITEM_ID, candidate.position, false, amount)) return;
+        if (!this.scatterItem(POKE_MONEY_ITEM_ID, candidate.position, false, amount, true)) return;
         this.addMessage('dungeon.log.item.pay-day-dropped', { name: who(defeated), amount });
     }
 
@@ -3392,16 +3434,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.entityGrid.swapEntities(entity, keeper);
         this.shopkeeperSwapped = true;
-        this.queueReplicatedMoveAnim(keeper.id, () =>
-            keeper.executeAction(
-                {
-                    type: 'move',
-                    direction: deltaToDir(from.x - to.x, from.y - to.y),
-                    targetPosition: { ...from },
-                },
-                this,
-            ),
-        );
+        this.queueReplicatedMoveAnim(keeper, { direction: deltaToDir(from.x - to.x, from.y - to.y), to: { ...from } });
         return { from: { ...to }, to: { ...from } };
     }
 
@@ -6210,7 +6243,7 @@ export class TurnEngine implements TurnEngineContext {
         const item = exclusiveItemOfKind(killer.stats, 'pokeDropUp');
         if (!item || !chance(BALANCE.exclusiveItems.pokeDropChance)) return;
         const amount = payDayPile(() => this.dungeonState.rollMoneyPile(gameplayRng));
-        if (!this.scatterItem(POKE_MONEY_ITEM_ID, at, false, amount)) return;
+        if (!this.scatterItem(POKE_MONEY_ITEM_ID, at, false, amount, true)) return;
         this.addMessage('dungeon.log.item.exclusive-poke', { name: who(killer), item, amount });
     }
 
@@ -6228,7 +6261,7 @@ export class TurnEngine implements TurnEngineContext {
 
     /** Lay a box a fallen foe left, and say so. */
     private leaveBox(box: string, at: GridPosition): void {
-        if (!this.scatterItem(box, at)) return;
+        if (!this.scatterItem(box, at, false, 1, true)) return;
         // "The Nifty Box fell to the ground." — the line a thrown item's
         // landing prints, said here of the box the foe left.
         this.addMessage('dungeon.log.item.throw-landed', { item: getItemDef(box)?.name ?? box });
@@ -6463,6 +6496,8 @@ export class TurnEngine implements TurnEngineContext {
      * Hitting the bound is silent to the player by design — that is the
      * point of the bound — so it is counted here instead. `getPacingReport()`
      * is how the pacing probe sees the freeze the bound just absorbed.
+     *
+     * A replay far behind the host waits for none of them (`replayFarBehind`).
      */
     private async awaitAnimation(
         p: Promise<unknown> | undefined,
@@ -6470,6 +6505,11 @@ export class TurnEngine implements TurnEngineContext {
         timeoutMs = ANIMATION_BOUND_MS,
     ): Promise<void> {
         if (!p) return;
+        if (this.replayFarBehind?.()) {
+            // Nobody waits, so nobody hears it fail either (as past the bound).
+            p.catch(() => undefined);
+            return;
+        }
         this.animationAwaits++;
         const stalled = Symbol('stalled');
         const outcome = await Promise.race([p, this.delayMs(timeoutMs).then(() => stalled)]);
@@ -6879,7 +6919,8 @@ export class TurnEngine implements TurnEngineContext {
         // of the bag (`TrapEffectHandler.trip`); an ally's or a foe's out of
         // a hand, which no co-op refund pays back (#6482).
         if (result.droppedItemKey) {
-            this.scatterItem(result.droppedItemKey, entity.position, entity.isPlayer);
+            const foes = isEnemy(entity) && !this.carriesGoods.has(entity);
+            this.scatterItem(result.droppedItemKey, entity.position, entity.isPlayer, 1, foes);
         }
         if (result.warp) this.warpEntity(entity);
         if (result.damage) {
@@ -7260,6 +7301,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.wildPicksUpAt(entity, pos)) return;
         const item = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
         if (!item || !this.dungeonState.pickUpItem(pos.x, pos.y)) return;
+        if (this.floorItemIsGoods?.(pos)) this.carriesGoods.add(entity);
         const { itemKey, count } = item;
         entity.heldItem = itemKey;
         entity.heldItemSticky = false;
@@ -7270,6 +7312,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, {
             tiles: [{ x: pos.x, y: pos.y, itemKey, count }],
+            byWild: true,
             cause: seen ? 'pickup' : 'unseen-pickup',
         });
     }
@@ -8538,6 +8581,7 @@ export class TurnEngine implements TurnEngineContext {
             }
             const nearest = this.dungeonState
                 .getItemLocations()
+                .filter(item => !this.floorItemRefusal?.(item))
                 .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
             if (!nearest) continue;
             this.dungeonState.pickUpItem(nearest.x, nearest.y);
@@ -8585,7 +8629,8 @@ export class TurnEngine implements TurnEngineContext {
             .getItemLocations()
             .filter(item => {
                 const lying = this.dungeonState.getTileStateAt(item.x, item.y)?.hasItem;
-                return item.itemKey !== POKE_MONEY_ITEM_ID && lying?.shopPrice === undefined && lying?.missionId === undefined;
+                return item.itemKey !== POKE_MONEY_ITEM_ID && lying?.shopPrice === undefined && lying?.missionId === undefined
+                    && !this.floorItemRefusal?.(item);
             })
             .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
         if (!nearest || !this.store.hasRoomFor(nearest.itemKey, nearest.count)) return null;
@@ -8642,7 +8687,7 @@ export class TurnEngine implements TurnEngineContext {
             return;
         }
         this.dungeonState.setItemAt(feet.x, feet.y, itemKey, count);
-        EventBus.emit(AppEvents.ITEM_DROPPED, { x: feet.x, y: feet.y, itemKey, count });
+        EventBus.emit(AppEvents.ITEM_DROPPED, { x: feet.x, y: feet.y, itemKey, count, spawned: true });
         await this.handleFullBag(itemKey, feet, count, undefined, 'trawl');
     }
 
@@ -9292,9 +9337,7 @@ export class TurnEngine implements TurnEngineContext {
             this.playerAdapter.displaceWalkTo(to);
             return;
         }
-        this.queueReplicatedMoveAnim(entity.id, () =>
-            entity.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
-        );
+        this.queueReplicatedMoveAnim(entity, { direction, to: { ...to } });
         this.announceEscortMove(entity, to, direction);
         if (isEnemy(entity) && !this.isPuppet()) {
             this.onEnemyActed?.(entity, { type: 'move', direction, targetPosition: { ...to } });
@@ -9371,6 +9414,8 @@ export class TurnEngine implements TurnEngineContext {
      * `applyReplicatedEnemyMove` for why they are NOT awaited by the caller.
      */
     private readonly replicatedMoveAnims = new Map<string, Promise<void>>();
+    /** Times each body was stood on its tile instead of walked there (`replayFarBehind`). */
+    private readonly replicatedMoveSnaps = new Map<string, number>();
 
     /**
      * MP puppet client (doc 10 §2): replay a host-ordered enemy step.
@@ -9424,19 +9469,8 @@ export class TurnEngine implements TurnEngineContext {
         ) {
             this.entityGrid.swapEntities(enemy, occupant);
             this.store.syncEntities(this.snapshotEntities());
-            this.queueReplicatedMoveAnim(enemyId, () =>
-                enemy.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
-            );
-            this.queueReplicatedMoveAnim(occupant.id, () =>
-                occupant.executeAction(
-                    {
-                        type: 'move',
-                        direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y),
-                        targetPosition: oldPos,
-                    },
-                    this,
-                ),
-            );
+            this.queueReplicatedMoveAnim(enemy, { direction, to: { ...to } });
+            this.queueReplicatedMoveAnim(occupant, { direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y), to: oldPos });
             return;
         }
         // Volt Switch between two wild Pokémon (`swapTeammates`): the host
@@ -9458,19 +9492,8 @@ export class TurnEngine implements TurnEngineContext {
         ) {
             this.entityGrid.swapEntities(enemy, occupant);
             this.store.syncEntities(this.snapshotEntities());
-            this.queueReplicatedMoveAnim(enemyId, () =>
-                enemy.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
-            );
-            this.queueReplicatedMoveAnim(occupant.id, () =>
-                occupant.executeAction(
-                    {
-                        type: 'move',
-                        direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y),
-                        targetPosition: oldPos,
-                    },
-                    this,
-                ),
-            );
+            this.queueReplicatedMoveAnim(enemy, { direction, to: { ...to } });
+            this.queueReplicatedMoveAnim(occupant, { direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y), to: oldPos });
             return;
         }
         // `claimStep`, not `moveEntity`: a stale teammate mirror standing on
@@ -9485,9 +9508,7 @@ export class TurnEngine implements TurnEngineContext {
             return;
         }
         this.store.syncEntities(this.snapshotEntities());
-        this.queueReplicatedMoveAnim(enemyId, () =>
-            enemy.executeAction({ type: 'move', direction, targetPosition: to }, this),
-        );
+        this.queueReplicatedMoveAnim(enemy, { direction, to });
     }
 
     /**
@@ -9514,9 +9535,7 @@ export class TurnEngine implements TurnEngineContext {
         const oldPos = { ...escort.position };
         if (!this.entityGrid.claimStep(escort, oldPos, to)) return;
         this.store.syncEntities(this.snapshotEntities());
-        this.queueReplicatedMoveAnim(escortId, () =>
-            escort.executeAction({ type: 'move', direction, targetPosition: to }, this),
-        );
+        this.queueReplicatedMoveAnim(escort, { direction, to });
     }
 
     /**
@@ -9583,7 +9602,23 @@ export class TurnEngine implements TurnEngineContext {
      * and the queued tween is reached through `replicatedMoveAnims`, never a
      * returned promise. The chain swallows its own rejection.
      */
-    private queueReplicatedMoveAnim(enemyId: string, run: () => Promise<void>): void {
+    private queueReplicatedMoveAnim(body: DungeonEntity, step: { direction: Direction8; to: GridPosition }): void {
+        const enemyId = body.id;
+        // Far behind the host, nobody watches this walk: stand the body on its
+        // tile. A chain of old walks played out after the catch-up would have
+        // it trail its own grid tile for seconds.
+        if (body.warpTo && this.replayFarBehind?.()) {
+            this.replicatedMoveAnims.delete(enemyId);
+            this.replicatedMoveSnaps.set(enemyId, (this.replicatedMoveSnaps.get(enemyId) ?? 0) + 1);
+            body.warpTo({ ...step.to }, step.direction);
+            return;
+        }
+        const snaps = this.replicatedMoveSnaps.get(enemyId);
+        const run = (): Promise<void> =>
+            // A walk still waiting its turn when the body was snapped past it is not walked.
+            this.replicatedMoveSnaps.get(enemyId) === snaps
+                ? body.executeAction({ type: 'move', direction: step.direction, targetPosition: step.to }, this)
+                : Promise.resolve();
         const prev = this.replicatedMoveAnims.get(enemyId);
         let started: Promise<void>;
         if (prev) {
@@ -9675,11 +9710,11 @@ export class TurnEngine implements TurnEngineContext {
         // arrive while this enemy is still sliding into the tile it struck
         // from. Let the step land first — same order the host used (its
         // mover batch is awaited before any attacker swings).
-        await this.replicatedMoveAnims.get(enemyId);
+        await this.awaitAnimation(this.replicatedMoveAnims.get(enemyId), 'puppet-enemy-walk');
         const action: EntityAction = { type: 'attack', direction, moveName };
         const animDone = enemy.executeAction(action, this);
         const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
-        if (hitDelay > 0) await this.delayMs(hitDelay);
+        if (hitDelay > 0 && !this.replayFarBehind?.()) await this.delayMs(hitDelay);
         // No move named is the regular attack: the host's wild draw swings it
         // (`EnemyAI.eosMoveDraw`), and it is never the enemy's first move.
         const resolvedMove = moveName ?? REGULAR_ATTACK_MOVE;
@@ -9707,7 +9742,10 @@ export class TurnEngine implements TurnEngineContext {
             results = CombatResolver.resolve(enemy, action, this);
         }
         this.emitParticleForCombat(results, resolvedMove, direction);
-        await this.tracked('damage-flash', this.playDamageFlashes(results, landed));
+        await this.tracked(
+            'damage-flash',
+            this.awaitAnimation(this.playDamageFlashes(results, landed), 'puppet-damage-flash'),
+        );
         // The host's strike, as the host's own enemy phase tells it
         // (`playCombatStrikes`): after its flashes, before its faints. The
         // results are the host's hits, so a story crew's tell (`crew-tells.ts`)
@@ -9966,7 +10004,14 @@ export class TurnEngine implements TurnEngineContext {
         }
         const results = [result];
         const landed = this.areaHits.endStrike(results);
-        await this.tracked('damage-flash', this.playDamageFlashes(results, landed, leadMs));
+        await this.tracked(
+            'damage-flash',
+            // The lead is a wait for the attacker's swing, not a stall: a later
+            // swing of a multi-hit can be seconds out.
+            this.awaitAnimation(
+                this.playDamageFlashes(results, landed, leadMs), 'puppet-damage-flash', leadMs + ANIMATION_BOUND_MS,
+            ),
+        );
         if (this.playerAdapter.stats.hp <= 0) {
             await this.handlePlayerDown();
         }
@@ -10077,16 +10122,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.entityGrid.swapEntities(this.playerAdapter, keeper);
         this.store.syncEntities(this.snapshotEntities());
-        this.queueReplicatedMoveAnim(keeper.id, () =>
-            keeper.executeAction(
-                {
-                    type: 'move',
-                    direction: deltaToDir(back.x - at.x, back.y - at.y),
-                    targetPosition: back,
-                },
-                this,
-            ),
-        );
+        this.queueReplicatedMoveAnim(keeper, { direction: deltaToDir(back.x - at.x, back.y - at.y), to: back });
         return true;
     }
 
@@ -10205,9 +10241,10 @@ export class TurnEngine implements TurnEngineContext {
      * the same `ITEM_PICKED_UP` and so the same host claim as walking onto
      * it, which is what keeps it in exactly one bag. Nothing is eaten.
      *
-     * A full bag, a KO or a tile that no longer holds that item (somebody
-     * got there first) leaves it where it is: on the floor, pickable by
-     * anyone, never lost. Returns whether we caught it.
+     * A full bag, a KO, the daily limit on goods from other players or a
+     * tile that no longer holds that item (somebody got there first) leaves
+     * it where it is: on the floor, pickable by anyone, never lost. Returns
+     * whether we caught it.
      */
     catchThrownItem(at: GridPosition, itemKey: string, count = 1): boolean {
         const item = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
@@ -10218,6 +10255,11 @@ export class TurnEngine implements TurnEngineContext {
             item.shopPrice !== undefined ||
             this.playerAdapter.stats.hp <= 0
         ) {
+            return false;
+        }
+        const refusal = this.floorItemRefusal?.(at);
+        if (refusal) {
+            this.addMessage(refusal);
             return false;
         }
         const name = getItemDef(itemKey)?.name ?? itemKey;
@@ -11202,9 +11244,13 @@ export class TurnEngine implements TurnEngineContext {
      * ending a run by walking out with unpaid wares is theft, which the
      * Escape Orb's own branch already spells out. One rule, one place.
      */
-    private async visitBazaarStall(kind: BazaarServiceKind): Promise<boolean> {
+    private async visitBazaarStall(kind: KeeperKind): Promise<boolean> {
         const offer = await this.onBazaarStall?.(kind);
-        if (offer !== undefined) this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
+        // The floor was torn down while the counter was open (a party's stairs
+        // vote resolved, the run ended): nothing of it is synced onto the next.
+        if (this.halted) return true;
+        // The input log is a seeded run's, which has no rest floor (doc 97 §1).
+        if (offer !== undefined && kind !== 'tutor') this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
         this.store.syncEntities(this.snapshotEntities());
         if (this.store.endReason() !== 'escape') return false;
         commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
@@ -11821,15 +11867,18 @@ export class TurnEngine implements TurnEngineContext {
         const roll = gameplayRng();
         if (!candidate.shiny && roll >= chance) return;
 
-        this.addMessage(
-            logLine(
-                candidate.shiny
-                    ? 'dungeon.log.recruit.offer-shiny'
-                    : 'dungeon.log.recruit.offer',
-                // Not anyone's yet: the beaten wild asks (doc 69 §5.1)
-                { name: entityRef('neutral', candidate.species) },
-            ),
-        );
+        // After the draw, so a full roster spends exactly what one with room does.
+        if ((await this.hasRecruitRoom?.()) ?? true) {
+            this.addMessage(
+                logLine(
+                    candidate.shiny
+                        ? 'dungeon.log.recruit.offer-shiny'
+                        : 'dungeon.log.recruit.offer',
+                    // Not anyone's yet: the beaten wild asks (doc 69 §5.1)
+                    { name: entityRef('neutral', candidate.species) },
+                ),
+            );
+        }
         const placement = await this.onWildRecruit(candidate);
         if (placement === 'party') {
             this.addMessage('dungeon.log.recruit.joined', { name: entityRef('ally', candidate.species) });
@@ -12023,7 +12072,7 @@ export class TurnEngine implements TurnEngineContext {
      * `BALANCE.regularOnlyExpScale` of the award (owner 2026-12-07).
      */
     private async grantPartyExperience(
-        defeated: { speciesName: string; level: number },
+        felled: { speciesName: string; level: number },
         participants = 1,
         regularOnly = false,
     ): Promise<void> {
@@ -12031,6 +12080,8 @@ export class TurnEngine implements TurnEngineContext {
         // set of level-capped copies that are thrown away at the door, so
         // levelling them would be a lie told with a real level-up jingle.
         if (this.isXpDisabled()) return;
+        const defeated = this.partyFoeWorth ? this.partyFoeWorth(felled) : felled;
+        if (!defeated) return;
 
         const shares =
             BALANCE.multiplayerXpShare === 'split' ? Math.max(1, Math.floor(participants)) : 1;

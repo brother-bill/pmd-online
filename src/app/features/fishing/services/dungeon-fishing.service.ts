@@ -45,18 +45,17 @@ export class DungeonFishingService implements DungeonFishing {
 
         const { species } = caught.entry;
         await this.landing.recordRod(rod);
-        const landed = await this.landing.land(caught);
+        const landed = await this.landing.landOrHoldShiny(caught);
         if (landed.kind === 'storage-full') return { kind: 'storage-full', species };
-        return {
-            kind: 'caught',
-            species,
-            shiny: caught.shiny,
-            sizeCm: caught.sizeCm,
-            level: landed.entry.level,
+
+        const { sizeCm, shiny } = caught;
+        const recorded = {
             ticketsAwarded: landed.ticketsAwarded,
             ticketCapReached: landed.ticketCapReached,
             rodUnlocked: await this.rodUnlocked(),
         };
+        if (landed.kind === 'held') return { kind: 'held', species, sizeCm, ...recorded };
+        return { kind: 'caught', species, shiny, sizeCm, level: landed.entry.level, ...recorded };
     }
 
     /**

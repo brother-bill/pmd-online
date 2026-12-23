@@ -33,4 +33,7 @@ export const environment = {
      */
     repositoryUrl: '',
     serviceWorker: true,
+    // Always the published PMD_REGISTRY_PUBLIC_KEY: a production build never
+    // reads this (registryPublicKeyFor), and environment.spec.ts keeps it empty.
+    registryPublicKey: '',
 };

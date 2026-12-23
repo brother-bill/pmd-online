@@ -14,13 +14,13 @@ import { ItemUseHandler } from './item-use-handler';
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
-import { getItemDef, ITEM_REGISTRY } from '../../../../shared/config/item-registry';
+import { getItemDef, ITEM_REGISTRY, WATERING_CAN_ID } from '../../../../shared/config/item-registry';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import type { EventMap } from '../../../../shared/events/event-types';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { DungeonTurnStore } from './dungeon-turn.store';
-import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
+import { logLine, toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
@@ -134,6 +134,18 @@ describe('the thrower: an Apple thrown at a teammate is handed over, once', () =
             expect(world.hits).toEqual([]);
             expect(world.restoreBelly).not.toHaveBeenCalled();
             expect(world.keys()).toEqual(['dungeon.log.item.threw', 'dungeon.log.item.throw-passed']);
+        } finally {
+            world.stop();
+        }
+    });
+
+    it('an item that cannot change hands is nobody’s catch: it lands, and is not said to have been passed', async () => {
+        const world = throwWorld([WATERING_CAN_ID], peerMirror());
+        try {
+            await world.handler.throwItem(WATERING_CAN_ID, entity(), world.context);
+            expect(world.count(WATERING_CAN_ID)).toBe(0);
+            expect(world.drops).toEqual([{ ...MATE_AT, itemKey: WATERING_CAN_ID, fromBag: true }]);
+            expect(world.keys()).toEqual(['dungeon.log.item.threw', 'dungeon.log.item.throw-landed']);
         } finally {
             world.stop();
         }
@@ -354,6 +366,23 @@ describe('the catcher: a thrown Apple goes in the bag, once, and is not eaten', 
             });
             expect(c.pickups).toEqual([]);
             expect(c.keys()).toEqual(['dungeon.log.item.catch-bag-full']);
+        } finally {
+            c.stop();
+        }
+    });
+
+    it('past the day’s limit it stays on the floor, says why, and claims nothing', () => {
+        const c = catcher(true);
+        try {
+            c.state.setItemAt(AT.x, AT.y, 'apple_red', 1);
+            const refusal = logLine('dungeon.log.mp.goods-limit', { item: 'Apple', max: 50 });
+            c.engine.floorItemRefusal = () => refusal;
+            expect(c.engine.catchThrownItem(AT, 'apple_red')).toBe(false);
+            expect(c.state.getTileStateAt(AT.x, AT.y)?.hasItem?.pickedUp).toBe(false);
+            expect(c.bag.size).toBe(0);
+            expect(c.pickups).toEqual([]);
+            expect(c.store.addMessage).toHaveBeenCalledOnce();
+            expect(c.store.addMessage.mock.calls[0][0]).toEqual(refusal);
         } finally {
             c.stop();
         }

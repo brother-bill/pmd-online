@@ -6,10 +6,11 @@ import type { PortraitVariant } from '../../../../shared/lib/portraits/portrait-
 import { getPMDSpriteInfo, portraitVariantsFor } from '../../../../shared/lib/pokemon-data';
 import { drawnVariantId, spriteVariantFor, variantTraits } from '../../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariantSource } from '../../../../shared/lib/sprites/sprite-variant';
+import { SpriteManifestService } from '../../../../shared/lib/sprites/sprite-manifest.service';
 import type { OffsetData } from '../../../../shared/lib/sprites/accessory-pose';
 import { paintSpotFrames, spindaCoat } from '../../../../shared/lib/sprites/spinda-spots/spinda-spots';
 import type { SpindaCoat, SpotFrame } from '../../../../shared/lib/sprites/spinda-spots/spinda-spots';
-import type { AnimationMetadata, PokemonManifest } from '../../../../shared/types/sprite-manifest';
+import type { AnimationMetadata } from '../../../../shared/types/sprite-manifest';
 import { EMOTE_PARTICLE_FRAMES, EMOTE_PARTICLE_FPS } from '../../../../shared/config/emotes/emote-registry';
 import { emotePortraitTrait } from '../../lib/emote/emote-portrait';
 import { EMOTE_STRIP_RASTER } from './emote-strip-raster';
@@ -77,17 +78,16 @@ export type EmotePreviewSpeaker = SpriteVariantSource;
  *   `offset_data`) into an object URL, cached per seed, coat and animation.
  *   Any failure there draws the stock sheet, never nothing.
  *
- * Root-provided. Its state is the manifest cache, keyed by sprite id, and
- * the painted strips, whose object URLs are freed when the service is
- * destroyed. Every failure is `null` (the caller draws the game's own
- * fallback, the glyph bubble), never a throw.
+ * Root-provided. Its state is the painted strips, whose object URLs are
+ * freed when the service is destroyed. Every failure is `null` (the caller
+ * draws the game's own fallback, the glyph bubble), never a throw.
  */
 @Injectable({ providedIn: 'root' })
 export class EmotePreviewArtService implements OnDestroy {
     private readonly assets = inject(AssetService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly raster = inject(EMOTE_STRIP_RASTER);
-    private readonly manifests = new Map<string, Promise<PokemonManifest | null>>();
+    private readonly manifests = inject(SpriteManifestService);
     /** Spinda strips by seed, coat and animation: a painted object URL, or the stock URL when nothing needed painting. */
     private readonly spotStrips = new Map<string, Promise<string | null>>();
     /** Every object URL handed out, to free on destroy. */
@@ -105,7 +105,7 @@ export class EmotePreviewArtService implements OnDestroy {
      */
     async spriteStrip(speaker: EmotePreviewSpeaker, chain: readonly string[]): Promise<EmoteSpriteStrip | null> {
         const spriteId = this.spriteIdFor(speaker);
-        const manifest = await this.manifest(spriteId);
+        const manifest = await this.manifests.get(spriteId);
         if (!manifest) return null;
         const variantId = drawnVariantId(manifest, spriteVariantFor(speaker));
         const variant = variantId ? manifest.variants[variantId] : undefined;
@@ -238,20 +238,5 @@ export class EmotePreviewArtService implements OnDestroy {
         }
         this.objectUrls.add(url);
         return url;
-    }
-
-    private manifest(spriteId: string): Promise<PokemonManifest | null> {
-        let pending = this.manifests.get(spriteId);
-        if (!pending) {
-            pending = fetch(this.assets.getAssetUrl(`sprites/${spriteId}/manifest.json`))
-                .then(res => (res.ok ? (res.json() as Promise<PokemonManifest>) : null))
-                .catch(() => null);
-            // A miss is not cached: the next preview asks again.
-            void pending.then(found => {
-                if (!found) this.manifests.delete(spriteId);
-            });
-            this.manifests.set(spriteId, pending);
-        }
-        return pending;
     }
 }

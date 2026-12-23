@@ -85,6 +85,7 @@ function harness(dungeonId = 'tiny-woods') {
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         scene: { isActive: () => true },
         dungeonActionService: { setInputGate: vi.fn(), setStairsOffer: vi.fn() },
+        fishingSpot: { setHere: vi.fn() },
         _cutsceneActive: false,
         bossIntroDone: false,
         run: { dungeon: () => definition, dl: () => 3, runSeed: () => 42, runInstanceId: () => 'shared-run', partyVotesEnabled: () => true, setPartyVotesEnabled: vi.fn(), isRaid: () => false, isPit: () => false },

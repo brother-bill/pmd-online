@@ -196,6 +196,17 @@ describe('EnemySpawner — solo keeps the occupancy filter', () => {
     });
 });
 
+describe('EnemySpawner — a floor stocked past the generator\'s tiles (doc 97)', () => {
+    it('adds a foe on each extra tile and leaves the first ones as they were', async () => {
+        const plain = await rosterOn('player', SPAWN);
+        const extraTiles = [{ x: 8, y: 2 }, { x: 8, y: 8 }];
+        const crowded = await rosterOn('player', SPAWN, undefined, { ...OPTIONS, extraTiles });
+        const added = Object.keys(crowded).filter(id => !(id in plain));
+        expect(added.map(id => crowded[id].pos)).toEqual(extraTiles);
+        for (const [id, foe] of Object.entries(plain)) expect(crowded[id]).toEqual(foe);
+    });
+});
+
 describe('EnemySpawner — a rescue visit rerolls the coats, never the Pokémon', () => {
     // Owner 2026-12-06 (PR #2485): a rescued floor deals the seed's wild
     // Pokémon (species, tiles, levels) and rolls only their shiny coats

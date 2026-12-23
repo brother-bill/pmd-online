@@ -1,9 +1,10 @@
 import {
+    PMD_REGISTRY_PUBLIC_KEY,
     attestationBytes,
     toBase64,
     type AttestationPayload,
 } from '@singularity/pmd-contracts';
-import { verifyAttestation } from './attestation';
+import { registryPublicKeyFor, verifyAttestation } from './attestation';
 
 const NOW = new Date('2026-10-14T12:00:00Z');
 const payload = (overrides: Partial<AttestationPayload> = {}): AttestationPayload => ({
@@ -89,5 +90,31 @@ describe('canonical roster attestation adapter', () => {
         ]) {
             expect(await verifyAttestation(response, key.publicKey, NOW)).toEqual({ ok: false, reason: 'malformed' });
         }
+    });
+});
+
+describe('registryPublicKeyFor', () => {
+    const local = `${'B'.repeat(43)}=`;
+
+    it('a production build verifies under the published key, whatever its environment names', () => {
+        expect(registryPublicKeyFor({ production: true, registryPublicKey: '' })).toBe(PMD_REGISTRY_PUBLIC_KEY);
+        expect(registryPublicKeyFor({ production: true, registryPublicKey: local })).toBe(PMD_REGISTRY_PUBLIC_KEY);
+    });
+
+    it('a dev build verifies under a local api-time\'s key when it names one', () => {
+        expect(registryPublicKeyFor({ production: false, registryPublicKey: local })).toBe(local);
+    });
+
+    it('a dev build that names none falls back to the published key', () => {
+        expect(registryPublicKeyFor({ production: false, registryPublicKey: '' })).toBe(PMD_REGISTRY_PUBLIC_KEY);
+    });
+
+    it('a seal signed by a local key verifies only under the key the dev build named', async () => {
+        const key = await signer();
+        const response = await key.sign(payload());
+        const devKey = registryPublicKeyFor({ production: false, registryPublicKey: key.publicKey });
+        expect(await verifyAttestation(response, devKey, NOW)).toEqual({ ok: true, payload: payload() });
+        const shipped = registryPublicKeyFor({ production: true, registryPublicKey: key.publicKey });
+        expect((await verifyAttestation(response, shipped, NOW)).ok).toBe(false);
     });
 });

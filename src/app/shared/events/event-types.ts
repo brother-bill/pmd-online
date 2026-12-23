@@ -195,6 +195,8 @@ export interface EventMap {
         count: number;
         /** Exact find-item objective instance, when this was its staged item. */
         missionId?: string;
+        /** It lay on this player's floor alone (`TileState.hasItem.own`): a party has nothing to claim. */
+        own?: true;
     };
     [AppEvents.MONSTER_HOUSE_TRIGGERED]: { x: number; y: number };
     /** Poké value of the goods walked off with (the run-end penalty rides it). */
@@ -308,6 +310,13 @@ export interface EventMap {
          * a shop return, a replicated drop.
          */
         fromBag?: true;
+        /**
+         * The floor made it: what a beaten foe left (a box, a Poké pile, the
+         * item it carried), or a floor item laid down again. Absent, it is a
+         * player's goods, and a party applies the trade table and the daily
+         * limit to it (`multiplayer/lib/party-goods.ts`, doc 100 §4.8).
+         */
+        spawned?: true;
     };
     /** A vitamin's permanent boost landed (doc 06 §4); scene persists it
      *  to the eater's roster entry so it survives the run. */
@@ -325,7 +334,9 @@ export interface EventMap {
     [AppEvents.TRAP_DESTROYED]: { x: number; y: number; trapType: string };
     [AppEvents.TRAP_SPENT]: { x: number; y: number; trapType: string };
     [AppEvents.FLOOR_ITEMS_CONSUMED]: {
-        tiles: { x: number; y: number; itemKey: string; count: number }[];
+        tiles: { x: number; y: number; itemKey: string; count: number; own?: true }[];
+        /** A wild Pokémon took them, so nobody on the team received anything. */
+        byWild?: true;
         /** `pickup`: an ally's Pickup ability took them, or a wild the
          *  leader can see picked one up (a pickup, with its sound).
          *  `unseen-pickup`: a wild out of the leader's sight picked one up,

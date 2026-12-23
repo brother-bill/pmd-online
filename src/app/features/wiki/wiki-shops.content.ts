@@ -16,6 +16,7 @@
 import { FRIEND_PLOT_CONFIG, MARKET_CONFIG } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../shared/config/balance.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
+import { PIT_NAME } from '../../shared/config/pit-config';
 import { getItemDef } from '../../shared/config/item-registry';
 import type { CraftIngredient } from '../../shared/config/craft-recipes.config';
 import { YARD_PLOTS, yardPlotPrice } from '../../shared/config/home/yard-plots.config';
@@ -27,7 +28,7 @@ import { BAZAAR_STALLS } from '../dungeon/config/secret-bazaar.config';
 import { CAFE_COSMETICS } from '../restaurant/config/restaurant-quests.config';
 import { CLUB_BAR } from '../rhythm/config/rhythm.config';
 import { YARD_PRIZES } from '../town/config/yard-prizes';
-import { commas, listAnd, percent, sentenceCase, wikiSection } from './lib/wiki-words';
+import { commas, countOf, listAnd, percent, sentenceCase, wikiSection } from './lib/wiki-words';
 import { FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
 import { EVOLUTION_SECTION_ID } from './wiki-treasure.content';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
@@ -211,6 +212,14 @@ export const SHOP_ROWS: readonly ShopRow[] = [
         what: `${keeper('wares')} sells a few wares, each only once, and ${keeper('trade')} buys or swaps items. ${keeper('heal')} restores the team's HP and PP, ${keeper('belly')} fills your Belly and ${keeper('escape')} takes you out, each for a fee.`,
         pays: 'carried',
     },
+    ...(BALANCE.pitRest.enabled
+        ? [{
+            id: 'pit-tutor', who: 'Electivire, on a rest floor',
+            where: `The ${PIT_NAME}, every ${BALANCE.pitRest.minGapFloors} to ${BALANCE.pitRest.maxGapFloors} floors`,
+            what: `Teaches a level-up move back for that run only, ${commas(BALANCE.pitRest.relearnCost)} Poké: a status move, or an attack of power ${BALANCE.pitRest.maxMovePower} or less with all its hits added up. Each player can buy ${countOf(BALANCE.pitRest.movesPerRun, 'move')} a run.`,
+            pays: 'carried' as const,
+        }]
+        : []),
     {
         id: 'import-stall', who: 'Pelipper’s Import stall', where: 'The Pelipper Post Office, Guild Grounds',
         what: 'Sells Post goods into your Vault, a new stock each day. Buys Post goods back from your Vault. Signed in only.',
@@ -256,6 +265,7 @@ export const SHOPS_SECTION: WikiSection = {
         'src/app/shared/config/shops/evolution-stall.config.ts',
         'src/app/features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts',
         'src/app/features/dungeon/lib/carried-money.ts',
+        'src/app/features/dungeon/lib/progression/pit-tutor.ts',
         'src/app/features/home/services/home-deeds.service.ts',
         'src/app/features/town/services/market.service.ts',
     ],

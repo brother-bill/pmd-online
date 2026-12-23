@@ -131,7 +131,7 @@ class FakeSave {
 class FakeSession {
     readonly shareCode = signal<string | null>(null);
     readonly isActive = signal(false);
-    readonly peers = signal<{ peerId: string; name: string; badge: string }[]>([]);
+    readonly peers = signal<{ peerId: string; name: string; badge: string; md?: number }[]>([]);
     readonly inWorld = signal(false);
     readonly worldId = signal<string | null>(null);
     readonly worldRoster = signal<{ id: string; alias: string; room: string | null }[]>([]);
@@ -375,6 +375,26 @@ async function setup(
 }
 
 afterEach(() => TestBed.resetTestingModule());
+
+describe('ChatWidgetComponent — the wait at the Pit’s gate (doc 97 §5.4)', () => {
+    it('is a line of the town’s log beside what players say, read out once, and goes with the party', async () => {
+        const ui = await setup();
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([
+            { peerId: 'a', name: 'Team Ember', badge: '🥉', md: 1 },
+            { peerId: 'b', name: 'Team Tide', badge: '🥉', md: 2 },
+        ]);
+        ui.detect();
+        const said = () => [...ui.root.querySelectorAll('.chat-log .message')].map(row => row.getAttribute('aria-label'));
+        expect(said()).toEqual([expect.stringContaining('dungeon.log.party.move-wait')]);
+        expect([...ui.root.querySelectorAll('[aria-live]')].some(live => live.textContent?.includes('dungeon.log.party.move-wait'))).toBe(true);
+
+        ui.session.isActive.set(false);
+        ui.session.peers.set([]);
+        ui.detect();
+        expect(said()).toEqual([]);
+    });
+});
 
 describe('ChatWidgetComponent — finding chat without being told', () => {
     it('shows the pill in the hub with no party at all', async () => {
@@ -1729,6 +1749,147 @@ describe('ChatWidgetComponent — the dungeon log before chat unlocks', () => {
         expect(ui.chat.panelOpen()).toBe(false);
         expect(ui.panel()?.classList.contains('log-only')).toBe(true);
         expect(ui.input()).toBeNull();
+    });
+});
+
+/**
+ * Player report, 2026-12-19 ("Delete chat option in single player, too often
+ * misclick"); owner, 2026-12-22: alone in a dungeon on a touch screen the
+ * chat's button opens the log only, and the composer is the Menu's Chat row.
+ * Mouse, keyboard and pad players and party runs keep the footer.
+ */
+describe('ChatWidgetComponent — alone on a floor, by touch', () => {
+    const upright = { touch: true, portrait: true };
+
+    async function soloFloor(device: 'touch' | 'keyboard' | 'gamepad' = 'touch', layout: Parameters<typeof setup>[1] = upright) {
+        const ui = await setup(Scenes.Dungeon, layout);
+        TestBed.inject(InputDeviceService).use(device);
+        TestBed.inject(UiSettingsService).setDungeonHud('log', 'collapsed');
+        ui.store.startDungeon();
+        ui.store.addMessage('Pikachu used Thunder Shock!');
+        ui.detect();
+        return { ...ui, logButton: () => ui.root.querySelector<HTMLButtonElement>('.input-row .log-open') };
+    }
+
+    const COMPOSER = ['.talk-input', '.talk-open', '.quick-btn', '.keyboard-toggle', '.send-btn', '.help-btn'];
+
+    it.each([
+        ['upright', upright],
+        ['on its side', { touch: true, short: true }],
+    ] as const)('%s: the footer is one button, named for the log, and nothing to write with', async (_, layout) => {
+        const ui = await soloFloor('touch', layout);
+        expect(ui.panel()?.classList.contains('log-only')).toBe(true);
+        expect(ui.panel()?.getAttribute('aria-label')).toBe('dungeon.hud.log.panel_title');
+        for (const selector of COMPOSER) expect(ui.root.querySelector(selector), selector).toBeNull();
+        expect(ui.root.querySelector('.unlock-notice'), 'chat is unlocked').toBeNull();
+        expect(ui.logButton()?.textContent?.trim()).toBe('dungeon.hud.log.open');
+        expect(ui.logButton()?.getAttribute('aria-expanded')).toBe('false');
+        expect(enText('dungeon.hud.log.open')).toBe('Open the log');
+    });
+
+    it('opens and shuts the log, never the composer', async () => {
+        const ui = await soloFloor();
+        ui.logButton()!.click();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.panel()?.classList.contains('log-folded')).toBe(false);
+        expect(ui.logButton()?.getAttribute('aria-expanded')).toBe('true');
+        expect(ui.logButton()?.textContent?.trim()).toBe('dungeon.hud.log.collapse');
+        ui.logButton()!.click();
+        ui.detect();
+        expect(ui.panel()?.classList.contains('log-folded')).toBe(true);
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('leaves the deck\'s SELECT to the issue report', async () => {
+        const ui = await soloFloor();
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        pad.press(LibGamepadButton.SELECT);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.chat.selectToggleLive()).toBe(false);
+    });
+
+    it('opens the whole chat for the Menu\'s Chat row, and rests as the log again', async () => {
+        const ui = await soloFloor();
+        expect(ui.chat.menuOffered()).toBe(true);
+        ui.chat.openComposer();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(ui.panel()?.classList.contains('log-only')).toBe(false);
+        for (const selector of ['.talk-input', '.quick-btn', '.keyboard-toggle', '.send-btn', '.help-btn']) {
+            expect(ui.root.querySelector(selector), selector).not.toBeNull();
+        }
+        // Its help says the way in there is.
+        expect(ui.root.querySelector('app-chat-help')?.textContent).toContain('story.chat.hintTouchFloor');
+        // Closed, the log alone.
+        ui.press('Escape');
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.logButton()).not.toBeNull();
+        expect(ui.input()).toBeNull();
+    });
+
+    it('keeps an open composer open whatever device is used in it', async () => {
+        const ui = await soloFloor('gamepad');
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        pad.press(LibGamepadButton.SELECT);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+        TestBed.inject(InputDeviceService).use('touch');
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(ui.input()).not.toBeNull();
+    });
+
+    it('still shows a line a friend or the town says, in the log', async () => {
+        const ui = await soloFloor();
+        ui.chat.sendTeamTalk('hello floor');
+        ui.detect();
+        expect(ui.rows().some(row => row.textContent?.includes('hello floor'))).toBe(true);
+    });
+
+    it.each(['keyboard', 'gamepad'] as const)('changes nothing for a %s player on the same screen', async device => {
+        const ui = await soloFloor(device);
+        expect(ui.logButton()).toBeNull();
+        expect(ui.input()).not.toBeNull();
+        expect(ui.root.querySelector('.quick-btn')).not.toBeNull();
+        expect(ui.chat.menuOffered()).toBe(false);
+    });
+
+    it('changes nothing for a touch on a desktop layout, in a party, or off a floor', async () => {
+        const desktop = await soloFloor('touch', {});
+        expect(desktop.logButton()).toBeNull();
+        expect(desktop.input()).not.toBeNull();
+        expect(desktop.chat.menuOffered()).toBe(false);
+
+        TestBed.resetTestingModule();
+        const party = await soloFloor();
+        party.session.join('QK7PW3');
+        party.detect();
+        expect(party.logButton()).toBeNull();
+        expect(party.input()).not.toBeNull();
+        expect(party.chat.menuOffered()).toBe(false);
+
+        TestBed.resetTestingModule();
+        const plot = await setup(Scenes.Plot, upright);
+        TestBed.inject(InputDeviceService).use('touch');
+        plot.detect();
+        expect(plot.input()).not.toBeNull();
+        expect(plot.chat.menuOffered()).toBe(false);
+    });
+
+    it('offers no Chat row while chat is locked or hidden', async () => {
+        const locked = await soloFloor('touch', { ...upright, chatRemembered: false });
+        expect(locked.root.querySelector('.unlock-notice')).not.toBeNull();
+        expect(locked.logButton()).toBeNull();
+        expect(locked.chat.menuOffered()).toBe(false);
+
+        TestBed.resetTestingModule();
+        const hidden = await soloFloor();
+        TestBed.inject(UiSettingsService).setChatUi('hide');
+        hidden.detect();
+        expect(hidden.panel()).toBeNull();
+        expect(hidden.chat.menuOffered()).toBe(false);
     });
 });
 

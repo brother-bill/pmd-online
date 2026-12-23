@@ -44,6 +44,13 @@ describe('guild outcomes', () => {
         }
     });
 
+    it.each([
+        ['online_banned', 'account-banned'],
+        ['frozen', 'account-frozen'],
+    ] as const)("reads a held account's 403 %s off its code, past the sentence in its message", (code, outcome) => {
+        expect(guildOutcomeOf(refused(403, { code, message: 'a sentence for the log' }))).toBe(outcome);
+    });
+
     it('reads the transport refusals the way the other api-time callers do', () => {
         expect(guildOutcomeOf(refused(null, null, 'offline'))).toBe('offline');
         expect(guildOutcomeOf(refused(null, null, 'timeout'))).toBe('unavailable');

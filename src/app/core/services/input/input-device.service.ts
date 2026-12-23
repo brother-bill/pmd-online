@@ -112,6 +112,11 @@ export class InputDeviceService {
         return this.lastInput;
     }
 
+    /** Milliseconds since `lastInputAt`; Infinity before the first input. */
+    idleMs(): number {
+        return this.lastInput === null ? Infinity : performance.now() - this.lastInput;
+    }
+
     /**
      * `listener(at)` on every input `lastInputAt` records, with the same
      * time. A held button or stick calls it once a frame, so a listener

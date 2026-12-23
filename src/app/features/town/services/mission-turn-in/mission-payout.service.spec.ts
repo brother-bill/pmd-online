@@ -15,6 +15,7 @@ import { TaughtRecipesNoticeService } from '../taught-recipes-notice.service';
 import { enInstant } from '../../../../../testing/en-pack';
 import { esInstant } from '../../../../../testing/es-pack';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
+import { FakePartyGoods } from '../../../../../testing/fake-party-goods';
 import { MissionPayoutService } from './mission-payout.service';
 
 const mission = {
@@ -25,6 +26,7 @@ const mission = {
 /** One way to pay a turn-in, for the board and the square's automatic one. */
 describe('MissionPayoutService', () => {
     let order: string[];
+    let goods: FakePartyGoods;
     let statusTaken: boolean;
     /** The claim record the status flip wrote. */
     let saved: unknown;
@@ -38,6 +40,7 @@ describe('MissionPayoutService', () => {
 
     function setup(instant: (key: string, params?: Record<string, unknown>) => string = key => key): MissionPayoutService {
         order = [];
+        goods = new FakePartyGoods();
         statusTaken = true;
         claimAnswer = { claimed: true, crossed: [RANK_TIERS[1]] };
         eggAnswer = 'bag';
@@ -47,6 +50,7 @@ describe('MissionPayoutService', () => {
         crashReports = fakeCrashReports();
         TestBed.configureTestingModule({
             providers: [
+                goods.provider(),
                 { provide: ItemGrantService, useValue: { grant: async (g: { id: string }) => { order.push(`grant ${g.id}`); } } },
                 {
                     provide: SaveService,
@@ -90,6 +94,15 @@ describe('MissionPayoutService', () => {
         expect(payment?.itemIds).toEqual(['max_elixir', 'oran_berry']);
         expect(payment?.itemNames).toEqual(['Max Elixir', 'Oran Berry']);
         expect(payment?.crossed).toEqual([RANK_TIERS[1]]);
+    });
+
+    it('lists the poster’s offered item as received, never the job’s own reward, and only when the claim held', async () => {
+        const payout = setup();
+        await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: null, via: 'board' });
+        expect(goods.recorded).toEqual([{ how: 'thanks', item: 'oran_berry', count: 1, from: 'Team 7' }]);
+        claimAnswer = null;
+        await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: null, via: 'board' });
+        expect(goods.recorded).toHaveLength(1);
     });
 
     it("names what it paid in the player's language, and saves the ids alone", async () => {

@@ -358,6 +358,7 @@
                 "moves": "Una copia conserva tus movimientos si podría conocerlos todos a Nv {{level}}; si no, lucha con los movimientos propios de ese nivel.",
                 "picked": "Si elegiste movimientos del Pozo para un miembro del equipo, su copia entra con esos movimientos.",
                 "segments": "Cada {{floors}} pisos el pozo adopta el terreno y los Pokémon de la siguiente mazmorra.",
+                "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición."
             },
             "first_clear": {
@@ -541,7 +542,8 @@
                 "offer-sent": "Tu oferta del SOS, {{item}}, ya fue para quien te rescató. Si quieres, puedes añadir un regalo más.",
                 "nothing": "Ahora mismo no tienes nada que dar, y no pasa nada. Quien te rescató recibe igualmente la recompensa del tablón.",
                 "nothing-offered": "Tu oferta del SOS, {{item}}, ya fue para quien te rescató. Ahora mismo no tienes nada más que dar, y no pasa nada.",
-                "nothing-ok": "Aceptar"
+                "nothing-ok": "Aceptar",
+                "held": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Regalos de agradecimiento que te esperan: {{count}}. Llegarán otro día."
             },
             "sos": {
                 "title": "¿Enviar un SOS?",
@@ -1163,6 +1165,7 @@
                 "parked": {
                     "title": "¿Seguirlos a {{dungeon}}?",
                     "body": "Tienes una expedición en pausa allí (S{{floor}}). Si los sigues, primero se mandan al almacén los objetos que llevabas.",
+                    "money": "Los {{money}} Poké que encontró van a tu monedero.",
                     "confirm": "Mandar objetos al almacén y seguir",
                     "cancel": "Quedarse aquí"
                 },
@@ -2639,7 +2642,7 @@
                     "pokemon": "Guardado en tu cámara.",
                     "wallet": "Guardado en el monedero de la Oficina."
                 },
-                "empty": "Tu cámara está vacía. La mercancía llega cuando compras en Importaciones Kecleon o en el Mercado, aceptas un paquete o retiras un anuncio (si caduca, también vuelve). Las misiones del tablón, los rescates y las incursiones pagan crédito de la Oficina en el monedero. Tu bolsa nunca entra.",
+                "empty": "Tu cámara está vacía. La mercancía llega cuando compras en Importaciones Kecleon o en el Mercado, aceptas un paquete o retiras un anuncio (si caduca, también vuelve). Las misiones del tablón, los rescates y las incursiones pueden pagar crédito de la Oficina en el monedero. Tu bolsa nunca entra.",
                 "lands": {
                     "item": "Va a tu bolsa. Lo que no quepa, te lo guarda Kangaskhan.",
                     "poke": "Va a tu cuenta del banco.",
@@ -2741,7 +2744,8 @@
                 "total": {
                     "buy": "Total: {{total}} P del monedero de la Oficina",
                     "sell": "Recibes {{total}} P en el monedero de la Oficina"
-                }
+                },
+                "day-limit": "Los hermanos te venden como mucho {{max}} unidades de un mismo objeto al día."
             },
             "parcels": {
                 "accept": "Aceptar",
@@ -2888,6 +2892,11 @@
                 },
                 "toolbar": {
                     "label": "Mostrar en el mostrador de Paquetes"
+                },
+                "fee": {
+                    "note": "Los objetos y los Pokémon viajan gratis. Los Pokés enviados en un paquete pagan a la Oficina una tarifa del {{percent}} %, que se descuenta de lo enviado.",
+                    "received": "Te enviaron {{poke}} Pokés. La tarifa del {{percent}} % de la Oficina se queda con {{fee}}, así que te llegan {{net}} Pokés.",
+                    "sent": "La tarifa del {{percent}} % de la Oficina se queda con {{fee}} de tus {{poke}} Pokés, así que llegan {{net}}. Si el paquete vuelve, la tarifa también."
                 }
             },
             "seller": {
@@ -2910,6 +2919,7 @@
                 "market-paused": "La Oficina ha suspendido los intercambios por ahora. Tu mercancía está a salvo. Inténtalo más tarde.",
                 "parcel-gone": "No se encuentra ese paquete. Ya se gestionó, o ese ID de jugador no existe.",
                 "out-of-stock": "A los hermanos se les ha agotado eso por hoy.",
+                "unit-cap": "Los hermanos ya no te venden más de este objeto hoy. Vuelve mañana.",
                 "vault-full": "Tu cámara está llena. Saca algo para hacer sitio.",
                 "withdrawal-gone": "Esa retirada ya no figura en el libro de registro.",
                 "rate-limited": "La Oficina está recibiendo demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
@@ -3249,6 +3259,8 @@
                 "pending_retry": "Registro del Gremio: quedan {{count}} por tramitar; próximo intento a las {{time}}. Puedes seguir jugando con tus Pokémon.",
                 "rate_limited": "El Registro del Gremio nos ha pedido que vayamos más despacio. Los sellos y las liberaciones pendientes esperarán su turno; puedes seguir jugando con tus Pokémon.",
                 "already_filed": "El Registro del Gremio ya tiene a otro Pokémon en el lugar de este, así que su registro pendiente se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
+                "raid_account_banned": "Esta cuenta tiene prohibido el juego en línea, así que el Registro del Gremio no selló tu premio de la incursión. Ese Pokémon se queda contigo y puedes jugar con él sin sello.",
+                "raid_account_frozen": "Esta cuenta está en revisión, así que el Registro del Gremio no selló tu premio de la incursión. Ese Pokémon se queda contigo y puedes jugar con él sin sello.",
                 "refused_mint": "El Registro del Gremio rechazó un registro pendiente (HTTP {{status}}), así que se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
                 "refused_release": "El Registro del Gremio rechazó una liberación pendiente (HTTP {{status}}), así que se ha retirado de la cola. Tus Pokémon locales no han cambiado."
             },
@@ -3378,6 +3390,7 @@
                 "level_min": "Nv. mín.",
                 "level_max": "Nv. máx.",
                 "shiny": "Solo variocolor",
+                "duplicates": "Repetidos",
                 "sort": "Ordenar",
                 "any": "Cualquiera",
                 "clear": "Quitar filtros",
@@ -3413,14 +3426,33 @@
                 "unselect_page_done": "Marcas de esta página borradas.",
                 "button_count": "Liberar ({{count}})",
                 "refused_leader": "El líder no se puede liberar. Antes, nombra líder a otro Pokémon.",
-                "done_stored": "{{count}} Pokémon liberados. Sus objetos fueron al almacén: {{items}}."
+                "done_stored": "{{count}} Pokémon liberados. Sus objetos fueron al almacén: {{items}}.",
+                "show_duplicates": "Mostrar repetidos",
+                "select_duplicates": "Marcar todos los repetidos",
+                "unselect_duplicates": "Desmarcar todos los repetidos",
+                "select_hint_duplicates": "Modo marcar: pulsa un Pokémon marcado para quedártelo esta vez. Un favorito (★) se queda siempre.",
+                "select_duplicates_done": "{{count}} Pokémon repetidos marcados para liberar, en todas las páginas. Queda uno de cada.",
+                "select_duplicates_done_others": "{{count}} Pokémon repetidos marcados para liberar, en todas las páginas. Queda uno de cada. Las marcas que pusiste en otros se mantienen.",
+                "select_duplicates_none": "Aquí no hay repetidos que marcar. Siempre queda uno de cada, y los favoritos, el equipo, los iniciales, los compañeros, los premios de incursión y los regalos nunca se marcan de una vez.",
+                "unselect_duplicates_done": "{{count}} Pokémon repetidos desmarcados.",
+                "starter_unmarkable": "{{species}} llegó como inicial o compañero, así que nunca se puede marcar. Aún puedes liberarlo desde su propio menú.",
+                "starters_left": "Los iniciales y los compañeros nunca se marcan.",
+                "thanks_bag": "Como agradecimiento, {{item}} ×{{count}} ha ido a tu bolsa.",
+                "thanks_storage": "Como agradecimiento, {{item}} ×{{count}} ha ido al almacén.",
+                "thanks_waiting": "Como agradecimiento recibes {{item}} ×{{count}}, pero tu bolsa y el almacén están llenos. Te espera en el pueblo."
             },
             "prize": {
                 "held": "Un {{species}} variocolor espera en el registro a que haya una plaza libre en la lista.",
                 "claim": "Reclamar",
                 "claim_aria": "Reclamar el {{species}} variocolor que espera en el registro",
                 "claimed": "✨ {{species}} se ha enviado al Almacén de Kangaskhan.",
-                "no_room": "Tu lista sigue llena. {{species}} seguirá esperando."
+                "no_room": "Tu lista sigue llena. {{species}} seguirá esperando.",
+                "credit": "{{poke}} Pokés fueron a tu monedero de la Oficina.",
+                "no-credit": {
+                    "no-run": "Sin crédito de la Oficina: no consta esta incursión.",
+                    "daily-cap": "Sin crédito de la Oficina: ya has ganado todo el de hoy.",
+                    "other": "Esta incursión no ha dado crédito de la Oficina."
+                }
             },
             "panel": {
                 "back": "Volver a la lista"
@@ -3441,6 +3473,7 @@
             "cell": {
                 "name": "{{species}}, nivel {{level}}",
                 "shiny": "variocolor",
+                "copies": "{{count}} ejemplares",
                 "leader": "líder del equipo",
                 "party": "en el equipo",
                 "registered": "registrado",
@@ -3461,6 +3494,7 @@
                 "types": "Tipo",
                 "ability": "Habilidad",
                 "held": "Objeto",
+                "copies": "Ejemplares",
                 "nothing": "Nada",
                 "hint": "Mueve el cursor sobre un Pokémon para verlo aquí.",
                 "art": "Arte",
@@ -3520,9 +3554,17 @@
                 "sealed": "Lleva el sello del gremio",
                 "sealed_warning": "Un Pokémon liberado pierde su sello del gremio para siempre: no se puede volver a registrar.",
                 "yes": "Liberar",
-                "no": "Quedármelo"
+                "no": "Quedármelo",
+                "shiny": "Variocolor",
+                "one_of_each": "Todos son repetidos: uno de cada se queda contigo.",
+                "thanks_gives": "Chansey te dará {{item}} ×{{count}} para agradecerte los repetidos.",
+                "thanks_leftover": "{{per}} puntos dan 1 gominola: un repetido vale 1 punto y uno variocolor, {{shiny}}. Puntos sobrantes: {{points}}. No se guardan para la próxima vez.",
+                "thanks_short": "{{per}} puntos dan 1 gominola: un repetido vale 1 punto y uno variocolor, {{shiny}}. Puntos aquí: {{points}}, así que no recibes ninguna. No se guardan para la próxima vez.",
+                "thanks_limit_cut": "Con eso llegas al límite de hoy, {{limit}} gominolas, así que los demás repetidos no dan nada.",
+                "thanks_limit": "Ya has recibido el límite de hoy, {{limit}} gominolas por repetidos, así que por estos no recibes ninguna."
             },
             "empty_favorites": "Aún no hay favoritos en el depósito. Pulsa un Pokémon y elige «Favorito» para darle una estrella.",
+            "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos.",
             "town_look": {
                 "note": "Aspecto en el pueblo: {{name}} (solo en el pueblo; en las mazmorras va tu líder)"
             },
@@ -5410,6 +5452,7 @@
                 "tickets": "Whiscash te entrega {{n}} boleto(s) del estanque.",
                 "contest": "¡La captura del concurso de hoy: un {{species}}! ¡{{n}} boletos extra!",
                 "storageFull": "{{species}} se revuelve y se suelta. El almacén del equipo está lleno, así que Whiscash lo libera con cuidado.",
+                "shinyHeld": "El almacén del equipo está lleno, así que el {{species}} variocolor te espera en el Registro del Gremio. Reclámalo en el mostrador de Chansey.",
                 "linesComplete": "Era el último de los sedales perdidos de Whiscash. El viejo pozo de historias vuelve a estar completo.",
                 "rodUnlocked": {
                     "good": "Whiscash asiente despacio. «Toma la Caña Buena. Las aguas profundas ya son tuyas».",
@@ -5720,6 +5763,7 @@
             "hintToggle": "Pulsa {{key}} para abrir o cerrar el chat.",
             "hintToggleEnter": "Pulsa {{key}} o Intro para chatear, {{key}} o Esc para cerrar.",
             "hintTouch": "Toca el cuadro de chat de la parte inferior del registro cuando quieras.",
+            "hintTouchFloor": "A solas en una mazmorra, abre el chat desde el menú: elige Chat.",
             "solo": "Estás hablando solo. Forma un grupo para que te oigan.",
             "soloHint": "Estás hablando solo. Forma un grupo para que te oigan. Los demás se unen desde Jugar juntos: comparte tu código de grupo de 6 caracteres o introduce el de un amigo en «Unirse con código».",
             "openNoParty": "Abrir el chat: estás hablando solo",
@@ -6760,7 +6804,8 @@
                 "yard": "Munchlax te entrega",
                 "gift": "El regalo del Gremio incluye",
                 "sentry": "Sentret te entrega",
-                "egg": "Tu cría traía"
+                "egg": "Tu cría traía",
+                "spares": "Chansey te agradece los repetidos con"
             },
             "aria": {
                 "throwAway": "Tirar {{item}}, {{n}} unidades",
@@ -7314,6 +7359,9 @@
                 "windy": "Empieza a soplar el viento…",
                 "blew-out": "¡El viento te echó fuera de la mazmorra!",
                 "banner-label": "Aviso del piso"
+            },
+            "rest-floor": {
+                "banner": "Un piso de descanso"
             },
             "specs": {
                 "zoom-locked": "¡Tus ojos no llegan tan lejos! Las Gafas Lejanas te permiten acercar y alejar la vista.",
@@ -8078,6 +8126,32 @@
                 "scroll": "{{where}}; receta de un pergamino"
             },
             "tm-others": "Tus otros Pokémon que pueden aprenderlo: {{names}}."
+        },
+        "pit-tutor": {
+            "title": "Mostrador de Electivire",
+            "purse": "Dinero: {{money}} Poké",
+            "back": "Atrás",
+            "run-only": "Un movimiento aprendido aquí solo dura esta expedición.",
+            "power": "Enseño movimientos de estado y ataques de potencia {{power}} o menos, sumando todos sus golpes.",
+            "left": "Movimientos que aún puedes comprar en esta expedición: {{left}}.",
+            "none-left": "Ya has comprado todos los movimientos que vendo en una expedición.",
+            "member": "{{name}}, Nv {{level}}",
+            "hint": {
+                "member": "¿Quién quiere recuperar un movimiento?",
+                "move": "Movimientos que {{name}} ya podría haber aprendido. Elige uno para leerlo antes.",
+                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Solo dura esta expedición.",
+                "forget": "{{name}} ya conoce cuatro movimientos. ¿Cuál debería olvidar por {{move}}?"
+            },
+            "move": {
+                "known": "ya lo conoce",
+                "too-strong": "demasiado fuerte para este mostrador",
+                "poor": "no tienes suficientes Poké",
+                "none": "Aquí no hay nada para este Pokémon."
+            },
+            "confirm": {
+                "teach": "Enseñarlo: {{cost}} Poké",
+                "other": "Elegir otro movimiento"
+            }
         },
         "moves": {
             "link": {
@@ -10507,6 +10581,12 @@
                 "notReady": "No listo",
                 "theirReady": "{{name}} está listo. Pulsa Listo cuando lo estés tú",
                 "waiting": "Estás listo, esperando a {{name}}"
+            },
+            "limit": {
+                "mine": "Demasiados por hoy. Esto te daría {{items}} y hoy aún puedes recibir {{room}} de otros jugadores, de un total de {{max}} al día. {{name}} tiene que ofrecer menos para que puedas pulsar Listo.",
+                "mineNone": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Aún puedes dar objetos: {{name}} tiene que quitar antes los suyos de la mesa.",
+                "theirs": "Demasiados para {{name}} por hoy. Esto le daría {{items}} y hoy aún puede recibir {{room}} de otros jugadores, de un total de {{max}} al día. Ofrece menos antes de pulsar Listo.",
+                "theirsNone": "{{name}} ya ha recibido hoy {{max}} objetos de otros jugadores, el máximo diario. Quita los tuyos de la mesa antes de pulsar Listo."
             }
         },
         "results": {
@@ -11673,6 +11753,12 @@
             },
             "vault-credit": "Además, {{poke}} Pokés fueron al monedero de tu cámara en la Oficina de trueque.",
             "vault-credit-item": "Además, {{poke}} Pokés y un objeto fueron a tu cámara en la Oficina de trueque.",
+            "no-credit": {
+                "no-run": "Este no ha dado crédito de la Oficina: no consta ninguna expedición que encaje con él. Una expedición jugada sin conexión no deja registro.",
+                "daily-cap": "Este no ha dado crédito de la Oficina: ya has ganado todo el que se puede en un día con este tipo de trabajo.",
+                "pair-cap": "Este no ha dado crédito de la Oficina: por ahora ya os habéis rescatado mutuamente tantas veces como dan crédito.",
+                "reward-taken": "Este no ha dado crédito de la Oficina: la recompensa fue para rescatadores que salieron antes."
+            },
             "action": {
                 "abandon": "Abandonar",
                 "accept": "Aceptar",
@@ -11766,7 +11852,8 @@
                 "claimed-points-only": "¡Has reclamado {{rp}} RP! Otro rescatador llegó antes hasta el equipo, así que la recompensa fue para él.",
                 "claimed-items-only": "¡Has reclamado {{items}}!",
                 "rescue-confirmed": "¡Rescate confirmado!",
-                "rp-withheld": "Los rescates entre los mismos dos jugadores solo dan RP dos veces al día y seis a la semana, así que este no ha dado ninguno."
+                "rp-withheld": "Los rescates entre los mismos dos jugadores solo dan RP dos veces al día y seis a la semana, así que este no ha dado ninguno.",
+                "goods-limit": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Este rescate incluye {{item}}, así que entrégalo otro día. El trabajo te espera."
             },
             "quest-title": "📜 {{title}}",
             "rank-up": {
@@ -17304,6 +17391,18 @@
                 "playtester": {
                     "name": "Probador",
                     "about": "Prueba partes nuevas del juego antes de que salgan."
+                },
+                "rescue-regular": {
+                    "name": "Rescatador habitual",
+                    "about": "Ha completado 25 rescates, de 15 jugadores distintos."
+                },
+                "board-regular": {
+                    "name": "Habitual del tablón",
+                    "about": "Ha entregado un trabajo del tablón en 30 días distintos."
+                },
+                "raid-veteran": {
+                    "name": "Veterano de incursiones",
+                    "about": "Ha superado la incursión semanal en diez semanas distintas."
                 }
             },
             "guild": "Gremio: {{guild}}"
@@ -17658,6 +17757,8 @@
                 "rename-cooldown": "Un Gremio solo puede cambiar de nombre una vez por semana.",
                 "leader-must-hand-over": "Haz líder a un oficial antes de irte.",
                 "role-unchanged": "Ya tiene ese rol.",
+                "account-banned": "Esta cuenta tiene prohibido el juego en línea, así que no puede hacer cambios en el Registro de Gremios.",
+                "account-frozen": "Esta cuenta está en revisión. No puede hacer cambios en el Registro de Gremios hasta que se resuelva.",
                 "rate-limited": "Demasiadas peticiones a la vez. Vuelve a intentarlo en un momento.",
                 "signed-out": "Inicia sesión para usar el Registro de Gremios.",
                 "offline": "No se pudo contactar con el servidor. Revisa tu conexión y vuelve a intentarlo.",
@@ -20153,7 +20254,9 @@
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
                 "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa.",
-                "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!"
+                "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!",
+                "rest-floor": "Un piso de descanso. Aquí no llegan Pokémon salvajes ni sopla el viento.",
+                "tutor-refused": "Electivire no ha podido enseñar ese movimiento. No se ha cobrado nada."
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
@@ -20188,6 +20291,7 @@
                 "revived-by": "¡{{name}} te reanimó! ¡Vuelves a estar en pie!",
                 "lost-poke-race": "¡Un compañero cogió los Poké antes que tú!",
                 "lost-item-race": "¡Un compañero se llevó ese objeto antes que tú!",
+                "claim-out-of-reach": "Estaba demasiado lejos para recogerlo. Sigue en el suelo.",
                 "lost-tile-race": "¡Un compañero llegó antes!",
                 "swapped": "¡Te cambiaste de sitio con un compañero!",
                 "swap-bump": "{{name}} te bloquea el paso. Para cambiar de sitio, caminad el uno hacia el otro en el mismo turno.",
@@ -20211,6 +20315,13 @@
                 "peer-gave": "¡{{name}} le pasó {{item}} a {{target}}!",
                 "peer-holds": "{{name}} ahora lleva {{item}}.",
                 "onward": "¡Adelante! El grupo pasa al siguiente piso.",
+                "move-wait": "Esperando a que {{name}} elija un movimiento.",
+                "move-wait-names": "{{a}}, {{b}}",
+                "move-wait-self": "Tu grupo está esperando a que elijas un movimiento.",
+                "move-wait-left": "Aún esperando a que {{name}} elija un movimiento. Si sigue sin responder, la elección se cerrará en {{seconds}} s.",
+                "move-wait-left-self": "Tu grupo está esperando a que elijas un movimiento. Si no haces nada, la elección se cerrará en {{seconds}} s. Pulsa o toca cualquier cosa para mantenerla abierta.",
+                "move-wait-closed": "{{name}} estuvo ausente demasiado tiempo y su elección se cerró sola. No se gastó nada y sus movimientos siguen igual.",
+                "move-wait-closed-self": "Estuviste ausente demasiado tiempo y tu elección se cerró sola. No se gastó nada y tus movimientos siguen igual.",
                 "peer-level-up": "¡{{name}} subió al nivel {{level}}!",
                 "peer-down": "¡{{name}} ha caído en el piso B{{floor}}! Una Semilla Revivir lo reanimará.",
                 "revive-refunded": "No hacía falta la {{item}}: {{name}} no está esperando ninguna. Vuelve a tu bolsa.",
@@ -20268,7 +20379,10 @@
                     "intent-unreconciled": "el anfitrión no llegó a confirmar tus últimas acciones",
                     "round-gap": "se perdió una ronda",
                     "handover": "el anfitrión del piso no traspasó el piso"
-                }
+                },
+                "own-floor": "Solo tú ves {{item}} aquí. No se puede entregar a un compañero.",
+                "goods-limit": "Hoy ya has recibido {{max}} objetos de otros jugadores, así que {{item}} se queda en el suelo.",
+                "goods-limit-room": "{{item}} se queda en el suelo: aquí hay {{count}} y hoy aún puedes recibir {{room}} de otros jugadores."
             },
             "rescue": {
                 "unavailable": "No se pudo contactar con el gremio para confirmarlo. Se confirmará y se entregará por ti cuando el gremio responda.",
@@ -20346,7 +20460,21 @@
                 "kept": "No sueltas {{item}}."
             },
             "fish": {
-                "no-water": "No hay agua a tu lado para pescar."
+                "no-water": "No hay agua a tu lado para pescar.",
+                "cast": "Lanzas el sedal al agua…",
+                "nothing": "No pica nada.",
+                "quiet": "El agua de aquí se ha quedado en calma.",
+                "caught": "¡Has pescado a {{species}}! ({{size}} cm) Fue enviado al almacén de Kangaskhan.",
+                "shiny": "✨ Le brilla el pelaje… ¡es variocolor!",
+                "held": "¡Has pescado a {{species}}! ({{size}} cm) El almacén del equipo está lleno, así que te espera en el Registro del Gremio. Reclámalo en el mostrador de Chansey.",
+                "storage-full": "{{species}} ha picado, pero el almacén del equipo está lleno, así que lo dejas ir.",
+                "tickets": "Boletos del estanque ganados: {{n}}.",
+                "ticket-cap-hit": "Es el último boleto del estanque de hoy: las capturas dan {{cap}} al día. Mañana habrá más.",
+                "ticket-cap-reached": "Esta vez no hay boleto del estanque: las capturas dan {{cap}} al día y ya los tienes todos. Mañana habrá más.",
+                "rod-unlocked": {
+                    "good": "¡Tus capturas te han valido la Caña Buena!",
+                    "super": "¡Tus capturas te han valido la Supercaña!"
+                }
             },
             "lookalike": {
                 "hurt": "¡{{name}} se comió {{item}}! ¡Ay! ¡{{name}} recibió {{amount}} de daño!",
@@ -20463,6 +20591,7 @@
                 "give": "Dar",
                 "sell": "Vender",
                 "stairs": "Escaleras",
+                "fish": "Pescar",
                 "quick": "Ranura rápida…",
                 "quick_title": "Ranura rápida: {{item}}",
                 "quick_row": "Ranura {{slot}}: {{item}}",
@@ -20564,6 +20693,7 @@
                 "fold_hint": "{{label}} ({{key}})",
                 "input": "{{key}} para chatear",
                 "input_touch": "Toca para chatear",
+                "open": "Abrir el registro",
                 "panel_title": "Registro de mazmorra",
                 "title": "Registro"
             },
@@ -21231,9 +21361,12 @@
             "inProgress": "{{species}} ya está en camino. Dale un momento.",
             "heldByMarket": "Está a la venta o en un paquete en la Oficina de Intercambio. Recupéralo de allí primero.",
             "registerClosed": "Su registro del Gremio está cerrado, así que no puede viajar.",
+            "accountBanned": "Esta cuenta tiene prohibido el juego en línea, así que no se puede enviar a {{species}} a brobot. No se ha movido nada.",
+            "accountFrozen": "Esta cuenta está en revisión, así que no se puede enviar a {{species}} a brobot hasta que se resuelva. No se ha movido nada.",
             "awayElsewhere": "Está en PMD con otra cuenta. Vincula esa cuenta para moverlo.",
             "failed": "Algo ha fallado y no se ha movido nada. Inténtalo de nuevo.",
-            "inMinecraft": "Este Pokémon está en Minecraft. Tráelo de vuelta a PMD primero."
+            "inMinecraft": "Este Pokémon está en Minecraft. Tráelo de vuelta a PMD primero.",
+            "dailyLimit": "Puedes devolver a brobot {{count}} Pokémon al día como máximo. {{species}} se queda contigo y podrás enviarlo mañana."
         },
         "link": {
             "button": "Vincular cuenta de Twitch",
@@ -21432,7 +21565,10 @@
             "inProgress": "{{name}} ya está en marcha. Dale un momento.",
             "heldByMarket": "Está a la venta o en un paquete en el Trade Post. Recupéralo del Post primero.",
             "registerClosed": "Su ficha del Registro del Gremio está cerrada, así que no puede viajar.",
-            "failed": "Algo salió mal y no se movió nada. Inténtalo de nuevo."
+            "accountBanned": "Esta cuenta tiene prohibido el juego en línea, así que no se puede enviar a {{name}} a Minecraft. No se movió nada.",
+            "accountFrozen": "Esta cuenta está en revisión, así que no se puede enviar a {{name}} a Minecraft hasta que se resuelva. No se movió nada.",
+            "failed": "Algo salió mal y no se movió nada. Inténtalo de nuevo.",
+            "dailyLimit": "Puedes enviar a Minecraft {{count}} Pokémon al día como máximo. {{name}} se queda contigo y podrás enviarlo mañana."
         }
     },
     "capacity": {
@@ -21539,6 +21675,7 @@
         "full": "Arte completo",
         "portraitOnly": "Solo retrato: aparece como Sustituto en las mazmorras hasta que SpriteCollab añada sus sprites",
         "none": "Aún sin arte: faltan el retrato y los sprites",
+        "shinyUndrawn": "Su sprite variocolor aún no se ha dibujado, así que camina con sus colores habituales.",
         "arrivedAs": "Se muestra como {{shown}}, llegó como {{arrived}}"
     },
     "set_out": {

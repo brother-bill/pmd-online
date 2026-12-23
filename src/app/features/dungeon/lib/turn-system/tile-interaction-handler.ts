@@ -2,7 +2,7 @@ import { EventBus, AppEvents } from '../../../../shared/events';
 import { itemConfigOf } from '../../../../shared/types/dungeon-item-types';
 import { POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import type { DungeonStateManager, TileState } from '../dungeon-state';
-import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
+import type { KeeperKind } from '../../config/secret-bazaar.config';
 import { commitShopTheft } from '../kecleon-shop';
 import { emitColumn } from '../sheets/column-vfx';
 import { chance } from '../../../../shared/lib/util/rng';
@@ -39,7 +39,7 @@ export interface TileInteractionResult {
     /** Find-item objective attached to the picked floor instance. */
     missionId?: string;
     /** Which counter, on a `bazaar-stall` result. */
-    stallKind?: BazaarServiceKind;
+    stallKind?: KeeperKind;
     /** Where the thing that produced this result is. */
     at?: GridPosition;
     /**
@@ -242,6 +242,13 @@ export class TileInteractionHandler {
         const itemKey = tileState.hasItem.itemKey;
         const count = tileState.hasItem.count ?? 1;
         const missionId = tileState.hasItem.missionId;
+        const own = tileState.hasItem.own ? { own: true as const } : {};
+        // Before the full-bag prompt too: a swap would take it just the same.
+        const refusal = context.floorItemRefusal?.(pos);
+        if (refusal) {
+            context.addMessage(refusal);
+            return null;
+        }
         // A ware on the carpet is held for purchase, not owned. Once the
         // brothers are hostile nobody is left behind the counter to charge
         // you, so it goes straight into the bag, but it is still stolen: its
@@ -251,7 +258,7 @@ export class TileInteractionHandler {
         // keeps them off.)
         const shopPrice = tileState.hasItem.shopPrice;
         if (shopPrice !== undefined && !this.store.shopHostile?.()) {
-            return this.holdShopItem(pos, itemKey, count, shopPrice, context);
+            return this.holdShopItem(pos, itemKey, count, shopPrice, context, own);
         }
         // Poké piles bypass the bag entirely: the whole pile lands in
         // run-locked money (banked on a successful exit, doc 03)
@@ -272,7 +279,7 @@ export class TileInteractionHandler {
         if (shopPrice !== undefined) this.store.bookStolenWare?.(shopPrice);
         context.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem(itemKey) });
         EventBus.emit(AppEvents.ITEM_PICKED_UP, {
-            x: pos.x, y: pos.y, itemKey, count, missionId,
+            x: pos.x, y: pos.y, itemKey, count, missionId, ...own,
         });
         return { type: 'item', itemKey };
     }
@@ -443,6 +450,7 @@ export class TileInteractionHandler {
         count: number,
         price: number,
         context: TurnEngineContext,
+        own: { own?: true },
     ): TileInteractionResult {
         const itemName = itemConfigOf(itemKey)?.name ?? itemKey;
         if (!this.store.addToInventory(itemKey, count)) {
@@ -454,7 +462,7 @@ export class TileInteractionHandler {
         context.addMessage('dungeon.log.shop.held-for-purchase', { item: itemName, amount: price });
         // Same claim path as floor loot (doc 10 §2): first pickup wins, and a
         // rejected claim rolls the hold back with the item (scene handler).
-        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count, ...own });
         return { type: 'item', itemKey };
     }
 
@@ -596,8 +604,8 @@ export class TileInteractionHandler {
      * Chebyshev 1, and the keeper row is TWO tiles off the aisle
      * (`secret-bazaar-builder.ts`), so crossing the hall opens nothing.
      */
-    private nextBazaarStall(pos: GridPosition): { kind: BazaarServiceKind; at: GridPosition } | null {
-        let found: { kind: BazaarServiceKind; at: GridPosition } | null = null;
+    private nextBazaarStall(pos: GridPosition): { kind: KeeperKind; at: GridPosition } | null {
+        let found: { kind: KeeperKind; at: GridPosition } | null = null;
         const adjacentNow = new Set<string>();
         for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
@@ -716,7 +724,7 @@ export class TileInteractionHandler {
         pos: GridPosition,
         at: GridPosition,
         context: TurnEngineContext,
-    ): { delivery?: DeliveryOffer; stallKind?: BazaarServiceKind } | null {
+    ): { delivery?: DeliveryOffer; stallKind?: KeeperKind } | null {
         if (Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) !== 1) return null;
         const tile = this.dungeonState.getTileStateAt(at.x, at.y);
         const client = tile?.hasMissionClient;

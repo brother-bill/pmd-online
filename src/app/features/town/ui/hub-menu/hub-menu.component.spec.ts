@@ -644,6 +644,7 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
                 { itemId: 'oran_berry', qty: 2 },
                 { itemId: 'grass_gummi', qty: 1 },
                 { itemId: TM, qty: 1 },
+                { itemId: 'zinc', qty: 1 },
             ],
         });
         const root = fixture.nativeElement as HTMLElement;
@@ -698,6 +699,13 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
             await openBag();
             (root.querySelectorAll('.item-entry')[1] as HTMLButtonElement).click();
             expect(openDialog).toHaveBeenCalledTimes(3);
+
+            // A vitamin works as the Gummi does (owner, 2026-12-22).
+            await openBag();
+            (root.querySelectorAll('.item-entry')[3] as HTMLButtonElement).click();
+            expect(openDialog).toHaveBeenLastCalledWith(TownItemUseDialogComponent, {
+                data: { itemId: 'zinc', source: 'bag' },
+            });
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();

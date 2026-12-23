@@ -38,6 +38,7 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ProgressionService } from '../../../../story/services/progression.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
+import { FakePartyGoods } from '../../../../../../testing/fake-party-goods';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
@@ -97,6 +98,8 @@ describe('BulletinBoardDialogComponent', () => {
     /** What `SaveService.getMissions` answers; empty unless a test seeds it. */
     let missionDocs: unknown[];
 
+    let goods: FakePartyGoods;
+
     beforeEach(async () => {
         missionDocs = [];
         await TestBed.configureTestingModule({
@@ -111,6 +114,7 @@ describe('BulletinBoardDialogComponent', () => {
                 { provide: TranslationService, useValue: { instant: boardInstant } },
                 // The seeded runs' record (doc 87 §4.4): none played.
                 { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
+                (goods = new FakePartyGoods()).provider(),
                 // The build plays today's seeded run: the generator today's
                 // game day is pinned to, whatever the pins say (#7345).
                 { provide: SEEDED_BUILD_GENERATOR, useFactory: () => todaysGenerator(inject(ServerClock).gameDay()) },
@@ -1525,6 +1529,15 @@ describe('BulletinBoardDialogComponent', () => {
         return { mission, grants, claimMissionReward, setMissionStatus, notice: noticeOf() };
     }
 
+    it('keeps a rescue whose offered item is past the day’s limit finished, unpaid, and says to come back another day', async () => {
+        goods.left = 0;
+        const r = await turnInConfirmed(rescueJob({ status: 'rescued', rewardItemId: 'joy_seed' }), 'full');
+        expect(r.grants).toEqual([]);
+        expect(r.claimMissionReward).not.toHaveBeenCalled();
+        expect(r.setMissionStatus).not.toHaveBeenCalled();
+        expect(r.notice).toBe(enInstant('story.board.notice.goods-limit', { item: getItemDef('joy_seed')!.name, max: 50 }));
+    });
+
     it('pays a points-only rescue its RP alone and says the reward went to the rescuer who reached the team first', async () => {
         const lost = rescueJob({ status: 'rescued', rewardWon: false, rewardClaimed: true, rewardItemId: null });
         const r = await turnInConfirmed(lost, 'points-only');
@@ -1552,6 +1565,16 @@ describe('BulletinBoardDialogComponent', () => {
         expect(r.notice).toBe(
             `${enInstant('story.board.notice.rescue-confirmed')} ${enInstant('story.board.notice.rp-withheld')}`,
         );
+    });
+
+    it.each<[string, RescueJob['postCredit'], string]>([
+        ['what it paid', { paid: 750, reason: null }, enInstant('story.board.vault-credit', { poke: 750 })],
+        ['why it paid nothing', { paid: 0, reason: 'pair-cap' }, enInstant('story.board.no-credit.pair-cap')],
+        ['nothing, from an older server', undefined, ''],
+    ])('says of the vault after a rescue turned in at the board (doc 100 §6): %s', async (_case, postCredit, line) => {
+        const r = await turnInConfirmed(rescueJob({ status: 'rescued', postCredit }), 'full');
+        if (line) expect(r.notice.endsWith(` ${line}`)).toBe(true);
+        else expect(r.notice).not.toMatch(/vault|Post credit/);
     });
 
     it("pays an older server's completion (no rewardWon) in full, and names what it paid", async () => {
