@@ -43,7 +43,7 @@ import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes
 import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { calcAbilityActsOn, calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../../shared/lib/pokemon-data/pmd-damage';
-import { MARKET_CONFIG } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG, parcelPokeFeeFor } from '@singularity/pmd-contracts';
 import { SHARE_CODE_LENGTH, generateShareCode, normalizeShareCode } from '../../shared/lib/net/share-code';
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
 import { wildRecruitChance } from '../dungeon/lib/progression/recruitment';
@@ -1547,6 +1547,14 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
         expect(prose('trading-rescues')).toContain('Persian’s bank');
     });
 
+    it('says the Import stall’s limit on one item and the fee on Poké in a parcel, from the server’s numbers', () => {
+        const rule = (name: string) => POST_TABLE.rows.find(row => row[0] === name)?.[1];
+        expect(rule('Import stall limit')).toContain(`at most ${MARKET_CONFIG.importUnitsPerItemPerDay} of any one item each game day`);
+        expect(rule('Parcel fee')).toContain(`${MARKET_CONFIG.parcelPokeFeeRate * 100}% of the Poké you send`);
+        expect(rule('Parcel fee')).toContain(`a friend sent 1,000 Poké gets ${1000 - parcelPokeFeeFor(1000)}.`);
+        expect(rule('Parcel fee')).toContain('a swap of goods costs nothing');
+    });
+
     it('says what a party code is, and what needs an account', () => {
         expect(SHARE_CODE_LENGTH).toBe(6);
         for (const ch of ['0', 'O', '1', 'I']) expect(normalizeShareCode(`ABCDE${ch}`)).toBeNull();
@@ -2004,10 +2012,10 @@ describe('Fishing at Whiscash Pond', () => {
         expect(text()).toContain(`It opens after ${townFeatureOpens('pond')}.`);
     });
 
-    it('says a catch is let go when storage is full, except a shiny (doc 93 §5.3)', () => {
+    it('says a catch is let go when storage is full (doc 93 §5.3)', () => {
         const bites = section('fishing').topics.find(topic => topic.title === 'What bites')?.paragraphs?.join(' ');
         expect(bites).toContain(
-            `When your storage is full, at ${BALANCE.rosterStorageCap} Pokémon, a catch is let go, except a shiny, which waits for you at the Guild Register.`,
+            `When your storage is full, at ${BALANCE.rosterStorageCap} Pokémon, a catch is let go.`,
         );
     });
 

@@ -2016,7 +2016,7 @@ export class HubMenuComponent {
     }
 
     /**
-     * A row press: moves are usable, and so are a Gummi and a TM, on any
+     * A row press: moves are usable, and so are a Gummi, a TM and a vitamin, on any
      * Pokémon on the roster, and a held item is given to one to hold
      * (`TownItemUseDialogComponent`). Every other bag
      * entry stays view-only (doc 08): it is about a run, and the info line
@@ -2079,7 +2079,7 @@ export class HubMenuComponent {
             return;
         }
         // Most items are view-only: the info panel already describes the row
-        // the cursor is on. A Gummi or a TM opens its use (`activate`).
+        // the cursor is on. A Gummi, a TM or a vitamin opens its use (`activate`).
         const entries = this.entries();
         const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
         if (entry) this.activate(entry);

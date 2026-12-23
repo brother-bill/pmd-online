@@ -485,6 +485,32 @@ export const BALANCE = {
      */
     stairsVoteMs: 10_000,
     /**
+     * A Pit party leaving a floor on its host's word, and waiting for a move
+     * decision (doc 97 §5.1 to §5.3). There is no limit on a player who is
+     * there, only on one who is away (owner 2026-12-22).
+     * - `idleCloseMs`: with the party waiting and NO input at all from the
+     *   player it waits for, their choice closes by itself after this long.
+     *   Any input starts it again.
+     * - `noteEveryMs`: how often everybody is told who the party waits for,
+     *   and how long is left while that count runs.
+     * - `wordTimeoutMs`: with nobody deciding, how long a client waits for
+     *   that word before it leaves by its own clock, as every client did
+     *   before. Only a host that has stopped answering costs this. Above
+     *   `newHostGraceMs`, or a host change would run it out.
+     * - `newHostGraceMs`: how long a NEW host holds the party, so a flag the
+     *   old host took with it can be said again. Above a floor sweep (3s).
+     * - `decisionSettleMs`: a decision counts as closed this long after its
+     *   last question, so two moves learned on one level-up are one decision,
+     *   and the answer is on the Pokémon before the floor goes.
+     */
+    partyLeave: {
+        idleCloseMs: 120_000,
+        noteEveryMs: 30_000,
+        wordTimeoutMs: 8_000,
+        newHostGraceMs: 4_000,
+        decisionSettleMs: 250,
+    },
+    /**
      * How long a DOWNED co-op player waits with no teammate standing in the
      * dungeon before their run ends as a defeat (doc 10 §5, Discord report
      * 2026-12-04: a leader's Escape Orb left the fallen teammate alone on
@@ -5492,7 +5518,7 @@ export const BALANCE = {
          */
         hiddenStairsChanceScale: 0x133 / 0x100,
         /**
-         * NOT FROM THE SOURCE: a starting value for the owner (§8 EX-6d).
+         * NOT FROM THE SOURCE, and kept by the owner, 2026-12-22 (§8 EX-6d).
          * With a `pickupUp` item, the chance that Pickup also works for a
          * holder whose hands are full, sending its find to the Treasure Bag.
          * EoS raises Pickup from 25% to 33% a floor (`ov10_022C4520`, 25;
@@ -5502,13 +5528,21 @@ export const BALANCE = {
          */
         pickupFullHandsChance: 0.33,
         /**
-         * The HP a `berryHeal` item gives back when its holder eats a Berry
-         * or an Apple (§8 EX-6e), flat, on top of what the food does. The
+         * The HP a `berryHeal` item gives back when its holder eats or
+         * drinks anything (§8 EX-6h), flat, on top of what the food does. The
          * wiki says "some HP"; EoS's number is `ov10_022C4864`, 10
          * (`asm/overlay_10_rodata_022C464C.s`), used at the end of
          * `ApplyItemEffect` (`src/overlay_29_0231CBC8.c`).
          */
         berryHealHp: 10,
+        /**
+         * The share of the plain Exp. award an `xpScale` item adds (§8
+         * EX-6h): EoS's `EXCLUSIVE_ITEM_EXP_BOOST`, 12 (percent,
+         * `asm/overlay_10_rodata_022C4584.s`), added in `AddExpSpecial`
+         * (`src/dungeon_logic_2.c`). The wiki the source table was read from
+         * rounds it to 1.1; the owner chose EoS's (2026-12-22).
+         */
+        expBoost: 0.12,
         /**
          * What "sometimes" is for the nine `ppOnDamage` items (§8 EX-6f): the
          * chance that damage gives a PP back. EoS's `ov10_022C45C4`, 30
@@ -5533,7 +5567,7 @@ export const BALANCE = {
          */
         pokeDropChance: 0.1,
         /**
-         * NOT FROM THE SOURCE: a starting value for the owner (§8 EX-6g). The
+         * NOT FROM THE SOURCE, and kept by the owner, 2026-12-22 (§8 EX-6g). The
          * type AI Brooch turns its holder into when a Fairy move hits it. EoS
          * has no Fairy type, so its table (`CONVERSION_2_TYPES`) has no row.
          * Fire, Poison and Steel resist Fairy; Steel is the one that table

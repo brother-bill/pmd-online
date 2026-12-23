@@ -81,8 +81,8 @@ today's.
     (`noticeEgg`) and hands it over by `EggService.receive` under
     `mission:<id>:egg`. A player who already holds an Egg gets none. An Egg
     is an item until it hatches, so this is still not a Pokémon reward.
-  - **Points only**: a shared SOS another rescuer reached first
-    (`rewardWon: false`, doc 05 §4) pays the rank points alone
+  - **Points only**: a shared SOS another rescuer reached first, or one
+    past the rescuer's daily limit (`rewardWon: false`, doc 05 §4) pays the rank points alone
     (`MissionPayoutService.pay`'s `pointsOnly`), and one past the pair caps
     (#6390) pays none.
 - **The mission doc recorded no claim.** `PmdMissionDoc` was `id`,

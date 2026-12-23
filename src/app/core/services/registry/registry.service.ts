@@ -103,9 +103,9 @@ export const REGISTRY_ATTESTATION_PUBLIC_KEY = new InjectionToken<string>(
  * The prize rule a held prize from before `PendingPrize.prizeSource` existed
  * was won under. Read ONLY for a row with the field ABSENT: the builds that
  * wrote those held nothing but the raid legendary and the Pit's arena prize,
- * so there `boss` can only have been a Pit trial. An ordinary boss recruit can
- * be held too, and says so with `prizeSource: null`, which must never be read
- * from this table. Everywhere else `origin` says nothing about a prize.
+ * so there `boss` can only have been a Pit trial. A boss recruit held on
+ * 2026-12-22 was no prize, and says so with `prizeSource: null`, which must
+ * never be read from this table. Everywhere else `origin` says nothing about a prize.
  */
 const LEGACY_HELD_PRIZE_SOURCE: Partial<Record<PendingPrize['origin'], PrizeSource>> = {
     boss: 'pit-trial',
@@ -1604,11 +1604,10 @@ export class RegistryService {
         }), { housekeeping: true });
     }
 
-    // ─── held prizes and recruits (doc 28 §4, doc 93 §5.3) ───
+    // ─── held prizes (doc 28 §4, doc 93 §5.3) ───
 
     /**
-     * Park a prize, or an ordinary recruit worth keeping, that the roster had
-     * no room for. It is NOT lost, and a raid's week is NOT marked claimed —
+     * Park a prize the roster had no room for. It is NOT lost, and a raid's week is NOT marked claimed —
      * it waits on the register and the Register page hands it over once space
      * exists.
      */

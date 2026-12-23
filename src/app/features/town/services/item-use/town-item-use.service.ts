@@ -12,11 +12,12 @@ import { canLearnMove, normalizeMoveLinks, ppAfterTm, teachMoveFromTm } from '..
 import { townUseKind, type TownItemSource } from './town-item-use';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { GummiFeedService, type GummiFeedOutcome } from '../../../dungeon/services/gummi-feed/gummi-feed.service';
+import { StatItemFeedService, type StatItemFeedOutcome } from '../../../dungeon/services/stat-item-feed/stat-item-feed.service';
 import { HeldItemService, type HeldItemOutcome } from '../../../dungeon/services/held-item/held-item.service';
 
 /** Why a use did nothing. Nothing is spent for any of these. */
 export type TownUseRefusal =
-    /** Not a Gummi, a TM or a held item. */
+    /** Not a Gummi, a TM, a vitamin or a held item. */
     | 'unusable'
     /** The Pokémon is not on the roster any more. */
     | 'no-member'
@@ -39,6 +40,7 @@ export type TownUseRefusal =
 
 export type TownUseOutcome =
     | Extract<GummiFeedOutcome, { kind: 'fed' }>
+    | Extract<StatItemFeedOutcome, { kind: 'boosted' }>
     | { kind: 'learned'; name: string; move: string; forgot: string | null }
     | Extract<HeldItemOutcome, { kind: 'given' }>
     | {
@@ -53,9 +55,9 @@ export type TownUseOutcome =
 export type ChooseForget = (member: PmdRosterEntry, move: string) => Promise<string | null>;
 
 /**
- * Uses a Gummi or a TM on one roster member from town, or gives it a held
- * item: the bag, storage or storage's locked bin (`town-item-use.ts` says
- * why only those three, and whose rules they follow).
+ * Uses a Gummi, a TM or a vitamin on one roster member from town, or gives
+ * it a held item: the bag, storage or storage's locked bin
+ * (`town-item-use.ts` says why only those four, and whose rules they follow).
  *
  * ## The order of the writes
  *
@@ -78,6 +80,7 @@ export class TownItemUseService {
     private readonly sync = inject(SyncService);
     private readonly dialogs = inject(DialogService);
     private readonly gummis = inject(GummiFeedService);
+    private readonly stats = inject(StatItemFeedService);
     private readonly held = inject(HeldItemService);
 
     /** The IQ this Gummi gives this member: the dungeon's own math. */
@@ -119,9 +122,9 @@ export class TownItemUseService {
     }
 
     /**
-     * Use `itemId` from `source` on `memberId`: `qty` Gummis (one summary
-     * for the lot, `GummiFeedService`), or one TM, or one held item given
-     * to hold. `chooseForget` is the keep-4 prompt (doc 03 §5); the default
+     * Use `itemId` from `source` on `memberId`: `qty` Gummis or vitamins
+     * (one summary for the lot, `GummiFeedService` / `StatItemFeedService`),
+     * or one TM, or one held item given to hold. `chooseForget` is the keep-4 prompt (doc 03 §5); the default
      * opens the dungeon's own.
      */
     async use(
@@ -137,6 +140,7 @@ export class TownItemUseService {
         const member = (await this.save.getRoster()).find(entry => entry.id === memberId);
         if (!member) return refused('no-member');
         if (kind === 'gummi') return this.eatGummis(itemId, source, member, qty);
+        if (kind === 'vitamin') return this.drinkVitamins(itemId, source, member, qty);
         if (kind === 'give') return this.give(itemId, source, member);
         if (def.effect.kind !== 'teach-move') return refused('unusable');
         return this.teach(itemId, source, member, def.effect.move, chooseForget);
@@ -154,6 +158,20 @@ export class TownItemUseService {
     ): Promise<TownUseOutcome> {
         const outcome = await this.gummis.feed(member.id, itemId, source, qty);
         return outcome.kind === 'fed' ? outcome : refused(outcome.reason);
+    }
+
+    /** Vitamins: the stat only, for good. As with a Gummi, their belly is a run's. */
+    private async drinkVitamins(
+        itemId: string,
+        source: TownItemSource,
+        member: PmdRosterEntry,
+        qty: number,
+    ): Promise<TownUseOutcome> {
+        const outcome = await this.stats.feed(member.id, itemId, source, { qty });
+        if (outcome.kind === 'boosted') return outcome;
+        // `leveled` and `level-max` are a seed's answers, never a vitamin's.
+        if (outcome.kind !== 'refused' || outcome.reason === 'level-max') return refused('unusable');
+        return refused(outcome.reason);
     }
 
     /** A held item, given to hold through Chansey's own swap (`HeldItemService`). */

@@ -255,6 +255,7 @@ describe("the gate's Story tab starts a story run left for later (R74)", () => {
             progress: { whenLoaded: async () => undefined },
             layoutSeeds: { prepareFresh: vi.fn() },
             seededAttempts: { prepareToday: vi.fn() },
+            pitGate: { cancel: vi.fn() },
             db: { listRunStates: async () => [] },
             session: { isActive: () => options.company, hasCompany: () => options.company },
             launchStoryRun: vi.fn(async () => undefined),

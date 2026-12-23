@@ -148,6 +148,39 @@ describe('RescueTurnInService', () => {
         expect(scenes[0].rewards.map(reward => reward.kind)).toEqual(['rp']);
     });
 
+    /** Turns in one board rescue answered with `extra`, points only, and returns every scene played. */
+    async function pointsOnlyScenes(extra: Partial<RescueJob>) {
+        const turnIn = setup();
+        missions = [doc(rescueJobToMission(job(1)))];
+        confirm.mockResolvedValue({
+            kind: 'success', job: job(1, { status: 'rescued', rewardWon: false, rewardItemId: null, ...extra }), reward: 'points-only',
+        });
+        await turnIn.turnInCompleted(() => true);
+        return play.mock.calls.map(([spec]) => spec);
+    }
+
+    it('tells a rescuer past the daily limit that the item stays on offer, never that another rescuer got it', async () => {
+        const { rp } = rescueJobToMission(job(1)).reward;
+        const limit = esInstant('story.board.notice.claimed-past-daily-limit', { rp });
+        const scenes = await pointsOnlyScenes({ rpWon: true, rewardClaimed: false, postCredit: { paid: 0, reason: 'daily-cap' } });
+        expect(pay.mock.calls[0][2].pointsOnly).toBe(true);
+        expect(scenes[0].thankers[0].lines.map((line: { key: string }) => line.key)).toEqual(['story.reward.thanks.rescue.1']);
+        expect(scenes[0].rewards).toEqual([{ kind: 'rp', amount: rp }]);
+        expect(scenes.slice(1)).toEqual([
+            { thankers: [], narration: [limit, esInstant('story.board.no-credit.daily-cap')], rewards: [] },
+        ]);
+
+        // An answer with no `postCredit` says it too.
+        TestBed.resetTestingModule();
+        expect((await pointsOnlyScenes({ rpWon: true, rewardClaimed: false }))[1].narration).toEqual([limit]);
+    });
+
+    it('says nothing of the daily limit to a rescuer who was too late, or past the pair caps', async () => {
+        expect(await pointsOnlyScenes({ rpWon: true, rewardClaimed: true })).toHaveLength(1);
+        TestBed.resetTestingModule();
+        expect(await pointsOnlyScenes({ rpWon: false, rewardClaimed: false })).toHaveLength(1);
+    });
+
     it('pays a completion past the pair caps (#6390) no rank points, and its scene hands over none', async () => {
         const turnIn = setup();
         const board = rescueJobToMission(job(1));

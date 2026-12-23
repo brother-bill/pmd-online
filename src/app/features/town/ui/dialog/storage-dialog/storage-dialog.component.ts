@@ -635,7 +635,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                         {{ move.label }}
                     </button>
                     }
-                    <!-- A Gummi or a TM is used on a Pokémon from here too,
+                    <!-- A Gummi, a TM or a vitamin is used on a Pokémon from here too,
                          and a held item given to one, either side
                          (TownItemUseDialogComponent). After the moves,
                          which stay the pane's first button and the F / Y
@@ -1960,7 +1960,7 @@ export class StorageDialogComponent {
               };
     }
 
-    /** Is this pile a Gummi, a TM or a held item, which can be used on (or given to) a Pokémon here? */
+    /** Is this pile a Gummi, a TM, a vitamin or a held item, which can be used on (or given to) a Pokémon here? */
     protected usable(cell: StorageCell): boolean {
         return isTownUsable(cell.itemId);
     }

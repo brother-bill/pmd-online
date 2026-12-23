@@ -425,6 +425,11 @@ This ticket provisions neither.
 >    39's generic intent sequence: that later work
 >    must absorb the guarantee rather than layering a second stairs retry on
 >    top. Host re-election on the next floor is as described.
+>    **In the Pit** the vote's end does not move the party by itself: it
+>    leaves on the floor host's word, which waits for a player whose move
+>    decision is open, until they have been away for two minutes (doc 97
+>    §5.1 to §5.3). That rides
+>    `stairsWait` / `peerAtStairs` as optional fields.
 > 5. **The stairs prompt asks in a party too** (ticket stairs-prompt-party,
 >    #5511 part 3; solo since part 1). **The invariant: a vote, once
 >    proposed, always ends with the WHOLE party on the next floor, and no

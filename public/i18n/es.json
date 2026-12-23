@@ -2642,7 +2642,7 @@
                     "pokemon": "Guardado en tu cámara.",
                     "wallet": "Guardado en el monedero de la Oficina."
                 },
-                "empty": "Tu cámara está vacía. La mercancía llega cuando compras en Importaciones Kecleon o en el Mercado, aceptas un paquete o retiras un anuncio (si caduca, también vuelve). Las misiones del tablón, los rescates y las incursiones pagan crédito de la Oficina en el monedero. Tu bolsa nunca entra.",
+                "empty": "Tu cámara está vacía. La mercancía llega cuando compras en Importaciones Kecleon o en el Mercado, aceptas un paquete o retiras un anuncio (si caduca, también vuelve). Las misiones del tablón, los rescates y las incursiones pueden pagar crédito de la Oficina en el monedero. Tu bolsa nunca entra.",
                 "lands": {
                     "item": "Va a tu bolsa. Lo que no quepa, te lo guarda Kangaskhan.",
                     "poke": "Va a tu cuenta del banco.",
@@ -5452,7 +5452,6 @@
                 "tickets": "Whiscash te entrega {{n}} boleto(s) del estanque.",
                 "contest": "¡La captura del concurso de hoy: un {{species}}! ¡{{n}} boletos extra!",
                 "storageFull": "{{species}} se revuelve y se suelta. El almacén del equipo está lleno, así que Whiscash lo libera con cuidado.",
-                "shinyHeld": "El almacén del equipo está lleno, así que el {{species}} variocolor te espera en el Registro del Gremio. Reclámalo en el mostrador de Chansey.",
                 "linesComplete": "Era el último de los sedales perdidos de Whiscash. El viejo pozo de historias vuelve a estar completo.",
                 "rodUnlocked": {
                     "good": "Whiscash asiente despacio. «Toma la Caña Buena. Las aguas profundas ya son tuyas».",
@@ -11780,8 +11779,8 @@
                 "open-codes": "Abrir los códigos de rescate",
                 "review-expedition": "Revisar la expedición en {{name}}",
                 "claim-rescue-points-only": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate",
-                "claim-rescue-on-the-way-one": "Reclamar el rescate de {{team}}: 1 rescatador ya en camino. Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate",
-                "claim-rescue-on-the-way-many": "Reclamar el rescate de {{team}}: {{count}} rescatadores ya en camino. Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate",
+                "claim-rescue-in-time-one": "Reclamar el rescate de {{team}}: 1 rescatador ya en camino. Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
+                "claim-rescue-in-time-many": "Reclamar el rescate de {{team}}: {{count}} rescatadores ya en camino. Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
                 "claim-rescue-points-only-on-the-way-one": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. 1 rescatador ya en camino",
                 "claim-rescue-points-only-on-the-way-many": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. {{count}} rescatadores ya en camino"
             },
@@ -11850,6 +11849,7 @@
                 "rescue-revived": "Tu equipo está a salvo. Reanuda la expedición en {{dungeon}} desde la pestaña Expediciones.",
                 "rescue-taken": "¡Rescate aceptado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
                 "claimed-points-only": "¡Has reclamado {{rp}} RP! Otro rescatador llegó antes hasta el equipo, así que la recompensa fue para él.",
+                "claimed-past-daily-limit": "¡Has reclamado {{rp}} RP! Has superado el límite de hoy de recompensas por rescates, así que el objeto sigue disponible.",
                 "claimed-items-only": "¡Has reclamado {{items}}!",
                 "rescue-confirmed": "¡Rescate confirmado!",
                 "rp-withheld": "Los rescates entre los mismos dos jugadores solo dan RP dos veces al día y seis a la semana, así que este no ha dado ninguno.",
@@ -11870,7 +11870,7 @@
                 "reward-claimed": "Recompensa ya reclamada: solo puntos de rescate",
                 "on-the-way-one": "1 rescatador ya en camino",
                 "on-the-way-many": "{{count}} rescatadores ya en camino",
-                "first-finisher-wins": "Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate"
+                "set-out-in-time": "Si sales antes de que se complete el primer rescate, tú también te llevas el objeto"
             },
             "tab": {
                 "accepted": "Aceptadas",
@@ -20315,6 +20315,13 @@
                 "peer-gave": "¡{{name}} le pasó {{item}} a {{target}}!",
                 "peer-holds": "{{name}} ahora lleva {{item}}.",
                 "onward": "¡Adelante! El grupo pasa al siguiente piso.",
+                "move-wait": "Esperando a que {{name}} elija un movimiento.",
+                "move-wait-names": "{{a}}, {{b}}",
+                "move-wait-self": "Tu grupo está esperando a que elijas un movimiento.",
+                "move-wait-left": "Aún esperando a que {{name}} elija un movimiento. Si sigue sin responder, la elección se cerrará en {{seconds}} s.",
+                "move-wait-left-self": "Tu grupo está esperando a que elijas un movimiento. Si no haces nada, la elección se cerrará en {{seconds}} s. Pulsa o toca cualquier cosa para mantenerla abierta.",
+                "move-wait-closed": "{{name}} estuvo ausente demasiado tiempo y su elección se cerró sola. No se gastó nada y sus movimientos siguen igual.",
+                "move-wait-closed-self": "Estuviste ausente demasiado tiempo y tu elección se cerró sola. No se gastó nada y tus movimientos siguen igual.",
                 "peer-level-up": "¡{{name}} subió al nivel {{level}}!",
                 "peer-down": "¡{{name}} ha caído en el piso B{{floor}}! Una Semilla Revivir lo reanimará.",
                 "revive-refunded": "No hacía falta la {{item}}: {{name}} no está esperando ninguna. Vuelve a tu bolsa.",
@@ -20459,7 +20466,6 @@
                 "quiet": "El agua de aquí se ha quedado en calma.",
                 "caught": "¡Has pescado a {{species}}! ({{size}} cm) Fue enviado al almacén de Kangaskhan.",
                 "shiny": "✨ Le brilla el pelaje… ¡es variocolor!",
-                "held": "¡Has pescado a {{species}}! ({{size}} cm) El almacén del equipo está lleno, así que te espera en el Registro del Gremio. Reclámalo en el mostrador de Chansey.",
                 "storage-full": "{{species}} ha picado, pero el almacén del equipo está lleno, así que lo dejas ir.",
                 "tickets": "Boletos del estanque ganados: {{n}}.",
                 "ticket-cap-hit": "Es el último boleto del estanque de hoy: las capturas dan {{cap}} al día. Mañana habrá más.",
@@ -21670,6 +21676,7 @@
         "full": "Arte completo",
         "portraitOnly": "Solo retrato: aparece como Sustituto en las mazmorras hasta que SpriteCollab añada sus sprites",
         "none": "Aún sin arte: faltan el retrato y los sprites",
+        "shinyUndrawn": "Su sprite variocolor aún no se ha dibujado, así que camina con sus colores habituales.",
         "arrivedAs": "Se muestra como {{shown}}, llegó como {{arrived}}"
     },
     "set_out": {

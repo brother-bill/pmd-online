@@ -9,7 +9,7 @@ import { PARTNER_CANDIDATES } from './features/story/config/partner-registry';
 import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
 import { MISSING_SPRITE_DEX_NOS } from './shared/config/sprite-coverage';
 import { getPMDSpriteInfo } from './shared/lib/pokemon-data';
-import { drawnVariantId, speciesFormVariant } from './shared/lib/sprites/sprite-variant';
+import { drawnVariantId, drawsShinyArt, speciesFormVariant } from './shared/lib/sprites/sprite-variant';
 import type { SpriteVariant, SpriteVariantManifest } from './shared/lib/sprites/sprite-variant';
 
 /**
@@ -263,6 +263,41 @@ describe('every species a player can meet or own draws a complete sprite', () =>
 
     it('never lists a species the roster does not have', () => {
         expect(Object.keys(KNOWN).filter(name => !species.has(name))).toEqual([]);
+    });
+});
+
+describe('a shiny with no shiny sprite walks in its usual colors (player report 2026-12-22, Koraidon)', () => {
+    /**
+     * Every species a player can own whose shiny the CDN cannot draw: the
+     * Register says so on each (`speciesArt.shinyUndrawn`). Pyroar's only
+     * art is the female's, whose shiny is never picked for the male. The
+     * game reads the manifest, never this list; a row goes when its art
+     * lands and the fixture is emitted again.
+     */
+    const UNDRAWN: readonly string[] = [
+        'Bombirdier',
+        'Darumaka-Galar',
+        'Eternatus-Eternamax',
+        'Glastrier',
+        'Greedent',
+        'Karrablast',
+        'Koraidon',
+        'Meowth-Galar',
+        'Milcery',
+        'Oinkologne',
+        'Oinkologne-F',
+        'Pyroar',
+        'Rolycoly',
+    ];
+
+    it('drawsShinyArt says no for exactly these', () => {
+        const found = [...roster().keys()].filter(name => {
+            const info = getPMDSpriteInfo(name);
+            const entry = info.isSubstitute ? undefined : sets.sprites[info.spriteId];
+            const form = speciesFormVariant(name);
+            return entry !== undefined && !drawsShinyArt(asManifest(entry), form ? { form } : {});
+        });
+        expect(found.sort()).toEqual(UNDRAWN);
     });
 });
 

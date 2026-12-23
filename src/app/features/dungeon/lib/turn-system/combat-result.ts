@@ -50,7 +50,7 @@ export interface CombatResult {
      * The bag item that sends the TARGET away once this strike is over (doc
      * 88 §8 EX-6c, `lowHpWarp`), by name. The resolver warps a body this game
      * moves; a teammate's mirror is only marked, and `ReplicatedHit.warp`
-     * tells its owner.
+     * tells its owner. A shared Teleport (EX-6h) marks one with its own name.
      */
     warpedBy?: string;
     /**
