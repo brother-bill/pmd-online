@@ -43,14 +43,8 @@ import { provideColliderMarkers, provideDevTools } from './features/dev-tools/se
 import { provideHandbook } from './features/wiki/services/journal/journal.service';
 import { provideSceneLedgerScripts } from './features/town/services/scene-ledger-scripts';
 import { provideSceneLedgerStage } from './features/town/services/story-stage/scene-ledger-stage.service';
-import { provideStorageDialog } from './features/town/ui/dialog/storage-dialog/storage-dialog.component';
-import { provideTableDialog } from './features/town/ui/dialog/table-dialog/table-dialog.component';
-import { provideCraftingDialog } from './features/town/ui/dialog/crafting-dialog/crafting-dialog.component';
-import { provideFriendAreasDialog } from './features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import { provideFriendsDialog } from './features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import { provideWaresShop } from './features/town/ui/dialog/wares-shop-dialog/provide-wares-shop';
-import { provideShopDialog } from './features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
-import { provideBulletinBoardDialog } from './features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { provideSquareBoardScenes } from './features/town/lib/board-notice/square-board-scenes';
 import { provideSettingsDialog } from './features/settings/ui/dialog/settings-dialog/settings-dialog.component';
 import { provideLocalTeamCard } from './features/settings/services/local-team-card';
@@ -59,7 +53,6 @@ import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-re
 import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
 import { provideMoveReplaceDialog } from './features/dungeon/ui/dialog/move-replace-dialog/move-replace-dialog.component';
 import { provideLastRunLogDialog } from './features/dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
-import { provideCreditsRollDialog } from './features/story/ui/dialog/credits-roll-dialog/credits-roll-dialog.component';
 import { provideLanternDialog } from './features/story/ui/dialog/lantern-dialog/lantern-dialog.component';
 import { provideLanternWall } from './features/story/services/lantern-wall.service';
 import { provideSceneEditorDialog } from './features/player-stories/ui/dialog/scene-editor-dialog/scene-editor-dialog.component';
@@ -190,22 +183,18 @@ export const appConfig: ApplicationConfig = {
         // Every dialog's container carries data-nosnippet: no search snippet
         // quotes a dialog raised during boot (no-snippet-overlay-container.ts).
         provideNoSnippetOverlayContainer(),
-        // The dialogs another feature opens by key (`core/dialogs/`).
-        provideStorageDialog(),
-        provideTableDialog(),
-        provideCraftingDialog(),
-        provideFriendAreasDialog(),
+        // The dialogs another feature opens by key (`core/dialogs/`) and
+        // that may open before the world is loaded, or from code that ships
+        // at start-up. The ones only a scene opens come with the scenes'
+        // chunk instead (`shell/world-dialogs.ts`), off the start-up path.
         provideFriendsDialog(),
-        provideShopDialog(),
         provideWaresShop(),
-        provideBulletinBoardDialog(),
         provideSettingsDialog(),
         provideControlsDialog(),
         provideIssueReportDialog(),
         providePlantingGuideDialog(),
         provideMoveReplaceDialog(),
         provideLastRunLogDialog(),
-        provideCreditsRollDialog(),
         provideLanternDialog(),
         provideSceneEditorDialog(),
         // What an online-only dialog opens as in the community build (`online-only.ts`).

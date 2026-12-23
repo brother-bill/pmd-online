@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 
-import { dialogKey, injectDialogData, injectDialogRef, provideDialog } from './dialog-key';
+import { dialogKey, injectDialogData, injectDialogRef, provideDialog, registerDialog } from './dialog-key';
 import { DialogService } from './dialog.service';
 
 interface GreetingData {
@@ -12,6 +12,7 @@ interface GreetingData {
 const GREETING = dialogKey<GreetingData, 'yes' | 'no'>('greeting');
 const NOTICE = dialogKey<GreetingData | undefined>('notice');
 const NOBODY = dialogKey('nobody');
+const OVERRIDDEN = dialogKey('overridden');
 
 @Component({ standalone: true, template: `<button type="button" class="yes" (click)="ref.close('yes')">{{ data.name }}</button>` })
 class GreetingDialogComponent {
@@ -26,6 +27,11 @@ class NoticeDialogComponent {
     protected readonly data = injectDialogData(NOTICE);
 }
 
+@Component({ standalone: true, template: `<p class="stand-in">stand-in</p>` })
+class StandInDialogComponent {
+    static readonly dialogKey = OVERRIDDEN;
+}
+
 /**
  * A dialog opened by key (`dialog-key.ts`): the caller never names the
  * component, and the data and the result are the key's.
@@ -35,7 +41,7 @@ describe('DialogService.openDialog', () => {
 
     beforeEach(() => {
         TestBed.configureTestingModule({
-            providers: [provideDialog(GreetingDialogComponent), provideDialog(NoticeDialogComponent, { ariaLabel: 'Notice' })],
+            providers: [provideDialog(GreetingDialogComponent), provideDialog(NoticeDialogComponent, { ariaLabel: 'Notice' }), provideDialog(StandInDialogComponent)],
         });
         dialogs = TestBed.inject(DialogService);
     });
@@ -77,6 +83,32 @@ describe('DialogService.openDialog', () => {
 
     it('throws, by name, for a key nobody registered', () => {
         expect(() => dialogs.openDialog(NOBODY)).toThrowError(/No dialog is registered for 'nobody'/);
+    });
+
+    it('opens one a lazy chunk registered after the service was built', () => {
+        const LATE = dialogKey('late');
+        @Component({ standalone: true, template: `<p class="late">late</p>` })
+        class LateDialogComponent {
+            static readonly dialogKey = LATE;
+        }
+        expect(() => dialogs.openDialog(LATE)).toThrowError(/No dialog is registered for 'late'/);
+        registerDialog(LateDialogComponent, { ariaLabel: 'Late' });
+        const ref = dialogs.openDialog(LATE);
+        TestBed.tick();
+        expect(document.querySelector('.late')?.textContent).toBe('late');
+        expect(ref.config.ariaLabel).toBe('Late');
+    });
+
+    it("an injector's own registration wins over a loaded chunk's", () => {
+        @Component({ standalone: true, template: `<p class="who">chunk</p>` })
+        class LoadedNoticeComponent {
+            static readonly dialogKey = OVERRIDDEN;
+        }
+        registerDialog(LoadedNoticeComponent);
+        dialogs.openDialog(OVERRIDDEN);
+        TestBed.tick();
+        expect(document.querySelector('.stand-in')).not.toBeNull();
+        expect(document.querySelector('.who')).toBeNull();
     });
 
     it('checks the data against the key at compile time', () => {

@@ -63,6 +63,7 @@ import { TouchControlsComponent } from '../../features/dungeon/ui/touch-controls
 import { ChatWidgetComponent } from '../../features/multiplayer/ui/chat/chat-widget.component';
 import { DebugMenuComponent } from '../../features/dev-tools/ui/debug-menu/debug-menu.component';
 import { DebugToolsService } from '../../features/dev-tools/services/debug-tools.service';
+import { StoryDevStateService } from '../../core/services/dev-state/story-dev-state.service';
 import { environment } from '../../../environments/environment';
 import { HudDockComponent } from '../../shared/components/overlays/hud-dock/hud-dock.component';
 import { RestaurantCompactHudComponent } from '../../features/restaurant/ui/hud/restaurant-compact-hud.component';
@@ -328,6 +329,8 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     protected readonly devToolsMountable = computed(
         () => isDevMode() || environment.debugHooks || this.devTools.canUseDevTools(),
     );
+    /** The story browser's dev slot is up, over a reload too: its banner's `@defer`. */
+    protected readonly storyDevSlot = inject(StoryDevStateService).devSlot;
 
     constructor() {
         inject(SparArenaEntryService).start();

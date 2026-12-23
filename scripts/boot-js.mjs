@@ -28,6 +28,10 @@
 // camp, the quiz and the beach) moved into one chunk of their own
 // (`shell/world-scenes.ts`), which the preloader warms while the title is up.
 // That took ~1.1 MB off: 9,581 KB, and the cap came back to 10 MiB.
+// By 2026-12-23 it was 10,125 KB. The seven dialogs only a scene opens by key
+// (the shop, storage, the bulletin board, the credits roll, ...) moved from
+// app.config.ts to the scenes' chunk (`shell/world-dialogs.ts`), and the
+// story browser's banner went behind a `@defer`: about 500 KB off.
 //
 // What is left of the large inputs, for the next cut: Phaser (1.4 MB, the
 // title screen IS Phaser), the pmd-contracts catalogs (0.9 MB, held by the
@@ -35,9 +39,10 @@
 // any import of the package root keeps every export of core), zod's locales
 // (~250 KB: the `z` namespace is materialized, so `z.locales` keeps every
 // language), the zone registry (224 KB, read by the loading titles and the
-// home grounds), the EoS exclusive items (181 KB, through the storage
-// dialog's egg hatch) and the dialogs `app.config.ts` registers by key, each
-// of which imports its component.
+// home grounds), the EoS exclusive items (181 KB, through the item registry,
+// which builds an item from every row) and the dialogs `app.config.ts` still
+// registers by key, each of which imports its component (Settings is the
+// large one, and the main menu opens it).
 //
 // This script runs after the production `ng build` (package.json's `build`,
 // which the deploy runs; angular.json's production configuration writes
