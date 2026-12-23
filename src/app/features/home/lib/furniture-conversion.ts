@@ -68,10 +68,10 @@ export const OLD_FURNITURE: ReadonlyMap<string, OldPiece> = new Map<string, OldP
 
 const plus = (a: Paid, b: Paid, times = 1): Paid => ({ money: a.money + b.money * times, yard: a.yard + b.yard * times, fishing: a.fishing + b.fishing * times });
 
-/** How many of each old piece a player has: standing in the home, in the bag and in storage. Pieces lent to a friend's plot are still in storage. */
+/** How many of each old piece a player has: standing in the home, in the bag and in storage, with what is over its limit there (`lockedQty`, which only moves to `qty`). Pieces lent to a friend's plot are still in storage. */
 export function oldPieces(
     rooms: readonly Readonly<Record<string, unknown>>[] | undefined,
-    rows: readonly { readonly itemId: string; readonly qty: number }[],
+    rows: readonly { readonly itemId: string; readonly qty: number; readonly lockedQty?: number }[],
     table: ReadonlyMap<string, unknown> = OLD_FURNITURE,
 ): Counts {
     const have: Record<string, number> = {};
@@ -79,7 +79,7 @@ export function oldPieces(
         if (typeof id === 'string' && table.has(id) && n > 0) have[id] = (have[id] ?? 0) + n;
     };
     for (const { placed } of rooms ?? []) for (const piece of Array.isArray(placed) ? placed as unknown[] : []) if (isRecord(piece)) add(piece['furnitureId'], 1);
-    for (const { itemId, qty } of rows) add(itemId, qty);
+    for (const { itemId, qty, lockedQty = 0 } of rows) add(itemId, qty + lockedQty);
     return have;
 }
 

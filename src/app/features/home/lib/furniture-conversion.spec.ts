@@ -52,7 +52,7 @@ describe('the conversion of old furniture', () => {
 describe('the old pieces a player has', () => {
     it('are counted in every room, in the bag and in storage, and nothing else is', () => {
         const rooms = [{ placed: [{ furnitureId: 'chair' }, { furnitureId: 'chair' }] }, {}, { placed: [{ furnitureId: 'harp' }, { furnitureId: 'lamp' }] }];
-        expect(oldPieces(rooms, [{ itemId: 'chair', qty: 3 }, { itemId: 'apple', qty: 5 }, { itemId: 'harp', qty: 0 }], TABLE)).toEqual({ chair: 5, harp: 1 });
+        expect(oldPieces(rooms, [{ itemId: 'chair', qty: 1, lockedQty: 2 }, { itemId: 'apple', qty: 5 }, { itemId: 'harp', qty: 0 }], TABLE)).toEqual({ chair: 5, harp: 1 });
         expect(oldPieces(undefined, [], TABLE)).toEqual({});
     });
 });
