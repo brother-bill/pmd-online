@@ -114,6 +114,21 @@ describe('SeededResultDialogComponent', () => {
         expect(host.querySelector('[data-testid="seeded-result-board"]')).toBeNull();
     });
 
+    it('says whether a recorded daily can go on the public board, and nothing with no verdict (SR-8)', () => {
+        const shown = (recording: SeededResult['recording']) => {
+            const { byId } = render({ mode: 'daily', result: { ...RESULT, recording }, best: null, presetId: null });
+            const line = byId('seeded-result-team')?.textContent?.trim() ?? null;
+            TestBed.resetTestingModule();
+            return line;
+        };
+        const recorded = { attemptKey: 'k', state: 'recorded' as const, timeMs: 1_000 };
+        expect(shown({ ...recorded, team: 'held' })).toBe(enText('dungeon.seeded.team.held'));
+        expect(shown({ ...recorded, team: 'unnamed' })).toBe(enText('dungeon.seeded.team.unnamed'));
+        expect(shown(recorded)).toBeNull();
+        expect(shown({ attemptKey: 'k', state: 'pending' })).toBeNull();
+        expect(shown(undefined)).toBeNull();
+    });
+
     it('says a recorded attempt\'s server time, and opens the friends board on its mode (SR-5)', () => {
         const recorded: SeededResult = {
             ...RESULT,

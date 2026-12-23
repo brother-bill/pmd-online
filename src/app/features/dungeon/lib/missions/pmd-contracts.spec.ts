@@ -67,7 +67,7 @@ describe('@singularity/pmd-contracts (shared with api-time)', () => {
     it('keeps the snapshot in lockstep with the app registry (doc 09)', () => {
         expect(DEFAULT_BOARD_DUNGEONS.length).toBe(DUNGEON_REGISTRY.length);
         DUNGEON_REGISTRY.forEach((d, i) => {
-            expect(DEFAULT_BOARD_DUNGEONS[i]).toEqual({ id: d.id, index: d.index });
+            expect(DEFAULT_BOARD_DUNGEONS[i]).toEqual({ id: d.id, index: d.index, floors: d.floors });
         });
     });
 

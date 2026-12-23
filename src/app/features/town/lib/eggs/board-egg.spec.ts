@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EGG_BOARD_CHANCE, boardEgg, generateDailyBoard, type Mission } from '@singularity/pmd-contracts';
+import { BOARD_DEEP_FLOORS_FROM_DAY, EGG_BOARD_CHANCE, boardEgg, generateDailyBoard, type Mission } from '@singularity/pmd-contracts';
 import { DUNGEON_SPAWN_TABLES } from '../../../dungeon/config/dungeon-spawn-tables.generated';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { isLegendarySpecies, pmdGenerations } from '../../../../shared/lib/pokemon-data';
@@ -135,5 +135,15 @@ describe('the board egg (doc 91 §3)', () => {
             expect(isLegendarySpecies(egg.species), egg.species).toBe(false);
             expect(egg.species).not.toBe('Kecleon');
         }
+    });
+
+    it('names an Egg on every Egg notice of a year of deep boards, from its own floor', () => {
+        const start = Date.parse(BOARD_DEEP_FLOORS_FROM_DAY);
+        const notices = Array.from({ length: 365 }, (_, d) => generateDailyBoard(new Date(start + d * 86_400_000).toISOString().slice(0, 10)))
+            .flat()
+            .filter(m => boardEgg(m));
+        expect(notices.some(m => m.targetFloor > 40)).toBe(true);
+        const empty = notices.filter(m => noticeEgg(m, DUNGEON_SPAWN_TABLES) === null).map(m => `${m.dungeonId} B${m.targetFloor}F`);
+        expect(empty).toEqual([]);
     });
 });

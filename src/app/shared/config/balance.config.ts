@@ -1064,7 +1064,11 @@ export const BALANCE = {
      * nobody waits on, and an end the result screen waits on once; one that
      * gets no answer is sent again later.
      * A timeout is reported to `ConnectionHealthService.record`.
+     * `Save`: how long a Daily Descent's open waits for the save to be pushed
+     * first (doc 87 §5.3.1, SR-8). Past it the attempt opens without naming a
+     * save: it records, but never goes on the public daily board.
      */
+    seededSaveTimeoutMs: 6_000,
     seededOpenTimeoutMs: 4_000,
     seededReportTimeoutMs: 8_000,
     /**
