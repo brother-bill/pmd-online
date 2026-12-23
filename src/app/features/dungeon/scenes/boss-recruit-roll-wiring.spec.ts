@@ -134,7 +134,7 @@ function shinyClient(
         dungeonTurnStore: { addMessage: (key: string, params: unknown) => void log.push({ key, params }), floorNumber: () => 4 },
     }) as unknown as DungeonScene;
     const floor = (scene as unknown as { bossFloor: BossFloor }).bossFloor;
-    (floor as unknown as { guardianShiny: boolean }).guardianShiny = opts.shiny;
+    floor.guardianShiny = opts.shiny;
     return { recruit: () => floor.maybeRecruitBoss(DEF), offers, added, held, log };
 }
 
@@ -159,12 +159,13 @@ const ENTRANT = { peerId: 'peer', location: 'dungeon' };
 
 
 /**
- * A shiny guardian beaten on a revisit always asks (owner, 2026-12-06,
- * #5810): a boss cannot be rescued, so a failed roll lost the shiny for
- * good. Its coat is a hash of the shared run seed, recorded when the arena
- * stands it up (`guardianShiny`), so the whole party is asked.
+ * A shiny guardian always asks (owner, 2026-12-06, #5810; on a first clear
+ * too since 2026-12-23, `shiny-boss-first-clear.spec.ts`): a boss cannot be
+ * rescued, so a failed roll lost the shiny for good. Its coat is a hash of
+ * the shared run seed, recorded when the arena stands it up
+ * (`guardianShiny`), so the whole party is asked.
  */
-describe('boss revisit recruit — a shiny guardian always asks (#5810)', () => {
+describe('boss recruit — a shiny guardian always asks (#5810)', () => {
 
     it('on a seed whose roll refuses, a plain guardian stays silent and a shiny one asks with the shiny title', async () => {
         for (const seed of refusedSeeds(5)) {

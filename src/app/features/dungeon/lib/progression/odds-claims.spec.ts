@@ -358,9 +358,9 @@ describe('boss recruitment (doc 03 Â§2, boss-floor.ts maybeRecruitBoss)', () => 
         expect(Number.isInteger(a / ULP)).toBe(true);
     });
 
-    it('revisits only, not a guided pass, and a swarm boss never rolls', () => {
+    it('revisits only unless the boss is shiny, not a guided pass, and a swarm boss never rolls', () => {
         const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
-        expect(scene).toContain('} else if (revisit && !this.bossFloor.bossPassedWithoutFight) { await this.bossFloor.maybeRecruitBoss(def);');
+        expect(scene).toMatch(/\(revisit \|\| this\.bossFloor\.guardianShiny\) && !this\.run\.isPit\(\) && !this\.bossFloor\.bossPassedWithoutFight \) \{ await this\.bossFloor\.maybeRecruitBoss\(def\);/);
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
         expect(recruit).toContain('if ((def.boss.count ?? 1) > 1) return;');
         // Owning one no longer ends it before the roll (owner 2026-12-20, #7036):
@@ -517,7 +517,7 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny PokÃ
         expect(oneIn(BALANCE.shinySpawnChance)).toBe('1 in 1,024');
     });
 
-    it('a shiny boss beaten on a revisit always asks and joins shiny (wiki SHINY_TABLE, #5810), and Pit wilds never join', () => {
+    it('a beaten shiny boss always asks and joins shiny (wiki SHINY_TABLE, #5810), and Pit wilds never join', () => {
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
         expect(recruit).toContain('if (!shiny && bossRecruitRoll(this.host.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;');
         expect(recruit).toContain('...(shiny ? { shiny: true } : {}),');

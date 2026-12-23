@@ -7599,7 +7599,15 @@ export class DungeonScene extends BaseScene {
             }
             if (isRaid) {
                 await this.bossFloor.maybeClaimRaidReward(def);
-            } else if (revisit && !this.bossFloor.bossPassedWithoutFight) {
+            } else if (
+                // A plain boss asks on a revisit only; a shiny one on this
+                // player's first clear too, since the next run rolls a new
+                // coat (owner 2026-12-23, doc 03 §2). A Pit trial pays its
+                // shiny itself (`handlePitBossVictory`).
+                (revisit || this.bossFloor.guardianShiny) &&
+                !this.run.isPit() &&
+                !this.bossFloor.bossPassedWithoutFight
+            ) {
                 await this.bossFloor.maybeRecruitBoss(def);
             }
         } else if (endReason === 'defeat') {

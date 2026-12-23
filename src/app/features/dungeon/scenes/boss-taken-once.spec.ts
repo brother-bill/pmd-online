@@ -97,7 +97,7 @@ function device() {
         });
         Object.defineProperty(scene, 'advanceFloor', { value: advanceFloor });
         const boss = (scene as unknown as { bossFloor: BossFloor }).bossFloor;
-        (boss as unknown as { guardianShiny: boolean }).guardianShiny = options.shiny === true;
+        boss.guardianShiny = options.shiny === true;
         return { boss, offers, advanceFloor };
     }
 

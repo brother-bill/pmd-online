@@ -1139,17 +1139,23 @@ describe('player wiki lines the #5448 audits corrected', () => {
         expect(recruiting).toContain('In a party, a teammate who already has that boss is not asked');
         expect(recruiting).toContain('one from the weekly raid or a trial of the Pit');
         expect(recruiting).toContain('the log tells the one who was passed over why');
-        expect(recruiting).toContain('A beaten boss can join only on a later visit');
+        expect(recruiting).toContain('A beaten boss that is not shiny can join only on a later visit');
         expect(recruiting).toContain('A swarm boss never asks to join');
         const bossRow = SHINY_TABLE.rows[1][2];
         expect(bossRow).not.toContain('One of each boss species');
         expect(bossRow).toContain('always asks to join');
         expect(bossRow).toContain('even if you already have that boss');
         expect(bossRow).toContain('In a party, a teammate who already has it is not asked');
-        expect(bossRow).toContain('Never on the first clear, and never a swarm boss');
+        expect(bossRow).toContain('Never a swarm boss');
+        // A shiny boss asks on the first clear too (owner 2026-12-23)
+        expect(recruiting).toContain('A shiny boss always asks, even on your first clear');
+        expect(bossRow).toContain('Yes, on your first clear too. A shiny boss you beat always asks to join');
+        expect(bossRow).not.toMatch(/on a later visit|Never on the first clear/);
+        expect(prose('shiny')).not.toContain('A boss beaten on its first clear never joins');
         const getting = section('shiny').topics.find(t => t.title === 'Getting a shiny')!.bullets!.join(' ');
         expect(getting).not.toContain('unless you already have that boss');
         expect(getting).toContain('even if you already have that boss, regular or shiny');
+        expect(getting).toContain('on your first clear of its dungeon or on a later visit');
     });
 
     it('says rank points can go down for theft, by BALANCE’s numbers (economy-claims: "rank points CAN go down")', () => {

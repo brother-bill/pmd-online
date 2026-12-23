@@ -436,10 +436,12 @@ export class BossFloor {
     /**
      * Whether this arena's guardian (spawn 0) rolled the shiny coat: a pure
      * hash of the shared run seed, so every party member holds the same
-     * answer. A shiny guardian beaten on a revisit always asks to join, and
-     * joins shiny (owner, 2026-12-06, #5810).
+     * answer. A shiny guardian always asks to join, and joins shiny (owner,
+     * 2026-12-06, #5810), on the player's first clear too (owner,
+     * 2026-12-23). `DungeonScene.returnToHub` reads it for that gate, so the
+     * coat is never rolled a second time there.
      */
-    private guardianShiny = false;
+    guardianShiny = false;
     private formeChange: Promise<void> | null = null;
     /**
      * Dev tools' "Defeat every enemy" is felling the whole fight
@@ -987,6 +989,7 @@ export class BossFloor {
         this.bossRewardOwed = this.decideBossRewardOwed();
         this.storyRewardPaid = 0;
         this.bossPassedWithoutFight = false;
+        this.guardianShiny = false;
         this.bossEncounterState = null;
         this.resultsHeading = null;
     }
@@ -1387,7 +1390,7 @@ export class BossFloor {
             // A wave rolls under its place in the whole crew, so the waves
             // after the first never share the first one's roll.
             const bossShiny = this.rollBossShiny(wave !== null ? crewIndexAt(i) : i, speciesAt(i), isRaid);
-            // The coat the revisit offer reads (`maybeRecruitBoss`): only a
+            // The coat the recruit offer reads (`maybeRecruitBoss`): only a
             // single guardian can ask, and that is spawn 0.
             if (i === 0) this.guardianShiny = bossShiny;
             // A shiny boss is announced as the fight opens, with the wild
@@ -3603,10 +3606,12 @@ export class BossFloor {
     }
 
     /**
-     * Boss revisit recruitment (doc 03 §2): 20% base. A shiny guardian skips
-     * the roll and always asks, and joins in its shiny coat (owner,
+     * Boss recruitment (doc 03 §2): 20% base on a revisit. A shiny guardian
+     * skips the roll and always asks, and joins in its shiny coat (owner,
      * 2026-12-06, #5810): a boss cannot be rescued, so a failed roll lost the
-     * shiny for good. Still a revisit only, still refused on a full roster.
+     * shiny for good. The caller (`DungeonScene.returnToHub`) comes here on a
+     * revisit, and on a first clear only for a shiny one (owner, 2026-12-23).
+     * Either way a full roster still refuses.
      *
      * Owning one already (owner, 2026-12-20, #7036): solo, the boss asks
      * anyway, in either coat. In a party, a member who already has one is

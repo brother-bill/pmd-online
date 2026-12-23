@@ -15,10 +15,11 @@
  * mutation would be wrong. Keep the roll on gameplayRng so solo seeded runs
  * (rescue reproducibility, goldens) stay deterministic.
  *
- * The BOSS revisit offer is the exception: it is rolled once per run, at the
+ * The BOSS offer is the exception: it is rolled once per run, at the
  * clear, and the whole party sees the boss move (or not). That roll is
  * `bossRecruitRoll` — a pure hash of the shared run seed, never the gameplay
  * stream and never `Math.random` — so every client draws the same number.
+ * A shiny boss asks with no roll, on a first clear too (doc 03 §2).
  */
 import { hashString } from '@singularity/pmd-contracts';
 import { unitHash } from '../../../../shared/lib/util/rng';
@@ -159,7 +160,8 @@ export type RecruitKnockout = (typeof RECRUIT_KNOCKOUTS)[number]['blow'];
 /**
  * Boss recruitment on revisit (doc 03 §2): 20% base + rank + the leader's
  * held item, hard cap 40%. No level band, and the boss roll passes no IQ
- * bonus, so today's best is 0.20 + 0.05 + 0.10 = 35%.
+ * bonus, so today's best is 0.20 + 0.05 + 0.10 = 35%. A shiny boss never
+ * rolls: it always asks, on a first clear too.
  */
 export function bossRecruitChance(mods: RecruitModifiers = {}): number {
     return Math.min(
@@ -193,7 +195,7 @@ export function bossRecruitRoll(runSeed: number, dungeonId: string): number {
 }
 
 /**
- * Is the boss revisit offer open to this player, once the shared roll (or a
+ * Is the boss offer open to this player, once the shared roll (or a
  * shiny coat) has said the boss asks? (owner, 2026-12-20, #7036; doc 03 §2.)
  *
  * Solo, always: a boss asks even when the player already has one of its
