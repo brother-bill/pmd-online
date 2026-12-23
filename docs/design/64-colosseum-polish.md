@@ -1,0 +1,247 @@
+# 64, polish: what feels rough in the Colosseum
+
+_Provenance: a playtest report by an automated job, 2026-12-23, for the owner's
+2026-12-22 note: "I feel like we should polish this minigame first". The
+findings are measured or seen on screen. The fixes and their sizes are the
+job's suggestions, not decisions. Nothing here is built._
+
+Read with [doc 64](64-colosseum.md), the design.
+
+**In one line:** the fights and the arena look good. What hurts is that phones
+can barely play it, winning feels like nothing, the first fight is over in
+about a second, and the difficulty has drifted since it was last tuned.
+
+Sizes: **small** is one setting or one component, **medium** is one screen,
+**large** is several screens.
+
+| # | Finding | Fix size |
+|---|---|---|
+| 1 | Phone upright: you pay, then cannot reach Confirm | large |
+| 2 | Phone sideways: the on-screen pad covers the buttons | small |
+| 3 | Winning the whole run looks like winning bout 1 | medium |
+| 4 | Fights end before you can watch or do anything | small |
+| 5 | Difficulty zigzags: bout 1 too easy, bouts 2 and 3 hardest | small |
+| 6 | Cash out ends the run on one press | small |
+| 7 | Kecleon's stall opens when you can afford nothing | small |
+| 8 | Picker: third Pokémon hidden, Confirm covered | small |
+| 9 | Taking control: the target list is unreadable | small |
+| 10 | Each new bout opens on the last bout's scoreboard | small |
+| 11 | You pick without knowing who beats whom | medium |
+| 12 | Scoreboard and header words that mislead | small |
+
+## Findings, most annoying first
+
+### 1. Phone upright: you pay, then cannot reach Confirm (large)
+
+At 390 × 844 the whole game sits in a strip 180 px tall, with an empty band
+under it. After paying 100 P you pick a starter, but **Confirm is outside the
+screen**: its left edge is at x = 436 on a 390 px screen. Swiping does not move
+it. Twenty pushes of the on-screen stick did not land on it either. Turning the
+phone sideways is the way out, and nothing says so. Text in the strip is about
+8 px tall and buttons are 19 to 23 px tall.
+
+![The starter picker on an upright phone, with no Confirm button in sight](previews/colosseum-polish/01-portrait-picker.jpg)
+
+**Fix:** put the Colosseum's panels in the empty band under the picture, one
+column wide, as the hub menu already does (`PmdBandSheetDirective`). Start with
+the picker, because it is the one that blocks a player.
+
+### 2. Phone sideways: the on-screen pad covers the buttons (small)
+
+At 844 × 390 the pad's Y sits on the middle of "Pay 100 P and enter", so a tap
+there presses Y. B covers the right part of the picker's Confirm, R and Y hide
+move names, and START covers the scoreboard.
+
+![The start panel on a sideways phone, with the pad's buttons over the Pay button](previews/colosseum-polish/02-landscape-start.jpg)
+
+**Fix:** hide the pad's face buttons, R and START while a Colosseum panel is
+open. Every panel button can be tapped directly.
+
+### 3. Winning the whole run looks like winning bout 1 (medium)
+
+I won the Final with the double-or-nothing bet on, for 5,300 P. The game showed
+the same small box as after bout 1: "Victory! Your army wins the bout." and one
+line more. It does not show your team, what the bet paid or who fought best. A
+lost run ends in the same box too.
+
+Every bout also ends abruptly. No pause is planned between the last blow and the
+result box: after one lost bout it came up with the last damage number still in
+the air and the beaten Pokémon still standing.
+
+![The Champion result: three short lines in a corner box](previews/colosseum-polish/03-champion.jpg)
+
+**Fix:** hold on the winners for about 1.5 s after every last blow. After the
+Final, show a Champion screen with your six Pokémon, the payout added up line by
+line, and the gong and the crowd. After other bouts, add one line naming the
+Pokémon that did the most damage.
+
+### 4. Fights end before you can watch or do anything (small)
+
+Bouts play at 3× by default. In one timed run bout 1 lasted **1.1 s**, bout 2
+lasted 4.8 s and bout 3 lasted 4.6 s. Between two bouts a winner makes six
+presses or more: Continue, a card, Confirm, a prize, To the sand, Start.
+
+There is little to do during the fight. Taking control of a fighter is possible
+only after a bell, and by the numbers below that happens in about **1 bout in
+4**. In my run the screen promised "Hop-in at turn 5" and the bout ended on turn
+4. Keyboard focus also starts on nothing: the first arrow press only finds the
+Pause button.
+
+| Bout | 1 | 2 | 3 | 4 | 5 | Final |
+|---|---|---|---|---|---|---|
+| Chance that the bell rings | 0% | 35% | 35% | 35% | 35% | 100% |
+| Bout already over by the bell's turn | n/a | 25% | 22% | 18% | 18% | 19% |
+| You really can take control | 0% | 26% | 27% | 29% | 29% | 81% |
+
+**Fix:** start at 1× and keep the speed the player picks. Let the player take
+control from turn 1 in every bout. Doc 64 §2.2 already recommends that, but the
+older numbers are still in the game (`hopInChance`, `hopInBellTurns`,
+`hopInPerRun`). It does not change the computer-played odds. Put focus on Pause
+when a bout starts.
+
+### 5. Difficulty zigzags (small)
+
+The balance harness's reference player should win 60 to 75% of openers, and each
+bout should be harder than the last. Both checks **now fail**:
+
+| Bout | 1 | 2 | 3 | 4 | 5 | Final |
+|---|---|---|---|---|---|---|
+| Tuned on 2026-10-31 | 67% | 64% | 62% | 59% | 56% | 47% |
+| Today (600 runs) | **88%** | 55% | **47%** | **80%** | 63% | 65% |
+
+So bout 1 is a gift, bouts 2 and 3 end most runs (35% of runs are over by bout
+3), and bout 4 is a rest. The opponents' levels were last tuned on 2026-10-31,
+and the opponent file has been rebuilt at least six times since, as moves
+changed.
+
+Many fights are also settled before they start. With both sides at their
+default places, 61% of 267 sampled bouts were at least 90% certain one way or
+the other.
+
+**Fix:** tune the six opponent levels again (`opponentLevelGap`), and run the
+harness's check whenever the opponent file is rebuilt, so it cannot drift
+quietly again.
+
+### 6. Cash out ends the run on one press (small)
+
+"Cash out" sits right beside "To the sand", one arrow press away, and asks
+nothing. Before bout 1 it reads "Cash out 0 P": I pressed it and lost the 100 P
+fee and the run for nothing. Before the Final it is the same single press with
+1,900 P in the purse. The bet, by contrast, asks first.
+
+![The bout panel, with Cash out 0 P beside To the sand](previews/colosseum-polish/06-cash-out.jpg)
+
+**Fix:** ask first, naming the amount and that the run ends. Hide the button
+while the purse is 0.
+
+### 7. Kecleon's stall opens when you can afford nothing (small)
+
+If you win bout 1 and lose bout 2, you reach the stall with 50 P. The cheapest
+thing costs 80 P. That is **42% of first visits** for the harness's reference
+player. No card looks out of reach. Pressing one seems to do nothing, because
+the message "The purse can't cover that piece." appears at the end of the list,
+about 280 px below the screen.
+
+![The stall with a 50 P purse and every price above it](previews/colosseum-polish/07-stall.jpg)
+
+**Fix:** gray out what the purse cannot cover and say how much is missing on the
+card. Show the message beside the button at the bottom. Skip the stall when
+nothing is affordable.
+
+### 8. Picker: third Pokémon hidden, Confirm covered (small)
+
+Even at 1920 × 1080 only two of the three starters fit. The third is below the
+edge with no scrollbar. If you click one of its moves to read about it, the move
+card opens **over Confirm**, and a click on Confirm hits the card instead. By
+keyboard it took 19 Tab presses to get from the first starter to Confirm,
+because every move is a stop.
+
+![The move card lying over the Confirm button](previews/colosseum-polish/08-picker.jpg)
+
+**Fix:** put the three choices side by side so all fit. Never place the move card
+over Confirm. Move focus to Confirm once a Pokémon is picked.
+
+### 9. Taking control: the target list is unreadable (small)
+
+With five foes standing, the target rows are squashed into each other and their
+borders run through the names. The move card covers the panel's title and most
+of the key hints. This is the one moment in a bout when the player is in charge.
+
+![The order panel, with lines through the target names](previews/colosseum-polish/09-order-panel.jpg)
+
+**Fix:** give each row its full height and let the list scroll or use two
+columns. Open the move card above the panel.
+
+### 10. Each new bout opens on the last bout's scoreboard (small)
+
+From bout 2 on, the pit is empty while the fighters walk in, and the scoreboard
+still shows the bout before. The Final opened with "Bout 5, Turn 7/40, 0 of 5
+standing" and "No hop-ins left". It lasted about 0.7 s a bout in the timed run, and
+longer when the machine was busy.
+
+![The Final's empty pit under bout 5's scoreboard](previews/colosseum-polish/10-old-scoreboard.jpg)
+
+**Fix:** clear the scoreboard when a bout starts (`startBout()` in
+`colosseum-hud.store.ts` clears the log but not this).
+
+### 11. You pick without knowing who beats whom (medium)
+
+Cards show types, level and moves, but not whether a Pokémon is strong or suits
+the next fight. The choice matters a lot. Over 60 sampled first bouts, the best
+of the three starters won 94% and the worst 58%. In 15% of them one starter won
+10% or less: Slakoth lost every fight to Vigoroth while Electabuzz won every one.
+
+Before the Final, the list of both teams is 2,212 px long in an 863 px window, so
+the two teams are never on screen together. The only explanation elsewhere is
+the manual: 1,416 words, about seven screens, inside the wiki.
+
+![The Final's scouting list, showing only part of one team](previews/colosseum-polish/11-scouting.jpg)
+
+**Fix:** on each card, add a short line such as "Strong against Vigoroth" or
+"Weak to Vigoroth", in words and not as odds. Before a bout, show both teams side
+by side as faces and types, with moves on demand. Open the manual on a half-page
+summary.
+
+### 12. Scoreboard and header words that mislead (small)
+
+- Panels say "Your army" and "Opponent", but the scoreboard says "Red" and
+  "Blue". Only a small star marks yours.
+- "Momentum: Red pressing" showed while Red was behind, 56% HP to 65%. It
+  describes the last three turns, and nothing says so.
+- The header moves on too early: bout 1's result appears under "Bout 2 of 6".
+- Every name in the scouting list carries "×1".
+
+![The scoreboard saying Red is pressing while Red has less HP](previews/colosseum-polish/12-scoreboard.jpg)
+
+**Fix:** use "Your army" and "Opponent" everywhere, drop the momentum line, keep
+the header on the bout just fought until Continue, and drop "×1".
+
+## How this was checked
+
+- **Played** in the e2e build on 2026-12-23, in a headless Chromium: at 1920 ×
+  1080 by mouse and keyboard, and at 390 × 844 and 844 × 390 with touch. At
+  1920 × 1080: won and lost bouts, one run lost on hearts, a cash out, and one
+  full run to Champion with the bet on. On the phones: one run each, up to bout
+  1's result. Buttons a finger could not reach there were pressed by script.
+- **3D and 2D.** The start and bout 1 were seen in 3D, the rest in 2D. The test
+  machine has no graphics card, so nothing here judges smoothness.
+- **Times** come from one three-bout run at 960 × 540 in 2D, at about 20 frames a
+  second. Other bouts and faster machines will differ.
+- **Balance** is `pnpm sim:colosseum runs` with 600 runs each for the `steady`
+  and `random` players. The starter and "settled before they start" numbers come
+  from a one-off script on the same code (60 cards, 30 fights for each matchup).
+  Neither player moves its fighters or takes control, so a careful person will
+  do better than these numbers.
+- **Not checked:** a physical controller, a real phone, Spanish and Japanese,
+  sound, and using a seed or an orb in a bout.
+
+## Open items
+
+- none (report only: the fixes wait for the owner's pick below, and each one
+  picked becomes its own ticket)
+
+## Question for the owner
+
+**Which of the 12 should we fix?** I recommend 1 to 7 first: 1 and 2 let phone
+players in, 3 to 5 make the fights worth watching, and 6 and 7 stop players
+losing money or getting stuck by accident. The alternative is all 12.
