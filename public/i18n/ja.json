@@ -19642,6 +19642,7 @@
             },
             "trap": {
                 "floated-over": "{{name}}は {{trap}}の うえを うかんで とおりすぎた！",
+                "found": "{{name}}は {{trap}}を みつけた！",
                 "sensed": "{{name}}は かくれた ワナに きづいて よけた！",
                 "smashed": "{{name}}は {{trap}}を こわした！",
                 "sprung": "しまった！ {{trap}}だ！",

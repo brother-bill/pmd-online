@@ -1440,6 +1440,7 @@
         "dungeon.log.trap.chestnut": ["935f73e9b8708620","935f73e9b8708620"],
         "dungeon.log.trap.explosion": ["85bc95ae2a89f9e7","85bc95ae2a89f9e7"],
         "dungeon.log.trap.floated-over": ["204206b3172fa9a7","204206b3172fa9a7"],
+        "dungeon.log.trap.found": ["f1c076af58dae2d4","f1c076af58dae2d4"],
         "dungeon.log.trap.grimy": ["bc912cb4cab88416","bc912cb4cab88416"],
         "dungeon.log.trap.grudge": ["c258298ba46ce073","c258298ba46ce073"],
         "dungeon.log.trap.grudge-drained": ["d5a5f9cbfd858ae4","d5a5f9cbfd858ae4"],

@@ -69,7 +69,7 @@ function harness({ ledger = new MoveRankLedger(), teamRanks = true }: HarnessOpt
         syncEntities: vi.fn(), setEndReason: vi.fn(), endDungeon: vi.fn(),
         allyTacticFor: () => 'normal' as const,
     };
-    const engine = new TurnEngine(store as never, grid, {} as never, player as never, {} as never);
+    const engine = new TurnEngine(store as never, grid, {} as never, player as never, { getTileStateAt: () => undefined } as never);
     vi.spyOn(engine, 'isWalkable').mockReturnValue(true);
     engine.setEnemies([enemy]);
     engine.setMoveRankLedger(ledger);

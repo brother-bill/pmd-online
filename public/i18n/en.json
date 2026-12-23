@@ -20193,6 +20193,7 @@
             },
             "trap": {
                 "floated-over": "{{name}} floated over {{trap}}!",
+                "found": "{{name}} found {{trap}}!",
                 "sensed": "{{name}} sensed a hidden trap and avoided it!",
                 "smashed": "{{name}} smashed the {{trap}}!",
                 "sprung": "Oh no! It's {{trap}}!",

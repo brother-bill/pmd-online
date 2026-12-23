@@ -19642,6 +19642,7 @@
             },
             "trap": {
                 "floated-over": "¡{{name}} pasó flotando sobre {{trap}}!",
+                "found": "¡{{name}} encontró {{trap}}!",
                 "sensed": "¡{{name}} detectó una trampa oculta y la esquivó!",
                 "smashed": "¡{{name}} destrozó {{trap}}!",
                 "sprung": "¡Oh, no! ¡Es {{trap}}!",
