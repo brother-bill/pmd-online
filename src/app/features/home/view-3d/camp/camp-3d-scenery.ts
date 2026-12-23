@@ -8,7 +8,7 @@ import { MODEL_REGISTRY, sceneryModelId, type ModelId, type SceneryKind } from '
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
 import type { FoliageBound } from './camp-3d-camera-clear';
-import type { FoliageKeepOut, FoliageStandIn } from './camp-3d-foliage';
+import type { FoliageKeepOut, FoliageStandIn } from './camp-3d-foliage-ground';
 import type { Camp3dModelSource } from './camp-3d-props';
 import type { CampWorld } from './camp-world';
 

@@ -325,7 +325,24 @@ describe('the under-layer', () => {
     });
 });
 
+/** Blades a layer submits before culling: its carrier tile's and every other tile's. */
+const drawnOver = (layer: THREE.Object3D) => [layer, ...layer.children]
+    .reduce((sum, tile) => sum + (tile.visible ? ((tile as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount : 0), 0);
+
 describe('CampBladeGrass', () => {
+    it('cuts each layer into tiles the camera culls on its own, few enough to draw', () => {
+        const grass = new CampBladeGrass(world, foliageUniforms(), { seed: 'forest', share: 0.02, keepOut });
+        grass.applyGraphics(graphicsPreset('ultra'));
+        const tiles = [grass.mesh, grass.underMesh].map(layer => [layer, ...layer.children] as THREE.Mesh[]);
+        // The most a camera that saw the whole lawn would draw (57 and 17 at the full count, 2026-12-20); the start view draws about a third of it.
+        expect(tiles[0].length).toBeGreaterThan(20);
+        expect(tiles[0].length).toBeLessThanOrEqual(60);
+        expect(tiles[1].length).toBeGreaterThan(5);
+        expect(tiles[1].length).toBeLessThanOrEqual(25);
+        expect(tiles.flat().every(tile => tile.frustumCulled && !tile.castShadow && tile.receiveShadow && tile.material === grass.mesh.material)).toBe(true);
+        grass.dispose();
+    });
+
     it('is two opaque draws on one material, the blades and the under-layer, casting nothing, receiving the sun\'s shadow', () => {
         const grass = new CampBladeGrass(world, foliageUniforms(), { seed: 'forest', share: 0.02, keepOut });
         expect(grass.group.name).toBe('camp-3d-grass');
@@ -340,8 +357,8 @@ describe('CampBladeGrass', () => {
             expect(['aRoot', 'aShape', 'aColour', 'aGround', 'aKind'].every(name => mesh.geometry.getAttribute(name) !== undefined)).toBe(true);
             expect([mesh.castShadow, mesh.receiveShadow]).toEqual([false, true]);
         }
-        expect(grass.mesh.geometry.index!.count / 3).toBe(BLADE_TRIANGLES);
-        expect(grass.underMesh.geometry.index!.count / 3).toBe(UNDER_TRIANGLES);
+        expect(grass.mesh.geometry.drawRange.count / 3).toBe(BLADE_TRIANGLES);
+        expect(grass.underMesh.geometry.drawRange.count / 3).toBe(UNDER_TRIANGLES);
         const material = grass.mesh.material;
         expect(material).toBeInstanceOf(THREE.MeshLambertMaterial);
         expect([material.transparent, material.depthWrite, material.side, material.fog]).toEqual([false, true, THREE.DoubleSide, true]);
@@ -359,7 +376,7 @@ describe('CampBladeGrass', () => {
             const expected = max.map(m => (settings.foliageDensity >= CAMP_3D.grass.fromDensity ? Math.floor(m * settings.foliageDensity) : 0));
             expect(grass.counts, preset).toEqual(expected);
             expect(grass.count, preset).toBe(expected[0] + expected[1]);
-            expect([grass.mesh.geometry.instanceCount, grass.underMesh.geometry.instanceCount], preset).toEqual(expected);
+            expect([drawnOver(grass.mesh), drawnOver(grass.underMesh)], preset).toEqual(expected);
             expect([grass.mesh.visible, grass.underMesh.visible], preset).toEqual(expected.map(e => e > 0));
             expect(grass.triangles, preset).toBe(expected[0] * BLADE_TRIANGLES + expected[1] * UNDER_TRIANGLES);
         }
@@ -380,14 +397,13 @@ describe('CampBladeGrass', () => {
         low.applyGraphics(graphicsPreset('medium'));
         const medium = low.scatter.count;
         expect(medium).toBe(Math.floor(low.scatter.max * graphicsPreset('medium').foliageDensity));
-        const aRoot = low.mesh.geometry.getAttribute('aRoot') as THREE.InstancedBufferAttribute;
-        const aKind = low.underMesh.geometry.getAttribute('aKind') as THREE.InstancedBufferAttribute;
-        const underMedium = low.under.count;
-        const version = aRoot.version;
+        const { mesh, underMesh } = low;
+        expect([drawnOver(mesh), drawnOver(underMesh)]).toEqual(low.counts);
         low.applyGraphics(graphicsPreset('ultra'));
-        expect(aRoot.version).toBeGreaterThan(version);
-        expect(aRoot.updateRanges).toEqual([{ start: medium * 4, count: (low.scatter.count - medium) * 4 }]);
-        expect(aKind.updateRanges).toEqual([{ start: underMedium * 4, count: (low.under.count - underMedium) * 4 }]);
+        expect(low.scatter.count).toBeGreaterThan(medium);
+        // Laid out again on the same carriers, which the AO pass's list holds.
+        expect([low.mesh, low.underMesh]).toEqual([mesh, underMesh]);
+        expect([drawnOver(mesh), drawnOver(underMesh)]).toEqual(low.counts);
         const once = scatterCampBlades(world, 'forest', low.scatter.max, keepOut);
         expect(low.scatter.root.slice(0, low.scatter.count * 4)).toEqual(once.root.slice(0, low.scatter.count * 4));
         expect(low.scatter.colour.slice(0, low.scatter.count * 4)).toEqual(once.colour.slice(0, low.scatter.count * 4));

@@ -1,0 +1,388 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+
+import { OUTLINE_NORMAL } from '../../../../shared/lib/three/object-outline';
+import type { PackRoomPart } from './pack-room';
+import type { DecorPiece, DecorState } from './pack-room-decor';
+import { PackRoomEditor } from './pack-room-editor';
+import { PackPieces } from './pack-room-pieces';
+import { PackSet } from './pack-room-set';
+
+const PART: PackRoomPart = { file: 1, col: 0, row: 0 };
+
+function block(name: string, size: readonly [number, number, number], at: readonly [number, number, number], material: THREE.Material): THREE.Mesh {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+    mesh.name = name;
+    mesh.position.set(at[0], at[1] + size[1] / 2, at[2]);
+    return mesh;
+}
+
+/** A bare room to the pack's plot: two walls, a table with a cup on it, a cabinet with a drawer, a picture and a box. */
+function room(): THREE.Object3D {
+    const paint = new THREE.MeshStandardMaterial({ name: 'paint' });
+    const top = new THREE.Group();
+    const cabinet = block('R1_Cabinet_1', [0.8, 0.6, 0.4], [1.5, 0, -3.5], paint);
+    const drawer = block('R1_Cabinet_1_Drawer_1', [0.6, 0.2, 0.36], [0, -0.1, 0.05], paint);
+    cabinet.add(drawer);
+    top.add(
+        block('R1_Floor_1', [4.8, 0.2, 8.8], [-0.1, -0.2, 0], paint),
+        block('R1_Wall_1', [4.8, 3.5, 0.3], [-0.1, 0, -4.25], paint),
+        block('R1_Wall_2', [0.3, 3.5, 8.8], [-2.35, 0, 0], paint),
+        block('R1_Table_1', [1, 0.7, 0.8], [0, 0, 0], paint),
+        block('R1_Cup_1', [0.12, 0.15, 0.12], [0.2, 0.7, 0], paint),
+        block('R1_Painting_1', [0.05, 0.6, 0.8], [-2.17, 1.6, 1], paint),
+        block('R1_Box_1', [0.5, 0.5, 0.5], [0, 0, 2.5], paint),
+        cabinet,
+    );
+    const root = new THREE.Group();
+    root.add(top);
+    return root;
+}
+
+function start(root: THREE.Object3D = room()) {
+    const pack = new PackPieces([{ part: PART, root }]);
+    let set = new PackSet(pack.build(pack.first));
+    const kept: (readonly DecorPiece[] | null)[] = [];
+    let state!: DecorState;
+    let pieces: readonly DecorPiece[] = pack.first;
+    const editor = new PackRoomEditor({
+        set: () => set,
+        pieces: () => pack,
+        rebuild: next => {
+            pieces = next;
+            const built = new PackSet(pack.build(next), set);
+            built.keep(set);
+            set = built;
+        },
+        azimuth: () => 0,
+        onState: next => { state = next; },
+        onKeep: next => kept.push(next),
+    });
+    editor.open(pack.first);
+    const id = (name: string): string => pack.first.find(piece => piece.name === name)!.id;
+    /** From up and in front, at a point of the room. */
+    const ray = (x: number, y: number, z: number): THREE.Raycaster => {
+        const from = new THREE.Vector3(x + 1, y + 4, z + 3);
+        return new THREE.Raycaster(from, new THREE.Vector3(x, y, z).sub(from).normalize());
+    };
+    const at = (name: string): DecorPiece => pieces.find(piece => piece.name === name)!;
+    const settle = (): void => editor.step(1);
+    return { pack, editor, ray, id, at, settle, kept, set: () => set, state: () => state };
+}
+
+describe('decorating a room', () => {
+    it('reads how the pack holds each piece up', () => {
+        const { pack } = start();
+        const of = (name: string) => pack.first.find(piece => piece.name === name)!;
+        expect(pack.first).toHaveLength(5);
+        expect(of('R1_Cup_1').on).toBe(of('R1_Table_1').id);
+        expect(of('R1_Table_1').on).toBeNull();
+        expect(pack.ways(of('R1_Painting_1'))).toMatchObject({ mount: 'wall', faces: 90 });
+        expect(pack.ways(of('R1_Box_1')).mount).toBe('stand');
+    });
+
+    it('only chooses what is clicked, and lets it go at a click on the floor', () => {
+        const { editor, ray, at, state, pack, set } = start();
+        editor.press(ray(0, 0.7, 0.3));
+        expect(state()).toMatchObject({ chosen: 'Table', piece: { file: 1, name: 'R1_Table_1' }, following: false, unsaved: false });
+        expect(set().marked).not.toBeNull();
+        editor.press(ray(1.2, 0, 1.2));
+        expect(state()).toMatchObject({ chosen: null, piece: null });
+        expect(at('R1_Table_1')).toEqual(pack.first.find(({ name }) => name === 'R1_Table_1'));
+    });
+
+    it('holds a dragged piece by the point it was grabbed at, on the floor and on a wall', () => {
+        const { editor, ray, settle, id, set } = start();
+        const at = (name: string): DecorPiece => editor.arranged.find(piece => piece.name === name)!;
+        const box = at('R1_Box_1');
+        const from = ray(0.18, 0.5, 2.68);
+        editor.choose(id('R1_Box_1'));
+        expect(editor.isOnChosen(from)).toBe(true);
+        expect(editor.isOnChosen(ray(1.2, 0, 1.2))).toBe(false);
+        editor.grab(from);
+        editor.place(from);
+        expect(at('R1_Box_1').x).toBeCloseTo(box.x);
+        expect(at('R1_Box_1').z).toBeCloseTo(box.z);
+        editor.place(ray(0.68, 0.5, 2.98));
+        editor.drop();
+        settle();
+        expect(at('R1_Box_1').x).toBeCloseTo(box.x + 0.5);
+        expect(at('R1_Box_1').z).toBeCloseTo(box.z + 0.3);
+
+        // A picture taken near its corner stays under the pointer, and on its wall.
+        const look = (y: number, z: number): THREE.Raycaster => new THREE.Raycaster(new THREE.Vector3(1.5, y, z), new THREE.Vector3(-1, 0, 0));
+        const before = at('R1_Painting_1');
+        editor.choose(id('R1_Painting_1'));
+        editor.grab(look(2.1, 1.3));
+        editor.place(look(2.1, 1.3));
+        expect(at('R1_Painting_1').z).toBeCloseTo(before.z);
+        editor.place(look(2.3, 0.3));
+        editor.drop();
+        settle();
+        expect(at('R1_Painting_1').z).toBeCloseTo(before.z - 1);
+        expect(at('R1_Painting_1').y).toBeCloseTo(before.y + 0.2);
+        expect(at('R1_Painting_1').turn).toBe(before.turn);
+        expect(set().boxOf(id('R1_Painting_1')).min.x).toBeGreaterThan(-2.2);
+    });
+
+    it('lets a piece lowered from its place go back up to it, however high and tight that was', () => {
+        // Hung against the top of the wall, with half of it inside a beam: tighter than any other place may be.
+        const root = room();
+        const paint = new THREE.MeshStandardMaterial({ name: 'paint' });
+        root.children[0].add(block('R1_Painting_2', [0.05, 0.5, 0.8], [-2.17, 3.2, -2], paint), block('R1_Shelf_1', [0.4, 0.3, 1.2], [-2.0, 3.2, -2], paint));
+        const { editor, settle, id, state } = start(root);
+        const at = (): DecorPiece => editor.arranged.find(piece => piece.name === 'R1_Painting_2')!;
+        const home = at();
+        const slide = (y: number): void => {
+            editor.hold();
+            editor.slide({ x: 0, y, z: 0, turn: 0 });
+            editor.drop();
+            settle();
+        };
+        editor.choose(id('R1_Painting_2'));
+        slide(-0.9);
+        expect(at().y).toBeCloseTo(home.y - 0.9);
+        slide(0.87);
+        expect(at()).toEqual(home);
+        expect(state()).toMatchObject({ fits: true, changed: false });
+        slide(-0.9);
+        for (let i = 0; i < 30; i++) editor.raiseBy(1);
+        settle();
+        expect(at().y).toBeCloseTo(home.y);
+    });
+
+    it('stands nothing on top of a wall', () => {
+        const { editor, id } = start();
+        const y = (): number => editor.arranged.find(({ name }) => name === 'R1_Box_1')!.y;
+        editor.take(id('R1_Box_1'));
+        editor.place(new THREE.Raycaster(new THREE.Vector3(0.5, 6, -4.2), new THREE.Vector3(0, -1, 0.01).normalize()));
+        expect(y()).toBeLessThan(0.1);
+        editor.place(new THREE.Raycaster(new THREE.Vector3(1, 3.4, 0), new THREE.Vector3(-0.2, 0, -1).normalize()));
+        expect(y()).toBeLessThan(0.1);
+    });
+
+    it('drops a dragged piece at the last place it fitted', () => {
+        const { editor, ray, settle, id, state } = start();
+        const at = (name: string): DecorPiece => editor.arranged.find(piece => piece.name === name)!;
+        const from = ray(0, 0.5, 2.5);
+        editor.choose(id('R1_Box_1'));
+        editor.grab(from);
+        editor.place(ray(0.5, 0.5, 2.5));
+        const good = at('R1_Box_1');
+        expect(state().fits).toBe(true);
+        editor.place(ray(0.3, 0.5, 0.45));
+        expect(state().fits).toBe(false);
+        editor.drop();
+        settle();
+        expect(at('R1_Box_1')).toMatchObject({ x: good.x, z: good.z });
+        expect(state()).toMatchObject({ following: false, fits: true });
+    });
+
+    it('keeps nothing until it is saved, and goes back to what was', () => {
+        const { editor, at, id, kept, state } = start();
+        editor.choose(id('R1_Box_1'));
+        editor.nudge(1, 0);
+        expect(state().unsaved).toBe(true);
+        expect(kept).toEqual([]);
+        editor.save();
+        expect(kept).toHaveLength(1);
+        expect(state()).toMatchObject({ unsaved: false, changed: true });
+        const saved = at('R1_Box_1').x;
+        editor.nudge(1, 0);
+        editor.discard();
+        expect(at('R1_Box_1').x).toBeCloseTo(saved);
+        expect(state()).toMatchObject({ unsaved: false, canUndo: false, chosen: null });
+        expect(kept).toHaveLength(1);
+    });
+
+    it('shows another arrangement without changing the room, until it is kept', () => {
+        const { editor, at, pack, state } = start();
+        const other = pack.first.filter(({ name }) => name === 'R1_Box_1');
+        editor.tryOut(other);
+        expect(at('R1_Table_1')).toBeUndefined();
+        expect(state().trying).toBe(true);
+        expect(editor.settled()).toEqual(pack.first);
+        editor.reject();
+        expect(at('R1_Table_1')).toBeDefined();
+        expect(state()).toMatchObject({ trying: false, unsaved: false, canUndo: false });
+
+        // However many were looked at, keeping one is one step to undo.
+        editor.tryOut([]);
+        editor.tryOut(other);
+        editor.accept();
+        expect(state()).toMatchObject({ trying: false, unsaved: true, canUndo: true });
+        editor.undo();
+        expect(at('R1_Table_1')).toBeDefined();
+        expect(state()).toMatchObject({ unsaved: false, canUndo: false });
+    });
+
+    it('picks a table up with its cup, puts it down elsewhere, and undoes it', () => {
+        const { editor, ray, at, settle, kept, state, pack, id } = start();
+        editor.take(id('R1_Table_1'));
+        expect(state()).toMatchObject({ chosen: 'Table', following: true });
+        editor.press(ray(1.2, 0, 1.2));
+        expect(state().following).toBe(false);
+        settle();
+        const table = at('R1_Table_1');
+        expect(table.z).toBeGreaterThan(0.8);
+        expect(at('R1_Cup_1').x - table.x).toBeCloseTo(0.2);
+        expect(at('R1_Cup_1').y).toBeCloseTo(0.7);
+        editor.save();
+        expect(kept.at(-1)).toHaveLength(5);
+        editor.undo();
+        expect(at('R1_Table_1')).toEqual(pack.first.find(({ name }) => name === 'R1_Table_1'));
+        editor.save();
+        expect(kept.at(-1)).toBeNull();
+    });
+
+    it('stacks a cup on a box, which carries it from then on', () => {
+        const { editor, ray, at, settle, id } = start();
+        editor.take(id('R1_Cup_1'));
+        editor.press(ray(0.1, 0.5, 2.5));
+        settle();
+        expect(at('R1_Cup_1')).toMatchObject({ on: id('R1_Box_1') });
+        expect(at('R1_Cup_1').y).toBeCloseTo(0.5);
+        editor.take(id('R1_Box_1'));
+        const before = at('R1_Cup_1').x;
+        editor.nudge(1, 0);
+        editor.putDown();
+        settle();
+        expect(at('R1_Cup_1').x).toBeCloseTo(before + 0.1);
+    });
+
+    it('will not balance a box on a cup, nor push one piece into another', () => {
+        const { editor, ray, at, id, state, pack } = start();
+        editor.take(id('R1_Box_1'));
+        const cup = at('R1_Cup_1');
+        editor.place(ray(cup.x, 0.85, cup.z));
+        expect(state().fits).toBe(false);
+        editor.place(ray(0.3, 0, 0.45));
+        expect(state().fits).toBe(false);
+        expect(editor.putDown()).toBe(false);
+        editor.cancel();
+        expect(at('R1_Box_1')).toEqual(pack.first.find(({ name }) => name === 'R1_Box_1'));
+    });
+
+    it('hangs a picture on the other wall, turned to look into the room', () => {
+        const { editor, at, settle, id, set } = start();
+        editor.take(id('R1_Painting_1'));
+        const front = new THREE.Raycaster(new THREE.Vector3(0.5, 2, 0), new THREE.Vector3(0, 0, -1));
+        editor.press(front);
+        settle();
+        expect(at('R1_Painting_1').turn).toBe(270);
+        const box = set().boxOf(id('R1_Painting_1'));
+        expect(box.max.x - box.min.x).toBeCloseTo(0.8);
+        expect(box.min.z).toBeGreaterThanOrEqual(-4.1);
+        expect(box.min.z).toBeLessThan(-4.07);
+    });
+
+    it('moves a picture along all three axes, off its wall and back', () => {
+        const { editor, at, settle, id } = start();
+        const home = at('R1_Painting_1');
+        editor.choose(id('R1_Painting_1'));
+        expect(editor.hold()).toBe(true);
+        editor.slide({ x: 1.2, y: -0.4, z: 0.5, turn: 0 });
+        expect(editor.fitting).toBe(true);
+        editor.drop();
+        settle();
+        const off = at('R1_Painting_1');
+        expect([off.x - home.x, off.y - home.y, off.z - home.z].map(by => by.toFixed(2))).toEqual(['1.20', '-0.40', '0.50']);
+        editor.push(-1.2, 0.4, -0.5);
+        settle();
+        const back = at('R1_Painting_1');
+        expect([back.x, back.y, back.z].map(value => value.toFixed(2))).toEqual([home.x, home.y, home.z].map(value => value.toFixed(2)));
+    });
+
+    it('builds again after a piece in hand was ringed, which writes into its shape', () => {
+        const { editor, at, settle, id, set } = start();
+        for (const turn of [1, 2]) {
+            editor.take(id('R1_Table_1'));
+            set().marked!.traverse(object => {
+                const { geometry } = object as THREE.Mesh;
+                geometry?.setAttribute(OUTLINE_NORMAL, geometry.getAttribute('normal').clone());
+            });
+            editor.turn(1);
+            editor.putDown();
+            settle();
+            expect(at('R1_Table_1').turn).toBe(turn * 15);
+        }
+    });
+
+    it('keeps every piece inside the walls, and nudges finely when asked', () => {
+        const { editor, at, settle, id, set } = start();
+        editor.take(id('R1_Box_1'));
+        for (let i = 0; i < 60; i++) editor.nudge(-1, 0);
+        editor.putDown();
+        settle();
+        expect(set().boxOf(id('R1_Box_1')).min.x).toBeGreaterThanOrEqual(set().inside().minX - 0.05);
+        const { x } = at('R1_Box_1');
+        editor.fine = true;
+        editor.nudge(1, 0);
+        settle();
+        expect(at('R1_Box_1').x).toBeCloseTo(x + 0.01);
+    });
+
+    it('opens a turned cabinet\'s drawer the way the cabinet now looks', () => {
+        const { editor, settle, id, set } = start();
+        editor.take(id('R1_Cabinet_1'));
+        for (let i = 0; i < 6; i++) editor.turn(1);
+        editor.putDown();
+        settle();
+        const reach = (): number => {
+            const box = new THREE.Box3();
+            set().group.updateMatrixWorld(true);
+            set().group.traverse(object => { if (object.name.startsWith('pack-room-R1_Cabinet_1_Drawer')) box.setFromObject(object, true); });
+            return box.max.x;
+        };
+        const shut = reach();
+        const box = set().boxOf(id('R1_Cabinet_1'));
+        const middle = box.getCenter(new THREE.Vector3());
+        // Turned a quarter, its front looks along +x.
+        const hit = set().pointedAt(new THREE.Raycaster(new THREE.Vector3(middle.x + 3, 0.3, middle.z), new THREE.Vector3(-1, 0, 0)));
+        expect(hit?.use.action()).toBe('open');
+        hit!.use.act(hit!.at);
+        set().step(1, true);
+        expect(reach()).toBeGreaterThan(shut + 0.1);
+    });
+
+    it('brings in a copy in hand, and leaves nothing behind when it is not wanted', () => {
+        const { editor, settle, kept, state, set } = start();
+        editor.add(1, 'R1_Box_1', { x: 1.2, z: 1 });
+        expect(state()).toMatchObject({ chosen: 'Box', following: true });
+        editor.cancel();
+        expect(set().boxOf('R1_Box_1+1').isEmpty()).toBe(true);
+        editor.add(1, 'R1_Box_1', { x: 1.2, z: 1 });
+        editor.putDown();
+        settle();
+        editor.save();
+        expect(kept.at(-1)).toHaveLength(6);
+        editor.startOver();
+        editor.save();
+        expect(kept.at(-1)).toBeNull();
+    });
+
+    it('takes in what someone else turned and opened, as no step of its own', () => {
+        const { editor, set, id, settle } = start();
+        const heard: [string, boolean][] = [];
+        const listen = (): void => { set().switched = (key, on) => heard.push([key, on]); };
+        listen();
+        const drawer = set().useOf(id('R1_Cabinet_1'))!;
+        drawer.act({ x: 0, z: 0 });
+        const [[key]] = heard;
+        expect(heard).toEqual([[key, true]]);
+        set().setSwitches(new Map([[key, false], ['a door of another room', true]]));
+        expect(drawer.action()).toBe('open');
+        expect(heard).toHaveLength(1);
+
+        const turned = (pieces: readonly DecorPiece[]): readonly DecorPiece[] => pieces.map(piece => (piece.name === 'R1_Box_1' ? { ...piece, turn: 90 } : piece));
+        editor.take(id('R1_Box_1'));
+        expect(editor.adopt(turned)).toBe(false);
+        editor.cancel();
+        expect(editor.adopt(turned)).toBe(true);
+        settle();
+        const box = (): DecorPiece => editor.arranged.find(({ name }) => name === 'R1_Box_1')!;
+        expect(box().turn).toBe(90);
+        editor.undo();
+        expect(box().turn).toBe(90);
+    });
+});

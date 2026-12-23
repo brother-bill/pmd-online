@@ -71,9 +71,9 @@ describe('dedicated base room input', () => {
         expect(useFurniture).not.toHaveBeenCalled();
     });
 
-    it('dispatches a walk-up to the Crafting Table as the craft verb, opening on its tab', () => {
+    it('dispatches a walk-up to the Crafting Table as the craft verb, opening on its trade', () => {
         // What `PlotScene.dispatch`'s `craft` case hands `CraftingDialogComponent`:
-        // the pressed station selected among every station on the plot.
+        // the trade the pressed piece stands for.
         const workshop: RoomLayout = { id: 'main', w: 8, h: 6, placed: [
             { instanceId: 'bench-1', furnitureId: 'crafting_table', x: 3, y: 2, rot: 0, layer: 'object' },
             { instanceId: 'loom-1', furnitureId: 'loom', x: 0, y: 0, rot: 0, layer: 'object' },
@@ -83,11 +83,11 @@ describe('dedicated base room input', () => {
             useFurniture: () => {
                 const interaction = resolveHomeInteract(workshop, { x: 4, y: 3 }, { readOnly: false });
                 if (interaction?.kind === 'verb' && interaction.target.verb.verb === 'craft') {
-                    use(homeCraftingOpening(interaction.target.def, [workshop]));
+                    use(homeCraftingOpening(interaction.target.def));
                 }
             },
         });
-        expect(use).toHaveBeenCalledExactlyOnceWith({ station: 'table', stations: ['table', 'loom'] });
+        expect(use).toHaveBeenCalledExactlyOnceWith({ station: 'table' });
     });
 });
 
@@ -330,7 +330,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         const outdoors = {
             ...WALK_HELPERS,
             stagingGeneration: 1, structureLoad: 0, suspendOutdoorLighting: vi.fn(), restaging: true, editor,
-            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, to3d: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         };
         try {
             editor.setInsideHouse(true, room);
@@ -357,7 +357,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             roomScene: true, stagingGeneration: 1, structureLoad: 0, suspendOutdoorLighting: vi.fn(),
             editor: { leaveHouse: vi.fn(), setBlockedGround: vi.fn(), setHouseDoor: vi.fn() },
             home3dWalk: { leaveRoom, isOpen: () => false },
-            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, to3d: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         };
         try {
             try {
@@ -376,7 +376,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             ...WALK_HELPERS,
             stagingGeneration: 1, structureLoad: 0, suspendOutdoorLighting: vi.fn(),
             editor: { leaveHouse: () => { throw new Error('teardown'); } },
-            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, to3d: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         };
         try {
             expect(() => staging.onShutdown.call(subject)).toThrow('teardown');
@@ -466,16 +466,16 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
 
 // ─── the room scene and the camp's 3D view (ticket #3303) ───
 describe('the dedicated room scene never touches the camp view', () => {
-    it('toggles the room walk on J, and its facts are never asked for the camp', () => {
-        const camp3dWalk = { pilots: vi.fn(() => true), attachSource: vi.fn(), toggle: vi.fn(), leavePlot: vi.fn(async () => {}) };
-        const home3dWalk = { toggle: vi.fn() };
+    it('asks the room walk for 3D on J, and its facts are never asked for the camp', () => {
+        const camp3dWalk = { pilots: vi.fn(() => true), attachSource: vi.fn(), to3d: vi.fn(), leavePlot: vi.fn(async () => {}) };
+        const home3dWalk = { to3d: vi.fn() };
         const scene = Object.create(HomeRoomScene.prototype) as HomeRoomScene;
         Object.assign(scene, { roomScene: true, camp3dWalk, home3dWalk, isUiCaptured: () => false });
         Reflect.get(PlotScene.prototype, 'attachCamp3d').call(scene);
-        Reflect.get(PlotScene.prototype, 'toggle3dView').call(scene);
+        Reflect.get(PlotScene.prototype, 'try3dView').call(scene);
         expect(camp3dWalk.attachSource).not.toHaveBeenCalled();
-        expect(camp3dWalk.toggle).not.toHaveBeenCalled();
-        expect(home3dWalk.toggle).toHaveBeenCalledOnce();
+        expect(camp3dWalk.to3d).not.toHaveBeenCalled();
+        expect(home3dWalk.to3d).toHaveBeenCalledOnce();
     });
 });
 

@@ -29,29 +29,18 @@ import { playerPos, waitForPlayerControl } from '../helpers/walk';
  * subject, so it is the only page load this file buys. The road back from the
  * plot is `plot-round-trip`'s; the next test's reset walks home from the plot.
  *
- * WHICH house stands there follows the story's hero (#1365): from the deed
- * on, a hero on a starter line gets that line's themed house
- * (`homeStructureFor`), and the plain `house` is only for a hero on no line or
- * an unreadable cast. The hero is the starter the fixture's reset stamps
- * (`DEFAULT_STARTER`, Charmander). The reset wipes the profile and the roster
- * and re-stamps it every test, so no earlier test's quiz reaches this one,
- * and the arrange below reads the cast back so that coupling is checked here
- * rather than assumed. Until 2026-11-14 this file still expected the plain
- * house, which can only pass on a page whose objects manifest lacks the hero
- * row (`drawableOnCdn` then draws the plain house). The live manifest has
- * carried it since 2026-11-10, and build-sites run 43572939467 got `h1s02`.
- * That this seed resolves to `h1s02` through the real cast reader is
- * `home-arrival.service.spec.ts`'s too.
+ * The house drawn there is the plain `house` for every hero (owner
+ * 2026-12-21, `drawableHouse`): `plotBase().house` is the structure 2D draws.
+ * The Charmander line's own id, `h1s02`, only names the 3D camp's model;
+ * that this seed resolves to it is `home-arrival.service.spec.ts`'s.
  */
 
 /**
- * The hero the reset stamps, the partner this test recruits, and the house
- * that hero's line stands at tier 1 (`HERO_HOUSE_CODES.charmander`). A change
+ * The hero the reset stamps, and the partner this test recruits. A change
  * to `DEFAULT_STARTER` fails the first check below, naming this pair.
  */
 const HERO = 'Charmander';
 const PARTNER = 'Pikachu';
-const HERO_HOUSE = 'h1s02';
 
 /** Square v5's plaza spawn (`v4Spawn`, the descriptor's `spawnDefault`), and its west-road arrival. */
 const PLAZA_SPAWN = { x: 504, y: 309 };
@@ -111,9 +100,8 @@ test('welcomed Play starts in the plaza and the purchased home is one road west'
     // Require the owned house to finish drawing before inspecting this base.
     await expect(async () => {
         const readyBase = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
-        // Tier 1's house in the hero's design: not the tier-0 tent, and not the
-        // plain house a hero on no starter line would get.
-        expect(readyBase.house).toBe(HERO_HOUSE);
+        // Tier 1's house, not the tier-0 tent.
+        expect(readyBase.house).toBe('house');
         expect(readyBase.houseDrawn).toBe(true);
     }).toPass({ timeout: 30_000 });
     const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());

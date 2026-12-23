@@ -67,6 +67,13 @@ export const environment = {
      */
     serviceWorker: false,
     /**
+     * Where the purchased art packs' files are, with a slash at the end
+     * (`shared/config/pack-assets.ts`); empty = the packs are off. Dev reads
+     * them from this computer's own pack server. Production stays empty until
+     * the owner has put the files on the CDN (`environment.spec.ts`).
+     */
+    packsUrl: 'http://localhost:8098/',
+    /**
      * The public half of the key a LOCAL api-time signs attestations with
      * (base64 of the raw 32 bytes); empty = the published
      * `PMD_REGISTRY_PUBLIC_KEY`, which only the production server signs with.

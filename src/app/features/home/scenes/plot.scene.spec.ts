@@ -11,6 +11,7 @@ describe('PlotScene consumes only this visit mounted supports', () => {
             { name: 'Ground Surfaces', type: 'objectgroup', objects: [{ x: 0, y: 0, width: 24, height: 24, properties: { style: 'wood-deck', sheet: GROUND_TIMBER.sheet } }] },
         ] });
         const scene = Object.create(PlotScene.prototype) as PlotScene;
+        Object.assign(scene, { view2d: { camp: () => false, room: () => false } });
         Object.assign(scene, { map: data, descriptor: { key: 'river' }, textures: { exists: () => true }, cache: { tilemap: { get: () => ({ data }) } } });
         const supports = (key: string) => Reflect.get(PlotScene.prototype, 'yardSupports').call(scene, { key });
         expect(supports('river')).toEqual([]);
@@ -45,15 +46,16 @@ function welcomeFixture(historic = false) {
         const mutation = write(profile); Object.assign(profile, mutation.patch); return mutation.result;
     });
     const scene = Object.assign(Object.create(PlotScene.prototype), {
+        view2d: { camp: () => false, room: () => false },
         mapPreview: { active: () => false },
         interactionDb: db, interactionAuth: auth, roomScene: false, scene: { isActive: () => true },
         stagingGeneration: 1, visits: { operation: () => visit.operation, readOnly: () => visit.foreign },
-        home3d: { isOpen: () => mode.overlay }, home3dWalk: { isOpen: () => mode.walk, toggle: vi.fn() },
+        home3d: { isOpen: () => mode.overlay }, home3dWalk: { isOpen: () => mode.walk, to3d: vi.fn() },
         // The camp pilot ships empty: the real `onDistrictReady` asks and attaches nothing.
         terrain: terrainFor('forest'),
         // A save already on a camp: no free re-pick is owed after the welcome.
         terrains: { stale: () => false },
-        camp3dWalk: { pilots: vi.fn(() => false), attachSource: vi.fn(), leavePlot: vi.fn(async () => {}), holdsOther: () => false, toggle: vi.fn(), isOpen: () => mode.camp },
+        camp3dWalk: { pilots: vi.fn(() => false), attachSource: vi.fn(), leavePlot: vi.fn(async () => {}), holdsOther: () => false, to3d: vi.fn(), isOpen: () => mode.camp },
         bindings: { actionFor: vi.fn(() => undefined), buttonsFor: () => [] },
         isUiCaptured: () => false,
         save: { getStoryFlag: async () => profile.storyFlags['tutorial-skip-home-pending'], getHome: async () => ({ tier: 0 }), mutateProfile: mutate },
@@ -252,13 +254,14 @@ describe('the outdoor plot and the camp 3D view', () => {
             pilots: vi.fn((id: TerrainId) => pilot.includes(id)),
             attachSource: vi.fn(() => detach),
             leavePlot: vi.fn(async () => {}), holdsOther: () => false,
-            toggle: vi.fn(),
+            to3d: vi.fn(),
             isOpen: () => false,
             willShow: () => false,
             whenDrawn: async () => undefined,
         };
-        const home3dWalk = { toggle: vi.fn(), leaveRoom: vi.fn(async () => {}), isOpen: () => false };
+        const home3dWalk = { to3d: vi.fn(), leaveRoom: vi.fn(async () => {}), isOpen: () => false };
         const scene = Object.create(PlotScene.prototype) as PlotScene;
+        Object.assign(scene, { view2d: { camp: () => false, room: () => false } });
         Object.assign(scene, {
             roomScene: opts.roomScene ?? false,
             terrain: terrainFor(opts.terrain ?? 'forest'),
@@ -989,24 +992,24 @@ describe('the outdoor plot and the camp 3D view', () => {
         expect(Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene)).toBeNull();
     });
 
-    it("J outdoors toggles the camp's view; in the room, the room's; never while UI owns input", () => {
+    it("J outdoors asks for the camp in 3D; in the room, the room; never while UI owns input", () => {
         const outdoors = campFixture();
-        Reflect.get(PlotScene.prototype, 'toggle3dView').call(outdoors.scene);
-        expect(outdoors.camp3dWalk.toggle).toHaveBeenCalledOnce();
-        expect(outdoors.home3dWalk.toggle).not.toHaveBeenCalled();
+        Reflect.get(PlotScene.prototype, 'try3dView').call(outdoors.scene);
+        expect(outdoors.camp3dWalk.to3d).toHaveBeenCalledOnce();
+        expect(outdoors.home3dWalk.to3d).not.toHaveBeenCalled();
 
         const room = campFixture({ roomScene: true });
-        Reflect.get(PlotScene.prototype, 'toggle3dView').call(room.scene);
-        expect(room.home3dWalk.toggle).toHaveBeenCalledOnce();
-        expect(room.camp3dWalk.toggle).not.toHaveBeenCalled();
+        Reflect.get(PlotScene.prototype, 'try3dView').call(room.scene);
+        expect(room.home3dWalk.to3d).toHaveBeenCalledOnce();
+        expect(room.camp3dWalk.to3d).not.toHaveBeenCalled();
 
         const captured = campFixture();
         Object.assign(captured.scene, { isUiCaptured: () => true });
-        Reflect.get(PlotScene.prototype, 'toggle3dView').call(captured.scene);
-        expect(captured.camp3dWalk.toggle).not.toHaveBeenCalled();
+        Reflect.get(PlotScene.prototype, 'try3dView').call(captured.scene);
+        expect(captured.camp3dWalk.to3d).not.toHaveBeenCalled();
     });
 
-    it('the real keydown listener routes HOME_VIEW_3D outdoors to the camp toggle, and not a key repeat', async () => {
+    it('the real keydown listener routes HOME_VIEW_3D outdoors to the camp in 3D, and not a key repeat', async () => {
         const f = welcomeFixture();
         const keydown = vi.fn();
         Object.assign(f.scene, {
@@ -1029,19 +1032,19 @@ describe('the outdoor plot and the camp 3D view', () => {
             input: { on: vi.fn(), keyboard: { on: keydown } },
             events: { on: vi.fn(), once: vi.fn(), off: vi.fn() },
             bindings: { actionFor: vi.fn(() => INPUT_ACTIONS.HOME_VIEW_3D), buttonsFor: () => [] },
-            camp3dWalk: { pilots: vi.fn(() => true), attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => {}), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
+            camp3dWalk: { pilots: vi.fn(() => true), attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => {}), holdsOther: () => false, to3d: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         });
         await Reflect.get(PlotScene.prototype, 'onDistrictReady').call(f.scene);
-        const camp3dWalk = Reflect.get(f.scene, 'camp3dWalk') as { attachSource: ReturnType<typeof vi.fn>; toggle: ReturnType<typeof vi.fn> };
+        const camp3dWalk = Reflect.get(f.scene, 'camp3dWalk') as { attachSource: ReturnType<typeof vi.fn>; to3d: ReturnType<typeof vi.fn> };
         // The plot stood on a pilot camp: attached once the yard was up.
         expect(camp3dWalk.attachSource).toHaveBeenCalledOnce();
         const handler = keydown.mock.calls.find(([event]) => event === 'keydown')?.[1] as (event: KeyboardEvent) => void;
         expect(handler).toBeTypeOf('function');
         handler({ repeat: false, target: null } as unknown as KeyboardEvent);
-        expect(camp3dWalk.toggle).toHaveBeenCalledOnce();
+        expect(camp3dWalk.to3d).toHaveBeenCalledOnce();
         handler({ repeat: true, target: null } as unknown as KeyboardEvent);
-        expect(camp3dWalk.toggle).toHaveBeenCalledOnce();
-        expect((Reflect.get(f.scene, 'home3dWalk') as { toggle: ReturnType<typeof vi.fn> }).toggle).not.toHaveBeenCalled();
+        expect(camp3dWalk.to3d).toHaveBeenCalledOnce();
+        expect((Reflect.get(f.scene, 'home3dWalk') as { to3d: ReturnType<typeof vi.fn> }).to3d).not.toHaveBeenCalled();
 
         // In-game report 2026.12.19 (item 3): "every time I decorate my base,
         // I can't leave the building". Decorate clicked with the mouse keeps
@@ -1052,12 +1055,12 @@ describe('the outdoor plot and the camp 3D view', () => {
         document.body.append(decorate);
         try {
             handler({ key: 'j', repeat: false, target: decorate } as unknown as KeyboardEvent);
-            expect(camp3dWalk.toggle).toHaveBeenCalledTimes(2);
+            expect(camp3dWalk.to3d).toHaveBeenCalledTimes(2);
             handler({ key: 'Enter', repeat: false, target: decorate } as unknown as KeyboardEvent);
             handler({ key: ' ', repeat: false, target: decorate } as unknown as KeyboardEvent);
             const field = document.createElement('input');
             handler({ key: 'j', repeat: false, target: field } as unknown as KeyboardEvent);
-            expect(camp3dWalk.toggle).toHaveBeenCalledTimes(2);
+            expect(camp3dWalk.to3d).toHaveBeenCalledTimes(2);
         } finally {
             decorate.remove();
         }
@@ -1187,6 +1190,7 @@ describe('ground pickups on the plot (#3303 step 6)', () => {
         const say = vi.fn(async (_lines: string[]) => ({}));
         const play = vi.fn(async () => undefined);
         const scene = Object.create(PlotScene.prototype) as PlotScene;
+        Object.assign(scene, { view2d: { camp: () => false, room: () => false } });
         Object.assign(scene, {
             roomScene: false,
             terrain: terrainFor('forest'),
@@ -1401,6 +1405,7 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
         const room: RoomLayout = { id: 'exterior', ...exteriorSize(1), placed: opts.placed ?? [] };
         const house = getHouse('house')!;
         const scene = Object.create(PlotScene.prototype) as PlotScene;
+        Object.assign(scene, { view2d: { camp: () => false, room: () => false } });
         Object.assign(scene, {
             roomScene: opts.roomScene ?? false,
             terrain: terrainFor(terrain),
@@ -1594,6 +1599,7 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
         };
         const door = { place: 'room', access: 'open' };
         const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
+            view2d: { camp: () => false, room: () => false },
             roomScene: true, interiorOpen: true, interiorEnteredAt: 0, houseSet: {},
             departing: false, restaging: false, dialogBusy: false, visitBusy: false, digging: undefined,
             stagingGeneration: 1,
@@ -1718,6 +1724,7 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
         };
         const sceneLoading = { abandon: vi.fn() };
         const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
+            view2d: { camp: () => false, room: () => false },
             roomScene: false, departing: false, restaging: false, stagingGeneration: 1,
             player: { sprite: {}, inputLocked: false },
             visits: { operation: () => 0 },

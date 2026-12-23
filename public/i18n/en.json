@@ -358,10 +358,10 @@
             "pit_rule": {
                 "copies": "Your team goes in as Lv {{level}} copies: levels gained inside do not come back out.",
                 "moves": "A copy keeps your moves when it could know them all by Lv {{level}}; otherwise it fights with that level's own moves.",
-                "picked": "If you chose Pit moves for a team member, its copy enters with those moves instead.",
                 "segments": "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon.",
-                "rest": "Every {{min}} to {{max}} floors there is a rest floor with no wild Pokémon, where Electivire teaches a move for {{cost}} Poké. Moves you can buy in one run: {{moves}}. The wild Pokémon it would have held wait on the next floor.",
-                "items": "Items are real: your bag goes in and comes out like any other run."
+                "items": "Items are real: your bag goes in and comes out like any other run.",
+                "picked": "If you chose Pit moves for a team member, its copy enters with those moves instead.",
+                "rest": "Every {{min}} to {{max}} floors there is a rest floor with no wild Pokémon, where Electivire teaches a move for {{cost}} Poké. Moves you can buy in one run: {{moves}}. The wild Pokémon it would have held wait on the next floor."
             },
             "first_clear": {
                 "rule": "First clear: party capped to Lv {{level}}",
@@ -376,10 +376,10 @@
             },
             "raid_rule": {
                 "claim": "Win, and one teammate who has not claimed this week takes {{boss}} home.",
-                "claim_each": "Win, and everyone who cleared the raid takes {{boss}} home, once a week each.",
                 "claimed": "You already claimed this week's {{boss}}. You can still go in to help your team.",
                 "hp": "The boss's HP grows with every teammate on the floor.",
-                "enrage": "Below {{percent}}% HP the boss enrages and hits harder."
+                "enrage": "Below {{percent}}% HP the boss enrages and hits harder.",
+                "claim_each": "Win, and everyone who cleared the raid takes {{boss}} home, once a week each."
             },
             "seeded_rule": {
                 "copies": "Your team goes in as copies at Lv {{level}}, with that level's moves and no held items. Your own Pokémon never change.",
@@ -657,9 +657,9 @@
                 "what": "A raid is a {{floors}}-floor dungeon that looks like {{dungeon}}, with a shiny {{boss}} waiting at the bottom. Raid bosses are much tougher than story bosses, so bring a strong team or friends.",
                 "week": "Each raid lasts one week, from Monday 2:00 AM to the next Monday 2:00 AM New York time. Every player has the same boss that week, so a party always faces it together. Then a new legendary takes over.",
                 "reward": "Win, and one member of the team who has not claimed this week's raid takes the shiny {{boss}} home. Each player can claim once a week, and can still go back in to help friends.",
-                "reward_each": "Win, and everyone who cleared the raid takes their own shiny {{boss}} home. Each player can claim once a week, and can still go back in to help friends.",
                 "claimed": "You have claimed this week's {{boss}}. You can still go in to help a friend claim theirs.",
-                "offline": "Offline: these times come from your device's clock until the server answers."
+                "offline": "Offline: these times come from your device's clock until the server answers.",
+                "reward_each": "Win, and everyone who cleared the raid takes their own shiny {{boss}} home. Each player can claim once a week, and can still go back in to help friends."
             }
         },
         "festival_due": "Jirachi: day {{day}} of {{total}} · Lantern Festival at the Landing",
@@ -746,7 +746,6 @@
         }
     },
     "world_map": {
-        "you": "YOU",
         "list": "World map, {{total}} places",
         "loading": "Loading the map…",
         "node_name": ", {{name}}. {{details}}",
@@ -788,7 +787,8 @@
                 "recedes": "The gray pulls back from {{places}}.",
                 "close_up": "In the corner, a picture of {{place}}."
             }
-        }
+        },
+        "you": "YOU"
     },
     "natures": {
         "Hardy": "Hardy",
@@ -1960,19 +1960,15 @@
             "haul": {
                 "learned": "📜 Learned: {{name}}"
             },
-            "taught": {
-                "learned": "📜 Learned: {{names}}",
-                "dismiss": "OK"
-            },
             "title": "Crafting",
-            "stations": "Crafting stations",
+            "stations": "Kinds of work",
             "station": {
-                "table": "Crafting Table",
-                "anvil": "Anvil",
-                "spinning": "Spinning Wheel",
-                "loom": "Loom",
-                "sewing": "Sewing Machine",
-                "potter": "Potter's Wheel"
+                "table": "Woodwork",
+                "anvil": "Metal",
+                "spinning": "Yarn",
+                "loom": "Weaving",
+                "sewing": "Sewing",
+                "potter": "Clay and glass"
             },
             "recipes": "Recipes",
             "empty": "This station has no recipes yet.",
@@ -1980,10 +1976,11 @@
                 "ready": "Ready",
                 "not-ready": "Not ready",
                 "locked": "Locked: from a recipe scroll",
-                "locked-rank": "Locked: from a rank-up",
-                "locked-story": "Locked: from the story",
                 "many": "{{item}} x{{qty}}",
-                "undiscovered": "Undiscovered {{category}}"
+                "undiscovered": "Undiscovered {{category}}",
+                "level": "Needs level {{level}}",
+                "locked-rank": "Locked: from a rank-up",
+                "locked-story": "Locked: from the story"
             },
             "makes": "Makes {{qty}}",
             "source": {
@@ -2003,18 +2000,20 @@
                 "none": "Choose a recipe first.",
                 "loading": "Checking your bag and storage...",
                 "locked": "Learn this recipe from a recipe scroll first.",
-                "locked-rank": "Reach {{rank}} rank to learn this recipe first.",
-                "locked-story": "You learn this recipe as the story goes on.",
                 "tools": "Needs {{tools}}.",
                 "short": "Not enough {{items}}.",
-                "short-item": "{{item}} ({{have}} of {{need}})"
+                "short-item": "{{item}} ({{have}} of {{need}})",
+                "level": "Upgrade the Crafting Table to level {{level}} first.",
+                "locked-rank": "Reach {{rank}} rank to learn this recipe first.",
+                "locked-story": "You learn this recipe as the story goes on."
             },
             "announce": {
                 "bag": "Crafted {{qty}} {{item}}.",
                 "storage": "Crafted {{qty}} {{item}}. It went to storage.",
                 "owed": "Crafted {{qty}} {{item}}. There is no room for it yet; it will be waiting when you are back in town.",
                 "declined": "Crafted {{qty}} {{item}}, and left it behind.",
-                "wardrobe": "Crafted {{item}}. It is in your wardrobe now."
+                "wardrobe": "Crafted {{item}}. It is in your wardrobe now.",
+                "upgraded": "The Crafting Table is now level {{level}}!"
             },
             "refused": {
                 "owned": "You already own {{item}}.",
@@ -2050,7 +2049,7 @@
             },
             "from": {
                 "line": "Get it: {{sources}}",
-                "craft": "make it at the {{stations}}",
+                "craft": "craft it under {{stations}}",
                 "haul": "clears in {{biomes}} dungeons",
                 "fishing": "fishing at the pond",
                 "workshop": "Kecleon's workshop shelf",
@@ -2088,6 +2087,19 @@
                 "room": "Room for {{max}} in your bag and storage.",
                 "owed": "No room in your bag or storage. You can still make one; it will wait for you in town.",
                 "stack": "Up to {{max}} at a time: one full stack."
+            },
+            "level": "Crafting Table: level {{level}} of {{max}}",
+            "upgrade": {
+                "name": "Upgrade to level {{level}}",
+                "action": "Upgrade",
+                "opens": {
+                    "2": "Opens Metal, Yarn, Weaving, and Clay and glass.",
+                    "3": "Opens Sewing, and the orbs and drinks under Clay and glass."
+                }
+            },
+            "taught": {
+                "learned": "📜 Learned: {{names}}",
+                "dismiss": "OK"
             }
         },
         "wardrobe": {
@@ -2170,8 +2182,8 @@
                 "cafe-day-10": "Complete day 10 at Spinda's Café",
                 "cafe-remix": "Complete a Remix run at Spinda's Café",
                 "wares": "Sold on the Wardrobe shelf at Sudowoodo Wares",
-                "craft": "Made at the {{station}}, once a recipe scroll teaches you how",
-                "craft-story": "Made at the {{station}}, once the story teaches you how"
+                "craft": "Craft it under {{station}}, once a recipe scroll teaches you how",
+                "craft-story": "Craft it under {{station}}, once the story teaches you how"
             },
             "knit-beanie": "Knit bobble hat",
             "feather-headband": "Feather headband",
@@ -2375,8 +2387,8 @@
         },
         "hub": {
             "party_missions": {
-                "gathering": "Gathering the party…",
-                "story_choice": "Your party carries different side quests here. Whose side quest should this expedition advance?"
+                "story_choice": "Your party carries different side quests here. Whose side quest should this expedition advance?",
+                "gathering": "Gathering the party…"
             },
             "raid": {
                 "stale": {
@@ -2418,9 +2430,9 @@
                 "parked": {
                     "title": "Follow into {{dungeon}}?",
                     "body": "You have a parked expedition there (B{{floor}}F). Following banks its carried items to storage first.",
-                    "money": "The {{money}} Poké it found goes to your wallet.",
                     "confirm": "Send items to storage & follow",
-                    "cancel": "Stay behind"
+                    "cancel": "Stay behind",
+                    "money": "The {{money}} Poké it found goes to your wallet."
                 },
                 "raid_week": {
                     "1": "Your teammate is raiding a different week than your game shows.",
@@ -3935,8 +3947,8 @@
                 "open": "Open the {{item}}",
                 "opened": "{{item}} opened: a {{prize}} was inside!",
                 "nobag": "There is no room in your bag for what is inside.",
-                "left-by": "Left by {{species}}",
-                "close": "That is all"
+                "close": "That is all",
+                "left-by": "Left by {{species}}"
             },
             "station": {
                 "gate": "Dungeon Gate",
@@ -4453,9 +4465,9 @@
                 "duplicate": "Pelipper checks the ledger. \"Already handed that over. Nothing doing.\"",
                 "gated": "Pelipper taps the bank ledger. \"Can’t move Poké until the bank’s books are squared away. Your money is safe here.\"",
                 "unsupported": "Pelipper turns the parcel over twice. \"No idea what this is. Leave it with me for now.\"",
-                "roster-full": "Pelipper holds on to {{good}}. \"Your roster is full ({{cap}} Pokémon), so this one waits here with me.\" Set some Pokémon free at the team desk, and it comes to you on your next visit.",
                 "recovered": "Pelipper hands over a delivery that never reached you last time: {{goods}}.",
-                "fail": "The withdrawal did not go through. Nothing left the vault."
+                "fail": "The withdrawal did not go through. Nothing left the vault.",
+                "roster-full": "Pelipper holds on to {{good}}. \"Your roster is full ({{cap}} Pokémon), so this one waits here with me.\" Set some Pokémon free at the team desk, and it comes to you on your next visit."
             },
             "vault": {
                 "locked": "Committed: listed or parceled",
@@ -4750,12 +4762,12 @@
                 "market-paused": "The Post has paused trading for now. Your goods are safe. Try again later.",
                 "parcel-gone": "That parcel can't be found. It was already handled, or that player ID doesn't exist.",
                 "out-of-stock": "The brothers are out of that for today.",
-                "unit-cap": "That's all of this item the brothers will sell you today. Come back tomorrow.",
                 "vault-full": "Your vault is full. Withdraw something to make room.",
                 "withdrawal-gone": "That withdrawal isn't on the ledger any more.",
                 "rate-limited": "The Post is receiving too many requests. Wait a moment and try again.",
                 "unknown": "The Post refused that. Nothing changed hands.",
-                "unknownDev": "The Post refused that ({{code}}). Nothing changed hands."
+                "unknownDev": "The Post refused that ({{code}}). Nothing changed hands.",
+                "unit-cap": "That's all of this item the brothers will sell you today. Come back tomorrow."
             },
             "wallet": {
                 "line": "Post wallet: {{amount}} Poké",
@@ -5090,10 +5102,10 @@
                 "pending_retry": "Guild Register: {{count}} still to file, next try at {{time}}. Your Pokémon are playable either way.",
                 "rate_limited": "The Guild Register asked us to slow down. Pending seals and releases wait their turn; your Pokémon are playable either way.",
                 "already_filed": "The Guild Register already holds another Pokémon in this one's place, so its pending registration has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
-                "raid_account_banned": "This account is banned from online play, so the Guild Register did not seal your raid prize. That Pokémon stays with you, playable without a seal.",
-                "raid_account_frozen": "This account is under review, so the Guild Register did not seal your raid prize. That Pokémon stays with you, playable without a seal.",
                 "refused_mint": "The Guild Register refused a pending registration (HTTP {{status}}), so it has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
-                "refused_release": "The Guild Register refused a pending release (HTTP {{status}}), so it has been taken off the queue. Your local Pokémon are unchanged."
+                "refused_release": "The Guild Register refused a pending release (HTTP {{status}}), so it has been taken off the queue. Your local Pokémon are unchanged.",
+                "raid_account_banned": "This account is banned from online play, so the Guild Register did not seal your raid prize. That Pokémon stays with you, playable without a seal.",
+                "raid_account_frozen": "This account is under review, so the Guild Register did not seal your raid prize. That Pokémon stays with you, playable without a seal."
             },
             "acquisition": {
                 "protocol-unsupported": "The Guild Register no longer files recruits from this version of the game. Reload to update; until then, recruits join your team without a seal.",
@@ -5195,15 +5207,15 @@
                 "meter": "{{used}} / {{cap}}",
                 "meter_aria": "{{used}} of {{cap}} roster places used.",
                 "full_hint": "Roster full. Set some Pokémon free to make space.",
+                "wild": "{{species}} would have joined, but your roster is full ({{cap}}). Set some Pokémon free at the team desk.",
+                "boss": "{{species}} offered to join, but your roster is full ({{cap}}). Set some Pokémon free and it may ask again.",
+                "raid_held": "Your roster is full ({{cap}}), so the shiny {{species}} is waiting for you at the Guild Register. Make space and claim it there.",
+                "prize_held": "Your roster is full ({{cap}}). The shiny {{species}} is waiting at the Guild Register. Set some Pokémon free and claim it there.",
                 "near_hint": "Almost full. Set some Pokémon free to make space.",
                 "notice": {
                     "near": "Your roster holds {{used}} of {{cap}} Pokémon. Set some free at Chansey's desk to make room for new recruits.",
                     "dismiss": "OK"
-                },
-                "wild": "{{species}} would have joined, but your roster is full ({{cap}}). Set some Pokémon free at the team desk.",
-                "boss": "{{species}} offered to join, but your roster is full ({{cap}}). Set some Pokémon free and it may ask again.",
-                "raid_held": "Your roster is full ({{cap}}), so the shiny {{species}} is waiting for you at the Guild Register. Make space and claim it there.",
-                "prize_held": "Your roster is full ({{cap}}). The shiny {{species}} is waiting at the Guild Register. Set some Pokémon free and claim it there."
+                }
             },
             "page": {
                 "label": "Page {{page}} / {{pages}}",
@@ -5222,14 +5234,14 @@
                 "level_min": "Lv min",
                 "level_max": "Lv max",
                 "shiny": "Shiny only",
-                "duplicates": "Duplicates",
                 "sort": "Sort",
                 "any": "Any",
                 "clear": "Clear filters",
                 "toggle": "Filters",
                 "toggle_active": "Filters ({{count}})",
                 "panel_label": "Roster filters",
-                "favorites": "Favorites"
+                "favorites": "Favorites",
+                "duplicates": "Duplicates"
             },
             "sort": {
                 "registered-first": "Registered first",
@@ -5250,15 +5262,15 @@
                 "select_hint": "Select mode: press Pokémon to mark them, then Set free.",
                 "select_on": "Select mode on. Pressing a Pokémon marks it to set free.",
                 "select_off": "Select mode off. Marks cleared.",
+                "button_count": "Set free ({{count}})",
+                "refused_leader": "The leader cannot be set free. Make another Pokémon leader first.",
+                "done_stored": "{{count}} Pokémon set free. Held items went to storage: {{items}}.",
                 "select_page": "Select this page",
                 "unselect_page": "Unmark this page",
                 "select_page_done": "{{count}} Pokémon on this page marked to set free.",
                 "select_page_done_starred": "{{count}} Pokémon on this page marked to set free. Starred Pokémon were left unmarked: press one to mark it.",
                 "select_page_none": "Nobody on this page is marked at once. Starred Pokémon and the party are marked one by one.",
                 "unselect_page_done": "Marks on this page cleared.",
-                "button_count": "Set free ({{count}})",
-                "refused_leader": "The leader cannot be set free. Make another Pokémon leader first.",
-                "done_stored": "{{count}} Pokémon set free. Held items went to storage: {{items}}.",
                 "show_duplicates": "Show duplicates",
                 "select_duplicates": "Select all duplicates",
                 "unselect_duplicates": "Unmark all duplicates",
@@ -5305,7 +5317,6 @@
             "cell": {
                 "name": "{{species}}, level {{level}}",
                 "shiny": "shiny",
-                "copies": "{{count}} copies",
                 "leader": "leading the party",
                 "party": "in party",
                 "registered": "registered",
@@ -5319,14 +5330,14 @@
                 "join": ", ",
                 "homeless": "needs a home in {{camp}}",
                 "favorite": "favorite",
-                "town_look": "town look"
+                "town_look": "town look",
+                "copies": "{{count}} copies"
             },
             "detail": {
                 "label": "Selected Pokémon",
                 "types": "Type",
                 "ability": "Ability",
                 "held": "Held",
-                "copies": "Copies",
                 "nothing": "Nothing",
                 "hint": "Move the cursor onto a Pokémon to see it here.",
                 "art": "Art",
@@ -5343,7 +5354,8 @@
                 "footer-recruited": "recruited {{date}}",
                 "footer-boss": "boss recruit",
                 "town_look": "Town look: how you and other players see you in town. Dungeons use your leader.",
-                "forme": "Forme"
+                "forme": "Forme",
+                "copies": "Copies"
             },
             "rank": {
                 "card": "{{rank}} Rank",
@@ -5351,7 +5363,6 @@
             },
             "notice": {
                 "leader": "{{name}} is now the leader.",
-                "leader_town_look": "{{name}} is now the leader. In town you still look like {{look}}, your Town look. To change that, open {{look}}'s menu here and choose “{{end}}”.",
                 "joined": "{{name}} joined the party.",
                 "party-full": "The party is full (leader + {{count}}).",
                 "stored": "{{name}} is resting in storage.",
@@ -5372,7 +5383,8 @@
                 "colors_alt": "{{name}} now shows its alternate colors. Only the look changes.",
                 "colors_usual": "{{name}} shows its usual colors again.",
                 "iq_on": "{{name}}'s {{skill}} is on again.",
-                "iq_off": "{{name}}'s {{skill}} is off. It does nothing in dungeons until you switch it back on."
+                "iq_off": "{{name}}'s {{skill}} is off. It does nothing in dungeons until you switch it back on.",
+                "leader_town_look": "{{name}} is now the leader. In town you still look like {{look}}, your Town look. To change that, open {{look}}'s menu here and choose “{{end}}”."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -5396,7 +5408,6 @@
                 "thanks_limit": "You already got today’s limit of {{limit}} Gummis for spares, so none come back for these."
             },
             "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it.",
-            "empty_duplicates": "No duplicates in storage. A shiny Pokémon and one in its usual colors do not count as copies.",
             "town_look": {
                 "note": "Town look: {{name}} (town only; dungeons use your leader)"
             },
@@ -5415,7 +5426,8 @@
                 "on": "On",
                 "off": "Off",
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
-            }
+            },
+            "empty_duplicates": "No duplicates in storage. A shiny Pokémon and one in its usual colors do not count as copies."
         },
         "yard": {
             "dialog": {
@@ -6163,8 +6175,6 @@
                 "tent_turtwig": "Turtwig Tent",
                 "cafe_juice_press": "Juice Press",
                 "tile_signal": "Signal Tile",
-                "diary_green": "Green Diary",
-                "diary_purple": "Purple Diary",
                 "bouquet_vase": "Vase Bouquet",
                 "bouquet_wrapped": "Wrapped Bouquet",
                 "wreath_flower": "Flower Wreath",
@@ -6219,7 +6229,9 @@
                 "ember_floor_lamp": "Floor Lamp",
                 "ember_sconce": "Candle Sconce",
                 "ember_drapes": "Drapes",
-                "ember_photo_frames": "Photo Frames"
+                "ember_photo_frames": "Photo Frames",
+                "diary_green": "Green Diary",
+                "diary_purple": "Purple Diary"
             },
             "sets": {
                 "cottage": "Woodland Cottage",
@@ -6306,7 +6318,7 @@
                 "palette-empty": "No furniture yet. Sudowoodo sells it at his stall on your camp, beside the west road.",
                 "swatches-empty": "No swatches yet. Clear a dungeon and the wares counter will sell you its walls.",
                 "art-pending": "no art yet",
-                "2d-only": "Some pieces can only be placed in the 2D view.",
+                "2d-only": "Some pieces have no 3D model yet, so they stay in the Bag.",
                 "row-label": "{{item}}, {{layer}}, {{count}} owned",
                 "row-set": "{{set}} set",
                 "swatch-label": "{{item}}, {{section}}",
@@ -7200,11 +7212,16 @@
             },
             "view3d": {
                 "title": "Your home in 3D",
-                "intro": "Decorate your room in 3D. Everything you place here is in the 2D view too.",
-                "to-2d": "2D view",
+                "intro": "Decorate your room in 3D.",
                 "loading": "Building the room.",
-                "fallback": "The 3D view stopped working, so you are in the 2D view.",
+                "fallback": "The 3D view stopped working, so this is the 2D view for now.",
                 "fallback-dismiss": "OK",
+                "only-2d": {
+                    "camp": "Your device can't show your camp in 3D, so you're seeing a simple camp you can't decorate. Please report a bug so we can see whether we can support your device.",
+                    "camp-failed": "The 3D view stopped working, so you're seeing a simple camp you can't decorate. Try 3D again, or report a bug so we can see whether we can support your device.",
+                    "room": "Your device can't show your room in 3D, so you're seeing a simple room you can't decorate. Please report a bug so we can see whether we can support your device.",
+                    "room-failed": "The 3D view stopped working, so you're seeing a simple room you can't decorate. Try 3D again, or report a bug so we can see whether we can support your device."
+                },
                 "recentre": "Recenter camera",
                 "description": "{{room}} in three dimensions, {{w}} by {{h}} squares. Furniture: {{pieces}}. Residents: {{residents}}.",
                 "several": "{{item}} ({{count}})",
@@ -7221,18 +7238,19 @@
                 "lot-description": "Plot {{slot}} in three dimensions, {{w}} by {{h}} squares. Its sign reads “{{sign}}”. Furniture: {{pieces}}.",
                 "lot-sold": "Sold",
                 "walk-position": "Leader at column {{x}}, row {{y}}. Current prompt: {{prompt}}.",
-                "walk-controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact and {{view}} to return to 2D.",
+                "walk-controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact.",
                 "controls-short": "Aim with {{aim}} or W A S D; {{place}} places. {{controls}} lists every control.",
                 "camp": {
                     "description": "{{camp}} in three dimensions, a preview.",
                     "loading": "Building the camp.",
-                    "to-3d": "3D view (preview)",
                     "hud-focus": "On-screen buttons",
                     "turn-left": "Turn camera left",
                     "turn-right": "Turn camera right",
-                    "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, {{turnLeft}} and {{turnRight}} to turn the camera, and {{view}} to return to 2D.",
+                    "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, and {{turnLeft}} and {{turnRight}} to turn the camera.",
                     "editor-controls": "Aim with {{aim}} or W A S D; {{place}} places. {{turnLeft}} and {{turnRight}} turn the camera. {{controls}} lists every control."
-                }
+                },
+                "to-3d": "3D view",
+                "retry": "Try 3D again"
             },
             "yard": {
                 "title": "Yard upgrades",
@@ -7594,7 +7612,6 @@
             "hintToggle": "Press {{key}} to open or close chat.",
             "hintToggleEnter": "Press {{key}} or Enter to chat, {{key}} or Esc to close.",
             "hintTouch": "Tap the chat box at the bottom of the log any time.",
-            "hintTouchFloor": "Alone in a dungeon, open chat from the Menu: choose Chat.",
             "solo": "You are talking to yourself. Start a party to be heard.",
             "soloHint": "You are talking to yourself. Start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
             "openNoParty": "Open chat: you are talking to yourself",
@@ -7661,6 +7678,7 @@
                 "friendSent": "Friend request sent to {{name}}.",
                 "friendAccepted": "You and {{name}} are friends now."
             },
+            "hintTouchFloor": "Alone in a dungeon, open chat from the Menu: choose Chat.",
             "friends": {
                 "label": "Friends can message me",
                 "hint": "Mutual friends only: you and a friend who has this on too can write to each other from anywhere in Zosma. While it is on, you show as online to those friends and nobody else. Off, you send nothing, receive nothing and see nobody online.",
@@ -8111,6 +8129,21 @@
                 "stepDown": {
                     "line": "This 3D view was running slowly, so Auto lowered the video quality to {{preset}}. You can change it in Settings, under Video.",
                     "dismiss": "OK"
+                },
+                "performance": {
+                    "label": "Show performance",
+                    "hint": "A small panel with the frame rate, and what the 3D view draws: triangles, draw calls, quality, and resolution.",
+                    "hintKey": "A small panel with the frame rate, and what the 3D view draws: triangles, draw calls, quality, and resolution. {{key}} turns it on or off anywhere.",
+                    "on": "Performance panel on",
+                    "off": "Performance panel off",
+                    "fps": "{{fps}} FPS (1% low: {{low}})",
+                    "frame": "{{ms}} ms per frame",
+                    "triangles": "{{value}} triangles",
+                    "draws": "{{value}} draw calls",
+                    "quality": "Quality: {{preset}}",
+                    "qualityAuto": "Quality: {{preset}} (Auto)",
+                    "resolution": "{{width}} × {{height}} px",
+                    "no3d": "No 3D view here"
                 }
             },
             "controls": {
@@ -8180,6 +8213,12 @@
                         "keyboard": "Shift+1–8 · Page Up / Page Down on the bar for the rest of the bag",
                         "gamepad": "Hold RT → Ⓨ Ⓑ Ⓐ Ⓧ / d-pad · LT / RT on the bar for the rest of the bag",
                         "touch": "Hold R → tap an item, or tap a slot · swipe the bar for the rest of the bag"
+                    },
+                    "performance": {
+                        "label": "Show performance",
+                        "keyboard": "Ctrl + Shift + F",
+                        "gamepad": "Settings → Video → Show performance",
+                        "touch": "Settings → Video → Show performance"
                     }
                 },
                 "change": "Change controls…",
@@ -8857,11 +8896,6 @@
                 "heldBlocked": "The {{item}} is stuck to {{pokemon}}! It won't come off until a Cleanse Orb or the way out of the dungeon frees it.",
                 "cantDeposit": "Kangaskhan: “Mm. That one is stuck fast to your bag. A Cleanse Orb, then.”"
             },
-            "exclusive": {
-                "marker": "Works from bag",
-                "helps": "Helps: {{names}}.",
-                "helps_nobody": "Helps nobody on this team."
-            },
             "target": {
                 "title": "Use the {{item}} on…",
                 "you": "(you)",
@@ -8900,6 +8934,11 @@
                 "label": "Sort",
                 "done": "Bag sorted.",
                 "already": "The bag is already in order."
+            },
+            "exclusive": {
+                "marker": "Works from bag",
+                "helps": "Helps: {{names}}.",
+                "helps_nobody": "Helps nobody on this team."
             },
             "category": {
                 "food": "Food",
@@ -8988,8 +9027,8 @@
             "workshop": {
                 "scroll": {
                     "name": "{{item}} recipe",
-                    "info": "A recipe scroll. Buying it teaches you the recipe for good, and it never takes a bag slot. Make it at the station the recipe names.",
-                    "bought": "Learned the {{name}}! It is in the crafting list at its station."
+                    "info": "A recipe scroll. Buying it teaches you the recipe for good, and it never takes a bag slot. Make it at your Crafting Table.",
+                    "bought": "Learned the {{name}}! It is in the crafting list."
                 }
             },
             "wares": {
@@ -9071,7 +9110,8 @@
             "emote": {
                 "who": "your {{species}}",
                 "whoAny": "your Pokémon",
-                "portrait": "An emote: {{who}}’s own portrait pops up in a speech bubble over its head, making a {{emote}}. It is the face of whoever leads your team.",
+                "portrait": "An emote: {{who}}’s own portrait pops up in a speech bubble over its head, making a {{emote}}. The face is this Pokémon’s alone: another one needs its own.",
+                "face": "{{species}}’s face",
                 "anim": "An emote: {{who}} performs “{{emote}}” right where it stands. Nothing pops up over its head: the move itself is the emote. A Pokémon without that exact move does the nearest one it has, as the preview shows.",
                 "emoji": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head.",
                 "emojiMark": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head, with the animated “{{emote}}” mark beside it.",
@@ -9195,9 +9235,6 @@
                 "blew-out": "The wind blew you out of the dungeon!",
                 "banner-label": "Floor warning"
             },
-            "rest-floor": {
-                "banner": "A rest floor"
-            },
             "specs": {
                 "zoom-locked": "Your eyes won't pull that far! Farsight Specs let you zoom the view in and out.",
                 "xray-active": "X-Ray Specs: items, foes and buried items shown",
@@ -9301,6 +9338,9 @@
                 "body": "Another rescuer already finished this rescue. You will earn rescue points only. Continue or leave?",
                 "continue": "Continue",
                 "leave": "Leave"
+            },
+            "rest-floor": {
+                "banner": "A rest floor"
             }
         },
         "district": {
@@ -9704,6 +9744,7 @@
                 "hintTouch": "Tap an emote · tap outside to cancel",
                 "pickerLabel": "Choose an emote for this slot",
                 "pickerFor": "Slot {{n}}",
+                "notTheirs": "{{emote}}: not bought for {{species}} yet",
                 "clear": "(leave empty)",
                 "arrange": "Arrange",
                 "arrangePick": "Pick a slot",
@@ -9964,7 +10005,7 @@
                 "have": "You have: {{list}}"
             },
             "sources": {
-                "line": "You still need: {{list}}. Stations and tools are on the Workshop shelf at Sudowoodo Wares.",
+                "line": "You still need: {{list}}. The Crafting Table and tools are on the Workshop shelf at Sudowoodo Wares.",
                 "part": "{{item}} ({{where}})",
                 "where": "{{station}}, from {{inputs}}",
                 "where-tools": "{{station}} with {{tools}}, from {{inputs}}",
@@ -10190,11 +10231,11 @@
                 "reveal": "Reveals {{what}} on the map.",
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
-                "crit": "Critical-hit chance +{{percent}}%.",
-                "weather": "Sandstorm, hail and snow do not hurt it.",
                 "none": "No passive effect while held.",
                 "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off.",
-                "klutz": "Does nothing: its {{ability}} keeps it from working."
+                "klutz": "Does nothing: its {{ability}} keeps it from working.",
+                "crit": "Critical-hit chance +{{percent}}%.",
+                "weather": "Sandstorm, hail and snow do not hurt it."
             },
             "reveal": {
                 "items": "items",
@@ -10267,7 +10308,6 @@
                 "counter": "Physical moves that hit it come back at their user.",
                 "mirrorCoat": "Special moves from an adjacent foe come back at it.",
                 "metalBurst": "Half of any hit from an adjacent foe goes back at it.",
-                "shellTrap": "Until its next turn, a physical hit from a foe next to it sets off its Shell Trap at every foe around it.",
                 "enduring": "A hit that would knock it out leaves it at 1 HP.",
                 "focusEnergy": "Every move it lands is a critical hit.",
                 "aquaRing": "Heals {{heal}} HP every {{turns}} turns.",
@@ -10287,6 +10327,7 @@
                 "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
                 "slip": "Walks on water. Lava and chasms stay closed.",
                 "charged": "Its next Electric-type move deals x{{scalar}} damage.",
+                "shellTrap": "Until its next turn, a physical hit from a foe next to it sets off its Shell Trap at every foe around it.",
                 "throatChop": "Can't use sound-based moves.",
                 "wideOpen": "Until its next turn, every move against it hits and deals x{{scalar}} damage.",
                 "grounded": "Held on the ground: Ground-type moves hit it.",
@@ -10547,7 +10588,6 @@
                     "traps": "Traps and Wonder Tiles",
                     "wonderTile": "Extra Wonder Tile",
                     "monsterHouse": "Monster House",
-                    "houseTraps": "Traps in a Monster House",
                     "shop": "Kecleon Shop",
                     "items": "Items and Poké on the ground",
                     "buried": "Items buried in walls",
@@ -10555,7 +10595,8 @@
                     "lakes": "Lakes",
                     "rivers": "Rivers",
                     "hiddenStairs": "Hidden stairs",
-                    "roomFeatures": "Rooms with a water or lava feature"
+                    "roomFeatures": "Rooms with a water or lava feature",
+                    "houseTraps": "Traps in a Monster House"
                 },
                 "value": {
                     "dungeonsNone": "None yet",
@@ -11678,8 +11719,8 @@
                 "locked": "You haven't reached that dungeon yet, so you can't set out for it.",
                 "duplicate": "You already took that rescue on.",
                 "full": "Your job board is full. Finish or abandon one first.",
-                "rescues_full": "You already carry {{count}} rescues, as many as one run can take on. Finish or give one up first.",
-                "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs."
+                "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
+                "rescues_full": "You already carry {{count}} rescues, as many as one run can take on. Finish or give one up first."
             },
             "redeem": {
                 "wrong_kind": "That is not an all-clear code.",
@@ -11856,7 +11897,7 @@
                 "fishingLeave": "Leave the lake",
                 "issueReport": "Report a bug",
                 "sprint": "Sprint (hold)",
-                "homeView3d": "Switch between the 2D and 3D view",
+                "homeView3d": "Try the 3D view again",
                 "homeCameraZoomIn": "3D camera: zoom in",
                 "homeCameraZoomOut": "3D camera: zoom out",
                 "homeCameraRecentre": "3D camera: recenter",
@@ -11874,7 +11915,8 @@
                 "dungeonMapWalk": "Walk to a spot on the map",
                 "dungeonBag": "Open the bag",
                 "bagSort": "Sort the bag",
-                "audioMute": "Mute or unmute all sound"
+                "audioMute": "Mute or unmute all sound",
+                "performanceOverlay": "Show or hide performance"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -12892,13 +12934,13 @@
                 "pending-outgoing-limit": "Too many outgoing friend requests are pending.",
                 "not-friends": "This player is not on your friend list.",
                 "rate-limited": "Please wait before trying again.",
-                "blocked": "You blocked this player. Unblock them first.",
-                "block-limit": "Your block list is full. Unblock someone first.",
                 "success": "Your friend list has been updated.",
                 "signed-out": "Sign in to manage friends.",
                 "offline": "Could not reach the friends service. Please try again.",
                 "invalid-response": "The friends service returned an unexpected response. Please try again.",
-                "unavailable": "Friends are unavailable right now. Please try again."
+                "unavailable": "Friends are unavailable right now. Please try again.",
+                "blocked": "You blocked this player. Unblock them first.",
+                "block-limit": "Your block list is full. Unblock someone first."
             },
             "action": {
                 "add": "Add friend",
@@ -13090,15 +13132,15 @@
                 "piece": "Piece {{n}}",
                 "applies": "On {{side}}: {{n}} of {{total}} fighters ({{groups}}).",
                 "noEffect": "On {{side}}: no effect this bout.",
-                "reinforceAll": "This bout: {{joining}} × {{species}} join your side at the bell.",
-                "reinforceSome": "This bout: only {{joining}} of {{promised}} join ({{species}}). A side holds at most {{cap}} fighters.",
-                "reinforceNone": "This bout: no one joins. Your side already has {{cap}} fighters, the most a side can hold.",
                 "pickSide": "Pick a side to see which fighters each piece reaches.",
                 "total": "Total",
                 "totalOn": "Total on {{side}}",
                 "swarmResolved": "With {{count}} fighters: +{{value}}% Attack and Sp. Atk each.",
                 "cap": "Each stat's kit total stops at +{{cap}}%, and healing at {{regenCap}}% a turn. Anything past that is wasted.",
-                "onArmy": "Your kit on your army:"
+                "onArmy": "Your kit on your army:",
+                "reinforceAll": "This bout: {{joining}} × {{species}} join your side at the bell.",
+                "reinforceSome": "This bout: only {{joining}} of {{promised}} join ({{species}}). A side holds at most {{cap}} fighters.",
+                "reinforceNone": "This bout: no one joins. Your side already has {{cap}} fighters, the most a side can hold."
             },
             "affix": {
                 "atkPct": "Attack +{{value}}%",
@@ -18112,12 +18154,6 @@
             },
             "vault-credit": "{{poke}} Poké also went to your vault wallet at the Trade Post.",
             "vault-credit-item": "{{poke}} Poké and an item also went to your vault at the Trade Post.",
-            "no-credit": {
-                "no-run": "No Post credit for this one: the Post has no record of a run that fits it. A run played offline leaves none.",
-                "daily-cap": "No Post credit for this one: you have already earned all the Post credit a day allows for this kind of job.",
-                "pair-cap": "No Post credit for this one: you two have already rescued each other as often as earns credit for now.",
-                "reward-taken": "No Post credit for this one: the reward went to rescuers who set out earlier."
-            },
             "label": "Bulletin board",
             "title": "Bulletin Board",
             "tabs-label": "Bulletin board sections",
@@ -18205,7 +18241,6 @@
                 "rescue-revived": "Your team is safe. Resume the expedition in {{dungeon}} from the Expeditions tab.",
                 "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
                 "full": "You already carry {{count}} missions. Finish or abandon one first.",
-                "rescues-full": "You already carry {{count}} rescues, as many as one run can take on. Finish or give one up first.",
                 "claim-failed": "Could not claim: someone may have beaten you to it.",
                 "rescue-claimed": "Rescue claimed! Enter {{dungeon}}: the floors will match theirs exactly.",
                 "accepted": "Mission accepted! Objectives appear on the target floor.",
@@ -18219,6 +18254,7 @@
                 "claimed-items-only": "Claimed {{items}}!",
                 "rescue-confirmed": "Rescue confirmed!",
                 "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none.",
+                "rescues-full": "You already carry {{count}} rescues, as many as one run can take on. Finish or give one up first.",
                 "goods-limit": "You've already taken {{max}} items from other players today, the most in one day. This rescue comes with {{item}}, so turn it in on a later day. The job waits for you."
             },
             "rank-up": {
@@ -18266,6 +18302,12 @@
                 "received-storage": "You received an Egg! Your bag is full, so it is waiting in the Eggs tab of Kangaskhan Storage. Carry it through a dungeon to help it hatch.",
                 "not-received": "You can carry only one Egg, so this job paid no Egg.",
                 "unreadable": "The Egg on this job couldn't be looked at just now. Check your connection, then turn the job in again."
+            },
+            "no-credit": {
+                "no-run": "No Post credit for this one: the Post has no record of a run that fits it. A run played offline leaves none.",
+                "daily-cap": "No Post credit for this one: you have already earned all the Post credit a day allows for this kind of job.",
+                "pair-cap": "No Post credit for this one: you two have already rescued each other as often as earns credit for now.",
+                "reward-taken": "No Post credit for this one: the reward went to rescuers who set out earlier."
             },
             "recruit": {
                 "joined": "{{species}} was so grateful to be rescued that it joined your team! It's waiting at Kangaskhan Storage.",
@@ -18866,14 +18908,14 @@
                 "start": "Take the watch",
                 "not_now": "Not now",
                 "clues": "Clues",
-                "footprint": "Footprint",
-                "no_footprint": "No footprint",
                 "choose": "Who is at the gate?",
                 "ruled_out": "Ruled out",
                 "leave": "Leave the watch",
                 "again": "Practice watch",
                 "done": "Done",
-                "visitor": "Visitor {{visitor}} of {{total}} walks up to the gate."
+                "visitor": "Visitor {{visitor}} of {{total}} walks up to the gate.",
+                "footprint": "Footprint",
+                "no_footprint": "No footprint"
             },
             "sentret": {
                 "offer": "Gate watch! You name the visitors, I write them down, Loudred shouts them. The pen comes back.",
@@ -18987,7 +19029,6 @@
                 "founded": "Founded {{date}}",
                 "facts": "Records",
                 "rescues": "Rescues",
-                "rescues-note": "Rescues: every SOS from the board a member was paid for, even from before they joined. Rescue codes are not counted.",
                 "raids": "Raid rewards claimed",
                 "roster": "Members",
                 "team": "Team {{team}}",
@@ -18998,7 +19039,8 @@
                 "leave": "Leave the Guild",
                 "apply": "Ask to join",
                 "applied": "You asked to join. The Guild's leader or an officer will answer.",
-                "applied-now": "You asked to join {{guild}}."
+                "applied-now": "You asked to join {{guild}}.",
+                "rescues-note": "Rescues: every SOS from the board a member was paid for, even from before they joined. Rescue codes are not counted."
             },
             "applications": {
                 "heading": "Asking to join",
@@ -19114,13 +19156,13 @@
                 "rename-cooldown": "A Guild can be renamed once a week.",
                 "leader-must-hand-over": "Make an officer the leader before you leave.",
                 "role-unchanged": "They already have that role.",
-                "account-banned": "This account is banned from online play, so it can't make changes on the Guild Roll.",
-                "account-frozen": "This account is under review. It can't make changes on the Guild Roll until that is settled.",
                 "rate-limited": "Too many requests at once. Please try again in a moment.",
                 "signed-out": "Sign in to use the Guild Roll.",
                 "offline": "Could not reach the server. Check your connection and try again.",
                 "invalid-response": "The server's answer could not be read. Please update the game.",
-                "unavailable": "The Guild Roll is not available right now. Please try again later."
+                "unavailable": "The Guild Roll is not available right now. Please try again later.",
+                "account-banned": "This account is banned from online play, so it can't make changes on the Guild Roll.",
+                "account-frozen": "This account is under review. It can't make changes on the Guild Roll until that is settled."
             },
             "lampkeepers-emblem": "The Lampkeepers' Guild"
         },
@@ -19712,16 +19754,16 @@
                 },
                 "wait": "Waiting for {{names}} to read on…",
                 "stopWatching": "Stop watching",
-                "stopPadHint": "START: stop watching",
                 "unreadable": "{{name}}'s story cannot be shown in your game.",
                 "neverStarted": "{{name}}'s story did not start.",
                 "noCast": "A story plays once you have a partner.",
                 "closing": {
                     "line": "That was {{name}}'s story.",
-                    "stopped": "You stopped watching {{name}}'s story.",
                     "done": "Done",
-                    "report": "Report this story"
-                }
+                    "report": "Report this story",
+                    "stopped": "You stopped watching {{name}}'s story."
+                },
+                "stopPadHint": "START: stop watching"
             }
         },
         "eggs": {
@@ -20277,7 +20319,6 @@
                 "speed-slow-faded": "{{name}} is no longer slowed down!",
                 "mega-ended": "{{name}} is no longer {{forme}}: its Mega Stone came off.",
                 "mega-evolved": "{{name}} mega-evolved into {{forme}}!",
-                "mega-no-art": "{{forme}} has no sprite yet, so {{name}} keeps {{species}}'s look.",
                 "forme-changed": "{{name}} changed into its {{forme}}!",
                 "bide-storing": "{{name}} is storing energy!",
                 "beat-up": "{{name}} called its team! {{count}} came running!",
@@ -20297,15 +20338,16 @@
                 "switched-places": "{{name}} switched places with {{target}}!",
                 "stages-swapped": "{{name}} switched stat changes with {{target}}!",
                 "psyched-up": "{{name}} copied {{target}}'s stat changes!",
-                "stages-stolen": "{{name}} stole {{target}}'s raised stats!",
                 "stages-inverted": "{{name}}'s stat changes were turned over!",
                 "defogged": "{{name}}'s protection was blown away!",
-                "screens-broken": "{{move}} shattered {{name}}'s barrier!",
                 "pain-split": "{{name}} and {{target}} shared their pain!",
                 "spite": "{{name}}'s {{move}} lost all its PP!",
                 "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone.",
                 "guard-hurt": "{{name}} was hurt by {{source}}'s {{move}}!",
-                "wall-smashed": "{{name}} smashed the wall to rubble!"
+                "wall-smashed": "{{name}} smashed the wall to rubble!",
+                "mega-no-art": "{{forme}} has no sprite yet, so {{name}} keeps {{species}}'s look.",
+                "stages-stolen": "{{name}} stole {{target}}'s raised stats!",
+                "screens-broken": "{{move}} shattered {{name}}'s barrier!"
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -20332,11 +20374,6 @@
                 "threw": "{{name}} threw the {{item}}!",
                 "throw-landed": "The {{item}} fell to the ground.",
                 "throw-vanished": "It sailed through the air and vanished.",
-                "placed": "You put the {{item}} down at your feet.",
-                "placed-many": "You put {{count}} × {{item}} down at your feet.",
-                "place-stairs": "Nothing can be put down on the stairs. Step off them to place the {{item}}.",
-                "place-occupied": "Something already lies here. Step onto an empty spot to place the {{item}}.",
-                "place-missing": "There's no {{item}} left in the bag to put down.",
                 "throw-hit": "The {{item}} hit {{name}}!",
                 "throw-bounced": "The {{item}} bounced off {{name}}...",
                 "throw-caught": "{{name}} caught the {{item}}!",
@@ -20397,6 +20434,13 @@
                 "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through.",
                 "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}.",
                 "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch.",
+                "dropped-carried": "{{name}} dropped {{item}}!",
+                "wild-picked-up": "{{name}} picked up {{item}}!",
+                "placed": "You put the {{item}} down at your feet.",
+                "placed-many": "You put {{count}} × {{item}} down at your feet.",
+                "place-stairs": "Nothing can be put down on the stairs. Step off them to place the {{item}}.",
+                "place-occupied": "Something already lies here. Step onto an empty spot to place the {{item}}.",
+                "place-missing": "There's no {{item}} left in the bag to put down.",
                 "exclusive": "The {{item}} works from the bag. It can't be used, held or thrown.",
                 "exclusive-counter": "{{source}}'s {{item}} struck back! {{name}} took {{amount}} damage!",
                 "exclusive-exp": "{{name}}'s {{item}} turned the hit into {{amount}} EXP!",
@@ -20409,9 +20453,7 @@
                 "exclusive-absorb-poison": "{{name}}'s {{item}} drew the poison out of {{target}}!",
                 "exclusive-poke": "{{name}}'s {{item}} turned up {{amount}} Poké!",
                 "exclusive-type-shift": "{{name}}'s {{item}} changed its type to {{type}}!",
-                "dropped-carried": "{{name}} dropped {{item}}!",
-                "pay-day-dropped": "{{name}} dropped {{amount}} Poké!",
-                "wild-picked-up": "{{name}} picked up {{item}}!"
+                "pay-day-dropped": "{{name}} dropped {{amount}} Poké!"
             },
             "status": {
                 "poison": {
@@ -20604,11 +20646,6 @@
                     "expired": "{{name}}'s Metal Burst wore off.",
                     "reflected": "{{source}}'s Metal Burst struck back! {{name}} took {{amount}} damage!"
                 },
-                "shellTrap": {
-                    "applied": "{{name}} set a shell trap!",
-                    "expired": "{{name}}'s shell trap was never set off.",
-                    "sprung": "{{name}}'s shell trap went off!"
-                },
                 "enduring": {
                     "applied": "{{name}} braced itself!",
                     "expired": "{{name}} is no longer enduring.",
@@ -20690,6 +20727,11 @@
                     "applied": "{{name}} is charged with power!",
                     "expired": "{{name}} unleashes its stored charge!"
                 },
+                "shellTrap": {
+                    "applied": "{{name}} set a shell trap!",
+                    "expired": "{{name}}'s shell trap was never set off.",
+                    "sprung": "{{name}}'s shell trap went off!"
+                },
                 "throatChop": {
                     "applied": "{{name}} can't use sound-based moves!",
                     "expired": "{{name}}'s throat is free again."
@@ -20745,18 +20787,13 @@
                 "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!",
                 "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it.",
                 "rank-up": "{{move}} is now Rank {{rank}}!",
-                "throat-chopped": "{{name}}'s throat was chopped! It can't use {{move}}!",
-                "repeat-locked": "{{name}} can't use {{move}} twice in a row!"
+                "repeat-locked": "{{name}} can't use {{move}} twice in a row!",
+                "throat-chopped": "{{name}}'s throat was chopped! It can't use {{move}}!"
             },
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
                 "swapped": "Swapped the {{dropped}} for the {{item}}!",
                 "sticky": "The {{item}} is stuck to your bag! A Cleanse Orb or leaving the dungeon frees it."
-            },
-            "trawl": {
-                "kept": "Trawl: you kept {{item}}.",
-                "kept-none": "Trawl: you kept nothing.",
-                "left-full": "Your bag is full ({{used}}/{{max}})! The {{item}} lies at your feet."
             },
             "belly": {
                 "very-hungry": "You're getting very hungry...",
@@ -20800,7 +20837,6 @@
             },
             "floor": {
                 "reinforcement": "Something is stirring...",
-                "reinforcement-april-fools": "your taking too long",
                 "conquered": "Victory! The dungeon has been conquered!",
                 "passed": "The guardian let you pass.",
                 "resumed": "Resumed the expedition on B{{floor}}F.",
@@ -20816,6 +20852,7 @@
                 "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
                 "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag.",
                 "tm-shop-here": "There is a Kecleon TM shop on this floor!",
+                "reinforcement-april-fools": "your taking too long",
                 "rest-floor": "A rest floor. No wild Pokémon come here, and no wind blows.",
                 "tutor-refused": "Electivire could not teach that move. Nothing was charged."
             },
@@ -20837,10 +20874,10 @@
                 "sparkle": "✨ As {{name}} joined, its coat caught the light: it's a SHINY!",
                 "stored": "{{name}} was sent to Kangaskhan Storage.",
                 "declined": "You turned {{name}} away...",
-                "raid-already-yours": "{{name}} bows to the team. You already have this week's.",
                 "boss-declined": "{{name}} watched you go...",
-                "boss-owned-party": "{{name}} wanted to join, but you already have one. In a party, a boss joins only those who don't.",
-                "trial-prize": "✨ Trial {{trial}} conquered! The shiny {{name}} was sent to storage!"
+                "trial-prize": "✨ Trial {{trial}} conquered! The shiny {{name}} was sent to storage!",
+                "raid-already-yours": "{{name}} bows to the team. You already have this week's.",
+                "boss-owned-party": "{{name}} wanted to join, but you already have one. In a party, a boss joins only those who don't."
             },
             "party": {
                 "leader-down": "You fainted! A teammate's Reviver Seed, or the team reaching the next floor, will bring you back.",
@@ -20852,7 +20889,6 @@
                 "revived-by": "{{name}} revived you! Back on your feet!",
                 "lost-poke-race": "A teammate grabbed the Poké first!",
                 "lost-item-race": "A teammate snatched that item first!",
-                "claim-out-of-reach": "That was too far away to pick up. It is still on the floor.",
                 "lost-tile-race": "A teammate got there first!",
                 "swapped": "You swapped places with a teammate!",
                 "swap-bump": "{{name}} is in the way. To swap places, both walk into each other on the same turn.",
@@ -20876,18 +20912,19 @@
                 "peer-gave": "{{name}} passed the {{item}} to {{target}}!",
                 "peer-holds": "{{name}} is now holding the {{item}}.",
                 "onward": "Onward! The party moves to the next floor.",
+                "peer-level-up": "{{name}} grew to level {{level}}!",
+                "peer-down": "{{name}} went down on B{{floor}}F! A Reviver Seed will bring them back.",
+                "revive-refunded": "The {{item}} wasn't needed: {{name}} isn't waiting on one. It's back in your bag.",
+                "revive-refund-full": "The {{item}} wasn't needed, but your bag is too full to take it back!",
+                "left-run": "{{name}} left the dungeon with the request done.",
+                "claim-out-of-reach": "That was too far away to pick up. It is still on the floor.",
                 "move-wait": "Waiting for {{name}} to choose a move.",
                 "move-wait-names": "{{a}}, {{b}}",
                 "move-wait-self": "Your party is waiting for you to choose a move.",
                 "move-wait-left": "Still waiting for {{name}} to choose a move. If they stay away, the choice closes in {{seconds}}s.",
                 "move-wait-left-self": "Your party is waiting for you to choose a move. With no input, the choice closes in {{seconds}}s. Press or tap anything to keep it open.",
                 "move-wait-closed": "{{name}} was away too long, so their choice closed by itself. Nothing was spent, and their moves stay the same.",
-                "move-wait-closed-self": "You were away too long, so your choice closed by itself. Nothing was spent, and your moves stay the same.",
-                "peer-level-up": "{{name}} grew to level {{level}}!",
-                "peer-down": "{{name}} went down on B{{floor}}F! A Reviver Seed will bring them back.",
-                "revive-refunded": "The {{item}} wasn't needed: {{name}} isn't waiting on one. It's back in your bag.",
-                "revive-refund-full": "The {{item}} wasn't needed, but your bag is too full to take it back!",
-                "left-run": "{{name}} left the dungeon with the request done."
+                "move-wait-closed-self": "You were away too long, so your choice closed by itself. Nothing was spent, and your moves stay the same."
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
@@ -21020,22 +21057,6 @@
                 "moved": "Your Egg moved!",
                 "kept": "You hold on to the {{item}}."
             },
-            "fish": {
-                "no-water": "There's no water beside you to fish in.",
-                "cast": "You cast your line into the water…",
-                "nothing": "Nothing's biting.",
-                "quiet": "The water here has gone quiet.",
-                "caught": "You landed {{species}}! ({{size}} cm) It was sent to Kangaskhan Storage.",
-                "shiny": "✨ Its coat glitters… a shiny!",
-                "storage-full": "{{species}} bit, but the team storage is full, so you let it go.",
-                "tickets": "Pond tickets earned: {{n}}.",
-                "ticket-cap-hit": "That's today's last pond ticket: catches earn {{cap}} a day. More tomorrow.",
-                "ticket-cap-reached": "No pond ticket for this one: catches earn {{cap}} a day, and you have them all. More tomorrow.",
-                "rod-unlocked": {
-                    "good": "Your catches have earned you the Good Rod!",
-                    "super": "Your catches have earned you the Super Rod!"
-                }
-            },
             "lookalike": {
                 "hurt": "{{name}} ate the {{item}}! Ouch! {{name}} took {{amount}} damage!",
                 "see-ya": "{{name}}: “See-ya!”",
@@ -21056,6 +21077,27 @@
                     "aegis": "The {{item}} had no effect in this dungeon..."
                 },
                 "sticky": "Huh? The {{item}} in the bag turned sticky!"
+            },
+            "trawl": {
+                "kept": "Trawl: you kept {{item}}.",
+                "kept-none": "Trawl: you kept nothing.",
+                "left-full": "Your bag is full ({{used}}/{{max}})! The {{item}} lies at your feet."
+            },
+            "fish": {
+                "no-water": "There's no water beside you to fish in.",
+                "cast": "You cast your line into the water…",
+                "nothing": "Nothing's biting.",
+                "quiet": "The water here has gone quiet.",
+                "caught": "You landed {{species}}! ({{size}} cm) It was sent to Kangaskhan Storage.",
+                "shiny": "✨ Its coat glitters… a shiny!",
+                "storage-full": "{{species}} bit, but the team storage is full, so you let it go.",
+                "tickets": "Pond tickets earned: {{n}}.",
+                "ticket-cap-hit": "That's today's last pond ticket: catches earn {{cap}} a day. More tomorrow.",
+                "ticket-cap-reached": "No pond ticket for this one: catches earn {{cap}} a day, and you have them all. More tomorrow.",
+                "rod-unlocked": {
+                    "good": "Your catches have earned you the Good Rod!",
+                    "super": "Your catches have earned you the Super Rod!"
+                }
             },
             "type": {
                 "normal": "Normal",
@@ -21141,7 +21183,6 @@
                 "moves": "Moves",
                 "items": "Items",
                 "throw": "Throw",
-                "place": "Place",
                 "give_to": "Give to…",
                 "unstuck": "Unstuck",
                 "coop": "Connection",
@@ -21151,7 +21192,6 @@
                 "give": "Give",
                 "sell": "Sell",
                 "stairs": "Stairs",
-                "fish": "Fish",
                 "quick": "Quick slot…",
                 "quick_title": "Quick slot: {{item}}",
                 "quick_row": "Slot {{slot}}: {{item}}",
@@ -21162,7 +21202,9 @@
                 "quick_choose": "Choose for quick slot {{slot}}",
                 "quick_mark": "Slot {{slot}}",
                 "quick_mark_aria": "in quick slot {{slot}}",
-                "share_seed": "Share seed"
+                "share_seed": "Share seed",
+                "place": "Place",
+                "fish": "Fish"
             },
             "rest": {
                 "title": "Save & leave?",
@@ -21178,13 +21220,13 @@
                     "use": "Use {{item}}",
                     "throw": "Throw {{item}}",
                     "give": "Give {{item}}",
-                    "place": "Place {{item}}",
                     "take": "Take {{item}}",
                     "sell": "Sell {{item}}",
                     "wait": "Wait",
                     "mega": "Mega Evolve",
-                    "fish": "Fish",
-                    "other": "Action"
+                    "other": "Action",
+                    "place": "Place {{item}}",
+                    "fish": "Fish"
                 },
                 "title": "Queued: {{action}}",
                 "when": "Runs when your turn opens",
@@ -21248,8 +21290,8 @@
                     "disable": "Disabled",
                     "encore": "Encore",
                     "healBlock": "Heal Block",
-                    "throatChop": "Throat Chop",
-                    "repeatLockout": "Used last"
+                    "repeatLockout": "Used last",
+                    "throatChop": "Throat Chop"
                 },
                 "locked_aria": {
                     "taunt": "Taunted: only damaging moves can be used",
@@ -21258,8 +21300,8 @@
                     "disable": "Disabled for now",
                     "encore": "Encore: only the encored move can be used",
                     "healBlock": "Heal Block: healing moves can't be used",
-                    "throatChop": "Throat Chop: sound-based moves can't be used",
-                    "repeatLockout": "Used last: it can't be used twice in a row"
+                    "repeatLockout": "Used last: it can't be used twice in a row",
+                    "throatChop": "Throat Chop: sound-based moves can't be used"
                 },
                 "row": {
                     "power_aria": "power {{power}}",
@@ -21327,8 +21369,8 @@
                 "input": "{{key}} to chat",
                 "input_touch": "Tap to chat",
                 "empty": "Nothing has happened on this floor yet.",
-                "open": "Open the log",
-                "panel_title": "Dungeon log"
+                "panel_title": "Dungeon log",
+                "open": "Open the log"
             },
             "state": {
                 "exploring": "Exploring",
@@ -21416,17 +21458,11 @@
         "swap": {
             "title": "Bag full!",
             "body": "You stepped on {{item}} but your bag has no room. Swap something for it?",
-            "body_trawl": "You kept {{item}} but your bag has no room. Swap something for it?",
             "leave": "Leave the {{item}}",
             "ariaLabel": "Swap {{name}} for {{item}}",
             "label": "Bag is full",
-            "swap": "Swap {{name}}"
-        },
-        "trawl": {
-            "title": "Trawl: keep one item",
-            "hint": "Every item on this floor came to you. Keep one. The rest are gone.",
-            "none": "Keep none",
-            "none_hint": "You take nothing, and every item here is gone."
+            "swap": "Swap {{name}}",
+            "body_trawl": "You kept {{item}} but your bag has no room. Swap something for it?"
         },
         "status": {
             "name": {
@@ -21470,7 +21506,6 @@
                 "counter": "Counter",
                 "mirrorCoat": "Mirror Coat",
                 "metalBurst": "Metal Burst",
-                "shellTrap": "Shell Trap",
                 "enduring": "Enduring",
                 "focusEnergy": "Focus Energy",
                 "aquaRing": "Aqua Ring",
@@ -21490,6 +21525,7 @@
                 "dropeye": "Dropeye",
                 "slip": "Slip",
                 "charged": "Charged",
+                "shellTrap": "Shell Trap",
                 "throatChop": "Throat Chop",
                 "wideOpen": "Wide Open",
                 "grounded": "Grounded",
@@ -21512,10 +21548,10 @@
             "refuse": {
                 "daily-generator": "This build plays a different version of today's Daily Descent (gen {{build}}; today's run is gen {{run}}), so its floors would come out different. Reload for the update.",
                 "weekly-generator": "This build plays a different version of this week's Weekly Trial (gen {{build}}; this week's run is gen {{run}}), so its floors would come out different. Reload for the update.",
+                "unknown-dungeon": "This build doesn't know one of the run's dungeons ({{dungeon}}), so it can't lay its floors. Reload for the update.",
                 "daily-generator-newer": "Today's Daily Descent is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play today's run. Its floors start with the Daily Descent of {{date}}.",
                 "weekly-generator-newer": "This week's Weekly Trial is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play this week's run. Its floors start with the Weekly Trial of the week of {{date}}.",
-                "newer-undated": "This run is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play it. No run on this build's floors has a date yet.",
-                "unknown-dungeon": "This build doesn't know one of the run's dungeons ({{dungeon}}), so it can't lay its floors. Reload for the update."
+                "newer-undated": "This run is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play it. No run on this build's floors has a date yet."
             },
             "give-up": {
                 "title": "Give up this attempt?",
@@ -21667,6 +21703,12 @@
                 "run_info": "{{run}} · Omen: {{omen}}",
                 "menu_label": "{{title}}. {{info}}"
             }
+        },
+        "trawl": {
+            "title": "Trawl: keep one item",
+            "hint": "Every item on this floor came to you. Keep one. The rest are gone.",
+            "none": "Keep none",
+            "none_hint": "You take nothing, and every item here is gone."
         }
     },
     "title": {
@@ -21828,11 +21870,11 @@
             "inProgress": "{{species}} is already on the move. Give it a moment.",
             "heldByMarket": "It is listed or in a parcel at the Trade Post. Take it back from the Post first.",
             "registerClosed": "Its Guild Register record is closed, so it can't travel.",
-            "accountBanned": "This account is banned from online play, so {{species}} can't be sent to brobot. Nothing moved.",
-            "accountFrozen": "This account is under review, so {{species}} can't be sent to brobot until that is settled. Nothing moved.",
             "awayElsewhere": "It is in PMD under a different account. Link that account to move it.",
             "failed": "Something went wrong and nothing moved. Try again.",
             "inMinecraft": "This Pokémon is in Minecraft. Bring it back to PMD first.",
+            "accountBanned": "This account is banned from online play, so {{species}} can't be sent to brobot. Nothing moved.",
+            "accountFrozen": "This account is under review, so {{species}} can't be sent to brobot until that is settled. Nothing moved.",
             "dailyLimit": "{{count}} Pokémon a day is the most you can send back to brobot. {{species}} stays with you, and you can send it tomorrow."
         },
         "link": {
@@ -21874,7 +21916,6 @@
             "minecraftDroppedOne": "{{species}} went to Minecraft from another device, so it has left this roster.",
             "minecraftDroppedMany": "{{count}} Pokémon went to Minecraft from another device, so they have left this roster.",
             "tooLarge": "Your save has grown too big to back up to the cloud. Your progress is safe on this device, and the Guild has been told so it can make room.",
-            "rosterOverCap": "Your roster is over {{cap}} Pokémon, so your save can't be backed up to the cloud. Your progress is safe on this device. Set {{over}} Pokémon free at the team desk and it will back up again.",
             "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
             "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
             "unparked": "Welcome back! This device kept your save for you, and it is back now.",
@@ -21889,6 +21930,7 @@
             "signedOutNew": "Signed out. Your account's save is kept on this device for when you sign in again, and a new guest game starts here.",
             "signedOutNotMoved": "Signed out, but this device has no room to keep a copy of your account's save, so it stays here for now. Sign in again to back it up to the cloud.",
             "changedElsewhereReload": "The account changed in another tab, so the game restarted to open the save that goes with it.",
+            "rosterOverCap": "Your roster is over {{cap}} Pokémon, so your save can't be backed up to the cloud. Your progress is safe on this device. Set {{over}} Pokémon free at the team desk and it will back up again.",
             "registeredElsewhereOne": "1 Pokémon is registered to another account, so your cloud save leaves it out. Contact the Guild's support team and they can move it to this account.",
             "registeredElsewhereMany": "{{count}} Pokémon are registered to another account, so your cloud save leaves them out. Contact the Guild's support team and they can move them to this account."
         }
@@ -22131,9 +22173,9 @@
             "inProgress": "{{name}} is already on the move. Give it a moment.",
             "heldByMarket": "It is listed or in a parcel at the Trade Post. Take it back from the Post first.",
             "registerClosed": "Its Guild Register record is closed, so it can't travel.",
+            "failed": "Something went wrong and nothing moved. Try again.",
             "accountBanned": "This account is banned from online play, so {{name}} can't be sent to Minecraft. Nothing moved.",
             "accountFrozen": "This account is under review, so {{name}} can't be sent to Minecraft until that is settled. Nothing moved.",
-            "failed": "Something went wrong and nothing moved. Try again.",
             "dailyLimit": "{{count}} Pokémon a day is the most you can send to Minecraft. {{name}} stays with you, and you can send it tomorrow."
         }
     },
@@ -22241,8 +22283,8 @@
         "full": "Full art",
         "portraitOnly": "Portrait only: appears as a Substitute in dungeons until SpriteCollab adds its sprites",
         "none": "No art yet: portrait and sprites missing",
-        "shinyUndrawn": "Its shiny sprite has not been drawn yet, so it walks in its usual colors.",
-        "arrivedAs": "Shown as {{shown}}, arrived as {{arrived}}"
+        "arrivedAs": "Shown as {{shown}}, arrived as {{arrived}}",
+        "shinyUndrawn": "Its shiny sprite has not been drawn yet, so it walks in its usual colors."
     },
     "save_closed": {
         "title": "Your save was closed",
@@ -22478,9 +22520,9 @@
             "plot": "Unlock the plot (campsite)",
             "deeds": "Buy every home deed (→ yard)",
             "furniture": "Grant every furniture piece",
-            "exclusiveItems": "Grant a test set of exclusive items",
             "swatches": "Grant starter wall / floor swatches",
             "gardenKit": "Grant flower beds + watering can",
+            "craftingKit": "Grant the Crafting Table, tools, recipes and materials",
             "plant": "Plant a starter garden (needs the plot open)",
             "advanceDay": "Advance the garden one day",
             "sleep": "Sleep a night (once per real day)",
@@ -22489,7 +22531,8 @@
             "gardenGrewHours": "Grew {{beds}} growing bed(s) by {{hours}} h of server time",
             "furniture3d": "Furniture in 3D",
             "modelViewer": "Model viewer (any 3D model by name)",
-            "modelViewerHint": "Every model in the registry by name and kind. Nothing loads until you choose one, and then only that one."
+            "modelViewerHint": "Every model in the registry by name and kind. Nothing loads until you choose one, and then only that one.",
+            "exclusiveItems": "Grant a test set of exclusive items"
         },
         "cafe": {
             "unlock": "Unlock everything (top level, every dish, layout, record and cosmetic)",
@@ -22555,7 +22598,9 @@
             "colliderMarkers": "Collider markers",
             "colliderMarkersHint": "Outlines every collider (physics bodies, map placeholders) and logs map clicks. Applies on the next map entry.",
             "netcodeLog": "Netcode log",
-            "netcodeLogHint": "Prints the [MPSync] lines to the console. window.__mpDebug in the console overrides it."
+            "netcodeLogHint": "Prints the [MPSync] lines to the console. window.__mpDebug in the console overrides it.",
+            "classicCamp": "Old art",
+            "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it."
         },
         "network": {
             "meterOn": "Sprite load meter: on. Read it with __pmdTestApi.spriteLoadStats().",
@@ -22792,6 +22837,525 @@
             "title": "Music page",
             "open": "Music page: every track, where it plays, vibes",
             "openHint": "Play any track, see every scene and story point that uses it, and keep your tags and vibe notes. Export gives them to the operator."
+        },
+        "tabs": {
+            "label": "Dev tools sections",
+            "story": "Story",
+            "player": "Player",
+            "home": "Home",
+            "world": "World",
+            "previews": "Previews",
+            "system": "System"
+        },
+        "previews": {
+            "label": "Preview",
+            "loading": "Loading…",
+            "models": "3D models",
+            "pieces": "Pack pieces",
+            "piecesOpen": "Open the pack board (new tab)",
+            "piecesHint": "Every piece of the furniture pack in 3D beside today's furniture, with Keep, Replace and Drop. Runs only on the computer that has the pack.",
+            "furniture3d": "Furniture in 3D",
+            "assets": "Sprite sheets",
+            "assetsHint": "Every sheet the game loads: the map lists them, the gallery plays them.",
+            "tab": {
+                "models": "3D models",
+                "pieces": "Pack pieces",
+                "furniture3d": "Furniture 3D",
+                "sprites": "Pokémon",
+                "maps": "Maps",
+                "assets": "Sheets",
+                "rooms": "Rooms"
+            }
+        },
+        "season": {
+            "label": "Season",
+            "calendar": "Calendar",
+            "spring": "Spring",
+            "summer": "Summer",
+            "autumn": "Fall",
+            "winter": "Winter"
+        }
+    },
+    "packRooms": {
+        "title": "Furnished rooms",
+        "open": "Open the furnished rooms",
+        "hint": "The furniture pack's own rooms in the game's 3D view, with the game's lights and Pokémon. Runs only on the computer that has the pack.",
+        "locked": "The furnished rooms are a developer tool: they need the Dev tools gate.",
+        "list": "Rooms",
+        "stage": "The chosen room",
+        "stageShows": "A 3D view of {{name}}",
+        "walker": "Who walks the room",
+        "follow": "Follow the Pokémon up close",
+        "numbered": "{{name}} {{number}}",
+        "name": {
+            "apartment": "Joined: apartment",
+            "house": "Joined: large house",
+            "livingRoom": "Living room",
+            "bedroom": "Bedroom",
+            "kitchen": "Kitchen",
+            "bathroom": "Bathroom",
+            "kidsRoom": "Kids' room",
+            "library": "Library",
+            "gameRoom": "Game room",
+            "lounge": "Lounge",
+            "gym": "Gym",
+            "laundry": "Laundry",
+            "gardenRoom": "Garden room",
+            "nursery": "Nursery",
+            "study": "Study",
+            "office": "Office",
+            "sewingRoom": "Sewing room",
+            "garage": "Garage",
+            "greenhouse": "Greenhouse",
+            "garden": "Garden",
+            "frontYard": "Front yard",
+            "backyard": "Backyard",
+            "beautySalon": "Beauty salon",
+            "cafe": "Café",
+            "bakery": "Bakery",
+            "donutShop": "Donut shop",
+            "iceCreamShop": "Ice cream shop",
+            "sweetShop": "Candy shop",
+            "pizzeria": "Pizzeria",
+            "burgerShop": "Burger shop",
+            "hotDogShop": "Hot dog shop",
+            "restaurant": "Restaurant",
+            "bar": "Bar",
+            "bookShop": "Bookshop",
+            "clothesShop": "Clothes shop",
+            "cosmeticsShop": "Cosmetics shop",
+            "flowerShop": "Flower shop",
+            "greengrocer": "Greengrocer",
+            "supermarket": "Supermarket",
+            "hardwareShop": "Hardware shop",
+            "bikeShop": "Bike shop",
+            "musicShop": "Music shop",
+            "petShop": "Pet shop",
+            "sportsShop": "Sports shop",
+            "toyShop": "Toy shop",
+            "artGallery": "Art gallery",
+            "artStudio": "Art studio",
+            "museum": "Museum",
+            "observatory": "Observatory",
+            "photoStudio": "Photo studio",
+            "theater": "Theater",
+            "cinema": "Movie theater",
+            "boxOffice": "Box office",
+            "circus": "Circus",
+            "stadium": "Stadium",
+            "yogaStudio": "Yoga studio",
+            "classroom": "Classroom",
+            "kindergarten": "Kindergarten",
+            "meetingRoom": "Meeting room",
+            "bank": "Bank",
+            "bankVault": "Bank vault",
+            "barbershop": "Barbershop",
+            "carWorkshop": "Car workshop",
+            "dentist": "Dentist",
+            "farm": "Farm",
+            "fireStation": "Fire station",
+            "gasStation": "Gas station",
+            "hospital": "Hospital",
+            "hotel": "Hotel",
+            "pharmacy": "Pharmacy",
+            "policeStation": "Police station",
+            "postOffice": "Post office",
+            "tailor": "Tailor",
+            "warehouse": "Warehouse",
+            "hall": "Entrance hall"
+        },
+        "status": {
+            "loading": "Loading {{name}}…",
+            "shown": "{{name}}",
+            "unreachable": "The pack server did not answer. Allow this page to reach your local network if the browser asks, or open the game at {{url}} instead.",
+            "failed": "Room file {{file}} did not load."
+        },
+        "walk": "Walk",
+        "use": {
+            "open": "Open it: click, or press Enter",
+            "close": "Close it: click, or press Enter",
+            "turn": "Turn it: click, or press Enter",
+            "sit": "Sit down: click, or press Enter",
+            "lie": "Lie down: click, or press Enter",
+            "rise": "Get up: press Enter, or walk",
+            "seated": "Look around: arrows or WASD. Get up: press Enter, or click the floor",
+            "face": "Look the other way: click, or use the arrows. Get up: press Enter",
+            "lightOn": "Light on: click, or press Enter",
+            "lightOff": "Light off: click, or press Enter",
+            "pick": "Choose it: click",
+            "place": "Put it down: click, or press Enter. Put it back: Escape",
+            "blocked": "It does not fit there",
+            "drag": "Move it: drag it, or an arrow on it",
+            "look": "See its price: click",
+            "slide": "Slide it: drag, or click for one step",
+            "spin": "Turn it: drag, or click for one step",
+            "talk": "Talk: click, or press Enter"
+        },
+        "decor": {
+            "hand": "Pick up / put down",
+            "pieces": "Pieces of the pack",
+            "search": "Find a piece",
+            "loading": "Loading the pieces…",
+            "count": "{{from}}–{{to}} of {{total}} pieces",
+            "none": "Nothing chosen",
+            "chosen": "Chosen: {{name}}",
+            "holding": "In hand: {{name}}",
+            "notAdded": "{{name}} did not load",
+            "full": "This home holds {{most}} pieces. Put one away to add another.",
+            "fine": "Fine steps",
+            "keys": "Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the button in the corner chosen: arrows or WASD walk, or move a chosen piece; Enter uses what is in front, or picks up and puts down; N next piece; comma and period turn a piece, Q and E the view; Page Up and Page Down raise and lower; Delete puts away; Ctrl+Z undoes; Escape lets go.",
+            "act": {
+                "next": "Next piece",
+                "turnLeft": "Turn piece left",
+                "turnRight": "Turn piece right",
+                "moveLeft": "Move left",
+                "moveRight": "Move right",
+                "moveAway": "Move away",
+                "moveNear": "Move closer",
+                "raise": "Raise",
+                "lower": "Lower",
+                "putAway": "Put away",
+                "undo": "Undo",
+                "startOver": "Start over",
+                "take": "Pick up / put down",
+                "save": "Save",
+                "discard": "Discard"
+            },
+            "page": "Page {{page}} of {{pages}}",
+            "partOf": "Part of: {{set}}",
+            "size": "{{w}} × {{d}} × {{h}} m",
+            "pieceActs": "Move {{name}}",
+            "changes": "Changes",
+            "unsaved": "Changes not saved",
+            "allSaved": "Everything is saved",
+            "room": "The whole room",
+            "shuffle": "Decorate for me",
+            "shuffling": "Decorating…",
+            "notShuffled": "The furniture did not load",
+            "actsBack": "Earlier buttons",
+            "actsOn": "More buttons",
+            "fineInfo": "Fine steps: every nudge and turn is much smaller",
+            "choose": "Click a piece in the room to see it here."
+        },
+        "leave": {
+            "title": "Save your changes?",
+            "body": "You changed this room and have not saved it.",
+            "save": "Save",
+            "discard": "Discard",
+            "stay": "Keep decorating"
+        },
+        "wares": {
+            "open": "Open Sudowoodo Wares (preview)",
+            "hint": "How the furniture pack could be sold: flip through its rooms, choose anything in them for its price, and see any piece in the room it belongs to. Nothing can be bought here.",
+            "title": "Sudowoodo Wares",
+            "next": "Next piece",
+            "keys": "Click the floor to walk, or a piece to see it. Arrows or WASD walk, N or Enter goes to the next piece, comma and period turn it, Q and E turn the view, - and + zoom.",
+            "details": "The chosen piece",
+            "shelves": "What to browse",
+            "shelf": {
+                "today": "Today",
+                "room": "This room",
+                "all": "All",
+                "tracked": "Tracked"
+            },
+            "choose": "Walk around and press anything to see its price.",
+            "closer": "Look closer",
+            "price": "{{price}} Poké",
+            "alike": "More like it",
+            "alikeBack": "All pieces",
+            "track": "Track",
+            "tracked": "Tracked",
+            "noneTracked": "Nothing tracked yet. Choose a piece and press Track, here or while decorating.",
+            "floorMixed": "More rooms",
+            "floor": "Shop: {{name}}",
+            "whyNot": {
+                "tomorrow": "Not for sale today. Back tomorrow.",
+                "later": "Not for sale today. Back in {{days}} days.",
+                "owned": "You own this one already. It works in every room.",
+                "money": "You need {{short}} more Poké.",
+                "full": "You own {{most}} kinds of furniture, the most a home can keep."
+            },
+            "trackInfo": "A tracked piece is marked in Sudowoodo's shop and listed under Tracked there, so it is easy to find when you want to buy it.",
+            "back": "Back to the shop",
+            "talk": "Talk to Sudowoodo",
+            "buy": "Buy",
+            "furniture": "Furniture",
+            "looks": "Walls and floors",
+            "looksInfo": "Tried on the room you are in, until you leave this floor.",
+            "todayInfo": "The shop offers other things every day. Everything comes back; track a piece to find it when it does.",
+            "left": "New things in {{hours}} h {{minutes}} min",
+            "featured": "Today's room: {{room}}",
+            "trackRoom": "Track this room",
+            "trackRoomInfo": "Everything in this room is marked in Sudowoodo's shop, and the shop tells you how much of it is for sale each day.",
+            "trackedRooms": "Tracked rooms",
+            "designToday": "{{room}}: {{today}} of {{total}} for sale today",
+            "forDesign": "For your room: {{room}}",
+            "money": "You have {{money}} Poké",
+            "have": "You own {{count}}",
+            "bought": "{{name}} is yours. It is waiting at home.",
+            "failed": "{{name}} could not be bought. Nothing was paid."
+        },
+        "panel": {
+            "label": "The side panel",
+            "hide": "Hide the panel",
+            "show": "Show the panel",
+            "pieces": "Furniture",
+            "options": "View"
+        },
+        "extra": {
+            "campSpring": "Camp in spring",
+            "campSummer": "Camp in summer",
+            "campAutumn": "Camp in fall",
+            "campWinter": "Camp in winter",
+            "campSpringMixed": "Camp in spring: ours and the pack",
+            "campSpringOwn": "Camp in spring: only our models",
+            "campSummerMixed": "Camp in summer: ours and the pack",
+            "campSummerOwn": "Camp in summer: only our models",
+            "campAutumnMixed": "Camp in fall: ours and the pack",
+            "campAutumnOwn": "Camp in fall: only our models",
+            "campWinterMixed": "Camp in winter: ours and the pack",
+            "campWinterOwn": "Camp in winter: only our models",
+            "treeColors": "Tree colors",
+            "nature": "Pack: Nature",
+            "beach": "Pack: Beach",
+            "christmas": "Pack: Christmas",
+            "farmPack": "Pack: Farm",
+            "food": "Pack: Food",
+            "obstacles": "Pack: Obstacle course",
+            "officePack": "Pack: Office",
+            "adventure": "Pack: Adventure",
+            "school": "Pack: School",
+            "transport": "Pack: Transport",
+            "warehousePack": "Pack: Warehouse"
+        },
+        "searchRooms": "Find a room",
+        "noRoom": "No room has that name.",
+        "aisles": {
+            "seats": "Sofas and chairs",
+            "beds": "Beds and pillows",
+            "tables": "Tables and desks",
+            "storage": "Shelves and storage",
+            "lights": "Lights",
+            "walls": "Walls and windows",
+            "floors": "Rugs and mats",
+            "plants": "Plants and garden",
+            "kitchen": "Kitchen",
+            "food": "Food and drink",
+            "bath": "Bath and laundry",
+            "electronics": "Electronics",
+            "books": "Books and stationery",
+            "play": "Toys, sport and art",
+            "clothes": "Clothes and sewing",
+            "pets": "Pets",
+            "work": "Work and tools",
+            "label": "Kind of furniture",
+            "before": "Earlier kinds",
+            "after": "More kinds",
+            "all": "All",
+            "none": "Nothing has that name."
+        },
+        "design": {
+            "1": "My design room 1",
+            "2": "My design room 2",
+            "note": "Only you see this room. Every piece the shop has is free to use here: mark the ones you want, and the shop shows them."
+        },
+        "allKinds": "All rooms",
+        "kindCount": "{{kind}} ({{count}})",
+        "home": {
+            "name": "My home",
+            "tab": "Rooms",
+            "label": "Floor plan",
+            "wide": "Width",
+            "deep": "Depth",
+            "less": {
+                "wide": "Narrower",
+                "deep": "Less deep"
+            },
+            "more": {
+                "wide": "Wider",
+                "deep": "Deeper"
+            },
+            "meters": "{{size}} m",
+            "walls": "Walls",
+            "floor": "Floor",
+            "kind": "Room type",
+            "add": {
+                "left": "Build a room to the left",
+                "right": "Build a room to the right",
+                "back": "Build a room behind",
+                "front": "Build a room in front"
+            },
+            "side": {
+                "left": "Left wall",
+                "right": "Right wall",
+                "back": "Back wall",
+                "front": "Front wall"
+            },
+            "toRoom": "{{side}}, to {{room}}",
+            "remove": "Remove this room",
+            "kept": "This room holds the home together, so it stays.",
+            "has": "In this wall",
+            "way": {
+                "whole": "Plain",
+                "window": "Window",
+                "door": "Doorway",
+                "arch": "Wide arch",
+                "none": "Open"
+            },
+            "slideBack": "Slide the opening back",
+            "slideOn": "Slide the opening on",
+            "move": "Move the wall",
+            "out": "Push out",
+            "in": "Pull in",
+            "windows": "Windows",
+            "looks": "Wall looks",
+            "everywhere": "Use on all walls of this room",
+            "nth": {
+                "wall": "Wall look {{number}}",
+                "floor": "Floor {{number}}",
+                "window": "Window {{number}}"
+            },
+            "short": {
+                "between": "This wall is too short for a doorway. Make the rooms meet along more of it.",
+                "outside": "This wall is too short for a window."
+            },
+            "hint": "Press a room to choose it. Drag its gold edges to resize it, or press + to build another.",
+            "roomIs": "Room type: {{room}}",
+            "kindInfo": "What this room is for. \"Decorate for me\" fills it with furniture of this type. It changes nothing else.",
+            "size": "Size",
+            "sizeInfo": "Half a meter a press. A wall between two rooms moves for both of them.",
+            "wallsInfo": "Choose a wall here, or click it in the room. Each side of a wall can have its own look.",
+            "slide": "Move the opening"
+        },
+        "roomBack": "Previous room: {{name}}",
+        "roomOn": "Next room: {{name}}",
+        "own": "Mine",
+        "joined": "Homes of the pack",
+        "idea": {
+            "label": "An idea for this room",
+            "keep": "Keep it",
+            "another": "Another",
+            "back": "Go back"
+        },
+        "menu": {
+            "close": "Close",
+            "act": {
+                "open": "Open",
+                "close": "Close it",
+                "turn": "Turn it",
+                "sit": "Sit down",
+                "lie": "Lie down",
+                "lightOn": "Light on",
+                "lightOff": "Light off",
+                "rise": "Get up",
+                "seated": "Get up",
+                "face": "Look the other way",
+                "talk": "Talk to Sudowoodo"
+            },
+            "noUse": "Nothing to use here"
+        },
+        "about": "About: {{name}}",
+        "clearSearch": "Clear the search",
+        "controls": {
+            "keys": {
+                "walk": {
+                    "does": "Walk, or move a piece",
+                    "press": "Arrows, WASD"
+                },
+                "use": {
+                    "does": "Use, pick up, put down",
+                    "press": "Enter"
+                },
+                "turnPiece": {
+                    "does": "Turn a piece",
+                    "press": "Comma, period"
+                },
+                "raise": {
+                    "does": "Raise or lower a piece",
+                    "press": "Page Up, Page Down"
+                },
+                "away": {
+                    "does": "Put a piece away",
+                    "press": "Delete"
+                },
+                "undo": {
+                    "does": "Undo",
+                    "press": "Ctrl+Z"
+                },
+                "turnView": {
+                    "does": "Turn the view",
+                    "press": "Drag, or Q and E"
+                },
+                "slideView": {
+                    "does": "Slide the view",
+                    "press": "Right-drag"
+                },
+                "zoom": {
+                    "does": "Zoom",
+                    "press": "Mouse wheel"
+                }
+            },
+            "touch": {
+                "choose": {
+                    "does": "Choose a piece",
+                    "press": "Tap it, then drag"
+                },
+                "turnView": {
+                    "does": "Turn the view",
+                    "press": "One finger"
+                },
+                "zoom": {
+                    "does": "Slide or zoom",
+                    "press": "Two fingers"
+                },
+                "walk": {
+                    "does": "Walk",
+                    "press": "Tap the floor"
+                }
+            },
+            "pad": {
+                "walk": {
+                    "does": "Walk, or slide a piece",
+                    "press": "Left stick"
+                },
+                "turnView": {
+                    "does": "Turn the view",
+                    "press": "Right stick"
+                },
+                "zoom": {
+                    "does": "Zoom",
+                    "press": "Triggers"
+                },
+                "reset": {
+                    "does": "Reset the view",
+                    "press": "Press the right stick"
+                }
+            }
+        },
+        "stay": {
+            "title": "Your home",
+            "tab": "At home",
+            "sleep": "Sleep",
+            "storage": "Storage",
+            "log": "Team Log",
+            "residents": "Who lives here",
+            "old": "The old rooms",
+            "left": "{{count}} left",
+            "bare": "You have no furniture to put here. Sudowoodo Wares at the camp sells it.",
+            "unread": "Your home could not be read from the save. Leave and come in again."
+        },
+        "sets": {
+            "title": "Furniture sets",
+            "info": "Every furnished room at Sudowoodo Wares is a set. Put enough different pieces of one in the same room at home to finish it.",
+            "none": "No set started yet. Put a few pieces from the same Wares room together.",
+            "progress": "{{placed}} of {{needed}}",
+            "does": {
+                "sleep": "Finished: your team sleeps here",
+                "petals": "Finished: petals drift here",
+                "fireflies": "Finished: fireflies drift here",
+                "sparkles": "Finished: sparkles drift here",
+                "music": "Finished: music notes drift here"
+            }
         }
     },
     "site_home": {

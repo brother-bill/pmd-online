@@ -17,6 +17,22 @@ import {
     serialiseSlots,
 } from '../lib/emote/emote-slots';
 import type { EmoteOwnershipSources, EmoteSlots } from '../lib/emote/emote-slots';
+import {
+    faceKeyOf,
+    FACES_SETTLED_SETTING,
+    facesForAnyone,
+    faceSettings,
+    hasFace,
+    isSoldFace,
+    readFaces,
+    settledFaces,
+    withFaces,
+} from '../lib/emote/emote-faces';
+import type { BoughtFaces } from '../lib/emote/emote-faces';
+import { SceneService } from '../../../core/services/scene/scene.service';
+import { Scenes } from '../../../shared/enums/scenes';
+import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
+import type { SpriteVariantSource } from '../../../shared/lib/sprites/sprite-variant';
 
 /**
  * `profile.settings` keys (flat scalars — the settings map is
@@ -29,10 +45,17 @@ import type { EmoteOwnershipSources, EmoteSlots } from '../lib/emote/emote-slots
 const SETTING_OWNED = 'emotesOwned';
 const SETTING_SLOTS = 'emoteSlots';
 
-/** The two emote settings as the profile stores them (`undefined`: never written). */
+/** The emote settings as the profile stores them (`slots` undefined: never written). */
 interface StoredEmoteSettings {
     readonly owned: string;
     readonly slots: string | undefined;
+    /** Whose faces were bought (`emote-faces.ts`), as stored. */
+    readonly faces: Readonly<Record<string, string | boolean>>;
+}
+
+function sameSettings(a: StoredEmoteSettings, b: StoredEmoteSettings): boolean {
+    const [was, is] = [Object.entries(a.faces), Object.keys(b.faces)];
+    return a.owned === b.owned && a.slots === b.slots && was.length === is.length && was.every(([key, value]) => b.faces[key] === value);
 }
 
 function storedEmoteSettings(profile: Pick<PmdProfile, 'settings'>): StoredEmoteSettings {
@@ -41,6 +64,7 @@ function storedEmoteSettings(profile: Pick<PmdProfile, 'settings'>): StoredEmote
     return {
         owned: String(settings[SETTING_OWNED] ?? ''),
         slots: typeof slots === 'string' ? slots : undefined,
+        faces: faceSettings(settings),
     };
 }
 
@@ -61,6 +85,11 @@ type DerivedSources = Omit<EmoteOwnershipSources, 'purchased'>;
  * reload, and — the point of the ask's "do not invent a fifth economy" —
  * records nothing new anywhere.
  *
+ * A face the Wares sell is owned per Pokémon (`emote-faces.ts`, owner
+ * 2026-12-21). `owned` is what the PLAYER has for anyone, which is what may
+ * sit on the wheel: a face stays in its slot while a Pokémon without it
+ * leads. `isOwned`, `canPlay` and `ownedBy` answer for one Pokémon.
+ *
  * Sending goes through `ChatService`: an emote IS a chat entry (doc 23
  * §11.3), so it inherits the throttle, the flood floor, the mute set, the
  * log ordering and the solo-play rule (no party → nothing on the wire)
@@ -77,6 +106,19 @@ export class EmoteService {
 
     /** Emotes ride the chat gate — an emote IS chat (doc 23 §11.3). */
     readonly enabled = this.chat.chatEnabled;
+
+    private readonly scenes = inject(SceneService);
+
+    /** Faces bought, by whose they are. */
+    private readonly _faces = signal<BoughtFaces>(new Map());
+    /** Who emotes right now (`syncSpeaker`); null until the save answers. */
+    private readonly speaker = signal<SpriteVariantSource | null>(null);
+    private readonly speakerFace = computed(() => faceKeyOf(this.speaker()));
+    /** That Pokémon's species name, for "not Pikachu's yet". */
+    readonly speakerName = computed(() => {
+        const species = this.speaker()?.species;
+        return species ? (getPMDSpecies(species)?.name ?? species) : '';
+    });
 
     private readonly _owned = signal<ReadonlySet<string>>(new Set());
     readonly owned = this._owned.asReadonly();
@@ -111,7 +153,7 @@ export class EmoteService {
      * What was bought and how the wheel is arranged, as the profile last
      * said (or as this tab last wrote it). `slots` undefined: never arranged.
      */
-    private stored: StoredEmoteSettings = { owned: '', slots: undefined };
+    private stored: StoredEmoteSettings = { owned: '', slots: undefined, faces: {} };
     /** The emote settings the profile STREAM last carried (see `applyProfile`). */
     private streamSeen: StoredEmoteSettings | null = null;
     /**
@@ -141,6 +183,12 @@ export class EmoteService {
                 },
             });
         void this.refresh();
+        // Who emotes changes with the place: the town look in town, the
+        // leader in a dungeon. The wheel asks again as it opens.
+        effect(() => {
+            this.scenes.currentScene();
+            untracked(() => void this.syncSpeaker());
+        });
         // A story emote is earned the moment its beat is written (the little
         // dance, at the end of the second Lantern Festival), so the wheel
         // re-derives then rather than on the next boot. The first run is the
@@ -199,6 +247,7 @@ export class EmoteService {
             this.stored = storedEmoteSettings(profile);
         }
         this.publish();
+        await this.settleFaces();
     }
 
     /**
@@ -215,21 +264,64 @@ export class EmoteService {
         const next = storedEmoteSettings(profile);
         const seen = this.streamSeen;
         this.streamSeen = next;
-        if (seen && seen.owned === next.owned && seen.slots === next.slots) return;
+        if (seen && sameSettings(seen, next)) return;
         this.stored = next;
         this.storedRevision++;
         this.publish();
+        void this.settleFaces();
     }
 
     /** The owned set and the wheel, from `stored` and `derived`. */
     private publish(): void {
-        const owned = this.ownedFrom(splitIds(this.stored.owned));
+        this._faces.set(readFaces(this.stored.faces));
+        const owned = this.ownedFrom(this.stored);
         this._owned.set(owned);
         this._slots.set(parseSlots(this.stored.slots, owned));
     }
 
-    private ownedFrom(purchased: readonly string[]): Set<string> {
-        return deriveOwnedEmotes({ ...this.derived, purchased });
+    private ownedFrom({ owned, faces }: StoredEmoteSettings): Set<string> {
+        const settled = faces[FACES_SETTLED_SETTING] === true;
+        const purchased = splitIds(owned).filter(id => !settled || !isSoldFace(id));
+        return deriveOwnedEmotes({ ...this.derived, purchased: [...purchased, ...facesForAnyone(readFaces(faces))] });
+    }
+
+    /**
+     * Settle a save from before faces were per Pokémon: each face it bought
+     * goes to everyone on its roster, once (`settledFaces`). Decided again
+     * inside the lock, so two reads settle it once. Until then such a face
+     * counts for the player (`ownedFrom`), so nothing leaves the wheel.
+     */
+    private async settleFaces(): Promise<void> {
+        const { owned, faces } = this.stored;
+        if (faces[FACES_SETTLED_SETTING] === true || !splitIds(owned).some(isSoldFace)) return;
+        try {
+            const roster = await this.save.getRoster();
+            const settled = await this.save.mutateProfile(current => {
+                const patch = settledFaces(current.settings, splitIds(storedEmoteSettings(current).owned), roster);
+                const settings = { ...(current.settings ?? {}), ...(patch ?? {}) };
+                return { patch: patch ? { settings } : {}, result: patch ? storedEmoteSettings({ settings }) : null };
+            });
+            if (!settled) return;
+            this.stored = { ...this.stored, faces: settled.faces };
+            this.storedRevision++;
+            this.publish();
+        } catch (error) {
+            this.crashReports.reportRejection('EmoteService.settleFaces')(error);
+        }
+    }
+
+    /**
+     * Learn who emotes now: the Pokémon the town draws the player as, or in
+     * a dungeon the leader. A save that cannot say leaves the last answer.
+     */
+    async syncSpeaker(): Promise<void> {
+        try {
+            const { leader, look } = await this.save.getTownLook();
+            const inDungeon = this.scenes.getCurrentScene()?.scene?.key === Scenes.Dungeon;
+            this.speaker.set((inDungeon ? leader : look) ?? null);
+        } catch {
+            /* no save to ask yet: the next scene or wheel asks again */
+        }
     }
 
     /**
@@ -245,40 +337,69 @@ export class EmoteService {
         return beats.filter((_, i) => played[i]);
     }
 
-    isOwned(emoteId: string): boolean {
-        return this.owned().has(emoteId);
+    /** Owned for anyone, or, for a face the Wares sell, for `pokemon` when one is named. */
+    isOwned(emoteId: string, pokemon?: SpriteVariantSource | null): boolean {
+        if (!this.owned().has(emoteId)) return false;
+        return !pokemon || !isSoldFace(emoteId) || hasFace(this._faces(), faceKeyOf(pokemon), emoteId);
+    }
+
+    /** What `pokemon` can do: the player's emotes, less the faces that are not its own. */
+    ownedBy(pokemon: SpriteVariantSource | null): ReadonlySet<string> {
+        return new Set([...this.owned()].filter(id => this.isOwned(id, pokemon)));
+    }
+
+    /** Whether whoever emotes now can do it. A face needs to be theirs. */
+    canPlay(emoteId: string): boolean {
+        if (!this.owned().has(emoteId)) return false;
+        return !isSoldFace(emoteId) || hasFace(this._faces(), this.speakerFace(), emoteId);
     }
 
     /**
-     * Buy one at the Wares counter. Ownership only — the money has already
-     * moved by the time this is called (the counter owns the wallet), and
-     * an emote is not a bag item, so nothing here touches inventory.
+     * Buy one at the Wares counter: a face for `pokemon` (whoever emotes now,
+     * unless it is named), anything else for good. Ownership only: the money
+     * has already moved by the time this is called (the counter owns the
+     * wallet), and an emote is not a bag item, so nothing here touches
+     * inventory.
      *
-     * The purchase list and the wheel are read and written inside the
-     * profile lock, from what is STORED, never from this service's copy: a
-     * copy from before a cloud restore would otherwise write the older list
-     * back over the purchases the restore brought.
+     * The purchase and the wheel are read and written inside the profile
+     * lock, from what is STORED, never from this service's copy: a copy from
+     * before a cloud restore would otherwise write the older list back over
+     * the purchases the restore brought.
      */
-    async grantPurchase(emoteId: string): Promise<void> {
+    async grantPurchase(emoteId: string, pokemon: SpriteVariantSource | null = null): Promise<void> {
         if (!getEmoteDef(emoteId)) return;
-        let written: { owned: string; slots: string } | null = null;
+        const face = isSoldFace(emoteId);
+        const key = face ? faceKeyOf(pokemon ?? this.speaker()) : null;
+        if (face && !key) return;
+        const bought = (stored: StoredEmoteSettings): StoredEmoteSettings => {
+            const had = this.ownedFrom(stored).has(emoteId);
+            const ids = splitIds(stored.owned);
+            const next: StoredEmoteSettings = key
+                ? { ...stored, faces: { ...stored.faces, ...withFaces(stored.faces, [key], [emoteId]) } }
+                : { ...stored, owned: ids.includes(emoteId) ? stored.owned : [...ids, emoteId].sort().join(',') };
+            const owned = this.ownedFrom(next);
+            // A newly bought emote lands on the first free spoke, so buying
+            // it is the whole act — a purchase that then needs a second trip
+            // to an arranging panel before it does anything reads as broken.
+            // A face someone else already had keeps the place it was given.
+            const wheel = parseSlots(next.slots, owned);
+            const free = wheel.indexOf(null);
+            const lands = !(face && had) && !wheel.includes(emoteId) && free >= 0;
+            return { ...next, slots: serialiseSlots(lands ? assignSlot(wheel, free, emoteId, owned) : wheel) };
+        };
         try {
-            written = await this.save.mutateProfile(current => {
+            this.stored = await this.save.mutateProfile(current => {
                 const stored = storedEmoteSettings(current);
-                const bought = splitIds(stored.owned);
-                const nextBought = bought.includes(emoteId) ? bought : [...bought, emoteId].sort();
-                const owned = this.ownedFrom(nextBought);
-                // A newly bought emote lands on the first free spoke, so buying
-                // it is the whole act — a purchase that then needs a second trip
-                // to an arranging panel before it does anything reads as broken.
-                const wheel = parseSlots(stored.slots, owned);
-                const free = wheel.indexOf(null);
-                const nextWheel = wheel.includes(emoteId) || free < 0 ? wheel : assignSlot(wheel, free, emoteId, owned);
-                const next = { owned: nextBought.join(','), slots: serialiseSlots(nextWheel) };
-                if (next.owned === stored.owned && next.slots === stored.slots) return { patch: {}, result: next };
+                const next = bought(stored);
+                if (sameSettings(stored, next)) return { patch: {}, result: next };
                 return {
                     patch: {
-                        settings: { ...(current.settings ?? {}), [SETTING_OWNED]: next.owned, [SETTING_SLOTS]: next.slots },
+                        settings: {
+                            ...(current.settings ?? {}),
+                            ...next.faces,
+                            ...(next.owned !== stored.owned && { [SETTING_OWNED]: next.owned }),
+                            [SETTING_SLOTS]: next.slots ?? '',
+                        },
                     },
                     result: next,
                 };
@@ -286,20 +407,7 @@ export class EmoteService {
         } catch (error) {
             // Paid for, so this session keeps it whatever the disk said.
             this.crashReports.reportRejection('EmoteService.grantPurchase')(error);
-        }
-        if (written) {
-            this.stored = written;
-        } else {
-            const bought = splitIds(this.stored.owned);
-            if (!bought.includes(emoteId)) {
-                this.stored = { ...this.stored, owned: [...bought, emoteId].sort().join(',') };
-            }
-            const owned = this.ownedFrom(splitIds(this.stored.owned));
-            const wheel = parseSlots(this.stored.slots, owned);
-            const free = wheel.indexOf(null);
-            if (!wheel.includes(emoteId) && free >= 0) {
-                this.stored = { ...this.stored, slots: serialiseSlots(assignSlot(wheel, free, emoteId, owned)) };
-            }
+            this.stored = bought(this.stored);
         }
         this.storedRevision++;
         this.publish();
@@ -318,7 +426,7 @@ export class EmoteService {
 
     /**
      * Play the slot at `index`. False when the slot is empty, the emote is
-     * not owned, or chat's throttle refused it.
+     * not owned (or not this Pokémon's face), or chat's throttle refused it.
      */
     playSlot(index: number): boolean {
         const emoteId = this.slots()[index];
@@ -333,7 +441,7 @@ export class EmoteService {
      */
     play(emoteId: string): boolean {
         if (!this.enabled()) return false;
-        if (!getEmoteDef(emoteId) || !this.isOwned(emoteId)) return false;
+        if (!getEmoteDef(emoteId) || !this.canPlay(emoteId)) return false;
         return this.chat.sendEmote(emoteId);
     }
 
@@ -353,7 +461,9 @@ export class EmoteService {
     /** Slot count, so the component never spells the number itself. */
     readonly slotCount = EMOTE_SLOT_COUNT;
 
-    private async patchSettings(patch: Record<string, string>): Promise<void> {
+    private async patchSettings(
+        patch: Record<string, string>,
+    ): Promise<void> {
         try {
             // Read inside the lock and spread: chat, fishing and this all
             // write their own keys into one settings map, and a

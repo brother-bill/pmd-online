@@ -204,6 +204,18 @@ uploaded, with no deploy needed then.
 
 ## 3. Themed exterior
 
+**Superseded in 2D, 2026-12-21 (owner): one regular tent for everyone.** In
+2D every camp, your own, a visited one and the 2D-only default camp, draws the
+plain tent (`Tent.Flip`) at tier 0 and the plain house (`House_Normal_V2`) from
+the deed on, whatever the hero (`drawableHouse`, `house-registry.ts`). A picked
+dome or hut still stands. **Adding a starter needs no tent or house art.** The
+ids below (`tent_<starter>`, and doc 67 §7's `h1sNN`) are still resolved and
+still ride the snapshot, because the 3D camp keeps the sixteen lines' own
+models; a hero on any other line stands the plain models. The sixteen
+`Tent_<Species>.None` sheets stay on the CDN: the craftable yard tents
+(`tent_<starter>` furniture) draw them. What follows is the record of the 2D
+rule before that.
+
 At **tier 0** the plot's tent is chosen by the hero's **evolution line**: it
 draws `objects/Tent_<Species>.None`. If that sheet is not in the live
 manifest, it falls back to the plain tent (`Tent.Flip`, `house-registry.ts`).

@@ -4,12 +4,13 @@ import { ACTOR_LIGHT_GLSL } from './pmd-actor-light';
  * The PMD sprite billboard's GLSL (doc 44 §5), promoted from the spike with
  * `pmd-billboard.ts` by F3D-2.
  *
- * Screen-space and pixel-snapped (D7): `position.xy` is the quad corner, x in
- * [-0.5, 0.5] and y in [0, 1]. The anchor (the feet) is projected, the
- * frame's bottom-left corner is floored onto the drawing-buffer pixel grid,
- * and the quad is laid out in whole pixels — frame texels x an INTEGER
- * scale. Every texel covers an exact N x N block, so the art is as crisp as
- * it is in the 2D game. Depth comes from the anchor nudged `uDepthNudge`
+ * Screen-space, at its true size: `position.xy` is the quad corner, x in
+ * [-0.5, 0.5] and y in [0, 1]. The anchor (the feet) is projected and the
+ * quad laid out round it, frame texels x the perspective size of a texel
+ * there, neither rounded: the sprite grows, shrinks and moves exactly as the
+ * floor under it does (owner 2026-12-21: rounded to whole pixels it "slid
+ * away from its position" as the camera came near or zoomed). The fragment
+ * shader keeps the texels' edges sharp at the sizes in between. Depth comes from the anchor nudged `uDepthNudge`
  * towards the camera, so the whole sprite sorts as one flat card standing at
  * its feet and the jetty never cuts through its legs.
  *
@@ -27,7 +28,7 @@ import { ACTOR_LIGHT_GLSL } from './pmd-actor-light';
  * behind the feet's line (a wall, the house) can then never cover the
  * sprite, and whatever stands in front of it still does.
  *
- * `snappedFrameOrigin` in `pmd-billboard-math.ts` is this shader's CPU twin
+ * `frameOrigin` in `pmd-billboard-math.ts` is this shader's CPU twin
  * (the hand anchor is placed with it); change one and change the other.
  *
  * The spike's second, world-space mode was the comparison D7 was judged by
@@ -50,13 +51,14 @@ uniform vec4 uUvRect;
 uniform float uDepthNudge;
 uniform vec3 uCardNormal;
 uniform vec4 uUpright;
+uniform vec3 uSunStep;
 varying vec2 vUv;
 void main() {
     vec2 corner = vec2(position.x + 0.5, position.y);
     vUv = vec2(mix(uUvRect.x, uUvRect.z, corner.x), mix(uUvRect.y, uUvRect.w, corner.y));
     vec4 clip = projectionMatrix * viewMatrix * vec4(uAnchor, 1.0);
     vec2 px = (clip.xy / clip.w * 0.5 + 0.5) * uViewport;
-    vec2 origin = floor(px - vec2(0.5 * uFrameTexels.x, uFeetTexels) * uPxPerTexel + 0.5);
+    vec2 origin = px - vec2(0.5 * uFrameTexels.x, uFeetTexels) * uPxPerTexel;
     vec2 p = origin + corner * uFrameTexels * uPxPerTexel;
     vec3 toCam = normalize(cameraPosition - uAnchor);
     vec3 nudged = uAnchor + toCam * uDepthNudge;
@@ -75,7 +77,7 @@ void main() {
     }
     gl_Position = vec4((p / uViewport * 2.0 - 1.0) * depthClip.w, depthNdc * depthClip.w, depthClip.w);
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-    vec4 cardWorld = vec4(cardPoint, 1.0);
+    vec4 cardWorld = vec4(cardPoint + uSunStep, 1.0);
     vDirectionalShadowCoord[ 0 ] = directionalShadowMatrix[ 0 ] * (cardWorld + vec4(uCardNormal * directionalLightShadows[ 0 ].shadowNormalBias, 0.0));
 #endif
 }
@@ -89,8 +91,8 @@ void main() {
  * opaque texel whose neighbour one texel along `uRimStep` (towards the sun
  * or moon, `rimTexelStep`) is empty, or outside this frame's cell, is on the
  * lit edge and gets `uRim` added. The neighbour is fetched at exactly one
- * texel's offset, so the rim is one texel wide at whatever integer scale the
- * sprite is drawn — pixel-exact, like the rest of it. `uRim` black is off.
+ * texel's offset, so the rim is one texel wide at whatever size the sprite is
+ * drawn. `uRim` black is off.
  *
  * Unlit (the lake), the sprite's display colours times `uTint`, plus the
  * rim, are what reach the screen. Lit (`PMD_LIT`, a view that hands the
@@ -110,6 +112,9 @@ void main() {
  * pass tone-maps and encodes, with no flag to keep in step.
  */
 // (GLSL notes, kept out of the shipped string:)
+// `pmdSprite`: the texel under this pixel, blended with the next only over the
+// one pixel their seam runs through, so a texel is flat and its edge sharp at
+// any size. Outside its frame's cell a sheet is empty.
 // The display colours, written out as linear so the colour-space chunk
 // hands them to the screen unchanged.
 export const BILLBOARD_FRAGMENT = /* glsl */ `
@@ -126,8 +131,25 @@ uniform vec3 uLight;
 uniform vec3 uSunLight;
 varying vec2 vUv;
 ${ACTOR_LIGHT_GLSL}
+vec4 pmdTexel(vec2 uv) {
+    if (uv.x < uUvRect.x || uv.x > uUvRect.z || uv.y < uUvRect.y || uv.y > uUvRect.w) return vec4(0.0);
+    vec4 t = texture2D(uMap, uv);
+    return vec4(t.rgb * t.a, t.a);
+}
+vec4 pmdSprite(vec2 uv) {
+    vec2 at = uv / uTexelUv;
+    vec2 seam = floor(at + 0.5);
+    vec2 across = clamp((at - seam) / max(fwidth(at), vec2(1e-4)) + 0.5, 0.0, 1.0);
+    vec2 low = (seam - 0.5) * uTexelUv;
+    vec2 high = (seam + 0.5) * uTexelUv;
+    vec4 mixed = mix(
+        mix(pmdTexel(low), pmdTexel(vec2(high.x, low.y)), across.x),
+        mix(pmdTexel(vec2(low.x, high.y)), pmdTexel(high), across.x),
+        across.y);
+    return vec4(mixed.rgb / max(mixed.a, 1e-4), mixed.a);
+}
 void main() {
-    vec4 c = texture2D(uMap, vUv);
+    vec4 c = pmdSprite(vUv);
     if (c.a < 0.5) discard;
     vec2 n = vUv + uRimStep * uTexelUv;
     float inside = step(uUvRect.x, n.x) * step(n.x, uUvRect.z) * step(uUvRect.y, n.y) * step(n.y, uUvRect.w);

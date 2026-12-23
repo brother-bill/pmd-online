@@ -894,7 +894,7 @@ describe('Home3dScene — the leader runs and sits as 2D shows it (doc 77 §6)',
         }
     });
 
-    it('holds every actor\'s sprite at one whole size as it walks the room\'s depth, and lifts a head mark to the drawn head (owner 2026-11-27)', async () => {
+    it('draws the walker as big as the floor under it says, all the way across the room\'s depth (owner 2026-12-21)', async () => {
         let row = 0.5;
         const h = await harness({ ...ROOM, placed: [] }, () => ({
             roomId: 'main',
@@ -909,34 +909,23 @@ describe('Home3dScene — the leader runs and sits as 2D shows it (doc 77 §6)',
             scene.resize(1280, 720, 1);
             h.tick(1000);
             await settle();
-            const viewScale = () => (scene as unknown as { steady: { pxPerTexel: number } }).steady.pxPerTexel;
-            // The drawing buffer's height: what the sprite's whole pixels are counted in.
+            // The drawing buffer's height: what the sprite's pixels are counted in.
             const bufferHeight = (scene as unknown as { stage: { viewport: THREE.Vector2 } }).stage.viewport.y;
-            const sizes = new Set<number>();
-            const lifts: number[] = [];
-            const ownSizes = new Set<number>();
-            const fov = THREE.MathUtils.degToRad(h.internals.camera.fov);
+            const camera = h.internals.camera;
+            const forward = camera.getWorldDirection(new THREE.Vector3());
+            const sizes: number[] = [];
             for (row = 0.5; row <= ROOM.h - 0.5; row += 0.25) {
                 h.tick(1000 + row * 400);
-                for (const id of ['leader', 'peer:mate', 'roster:pal']) sizes.add(h.billboard(id).pxPerTexel);
-                const z = (row - ROOM.h / 2) * HOME_3D.cellWorld;
-                lifts.push(scene.actorLift(0, z, HOME_3D.chatHeadWorld));
-                // What the leader was drawn at before: its own distance, rounded.
-                const own = h.internals.camera.position.distanceTo(new THREE.Vector3(0, 0, z));
-                ownSizes.add(Math.max(1, Math.round(HOME_3D.worldPerTexel / (2 * own * Math.tan(fov / 2)) * bufferHeight)));
-                // The mark is where 28 texels of the DRAWN sprite reach: lift over the world a screen px spans there.
-                const worldPerPx = (2 * own * Math.tan(fov / 2)) / bufferHeight;
-                expect(lifts.at(-1)! / worldPerPx).toBeCloseTo(28 * h.billboard('leader').pxPerTexel, 6);
+                const depth = new THREE.Vector3(0, 0, (row - ROOM.h / 2) * HOME_3D.cellWorld).sub(camera.position).dot(forward);
+                const worldPerPx = (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / bufferHeight;
+                sizes.push(h.billboard('leader').pxPerTexel);
+                expect(sizes.at(-1)! * worldPerPx).toBeCloseTo(HOME_3D.worldPerTexel, 3);
             }
-            // One size for the walk, the same for all three, a whole number of px a texel.
-            expect(sizes.size).toBe(1);
-            expect(Number.isInteger([...sizes][0])).toBe(true);
-            expect([...sizes][0]).toBeGreaterThan(1);
-            expect([...sizes][0]).toBe(viewScale());
-            // By its own distance the same walk went through several sizes.
-            expect(ownSizes.size).toBeGreaterThan(1);
-            // The head mark hangs higher over feet by the back wall than by the front: the body is drawn bigger than perspective there.
-            for (let i = 1; i < lifts.length; i++) expect(lifts[i]).toBeLessThan(lifts[i - 1]);
+            // Bigger with every step nearer, never in a jump.
+            for (let i = 1; i < sizes.length; i++) {
+                expect(sizes[i]).toBeGreaterThan(sizes[i - 1]);
+                expect(sizes[i] / sizes[i - 1]).toBeLessThan(1.08);
+            }
         } finally {
             h.dispose();
         }
@@ -1775,13 +1764,13 @@ describe('Home3dScene — a chair whose model request failed on the way (Discord
     const shippedRow = (id: string) => ({ path: `models/${id}.glb`, scale: 1, yOffset: 0, status: 'shipped' as const });
 
     // The grade table's chunk, which the library fetches with its first model file, loaded before the clock is held.
-    beforeAll(() => import('../../../../shared/lib/three/material-grade'));
+    beforeAll(() => import('../../../../shared/lib/three/model-finish'));
     beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
     afterEach(() => vi.useRealTimers());
 
     /**
      * Every answer the room is owed by now, with the clock held: a parse and
-     * the grade table's lazy chunk (`import('./material-grade')`) land on
+     * the finish's lazy chunk (`import('./model-finish')`) land on
      * real turns of the loop, which the fake clock does not hold.
      */
     async function settled(): Promise<void> {
@@ -1887,5 +1876,50 @@ describe('Home3dScene — a chair whose model request failed on the way (Discord
         scene.dispose();
         await after(BALANCE.home3dModelRetryMs.reduce((sum, wait) => sum + wait, 0));
         expect(chairAsks()).toBe(1);
+    });
+});
+
+describe('Home3dScene.dress', () => {
+    it('stands the set in the room\'s place through a new room, lights it, and gives the room back', async () => {
+        const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
+        const scene = new HeadlessHome3dScene(document.createElement('canvas'), { ...ROOM, placed: [] }, {
+            camera: { step: () => ({ az: 0, polar: 1, dist: 5 }) },
+            resolveAssetUrl: path => path,
+            onContextLost: vi.fn(),
+            onFrameError: vi.fn(),
+            art,
+        });
+        const internals = scene as unknown as {
+            stage: { scene: THREE.Scene };
+            room: Home3dRoom;
+            lamps: { sources: readonly unknown[]; setSources(sources: readonly unknown[]): void };
+            hiddenFromAo(): THREE.Object3D[];
+            sunShadowsLoading: Promise<void> | null;
+        };
+        const pane = new THREE.Object3D();
+        const lamp = { id: 'lamp', x: 0, y: 1, z: 0, light: { color: 0xffffff, intensity: 1, distance: 1, decay: 1, lift: 0, flicker: false } };
+        const set = { group: new THREE.Group(), actorScale: 2, bodyClearance: 0.3, raised: new Map([['leader', 0.5]]), tintAt: (_x: number, _y: number, _z: number, out: THREE.Color) => out, outlined: () => [pane], hiddenFromAo: () => [pane], backdrop: new THREE.Color(0x66adb8), light: vi.fn() };
+        try {
+            internals.lamps.setSources([lamp]);
+            scene.dress(set);
+            scene.showRoom({ ...ROOM, w: 12, placed: [] }, art, 'other');
+            expect(internals.room.group.visible).toBe(false);
+            expect(set.group.parent).toBe(internals.stage.scene);
+            expect(internals.stage.scene.background).toBe(set.backdrop);
+            (scene as unknown as { light(nowMs: number): void }).light(0);
+            expect(set.light).toHaveBeenCalledOnce();
+            // A set's lamps are its own.
+            expect(internals.lamps.sources).toEqual([]);
+            expect(internals.hiddenFromAo()).toContain(pane);
+            await internals.sunShadowsLoading;
+            expect(internals.stage.scene.getObjectByName('home-3d-actor-sun-shadows')).toBeDefined();
+            scene.dress(null);
+            expect(internals.stage.scene.background).not.toBe(set.backdrop);
+            expect(internals.room.group.visible).toBe(true);
+            expect(set.group.parent).toBeNull();
+            expect(internals.lamps.sources).toEqual([]);
+        } finally {
+            scene.dispose();
+        }
     });
 });

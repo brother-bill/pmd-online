@@ -331,7 +331,7 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
         }).toPass({ timeout: 30_000 });
 
         // Opened on the station that was pressed: its tab is the selected one.
-        await expect(dialog.locator('[role="tab"][aria-selected="true"]')).toHaveText(/Crafting Table/);
+        await expect(dialog.locator('[role="tab"][aria-selected="true"]')).toHaveText(/Woodwork/);
         await page.keyboard.press('Escape');
         await expect(dialog).toHaveCount(0);
     });

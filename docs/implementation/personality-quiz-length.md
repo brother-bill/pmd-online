@@ -77,8 +77,8 @@ there and nowhere else:
 - **What an extra hero gets.** It carries no nature, like any pick outside
   the verdict's pair, so the Guild Register files no quiz mint for it. Its
   gender is rolled once from the species' ratio, because the table never
-  names it (`starter-gender.ts`). Its home is the plain tent: no themed tent
-  or house exists for its line (`starter-home.config.ts`).
+  names it (`starter-gender.ts`). Its home is the regular tent and house,
+  as every hero's is in 2D; no starter needs home art (doc 56 §3).
 - **Adding another.** Add the species to `EXTRA_STARTER_SPECIES`. It must
   already have a sprite and portrait on the CDN. The specs that walk the grid
   and the first run (`starter-choice-dialog.component.spec.ts`,

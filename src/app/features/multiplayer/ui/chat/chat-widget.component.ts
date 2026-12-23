@@ -26,6 +26,7 @@ import {
     LibGamepadService,
     type LibGameDragDelta,
     type LibGameDragEnd,
+    LibToolTipDirective,
 } from '@singularity/ngx-ui';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
 import { FocusKeyManager } from '@angular/cdk/a11y';
@@ -294,7 +295,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
     selector: 'app-chat-widget',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [LibToolTipDirective,
         LibGameButtonDirective,
         LibGameMenuComponent,
         ChatKeyboardComponent,
@@ -439,7 +440,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     (mousedown)="$event.preventDefault()"
                     (valueChange)="pickChannel($event)">
                     @for (channel of chat.channels(); track channel) {
-                    <lib-button-toggle [value]="channel" [attr.data-channel]="channel" [attr.title]="channelSays(channel)">
+                    <lib-button-toggle [value]="channel" [attr.data-channel]="channel" [libTooltip]="channelSays(channel)" libTooltipPosition="above" libTooltipPassEscape>
                         <span aria-hidden="true">{{ t(channelKeys[channel]) }}</span>
                         <span class="sr-only">{{ channelSays(channel) }}</span>
                     </lib-button-toggle>
@@ -460,7 +461,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     [step]="floatStep"
                     [largeStep]="floatLargeStep"
                     [aria-label]="t('story.chat.layout.move')"
-                    [attr.title]="t('story.chat.layout.moveHint')"
+                    [libTooltip]="t('story.chat.layout.moveHint')" libTooltipPosition="above" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
                     (pointerdown)="onHandlePointer($event, true)"
                     (pointerup)="onHandlePointer($event, false)"
@@ -476,7 +477,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     libGameBtn variant="secondary" class="log-fold"
                     [attr.aria-expanded]="cornerExpanded()"
                     [attr.aria-label]="cornerLabel()"
-                    [attr.title]="cornerHint()"
+                    [libTooltip]="cornerHint()" libTooltipPosition="above" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
                     (click)="onCornerPress()">
                     <app-hud-icon [name]="cornerExpanded() ? 'chevron-down' : 'chevron-up'" />
@@ -493,7 +494,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     [step]="floatStep"
                     [largeStep]="floatLargeStep"
                     [aria-label]="t('story.chat.layout.resize')"
-                    [attr.title]="t('story.chat.layout.resizeHint')"
+                    [libTooltip]="t('story.chat.layout.resizeHint')" libTooltipPosition="above" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
                     (pointerdown)="onHandlePointer($event, true)"
                     (pointerup)="onHandlePointer($event, false)"
@@ -620,7 +621,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
             <div class="input-row">
                 <button type="button" libGameBtn variant="secondary" class="quick-btn"
-                    [attr.title]="t('story.chat.quick')"
+                    [libTooltip]="t('story.chat.quick')" libTooltipPosition="above" libTooltipPassEscape
                     (click)="onQuickPress()">
                     <app-hud-icon name="chat" />
                     <!-- Folds to the icon alone when the row is short, before
@@ -635,7 +636,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 <button type="button" libGameBtn variant="secondary" class="talk-open"
                     [attr.aria-keyshortcuts]="shortcutLabel()"
                     [attr.aria-label]="pillLabel()"
-                    [attr.title]="pillTitle()"
+                    [libTooltip]="pillTitle()" libTooltipPosition="above" libTooltipPassEscape
                     (click)="openPanel()">
                     {{ t(quickOnly() ? 'story.chat.world' : 'story.chat.teamtalk.offNotice') }}
                 </button>
@@ -657,7 +658,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     [attr.aria-keyshortcuts]="chat.panelOpen() ? null : shortcutLabel()"
                     (focus)="onTalkFocus()"
                     (click)="onTalkFocus()"
-                    [attr.title]="chat.panelOpen() ? null : pillTitle()"
+                    [libTooltip]="chat.panelOpen() ? '' : pillTitle()" libTooltipPosition="above" libTooltipPassEscape
                     [attr.placeholder]="chat.panelOpen() ? talkPlaceholder() : restingPlaceholder()"
                     [attr.aria-label]="chat.panelOpen() ? talkPlaceholder() : pillLabel()"
                     [attr.aria-describedby]="reach() === 'solo' ? noPartyReasonId : null"
@@ -667,13 +668,13 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 <button type="button" libGameBtn variant="secondary" class="keyboard-toggle icon-btn"
                     [attr.aria-expanded]="keyboardOpen()"
                     [attr.aria-label]="t('story.chat.keyboard.title')"
-                    [attr.title]="t('story.chat.keyboard.title')"
+                    [libTooltip]="t('story.chat.keyboard.title')" libTooltipPosition="above" libTooltipPassEscape
                     (click)="onKeyboardPress()"><app-hud-icon name="keyboard" /></button>
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="send-btn icon-btn"
                     (click)="onSendPress()"
-                    [attr.title]="t('story.chat.teamtalk.send')"
+                    [libTooltip]="t('story.chat.teamtalk.send')" libTooltipPosition="above" libTooltipPassEscape
                     [attr.aria-label]="t('story.chat.teamtalk.send')">
                     <app-hud-icon name="send" />
                 </button>
@@ -703,7 +704,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     aria-haspopup="dialog"
                     [attr.aria-expanded]="helpOpen()"
                     [attr.aria-controls]="helpId"
-                    [attr.title]="t('story.chat.help')"
+                    [libTooltip]="t('story.chat.help')" libTooltipPosition="above" libTooltipPassEscape
                     [attr.aria-label]="t('story.chat.help')"
                     (click)="toggleHelp()">
                     <app-hud-icon name="status" />
@@ -773,7 +774,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             <button type="button" libGameBtn variant="secondary" class="chat-icon"
                 [attr.aria-keyshortcuts]="shortcutLabel()"
                 [attr.aria-label]="pillLabel()"
-                [attr.title]="pillTitle()"
+                [libTooltip]="pillTitle()" libTooltipPosition="above" libTooltipPassEscape
                 (click)="openPanel()">
                 <app-hud-icon name="chat" />
                 @if (chat.unread() > 0) {

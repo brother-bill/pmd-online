@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
+import { LIVE_RENDERERS } from '../graphics/graphics-settings';
 import type { ThreeQuality } from './three-quality.service';
 import { ThreeStage, type ThreeStageOptions } from './three-stage';
 
@@ -441,6 +442,13 @@ describe('ThreeStage — context loss and dispose', () => {
         expect(subject.gpu.renderLists.dispose).toHaveBeenCalledOnce();
         expect(subject.gpu.forceContextLoss).toHaveBeenCalledOnce();
         expect(subject.scene.children).toEqual([]);
+    });
+
+    it("is one of the live renderers the performance overlay reads, from its build to its disposal", () => {
+        const subject = stage();
+        expect(LIVE_RENDERERS.has(subject.renderer)).toBe(true);
+        subject.dispose();
+        expect(LIVE_RENDERERS.has(subject.renderer)).toBe(false);
     });
 
     it('disposes a headless renderer that carries no render lists', () => {

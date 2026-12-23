@@ -1740,4 +1740,11 @@ const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
         gamepad: 'story.settings.controls.ref.mute.gamepad',
         touch: 'story.settings.controls.ref.mute.touch',
     },
+    // The performance overlay (owner 2026-12-21, `PerformanceOverlayComponent`).
+    {
+        label: 'story.settings.controls.ref.performance.label',
+        keyboard: 'story.settings.controls.ref.performance.keyboard',
+        gamepad: 'story.settings.controls.ref.performance.gamepad',
+        touch: 'story.settings.controls.ref.performance.touch',
+    },
 ];

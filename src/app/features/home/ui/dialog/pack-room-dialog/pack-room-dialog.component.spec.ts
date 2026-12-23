@@ -1,0 +1,433 @@
+import { ApplicationRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { Subject } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { enTranslation } from '../../../../../../testing/fakes/translation';
+import { AssetService } from '../../../../../core/services/asset.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
+import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_SETS, planOf, type PackRoomResult, type PackRoomSet } from '../../../view-3d/rooms/pack-room';
+import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
+import { NO_LOOKS } from '../../../view-3d/rooms/home-looks';
+import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
+import { DECOR_IDLE, type DecorPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
+import { homeSave } from '../../../../../../testing/fakes/home-save';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { SaveService } from '../../../../../core/services/save/save.service';
+import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { PackHomeService } from '../../../services/pack-home.service';
+import { RoomSyncService } from '../../../services/room-sync.service';
+import { usePacks } from '../../../../../shared/config/pack-assets';
+import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, PACK_ROOM_STAGE_LOADER } from '../../rooms/room-view/room-view.component';
+import { LeaveDecoratingDialogComponent } from '../leave-decorating-dialog/leave-decorating-dialog.component';
+import { PackRoomDialogComponent, type HomeStay } from './pack-room-dialog.component';
+
+afterEach(() => {
+    TestBed.resetTestingModule();
+    document.body.innerHTML = '';
+    localStorage.clear();
+    usePacks(false);
+});
+
+const CATALOG = [
+    { name: 'R1_Chair_1', file: 1, label: 'Chair 1', kind: 'chair', size: [0.6, 0.6, 1], picture: 'R1_Chair_1', repeat: false },
+    { name: 'R2_Lamp_1', file: 2, label: 'Lamp 1', kind: 'lamp', size: [0.3, 0.3, 0.5], picture: 'R2_Lamp_1', repeat: false },
+    // The same lamp again: listed once.
+    { name: 'R2_Lamp_2', file: 2, label: 'Lamp 2', kind: 'lamp', size: [0.3, 0.3, 0.5], picture: 'R2_Lamp_1', repeat: true },
+    ...Array.from({ length: 60 }, (_, i) => ({ name: `R3_Jar_${i + 1}`, file: 3, label: `Jar ${i + 1}`, kind: 'jar', size: [0.1, 0.1, 0.2], picture: `R3_Jar_${i + 1}`, repeat: false })),
+];
+const LAMP: DecorState = {
+    ...DECOR_IDLE, chosen: 'Lamp', piece: { id: 'R2_Lamp_1', file: 2, name: 'R2_Lamp_1' }, fits: true, canUndo: true, changed: true, unsaved: true,
+};
+
+const attach = vi.fn((_stage: unknown) => () => undefined);
+
+async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' }, stay: HomeStay | null = null, save = homeSave()) {
+    usePacks(allowed);
+    const stage = {
+        show: vi.fn(async () => result), setTime: vi.fn(), setSpecies: vi.fn(), setBodies: vi.fn(), setStock: vi.fn(), setEffects: vi.fn(), setFollow: vi.fn(),
+        turn: vi.fn(), zoom: vi.fn(), reset: vi.fn(), use: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
+        setDecorating: vi.fn(), setFine: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async () => true),
+        setBrowsing: vi.fn(), showPiece: vi.fn(() => true), suggest: vi.fn(async (_room?: number) => true),
+        keepIdea: vi.fn(), dropIdea: vi.fn(), pieces: vi.fn((): readonly DecorPiece[] => []), standing: vi.fn((): readonly DecorPiece[] => []), reshape: vi.fn(async (_set: PackRoomSet) => true), markWall: vi.fn(), choosePiece: vi.fn(), usePiece: vi.fn(), actionOf: vi.fn((): string | null => null),
+    };
+    const create = vi.fn((_deps: PackRoomStageDeps) => stage);
+    const load = vi.fn(async () => create);
+    const answers = new Subject<string | undefined>();
+    const open = vi.fn(() => ({ closed: answers }));
+    const close = vi.fn();
+    TestBed.configureTestingModule({
+        imports: [PackRoomDialogComponent],
+        providers: [
+            { provide: PACK_ROOM_STAGE_LOADER, useValue: load },
+            { provide: PACK_ROOM_CATALOG_LOADER, useValue: async () => CATALOG },
+            { provide: HOME_LOOKS_LOADER, useValue: async () => ({ ...NO_LOOKS, walls: [{ file: 4, kind: 'paint' }, { file: 9, kind: 'paint' }] }) },
+            { provide: SaveService, useValue: save },
+            { provide: DIALOG_DATA, useValue: stay },
+            { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+            { provide: RoomSyncService, useValue: { attach } },
+            { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
+            { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
+            { provide: UiSettingsService, useValue: { reduceMotion: () => false } },
+            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true, open } },
+            { provide: DialogRef, useValue: { close } },
+            { provide: TranslationService, useValue: enTranslation() },
+        ],
+    });
+    const fixture = TestBed.createComponent(PackRoomDialogComponent);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    const settle = async (): Promise<void> => {
+        for (let i = 0; i < 4; i++) {
+            await TestBed.inject(ApplicationRef).whenStable();
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+    };
+    await settle();
+    const tab = async (name: string): Promise<void> => {
+        [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find(each => each.textContent?.trim() === name)!.click();
+        await settle();
+    };
+    const status = () => root.querySelector('[data-testid="pack-room-status"]')?.textContent?.trim();
+    const click = async (selector: string): Promise<void> => {
+        root.querySelector<HTMLButtonElement>(selector)!.click();
+        await settle();
+    };
+    const pick = async (id: string): Promise<void> => {
+        await click('[data-testid="room-all"]');
+        await click(`[data-room="${id}"]`);
+    };
+    return { pick, fixture, root, stage, create, load, settle, status, answers, open, close, click, tab };
+}
+
+describe('the furnished rooms dialog', () => {
+    it('opens on the first home, and goes to the next or to any picked from the pictures', async () => {
+        const { root, stage, status, click, pick } = await mount();
+        expect(stage.show).toHaveBeenLastCalledWith(PACK_ROOM_SETS[0]);
+        expect(status()).toBe('Joined: apartment');
+        await click('[data-testid="room-on"]');
+        expect(stage.show).toHaveBeenLastCalledWith(PACK_ROOM_SETS[1]);
+        await click('[data-testid="room-all"]');
+        expect(root.querySelectorAll('.tile')).toHaveLength(1 + DESIGN_ROOMS.length + PACK_ROOM_SETS.length + PACK_ROOM_EXTRAS.length);
+        await click('[data-testid="room-all"]');
+        await pick(PACK_ROOM_SETS[3].id);
+        expect(stage.show).toHaveBeenLastCalledWith(PACK_ROOM_SETS[3]);
+        expect(status()).toBe('Living room 2');
+        // The list took its focused tile with it: the button that opened it has the focus now.
+        expect(root.querySelector('.tile')).toBeNull();
+        expect(document.activeElement).toBe(root.querySelector('[data-testid="room-all"]'));
+    });
+
+    it('finds a room by any words of its name', async () => {
+        const { root, settle, click } = await mount();
+        await click('[data-testid="room-all"]');
+        const search = root.querySelector<HTMLInputElement>('[data-testid="room-search"] input')!;
+        const find = async (words: string): Promise<(string | null)[]> => {
+            search.value = words;
+            search.dispatchEvent(new Event('input'));
+            await settle();
+            return [...root.querySelectorAll('.tile')].map(tile => tile.getAttribute('data-room'));
+        };
+        // The pack's camp, then the two built with the game's own models.
+        expect(await find('fall CAMP')).toHaveLength(3);
+        expect(await find('no such room')).toEqual([]);
+        expect(root.textContent).toContain('No room');
+    });
+
+    it('passes the hour, the walker and the camera on, and frees the stage when it closes', async () => {
+        const { fixture, root, stage, tab } = await mount();
+        await tab('View');
+        root.querySelector<HTMLButtonElement>('[data-time="night"]')!.click();
+        root.querySelector<HTMLButtonElement>('[data-species="Snorlax"]')!.click();
+        root.querySelector<HTMLButtonElement>('[data-testid="pack-room-turn-left"]')!.click();
+        root.querySelector<HTMLInputElement>('[data-testid="pack-room-follow"]')!.click();
+        expect(stage.setTime).toHaveBeenLastCalledWith('night');
+        expect(stage.setSpecies).toHaveBeenLastCalledWith('Snorlax');
+        expect(stage.turn).toHaveBeenCalledWith(-1);
+        expect(stage.setFollow).toHaveBeenCalledWith(true);
+        fixture.destroy();
+        expect(stage.dispose).toHaveBeenCalledOnce();
+    });
+
+    it('gives its keys to the Walk button, and a press on the view focuses it', async () => {
+        const { root, create } = await mount();
+        const walk = root.querySelector<HTMLButtonElement>('[data-testid="pack-room-walk"]')!;
+        expect(create.mock.calls[0][0].keys).toBe(walk);
+        root.querySelector('canvas')!.dispatchEvent(new Event('pointerup', { bubbles: true }));
+        expect(document.activeElement).toBe(walk);
+    });
+
+    it('uses what the Pokémon stands at when Walk is pressed, and says first what that would do', async () => {
+        const { root, stage, create, settle } = await mount();
+        const hint = () => root.querySelector('[data-testid="pack-room-use"]')!.textContent!.trim();
+        expect(hint()).toBe('');
+        create.mock.calls[0][0].onHint('sit');
+        await settle();
+        expect(hint()).toContain('Sit down');
+        root.querySelector<HTMLButtonElement>('[data-testid="pack-room-walk"]')!.click();
+        expect(stage.use).toHaveBeenCalledOnce();
+    });
+
+    it('lists every piece a page at a time with nothing typed, and passes the buttons on', async () => {
+        const { root, stage, create, settle, click } = await mount();
+        const button = (act: string) => root.querySelector<HTMLButtonElement>(`[data-act="${act}"]`)!;
+        // There is no mode to switch on first.
+        expect(stage.setDecorating).toHaveBeenCalledWith(true);
+        expect(button('turnLeft')).toBeNull();
+        expect([...root.querySelectorAll('[data-aisle]')].map(each => each.getAttribute('data-aisle'))).toEqual(['all', 'seats', 'lights', 'kitchen']);
+        expect(root.querySelectorAll('[data-piece]')).toHaveLength(60);
+        expect(root.querySelector('[data-testid="piece-grid-count"]')!.textContent).toBe('1–60 of 62 pieces');
+        await click('app-pmd-cursor-rail button:last-of-type');
+        expect(root.querySelectorAll('[data-piece]')).toHaveLength(2);
+        const search = root.querySelector<HTMLInputElement>('[data-testid="aisles-search"] input')!;
+        search.value = 'lamp';
+        search.dispatchEvent(new Event('input'));
+        await settle();
+        await click('[data-piece="R2_Lamp_1"]');
+        expect(stage.addPiece).toHaveBeenCalledWith(2, 'R2_Lamp_1');
+        // Nothing is chosen yet, so there is nothing to turn.
+        expect(button('turnLeft')).toBeNull();
+        create.mock.calls[0][0].onDecor({ ...LAMP, following: true });
+        await settle();
+        expect(root.querySelector('[data-testid="pack-room-chosen"]')!.textContent).toContain('In hand: Lamp 1');
+        expect(root.querySelector('[data-testid="pack-room-float"]')!.textContent).toContain('Lamp 1');
+        expect(root.querySelector('app-piece-card')!.textContent).toContain('0.3 × 0.3 × 0.5 m');
+        button('turnLeft').click();
+        expect(stage.decorate).toHaveBeenCalledWith('turnLeft');
+    });
+
+    it('uses the chosen piece by a button of its own, if it does anything', async () => {
+        const { root, stage, create, settle, click } = await mount();
+        create.mock.calls[0][0].onDecor({ ...LAMP });
+        await settle();
+        // The button keeps its place, so the ones beside it never move under a press.
+        expect(root.querySelector('[data-act="use"]')!.getAttribute('aria-disabled')).toBe('true');
+        await click('[data-act="use"]');
+        expect(stage.usePiece).not.toHaveBeenCalled();
+        stage.actionOf.mockReturnValue('lightOff');
+        create.mock.calls[0][0].onDecor({ ...LAMP });
+        await settle();
+        expect(root.querySelector('[data-act="use"]')!.getAttribute('aria-label')).toBe('Light off');
+        await click('[data-act="use"]');
+        expect(stage.usePiece).toHaveBeenLastCalledWith('R2_Lamp_1');
+    });
+
+    it('opens a design room empty and ready to decorate', async () => {
+        const { stage, pick } = await mount();
+        await pick(DESIGN_ROOMS[0].id);
+        expect(stage.show).toHaveBeenLastCalledWith(DESIGN_ROOMS[0]);
+        expect(DESIGN_ROOMS[0].parts[0].empty).toBe(true);
+        expect(stage.setDecorating).toHaveBeenLastCalledWith(true);
+    });
+
+    it('builds a home room by room, undoes it, and keeps its plan only when saved', async () => {
+        const { root, stage, click, pick } = await mount();
+        await pick(BIG_HOME.id);
+        const kept = () => JSON.parse(localStorage.getItem(`pmd:pack-room:${BIG_HOME.id}:plan`) ?? 'null');
+        const rooms = () => root.querySelectorAll('.room').length;
+        const before = rooms();
+        await click('[data-add]');
+        expect(rooms()).toBe(before + 1);
+        expect(planOf(stage.reshape.mock.lastCall![0])!.rooms).toHaveLength(before + 1);
+        expect(kept()).toBeNull();
+        await click('[data-act="undo"]');
+        expect(rooms()).toBe(before);
+        await click('[data-size="wide-more"], [data-size="wide-less"]');
+        await click('[data-act="save"]');
+        expect(kept().rooms).toHaveLength(before);
+        expect(root.querySelector('[data-testid="pack-room-unsaved"]')!.textContent).not.toContain('not saved');
+    });
+
+    it('shows a pressed wall in the panel, over nothing, and Escape lets go of it and not the dialog', async () => {
+        const { root, stage, create, settle, click, pick, close, tab } = await mount();
+        await pick(BIG_HOME.id);
+        await tab('Furniture');
+        const press = async (spot: Parameters<PackRoomStageDeps['onSpot']>[0], menu = false) => {
+            create.mock.calls[0][0].onSpot(spot, { x: 10, y: 10 }, menu);
+            await settle();
+        };
+        const wall = () => root.querySelector('app-home-wall');
+        await press({ kind: 'wall', key: '2.left.1', room: 2, side: 'left' });
+        expect(stage.markWall).toHaveBeenLastCalledWith('2.left.1');
+        expect(root.querySelector('lib-game-popover')).toBeNull();
+        await click('app-home-wall [data-way="none"]');
+        expect(planOf(stage.reshape.mock.lastCall![0])!.ways['2.left.1'].kind).toBe('none');
+        wall()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await settle();
+        expect(wall()).toBeNull();
+        expect(close).not.toHaveBeenCalled();
+        // A click on the floor walks there; the right button shows its room.
+        await tab('Furniture');
+        await press({ kind: 'floor', room: 1 });
+        expect(root.querySelector('app-home-plan')).toBeNull();
+        await press({ kind: 'floor', room: 1 }, true);
+        expect(root.querySelector('app-home-plan')).not.toBeNull();
+        await click('[data-testid="pack-room-shuffle"]');
+        expect(stage.suggest).toHaveBeenLastCalledWith(1);
+    });
+
+    it('marks the chosen piece to find in the shop', async () => {
+        const { root, create, click, settle } = await mount();
+        create.mock.calls[0][0].onDecor(LAMP);
+        await settle();
+        const mark = () => root.querySelector('[data-testid="pack-room-track"]')!.getAttribute('aria-pressed');
+        expect(mark()).toBe('false');
+        await click('[data-testid="pack-room-track"]');
+        expect(mark()).toBe('true');
+        expect(TestBed.inject(PackHomeService).home().tracked).toEqual(['2/R2_Lamp_1']);
+    });
+
+    it('says in words, not by the red outline alone, that a piece does not fit', async () => {
+        const { root, create, settle } = await mount();
+        create.mock.calls[0][0].onDecor({ ...LAMP, following: true, fits: false });
+        await settle();
+        expect(root.querySelector('[data-testid="pack-room-float"]')!.textContent).toContain('It does not fit there');
+    });
+
+    it('shows an idea for the room to keep or not, one at a time however often it is pressed', async () => {
+        const { root, stage, create, click, settle } = await mount();
+        let done = (_: boolean): void => undefined;
+        stage.suggest.mockImplementation(() => new Promise<boolean>(resolve => { done = resolve; }));
+        for (let i = 0; i < 20; i++) root.querySelector<HTMLButtonElement>('[data-testid="pack-room-shuffle"]')!.click();
+        expect(stage.suggest).toHaveBeenCalledOnce();
+        create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, trying: true });
+        done(true);
+        await settle();
+        await click('[data-testid="idea-another"]');
+        expect(stage.suggest).toHaveBeenCalledTimes(2);
+        done(true);
+        await click('[data-testid="idea-back"]');
+        expect(stage.dropIdea).toHaveBeenCalledOnce();
+        await click('[data-testid="idea-keep"]');
+        expect(stage.keepIdea).toHaveBeenCalledOnce();
+    });
+
+    it('asks before a changed room is left: staying, discarding or saving it', async () => {
+        const { fixture, stage, create, click, settle, answers, open, close } = await mount();
+        expect(fixture.componentInstance.mayClose()).toBe(true);
+        create.mock.calls[0][0].onDecor(LAMP);
+        await settle();
+
+        // Another room: staying, then discarding.
+        await click('[data-testid="room-on"]');
+        expect(open).toHaveBeenLastCalledWith(LeaveDecoratingDialogComponent);
+        answers.next(undefined);
+        await settle();
+        expect(stage.show).toHaveBeenCalledOnce();
+        await click('[data-testid="room-on"]');
+        answers.next('discard');
+        await settle();
+        expect(stage.decorate).toHaveBeenLastCalledWith('discard');
+        expect(stage.show).toHaveBeenLastCalledWith(PACK_ROOM_SETS[1]);
+
+        create.mock.calls[0][0].onDecor(LAMP);
+        expect(fixture.componentInstance.mayClose()).toBe(false);
+        // Asked once, however often it is closed meanwhile.
+        expect(fixture.componentInstance.mayClose()).toBe(false);
+        expect(open).toHaveBeenCalledTimes(3);
+        expect(close).not.toHaveBeenCalled();
+        stage.decorate.mockImplementation(() => create.mock.calls[0][0].onDecor({ ...LAMP, unsaved: false }));
+        answers.next('save');
+        await settle();
+        expect(stage.decorate).toHaveBeenLastCalledWith('save');
+        expect(close).toHaveBeenCalled();
+    });
+
+    it('says how to reach the pack server when it does not answer', async () => {
+        const { status } = await mount(true, { kind: 'unreachable' });
+        expect(status()).toContain('http://localhost:4201/?dev');
+    });
+
+    it('behind a closed gate it says so and loads nothing', async () => {
+        const { root, load } = await mount(false);
+        expect(root.querySelector('[data-testid="pack-room-locked"]')).not.toBeNull();
+        expect(load).not.toHaveBeenCalled();
+    });
+});
+
+describe('the player\'s own home', () => {
+    const LEADER = { species: 'Eevee', variant: {} };
+    const HOUSEMATE = { species: 'Snorlax', variant: {} };
+    const CHAIR: DecorPiece = { id: 'a', file: 1, name: 'R1_Chair_1', x: 1, y: 0, z: 1, turn: 0, on: null } as DecorPiece;
+    const saved = (more: Record<string, unknown> = {}) => homeSave({ placed: [{ id: 'pack-home', rooms: {}, owned: { '1/R1_Chair_1': 2 }, tracked: [], designs: [], ...more }] });
+    const stay = (more: Partial<HomeStay> = {}): HomeStay => ({ rooms: 1, leader: LEADER, others: [HOUSEMATE], acts: [], ...more });
+    const SHOWN: PackRoomResult = { kind: 'shown' };
+
+    it('opens on their home at the size their deeds give it, with their own Pokemon and nobody of the party', async () => {
+        attach.mockClear();
+        const { root, stage } = await mount(true, SHOWN, stay(), saved());
+        const [[shown]] = stage.show.mock.calls as unknown as [[PackRoomSet]];
+        expect(shown.id).toBe(BIG_HOME.id);
+        expect(planOf(shown)!.rooms).toHaveLength(1);
+        expect(stage.setBodies).toHaveBeenCalledWith(LEADER, [HOUSEMATE]);
+        expect(attach).not.toHaveBeenCalled();
+        expect(root.querySelector('h2')?.textContent).toBe('Your home');
+    });
+
+    it('counts the furniture sets of each room, and brings a finished one to life', async () => {
+        const { root, stage, settle, create } = await mount(true, SHOWN, stay(), saved());
+        const change = async (pieces: readonly DecorPiece[]): Promise<void> => {
+            stage.standing.mockReturnValue(pieces);
+            (create.mock.calls[0][0] as unknown as { onDecor(state: DecorState): void }).onDecor({ ...DECOR_IDLE });
+            await settle();
+        };
+        expect(root.querySelector('[data-testid="home-sets-none"]')).not.toBeNull();
+        const jar = (i: number): DecorPiece => ({ ...CHAIR, id: `jar${i}`, file: 3, name: `R3_Jar_${i}`, x: 0, z: 0 });
+        await change([jar(1), jar(2)]);
+        const listed = () => [...root.querySelectorAll('[data-testid="home-sets"] li')].map(row => row.textContent!.replace(/\s+/g, ' ').trim());
+        expect(listed()).toHaveLength(1);
+        expect(listed()[0]).toContain('2 of 12');
+        await change(Array.from({ length: 12 }, (_, i) => jar(i + 1)));
+        expect(listed()[0]).toContain('Finished');
+        expect(stage.setEffects.mock.lastCall).toEqual([[expect.objectContaining({ room: 1 })]]);
+        // Out of the room, it is no part of it.
+        await change([{ ...jar(1), x: 40 }]);
+        expect(listed()).toEqual([]);
+        expect(stage.setEffects.mock.lastCall).toEqual([[]]);
+    });
+
+    it('lists only what they own and have not put out, and says how many are left', async () => {
+        const { root, tab, stage, settle, create } = await mount(true, SHOWN, stay(), saved());
+        await tab('Furniture');
+        const text = () => root.querySelector('app-ware-aisles')?.textContent ?? '';
+        expect(text()).toContain('2 left');
+        expect(text()).not.toContain('Lamp');
+        // Counting looks and no more: asking for the settled pieces puts a held one back.
+        expect(stage.pieces).not.toHaveBeenCalled();
+        stage.standing.mockReturnValue([CHAIR, { ...CHAIR, id: 'b' }]);
+        (create.mock.calls[0][0] as unknown as { onDecor(state: DecorState): void }).onDecor({ ...DECOR_IDLE });
+        await settle();
+        expect(text()).not.toContain('left');
+    });
+
+    it('keeps rooms in the save, and nothing in this browser', async () => {
+        const save = saved();
+        const { create, settle } = await mount(true, SHOWN, stay(), save);
+        create.mock.calls[0][0].kept.write(BIG_HOME.id, [CHAIR]);
+        await settle();
+        expect(save.state.placed[0]).toMatchObject({ owned: { '1/R1_Chair_1': 2 }, rooms: { [BIG_HOME.id]: { pieces: [expect.objectContaining({ name: 'R1_Chair_1' })] } } });
+        expect(Object.keys(localStorage).filter(key => key.startsWith('pmd:pack-room:'))).toEqual([]);
+    });
+
+    it('shows nothing, and so can save nothing, when the saved home cannot be read', async () => {
+        const save = { ...saved(), getHome: () => Promise.reject(new Error('closed')) };
+        const { root, stage } = await mount(true, SHOWN, stay(), save as never);
+        expect(stage.show).not.toHaveBeenCalled();
+        expect(root.textContent).toContain('could not be read');
+    });
+
+    it('does what is done at home: over the room, or by leaving it', async () => {
+        const run = vi.fn(async () => [HOUSEMATE, HOUSEMATE]);
+        const { click, close, stage } = await mount(true, SHOWN, stay({ acts: [{ key: 'residents', label: 'Who', icon: 'talk', run }, { key: 'sleep', label: 'Sleep', icon: 'night' }] }), saved());
+        await click('[data-stay="residents"]');
+        expect(stage.setBodies).toHaveBeenLastCalledWith(LEADER, [HOUSEMATE, HOUSEMATE]);
+        expect(close).not.toHaveBeenCalled();
+        await click('[data-stay="sleep"]');
+        expect(close).toHaveBeenCalledWith('sleep');
+    });
+});

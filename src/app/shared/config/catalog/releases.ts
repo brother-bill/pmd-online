@@ -17,7 +17,7 @@
  *   manifest's reader can go and check it.
  * - set `retiredIn`: the version from which no source offers the id
  *   (doc 43 §2.6). A retired id keeps its registry row forever; retirement
- *   only empties its source pools. None is retired today.
+ *   only empties its source pools.
  *
  * Availability windows, seasons and events (doc 43 §3) are not here yet:
  * they need the calendar (ticket M3) and the code that applies them (M4),
@@ -62,4 +62,12 @@ export const RELEASES: Readonly<Record<string, ReleaseRow>> = {
             },
         ],
     },
+    // The Crafting Table took these five over (the owner, 2026-12-22). Placed
+    // ones still open the crafting window. The version is a stand-in until the
+    // branch ships.
+    'furniture:anvil': { kind: 'furniture', retiredIn: '2026.12.22+0000000' },
+    'furniture:loom': { kind: 'furniture', retiredIn: '2026.12.22+0000000' },
+    'furniture:potters_wheel': { kind: 'furniture', retiredIn: '2026.12.22+0000000' },
+    'furniture:sewing_machine': { kind: 'furniture', retiredIn: '2026.12.22+0000000' },
+    'furniture:spinning_wheel': { kind: 'furniture', retiredIn: '2026.12.22+0000000' },
 };

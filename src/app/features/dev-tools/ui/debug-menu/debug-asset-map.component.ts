@@ -187,7 +187,7 @@ function exclusiveArtRows(): ExclusiveArtRow[] {
                     </thead>
                     <tbody>
                         @for (entry of catalogRows(); track entry.key) {
-                        <tr [class.broken]="entry.sources.length === 0 || entry.placeholder !== 'none'">
+                        <tr [class.broken]="(entry.sources.length === 0 && entry.retiredIn === undefined) || entry.placeholder !== 'none'">
                             <td class="mono">{{ entry.key }}</td>
                             <td>{{ entry.name }}</td>
                             <td>{{ entry.group }}</td>

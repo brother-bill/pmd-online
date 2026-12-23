@@ -165,6 +165,7 @@ async function openStoryBrowser(page: Page): Promise<Locator> {
     await expect(page.locator('app-debug-menu')).toBeAttached();
     await page.keyboard.press('F3');
     await expect(page.getByTestId('dev-tools-hub')).toBeVisible();
+    await page.getByTestId('dev-hub-tabs').getByRole('tab', { name: 'Story' }).click();
     await page.getByTestId('open-story-browser').click();
     const panel = page.locator('app-story-dev-dialog');
     await expect(panel).toBeVisible();
@@ -377,6 +378,7 @@ test.describe('the developer story browser', () => {
             await page.keyboard.press('F3');
             await expect(page.getByTestId('dev-tools-hub')).toBeVisible();
             const rain = page.getByTestId('dev-square-weather-rain');
+            await page.getByTestId('dev-hub-tabs').getByRole('tab', { name: 'World' }).click();
             await rain.click();
             await expect(rain).toHaveAttribute('aria-pressed', 'true');
             await page.keyboard.press('F3');
@@ -491,6 +493,10 @@ test.describe('the developer story browser', () => {
             // open the browser, as a keyboard player presses any button.
             const openOverStory = async (): Promise<Locator> => {
                 await page.keyboard.press('F3');
+                // By attribute: the open box hides the hub from the role queries.
+                const story = page.getByTestId('dev-hub-tabs').locator('[role="tab"]', { hasText: 'Story' });
+                await story.focus();
+                await page.keyboard.press('Enter');
                 const open = page.getByTestId('open-story-browser');
                 await expect(open).toBeVisible();
                 await open.focus();

@@ -3,7 +3,10 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
+import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
+import { PerformanceOverlayService } from '../../../../../core/services/performance-overlay/performance-overlay.service';
 import { GRAPHICS } from '../../../../../shared/config/graphics.config';
+import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../../../../shared/lib/graphics/graphics-settings';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
@@ -173,5 +176,24 @@ describe('VideoSettingsSectionComponent', () => {
         render();
         for (const b of el.querySelectorAll('button')) expect(b.classList.contains('lib-game-btn'), b.textContent!).toBe(true);
         for (const range of el.querySelectorAll('input[type="range"]')) expect(range.classList.contains('lib-game-range')).toBe(true);
+    });
+
+    it('Show performance turns the overlay on and off, and its hint names the key while it has one', () => {
+        const overlay = TestBed.inject(PerformanceOverlayService);
+        const box = el.querySelector<HTMLInputElement>('#video-performance')!;
+        const hint = () => el.querySelector(`#${box.getAttribute('aria-describedby')}`)!.textContent!;
+        expect(labelOf(box)).toBe('Show performance');
+        expect(box.checked).toBe(false);
+        expect(hint()).toContain('Ctrl + Shift + F');
+        box.click();
+        render();
+        expect(overlay.shown()).toBe(true);
+        overlay.toggle();
+        render();
+        expect(box.checked).toBe(false);
+        TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.PERFORMANCE_OVERLAY, { keys: [] });
+        render();
+        expect(hint()).not.toContain('turns it on or off');
+        TestBed.inject(InputBindingsService).reset(INPUT_ACTIONS.PERFORMANCE_OVERLAY);
     });
 });

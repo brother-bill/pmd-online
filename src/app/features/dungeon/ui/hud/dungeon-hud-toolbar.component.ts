@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibGameGlyphComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameGlyphComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
@@ -63,7 +63,7 @@ function ariaKeyName(token: string): string {
     selector: 'app-dungeon-hud-toolbar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibGameGlyphComponent, HudIconComponent],
+    imports: [LibToolTipDirective, LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibGameGlyphComponent, HudIconComponent],
     // The glyph follows InputDeviceService (touch draws none), in a spec too.
     providers: [provideInputGlyphDevice()],
     template: `
@@ -82,7 +82,7 @@ function ariaKeyName(token: string): string {
                 [disabled]="skip.busy()"
                 [attr.aria-busy]="skip.busy() || null"
                 [attr.aria-keyshortcuts]="skipKeys()"
-                [title]="skipHint()"
+                [libTooltip]="skipHint()" libTooltipPosition="above" libTooltipPassEscape
                 (mousedown)="$event.preventDefault()"
                 (click)="press('skip')">
                 <span class="label">{{ t('story.tutorial.skip.label') }}</span>
@@ -101,7 +101,7 @@ function ariaKeyName(token: string): string {
                 [attr.aria-pressed]="store.faceInPlaceToggled()"
                 [attr.aria-label]="t('dungeon.hud.toolbar.face')"
                 [attr.aria-keyshortcuts]="faceKeys"
-                [title]="faceHint()"
+                [libTooltip]="faceHint()" libTooltipPosition="above" libTooltipPassEscape
                 (mousedown)="$event.preventDefault()"
                 (click)="press('face')">
                 <app-hud-icon class="glyph" name="face" />

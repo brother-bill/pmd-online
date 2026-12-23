@@ -28,8 +28,7 @@ export const PINCH_HINT_FADE_MS = 600;
     template: `
         @if (state() !== 'gone') {
             <span class="hint" role="img" [class.fading]="state() === 'fading'" [class.instant]="ui.reduceMotion()"
-                [attr.aria-label]="t('story.home.view3d.camera.pinch-hint')"
-                [attr.title]="t('story.home.view3d.camera.pinch-hint')"><lib-icon name="pinch" /></span>
+                [attr.aria-label]="t('story.home.view3d.camera.pinch-hint')"><lib-icon name="pinch" /></span>
         }
     `,
     styles: [`

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { EmotePreviewArtService } from './emote-preview-art.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
+import { SheetImageService } from '../../../../shared/lib/sprites/sheet-image.service';
 import { EMOTE_PARTICLE_SHEETS } from '../../../../shared/config/emotes/emote-registry';
 
 /**
@@ -36,6 +37,8 @@ describe('EmotePreviewArtService', () => {
     let fetchMock: ReturnType<typeof vi.fn>;
     let portraits: { getManifest: ReturnType<typeof vi.fn>; buildImageUrl: ReturnType<typeof vi.fn> };
     let service: EmotePreviewArtService;
+    const PAINTED = { x: 4, y: 0, w: 20, h: 40 };
+    let load: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
         fetchMock = vi.fn(async () => ({ ok: true, json: async () => MANIFEST }));
@@ -53,8 +56,10 @@ describe('EmotePreviewArtService', () => {
                 (id: string, variant: { path: string }, trait: string) => `cdn/portraits/${id}/${variant.path}/${trait}.png`,
             ),
         };
+        load = vi.fn(async () => ({ image: { naturalWidth: 288, naturalHeight: 384 }, bounds: () => PAINTED }));
         TestBed.configureTestingModule({
             providers: [
+                { provide: SheetImageService, useValue: { load } },
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => `cdn/${path}` } },
                 { provide: PortraitLoaderService, useValue: portraits },
             ],
@@ -71,7 +76,10 @@ describe('EmotePreviewArtService', () => {
             url: 'cdn/sprites/0025/0000/Rotate-Anim.png',
             frameW: 32,
             frameH: 48,
+            sheetW: 288,
+            sheetH: 384,
             durations: Array.from({ length: 9 }, () => 4),
+            bounds: PAINTED,
         });
         expect(fetchMock).toHaveBeenCalledWith('cdn/sprites/0025/manifest.json');
     });
@@ -124,12 +132,18 @@ describe('EmotePreviewArtService', () => {
         expect(await service.portraitUrl({ species: 'Missingno' }, 'Happy')).toBeNull();
     });
 
-    it('builds every one of the nine particle strips, and nothing else', () => {
+    it('builds every one of the nine particle strips, and nothing else', async () => {
         for (const sheet of EMOTE_PARTICLE_SHEETS) {
-            const strip = service.particle(sheet)!;
+            const strip = (await service.particle(sheet))!;
             expect(strip.url, sheet).toBe(`cdn/particle/${sheet}.png`);
-            expect(strip.cycleMs, sheet).toBeGreaterThan(0);
+            expect(strip.durations.length, sheet).toBeGreaterThan(1);
         }
-        expect(service.particle('Emote_Laugh.None')).toBeNull();
+        expect(await service.particle('Emote_Laugh.None')).toBeNull();
+    });
+
+    it('answers null for a sheet that does not load, so the caller can say so', async () => {
+        load.mockResolvedValue(null);
+        expect(await service.particle('Emote_Angry.None')).toBeNull();
+        expect(await service.spriteStrip({ species: 'Pikachu' }, ['Idle'])).toBeNull();
     });
 });

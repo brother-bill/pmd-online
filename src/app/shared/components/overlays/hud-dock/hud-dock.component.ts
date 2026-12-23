@@ -156,7 +156,7 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
  * global CSS rather than this component's styles because the tokens are
  * plain custom properties on the host element, and the rule's one copy is
  * where ui-colours.config.spec.ts measures it. An item with a solid fill of
- * its own (the 2D/3D switch) sets its tokens on itself, nearer than these.
+ * its own (the "3D view" button) sets its tokens on itself, nearer than these.
  */
 @Component({
     selector: 'app-hud-dock',

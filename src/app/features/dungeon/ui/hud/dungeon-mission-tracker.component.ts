@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
@@ -62,7 +62,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
     selector: 'app-dungeon-mission-tracker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdPagerDirective],
+    imports: [LibToolTipDirective, LibGameButtonDirective, PmdPagerDirective],
     template: `
         <aside
             class="tracker"
@@ -89,7 +89,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     aria-controls="dhud-requests-list"
                     [disabled]="!more().up"
                     [attr.aria-label]="t('dungeon.hud.requests.scroll_up')"
-                    [title]="t('dungeon.hud.requests.scroll_up')"
+                    [libTooltip]="t('dungeon.hud.requests.scroll_up')" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
                     (click)="scroll('row-up')">
                     <span aria-hidden="true">▲</span>
@@ -103,7 +103,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     aria-controls="dhud-requests-list"
                     [disabled]="!more().down"
                     [attr.aria-label]="t('dungeon.hud.requests.scroll_down')"
-                    [title]="t('dungeon.hud.requests.scroll_down')"
+                    [libTooltip]="t('dungeon.hud.requests.scroll_down')" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
                     (click)="scroll('row-down')">
                     <span aria-hidden="true">▼</span>
@@ -118,7 +118,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     [attr.aria-expanded]="!collapsed()"
                     [attr.aria-label]="t('dungeon.hud.requests.fold')"
                     [attr.aria-describedby]="scrolls() ? 'dhud-requests-scroll-hint' : null"
-                    [title]="foldKey()"
+                    [libTooltip]="foldKey()" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
                     (keydown)="onFoldKey($event)"
                     (click)="toggle()">

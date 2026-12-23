@@ -10,7 +10,7 @@ import { PendingGrantStore } from '../grant/pending-grant.store';
 import { SaveService } from '../save/save.service';
 import { WardrobeOwnershipService } from '../wardrobe/wardrobe-ownership.service';
 import { CraftingService } from './crafting.service';
-import { starterCraftRecipeIds, type CraftRecipeDef } from '../../../shared/config/craft-recipes.config';
+import { CRAFT_TABLE_UPGRADES, RETIRED_STATION_LEVEL, starterCraftRecipeIds, type CraftRecipeDef } from '../../../shared/config/craft-recipes.config';
 import { rankForRp } from '../../../features/dungeon/lib/progression';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { rankTierPaidFlag } from '../../../shared/lib/rank/rank-rewards';
@@ -26,6 +26,9 @@ import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
  */
 
 type Row = Record<string, unknown>;
+
+/** The known ids of a table at the top level: these crafts are about the spend, not the level. */
+const TOP_TABLE = CRAFT_TABLE_UPGRADES.map(upgrade => upgrade.id);
 
 interface Seed {
     /** Over the fresh profile: its beats, rank points and flags. */
@@ -177,7 +180,10 @@ describe('CraftingService.craft — refusals write nothing', () => {
     });
 
     it('refuses a recipe the player has not learned', async () => {
-        const h = setup({ bag: [{ itemId: 'iron_ore', qty: 3 }, { itemId: 'tongs', qty: 1 }] });
+        const h = setup({
+            bag: [{ itemId: 'iron_ore', qty: 3 }, { itemId: 'tongs', qty: 1 }],
+            townRecords: [{ id: 'main', crafting: { v: 1, known: TOP_TABLE } }],
+        });
         const before = snapshot(h.collections);
         const result = await h.crafting.craft('iron_ingot');
         expect(result).toMatchObject({ ok: false, reason: 'not-known' });
@@ -253,7 +259,7 @@ describe('CraftingService.craft — spend and deliver', () => {
     it('delivers a multi-copy output whole', async () => {
         const h = setup({
             bag: [{ itemId: 'wool_tuft', qty: 1 }],
-            townRecords: [{ id: 'main', crafting: { v: 1, known: ['string'] } }],
+            townRecords: [{ id: 'main', crafting: { v: 1, known: ['string', ...TOP_TABLE] } }],
         });
         expect(await h.crafting.craft('string')).toMatchObject({ ok: true, delivery: 'storage' });
         expect(qtyIn(storageOf(h.collections), 'string')).toBe(2);
@@ -262,7 +268,7 @@ describe('CraftingService.craft — spend and deliver', () => {
     it('crafts a batch as one spend and one owed row of the whole output (doc 53 §15)', async () => {
         const h = setup({
             bag: [{ itemId: 'wool_tuft', qty: 5 }],
-            townRecords: [{ id: 'main', crafting: { v: 1, known: ['string'] } }],
+            townRecords: [{ id: 'main', crafting: { v: 1, known: ['string', ...TOP_TABLE] } }],
         });
         expect(await h.crafting.craft('string', { count: 3 })).toMatchObject({ ok: true, delivery: 'storage', count: 3 });
         expect(qtyIn(bagOf(h.collections), 'wool_tuft')).toBe(2);
@@ -275,7 +281,7 @@ describe('CraftingService.craft — spend and deliver', () => {
     it('refuses a batch the stock cannot cover whole, writing nothing', async () => {
         const h = setup({
             bag: [{ itemId: 'wool_tuft', qty: 2 }],
-            townRecords: [{ id: 'main', crafting: { v: 1, known: ['string'] } }],
+            townRecords: [{ id: 'main', crafting: { v: 1, known: ['string', ...TOP_TABLE] } }],
         });
         const before = snapshot(h.collections);
         expect(await h.crafting.craft('string', { count: 3 })).toMatchObject({
@@ -289,7 +295,7 @@ describe('CraftingService.craft — spend and deliver', () => {
     it('makes a Wardrobe piece once, whatever count is asked', async () => {
         const h = setup({
             bag: [{ itemId: 'cloth', qty: 3 }, { itemId: 'string', qty: 3 }],
-            townRecords: [{ id: 'main', crafting: { v: 1, known: ['scarf_red'] } }],
+            townRecords: [{ id: 'main', crafting: { v: 1, known: ['scarf_red', ...TOP_TABLE] } }],
         });
         expect(await h.crafting.craft('scarf_red', { count: 3 })).toMatchObject({ ok: true, delivery: 'wardrobe', count: 1 });
         expect(qtyIn(bagOf(h.collections), 'cloth')).toBe(2);
@@ -389,7 +395,7 @@ describe('CraftingService.craft — an accessory output', () => {
         output: { kind: 'accessory', id: 'golden-toque', qty: 1 },
         learn: 'scroll',
     };
-    const KNOWN = [{ id: 'main', crafting: { v: 1, known: ['golden_toque'] } }];
+    const KNOWN = [{ id: 'main', crafting: { v: 1, known: ['golden_toque', ...TOP_TABLE] } }];
 
     it('owns the piece through the wardrobe and writes no ledger row', async () => {
         const h = setup({ bag: [{ itemId: 'cloth', qty: 2 }], townRecords: KNOWN });
@@ -421,6 +427,57 @@ describe('CraftingService.craft — an accessory output', () => {
         const free = { ...TOQUE, output: { ...TOQUE.output, id: 'not-a-piece' } };
         expect(await h.crafting.craftRecipe(free)).toMatchObject({ ok: false, reason: 'unknown' });
         expect(snapshot(h.collections)).toBe(before);
+    });
+});
+
+describe('CraftingService — the Crafting Table\'s level', () => {
+    const [toTwo, toThree] = CRAFT_TABLE_UPGRADES;
+    const stock = (recipe: CraftRecipeDef) => [
+        ...recipe.inputs.map(input => ({ itemId: input.itemId, qty: input.qty })),
+        ...(recipe.tools ?? []).map(itemId => ({ itemId, qty: 1 })),
+    ];
+
+    it('refuses a recipe above the level, writing nothing, even with everything on hand', async () => {
+        const h = setup({
+            bag: [{ itemId: 'iron_ore', qty: 3 }, { itemId: 'tongs', qty: 1 }],
+            townRecords: [{ id: 'main', crafting: { v: 1, known: ['iron_ingot'] } }],
+        });
+        const before = snapshot(h.collections);
+        expect(await h.crafting.craft('iron_ingot')).toMatchObject({ ok: false, reason: 'level' });
+        expect(snapshot(h.collections)).toBe(before);
+    });
+
+    it('upgrades one level at a time, spends once, keeps the tools, and survives a reload', async () => {
+        const h = setup({ bag: stock(toTwo) });
+        expect(h.crafting.level()).toBe(1);
+        expect(await h.crafting.craftRecipe(toThree)).toMatchObject({ ok: false, reason: 'level' });
+        expect(await h.crafting.craftRecipe(toTwo)).toMatchObject({ ok: true, delivery: 'level' });
+        expect(h.crafting.level()).toBe(2);
+        expect(bagOf(h.collections).map(row => row.itemId).sort()).toEqual(['hammer', 'saw']);
+        expect(ledgerOf(h.collections)).toEqual([]);
+        expect(await h.crafting.craftRecipe(toTwo)).toMatchObject({ ok: false, reason: 'owned' });
+        const again = h.reload();
+        await again.crafting.load();
+        expect(again.crafting.level()).toBe(2);
+    });
+
+    it('says what an upgrade is short of', async () => {
+        const h = setup({ bag: stock(toTwo).filter(row => row.itemId !== 'clay') });
+        const result = await h.crafting.craftRecipe(toTwo);
+        expect(result).toMatchObject({ ok: false, reason: 'short' });
+        expect(!result.ok && result.craftability?.missingInputs.map(input => input.itemId)).toEqual(['clay']);
+        expect(h.crafting.level()).toBe(1);
+    });
+
+    it.each(Object.entries(RETIRED_STATION_LEVEL))('credits an owned %s with level %i, for good', async (id, level) => {
+        const h = setup({ storage: [{ itemId: id, qty: 1, lockedQty: 0 }] });
+        await h.crafting.load();
+        expect(h.crafting.level()).toBe(level);
+        // It stays when the station goes.
+        h.collections.pmdStorage.rows.length = 0;
+        const again = h.reload();
+        await again.crafting.load();
+        expect(again.crafting.level()).toBe(level);
     });
 });
 

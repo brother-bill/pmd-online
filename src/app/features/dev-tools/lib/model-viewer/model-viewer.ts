@@ -1,3 +1,4 @@
+import type { StageTime } from '../../../../shared/lib/three/stage-time';
 import type { FurnitureMaterialGrade } from '../../../../shared/config/furniture-material-grades.config';
 import { FURNITURE_REGISTRY, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import {
@@ -269,11 +270,6 @@ function fitDistance(radius: number, fovDeg: number, aspect: number, margin: num
 
 // ─── the stage's contract, three-free so the dialog can type it ───
 
-/** The light the stage is lit by: the camp look's three rows (`CAMP_3D.look.times`). */
-export type ModelViewerTime = 'day' | 'golden' | 'night';
-
-export const MODEL_VIEWER_TIMES: readonly ModelViewerTime[] = ['day', 'golden', 'night'];
-
 /** What the stage is asked to show. */
 export interface ModelViewerRequest {
     readonly id: string;
@@ -353,7 +349,7 @@ export interface ModelViewerStageDeps {
 export interface ModelViewerStage {
     /** Show one model, disposing whatever stood before once it lands. */
     show(request: ModelViewerRequest): Promise<ModelViewerShown>;
-    setTime(time: ModelViewerTime): void;
+    setTime(time: StageTime): void;
     /** An eighth of a turn of the turntable, `-1` left or `+1` right; it goes all the way round. */
     turn(direction: -1 | 1): void;
     /** One zoom press, `-1` in or `+1` out. */

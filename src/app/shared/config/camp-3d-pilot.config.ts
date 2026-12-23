@@ -3,12 +3,10 @@ import type { TerrainId } from './terrain-registry';
 /**
  * The camps whose OUTDOOR plot offers the 3D view (ticket #3303, the camp
  * pilot). `PlotScene` attaches nothing to `Camp3dWalkService` on a camp not
- * listed here, so J / L3 outdoors does nothing there and no choice is
- * stored. Forest is on since B3D-10, the step that mounts the view, and
+ * listed here, so the camp is 2D there. Forest is on since B3D-10, the step that mounts the view, and
  * all seven West-road camps since 2026-11-05. The camp opens in 3D by
  * default where the device can draw it (`HOME_3D_DEVICE`); elsewhere it
- * stays 2D (`CampRendererPreferenceService`), and J / L3 or the dock's
- * view toggle switches either way.
+ * stays 2D.
  *
  * A terrain is listed by its registry id, so a camp the registry drops
  * fails `tsc` here rather than silently leaving the pilot on nothing.

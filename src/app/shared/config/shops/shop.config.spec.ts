@@ -6,6 +6,7 @@ import {
     WORKSHOP_TOOLS,
     dailyShopStock,
     foodRestockStock,
+    flowerSeedShelf,
     gardenShelf,
     isCraftGated,
     isWaresRollCandidate,
@@ -26,7 +27,7 @@ import {
 } from './shop.config';
 import type { ShopStockEntry } from './shop.config';
 import { WARES_CATALOG, WARES_CONFIG, waresPurchaseVerdict, waresStockForDayKey } from '@singularity/pmd-contracts';
-import { CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds } from '../craft-recipes.config';
+import { CRAFT_RECIPES, starterCraftRecipeIds } from '../craft-recipes.config';
 import { CRAFTING_TABLE_ID, furniturePrice, getFurnitureDef } from '../furniture-registry';
 import { ACCESSORIES, waresAccessories } from '../accessories.config';
 import { getEmoteDef } from '../emotes/emote-registry';
@@ -381,6 +382,36 @@ describe('gardenShelf — the cans and the Wild beds (doc 31 §2.1, v2)', () => 
     });
 });
 
+describe('flowerSeedShelf: the breeds that take turns (owner, 2026-12-22)', () => {
+    const days = Array.from({ length: 30 }, (_, d) => dayKeyAfter('2026-12-22', d));
+    const breeds = (day: string) => new Set(flowerSeedShelf(day).map(({ itemKey }) => /^flowers_(\w+)_[12]$/.exec(itemKey)?.[1]));
+
+    it('offers both beds of three breeds a day, at their registry price', () => {
+        for (const day of days) {
+            const shelf = flowerSeedShelf(day);
+            expect(shelf).toHaveLength(6);
+            expect(breeds(day).size).toBe(BALANCE.gardenV2.seedBreedsPerDay);
+            for (const row of shelf) {
+                expect(row.buyPrice, row.itemKey).toBe(SHOP_PRICING[row.itemKey].buyPrice);
+                expect(row.buyPrice, row.itemKey).toBeGreaterThan(row.sellPrice);
+                expect(waresCategory(row.itemKey), row.itemKey).toBe('plants');
+            }
+        }
+    });
+
+    it('brings all nine round every three days, and never the Gracidea', () => {
+        for (let d = 0; d + 3 <= days.length; d++) {
+            const round = new Set(days.slice(d, d + 3).flatMap(day => [...breeds(day)]));
+            expect([...round].sort()).toEqual(['bellflower', 'cosmos', 'hyacinth', 'lotus', 'mum', 'orchid', 'poppy', 'sunflower', 'windflower']);
+        }
+    });
+
+    it('is empty before the day is known', () => {
+        expect(flowerSeedShelf('')).toEqual([]);
+        expect(flowerSeedShelf('soon')).toEqual([]);
+    });
+});
+
 describe('swatchShelf (doc 22 §5.3)', () => {
     it('is empty until a dungeon has been cleared', () => {
         expect(swatchShelf(new Set())).toEqual([]);
@@ -509,7 +540,6 @@ describe('workshopShelf — the Workshop shelf at Sudowoodo Wares (doc 53 §2.3)
         for (const id of WORKSHOP_STATIONS) expect(ids, id).not.toContain(id);
         const tableOnly = fresh({ ownedStations: new Set([CRAFTING_TABLE_ID]) }).map(row => row.itemKey);
         expect(tableOnly).not.toContain(CRAFTING_TABLE_ID);
-        for (const id of WORKSHOP_STATIONS.slice(1)) expect(tableOnly, id).toContain(id);
         for (const id of WORKSHOP_TOOLS) expect(ids, id).not.toContain(id);
         for (const id of WORKSHOP_MATERIALS) expect(ids, id).toContain(id);
     });
@@ -609,11 +639,8 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
         'toys_kite', 'toys_plush', 'wall_guild_tapestry',
     ].sort();
 
-    it('gates every furniture and wardrobe piece a recipe makes, except the stations', () => {
-        for (const recipe of pieceRecipes) {
-            const station = recipe.output.kind === 'furniture' ? getFurnitureDef(recipe.output.id)?.station : undefined;
-            expect(gatedRecipes.includes(recipe), recipe.id).toBe(!station);
-        }
+    it('gates every furniture and wardrobe piece a recipe makes', () => {
+        for (const recipe of pieceRecipes) expect(gatedRecipes.includes(recipe), recipe.id).toBe(true);
         expect(gatedFurniture.filter(id => ITEM_REGISTRY[id].shopWeight > 0).sort()).toEqual(LEFT_THE_COUNTER);
         // Crafting stock is not a piece: the workshop decides what of it to sell.
         for (const id of [...WORKSHOP_TOOLS, ...WORKSHOP_MATERIALS, 'plank', 'nails']) {
@@ -642,8 +669,8 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
         expect(buyable.length).toBeGreaterThanOrEqual(3 * WARES_CONFIG.stockSize.max);
     });
 
-    it('keeps every station for sale on the workshop shelf, the five the table can make included', () => {
-        expect(WORKSHOP_STATIONS.map(id => getFurnitureDef(id)!.station)).toEqual([...CRAFT_STATIONS]);
+    it('keeps the Crafting Table for sale on the workshop shelf, and none of the stations it took over', () => {
+        expect(WORKSHOP_STATIONS).toEqual([CRAFTING_TABLE_ID]);
         const shelf = workshopShelf({ ownedStations: new Set(), ownedTools: new Set() });
         for (const id of WORKSHOP_STATIONS) {
             expect(isCraftGated('furniture', id), id).toBe(false);
@@ -653,7 +680,7 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
         }
     });
 
-    it('leaves no gated piece unobtainable: a starter, a scroll the server rotates or a taught recipe, at a station the shelf sells', () => {
+    it('leaves no gated piece unobtainable: a starter, a scroll the server rotates or a taught recipe, at the table the shelf sells', () => {
         const scrolls = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').length;
         const cycle = Math.ceil(scrolls / WARES_CONFIG.scrollsPerDay);
         const onShelf = new Set<string>(
@@ -662,13 +689,12 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
         for (let d = 0; d < 2 * cycle; d++) {
             for (const row of waresStockShelves(serverRows(dayKey(d)), nothingOwned).scrolls) onShelf.add(row.itemKey);
         }
-        const stationFor = new Map(WORKSHOP_STATIONS.map(id => [getFurnitureDef(id)!.station!, id]));
+        expect(onShelf.has(CRAFTING_TABLE_ID)).toBe(true);
         for (const recipe of gatedRecipes) {
             // A story or rank recipe is taught by its gate, and never sold.
             const learnable = recipe.learn === 'starter' || recipe.taughtBy !== undefined || onShelf.has(scrollWareId(recipe.id));
             expect(learnable, `${recipe.id}: no learn source`).toBe(true);
             if (recipe.taughtBy) expect(onShelf.has(scrollWareId(recipe.id)), `${recipe.id}: sold as a scroll`).toBe(false);
-            expect(onShelf.has(stationFor.get(recipe.station)!), `${recipe.id}: its station is not sold`).toBe(true);
             for (const toolId of recipe.tools ?? []) {
                 const made = CRAFT_RECIPES.some(other => other.output.kind === 'item' && other.output.id === toolId);
                 expect(onShelf.has(toolId) || made, `${recipe.id}: ${toolId} has no source`).toBe(true);

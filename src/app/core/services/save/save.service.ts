@@ -665,6 +665,14 @@ export class SaveService {
         isActive: () => boolean,
         canWrite: (current: PmdHome) => boolean = () => true,
     ): Promise<PmdHome | null> {
+        return this.changeHomeIfOwned(current => (canWrite(current) ? patch : null), isActive);
+    }
+
+    /** The same, for a patch made from the home as it is stored at that moment; null writes nothing. */
+    changeHomeIfOwned(
+        change: (current: PmdHome) => Partial<Omit<PmdHome, 'id'>> | null,
+        isActive: () => boolean = () => true,
+    ): Promise<PmdHome | null> {
         const generation = this.db.saveGeneration;
         const account = this.auth.accountVersion;
         const owned = () => this.db.saveGeneration === generation &&
@@ -675,7 +683,8 @@ export class SaveService {
             if (!owned()) return null;
             const current = await this.readHome();
             if (!owned()) return null;
-            if (!canWrite(current)) return current;
+            const patch = change(current);
+            if (!patch) return current;
             const updated: PmdHome = { ...current, ...patch, id: 'main', updatedAt: new Date().toISOString() };
             if (!owned()) return null;
             await collections.pmdHome.upsert(updated);

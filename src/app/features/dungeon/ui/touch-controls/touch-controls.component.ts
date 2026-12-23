@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import type { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { LibGameCountComponent, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameCountComponent, LibGamepadButton, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
@@ -71,7 +71,7 @@ import {
 @Component({
     selector: 'app-touch-controls',
     standalone: true,
-    imports: [LibGameCountComponent],
+    imports: [LibToolTipDirective, LibGameCountComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <!-- touchstart preventDefault: Safari ignores pointerdown's
@@ -119,7 +119,7 @@ import {
                 data-hud-obstacle
                 class="pill report"
                 [attr.aria-label]="reportLabel()"
-                [title]="reportLabel()"
+                [libTooltip]="reportLabel()" libTooltipPassEscape
                 (touchstart)="$event.stopPropagation()"
                 (click)="reports.open()"
             ><span aria-hidden="true">!</span></button>

@@ -114,7 +114,7 @@ export class PmdActorBillboards<A extends PmdBillboardActor = PmdBillboardActor>
      * visible): the species' shadow wide at the drawn size, `depthShare` of
      * that deep, on `ground` plus `lift`. Call after this draw's `update`s.
      */
-    drawShadows(camera: THREE.PerspectiveCamera): void {
+    drawShadows(): void {
         const shadows = this.shadows;
         const options = this.shadowOptions;
         if (!shadows || !options || this.disposed) return;
@@ -123,7 +123,7 @@ export class PmdActorBillboards<A extends PmdBillboardActor = PmdBillboardActor>
         for (const entry of this.entries.values()) {
             const billboard = entry.billboard;
             if (!billboard?.mesh.visible) continue;
-            const w = Math.max(minWidth, billboard.shadowWidth(camera, fallbackShare));
+            const w = Math.max(minWidth, billboard.shadowWidth(fallbackShare));
             const feet = options.feet(entry.actor);
             shadows.push(feet.x, options.ground(entry.actor) + options.lift, feet.z, w, w * depthShare);
         }

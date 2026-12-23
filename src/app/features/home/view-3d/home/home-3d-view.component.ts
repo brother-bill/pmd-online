@@ -96,7 +96,7 @@ import { Home3dStageCamera } from './home-3d-stage-camera';
 import { Home3dCameraCarry } from './home-3d-camera-carry';
 import { LibGameButtonDirective, type LibIconName } from '@singularity/ngx-ui';
 import { VIEW_3D_ZOOM_GROUP_KEY, View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
-import { PANEL_DECORATE, PANEL_RESIDENTS, PANEL_TO_2D, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
+import { PANEL_DECORATE, PANEL_RESIDENTS, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { View3dPhoneService } from '../../services/view-3d-phone.service';
 import { labelFootY, promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
@@ -222,7 +222,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[class.walk-view]': 'walk()' },
     template: `
-        <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
+        <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')" data-screen-notice-avoid
             [tools]="cameraButtons()" (pressed)="pressTool($event)" [panel]="phone()" />
         <div class="stage">
             <canvas
@@ -276,7 +276,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
                 <div class="interrupted" role="alert">
                     <p>{{ t('story.home.view3d.fallback') }}</p>
                     <button type="button" libGameBtn variant="secondary" (click)="close()">
-                        {{ t('story.home.view3d.to-2d') }}
+                        {{ t('story.home.view3d.fallback-dismiss') }}
                     </button>
                 </div>
             }
@@ -399,7 +399,7 @@ export class Home3dViewComponent {
         const tokens = [
             ...CANVAS_EDITOR_ACTIONS.flatMap(action => this.bindings.keysFor(action)),
             'w', 'a', 's', 'd',
-            ...(this.walk() ? [INPUT_ACTIONS.HOME_INTERACT, INPUT_ACTIONS.HOME_VIEW_3D] : [INPUT_ACTIONS.HOME_CONFIRM]).flatMap(action => this.bindings.keysFor(action)),
+            ...(this.walk() ? [INPUT_ACTIONS.HOME_INTERACT] : [INPUT_ACTIONS.HOME_CONFIRM]).flatMap(action => this.bindings.keysFor(action)),
             ...HOME_3D_CAMERA_ACTIONS.flatMap(action => this.bindings.keysFor(action)),
             ...this.bindings.keysFor(INPUT_ACTIONS.HOME_CONTROLS),
         ];
@@ -422,13 +422,12 @@ export class Home3dViewComponent {
             place: first(INPUT_ACTIONS.HOME_CONFIRM),
             controls: first(INPUT_ACTIONS.HOME_CONTROLS),
             interact: first(INPUT_ACTIONS.HOME_INTERACT),
-            view: first(INPUT_ACTIONS.HOME_VIEW_3D),
         };
     });
     /**
      * The phone HUD (`View3dPhoneService`, owner 2026-11-30): the camera's
      * buttons as one row of icons, zoom in and out one control, Recenter
-     * without its words; walking, Residents, Decorate and "2D view" join it.
+     * without its words; walking, Residents and Decorate join it.
      * The row (`.stage-tools.touch-panel`) is as wide as its 44 real px
      * buttons and never wider than the stage less its margins, past which
      * it scrolls sideways rather than wrapping to a second row; its px are
@@ -701,7 +700,7 @@ export class Home3dViewComponent {
         this.leave.emit();
     }
 
-    /** A camera button: one step of the gesture it stands for; the phone row's Residents, Decorate and "2D view" their own. */
+    /** A camera button: one step of the gesture it stands for; the phone row's Residents and Decorate their own. */
     protected pressTool(command: string): void {
         if (command === PANEL_RESIDENTS) {
             this.hudPanel.requestResidents();
@@ -709,10 +708,6 @@ export class Home3dViewComponent {
         }
         if (command === PANEL_DECORATE) {
             this.editor.pressDecorate();
-            return;
-        }
-        if (command === PANEL_TO_2D) {
-            this.close();
             return;
         }
         const button = CAMERA_BUTTONS.find(candidate => candidate.command === command);
@@ -1076,7 +1071,7 @@ export class Home3dViewComponent {
         // the feet's distance from it (updateSignChip, after this).
         const leaderWorldX = frame.leader.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2;
         const leaderWorldZ = frame.leader.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2;
-        this.chatPoint.set(leaderWorldX, this.headLift(leaderWorldX, leaderWorldZ), leaderWorldZ).project(this.promptCamera);
+        this.chatPoint.set(leaderWorldX, HOME_3D.chatHeadWorld, leaderWorldZ).project(this.promptCamera);
         const headY = (1 - this.chatPoint.y) / 2 * canvas.clientHeight;
         this.leaderSpot = {
             worldX: leaderWorldX,
@@ -1106,15 +1101,6 @@ export class Home3dViewComponent {
     }
 
     /**
-     * How high over feet at world `x`, `z` a head is DRAWN (`HOME_3D.chatHeadWorld`
-     * at the size the scene draws its actors, `Home3dScene.actorLift`): what a
-     * chat line, a glyph and the walker's own label spot hang from.
-     */
-    private headLift(x: number, z: number): number {
-        return this.scene?.actorLift(x, z, HOME_3D.chatHeadWorld) ?? HOME_3D.chatHeadWorld;
-    }
-
-    /**
      * Each chat line over its speaker's head — the walker for 'self', else
      * that ghost — through the prompt's camera. Whole px, and set only when
      * a line or a spot changes, as the prompt chip is.
@@ -1126,7 +1112,7 @@ export class Home3dViewComponent {
             if (!body) continue;
             const bodyX = body.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2;
             const bodyZ = body.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2;
-            this.chatPoint.set(bodyX, this.headLift(bodyX, bodyZ), bodyZ).project(this.promptCamera);
+            this.chatPoint.set(bodyX, HOME_3D.chatHeadWorld, bodyZ).project(this.promptCamera);
             const known = this.chatChips().find(chip => chip.speaker === line.speaker && chip.text === line.text);
             chips.push({
                 speaker: line.speaker,
@@ -1153,7 +1139,7 @@ export class Home3dViewComponent {
         for (const emote of frame.emotes ?? []) {
             const emoteX = emote.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2;
             const emoteZ = emote.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2;
-            this.chatPoint.set(emoteX, this.headLift(emoteX, emoteZ), emoteZ).project(this.promptCamera);
+            this.chatPoint.set(emoteX, HOME_3D.chatHeadWorld, emoteZ).project(this.promptCamera);
             chips.push({
                 glyph: emote.glyph,
                 color: emote.color,

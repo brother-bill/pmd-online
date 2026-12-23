@@ -346,15 +346,15 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
             if (!BALANCE.tmSupply.tutorEnabled) return;
             const name = (id: string) => ITEM_REGISTRY[id].name;
             const recipe = (id: string) => CRAFT_RECIPES.find(r => r.output.kind === 'item' && r.output.id === id)!;
-            // Nails from an Iron Ingot, the ingot from ore at the Anvil, cloth at the Loom, glass at the Potter’s Wheel.
+            // Nails from an Iron Ingot, the ingot from ore, cloth from fiber, glass from sand: all at the one table.
             expect(recipe('nails').inputs.map(i => i.itemId)).toEqual(['iron_ingot']);
-            expect(TM_MATERIAL_ROUTE).toContain(`${name('nails')} from ${name('iron_ingot')} at the Crafting Table`);
+            expect(TM_MATERIAL_ROUTE).toContain(`${name('nails')} from ${name('iron_ingot')}`);
             expect(recipe('iron_ingot').station).toBe('anvil');
-            expect(TM_MATERIAL_ROUTE).toContain(`${name('iron_ingot')} from ${name('iron_ore')} at the Anvil`);
+            expect(TM_MATERIAL_ROUTE).toContain(`${name('iron_ingot')} from ${name('iron_ore')}`);
             expect(recipe('cloth').station).toBe('loom');
-            expect(TM_MATERIAL_ROUTE).toContain(`${name('cloth')} from ${name('plant_fiber')} at the Loom`);
+            expect(TM_MATERIAL_ROUTE).toContain(`${name('cloth')} from ${name('plant_fiber')}`);
             expect(recipe('glass').station).toBe('potter');
-            expect(TM_MATERIAL_ROUTE).toContain(`${name('glass')} from ${name('sand')} at the Potter’s Wheel`);
+            expect(TM_MATERIAL_ROUTE).toContain(`${name('glass')} from ${name('sand')}`);
             // Every material any price names is on the route, and the scroll recipes are named as such.
             const asked = new Set(Object.values(BALANCE.tmSupply.tutorCost).flat().map(i => name(i.itemId)));
             for (const material of asked) expect(TM_MATERIAL_ROUTE.some(line => line.startsWith(`${material} from `)), material).toBe(true);

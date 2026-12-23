@@ -18,8 +18,8 @@ import { animationsForMoves } from '../../../../shared/config/sprite-animation-s
 import { createEntityStats, createRosterStats, getDefaultMoveset } from '../../../dungeon/lib/turn-system/entity-stats-factory';
 import { TUTORIAL_FLOOR, tutorialCast } from '../../config/tutorial.config';
 import { PARTNER_CANDIDATES } from '../../config/partner-registry';
-import { STARTER_HOMES_AWAITING_ART, starterHomeTheme } from '../../../../shared/config/home/starter-home.config';
-import { homeStructureFor, isTentFamily } from '../../../../shared/config/home/house-registry';
+import { starterHomeTheme } from '../../../../shared/config/home/starter-home.config';
+import { drawableHouse, homeStructureFor, isTentFamily } from '../../../../shared/config/home/house-registry';
 import { QUIZ_HERO_SPECIES, naturesOffering } from './quiz-simulation';
 
 /**
@@ -127,18 +127,12 @@ describe('every quiz hero works as the hero (owner 2026-12-02)', () => {
         // The partner pick that follows still has a choice.
         expect(PARTNER_CANDIDATES.filter(candidate => candidate !== species).length).toBeGreaterThan(1);
 
-        // Its home: its own tent at the camp and its own house from the deed,
-        // or the plain ones for a line whose art has not landed (named).
+        // Its home: the regular tent at the camp and the regular house from the
+        // deed, for every starter alike (owner 2026-12-21). No art to add.
         const theme = starterHomeTheme(species);
         const tent = homeStructureFor('house', 0, theme);
         const house = homeStructureFor('house', 1, theme);
         expect(isTentFamily(tent.id)).toBe(true);
-        if (theme) {
-            expect(tent.id).toBe(`tent_${theme}`);
-            expect(house.sheet).toContain(`House_Hero_`);
-        } else {
-            expect(STARTER_HOMES_AWAITING_ART as readonly string[]).toContain(species);
-            expect([tent.id, house.id]).toEqual(['tent', 'house']);
-        }
+        expect([drawableHouse(tent, () => true).id, drawableHouse(house, () => true).id]).toEqual(['tent', 'house']);
     });
 });
