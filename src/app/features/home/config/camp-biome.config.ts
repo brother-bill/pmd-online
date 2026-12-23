@@ -1,3 +1,4 @@
+import type { GroundCoverLook } from './camp-ground-cover.config';
 import { CAMP_3D } from './camp-3d.config';
 import type { FlowerColour, FlowerSpecies } from '../../../shared/config/flower-genetics';
 import type { CampId } from '../../../shared/config/terrain-registry';
@@ -173,6 +174,8 @@ export interface CampBiomeBlades {
 export interface CampBiomeGrass {
     readonly share: number;
     readonly blades?: CampBiomeBlades;
+    /** The small cover between the blades, over the camp's own row (`groundCoverLook`): a season's fallen petals or leaves. */
+    readonly cover?: GroundCoverLook;
 }
 
 /**
@@ -595,6 +598,8 @@ const CAVESTOP: CampBiome = {
         // None on the ring or just past it (the painting has tufts of green
         // there, not trees); a thin wood on the rim's top, past 6 units.
         density: { nearWithin: 6, near: 0, midWithin: 22, mid: 0.3, far: 0.42 },
+        // Already a thin wood: all of it grows, out to the same distance.
+        grown: { within: 34, share: 1 },
         palettes: {
             conifers: [[0x1d4a3c, 0x356f4a, 0x6f9e58], [0x234a40, 0x3d7650, 0x7aa65e]],
             bushes: [[0x23503a, 0x3f8040, 0x7aae4c], [0x2a5444, 0x4a8a46, 0x8cb856], [0x2f5a3a, 0x548c3e, 0x96b852]],
@@ -838,6 +843,8 @@ const SNOW: CampBiome = {
         // arrival point), few just off it, a frosted wood on the
         // mountainsides past that.
         density: { nearWithin: 6, near: 0.06, midWithin: 22, mid: 0.5, far: 0.5 },
+        // Already a thin wood: all of it grows, out to the same distance.
+        grown: { within: 34, share: 1 },
         clear: [{ x: 0, y: 0, w: 600, h: 648 }],
         palettes: {
             // Dark needles under the snow, frosted grey-green, and white tips.

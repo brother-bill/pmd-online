@@ -444,7 +444,13 @@ varying float vCoverKind;
 varying float vCoverLeaf;
 varying float vCoverUp;
 varying float vCoverFade;
-${CAMP_GROUND_NOISE_GLSL}`,
+${CAMP_GROUND_NOISE_GLSL}
+float gcHash(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+`,
         body: /* glsl */ `
 vec3 gcRoot = aRoot.xyz;
 vec3 gcEye = cameraPosition - gcRoot;
@@ -459,7 +465,7 @@ float gcFern = step(1.5, gcKind) * (1.0 - step(2.5, gcKind));
 float gcSpeck = step(2.5, gcKind);
 float gcCount = floor(aKind.w * 5.0 + 0.5);
 float gcShown = step(gcLeaf + 0.5, gcCount) * (1.0 - vCoverFade) * clamp((uGrow.z - distance(gcRoot.xz, uGrow.xy)) / uGrow.w, 0.0, 1.0);
-float gcRand = campGroundHash(vec2(aKind.z * 255.0 + gcLeaf * 17.0, gcLeaf * 3.1 + 0.7));
+float gcRand = gcHash(vec2(aKind.z * 255.0 + gcLeaf * 17.0, gcLeaf * 3.1 + 0.7));
 float gcSize = aShape.x * ${f(GROUND_COVER_MAX_SIZE)} * gcShown;
 float gcLift = aShape.y * ${f(GROUND_COVER_MAX_LIFT)} * (1.0 - vCoverFade);
 float gcSlots = max(gcCount - gcSpeck, 1.0);
@@ -561,7 +567,7 @@ export function groundCoverMaterial(uniforms: FoliageUniforms): THREE.MeshLamber
 export interface CampGroundCoverOptions {
     /** What the scatter is seeded from: the camp (its terrain id), whose look it grows (`groundCoverLook`). */
     readonly seed: string;
-    /** The look instead of the camp's own: a spec's. */
+    /** The look instead of the camp's own: a season's, or a spec's. */
     readonly look?: GroundCoverLook;
     /** Multiplies both draws' counts: the camp's share, or a spec's sliver. */
     readonly share?: number;

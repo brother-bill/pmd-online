@@ -264,7 +264,18 @@ a **seat** per facing:
   or `frameRules`; there are none yet. Dev tools' cosmetics preview nudges and
   exports them.
 
-### Diagonals: back to before the audit (owner review, 2026-12-03)
+### Diagonals: hats seated, glasses as before the audit (2026-12-21)
+
+A hat takes its measured seat and draws over the head in all eight facings.
+On the diagonals it had been back on the default seat since the review below,
+and turned away it hung in the air beside the head (the Crown on Charmander).
+Over the 1,541 bodies the audit reads, the default seat is more than 2px off
+the crown on 1,135 to 1,278 of them per diagonal, the measured one on none.
+Glasses and neck pieces are unchanged: `usesBodyFit` asks for the slot.
+
+The review that set the glasses' diagonals (2026-12-03), whose rules below
+now hold for them only:
+
 
 The owner, reviewing the seats and the lens cuts in Dev tools > Cosmetics
 preview before either shipped: "the side profiles look better for the
@@ -335,10 +346,8 @@ Phanpy, Eevee and Charmander in all eight facings, before then after;
 
 An accessory sorts one representable depth in front of or behind its body
 (`accessoryDepth`), so whatever covers the body covers what it wears. Draw order
-by facing: a hat draws over the head in every facing but the two diagonals
-turned away (from straight behind, the brim's back edge is in front of the
-skull; it drew behind there until the placement audit), and behind it on those
-two diagonals, as before the audit (Diagonals, above). Glasses draw behind the
+by facing: a hat draws over the head in every facing (from behind, the brim's
+back edge is in front of the skull). Glasses draw behind the
 head facing straight away, on a measured body only (`seatedOnly`: the default
 seat would hold them over the skull), are hidden on the diagonals turned away,
 and are cut to what each side facing shows of them (Lenses, above); a piece on

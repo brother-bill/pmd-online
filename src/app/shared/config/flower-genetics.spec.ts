@@ -43,12 +43,14 @@ describe('flower genetics tables (doc 31 §2.1)', () => {
         for (const species of FLOWER_SPECIES) {
             const def = FLOWER_SPECIES_DEFS[species];
             const reachable = new Set(Object.values(def.table));
+            if (def.specialCross) reachable.add(def.specialCross.child);
             // The declared set IS the collection goal — "a full species set"
             // means every entry here. A colour declared but unreachable would
             // be a set nobody can ever finish.
             expect([...reachable].sort(), species).toEqual([...def.colours].sort());
             expect(def.colours.length, species).toBeGreaterThanOrEqual(3);
-            expect(def.colours.length, species).toBeLessThanOrEqual(4);
+            // The rose has six: its black and gold are the owner's (2026-12-22).
+            expect(def.colours.length, species).toBeLessThanOrEqual(species === 'rose' ? 6 : 4);
         }
     });
 
@@ -66,6 +68,8 @@ describe('flower genetics tables (doc 31 §2.1)', () => {
         for (const species of FLOWER_SPECIES) {
             const def = FLOWER_SPECIES_DEFS[species];
             for (const colour of def.hybrids) {
+                // The gold rose is no genotype's: only `crossFlowers` gives it.
+                if (colour === def.specialCross?.child) continue;
                 const rows = Object.entries(def.table)
                     .filter(([, value]) => value === colour)
                     .map(([key]) => key);

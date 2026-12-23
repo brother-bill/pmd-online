@@ -63,6 +63,8 @@ import {
     INPUT_ACTIONS,
     type InputAction,
 } from '../../../shared/config/input-bindings.config';
+import { pondRegistry } from '../../home/config/season-models.config';
+import { campSeasonFor } from '../../../shared/config/pack-seasons.config';
 import { FISHING_3D } from '../config/fishing-3d.config';
 import type { FishTier } from '../../../shared/config/fishing/fishing.config';
 import { UI_SFX_VOLUME, type UiSfxKey } from '../../../shared/config/ui-sfx.config';
@@ -1016,6 +1018,9 @@ export class LakesideViewComponent {
             unbindInput = this.bindInput(canvas);
             uninstallProbe = this.installProbe();
             try {
+                // A staged model previewed as shipped (`model-preview.ts`): dev and the e2e build only.
+                const previewed = isDevMode() || environment.debugHooks ? previewModelRegistry(storedModelPreview()) : undefined;
+                const season = campSeasonFor('pond', this.clock.gameDay());
                 this.scene = new LakesideScene(canvas, {
                     night: this.nightTarget(),
                     twilight: this.twilight(),
@@ -1044,9 +1049,9 @@ export class LakesideViewComponent {
                         onTimeout: (_url, elapsedMs) => this.connectionHealth?.record('timeout', elapsedMs),
                         manifest: () => this.prefetch.manifest(),
                         prefetched: this.prefetch,
-                        // A staged model previewed as shipped (`model-preview.ts`): dev and the e2e build only.
-                        registry: isDevMode() || environment.debugHooks ? previewModelRegistry(storedModelPreview()) : undefined,
+                        registry: season ? pondRegistry(season, previewed) : previewed,
                     },
+                    season: season ?? undefined,
                 });
             } catch (error) {
                 console.error('[Lakeside] renderer could not start', error);

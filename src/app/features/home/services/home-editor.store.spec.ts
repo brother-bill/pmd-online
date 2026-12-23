@@ -3,6 +3,7 @@ import { NEVER } from 'rxjs';
 import { HomeVisitStore } from './home-visit.store';
 import { HomeService } from './home.service';
 import { HomeEditorStore } from './home-editor.store';
+import { View2dOnlyService } from './view-2d-only.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
@@ -387,6 +388,29 @@ describe('HomeEditorStore — the Decorate entry (decorate-entry.ts)', () => {
         expect(store.insideHouse()).toBe(true);
         expect(await store.openEditor()).toBe(true);
         expect(store.entry()).toEqual({ kind: 'hidden' });
+    });
+
+    it('is hidden in 2D-only mode, and no press or other way opens the editor (owner 2026-12-21)', async () => {
+        const { store } = setup();
+        const modes = TestBed.inject(View2dOnlyService);
+        const walkIn = vi.fn();
+        store.setHouseDoor(YARD, {}, walkIn);
+        modes.campHeld.set(true);
+        expect(store.entry()).toEqual({ kind: 'hidden' });
+        expect(store.pressDecorate()).toBe(false);
+        expect(walkIn).not.toHaveBeenCalled();
+        store.setHouseDoor(ROOM, {});
+        expect(store.entry(), 'the camp\'s failure locks the room too').toEqual({ kind: 'hidden' });
+        expect(await store.openEditor()).toBe(false);
+        expect(store.open()).toBe(false);
+        modes.campHeld.set(false);
+        modes.roomHeld.set(true);
+        expect(store.entry()).toEqual({ kind: 'hidden' });
+        expect(await store.openEditor()).toBe(false);
+        // Out of the mode (3D tried again and drawn): Decorate is back.
+        modes.roomHeld.set(false);
+        expect(store.entry()).toEqual({ kind: 'open' });
+        expect(await store.openEditor()).toBe(true);
     });
 
     it('a press opens the editor in the room and walks in from the yard, through the scene\'s own way in', async () => {

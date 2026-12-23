@@ -2,22 +2,20 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
- * The HUD dock's 2D/3D switch, ONE for the camp and the house
- * (`Camp3dWalkHostComponent`, `Home3dWalkHostComponent`): "[J] 2D view",
- * "[J] 3D view (preview)". It used to be two copies, box for box.
+ * The HUD dock's "3D view" button, ONE for the camp and the house
+ * (`Camp3dWalkHostComponent`, `Home3dWalkHostComponent`): "[J] 3D view".
+ * It is on screen only while the 2D picture stands in for a 3D view that
+ * failed, and tries it again. There is no way to choose 2D (owner
+ * 2026-12-21: a player who pressed "2D view" could not get back).
  *
  * Named by its words alone (`name`); the key or pad button in front of
  * them in `prompt` is a hint, and `shortcut` says the key. A solid fill, and
  * a solid hover, because the view under the dock may be light: the lib's
  * translucent wash would sit over grass or wallpaper. Sizing is the dock's:
  * `em` off its one magnified font size, and the 44px tap floor (2.5.8) in
- * real px (`--view3d-toggle-min`, which the docked editor's quick-actions
- * row restates through its zoom, `Home3dOverlayComponent`). The face is the
- * game font with its own explicit line box, never `normal` (owner
- * 2026-11-20: the bar's "[J] 2D view" drew in the wrong face).
- *
- * It is the ONE 2D/3D toggle on screen in 3D: in the HUD dock while
- * walking, in the docked editor's quick-actions row while decorating.
+ * real px (`--view3d-toggle-min`). The face is the game font with its own
+ * explicit line box, never `normal` (owner 2026-11-20: it drew in the
+ * wrong face).
  */
 @Component({
     selector: 'app-view-3d-toggle',

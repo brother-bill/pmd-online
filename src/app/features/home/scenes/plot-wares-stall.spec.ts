@@ -26,6 +26,9 @@ function subject(fields: Record<string, unknown> = {}) {
         storyText: (key: string) => key,
         dialogService: { openDialog: vi.fn(() => ({ closed })) },
         dialogBusy: false,
+        view2d: { camp: () => false },
+        visits: { readOnly: () => false },
+        crashReports: { reportRejection: () => () => undefined },
         textures: { exists: () => true },
         add: {
             image: (x: number, y: number, key: string) => {
@@ -55,6 +58,14 @@ describe("Sudowoodo's stall on the plot scene", () => {
         // The walker holds still while the counter is open, and is let go when it closes.
         expect(scene.dialogBusy).toBe(true);
         closed.next(undefined);
+    });
+
+    it('lets the walker go when the shop does not open', async () => {
+        const { scene } = subject();
+        scene.dialogService.openDialog.mockImplementation(() => { throw new Error('no chunk'); });
+        expect(call(scene, 'openAnchor', 'wares')).toBe(true);
+        await Promise.resolve();
+        expect(scene.dialogBusy).toBe(false);
     });
 
     it('opens nothing where no stall stands (a visit, a home zone)', () => {

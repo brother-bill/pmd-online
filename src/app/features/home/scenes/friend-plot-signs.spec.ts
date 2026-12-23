@@ -50,6 +50,7 @@ function subject(visit: Record<string, unknown> | null = null) {
         plotArrivalOperation: -1,
         dialogBusy: false,
         visitBusy: false,
+        view2d: { camp: () => false, room: () => false },
         visits: { visit: () => visit, operation: () => 3 },
         scene: { isActive: () => true },
         stageOwns: () => true,

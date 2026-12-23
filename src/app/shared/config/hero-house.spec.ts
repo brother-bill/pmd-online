@@ -7,7 +7,6 @@ import {
     drawableHouse,
     getHouse,
     heroHouseFor,
-    heroHouseSheets,
     homeStructureFor,
     houseForTier,
     isHeroHouse,
@@ -26,9 +25,10 @@ import ACCEPTANCE from '../../../../docs/art/themed-house-2474/accepted/acceptan
 
 /**
  * The themed tier-1 houses (ticket #2474): sixteen hero-starter designs, the
- * owner's primary architecture (2026-10-15), accepted 2026-11-10. The hero
- * picks the design, the partner picked the ground, and the saved ground and
- * pick are only ever read.
+ * owner's primary architecture (2026-10-15), accepted 2026-11-10. Since
+ * 2026-12-21 a design is a 3D model only: 2D draws the plain house for every
+ * hero. The hero picks the design, the partner picked the ground, and the
+ * saved ground and pick are only ever read.
  */
 
 const COMPATIBILITY = JSON.parse(readFileSync(
@@ -83,30 +83,11 @@ describe('hero houses — the catalog (#2474)', () => {
         expect(rows.map(row => row.id)).toEqual(STARTER_HOME_THEMES.map(theme => `h1s${HERO_HOUSE_CODES[theme]}`));
         expect(HOUSES.slice(-16)).toEqual(rows);
         expect(new Set(HOUSES.map(row => row.id)).size).toBe(HOUSES.length);
-        expect(heroHouseSheets()).toEqual(rows.map(row => row.sheet));
     });
 
-    it.each(STARTER_HOME_THEMES)('keeps the %s house on the plain house\'s box, footprint, tier, interior and grid', theme => {
+    it.each(STARTER_HOME_THEMES)('makes the %s house the plain house in everything but its id and name', theme => {
         const row = heroHouseFor(theme);
-        expect(row).toMatchObject({
-            sheet: `House_Hero_${species(theme)}_V1.None`,
-            art: { w: 112, h: 112 }, footprint: { w: 5, h: 3 },
-            minTier: 1, style: 'house', nameKey: `story.home.house.hero_${theme}.name`,
-        });
-        expect(row.awaitingArt).toBeUndefined();
-        expect(row.visual).toEqual({
-            day: row.sheet,
-            night: `House_Hero_${species(theme)}_V1.Night`,
-            geometry: house.visual!.geometry,
-            doorRows: house.visual!.doorRows,
-            flickerColumns: house.visual!.flickerColumns,
-            legacy: house,
-        });
-        // Copies, never the plain house's own objects.
-        expect(row.art).not.toBe(house.art);
-        expect(row.footprint).not.toBe(house.footprint);
-        expect(row.visual!.geometry).not.toBe(house.visual!.geometry);
-        expect(row.visual!.legacy).toBe(house);
+        expect(row).toEqual({ ...house, id: row.id, nameKey: `story.home.house.hero_${theme}.name` });
         expect(isTentFamily(row.id)).toBe(false);
     });
 
@@ -121,18 +102,14 @@ describe('hero houses — the catalog (#2474)', () => {
     });
 });
 
-describe('hero houses — the staged art (docs/art/themed-house-2474)', () => {
+describe('hero houses — the record of the 2D sheets (docs/art/themed-house-2474), which nothing draws now', () => {
     const staged = STAGED_ENTRIES as SheetEntry[];
     const stagedDir = resolve(process.cwd(), 'docs/art/themed-house-2474/staging/objects');
 
-    it('stages exactly the 32 sheets the catalog names, each on the grid the runtime trusts', () => {
-        const named = HOUSES.filter(row => isHeroHouse(row.id)).flatMap(row => [row.visual!.day, row.visual!.night]);
-        expect(staged.map(row => row.key).sort()).toEqual([...named].sort());
-        for (const row of HOUSES.filter(candidate => isHeroHouse(candidate.id))) {
-            for (const key of [row.visual!.day, row.visual!.night]) {
-                expect(houseSheetGeometryValid(staged.find(entry => entry.key === key), row.visual!, key), key).toBe(true);
-            }
-        }
+    it('holds the 32 sheets, a day and a night a line, each on the plain house\'s grid', () => {
+        const names = STARTER_HOME_THEMES.flatMap(theme => ['None', 'Night'].map(suffix => `House_Hero_${species(theme)}_V1.${suffix}`));
+        expect(staged.map(row => row.key).sort()).toEqual([...names].sort());
+        for (const row of staged) expect(houseSheetGeometryValid(row, house.visual!, row.key), row.key).toBe(true);
         expect(ACCEPTANCE.cdnKeys).toHaveLength(64);
         expect(ACCEPTANCE.manifestEntries).toEqual(staged);
     });
@@ -245,62 +222,27 @@ describe('a visitor draws the host\'s id — houseForTier on the snapshot', () =
     });
 });
 
-describe('drawableHouse — a hero house the CDN cannot draw is the plain house, geometry unchanged', () => {
-    const hero = heroHouseFor('bulbasaur');
-    const day = entry('House_Hero_Bulbasaur_V1.None');
-    const night = entry('House_Hero_Bulbasaur_V1.Night');
+describe('drawableHouse — a hero house is the plain house in 2D', () => {
     const plainDay = entry('House_Normal_V2.None');
     const plainNight = entry('House_Normal_V2.Night');
     const legacyEntry = entry('House_Normal.None', { width: 112, height: 112, rows: 1, frames_per_row: 1, row_directions: ['down'] });
 
-    it('draws the design when its day sheet is on the accepted grid', () => {
-        expect(onCdn(hero, [day, night, plainDay, legacyEntry])).toBe(hero);
-        expect(resolveHouseVisual(hero, key => [day, night].find(row => row.key === key))).toMatchObject({
-            day: day.key, night: night.key, flickerColumns: 4,
-        });
-    });
-
-    it('falls to the plain V2 house, then the legacy painting, asking only for day sheets', () => {
+    it.each(STARTER_HOME_THEMES)('draws the plain house for %s, never asking for the hero sheets, even on a CDN that has them', theme => {
+        const hero = heroHouseFor(theme);
+        const own = ['None', 'Night'].map(suffix => entry(`House_Hero_${species(theme)}_V1.${suffix}`));
         const asked: string[] = [];
-        expect(onCdn(hero, [plainDay, plainNight, legacyEntry], asked)).toBe(house);
-        expect(asked).toEqual(['House_Hero_Bulbasaur_V1.None', 'House_Normal_V2.None']);
-        expect(asked).not.toContain('House_Hero_Bulbasaur_V1.Night');
-
-        const bare: string[] = [];
-        expect(onCdn(hero, [legacyEntry], bare)).toBe(legacy);
-        expect(bare).toEqual(['House_Hero_Bulbasaur_V1.None', 'House_Normal_V2.None']);
-        // Nothing at all: still the legacy definition; the scene's missing-sheet rule decides.
-        expect(onCdn(hero, [])).toBe(legacy);
-    });
-
-    it('never activates a night sheet without its day: night only is the plain house', () => {
-        const drawn = onCdn(hero, [night, plainDay, plainNight]);
+        const drawn = onCdn(hero, [...own, plainDay, plainNight, legacyEntry], asked);
         expect(drawn).toBe(house);
-        expect(resolveHouseVisual(drawn, key => [night, plainDay, plainNight].find(row => row.key === key))?.day)
-            .toBe('House_Normal_V2.None');
+        expect(asked).toEqual(['House_Normal_V2.None']);
+        expect(resolveHouseVisual(drawn, key => [plainDay, plainNight].find(row => row.key === key)))
+            .toMatchObject({ day: 'House_Normal_V2.None', night: 'House_Normal_V2.Night' });
     });
 
-    it('draws the design by day only when its night sheet is missing or off the grid', () => {
-        for (const entries of [[day], [day, entry(night.key, { frames_per_row: 3, width: 336 })]]) {
-            const drawn = onCdn(hero, entries);
-            expect(drawn).toBe(hero);
-            expect(resolveHouseVisual(drawn, key => entries.find(row => row.key === key))?.night).toBeNull();
-        }
-    });
-
-    it('refuses a day sheet re-cut off the accepted grid', () => {
-        for (const patch of [{ width: 112, height: 112, rows: 1, frames_per_row: 1 }, { row_directions: ['down', 'left', 'up'] }]) {
-            expect(onCdn(hero, [entry(day.key, patch as Partial<SheetEntry>), plainDay])).toBe(house);
-        }
-    });
-
-    it.each(STARTER_HOME_THEMES)('keeps the %s house\'s box and footprint on every step of the chain', theme => {
-        const row = heroHouseFor(theme);
-        for (const drawn of [onCdn(row, [entry(row.sheet)]), onCdn(row, [plainDay]), onCdn(row, [])]) {
-            expect(drawn.art).toEqual({ w: 112, h: 112 });
-            expect(drawn.footprint).toEqual({ w: 5, h: 3 });
-            expect(drawn.minTier).toBe(1);
-            expect(drawn.style).toBe('house');
+    it('falls to the legacy painting where the plain V2 sheet is missing or off its grid, as the plain house does', () => {
+        const hero = heroHouseFor('bulbasaur');
+        for (const entries of [[legacyEntry], [entry(plainDay.key, { width: 112, height: 112, rows: 1, frames_per_row: 1 }), legacyEntry], []]) {
+            expect(onCdn(hero, entries)).toBe(legacy);
+            expect(onCdn(house, entries)).toBe(legacy);
         }
     });
 });

@@ -79,7 +79,7 @@ export class HomeTerrainService {
     private readonly _heroTheme = signal<StarterHomeTheme | undefined>(undefined);
     readonly heroTheme = this._heroTheme.asReadonly();
 
-    /** The hero's starter tent, the line's tier-0 structure. */
+    /** The hero's starter tent, the line's tier-0 structure (its own model in 3D, the plain tent in 2D). */
     readonly heroTent = computed<StarterTentId | undefined>(() => {
         const theme = this._heroTheme();
         return theme ? `tent_${theme}` : undefined;

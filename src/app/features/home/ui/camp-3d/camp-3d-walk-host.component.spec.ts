@@ -6,7 +6,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
 import { Camp3dWalkService, type PlotFacts } from '../../services/camp-3d-walk.service';
-import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS, PAD_STICK, type InputAction } from '../../../../shared/config/input-bindings.config';
@@ -17,8 +16,8 @@ import { Camp3dWalkHostComponent } from './camp-3d-walk-host.component';
 
 /**
  * The camp's 3D host (ticket #3303, B3D-10): the view behind one @defer
- * while the camp is in 3D, the dock's toggle both ways, and the lost
- * context's alert. The view itself is `camp-3d-view.component.spec.ts`'s.
+ * while the camp is in 3D, the dock's "3D view" while it is not, and the
+ * lost context's alert. The view itself is `camp-3d-view.component.spec.ts`'s.
  */
 
 async function render() {
@@ -30,7 +29,6 @@ async function render() {
         isOpen: open,
         offered,
         interrupted,
-        to2d: vi.fn(),
         to3d: vi.fn(),
         contextLost: vi.fn(),
         dismissInterruption: vi.fn(),
@@ -68,7 +66,7 @@ async function render() {
     fixture.detectChanges();
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
-    return { fixture, open, offered, interrupted, binding, boundPrompt, walk, el, prefetch, device, hudPanel: TestBed.inject(View3dHudPanelService) };
+    return { fixture, open, offered, interrupted, binding, boundPrompt, walk, el, prefetch, device };
 }
 
 /** A camp with a house and a bench in its yard: the two slots worth fetching ahead. */
@@ -123,8 +121,6 @@ describe('Camp3dWalkHostComponent (ticket #3303, B3D-10)', () => {
         await block.render(DeferBlockState.Error);
         await fixture.whenStable();
         expect(walk.fail).toHaveBeenCalledExactlyOnceWith('chunk');
-        // A failure is not a choice: nothing is stored.
-        expect(walk.to2d).not.toHaveBeenCalled();
     });
 
     it('defers exactly one view, only while the camp is in 3D', async () => {
@@ -135,37 +131,9 @@ describe('Camp3dWalkHostComponent (ticket #3303, B3D-10)', () => {
         expect(await fixture.getDeferBlocks()).toHaveLength(0);
     });
 
-    it('puts "2D view" in the HUD dock while in 3D, whatever the chunk is doing, named by its words', async () => {
-        const { fixture, binding, boundPrompt, el, walk } = await render();
-        const dock = renderDock();
-        const [button] = dock.buttons();
-        expect(dock.buttons()).toHaveLength(1);
-        expect(el.querySelector('.walk-toggle'), 'drawn by the dock, not in the stage').toBeNull();
-        expect(button.getAttribute('aria-label')).toBe('story.home.view3d.to-2d');
-        expect(button.getAttribute('aria-keyshortcuts')).toBe('J');
-        expect(boundPrompt).toHaveBeenCalledWith('story.home.view3d.to-2d', INPUT_ACTIONS.HOME_VIEW_3D);
-        expect(button.textContent?.trim()).toBe('[J] story.home.view3d.to-2d');
-        binding.set('');
-        fixture.detectChanges();
-        dock.fixture.detectChanges();
-        expect(button.textContent?.trim()).toBe('story.home.view3d.to-2d');
-        button.click();
-        expect(walk.to2d).toHaveBeenCalledOnce();
-        expect(walk.to3d).not.toHaveBeenCalled();
-    });
-
-    it('drops "2D view" from the dock while the view\'s compact touch panel holds it (owner 2026-11-23), and puts it back after', async () => {
-        const { fixture, hudPanel } = await render();
-        const dock = renderDock();
-        expect(dock.buttons()).toHaveLength(1);
-        hudPanel.hold(true);
-        fixture.detectChanges();
-        dock.fixture.detectChanges();
-        expect(dock.buttons()).toHaveLength(0);
-        hudPanel.hold(false);
-        fixture.detectChanges();
-        dock.fixture.detectChanges();
-        expect(dock.buttons().map(button => button.getAttribute('aria-label'))).toEqual(['story.home.view3d.to-2d']);
+    it('puts nothing in the dock for the view while in 3D: no button leads to 2D', async () => {
+        await render();
+        expect(renderDock().buttons()).toHaveLength(0);
     });
 
     it('shows no "Press J … to return to 2D" hint once the view has mounted, at any size (owner 2026-11-23)', async () => {
@@ -179,16 +147,22 @@ describe('Camp3dWalkHostComponent (ticket #3303, B3D-10)', () => {
         expect(localStorage.length).toBe(before);
     });
 
-    it('in 2D on a pilot camp, puts "3D view (preview)" in the dock instead: the touch way in', async () => {
-        const { fixture, open, offered, walk } = await render();
+    it('in 2D on a pilot camp, puts "3D view" in the dock: the way back in, on touch too', async () => {
+        const { fixture, open, offered, binding, boundPrompt, el, walk } = await render();
         open.set(false);
         fixture.detectChanges();
         const dock = renderDock();
         const [button] = dock.buttons();
         expect(dock.buttons()).toHaveLength(1);
-        expect(button.getAttribute('aria-label')).toBe('story.home.view3d.camp.to-3d');
+        expect(el.querySelector('.walk-toggle'), 'drawn by the dock, not in the stage').toBeNull();
+        expect(button.getAttribute('aria-label')).toBe('story.home.view3d.to-3d');
+        expect(boundPrompt).toHaveBeenCalledWith('story.home.view3d.to-3d', INPUT_ACTIONS.HOME_VIEW_3D);
         expect(button.getAttribute('aria-keyshortcuts')).toBe('J');
-        expect(button.textContent?.trim()).toBe('[J] story.home.view3d.camp.to-3d');
+        expect(button.textContent?.trim()).toBe('[J] story.home.view3d.to-3d');
+        binding.set('');
+        fixture.detectChanges();
+        dock.fixture.detectChanges();
+        expect(button.textContent?.trim()).toBe('story.home.view3d.to-3d');
         button.click();
         expect(walk.to3d).toHaveBeenCalledOnce();
         // Not offered (the editor open, say): no button at all.
@@ -198,17 +172,21 @@ describe('Camp3dWalkHostComponent (ticket #3303, B3D-10)', () => {
         expect(dock.buttons()).toHaveLength(0);
     });
 
-    it("the fallback notice's button only dismisses it — it stores no 2D choice", async () => {
+    it("the 2D-only notice after a failure: the camp line, and buttons that try 3D again or only dismiss it (owner 2026-12-21)", async () => {
         const { fixture, open, interrupted, el, walk } = await render();
         open.set(false);
         interrupted.set(true);
         fixture.detectChanges();
         const alerts = el.querySelectorAll('[role="alert"]');
         expect(alerts).toHaveLength(1);
-        expect(alerts[0].textContent).toContain('story.home.view3d.fallback');
-        alerts[0].querySelector<HTMLButtonElement>('button')!.click();
+        expect(alerts[0].querySelector('p')?.textContent).toBe('story.home.view3d.only-2d.camp-failed');
+        const retry = alerts[0].querySelector<HTMLButtonElement>('button[data-command="retry"]')!;
+        const dismiss = alerts[0].querySelector<HTMLButtonElement>('button[data-command="dismiss"]')!;
+        dismiss.click();
         expect(walk.dismissInterruption).toHaveBeenCalledOnce();
-        expect(walk.to2d).not.toHaveBeenCalled();
+        expect(walk.to3d).not.toHaveBeenCalled();
+        retry.click();
+        expect(walk.to3d).toHaveBeenCalledOnce();
     });
 
     it('sets its own text colour and lets the 2D camp under it take the pointer', async () => {
@@ -247,7 +225,7 @@ describe('Camp3dWalkHostComponent — the row\'s focus mode (ticket 5258)', () =
         return row;
     }
 
-    /** A control outside the row that had focus before (the dock's 2D view, say). */
+    /** A control outside the row that had focus before (the dock's Decorate, say). */
     function outside(): HTMLButtonElement {
         const button = document.createElement('button');
         button.type = 'button';
@@ -398,7 +376,7 @@ describe('Camp3dWalkHostComponent — the row\'s focus mode (ticket 5258)', () =
         const dock = renderDock();
         // A second root fixture takes the first one's place in the document; the game mounts both.
         if (!el.isConnected) document.body.appendChild(el);
-        expect(dock.buttons().map(button => button.getAttribute('aria-label'))).toEqual(['story.home.view3d.to-2d']);
+        expect(dock.buttons()).toHaveLength(0);
         device.set('keyboard');
         fixture.detectChanges();
         dock.fixture.detectChanges();

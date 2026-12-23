@@ -99,6 +99,8 @@ async function openMapBrowser(page: Page): Promise<void> {
     await expect(page.locator('app-debug-menu')).toBeAttached();
     await page.keyboard.press('F3');
     await expect(page.getByTestId('dev-tools-hub')).toBeVisible();
+    await page.getByTestId('dev-hub-tabs').getByRole('tab', { name: 'Previews' }).click();
+    await page.getByTestId('dev-preview-maps').click();
     await page.getByTestId('open-map-browser').click();
     await expect(page.locator('app-map-browser-dialog')).toBeVisible();
 }
@@ -184,6 +186,7 @@ test.describe('the developer map browser', () => {
             await page.keyboard.press('F3');
             const hub = page.getByTestId('dev-tools-hub');
             await expect(hub).toBeVisible();
+            await page.getByTestId('dev-hub-tabs').getByRole('tab', { name: 'System' }).click();
             await page.getByTestId('dev-tools-width-narrow').click();
             const narrow = (await hub.boundingBox())!.width;
             await page.getByTestId('dev-tools-width-wider').click();
@@ -197,6 +200,8 @@ test.describe('the developer map browser', () => {
 
             // The kinds: seven base camps, where a player lives, and the
             // Friend Areas, where recruits do.
+            await page.getByTestId('dev-hub-tabs').getByRole('tab', { name: 'Previews' }).click();
+            await page.getByTestId('dev-preview-maps').click();
             await page.getByTestId('open-map-browser').click();
             const dialog = page.locator('app-map-browser-dialog');
             await expect(dialog).toBeVisible();

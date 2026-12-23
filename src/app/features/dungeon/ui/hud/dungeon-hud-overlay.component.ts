@@ -22,6 +22,7 @@ import {
     LibGamepadService,
     LibRovingToolbarDirective,
     LibRovingToolbarItemDirective,
+    LibToolTipDirective,
 } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
@@ -140,7 +141,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
 @Component({
     selector: 'app-dungeon-hud-overlay',
     standalone: true,
-    imports: [
+    imports: [LibToolTipDirective,
         DungeonStatusPanelComponent,
         DungeonGroundMenuComponent,
         DungeonMinimapComponent,
@@ -234,7 +235,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         aria-controls="dhud-side-panel"
                         [attr.aria-expanded]="!sideCompact()"
                         [attr.aria-label]="t(sideCompact() ? 'dungeon.hud.side.expand' : 'dungeon.hud.side.collapse')"
-                        [title]="sideFoldHint()"
+                        [libTooltip]="sideFoldHint()" libTooltipPassEscape
                         (mousedown)="$event.preventDefault()"
                         (click)="toggleSide()">
                         <app-hud-icon [name]="sideCompact() ? 'chevron-right' : 'chevron-left'" />

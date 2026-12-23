@@ -86,12 +86,16 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     // A house's door and night-flicker atlas (rows closed / ajar / open) is
     // read by the house renderer through its `visual`, never played as a strip.
     const houseAtlases = new Set(HOUSES.flatMap(house => house.visual ? [house.visual.day, house.visual.night] : []));
+    // The starter lines' own house atlases: the same grid, and nothing draws them
+    // since every hero has the plain house in 2D (owner 2026-12-21). They stay on
+    // the CDN, and so in the fixture, until the owner approves their removal.
+    const retiredHouseAtlases = new Set(MANIFEST.sheets.map(sheet => sheet.key).filter(key => /^House_Hero_[A-Za-z]+_V1\.(None|Night)$/.test(key)));
     // A 2:1 still the pipeline slices in two is not a strip to declare a
     // rate for (`objects-manifest-stills.ts`), and neither is a flower's
     // stage strip: the garden draws one frame of it a stage.
     const animatedInManifest = MANIFEST.sheets.filter(
         s => realFramesPerRow(s) > 1 && !turnaroundSheets.has(s.key) && !supersededTurnarounds.has(s.key) &&
-            !houseAtlases.has(s.key) && !FLOWER_STAGE_STRIP_SHEETS.has(s.key),
+            !houseAtlases.has(s.key) && !retiredHouseAtlases.has(s.key) && !FLOWER_STAGE_STRIP_SHEETS.has(s.key),
     );
 
     it('ships every flower stage strip as five 32² frames, and never plays one (art order §2)', () => {
@@ -109,14 +113,11 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     });
 
     it('leaves the house door atlases to the house renderer, unanimated', () => {
-        // The plain V2 pair and the sixteen hero houses' pairs (#2474), which
-        // are staged for the operator's upload until the fixture lists them.
-        expect(houseAtlases.size).toBe(2 + 2 * 16);
-        expect([...houseAtlases].filter(key => SHEETS.has(key))).toEqual(
-            expect.arrayContaining(['House_Normal_V2.Night', 'House_Normal_V2.None']),
-        );
-        for (const key of houseAtlases) {
-            if (SHEETS.has(key)) expect(SHEETS.get(key), key).toMatchObject({ rows: 3, frames_per_row: 4 });
+        // The plain V2 pair: the one house every hero has in 2D.
+        expect([...houseAtlases].sort()).toEqual(['House_Normal_V2.Night', 'House_Normal_V2.None']);
+        for (const key of houseAtlases) expect(SHEETS.has(key), key).toBe(true);
+        for (const key of [...houseAtlases, ...retiredHouseAtlases]) {
+            expect(SHEETS.get(key), key).toMatchObject({ rows: 3, frames_per_row: 4 });
             expect(ANIMATED_OBJECTS[key], `${key} must not animate as a strip`).toBeUndefined();
         }
     });

@@ -46,7 +46,7 @@ const FRAME_SOURCE = read('src/app/shared/components/dialog/pmd-dialog-frame/pmd
 })
 class HostComponent {
     readonly scroll = signal<'body' | 'child' | 'none'>('body');
-    readonly size = signal<'auto' | 'full'>('auto');
+    readonly size = signal<'auto' | 'full' | 'screen'>('auto');
     readonly phoneLayout = signal<'fill' | 'keep'>('fill');
     readonly fillBody = signal<'screen' | 'rest'>('screen');
 }
@@ -121,6 +121,38 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
         expect(frame.classList).toContain('pmd-frame-fill');
         expect(isRegion(column)).toBe(true);
         expect(isRegion(body)).toBe(false);
+    });
+
+    it('size="screen" fills any screen, as the workspace it is, whatever it asks of a phone', () => {
+        const { fixture, frame, column, body } = configure(true, false);
+        fixture.componentInstance.size.set('screen');
+        fixture.componentInstance.phoneLayout.set('keep');
+        fixture.detectChanges();
+        expect(frame.classList).toContain('pmd-frame-fill');
+        expect(frame.classList).toContain('size-full');
+        expect(frame.classList).toContain('size-screen');
+        expect(isRegion(column)).toBe(true);
+        expect(isRegion(body)).toBe(false);
+        fixture.componentInstance.size.set('full');
+        fixture.detectChanges();
+        expect(frame.classList).not.toContain('pmd-frame-fill');
+        expect(frame.classList).not.toContain('size-screen');
+    });
+
+    it('size="screen" over a scroller of its own gives the column no scroll', () => {
+        const { fixture, column } = configure(true, false);
+        fixture.componentInstance.size.set('screen');
+        fixture.componentInstance.scroll.set('child');
+        fixture.detectChanges();
+        expect(isRegion(column)).toBe(false);
+        expect(FRAME_SOURCE).toMatch(/:host\(\.pmd-frame-fill\.size-screen\.scroll-child\) \.frame-column \{\s*overflow-y: hidden;/);
+    });
+
+    it('size="screen" outside a dialog is its host\'s to lay out', () => {
+        const { fixture, frame } = configure(false, false);
+        fixture.componentInstance.size.set('screen');
+        fixture.detectChanges();
+        expect(frame.classList).not.toContain('pmd-frame-fill');
     });
 
     it('a workspace may take what the column has left (fillBody="rest"), the screen under the title by default', () => {

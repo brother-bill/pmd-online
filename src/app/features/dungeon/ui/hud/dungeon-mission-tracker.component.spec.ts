@@ -266,7 +266,7 @@ describe('the requests card, when it holds more than fits (doc 86 §2.5, §2.6)'
     it('draws no arrows and takes no keys when everything fits', () => {
         const view = render(FOUR.slice(0, 1));
         expect(view.host.querySelector('button.scroll')).toBeNull();
-        expect(view.fold().hasAttribute('aria-describedby')).toBe(false);
+        expect(view.fold().getAttribute('aria-describedby') ?? '').not.toContain('scroll-hint');
         const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
         view.fold().dispatchEvent(event);
         expect(event.defaultPrevented).toBe(false);

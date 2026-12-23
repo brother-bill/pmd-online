@@ -236,6 +236,10 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  * — the Play Yard's chess board was the report ("the regular dialog
  * padding gives us not much space to work with", playtest 2026-09-20).
  *
+ * `size="screen"` is the same workspace with no margin left at all: the
+ * whole viewport, for the 3D editors of the Dev tools. Everything said of
+ * `full` here and below holds for it.
+ *
  * Opt IN per state, not per dialog: `table-dialog` binds it to the board
  * phase only, because a full-screen panel holding four menu buttons reads
  * as broken. The input is a string union rather than a boolean for exactly
@@ -354,7 +358,8 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
     host: {
         '[class.scroll-child]': "scroll() === 'child'",
         '[class.scroll-none]': "scroll() === 'none'",
-        '[class.size-full]': "size() === 'full'",
+        '[class.size-full]': "size() !== 'auto'",
+        '[class.size-screen]': "size() === 'screen'",
         '[class.closable]': 'showClose()',
         '[class.classic]': "variant() === 'classic'",
         '[class.quiet-foot]': 'quietFooter()',
@@ -374,7 +379,7 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
              fills a phone's screen, where it is the ONE scroller and the
              title pins to its top (see "Filling a phone's screen"). -->
         <app-pmd-scroll-shell class="frame-column-shell" fill>
-            <div class="frame-column" [appPmdDialogScroll]="filled()">
+            <div class="frame-column" [appPmdDialogScroll]="filled() && !(size() === 'screen' && scroll() === 'child')">
                 <div class="frame-head">
                     @if (title()) {
                         <h2 class="frame-title">{{ title() }}</h2>
@@ -1047,6 +1052,12 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 min-height: 0;
             }
 
+            /* An editor (size="screen") windows itself to the box it is
+               given, so the column has no bar to leave room for. */
+            :host(.pmd-frame-fill.size-screen.scroll-child) .frame-column {
+                overflow-y: hidden;
+            }
+
             /* The X never scrolls: it is the frame's, outside the column, on
                the pinned title's row, clear of the column's bar. */
             :host(.pmd-frame-fill) .frame-close {
@@ -1087,9 +1098,11 @@ export class PmdDialogFrameComponent {
      * decides, by styling the `app-pmd-dialog-frame` element. 'full': the
      * frame takes its own viewport caps and trims its padding — for a
      * dialog whose content is a workspace (a board, a canvas, a map)
-     * rather than a column of controls. See the class doc.
+     * rather than a column of controls. See the class doc. 'screen': the
+     * whole safe area on every device, as a phone's fill is: for an editor,
+     * which wants all the room there is (owner 2026-12-21).
      */
-    readonly size = input<'auto' | 'full'>('auto');
+    readonly size = input<'auto' | 'full' | 'screen'>('auto');
     /**
      * The panel's look. 'modern' (default): a soft hairline edge, rounded
      * corners, and a header and footer band. 'classic': the main menu's
@@ -1165,7 +1178,7 @@ export class PmdDialogFrameComponent {
      * its layout (`phoneLayout`).
      */
     protected readonly filled = computed(
-        () => !!this.dialogRef && this.phoneLayout() === 'fill' && this.phoneScreen(),
+        () => !!this.dialogRef && (this.size() === 'screen' || (this.phoneLayout() === 'fill' && this.phoneScreen())),
     );
 
     /**

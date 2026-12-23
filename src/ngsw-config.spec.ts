@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { Generator, type Config, type Filesystem } from '@angular/service-worker/config';
 
-import { BASIS_TRANSCODER_PATH, DRACO_DECODER_PATH } from './app/shared/lib/three/pmd-model-library';
+import { BASIS_TRANSCODER_PATH, DRACO_DECODER_PATH } from './app/shared/lib/three/model-parser';
 import { environment as prod } from './environments/environment.prod';
 import {
     isStaticPagePath, STATIC_PAGE_SECTIONS, STATIC_PAGE_SUBTREES, staticPageNavigationExclusions,

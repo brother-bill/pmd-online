@@ -5,6 +5,7 @@ import { EMOTE_STRIP_RASTER } from './emote-strip-raster';
 import type { EmoteStripRaster, StripPixels } from './emote-strip-raster';
 import { AssetService } from '../../../../core/services/asset.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
+import { SheetImageService } from '../../../../shared/lib/sprites/sheet-image.service';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import { paintSpotFrames } from '../../../../shared/lib/sprites/spinda-spots/spinda-spots';
 import type { SpindaCoat, SpotFrame } from '../../../../shared/lib/sprites/spinda-spots/spinda-spots';
@@ -84,6 +85,7 @@ describe('EmotePreviewArtService, a Spinda’s spots', () => {
             providers: [
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => `cdn/${path}` } },
                 { provide: PortraitLoaderService, useValue: {} },
+                { provide: SheetImageService, useValue: { load: async () => ({ image: { naturalWidth: FIXTURE_W * FRAMES, naturalHeight: FIXTURE_H }, bounds: (w: number, h: number) => ({ x: 0, y: 0, w, h }) }) } },
                 { provide: EMOTE_STRIP_RASTER, useValue: raster satisfies EmoteStripRaster },
             ],
         });

@@ -147,7 +147,8 @@ export function camp3dBedSoil(
 
 /**
  * The soil's Lambert patch: furrows across the patch's depth, `CAMP_3D.bedSoil.furrows`
- * to a cell, a grain, and an alpha that softens to nothing over the edge band,
+ * to a cell, a grain, and an alpha that softens to nothing over the edge band
+ * of a round-cornered patch,
  * wandering by the same grain. Sizes come off the instance's own matrix.
  */
 function soilMaterial(cellWorld: number): THREE.MeshLambertMaterial {
@@ -193,7 +194,9 @@ ${CAMP_GROUND_NOISE_GLSL}`)
 float soilN = campGroundNoise(vSoilWorld * 6.0);
 float soilBand = uSoilEdge * 0.5 * min(vSoilSize.x, vSoilSize.y);
 vec2 soilIn = min(vSoilLocal, vSoilSize - vSoilLocal);
-float soilEdge = smoothstep(0.0, soilBand, min(soilIn.x, soilIn.y) + (soilN - 0.5) * soilBand * 0.8);
+float soilRound = 0.45 * min(vSoilSize.x, vSoilSize.y);
+float soilTo = min(min(soilIn.x, soilIn.y), soilRound - length(max(soilRound - soilIn, 0.0)));
+float soilEdge = smoothstep(0.0, soilBand, soilTo + (soilN - 0.5) * soilBand * 0.8);
 float soilFurrow = 0.5 + 0.5 * cos(vSoilLocal.y * uSoilFurrows * 6.2831853);
 diffuseColor.rgb *= 0.8 + 0.2 * soilFurrow + (soilN - 0.5) * 0.18;
 diffuseColor.a *= soilEdge;`);

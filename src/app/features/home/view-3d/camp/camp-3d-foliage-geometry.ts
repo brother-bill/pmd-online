@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { CampBiomeClumps, CampBiomeHedge } from '../../config/camp-biome.config';
+import type { SceneryPlacement } from './camp-3d-scenery';
+import type { CampHeightfield } from './camp-heightfield';
 import type { CampWorld } from './camp-world';
 import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
 
@@ -450,6 +452,8 @@ export interface CampCrowns {
     clumps(layout: ClumpLayout): ClumpsLaid;
     /** A Garden's hedge rows as natural hedges (`hedgePlants`, `camp-3d-hedge.ts`). */
     hedges(hedges: readonly CampBiomeHedge[], worldPerPx: number): HedgePlant[];
+    /** The ground with its low rocks on it (`camp-3d-step-lift.ts`), riding this chunk for its room. */
+    stepField(placements: readonly SceneryPlacement[], world: Pick<CampWorld, 'heightAt' | 'field'>): CampHeightfield;
 }
 
 /**

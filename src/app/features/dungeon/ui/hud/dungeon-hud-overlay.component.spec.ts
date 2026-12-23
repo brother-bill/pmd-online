@@ -13,7 +13,7 @@ import { DungeonHudOverlayComponent as Overlay, HUD_FOCUS_PAD } from './dungeon-
 import { HudAnnouncerService } from './hud-announcer.service';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 
@@ -29,7 +29,7 @@ const TRANSLATE = { provide: TranslationService, useValue: { instant: (key: stri
 describe('DungeonHudOverlayComponent', () => {
     function setup(phone = false) {
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
-            set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+            set: { imports: [LibToolTipDirective], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         const media = new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: phone });
         TestBed.configureTestingModule({ providers: [media.provider(), TRANSLATE] });
@@ -235,7 +235,7 @@ describe('the HUD keys (doc 69 §6.2)', () => {
 
     it('P, J and L fold the team cards, the requests and the log (H8)', () => {
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
-            set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+            set: { imports: [LibToolTipDirective], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         TestBed.configureTestingModule({
             providers: [new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: false }).provider(), TRANSLATE],
@@ -273,7 +273,7 @@ describe('the HUD actions on a bound pad button (#6105)', () => {
 
     function setup() {
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
-            set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+            set: { imports: [LibToolTipDirective], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         TestBed.configureTestingModule({
             providers: [new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: false }).provider(), TRANSLATE],
@@ -360,7 +360,7 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
 
     /** The overlay with its pieces stubbed, and real buttons put in two groups. */
     function setup() {
-        TestBed.overrideComponent(Overlay, { set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
+        TestBed.overrideComponent(Overlay, { set: { imports: [LibToolTipDirective], schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
         TestBed.configureTestingModule({
             providers: [new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: false }).provider(), TRANSLATE],
         });

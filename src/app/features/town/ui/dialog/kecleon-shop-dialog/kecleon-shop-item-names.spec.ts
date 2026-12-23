@@ -46,7 +46,7 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
-        getLeader = async () => null;
+        getTownLook = async () => ({});
         getRoster = async () => [];
         getHome = async () => ({ id: 'main', rooms: [] });
         getStorage = async () => this.storage;
@@ -105,7 +105,7 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
                     provide: WaresStockService,
                     useValue: { load: async () => ({ state: 'open', stock: waresStockFixture(DAY) }), check: async () => 'ok' },
                 },
-                { provide: EmoteService, useValue: { owned: signal(new Set<string>()), isOwned: () => false } },
+                { provide: EmoteService, useValue: { owned: signal(new Set<string>()), ownedBy: () => new Set<string>() } },
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 { provide: HomeTerrainService, useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' } },
             ],

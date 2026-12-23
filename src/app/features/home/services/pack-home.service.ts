@@ -1,0 +1,97 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+
+import { SaveService } from '../../../core/services/save/save.service';
+import { SyncService } from '../../../core/services/sync/sync.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { PACK_HOME_MOST, emptyPackHome, readPackHome, type KeptRoom, type PackHome } from '../view-3d/rooms/pack-home';
+
+/**
+ * The home of the art packs as it is saved: the rooms the player built, what
+ * stands in them, the furniture they own and what they are after in the shop
+ * (`pack-home.ts`). `load` it before showing a home or the shop; everything
+ * it answers is of the save that was loaded.
+ */
+@Injectable({ providedIn: 'root' })
+export class PackHomeService {
+    private readonly save = inject(SaveService);
+    private readonly sync = inject(SyncService);
+    private readonly crashes = inject(CrashReportService);
+    private readonly record = signal<PackHome>(emptyPackHome());
+    /** Changes still on their way to the save: what they wrote is shown already. */
+    private writing = 0;
+
+    readonly home = this.record.asReadonly();
+    readonly owned = computed(() => this.record().owned);
+
+    async load(): Promise<PackHome> {
+        const { placed } = await this.save.getHome();
+        const home = readPackHome(placed);
+        if (!this.writing) this.record.set(home);
+        return home;
+    }
+
+    /**
+     * Change it, here at once and in the save behind every write before it.
+     * The save's own copy is what changes, never the one shown here: a change
+     * made before `load`, or after another tab's, loses nothing.
+     */
+    async update(change: (home: PackHome) => PackHome): Promise<void> {
+        this.record.update(change);
+        this.writing++;
+        let kept: PackHome | null = null;
+        try {
+            const saved = await this.save.changeHomeIfOwned(({ placed = [] }) => {
+                kept = change(readPackHome(placed));
+                const { id } = kept;
+                return { placed: [...placed.filter(each => each['id'] !== id), { ...kept }] };
+            });
+            if (!saved) throw new Error('the save was replaced while its home was changed');
+        } finally {
+            this.writing--;
+            if (this.writing === 0) {
+                if (kept) this.record.set(kept);
+                else await this.load().catch(() => undefined);
+            }
+        }
+        this.sync.markDirty();
+    }
+
+    /** The same, for a caller that does not wait: a write that failed is reported. */
+    change(change: (home: PackHome) => PackHome): void {
+        this.update(change).catch(this.crashes.reportRejection('PackHomeService.change'));
+    }
+
+    /** Keep a room's plan, or its furniture (null: as it comes). */
+    keepRoom(id: string, { plan, pieces }: { readonly plan?: KeptRoom['plan']; readonly pieces?: KeptRoom['pieces'] | null }): void {
+        const short = (value: number): number => Math.round(value * 1000) / 1000;
+        this.change(home => {
+            const was = home.rooms[id] ?? {};
+            const kept = pieces === undefined ? was.pieces : pieces?.map(piece => ({ ...piece, x: short(piece.x), y: short(piece.y), z: short(piece.z), turn: short(piece.turn) }));
+            return { ...home, rooms: { ...home.rooms, [id]: { ...((plan ?? was.plan) && { plan: plan ?? was.plan }), ...(kept && { pieces: kept }) } } };
+        });
+    }
+
+    /** Whether the player owns as many kinds of furniture as a home keeps; more of a kind they have always fits. */
+    fullFor(ware: string): boolean {
+        const { owned } = this.record();
+        return !owned[ware] && Object.keys(owned).length >= PACK_HOME_MOST.wares;
+    }
+
+    count(ware: string): number {
+        return this.record().owned[ware] ?? 0;
+    }
+
+    /** Pay for one and take it home; false, and nothing changed, for a player who is short or has no space for another kind. */
+    async buy(ware: string, price: number): Promise<boolean> {
+        if (this.fullFor(ware)) return false;
+        if (!(await this.save.spendMoney(price))) return false;
+        try {
+            await this.update(home => ({ ...home, owned: { ...home.owned, [ware]: (home.owned[ware] ?? 0) + 1 } }));
+        } catch (error) {
+            // Not taken home, so not paid for.
+            await this.save.earnMoney(price);
+            throw error;
+        }
+        return true;
+    }
+}

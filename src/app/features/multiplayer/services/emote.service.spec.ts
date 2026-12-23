@@ -16,11 +16,25 @@ import { EmoteService } from './emote.service';
  * `PLAYED_BEATS` (multiplayer may not import the story feature), and the
  * wheel learns it the moment the beat is written, not on the next boot.
  */
-function setup(beats?: PlayedBeats, sendEmote: (emoteId: string) => boolean = () => true) {
+interface Pokemon { species: string; shiny?: boolean }
+interface FakeSave {
+    settings: Record<string, string | number | boolean>;
+    roster: Pokemon[];
+    leader?: Pokemon;
+    look?: Pokemon;
+}
+
+function setup(beats?: PlayedBeats, sendEmote: (emoteId: string) => boolean = () => true, state: FakeSave = { settings: {}, roster: [] }) {
     const save = {
-        getProfile: async () => ({ id: 'main', settings: {} }),
-        mutateProfile: async () => null,
+        getProfile: async () => ({ id: 'main', settings: state.settings }),
         profileChanges: () => NEVER,
+        getRoster: async () => state.roster,
+        getTownLook: async () => ({ leader: state.leader, look: state.look ?? state.leader }),
+        mutateProfile: async (mutate: (current: object) => { patch: { settings?: FakeSave['settings'] }; result: unknown }) => {
+            const { patch, result } = mutate({ settings: state.settings });
+            if (patch.settings) state.settings = patch.settings;
+            return result;
+        },
     };
     const records = {
         dojo: async () => ({ belts: [] }),
@@ -86,6 +100,84 @@ describe('EmoteService — the story ladder (doc 71 §15 item 9)', () => {
         await settle();
         expect(emotes.isOwned('anim.little-dance')).toBe(true);
         expect(emotes.ownedDefs().map(def => def.id)).toContain('anim.little-dance');
+    });
+});
+
+describe('EmoteService — faces are bought per Pokémon (owner, 2026-12-21)', () => {
+    const PIKACHU = { species: 'Pikachu' };
+    const EEVEE = { species: 'Eevee' };
+
+    it('keeps every face an old save bought, for everyone on its roster, and asks a newcomer to buy its own', async () => {
+        const state: FakeSave = {
+            settings: { emotesOwned: 'anim.nod,portrait.happy', emoteSlots: 'portrait.happy,anim.nod' },
+            roster: [PIKACHU, EEVEE],
+            leader: PIKACHU,
+        };
+        const emotes = setup(undefined, undefined, state);
+        await emotes.refresh();
+        await emotes.syncSpeaker();
+        expect(emotes.isOwned('portrait.happy', PIKACHU)).toBe(true);
+        expect(emotes.isOwned('portrait.happy', { ...EEVEE, shiny: true })).toBe(true);
+        expect(emotes.play('portrait.happy')).toBe(true);
+
+        // Snorlax joins after the change, and leads.
+        state.roster.push({ species: 'Snorlax' });
+        state.leader = { species: 'Snorlax' };
+        await emotes.refresh();
+        await emotes.syncSpeaker();
+        expect(emotes.isOwned('portrait.happy', state.leader)).toBe(false);
+        expect(emotes.ownedBy(state.leader).has('anim.nod')).toBe(true);
+        expect(emotes.play('portrait.happy')).toBe(false);
+        expect(emotes.speakerName()).toBe('Snorlax');
+        // The wheel still holds it, for when Pikachu leads again.
+        expect(emotes.slots()[0]).toBe('portrait.happy');
+        state.leader = PIKACHU;
+        await emotes.syncSpeaker();
+        expect(emotes.play('portrait.happy')).toBe(true);
+    });
+
+    it('buys a face for one Pokémon, and puts it on the wheel once', async () => {
+        const state: FakeSave = { settings: {}, roster: [PIKACHU, EEVEE], leader: PIKACHU };
+        const emotes = setup(undefined, undefined, state);
+        await emotes.refresh();
+        await emotes.grantPurchase('portrait.sad', PIKACHU);
+        expect(emotes.isOwned('portrait.sad', PIKACHU)).toBe(true);
+        expect(emotes.isOwned('portrait.sad', EEVEE)).toBe(false);
+        await emotes.grantPurchase('portrait.sad', EEVEE);
+        expect(emotes.slots().filter(id => id === 'portrait.sad')).toHaveLength(1);
+
+        // Off the save alone, as the next boot reads it.
+        await emotes.refresh();
+        expect(emotes.isOwned('portrait.sad', EEVEE)).toBe(true);
+        expect(emotes.isOwned('portrait.happy', EEVEE)).toBe(false);
+        expect(state.settings['emotesOwned']).toBeUndefined();
+    });
+
+    it('buying another emote leaves the faces alone', async () => {
+        const state: FakeSave = { settings: { emotesOwned: 'portrait.happy' }, roster: [PIKACHU], leader: PIKACHU };
+        const emotes = setup(undefined, undefined, state);
+        await emotes.refresh();
+        await emotes.grantPurchase('anim.nod');
+        await emotes.refresh();
+        expect(String(state.settings['emotesOwned']).split(',')).toEqual(expect.arrayContaining(['anim.nod', 'portrait.happy']));
+        expect(emotes.isOwned('portrait.happy', PIKACHU)).toBe(true);
+        expect(emotes.isOwned('anim.nod', EEVEE)).toBe(true);
+    });
+
+    it('asks for the face of the Pokémon the town draws, not the leader behind it', async () => {
+        const state: FakeSave = { settings: {}, roster: [PIKACHU, EEVEE], leader: PIKACHU, look: EEVEE };
+        const emotes = setup(undefined, undefined, state);
+        await emotes.refresh();
+        await emotes.grantPurchase('portrait.happy', PIKACHU);
+        await emotes.syncSpeaker();
+        expect(emotes.play('portrait.happy')).toBe(false);
+    });
+
+    it('an earned face stays everyone’s', async () => {
+        const emotes = setup(undefined, undefined, { settings: { emotesOwned: 'portrait.joyous' }, roster: [PIKACHU], leader: EEVEE });
+        await emotes.refresh();
+        await emotes.syncSpeaker();
+        expect(emotes.play('portrait.joyous')).toBe(true);
     });
 });
 

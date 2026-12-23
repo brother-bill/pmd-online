@@ -13,7 +13,7 @@ export const HOME_EDITOR_CONTROLS_HINT_KEY = 'pmd:home-editor-controls-hint';
  * editors on screen in 3D — the 2D copy under the surface and the docked
  * copy — and the tip is the device's, not either copy's. It is recorded the
  * moment it is shown, so a reload mid-visit does not show it twice.
- * Presentation only, like the 2D/3D choice: localStorage, never the save.
+ * Presentation only: localStorage, never the save.
  */
 @Injectable({ providedIn: 'root' })
 export class HomeEditorControlsHintService {
