@@ -55,6 +55,16 @@ describe('starter-home.config — the sixteen lines with their own 3D models (#1
         }
     });
 
+    it('stands every stage of the fifteen newcomer lines in the plain tent and house (owner 2026-12-22)', () => {
+        const newcomers = [...new Set(Object.values(QUIZ_CONFIG.nature_to_newcomer).map(({ species }) => species))];
+        expect(newcomers).toHaveLength(15);
+        for (const species of newcomers.flatMap(line)) {
+            expect(starterTentFor(species), species).toBeUndefined();
+            const theme = starterHomeTheme(species);
+            expect([homeStructureFor('house', 0, theme).id, homeStructureFor('house', 1, theme).id], species).toEqual(['tent', 'house']);
+        }
+    });
+
     it('lists every stage of each line, from its base, as evolutionTargets() walks it', () => {
         for (const theme of STARTER_HOME_THEMES) {
             const family = STARTER_HOME_FAMILIES[theme] as readonly string[];

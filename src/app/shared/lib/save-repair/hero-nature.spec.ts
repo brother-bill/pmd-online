@@ -33,6 +33,10 @@ describe('quizNatureFor', () => {
         ['Brave', 'Pikachu', 'Brave'],
         ['Hasty', 'Pikachu', 'Hasty'],
         ['Sassy', 'Riolu', 'Sassy'],
+        // The nature's newcomer (owner 2026-12-22) is its own too, and no other nature's.
+        ['Sassy', 'Snivy', 'Sassy'],
+        ['Naive', 'Grookey', 'Naive'],
+        ['Hardy', 'Snivy', null],
         // A free pick outside the pair (#2171) carries none.
         ['Sassy', 'Pikachu', null],
         ['Hardy', 'Riolu', null],
@@ -51,6 +55,8 @@ describe('natureFitsLine: evolution keeps the hero (doc 13 §13)', () => {
         ['Brave', 'Raichu', true],
         ['Sassy', 'Lucario', true],
         ['Docile', 'Venusaur', true],
+        ['Sassy', 'Serperior', true],
+        ['Brave', 'Serperior', false],
         ['Sassy', 'Raichu', false],
         ['Brave', 'Lucario', false],
         ['Brave', 'NotAPokemon', false],

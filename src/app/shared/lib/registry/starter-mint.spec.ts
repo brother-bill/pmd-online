@@ -1,4 +1,5 @@
-import { NATURE_STARTERS } from '@singularity/pmd-contracts';
+import { NATURE_NEWCOMERS, NATURE_STARTERS, QUIZ_NATURES, registerDexNo } from '@singularity/pmd-contracts';
+import { evolutionTargets } from '../../../features/dungeon/lib/progression/evolution';
 import { mintSpecies, starterMintNatures } from './starter-mint';
 
 describe('starter-mint (#5850)', () => {
@@ -17,6 +18,25 @@ describe('starter-mint (#5850)', () => {
         expect(starterMintNatures('Pikachu', ['Sassy', null, undefined])).toEqual(['Brave', 'Hasty']);
         expect(starterMintNatures('Pikachu', ['Hasty'], ['Hasty'])).toEqual(['Brave']);
         expect(starterMintNatures('Pikachu', [], ['Brave', 'Hasty'])).toEqual([]);
+    });
+
+    it('files each newcomer, and anything evolved from it, under the natures that offer it (owner 2026-12-22)', () => {
+        const line = (name: string): string[] => [name, ...evolutionTargets(name).flatMap(({ toSpecies }) => line(toSpecies))];
+        const newcomers = [...new Set(Object.values(NATURE_NEWCOMERS).map(({ species }) => species))];
+        expect(newcomers).toHaveLength(15);
+        for (const species of newcomers) {
+            const natures = QUIZ_NATURES.filter(nature => NATURE_NEWCOMERS[nature].species === species);
+            expect(starterMintNatures(species, []), species).toEqual(natures);
+            // One row per nature: with each of them taken, nothing is left to file it under.
+            expect(starterMintNatures(species, [], natures), species).toEqual([]);
+            const stages = line(species);
+            expect(stages.length, species).toBeGreaterThanOrEqual(3);
+            for (const stage of stages) {
+                expect(mintSpecies(stage, 'starter'), stage).toEqual({ species, dexNo: registerDexNo(species) });
+            }
+        }
+        expect(starterMintNatures('Grookey', ['Naive'])).toEqual(['Naive', 'Jolly']);
+        expect(starterMintNatures('Grookey', ['Naive'], ['Naive'])).toEqual(['Jolly']);
     });
 
     it('asks for an evolved Pokémon as its line\'s starter or partner candidate', () => {

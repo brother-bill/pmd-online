@@ -1,5 +1,6 @@
 import { rollGender, speciesGenders } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
-import { QUIZ_STARTERS } from './quiz-sitting';
+import { QUIZ_NEWCOMERS, QUIZ_STARTERS } from './quiz-sitting';
+import type { QuizNewcomer } from './quiz-sitting';
 
 /**
  * A starter's gender comes from the nature (owner 2026-12-02: "can we make it
@@ -9,13 +10,16 @@ import { QUIZ_STARTERS } from './quiz-sitting';
  * first, so the player never chooses a gender:
  *
  * - The nature's own pair: the first is male, the second female.
+ * - The nature's own newcomer (owner 2026-12-22): the gender its row gives.
  * - Any other starter (after "Neither, let me choose") takes the column it
  *   sits in most often across the table. On a tie, which is most of the
  *   nineteen, it is rolled once from the species' ratio (`rollGender`), the
  *   way every other recruit's is, and that roll is what the dialog shows.
+ *   A newcomer leans the way its rows do; Grookey, with one of each, is the
+ *   one that rolls.
  * - A species with one gender, or none, always has exactly that, whatever
- *   the column says (none of today's nineteen, but the rule never offers a
- *   gender the species cannot have).
+ *   the column says (none of the nineteen or the newcomers, but the rule
+ *   never offers a gender the species cannot have).
  *
  * The dialog shows the result as an icon on every card and tile before the
  * player confirms, and the saved roster entry carries exactly that.
@@ -27,7 +31,7 @@ export type StarterGender = 'M' | 'F';
 /** The table's columns, in order: male first, female second. */
 export const QUIZ_COLUMN_GENDERS: readonly [StarterGender, StarterGender] = ['M', 'F'];
 
-/** How many rows put `species` in each column. */
+/** How many rows give `species` each gender: its columns in the pairs, and its newcomer rows. */
 export function columnCounts(species: string): Readonly<Record<StarterGender, number>> {
     const counts: Record<StarterGender, number> = { M: 0, F: 0 };
     for (const pair of Object.values(QUIZ_STARTERS)) {
@@ -35,10 +39,13 @@ export function columnCounts(species: string): Readonly<Record<StarterGender, nu
             if (name === species) counts[QUIZ_COLUMN_GENDERS[column]]++;
         });
     }
+    for (const newcomer of Object.values(QUIZ_NEWCOMERS)) {
+        if (newcomer.species === species) counts[newcomer.gender]++;
+    }
     return counts;
 }
 
-/** The column `species` sits in most often, or null on a tie (a species the table never names included). */
+/** The gender most of `species`' rows give it, or null on a tie (a species the tables never name included). */
 export function tableLeaning(species: string): StarterGender | null {
     const { M, F } = columnCounts(species);
     if (M === F) return null;
@@ -46,7 +53,8 @@ export function tableLeaning(species: string): StarterGender | null {
 }
 
 /**
- * The gender the quiz gives `species` when the verdict's pair is `pair`.
+ * The gender the quiz gives `species` when the verdict's pair is `pair` and
+ * its newcomer `newcomer`.
  * `roll` is asked only when the rule leaves it open (a tie for a species
  * that can be either): the dialog's one roll, or the gender a result already
  * carries; a roll that answers nothing is `rollGender`'s. The result is
@@ -56,12 +64,14 @@ export function starterGender(
     species: string,
     pair: readonly [string, string] | null,
     roll: () => StarterGender | undefined = () => rollGender(species),
+    newcomer: QuizNewcomer | null = null,
 ): StarterGender | undefined {
     const options = speciesGenders(species);
     if (options.length === 0) return undefined;
     if (options.length === 1) return options[0];
     const column = pair ? pair.indexOf(species) : -1;
     if (column >= 0) return QUIZ_COLUMN_GENDERS[column];
+    if (newcomer?.species === species) return newcomer.gender;
     const wanted = tableLeaning(species) ?? roll() ?? rollGender(species);
     return wanted && options.includes(wanted) ? wanted : options[0];
 }

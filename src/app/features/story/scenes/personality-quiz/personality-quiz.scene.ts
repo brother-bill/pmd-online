@@ -35,6 +35,7 @@ import {
     forgetQuizLength,
     isQuizStarter,
     pickQuizQuestions,
+    quizNewcomer,
     quizStarterPair,
     quizResumeStorage,
     rememberQuizLength,
@@ -345,7 +346,12 @@ export class PersonalityQuizScene extends BaseScene {
         );
         const chosen = await firstValueFrom(ref.closed);
         const species = chosen && isQuizStarter(chosen.species) ? chosen.species : pair[0];
-        const gender = starterGender(species, pair, () => (species === chosen?.species ? chosen.gender : undefined));
+        const gender = starterGender(
+            species,
+            pair,
+            () => (species === chosen?.species ? chosen.gender : undefined),
+            quizNewcomer(nature),
+        );
         return gender ? { species, gender } : { species };
     }
 
