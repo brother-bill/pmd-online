@@ -16385,6 +16385,8 @@
         "transfer.sync.registeredElsewhereOne": ["0fc6cb5518424816","0fc6cb5518424816"],
         "transfer.sync.restoredReload": ["017a1d45a96daca7","017a1d45a96daca7"],
         "transfer.sync.rosterOverCap": ["b216f9af84c24b5c","b216f9af84c24b5c"],
+        "transfer.sync.rowsFullMany": ["81ac2d613c17771a","81ac2d613c17771a"],
+        "transfer.sync.rowsFullOne": ["fabddfba4a9e0cd5","fabddfba4a9e0cd5"],
         "transfer.sync.signedOutGuest": ["a53f01fbdf2d3fc6","a53f01fbdf2d3fc6"],
         "transfer.sync.signedOutNew": ["b4b784d6472a79b4","b4b784d6472a79b4"],
         "transfer.sync.signedOutNotMoved": ["c067868870f0e87f","c067868870f0e87f"],
