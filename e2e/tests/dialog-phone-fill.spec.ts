@@ -486,7 +486,8 @@ const COLUMN_AT_REST = (): Promise<boolean> =>
 const SHELF_PAGE = (): { counter: string; first: string } => {
     const pane = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-pane:has(> cdk-dialog-container)')].pop();
     const grid = pane?.querySelector<HTMLElement>('[data-pmd-icon-window]');
-    const rail = grid?.parentElement?.querySelector('app-pmd-cursor-rail .counter');
+    // Beside the grid, or pinned to the dialog's foot where the shop is one screen.
+    const rail = pane?.querySelector('app-pmd-cursor-rail .counter');
     return {
         counter: rail?.textContent?.trim() ?? '',
         first: grid?.querySelector('[role="gridcell"] button')?.getAttribute('aria-label') ?? '',

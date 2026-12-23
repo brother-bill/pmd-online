@@ -40,6 +40,7 @@ export const PARTNER_CANDIDATES: readonly string[] = [
     'Oshawott',
     'Axew',
     // Kalos (Super Mystery Dungeon)
+    'Chespin',
     'Fennekin',
     'Froakie',
 ] as const;

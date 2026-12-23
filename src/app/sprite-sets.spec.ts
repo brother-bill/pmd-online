@@ -21,7 +21,7 @@ import type { SpriteVariant, SpriteVariantManifest } from './shared/lib/sprites/
  * game can put in front of a player or into a roster: the gift catalog
  * (every species the client renders with its own sprite, so every one an
  * admin gift or a Minecraft arrival can hand over), the wild spawn tables,
- * the wild-recruit pools, the quiz starters, the partner candidates, and
+ * the wild-recruit pools, the quiz starters and newcomers, the partner candidates, and
  * everything those evolve into (`EVOLUTION_EDGES`, transitively). The gift
  * catalog and the spawn tables leave a sprite-less species out, so an
  * evolution is the one way a player comes to own one (#5083: Trumbeak, from
@@ -186,6 +186,7 @@ function roster(): Map<string, Set<string>> {
     for (const pair of Object.values(QUIZ_CONFIG.nature_to_pokemon)) {
         for (const name of pair) add(name, 'quiz starter');
     }
+    for (const { species: name } of Object.values(QUIZ_CONFIG.nature_to_newcomer)) add(name, 'quiz newcomer');
     for (const name of PARTNER_CANDIDATES) add(name, 'partner candidate');
     // What an evolution hands over, transitively: Pikipek is wild, so its
     // Trumbeak and Toucannon are rostered too.
@@ -259,6 +260,22 @@ describe('every species a player can meet or own draws a complete sprite', () =>
             })
             .join('\n');
         expect(found, `new or changed sprite gaps:\n${message}`).toEqual(KNOWN);
+    });
+
+    it('draws all fifteen quiz newcomers and both later stages of each, plain and shiny, with no gap', () => {
+        const newcomers = [...species].filter(([, sources]) => sources.has('quiz newcomer')).map(([name]) => name);
+        expect(newcomers).toHaveLength(15);
+        const into = (from: string) => Object.keys(EVOLUTION_EDGES).filter(name => EVOLUTION_EDGES[name].from.includes(from));
+        for (const name of newcomers) {
+            const second = into(name);
+            const third = second.flatMap(into);
+            expect(second.length, name).toBeGreaterThan(0);
+            expect(third.length, name).toBeGreaterThan(0);
+            for (const stage of [name, ...second, ...third]) {
+                expect(species.has(stage), stage).toBe(true);
+                expect(audit(stage).faults, stage).toEqual([]);
+            }
+        }
     });
 
     it('never lists a species the roster does not have', () => {

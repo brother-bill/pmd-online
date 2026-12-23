@@ -12,7 +12,7 @@ import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 import { validatedSaveStorage } from './save-validation';
 import { DatabaseService, type PmdRunState } from './database.service';
-import { pmdRunStateSchema } from './database.schema';
+import { pmdRunStateSchema, RUN_COATS_TAKEN_MAX } from './database.schema';
 
 /**
  * The run-state quicksave (doc 05 §4) — the RxDB doc behind refresh-resume
@@ -251,5 +251,48 @@ describe('run-state quicksave (doc 05 §4)', () => {
 
         // The schema bounds the salt as a run start does: a positive int32.
         await expect(db.saveRunState({ ...park, dungeonId: 'mt-steel', coatSalt: 0 })).rejects.toThrow();
+    });
+
+    it('a boss that joined is on the row at once and survives a reload, with the run\'s bag (v21, owner 2026-12-23)', async () => {
+        const h = harness();
+        let db = await h.boot();
+        const inventory = [{ itemKey: 'oran_berry', count: 2 }];
+        const park = { runSeed: 3, floorNumber: 4, belly: 60, inventory, money: 90, status: 'active' as const, rescueJobId: null };
+        await db.saveRunState({ ...park, dungeonId: 'tiny-woods' });
+
+        // Another run's row, a missing one and a floor already left are not it
+        expect(await db.noteRunBossTaken('tiny-woods', 99, 4)).toBe(false);
+        expect(await db.noteRunBossTaken('mt-steel', 3, 4)).toBe(false);
+        expect(await db.noteRunBossTaken('tiny-woods', 3, 3)).toBe(false);
+        expect((await db.getRunState('tiny-woods'))?.bossTakenFloor).toBeUndefined();
+
+        expect(await db.noteRunBossTaken('tiny-woods', 3, 4)).toBe(true);
+        db = await h.reload();
+        let row = await db.getRunState('tiny-woods');
+        expect(row).toMatchObject({ bossTakenFloor: 4, inventory, money: 90, floorNumber: 4, status: 'active' });
+
+        // A join that failed gives the mark back, and nothing else moves
+        expect(await db.noteRunBossTaken('tiny-woods', 3, 4, false)).toBe(true);
+        db = await h.reload();
+        row = await db.getRunState('tiny-woods');
+        expect(row).not.toHaveProperty('bossTakenFloor');
+        expect(row).toMatchObject({ inventory, money: 90 });
+    });
+
+    it('marks a row parked on the floor above too: its resume reaches the same boss', async () => {
+        const h = harness();
+        const db = await h.boot();
+        await db.saveRunState({ dungeonId: 'tiny-woods', runSeed: 3, floorNumber: 3, belly: 60, inventory: [], status: 'active', rescueJobId: null });
+        expect(await db.noteRunBossTaken('tiny-woods', 3, 4)).toBe(true);
+        expect((await db.getRunState('tiny-woods'))?.bossTakenFloor).toBe(4);
+    });
+
+    it('holds no more knocked-out shinies than the row can store', async () => {
+        const h = harness();
+        const db = await h.boot();
+        const coatsTaken = Array.from({ length: RUN_COATS_TAKEN_MAX }, (_, i) => i);
+        await db.saveRunState({ dungeonId: 'tiny-woods', runSeed: 3, floorNumber: 4, belly: 60, inventory: [], status: 'active', rescueJobId: null, coatsTaken });
+        expect(await db.noteRunCoatTaken('tiny-woods', 3, 4, 9000)).toBe(false);
+        expect((await db.getRunState('tiny-woods'))?.coatsTaken).toEqual(coatsTaken);
     });
 });
