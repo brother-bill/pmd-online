@@ -506,8 +506,8 @@ class LivePackRoomStage implements PackRoomStage {
             const at = home && ambience && roomById(home, room);
             if (!at) continue;
             const { minX, maxX, minZ, maxZ } = floorOf(home, at);
-            wanted.set(ambience, [...(wanted.get(ambience) ?? []), ...DRIFTS.map(([x, z]) => ({
-                x: this.origin.x + minX + (maxX - minX) * x, z: this.origin.z + minZ + (maxZ - minZ) * z, y: HOME_3D.effects.ambienceRise, startedMs: 0,
+            wanted.set(ambience, [...(wanted.get(ambience) ?? []), ...DRIFTS.map(([x, z], i) => ({
+                x: this.origin.x + minX + (maxX - minX) * x, z: this.origin.z + minZ + (maxZ - minZ) * z, y: HOME_3D.effects.ambienceRise, startedMs: -270 * i,
             }))]);
         }
         this.scene?.playAt(wanted);

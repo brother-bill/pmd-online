@@ -372,7 +372,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .named.blocked { outline: 2px solid #ff3b30; }
             .held .acts { pointer-events: none; }
             .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); --lib-game-btn-padding: 4px 8px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
-            .stay { display: flex; flex-direction: column; gap: 4px; --room-icon-size: 16px; --lib-game-btn-padding: 6px 8px; --lib-game-btn-min-height: var(--ui-target-min); }
+            .stay { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: var(--ui-space-3); gap: 4px; --room-icon-size: 16px; --lib-game-btn-padding: 6px 8px; --lib-game-btn-min-height: var(--ui-target-min); }
             .stay button { display: flex; align-items: center; gap: 8px; text-align: start; }
             .sets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
             .set { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; line-height: 1.35; }
