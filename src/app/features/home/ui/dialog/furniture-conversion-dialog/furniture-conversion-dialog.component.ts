@@ -33,7 +33,7 @@ interface Row {
             <ul class="rows">
                 @for (row of rows; track row.id) {
                     <li data-testid="conversion-row">
-                        @if (row.picture) { <img [src]="row.picture" alt="" loading="lazy" width="48" height="48" /> } @else { <span class="none"></span> }
+                        @if (row.picture) { <img [src]="row.picture" alt="" loading="lazy" width="32" height="32" /> } @else { <span class="none"></span> }
                         <span>{{ row.now ? t('became', { old: row.old, now: row.now }) : t('refunded', { old: row.old }) }}</span>
                     </li>
                 }
@@ -45,12 +45,12 @@ interface Row {
     `,
     styles: [
         `
-            :host { display: block; width: 420px; max-width: 100%; }
-            .body { margin: 0 0 8px; font-size: 0.8125rem; line-height: 1.5; }
+            :host { display: block; width: min(520px, calc(var(--pmd-dialog-room-w, 96dvw) * var(--ui-dialog-zoom-inv, 0.3333))); }
+            .body { margin: 0 0 4px; font-size: 0.8125rem; line-height: 1.4; }
             .paid { color: var(--pmd-gold); }
-            .rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.8125rem; line-height: 1.4; }
-            .rows li { display: flex; align-items: center; gap: 10px; }
-            .rows img, .none { flex: none; width: 48px; height: 48px; object-fit: contain; }
+            .rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 2px 12px; font-size: 0.8125rem; line-height: 1.3; }
+            .rows li { display: flex; align-items: center; gap: 8px; }
+            .rows img, .none { flex: none; width: 32px; height: 32px; object-fit: contain; }
             .actions { display: flex; justify-content: flex-end; }
         `,
     ],
