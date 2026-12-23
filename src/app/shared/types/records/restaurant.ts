@@ -41,6 +41,8 @@ export interface RestaurantRecordOf<Checkpoint> {
     meal?: { dish: string; day: string };
     /** The Zosma café wage earned on game day `day` (§2.6), up to `BALANCE.cafeMeal.wageDailyCap`. */
     zosmaWage?: { day: string; earned: number };
+    /** The Weekly Shift last finished (doc 45 §20.4); a new week's first finish replaces it. */
+    weekly?: RestaurantWeekly;
     // ── the run (§13.4) ──
     /** Newest first, at most `checkpointsKept`. */
     runs?: Checkpoint[];
@@ -51,6 +53,17 @@ export interface RestaurantRecordOf<Checkpoint> {
     milestones?: string[];
     records?: string[];
     cosmetics?: { owned: string[]; awning?: string; cloth?: string; sign?: string };
+}
+
+/** One game week's Weekly Shift on this player's save (doc 45 §20.4): their best try, and whether it has paid. */
+export interface RestaurantWeekly {
+    /** The game week, `2026-W41`. */
+    week: string;
+    /** The best try's takings, and the dishes served in that same try. */
+    takings: number;
+    served: number;
+    /** This week's shift has paid. Kept here because `paidServices` forgets a key after 50 services. */
+    paid: boolean;
 }
 
 /** A run's bank on this player's save — one per run id, until the run pays. */

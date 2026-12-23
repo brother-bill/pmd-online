@@ -11639,6 +11639,23 @@
                     },
                     "refusedIq": "The {{item}} does nothing for {{name}}."
                 }
+            },
+            "weekly": {
+                "title": "Weekly Shift",
+                "intro": "One service, the same for everyone this week. The room, dishes and upgrades are on loan. Cook it as often as you like.",
+                "daysLeft": "A new shift comes in {{days}} days.",
+                "lastDay": "A new shift comes within a day.",
+                "best": "Your best this week: {{takings}} takings, {{served}} served.",
+                "noBest": "You haven't finished this week's shift yet.",
+                "newBest": "A new best for this week!",
+                "firstPays": "Your first finished shift this week pays.",
+                "replay": "This week's shift has already paid. Another try can still raise your best.",
+                "notKept": "Dev tools touched this shift, so it wasn't kept.",
+                "resultsTitle": "Weekly Shift over: {{layout}}",
+                "special": "Special, pays extra",
+                "upgrades": "Upgrades on loan",
+                "start": "Start",
+                "back": "Back"
             }
         },
         "rescue_code": {
