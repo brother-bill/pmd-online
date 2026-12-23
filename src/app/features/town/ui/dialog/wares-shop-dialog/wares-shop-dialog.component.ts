@@ -203,7 +203,7 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                             }
                         </div>
                     </app-panel-split>
-                    <app-ware-bar [piece]="piece()" [ware]="chosenWare()" [canBuy]="refusal() === null" [hint]="note()" [notice]="notice()" [purse]="purse()" (bought)="buy()" (alike)="likeIt()" />
+                    <app-ware-bar [piece]="piece()" [ware]="chosenWare()" [canBuy]="refusal() === null" [hint]="note()" [notice]="notice()" [failed]="failed()" [purse]="purse()" (bought)="buy()" (alike)="likeIt()" />
                 </div>
             }
         </app-pmd-dialog-frame>
@@ -341,6 +341,8 @@ export class WaresShopDialogComponent {
     });
     private readonly buying = signal(false);
     protected readonly notice = signal('');
+    /** What was not bought is not said in the color of what was. */
+    protected readonly failed = signal(false);
     protected readonly purse = computed(() => {
         const money = this.money();
         return money === undefined ? '' : this.text('packRooms.wares.money', { money: money.toLocaleString(documentLocale()) });
@@ -419,6 +421,7 @@ export class WaresShopDialogComponent {
         if (!ware || this.refusal() !== null) return;
         this.buying.set(true);
         this.notice.set('');
+        this.failed.set(true);
         try {
             // Before any Poké moves, as at the counter: only the server's yes sells.
             const verdict = await this.counter.check({ dayKey: this.today.day(), itemKey: ware.id, qty: 1, buyPrice: ware.price });
@@ -429,6 +432,7 @@ export class WaresShopDialogComponent {
                 return;
             }
             const bought = await this.homes.buy(ware.id, ware.price);
+            this.failed.set(!bought);
             this.notice.set(this.text(bought ? 'packRooms.wares.bought' : 'packRooms.wares.failed', { name: ware.name }));
         } catch (error) {
             this.crashes.reportRejection('WaresShop.buy')(error);
@@ -501,7 +505,10 @@ export class WaresShopDialogComponent {
     };
 
     protected onDecor(state: DecorState): void {
-        if (state.piece?.id !== this.decor().piece?.id) this.notice.set('');
+        if (state.piece?.id !== this.decor().piece?.id) {
+            this.notice.set('');
+            this.failed.set(false);
+        }
         this.decor.set(state);
         if (state.chosen) this.tried.set(null);
     }

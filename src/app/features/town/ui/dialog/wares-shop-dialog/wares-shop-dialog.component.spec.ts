@@ -183,6 +183,7 @@ describe('the Sudowoodo Wares preview', () => {
         expect(save.state.money).toBe(warePrice(SOFA));
         expect(save.state.placed).toEqual([expect.objectContaining({ owned: { [`${SOFA.file}/${SOFA.picture}`]: 1 } })]);
         expect(text('wares-state')).toContain('Sofa 1 is yours');
+        expect(root.querySelector('[data-testid="wares-state"]')!.className).toMatch(/\bsale\b/);
         expect(text('wares-card')).toContain('You own 1');
         expect(check.mock.calls).toEqual([[{ dayKey: DAY, itemKey: `${SOFA.file}/${SOFA.picture}`, qty: 1, buyPrice: warePrice(SOFA) }]]);
     });
@@ -201,6 +202,7 @@ describe('the Sudowoodo Wares preview', () => {
         await settle();
         expect(save.state).toEqual({ money: warePrice(SOFA), placed: [] });
         expect(text('wares-state')).toContain(words);
+        expect(root.querySelector('[data-testid="wares-state"]')!.className).toMatch(/\bfailed\b/);
         // Free to try again.
         expect(root.querySelector('[data-testid="wares-buy"]')!.getAttribute('aria-disabled')).toBeNull();
     });

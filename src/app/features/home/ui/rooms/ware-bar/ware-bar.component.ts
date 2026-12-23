@@ -44,7 +44,7 @@ export interface ChosenWare {
                 }
             </div>
             <div class="facts money">
-                <span class="line" role="status" data-testid="wares-state" [class.sale]="ware()?.onSale">{{ notice() || (ware()?.state ?? '') }}</span>
+                <span class="line" role="status" data-testid="wares-state" [class.sale]="ware()?.onSale && !failed()" [class.failed]="failed()">{{ notice() || (ware()?.state ?? '') }}</span>
                 <span class="line" data-testid="wares-money">{{ purse() }}</span>
             </div>
             <div class="does">
@@ -68,6 +68,7 @@ export interface ChosenWare {
             .price { margin-inline-start: 6px; color: var(--pmd-gold); }
             .money { text-align: end; }
             .sale { color: var(--pmd-ok); }
+            .failed { color: var(--pmd-warn); }
             .does { flex: none; display: flex; gap: 5px; --room-icon-size: 15px; --lib-game-btn-padding: 5px 10px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-btn-gap: 5px; --lib-game-btn-display: inline-flex; }
             .does button { font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .buy { min-width: 84px; justify-content: center; }
@@ -91,6 +92,8 @@ export class WareBarComponent {
     readonly hint = input('');
     /** How the last purchase went; it stands in the state's place. */
     readonly notice = input('');
+    /** Whether `notice` says that nothing was bought. */
+    readonly failed = input(false);
     readonly purse = input('');
     readonly bought = output<void>();
     readonly alike = output<void>();
