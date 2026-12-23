@@ -146,6 +146,7 @@ export interface ItemShelfDetail {
                 @if (row.note) {
                 <p class="panel-note">{{ row.note }}</p>
                 }
+                <div class="panel-foot">
                 <div class="panel-actions">
                     <ng-content select="[pmdShelfActions]" />
                 </div>
@@ -165,6 +166,7 @@ export interface ItemShelfDetail {
                     }
                 </p>
                 }
+                </div>
             </div>
         </app-pmd-scroll-shell>
         }
@@ -272,7 +274,6 @@ export interface ItemShelfDetail {
             .panel.compact .panel-actions {
                 flex: 0 1 auto;
                 min-width: 0;
-                margin-top: 0;
                 order: 1;
             }
 
@@ -381,13 +382,30 @@ export interface ItemShelfDetail {
                 color: var(--pmd-ok);
             }
 
-            /* At the pane's foot when there is room for it. */
+            /* The buttons, always in sight at the pane's foot: what is over
+               them scrolls under (owner 2026-12-22: Buy had to be scrolled
+               to when the picture was tall). */
+            .panel-foot {
+                position: sticky;
+                bottom: 0;
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-2);
+                margin-top: auto;
+                padding-top: var(--ui-space-2);
+                background: rgb(12, 18, 38);
+            }
+
+            /* The compact pane places the two rows itself. */
+            .panel.compact .panel-foot {
+                display: contents;
+            }
+
             .panel-actions {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
                 gap: var(--ui-space-3);
-                margin-top: auto;
             }
 
             /* Under the buttons, one line high whether or not there is a

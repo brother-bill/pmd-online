@@ -142,7 +142,13 @@ describe('the furnished rooms dialog', () => {
     it('passes the hour, the walker and the camera on, and frees the stage when it closes', async () => {
         const { fixture, root, stage, tab } = await mount();
         await tab('View');
-        root.querySelector<HTMLButtonElement>('[data-time="night"]')!.click();
+        // Day, sunset, night: one button goes on to the next.
+        for (const at of ['day', 'golden']) {
+            const light = root.querySelector<HTMLButtonElement>('[data-testid="room-light"]')!;
+            expect(light.getAttribute('data-time')).toBe(at);
+            light.click();
+            await fixture.whenStable();
+        }
         root.querySelector<HTMLButtonElement>('[data-species="Snorlax"]')!.click();
         root.querySelector<HTMLButtonElement>('[data-testid="pack-room-turn-left"]')!.click();
         root.querySelector<HTMLInputElement>('[data-testid="pack-room-follow"]')!.click();

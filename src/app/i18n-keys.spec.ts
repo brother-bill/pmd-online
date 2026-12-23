@@ -330,8 +330,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'packRooms.use.*': one(PACK_ROOM_ACTIONS),
     'packRooms.leave.*': one(['title', 'body', 'save', 'discard', 'stay']),
     'packRooms.wares.*': one([
-        'title', 'talk', 'trackRoom', 'trackedRooms', 'back', 'buy', 'furniture', 'looks', 'looksInfo', 'todayInfo', 'next', 'keys', 'details', 'shelves', 'choose', 'closer',
-        'alike', 'alikeBack', 'noneTracked', 'shelf.today', 'shelf.room', 'shelf.all', 'shelf.tracked',
+        'title', 'talk', 'trackRoom', 'trackedRooms', 'looksInfo', 'todayInfo', 'roomsInfo', 'roomsOnly', 'elsewhere', 'forSale', 'next', 'keys', 'shelves', 'choose',
+        'alikeBack', 'noneTracked', 'shelf.today', 'shelf.rooms', 'shelf.tracked',
     ]),
     'packRooms.home.*': one([
         'label', 'hint', 'roomIs', 'kindInfo', 'size', 'sizeInfo', 'wallsInfo', 'slide', 'wide', 'deep', 'meters', 'walls', 'floor', 'kind', 'toRoom', 'remove', 'kept', 'has', 'slideBack', 'slideOn', 'move', 'out', 'in', 'windows', 'looks', 'everywhere',

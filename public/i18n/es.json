@@ -22680,21 +22680,17 @@
             "details": "La pieza elegida",
             "shelves": "Qué ver",
             "shelf": {
-                "today": "Hoy",
-                "room": "Esta sala",
-                "all": "Todo",
+                "today": "Tienda de hoy",
+                "rooms": "Exposición",
                 "tracked": "Marcadas"
             },
-            "choose": "Pasea y pulsa cualquier cosa para ver su precio.",
-            "closer": "Ver de cerca",
+            "choose": "Elige un mueble para ver su precio.",
             "price": "{{price}} Poké",
             "alike": "Más parecidos",
             "alikeBack": "Todas las piezas",
             "track": "Seguir",
             "tracked": "En seguimiento",
             "noneTracked": "Aún no sigues nada. Elige una pieza y pulsa Seguir, aquí o al decorar.",
-            "floorMixed": "Más salas",
-            "floor": "Tienda: {{name}}",
             "whyNot": {
                 "tomorrow": "Hoy no está a la venta. Vuelve mañana.",
                 "later": "Hoy no está a la venta. Vuelve en {{days}} días.",
@@ -22703,15 +22699,12 @@
                 "full": "Tienes {{most}} tipos de muebles, el máximo que cabe en una casa."
             },
             "trackInfo": "Una pieza marcada aparece señalada en la tienda de Sudowoodo y en su lista de marcadas, para encontrarla fácilmente cuando quieras comprarla.",
-            "back": "Volver a la tienda",
-            "talk": "Hablar con Sudowoodo",
+            "talk": "Emotes, atuendos y semillas",
             "buy": "Comprar",
-            "furniture": "Muebles",
             "looks": "Paredes y suelos",
             "looksInfo": "Se prueba en la sala donde estás, hasta que dejes esta planta.",
-            "todayInfo": "La tienda ofrece cosas distintas cada día. Todo vuelve; marca una pieza para encontrarla cuando lo haga.",
-            "left": "Novedades en {{hours}} h {{minutes}} min",
-            "featured": "La sala de hoy: {{room}}",
+            "todayInfo": "Todo lo que hay en la tienda se puede comprar. Cada día llegan otras salas, y todas vuelven. Las paredes y los suelos están siempre a la venta.",
+            "left": "Todo esto está a la venta. Nuevas salas en {{hours}} h {{minutes}} min",
             "trackRoom": "Seguir esta sala",
             "trackRoomInfo": "Todo lo de esta sala queda marcado en la tienda de Sudowoodo, y la tienda te dice cuánto está a la venta cada día.",
             "trackedRooms": "Salas seguidas",
@@ -22720,12 +22713,15 @@
             "money": "Tienes {{money}} Poké",
             "have": "Tienes {{count}}",
             "bought": "{{name}}: comprado. Te espera en casa.",
-            "failed": "No se pudo comprar {{name}}. No se ha cobrado nada."
+            "failed": "No se pudo comprar {{name}}. No se ha cobrado nada.",
+            "roomsInfo": "Nada de aquí se vende hasta que su sala llegue a la tienda. Sigue un mueble, o la sala entera, para encontrarlo cuando llegue.",
+            "elsewhere": "Buscar en la exposición",
+            "forSale": "A la venta hoy",
+            "inDays": "En {{days}} d",
+            "roomsOnly": "Solo para mirar"
         },
         "panel": {
             "label": "El panel lateral",
-            "hide": "Ocultar el panel",
-            "show": "Mostrar el panel",
             "pieces": "Muebles",
             "options": "Vista"
         },
@@ -22779,7 +22775,8 @@
             "before": "Tipos anteriores",
             "after": "Más tipos",
             "all": "Todo",
-            "none": "Nada tiene ese nombre."
+            "none": "Nada tiene ese nombre.",
+            "here": "Esta sala"
         },
         "design": {
             "1": "Mi sala de diseño 1",
@@ -22983,7 +22980,14 @@
                 "sparkles": "Completo: aquí flotan destellos",
                 "music": "Completo: aquí flotan notas musicales"
             }
-        }
+        },
+        "split": {
+            "label": "Imagen y lista",
+            "more": "Más espacio para la lista",
+            "less": "Más espacio para la imagen",
+            "grip": "Cambiar el tamaño de la lista"
+        },
+        "light": "Luz: {{time}}"
     },
     "site_home": {
         "title": "PMD Online: un fangame multijugador gratuito de Pokémon Mystery Dungeon",

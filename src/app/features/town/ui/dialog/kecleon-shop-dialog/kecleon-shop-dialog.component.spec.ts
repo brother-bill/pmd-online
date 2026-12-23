@@ -27,6 +27,8 @@ import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { CRAFT_RECIPES } from '../../../../../shared/config/craft-recipes.config';
+import { usePacks } from '../../../../../shared/config/pack-assets';
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
@@ -40,6 +42,7 @@ import {
     SHOP_PRICING,
     WARES_CATEGORIES,
     dailyShopStock,
+    scrollWareId,
     scrollWareRecipe,
     wardrobeWareAccessory,
     waresStockShelves,
@@ -1670,6 +1673,35 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
     }
 
     const pieceName = `story.wardrobe.${wardrobeWareAccessory(piece.itemKey)!.id}`;
+
+    it('leaves furniture, wallpaper and floors to the shop the player walks round, once the art packs are on', async () => {
+        usePacks();
+        const teaches = (makes: 'item' | 'furniture', id?: string) => {
+            const recipe = CRAFT_RECIPES.find(({ learn, output }) => learn === 'scroll' && output.kind === makes && (!id || output.id === id))!;
+            return { ...scroll, itemKey: scrollWareId(recipe.id) };
+        };
+        const scrolls = [teaches('furniture'), teaches('furniture', 'crop_bed_reviver'), teaches('item')];
+        wares.load.mockImplementation(async () => ({ state: 'open', stock: { ...STOCK, rows: [bench, piece, ...scrolls] } }));
+        try {
+            const el = await open();
+            const tabs = [...el.querySelectorAll('.tab')].map(tab => tab.textContent!.trim().replace('story.shop.tab.', ''));
+            expect(tabs).toEqual(['plants', 'workshop', 'ground', 'wardrobe', 'emotes', 'sell', 'buyback']);
+            const shown: string[] = [];
+            for (const tab of ['plants', 'workshop', 'ground', 'wardrobe', 'emotes']) {
+                openShelf(el, `story.shop.tab.${tab}`);
+                shown.push(...labels(el));
+            }
+            expect(shown.some(label => label.includes(pieceName))).toBe(true);
+            expect(shown.filter(label => label.startsWith('Bench, '))).toEqual([]);
+            // Of the recipes, a garden bed's and a material's, and no old furniture's.
+            expect(shown.filter(label => label.startsWith('story.shop.workshop.scroll.name'))).toHaveLength(2);
+            // The day's set is furniture; when the stock changes still matters.
+            expect(el.querySelector('.weekday')).toBeNull();
+            expect(el.querySelector('.next-stock')).not.toBeNull();
+        } finally {
+            usePacks(false);
+        }
+    });
 
     it('puts the server rows on their shelves, at the server price and quantity, and nothing rolled', async () => {
         const el = await open();
