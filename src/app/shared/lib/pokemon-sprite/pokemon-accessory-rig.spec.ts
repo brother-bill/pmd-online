@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 import { ACCESSORIES } from '../../config/accessories.config';
 import { DISTRICT_DEPTHS, districtActorDepth, districtPropDepth } from '../../../core/scenes/district-kit/district-plumbing';
 import { dungeonActorDepth, dungeonPropDepth } from './dungeon-depth';
-import { PokemonAccessoryRig, accessoryDepth } from './pokemon-accessory-rig';
+import { PokemonAccessoryRig, accessoryDepth, normalizeAccessoryFit, sameAccessoryFit, wornAccessoryFit } from './pokemon-accessory-rig';
 import type { CosmeticBodyFit, OffsetData } from '../sprites/accessory-pose';
 import { PMDAnimationDriver } from './pmd-animation-driver';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
@@ -361,5 +361,77 @@ describe('PokemonAccessoryRig with a player nudge (parent #7316)', () => {
         const copy = driver.getAccessoryFit();
         delete copy.hat;
         expect(driver.getAccessoryFit()).toEqual({ hat: { x: 2, y: 0, rotation: 0, layer: 'auto' } });
+    });
+});
+
+describe('PokemonAccessoryRig with a nudge of a facing\'s own (owner 2026-12-23)', () => {
+    const own = (y: number, x = 0) => ({ x, y, rotation: 0, layer: 'auto' as const });
+    const hatFit = (facings: NonNullable<AccessoryFit['hat']>['facings']): AccessoryFit =>
+        ({ hat: { x: 0, y: 0, rotation: 0, layer: 'auto', facings } });
+
+    it('redraws the hat on the frame the body turns, each facing at its own height', () => {
+        const plain = rigScene();
+        plain.mount();
+        const f = rigScene();
+        f.mount([ACCESSORIES[0]], hatFit({ down: own(2), 'down-right': own(-4), right: own(-2), left: own(0, 3) }));
+        // Body scale 2: a frame pixel is two on screen. Row 6 is left, its x as stored; row 4 has none.
+        for (const [row, dx, dy] of [[0, 0, 4], [1, 0, -8], [2, 0, -4], [6, 6, 0], [4, 0, 0], [0, 0, 4]]) {
+            for (const turned of [plain, f]) {
+                turned.body.frame = { name: `Walk-Anim_00${row}_000.png` };
+                turned.events.emit('postupdate');
+            }
+            const [x, y] = plain.images[0].setPosition.mock.lastCall as [number, number];
+            expect(f.images[0].setPosition, `row ${row}`).toHaveBeenLastCalledWith(x + dx, y + dy);
+        }
+    });
+
+    it('redraws at once when only the facing on screen changes, and not for the same nudge again', () => {
+        const f = rigScene();
+        const rig = f.mount([ACCESSORIES[0]], hatFit({ down: own(1) }));
+        const image = f.images[0];
+        expect(image.setPosition).toHaveBeenLastCalledWith(98, 180);
+        rig.setFit(hatFit({ down: own(-3) }));
+        expect(image.setPosition).toHaveBeenLastCalledWith(98, 172);
+        const calls = image.setPosition.mock.calls.length;
+        rig.setFit(hatFit({ down: own(-3) }));
+        expect(image.setPosition.mock.calls.length).toBe(calls);
+        // The facing's own taken off: back on the "all directions" nudge.
+        rig.setFit(hatFit(undefined));
+        expect(image.setPosition).toHaveBeenLastCalledWith(98, 178);
+    });
+
+    it('keeps the facings through the normalizers, held to the rules, for worn slots only', () => {
+        const wild = { x: 40, y: -40, rotation: 7, layer: 'sideways' as 'auto' };
+        const held = { hat: { x: 0, y: 0, rotation: 0, layer: 'auto', facings: { left: { x: 6, y: -8, rotation: 5, layer: 'auto' } } } };
+        expect(normalizeAccessoryFit(hatFit({ left: wild }))).toEqual(held);
+        expect(wornAccessoryFit([ACCESSORIES[0]], { ...hatFit({ left: wild }), neck: { ...own(1), facings: { up: own(2) } } })).toEqual(held);
+    });
+
+    it('compares every facing, and each part of its nudge', () => {
+        const base = hatFit({ left: own(2, 1) });
+        expect(sameAccessoryFit(base, hatFit({ left: own(2, 1) }))).toBe(true);
+        for (const other of [
+            hatFit(undefined),
+            hatFit({ right: own(2, 1) }),
+            hatFit({ left: own(2, 1), down: own(0) }),
+            hatFit({ left: own(3, 1) }),
+            hatFit({ left: own(2, 2) }),
+            hatFit({ left: { ...own(2, 1), rotation: 5 } }),
+            hatFit({ left: { ...own(2, 1), layer: 'behind' } }),
+        ]) {
+            expect(sameAccessoryFit(base, other)).toBe(false);
+            expect(sameAccessoryFit(other, base)).toBe(false);
+        }
+    });
+
+    it('an edit to one facing reaches the rig through the driver', () => {
+        const f = rigScene();
+        const scene = f.scene as unknown as Phaser.Scene;
+        const driver = new PMDAnimationDriver(scene, new PokemonSpriteManager(scene, '0025'));
+        driver.initSprites(0, 0);
+        driver.setAccessories(['straw-hat'], hatFit({ down: own(1) }));
+        driver.setAccessories(['straw-hat'], hatFit({ down: own(1), 'up-left': own(-4) }));
+        expect(driver.getAccessoryFit()).toEqual(hatFit({ down: own(1), 'up-left': own(-4) }));
+        expect(f.images).toHaveLength(1);
     });
 });

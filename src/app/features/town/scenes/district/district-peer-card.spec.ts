@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { LibGamepadButton } from '@singularity/ngx-ui';
+import { ACCESSORY_FIT_FACINGS } from '@singularity/pmd-contracts';
 import type { AccessoryFit } from '@singularity/pmd-contracts';
 
+import { formatAccessoryLook } from '../../../../shared/config/accessories.config';
 import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
 import type { ClickWalk } from '../../../../core/scenes/district-kit/click-walk';
 import { PROMPT_LIFT_PX } from '../../../../core/scenes/district-kit/district-map';
@@ -194,6 +196,19 @@ describe('a click on a peer opens their card, and never walks', () => {
         await settle();
         expect(looks).toEqual([{ ids: ['straw-hat'], fit: hat }]);
         expect(h.card.target()?.figure).toBeNull();
+    });
+
+    it('draws their figure with the nudge each of the 8 facings has of its own', async () => {
+        const facings = Object.fromEntries(ACCESSORY_FIT_FACINGS.map((facing, i) => [
+            facing, { x: i - 3, y: 1 - i, rotation: 5 * (i - 3), layer: 'auto' as const },
+        ]));
+        const fit: AccessoryFit = { hat: { x: 1, y: 2, rotation: 0, layer: 'auto', facings } };
+        const h = standIn({ peers: [{ ...FRIEND, accessories: formatAccessoryLook(['straw-hat'], fit) }] });
+        const looks = recordFigureLooks(h);
+        h.call('clickWalkTo', { x: 455, y: 430 });
+        expect(h.card.target()?.presence.fit).toEqual(fit);
+        await settle();
+        expect(looks).toEqual([{ ids: ['straw-hat'], fit }]);
     });
 
     it('anchors the card on their ghost in client px, and follows them as they move', () => {
