@@ -1371,7 +1371,8 @@ them.
   Join or Rest / Give or Take / Feed, anchored to the CELL, focus back on
   the cell when it closes. Info still swaps the box for the details
   sub-panel, and Back focuses the cell it came from — found by id, because
-  the box was re-created under the panel.
+  the box was re-created under the panel. The Wardrobe is a menu action
+  beside Info since 2026-12-23 (owner: it was a button inside Info).
 - `size="full"`, as every icon grid is (§6c), and a 48px cell rather than
   residents' 44: four corner markers on 44 left the portrait 26px wide.
 

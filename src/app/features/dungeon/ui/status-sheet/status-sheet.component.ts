@@ -199,7 +199,9 @@ export type StatusSheetPart = 'full' | 'stats';
                the Status panel's pane says 12px, the desk's card inherits its
                own. Both hosts are CDK panes (screen space), where the zoom
                does the magnifying; the explicit line-height is the pane rule
-               (CLAUDE.md, "Line boxes in screen space"). */
+               (CLAUDE.md, "Line boxes in screen space"). The gap between
+               rows is the host's too (--status-sheet-row-gap), so the desk's
+               Info can keep one gap down its whole page. */
             :host {
                 display: block;
                 line-height: 1.35;
@@ -221,7 +223,11 @@ export type StatusSheetPart = 'full' | 'stats';
                 gap: var(--ui-space-2);
             }
 
+            /* No ring is ever drawn on the first one (data-lib-focus-target),
+               so it needs none of the room every [tabindex] in a pane gets,
+               which set it in from the rows under it and from the others. */
             .block-title {
+                padding: 0;
                 font-size: 1.08em;
                 color: var(--pmd-gold-bright);
             }
@@ -240,7 +246,7 @@ export type StatusSheetPart = 'full' | 'stats';
             .stat-grid {
                 display: grid;
                 grid-template-columns: repeat(2, 1fr);
-                gap: var(--ui-space-1) var(--ui-space-5);
+                gap: var(--status-sheet-row-gap, var(--ui-space-1)) var(--ui-space-5);
                 list-style: none;
                 margin: 0;
                 padding: 0;
@@ -305,7 +311,7 @@ export type StatusSheetPart = 'full' | 'stats';
                 padding: 0;
                 display: flex;
                 flex-direction: column;
-                gap: var(--ui-space-1);
+                gap: var(--status-sheet-row-gap, var(--ui-space-1));
             }
 
             .row {

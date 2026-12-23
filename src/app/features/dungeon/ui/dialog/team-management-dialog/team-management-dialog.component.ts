@@ -208,12 +208,12 @@ const PARTY_SIZE_PARAMS = { count: MAX_PARTY_SLOT } as const;
 type BoardPanel = 'list' | 'details' | 'give' | 'iq';
 
 /**
- * The actions a cell's menu offers, in the order the menu lists them. Eight
- * on every row, a ninth, `forme`, on a species with formes to pick, and a
- * tenth, `colors`, on a Pokémon with alternate colors to pick.
+ * The actions a cell's menu offers, in the order the menu lists them. Nine
+ * on every row, a tenth, `forme`, on a species with formes to pick, and an
+ * eleventh, `colors`, on a Pokémon with alternate colors to pick.
  * Gummis are fed at Spinda's Café juice bar (owner 2026-12-12, #6337), not here.
  */
-type RowAction = 'info' | 'lead' | 'party' | 'item' | 'iq' | 'favorite' | 'look' | 'forme' | 'colors' | 'free';
+type RowAction = 'info' | 'wardrobe' | 'lead' | 'party' | 'item' | 'iq' | 'favorite' | 'look' | 'forme' | 'colors' | 'free';
 
 /**
  * The words for each pickable forme (owner 2026-12-07: Meloetta's Aria and
@@ -250,7 +250,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
  *   A cell names itself in words (`cellAria`), so the pane and the card are
  *   second renderings of facts the focused cell already announced.
  * - **Pressing a cell opens the row menu** it always opened (Info / Lead /
- *   Join or Rest / Give or Take / Set free), anchored to the cell,
+ *   Join or Rest / Give or Take / Set free), and the Wardrobe since
+ *   2026-12-23, anchored to the cell,
  *   and focus comes back to the cell when it closes. Info still opens the
  *   details sub-panel.
  *
@@ -476,84 +477,114 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             <!-- Info, as a SUB-PANEL over the box rather than a card inside
                  a cell: the details are a page of prose, and a cell is a
                  fixed 48px square the grid measured. -->
-            <div class="panel">
-                <h3 class="panel-title">{{ panelTitle() }}</h3>
-                @if (panelMember(); as pm) {
-                @if (speciesLine(pm); as line) {
-                <p class="detail-line" data-testid="panel-nickname-species">{{ line }}</p>
-                }
-                <!-- The forme it enters dungeons in, in words: the art is
-                     never the only place the choice shows. -->
-                @if (formeWords(pm); as forme) {
-                <p class="detail-line" data-testid="panel-forme">
-                    <span class="detail-label">{{ t('story.register.detail.forme') }}</span>{{ forme }}
-                </p>
-                }
-                <p class="detail-line">
-                    <app-species-art-note [status]="art.status(memberPortrait(pm))" [subject]="memberPortrait(pm)" />
-                </p>
-                }
+            <div class="panel info">
+                <!-- The name, and the button that changes it. -->
+                <div class="info-head">
+                    <div class="info-name">
+                        <h3 class="panel-title">{{ panelTitle() }}</h3>
+                        @if (panelMember(); as pm) {
+                        @if (speciesLine(pm); as line) {
+                        <p class="info-species" data-testid="panel-nickname-species">{{ line }}</p>
+                        }
+                        }
+                    </div>
+                    @if (panelDetails()) {
+                    <button type="button" libGameBtn variant="secondary" class="action nickname" (click)="openNickname()">
+                        {{ t('story.nickname.action') }}
+                    </button>
+                    }
+                </div>
                 @if (panelDetails(); as d) {
-                <!-- Types and matchups (doc 85 §3): a badge beside each word,
-                     the badge aria-hidden (app-type-icon's own host), so the
-                     line reads the same words it always did, factors too. -->
-                <p class="detail-line" data-matchups="types">
-                    <span class="detail-label">{{ t('story.register.detail.types') }}</span>
-                    @for (m of d.types; track m.type; let last = $last) {
-                    <span class="matchup"><app-type-icon class="matchup-badge" [type]="m.type" /><span>{{ m.words }}@if (!last) {<span class="sep"> · </span>}</span></span>
-                    }
-                </p>
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.ability') }}</span>{{ d.ability }}</p>
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.iq') }}</span>{{ d.iq }}</p>
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.exp') }}</span>{{ d.xp }}</p>
-                <p class="detail-line" data-matchups="weak">
-                    <span class="detail-label">{{ t('story.register.detail.weak') }}</span>
-                    @for (m of d.weak; track m.type; let last = $last) {
-                    <span class="matchup"><app-type-icon class="matchup-badge" [type]="m.type" /><span>{{ m.words }}@if (!last) {<span class="sep">, </span>}</span></span>
-                    } @empty {
-                    <span>{{ t('story.register.detail.nothing') }}</span>
-                    }
-                </p>
-                <p class="detail-line" data-matchups="resist">
-                    <span class="detail-label">{{ t('story.register.detail.resist') }}</span>
-                    @for (m of d.resist; track m.type; let last = $last) {
-                    <span class="matchup"><app-type-icon class="matchup-badge" [type]="m.type" /><span>{{ m.words }}@if (!last) {<span class="sep">, </span>}</span></span>
-                    } @empty {
-                    <span>{{ t('story.register.detail.nothing') }}</span>
-                    }
-                </p>
-                @if (d.held) {
-                <!-- The effect text is English in every language, so only it says so. -->
-                <p class="detail-line" data-testid="panel-held"><span class="detail-label">{{ t('story.register.detail.held') }}</span>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span></p>
-                }
+                <!-- Who it is, then what hits it hard: two lists on ONE pair
+                     of columns (the rows are subgrids), so every value starts
+                     at the same place and wraps inside its own column. -->
+                <div class="info-facts">
+                    <dl class="facts">
+                        @if (panelMember(); as pm) {
+                        <!-- The forme it enters dungeons in, in words: the art
+                             is never the only place the choice shows. -->
+                        @if (formeWords(pm); as forme) {
+                        <div class="fact" data-testid="panel-forme">
+                            <dt>{{ t('story.register.detail.forme') }}</dt><dd>{{ forme }}</dd>
+                        </div>
+                        }
+                        }
+                        <!-- Types and matchups (doc 85 §3): a badge beside each
+                             word, the badge aria-hidden (app-type-icon's own
+                             host), so the line reads as words, factors too. -->
+                        <div class="fact" data-matchups="types">
+                            <dt>{{ t('story.register.detail.types') }}</dt>
+                            <dd>
+                                @for (m of d.types; track m.type; let last = $last) {
+                                <span class="matchup"><app-type-icon class="matchup-badge" [type]="m.type" /><span>{{ m.words }}@if (!last) {<span class="sep"> · </span>}</span></span>
+                                }
+                            </dd>
+                        </div>
+                        <div class="fact" data-testid="panel-ability"><dt>{{ t('story.register.detail.ability') }}</dt><dd>{{ d.ability }}</dd></div>
+                        <div class="fact"><dt>{{ t('story.register.detail.iq') }}</dt><dd>{{ d.iq }}</dd></div>
+                        <div class="fact"><dt>{{ t('story.register.detail.exp') }}</dt><dd>{{ d.xp }}</dd></div>
+                        @if (d.held) {
+                        <!-- The effect text is English in every language, so only it says so. -->
+                        <div class="fact" data-testid="panel-held"><dt>{{ t('story.register.detail.held') }}</dt><dd>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span></dd></div>
+                        }
+                        @if (panelMember(); as pm) {
+                        @if (art.status(memberPortrait(pm)); as status) {
+                        <div class="fact" data-testid="panel-art">
+                            <dt>{{ t('story.register.detail.art') }}</dt>
+                            <dd><app-species-art-note [status]="status" [subject]="memberPortrait(pm)" /></dd>
+                        </div>
+                        }
+                        }
+                    </dl>
+                    <dl class="facts info-section">
+                        <div class="fact" data-matchups="weak">
+                            <dt>{{ t('story.register.detail.weak') }}</dt>
+                            <dd>
+                                @for (m of d.weak; track m.type; let last = $last) {
+                                <span class="matchup"><app-type-icon class="matchup-badge" [type]="m.type" /><span>{{ m.words }}@if (!last) {<span class="sep">, </span>}</span></span>
+                                } @empty {
+                                <span>{{ t('story.register.detail.nothing') }}</span>
+                                }
+                            </dd>
+                        </div>
+                        <div class="fact" data-matchups="resist">
+                            <dt>{{ t('story.register.detail.resist') }}</dt>
+                            <dd>
+                                @for (m of d.resist; track m.type; let last = $last) {
+                                <span class="matchup"><app-type-icon class="matchup-badge" [type]="m.type" /><span>{{ m.words }}@if (!last) {<span class="sep">, </span>}</span></span>
+                                } @empty {
+                                <span>{{ t('story.register.detail.nothing') }}</span>
+                                }
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
                 <!-- The whole Status panel body, the same component the
                      town menu's Status panel shows, under this title. -->
                 @if (panelReport(); as report) {
-                <app-status-sheet class="detail-sheet" [report]="report" [headingLevel]="4" />
+                <app-status-sheet class="detail-sheet info-section" [report]="report" [headingLevel]="4" />
                 }
-                <button type="button" libGameBtn variant="secondary" class="action nickname" (click)="openNickname()">
-                    {{ t('story.nickname.action') }}
-                </button>
-                <button type="button" libGameBtn variant="secondary" class="action" (click)="openWardrobe()">
-                    {{ t('story.wardrobe.title') }}
-                </button>
-                <!-- Reorder (owner 2026-12-04): links only join neighbors,
-                     so this is how two moves get next to each other. A
-                     toggle: pressed, the list below is the reorder list. -->
-                @if (d.moves.length > 1) {
-                <button
-                    #reorderToggle
-                    type="button"
-                    libGameBtn
-                    variant="secondary"
-                    class="action reorder-toggle"
-                    [attr.aria-pressed]="reordering() !== null"
-                    (click)="toggleReorder()">
-                    {{ t('story.moves.reorder.toggle') }}
-                </button>
-                }
+                <section class="info-moves info-section" [attr.aria-labelledby]="movesTitleId">
+                <div class="info-head">
+                    <h4 class="info-title" [id]="movesTitleId">{{ t('story.party.moves.title') }}</h4>
+                    <!-- Reorder (owner 2026-12-04): links only join neighbors,
+                         so this is how two moves get next to each other. A
+                         toggle: pressed, the list below is the reorder list. -->
+                    @if (d.moves.length > 1) {
+                    <button
+                        #reorderToggle
+                        type="button"
+                        libGameBtn
+                        variant="secondary"
+                        class="action reorder-toggle"
+                        [attr.aria-pressed]="reordering() !== null"
+                        (click)="toggleReorder()">
+                        {{ t('story.moves.reorder.toggle') }}
+                    </button>
+                    }
+                </div>
                 @if (reordering(); as order) {
-                <p class="detail-line reorder-hint">{{ t('story.moves.reorder.hint') }}</p>
+                <p class="reorder-hint">{{ t('story.moves.reorder.hint') }}</p>
                 <app-move-reorder-list
                     class="detail-reorder"
                     [rows]="reorderRows()"
@@ -600,7 +631,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     }
                 </ul>
                 }
-                <p class="detail-line detail-footer">{{ d.footer }}</p>
+                </section>
+                <p class="detail-footer">{{ d.footer }}</p>
                 }
                 <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
                     {{ t('story.register.panel.back') }}
@@ -1562,9 +1594,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             .detail-sheet {
-                align-self: stretch;
-                margin: var(--ui-space-3) 0;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                --status-sheet-row-gap: var(--ui-space-2);
             }
 
             .sticky-mark {
@@ -1599,20 +1629,108 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             .detail-line {
-                margin: 0 0 calc(3px * var(--ui-chrome, 1));
+                margin: 0 0 var(--ui-space-2);
             }
 
-            .detail-label {
-                display: inline-block;
-                min-width: 5.5em;
-                margin-right: var(--ui-space-2);
+            /* Info: one text size and line-height for the facts, the sheet
+               and the moves, one gap between rows (--ui-space-2) and one
+               between sections (--ui-space-5, which is also what the sheet
+               puts between its own blocks). */
+            .info {
+                align-items: stretch;
+                gap: var(--ui-space-5);
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+            }
+
+            .info p,
+            .info .panel-title {
+                margin: 0;
+            }
+
+            .info .action {
+                font-size: inherit;
+            }
+
+            .info .back {
+                align-self: flex-start;
+                margin-top: 0;
+            }
+
+            /* The card is 440px wide, more than a portrait phone's frame:
+               it wraps inside the frame there instead of running off it. */
+            .info app-move-preview {
+                max-width: 100%;
+            }
+
+            /* Everything after the first is set off by a hairline. */
+            .info-section {
+                border-top: 1px solid rgba(255, 255, 255, 0.14);
+                padding-top: var(--ui-space-5);
+            }
+
+            /* A title and the button that acts on what it names. Wraps, so a
+               long name on a phone puts the button under it. */
+            .info-head {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ui-space-2) var(--ui-space-5);
+            }
+
+            .info-name {
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+
+            /* The sheet's own section title (.block-title), for the moves. */
+            .info-title {
+                margin: 0;
+                font-size: 1.08em;
+                font-weight: inherit;
+                color: var(--pmd-gold-bright);
+            }
+
+            .info-moves {
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-2);
+            }
+
+            /* The label column is as wide as the longest label in the
+               player's language, and never more than two fifths. */
+            .info-facts {
+                display: grid;
+                grid-template-columns: fit-content(40%) minmax(0, 1fr);
+                gap: var(--ui-space-5);
+            }
+
+            .facts,
+            .fact {
+                display: grid;
+                grid-template-columns: subgrid;
+                grid-column: 1 / -1;
+            }
+
+            .facts {
+                row-gap: var(--ui-space-2);
+                margin: 0;
+            }
+
+            .fact {
+                align-items: baseline;
+            }
+
+            .fact dt {
                 color: var(--pmd-info);
                 text-transform: uppercase;
-                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
+                font-size: max(var(--ui-text-floor, 0px), 0.9em);
             }
 
-            .detail-reorder {
-                margin: var(--ui-space-2) 0;
+            .fact dd {
+                min-width: 0;
+                margin: 0;
+                overflow-wrap: anywhere;
             }
 
             /* As wide as four rows need to read as a table, no wider, so
@@ -1622,13 +1740,17 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                (placeMovePreview). */
             .detail-moves {
                 list-style: none;
-                margin: var(--ui-space-2) 0;
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-2);
+                margin: 0;
                 padding: 0;
-                width: min(100%, 28em);
+                width: min(100%, 26em);
             }
 
-            .detail-moves li {
-                margin-bottom: var(--ui-space-2);
+            /* The reorder list stands where the plain one did, as wide. */
+            .detail-reorder {
+                width: min(100%, 26em);
             }
 
             /* The row fills its button, start-aligned like a list row. */
@@ -1647,13 +1769,15 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             /* A type badge beside its word on the Types, Weak to and
-               Resists lines; the words wrap between entries, never inside. */
+               Resists lines; the words wrap between entries, never inside.
+               The words are the baseline (the badge only centers on them),
+               so the label beside them stands on the same line. */
             /* The separator rides inside the words' span, so a comma sits on
                their baseline rather than alone after the badge's box; the
                space it carries ends the flex item, so the margin is the gap. */
             .matchup {
                 display: inline-flex;
-                align-items: center;
+                align-items: baseline;
                 gap: 0.25em;
                 margin-right: 0.3em;
                 white-space: nowrap;
@@ -1661,6 +1785,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 
             .matchup-badge {
                 --type-icon-size: 1.1em;
+                align-self: center;
             }
 
             /* A held item's picture beside its name (the pane, Info, the give
@@ -1676,16 +1801,6 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 vertical-align: middle;
             }
 
-            /* Info's lines are set tighter than the pane's (no line-height of
-               their own) and the effect wraps under the name, so the picture
-               is no taller than the line and centered on it. */
-            .detail-line .held-art {
-                position: relative;
-                top: -0.08em;
-                width: 0.95em;
-                height: 0.95em;
-            }
-
             /* The pane's rows give way when it is full (they clip, so a flex
                column may shrink them), which would cut the picture's foot
                off. This one keeps its line, holding something or not, so the
@@ -1695,7 +1810,6 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             .detail-footer {
-                margin-top: var(--ui-space-2);
                 opacity: 0.6;
             }
 
@@ -2209,9 +2323,10 @@ export class TeamManagementDialogComponent {
     });
 
     /**
-     * The eight actions: the five buttons the row used to carry, the
-     * favorite star, the Town look, and Set free (owner 2026-12-06), which
-     * used to hide behind the footer's Select. A ninth, the forme switch
+     * The nine actions: the five buttons the row used to carry, the Wardrobe
+     * (owner 2026-12-23: it was a button inside Info), the favorite star,
+     * the Town look, and Set free (owner 2026-12-06), which used to hide
+     * behind the footer's Select. A tenth, the forme switch
      * (owner 2026-12-07), sits before Set free on a species with formes to
      * pick, and only there: on every other row it would be an action that
      * could never be taken, by anyone, ever.
@@ -2244,6 +2359,11 @@ export class TeamManagementDialogComponent {
                 id: 'info' satisfies RowAction,
                 label: this.t('story.register.menu.info'),
                 hint: this.t('story.register.menu.info_hint'),
+            },
+            {
+                id: 'wardrobe' satisfies RowAction,
+                label: this.t('story.wardrobe.title'),
+                hint: this.t('story.wardrobe.hint'),
             },
             {
                 id: 'lead' satisfies RowAction,
@@ -3146,9 +3266,8 @@ export class TeamManagementDialogComponent {
         this.openPanel('details', member);
     }
 
-    protected openWardrobe(): void {
-        const member = this.panelMember();
-        if (!member) return;
+    /** From the cell's menu (owner 2026-12-23), over the box: closing it lands back on the cell. */
+    protected openWardrobe(member: PmdRosterEntry): void {
         this.dialogs.open(WardrobeDialogComponent, {
             data: { rosterId: member.id, species: this.nameOf(member) },
         });
@@ -3203,6 +3322,8 @@ export class TeamManagementDialogComponent {
         null,
     );
     private reorderWrites: Promise<void> = Promise.resolve();
+    /** Names the Info panel's moves section by its own title. */
+    protected readonly movesTitleId = 'register-info-moves';
     private readonly reorderToggle = viewChild<ElementRef<HTMLElement>>('reorderToggle');
 
     /** The reorder list's rows: each move's PP as the plain list shows it, and its bracket. */
@@ -3311,10 +3432,19 @@ export class TeamManagementDialogComponent {
         const types: TypeName[] = species?.types ?? ['Normal'];
 
         // Both abilities, as a dungeon body has them (Explorers of Sky).
-        // Prefer the PMD-authentic ability text; fall back to the mainline
-        // @pkmn shortDesc for abilities the classic PMD list didn't cover.
+        // The Status sheet below prints an ability's PMD text in full, so
+        // here it is the name alone (owner 2026-12-23: the panel was
+        // cluttered). One the sheet has no text for (the PMD list doesn't
+        // cover it), or doesn't list (a forme's own abilities), keeps its
+        // text on this line.
+        const inSheet = new Set(
+            describeStatus(rosterStatusSubject(member))
+                .modifiers.filter(row => row.source === 'ability')
+                .map(row => row.name),
+        );
         const abilityLines = eosAbilities(member.species).map(name => {
-            const desc = getPMDAbilityDesc(name) ?? gen.abilities.get(name)?.shortDesc;
+            const text = getPMDAbilityDesc(name);
+            const desc = text && inSheet.has(name) ? undefined : (text ?? gen.abilities.get(name)?.shortDesc);
             return desc ? `${name} — ${desc}` : name;
         });
 
@@ -3591,7 +3721,7 @@ export class TeamManagementDialogComponent {
     }
 
     /**
-     * One of the eight (or nine), on the cell the menu was opened from. The
+     * One of the menu's actions, on the cell the menu was opened from. The
      * menu has already closed and put focus back on that cell.
      */
     protected onRowAction(action: string): void {
@@ -3600,6 +3730,9 @@ export class TeamManagementDialogComponent {
         switch (action as RowAction) {
             case 'info':
                 this.openDetails(member);
+                break;
+            case 'wardrobe':
+                this.openWardrobe(member);
                 break;
             case 'lead':
                 void this.makeLeader(member);
