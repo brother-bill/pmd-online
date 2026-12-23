@@ -11,7 +11,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameScrollStripComponent, LibRovingToolbarDirective, LibSpinnerComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { ParticleLoaderService } from '../../../../dungeon/lib/particle/particle-loader.service';
@@ -67,8 +67,7 @@ const EDGE = 4;
 /** A room's name for people. */
 export function roomLabel(t: (key: string, params?: Record<string, unknown>) => string, set: PackRoomSet): string {
     const name = t(set.labelKey);
-    const label = set.number ? t('packRooms.numbered', { name, number: set.number }) : name;
-    return set.parts[0].stock ? t('packRooms.wares.floor', { name: label }) : label;
+    return set.number ? t('packRooms.numbered', { name, number: set.number }) : name;
 }
 
 /** The picture taken of a room, or '' for one that is built to a plan. */
@@ -86,62 +85,81 @@ export interface RoomPress {
 
 /**
  * A furnished room of the pack in the game's own 3D view, for the dialogs
- * that show one: the picture with its turn and zoom buttons, the button
- * whose focus gives the view its keys, and what the view says. Anything
- * marked `roomViewFloat` stays over the chosen piece.
+ * that show one: the picture, what the view says, and under it one row: the
+ * button whose focus gives the view its keys, then all there is to press for
+ * the picture, one Tab stop, which arrows page where it does not fit.
+ * Anything marked `roomViewFloat` stays over the chosen piece; anything
+ * marked `roomViewTools` comes first in the row.
  */
 @Component({
     selector: 'app-room-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LightButtonsComponent, ViewButtonsComponent],
+    imports: [LibGameButtonDirective, LibGameScrollStripComponent, LibRovingToolbarDirective, LibSpinnerComponent, LightButtonsComponent, ViewButtonsComponent],
     template: `
         <div class="stage" #stageHost>
             <canvas
                 #canvas
                 class="canvas"
+                [class.fresh]="shown() && !still"
                 role="img"
                 data-testid="pack-room-canvas"
                 (pointerup)="focusKeys()"
                 [attr.aria-label]="t('packRooms.stageShows', { name: name() })"></canvas>
-            @if (poster(); as picture) {
-                <img class="poster" [src]="picture" alt="" data-testid="room-poster" />
+            @if (status().kind === 'loading') {
+                <div class="loading" data-testid="room-loading">
+                    <lib-spinner [diameter]="20" aria-hidden="true" />
+                    <span aria-hidden="true">{{ statusText() }}</span>
+                </div>
             }
             <div class="bar-room" #barRoom></div>
             <div class="float" #float [hidden]="!anchored()"><ng-content select="[roomViewFloat]" /></div>
             <div class="corner">
-                <p class="status" [class.sr-only]="shown()" role="status" data-testid="pack-room-status">{{ statusText() }}</p>
+                <p class="status" [class.sr-only]="shown() || status().kind === 'loading'" role="status" data-testid="pack-room-status">{{ statusText() }}</p>
                 <p class="hint" [hidden]="!hintText()" role="status" data-testid="pack-room-use">{{ hintText() }}</p>
-                <button
-                    #keys
-                    type="button"
-                    libGameBtn
-                    variant="secondary"
-                    class="keys"
-                    data-pmd-arrow-owner
-                    data-testid="pack-room-walk"
-                    aria-describedby="pack-room-keys"
-                    (click)="stage?.use()">
-                    {{ nearText() || keysLabel() }}
-                </button>
             </div>
-            <app-light-buttons class="light" [time]="time()" (picked)="setTime($event)" />
-            <app-view-buttons prefix="pack-room" (turned)="stage?.turn($event)" (zoomed)="stage?.zoom($event)" (wasReset)="stage?.reset()" />
+        </div>
+        <div class="foot">
+            <button
+                #keys
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="keys"
+                data-pmd-arrow-owner
+                data-testid="pack-room-walk"
+                aria-describedby="pack-room-keys"
+                (click)="stage?.use()">
+                {{ nearText() || keysLabel() }}
+            </button>
+            <div class="tools" libRovingToolbar [attr.aria-label]="t('packRooms.tools.label')" data-testid="room-tools">
+                <lib-game-scroll-strip [prevLabel]="t('packRooms.decor.actsBack')" [nextLabel]="t('packRooms.decor.actsOn')">
+                    <span class="lib-game-scroll-strip__grow"></span>
+                    <ng-content select="[roomViewTools]" />
+                    <app-view-buttons prefix="pack-room" (turned)="stage?.turn($event)" (zoomed)="stage?.zoom($event)" (wasReset)="stage?.reset()" />
+                    <app-light-buttons [time]="time()" (picked)="setTime($event)" />
+                </lib-game-scroll-strip>
+            </div>
         </div>
         <p class="sr-only" id="pack-room-keys">{{ keysText() }}</p>
     `,
     styles: [
         `
-            :host { flex: 1 1 auto; display: flex; min-width: 0; min-height: 0; }
-            .stage { flex: 1 1 auto; position: relative; overflow: hidden; min-width: 0; background: #0a0c14; }
+            :host { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+            .stage { flex: 1 1 0; position: relative; overflow: hidden; min-width: 0; min-height: 0; background: #0a0c14; }
             .canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-            .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #0a0c14; pointer-events: none; }
+            .loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: var(--ui-space-3); padding: 6px 12px; border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1))); line-height: 1.35; pointer-events: none; }
+            /* The next room comes up out of the last one, not in one cut. */
+            .canvas.fresh { animation: fresh 260ms ease-out; }
+            @keyframes fresh { from { opacity: 0.25; } }
+            @media (prefers-reduced-motion: reduce) { .canvas.fresh { animation: none; } }
             /* As tall as the dialog's bar along the top, which nothing floats under. */
             .bar-room { position: absolute; visibility: hidden; width: 1px; height: calc(var(--ui-space-3) + max(var(--ui-target-min), 25px) + 10px); }
             .float { position: absolute; left: 0; top: 0; max-width: 100%; pointer-events: none; }
             .corner { position: absolute; left: var(--ui-space-3); bottom: var(--ui-space-3); max-width: 60%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-2); pointer-events: none; }
-            .light { position: absolute; right: var(--ui-space-3); bottom: calc(var(--ui-space-3) + var(--ui-icon-md) + 20px); }
-            .keys { pointer-events: auto; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; background-color: rgb(8 14 34 / 0.88); }
+            .foot { flex: none; display: flex; align-items: stretch; gap: var(--ui-space-3); padding: 4px; background: rgb(8 14 34 / 0.88); }
+            .tools { flex: 1 1 0; min-width: 0; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; }
+            .keys { flex: 0 1 auto; max-width: 45%; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .status, .hint { margin: 0; padding: 2px 6px; border-radius: var(--ui-radius-sm); background: rgb(8 14 34 / 0.88); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
             .status { color: var(--pmd-info); }
         `,
@@ -160,9 +178,6 @@ export class RoomViewComponent {
     readonly entered = output<number | null>();
 
     protected readonly status = signal<Status>({ kind: 'loading' });
-    /** The room's picture, while the room itself is on its way. */
-    private readonly coming = signal('');
-    protected readonly poster = computed(() => (this.status().kind === 'loading' ? this.coming() : ''));
     protected readonly hint = signal<PackRoomAction | null>(null);
     protected readonly time = signal<StageTime>('day');
     /** What the Use key would do here, which its button then says. */
@@ -194,6 +209,7 @@ export class RoomViewComponent {
     private readonly graphics = inject(GraphicsSettingsService);
     private readonly particles = inject(ParticleLoaderService);
     private readonly ui = inject(UiSettingsService);
+    protected readonly still = this.ui.reduceMotion();
     private readonly dialogs = inject(DialogService);
     private readonly loadStage = inject(PACK_ROOM_STAGE_LOADER);
     private readonly translations = inject(TranslationService);
@@ -243,7 +259,6 @@ export class RoomViewComponent {
 
     /** Show a room; answers whether it is now the one on show. `begun` hears the stage before its first room. */
     async show(set: PackRoomSet, begun?: (stage: PackRoomStage) => void): Promise<boolean> {
-        this.coming.set(roomPicture(set));
         this.status.set({ kind: 'loading' });
         try {
             const first = !this.boot;
@@ -297,6 +312,8 @@ export class RoomViewComponent {
         this.stage = stage;
         const fit = (): void => {
             const rect = host.getBoundingClientRect();
+            // Folded away beside a panel that has all the room.
+            if (rect.width < 2 || rect.height < 2) return;
             const dpr = window.devicePixelRatio || 1;
             stage.resize(Math.round(rect.width * dpr), Math.round(rect.height * dpr), dpr);
         };
@@ -322,9 +339,9 @@ export class RoomViewComponent {
             const above = anchor.top * h - tall - 8;
             const clear = this.barRoom().nativeElement.offsetHeight;
             const under = anchor.bottom * h + 8;
-            // The light and view buttons keep the bottom, two rows of them: under the piece only when that ends over
+            // The light and view buttons keep the bottom: under the piece only when that ends over
             // them. With no room either way it lies over the piece's own top, below the bar.
-            const y = above >= clear || under + tall > h - 2 * clear ? Math.max(clear, above) : under;
+            const y = above >= clear || under + tall > h - clear ? Math.max(clear, above) : under;
             float.style.transform = `translate(${Math.round(within(anchor.x * w - wide / 2, w - wide))}px, ${Math.round(within(y, h - tall))}px)`;
         };
         place();

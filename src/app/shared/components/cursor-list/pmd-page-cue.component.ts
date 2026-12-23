@@ -78,7 +78,9 @@ export function injectPageCue(): Signal<PageCue | null> {
                12px pushes "PgUp ▲ Page 56 / 56 ▼ PgDn" past a 320px phone's
                panel at 2x (menu-panel.layout.spec.ts). */
             .cue {
+                /* As tall as the arrow beside it. */
                 align-self: center;
+                height: var(--pmd-rail-box, var(--lib-game-glyph-size, 2em));
                 /* The glyph's letter at 0.85 of the rail's 10px (styles.scss's
                    0.85em, with the rail's size spelled out). */
                 --lib-game-glyph-font-size: max(var(--ui-text-floor, 0px), calc(0.85 * 10px * var(--ui-font-scale, 1)));

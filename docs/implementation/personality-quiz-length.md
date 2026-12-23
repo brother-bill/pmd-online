@@ -158,7 +158,11 @@ player leans to.
 _Provenance: written by a fleet job (2026-12-23) from the owner's brief and
 the owner's note of 2026-12-22. Only what is under "Decided" is decided._
 
-Design only; nothing here is built. The owner, 2026-12-22: "What about
+Built so far: the contract and the client's data (steps 1 and 2 under "What
+the build has to cover"), and Chespin as a partner (Decided 4), on 2026-12-23.
+No player is offered a newcomer as a hero yet.
+
+The owner, 2026-12-22: "What about
 starters from the other generations too? gen 7 8 9? they are likely missing
 more sprites/animations so we need to make sure before we proceed. but it
 would be nice to also base the quiz on those. [...] we can always use
@@ -317,7 +321,8 @@ of it applies to the fifteen. In this order:
    Chespin on the partner list. The server has to be running it before the
    client offers a newcomer.
 2. The client's data: the table, the genders, the register filing, the homes.
-   Nothing a player sees changes yet.
+   Nothing a player sees changes yet. Built: `nature_to_newcomer`
+   (`game-config.ts`), read through `quizNewcomer` (`quiz-sitting.ts`).
 3. The third card and the longer full list, with the pictures for the owner.
 4. Chespin as a partner in the client. It needs only the first.
 
@@ -329,16 +334,21 @@ What each part involves:
   draw are not touched.
 - **Gender.** `starterGender` answers a nature's own newcomer with the
   table's gender. A newcomer picked from the full list takes the gender its
-  rows lean to, and Grookey, with one of each, takes the roll.
+  rows lean to, and Grookey, with one of each, takes the roll. The nature's
+  own newcomer is `starterGender`'s last argument: the scene passes it, and the
+  dialog has to once it shows the third card, or a Naive Grookey's card would
+  show a roll.
 - **The dialog.** Three cards, the newcomer third and marked suggested in the
   full list. The full list grows from 20 to 35. "The {{nature}} nature suits
   these two" and "The two Pokémon..." change in en, es and ja.
 - **The register.** `isStarterForNature` accepts the newcomer, still one row
-  per nature (doc 28 §3). `REGISTER_SPECIES_DEX` has no row for Chespin or
-  the nine of generations 7 to 9. `starter-mint.ts` reads the pairs to decide
-  what is a quiz starter.
+  per nature (doc 28 §3). `REGISTER_SPECIES_DEX` has a row for each of
+  the fifteen. `starter-mint.ts` asks `isStarterForNature`
+  what is a quiz starter, so a newcomer or anything evolved from one is filed.
 - **Homes.** None of the fifteen lines has a themed tent or house, so they
-  join `STARTER_HOMES_AWAITING_ART` and stand the plain ones.
+  stand the plain ones. That needs no list: `STARTER_HOMES_AWAITING_ART` went
+  with the home rebuild (2026-12-22), and a line with no theme gets the plain
+  tent and house (`starter-home.config.ts`).
 - **Chespin as a partner.** `PARTNER_CANDIDATES` in `pmd-contracts` and
   `partner-registry.ts`, and the specs that pin the list
   (`friend-area.spec.ts` names every partner's area).

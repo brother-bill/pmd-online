@@ -68,16 +68,17 @@ const RING_CLEARANCE = Number(
 );
 const chev = rule('.chev');
 const glyph = rule('.glyph');
-const box = scaledPx(chev['width'], '.chev width');
+const box = scaledPx(rule('.rail')['--pmd-rail-box'], 'the arrows’ side');
 
 /** The icon's side at a font scale: the box less the ring's room each side. */
-const icon = (fontScale: number) => box * fontScale - 2 * RING_CLEARANCE;
+const icon = (fontScale: number) => Math.min(box * fontScale - 2 * RING_CLEARANCE, 20 * fontScale);
 
 describe('the cursor rail’s page arrows', () => {
     it('are a square box of exactly 24px x the font scale (WCAG 2.5.8), no bigger', () => {
         expect(box, 'below the 24px minimum target').toBeGreaterThanOrEqual(24);
         expect(box, 'bigger than the target needs').toBeLessThanOrEqual(24);
-        expect(scaledPx(chev['height'], '.chev height')).toBe(box);
+        expect(chev['width']).toBe('var(--pmd-rail-box)');
+        expect(chev['height']).toBe('var(--pmd-rail-box)');
         expect(chev['box-sizing']).toBe('border-box');
         // A floor would let the content push the box past the target again.
         expect(chev).not.toHaveProperty('min-width');

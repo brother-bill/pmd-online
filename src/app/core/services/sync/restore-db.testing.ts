@@ -110,6 +110,13 @@ export class FakeDatabaseService {
     readonly clearRunState = DatabaseService.prototype.clearRunState;
     /** The expedition board's read, and the sync prompt's (its parked runs). */
     readonly listRunStates = DatabaseService.prototype.listRunStates;
+    /** A park, and what the dungeon marks on it as the floor goes on (owner 2026-12-19, 2026-12-23). */
+    readonly saveRunState = DatabaseService.prototype.saveRunState;
+    readonly getRunState = DatabaseService.prototype.getRunState;
+    readonly noteRunCoatTaken = DatabaseService.prototype.noteRunCoatTaken;
+    readonly noteRunBossTaken = DatabaseService.prototype.noteRunBossTaken;
+    /** Private on the service, which `saveRunState` calls. */
+    readonly writeRunState = (DatabaseService.prototype as unknown as { writeRunState: (state: object) => Promise<void> }).writeRunState;
     readonly clearTutorialSkipGrants = DatabaseService.prototype.clearTutorialSkipGrants;
     /** The sync prompt's write of the cloud copy's parked runs (`SyncService.adoptCloudRuns`). */
     readonly adoptRunStates = DatabaseService.prototype.adoptRunStates;

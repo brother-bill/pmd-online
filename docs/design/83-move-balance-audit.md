@@ -15,7 +15,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 ## Summary
 
 - **759** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
-- **563** are in an enemy, boss or dojo kit; **109** reach a starter or partner by level 20.
+- **563** are in an enemy, boss or dojo kit; **110** reach a starter or partner by level 20.
 - **226** carry a risk flag: 79 can chain-disable, 128 can one-shot, 34 reach past walls.
 - **619** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **0** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket owns, and **0** are candidates not yet checked against Bulbapedia.
 
@@ -103,7 +103,7 @@ None today.
 | Belly Drum | ✓ | self-ko | accuracy eos, range eos | L23 E22 | Darmanitan, Darumaka, Lickilicky +7 |   |   | same |
 | Bide | ✓ | range, counter | range eos, damage rule override | L4 E18 | Patrat |   | KO reflected | same |
 | Bind | ✓ | trapping | range eos, trap eos | L33 | Clobbopus, Klink, Omanyte +2; dojo: Kecleon |   | chain immobilized | same |
-| Bite | ✓ | flinch | range eos, cringe chance eos | L257 E28 | Arctibax, Arrokuda, Buizel +52; boss: Entei, Okidogi +2; dojo: Tyranitar | Axew, Meowth, Munchlax +3 | chain cringe | same |
+| Bite | ✓ | flinch | range eos, cringe chance eos | L257 E28 | Arctibax, Arrokuda, Buizel +52; boss: Entei, Okidogi +2; dojo: Tyranitar | Axew, Chespin, Meowth +4 | chain cringe | same |
 | Bitter Blade |  | recoil-drain |   | L1 | Ceruledge |   |   | same |
 | Bitter Malice |  | stat-stages | side stages rule | L2 |   |   |   |   |
 | Blast Burn | ✓ | deferred | range eos | TM |   |   | KO 67% HP | same |
@@ -329,7 +329,7 @@ None today.
 | Grassy Terrain |  | range | range eos | L27 E9 TM | Comfey, Flabébé, Floette +6 |   |   | same |
 | Grav Apple |  | stat-stages | side stages rule | L2 | Flapple |   |   | same |
 | Gravity | ✓ | range | accuracy eos, range eos | L36 E11 TM | Clefairy, Stonjourner; boss: Arceus |   |   | same |
-| Growl | ✓ | stat-stages, range | stages eos, range eos | L253 | Cetoddle, Chatot, Chespin +28; boss: Bidoof; dojo: Bidoof, Marowak | Bulbasaur, Charmander, Chikorita +10 | wall room | same |
+| Growl | ✓ | stat-stages, range | stages eos, range eos | L253 | Cetoddle, Chatot, Chespin +28; boss: Bidoof; dojo: Bidoof, Marowak | Bulbasaur, Charmander, Chespin +11 | wall room | same |
 | Growth | ✓ | stat-stages | accuracy eos, stages override, range eos | L85 E15 | Bellsprout, Budew, Capsakid +12 | Bulbasaur, Snivy |   | same |
 | Grudge | ✓ |   | accuracy eos, range eos | L5 E20 | Cursola |   |   | same |
 | Guard Swap | ✓ |   | accuracy eos, range eos | L14 E11 | Natu, Umbreon, Wooloo +1 |   |   | same |
@@ -418,7 +418,7 @@ None today.
 | Leaf Tornado |  | stat-stages | side stages rule | L3 E1 |   |   |   |   |
 | Leafage |  |   |   | L25 | Capsakid, Cherubi, Fomantis +3 | Treecko |   | same |
 | Leech Life | ✓ | recoil-drain | drain eos, range eos | L13 E5 TM | Araquanid, Crobat, Dewpider +8 |   |   | same |
-| Leech Seed | ✓ | status-chance | range eos | L83 E30 | Arboliva, Cherrim, Cottonee +10; boss: Shaymin | Bulbasaur, Snivy |   | same |
+| Leech Seed | ✓ | status-chance | range eos | L83 E30 | Arboliva, Cherrim, Cottonee +10; boss: Shaymin | Bulbasaur, Chespin, Snivy |   | same |
 | Leer | ✓ | stat-stages | stages eos, range eos | L271 E6 | Archen, Bunnelby, Capsakid +41; boss: Moltres; dojo: Zangoose | Axew, Chimchar, Cyndaquil +5 |   | same |
 | Lick | ✓ | status-chance | range eos, paralysis chance eos | L48 E9 | Fidough, Froakie, Gastly +5; dojo: Kecleon | Froakie, Munchlax | chain paralysis | same |
 | Life Dew |  | range | range rule | L39 E8 | Audino, Celebi, Corsola +5; boss: Jirachi |   |   | same |
@@ -516,7 +516,7 @@ None today.
 | Petal Dance | ✓ | multi-hit | hits eos, self-confusion eos, range eos | L21 E3 | Arboliva, Bellossom, Cherrim +10 |   | KO 100% HP | same |
 | Phantom Force |  | deferred |   | L29 TM | Banette, Dhelmise, Dragapult +11; boss: Hoopa |   |   | same |
 | Photon Geyser |  |   |   | L4 | boss: Necrozma |   |   | same |
-| Pin Missile | ✓ | multi-hit | hits eos, range eos | L31 E10 | Ariados, Cacnea, Cacturne +6 |   | KO 78% HP | same |
+| Pin Missile | ✓ | multi-hit | hits eos, range eos | L31 E10 | Ariados, Cacnea, Cacturne +6 | Chespin | KO 78% HP | same |
 | Plasma Fists |  |   |   | L1 | boss: Zeraora |   |   | same |
 | Play Nice |  | stat-stages | stages rule | L49 | Bounsweet, Cubchoo, Gothita +3 | Pikachu |   | same |
 | Play Rough |  | stat-stages | side stages rule | L64 E9 TM | Boltund, Comfey, Copperajah +35 |   |   | same |
@@ -596,7 +596,7 @@ None today.
 | Rock Tomb | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L23 E3 TM | Aron, Baltoy, Bonsly; boss: Landorus |   |   | same |
 | Rock Wrecker | ✓ | deferred | range eos | L3 | Dwebble, Rhyperior |   | KO 67% HP | same |
 | Rolling Kick | ✓ | flinch | range eos, cringe chance eos | E6 |   |   | chain cringe | same |
-| Rollout | ✓ |   | range eos | L64 E40 | Cyndaquil, Dunsparce, Geodude +12; boss: Pecharunt; dojo: Bidoof | Phanpy |   | same |
+| Rollout | ✓ |   | range eos | L64 E40 | Cyndaquil, Dunsparce, Geodude +12; boss: Pecharunt; dojo: Bidoof | Chespin, Phanpy |   | same |
 | Roost | ✓ | status-chance | accuracy eos, range eos | L50 E9 TM | Chatot, Dudunsparce, Dunsparce +19 |   |   | same |
 | Rototiller |  | range | range eos | L2 E2 |   |   |   |   |
 | Round |  |   |   | L25 TM | Amaura, Chatot, Froakie +7; boss: Mesprit, Uxie |   |   | same |
@@ -777,7 +777,7 @@ None today.
 | Venom Drench |  |   | range eos | L8 E10 | Scolipede, Venipede, Whirlipede |   |   | same |
 | Venoshock |  | fixed-damage | damage rule override | L28 TM | Croagunk, Crobat, Drapion +8; boss: Nihilego, Poipole |   |   | same |
 | Victory Dance |  | stat-stages | stages rule | L1 |   |   |   |   |
-| Vine Whip | ✓ |   | range eos | L34 E3 | Bellsprout, Chespin, Flabébé +2 | Bulbasaur, Snivy |   | same |
+| Vine Whip | ✓ |   | range eos | L34 E3 | Bellsprout, Chespin, Flabébé +2 | Bulbasaur, Chespin, Snivy |   | same |
 | Vise Grip | ✓ |   | range eos | L15 | Clauncher, Crabrawler, Grubbin +1 |   |   | same |
 | Vital Throw | ✓ |   | accuracy eos | L10 E3 | Machoke, Pancham, Pangoro |   |   | same |
 | Volt Switch |  |   | teammate swap rule | L13 TM | Emolga, Heliolisk, Kilowattrel +3; boss: Thundurus |   |   | same |

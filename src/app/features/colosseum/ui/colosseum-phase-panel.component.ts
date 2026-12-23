@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ColosseumRunService } from '../services/colosseum-run.service';
 import { ColosseumHudStore } from '../services/colosseum-hud.store';
@@ -33,7 +34,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * The run's current step, down the right of the screen between bouts (doc
  * 64 v2 §1): the start (the entry fee, the Daily Card, §16, and Marowak's
  * How does this work? into the manual, §10.6), the next bout (both sides scouted,
- * the prize, what the kit adds, To the sand or Cash out), the Spoils and
+ * the prize, what the kit adds, To the sand, or Cash out once the purse
+ * holds something, which asks first), the Spoils and
  * Kecleon's stall. The recruit after each bout is the army picker's
  * (`ColosseumArmyPickerComponent`), which the HUD mounts in this panel's
  * place. There is no stake and no line: bouts 1 to 5 are fought for prizes,
@@ -338,9 +340,17 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                                 (click)="toSand()">
                                 {{ t('story.colosseum.place.toSand') }}
                             </button>
-                            <button type="button" libGameBtn variant="secondary" data-testid="colosseum-cashout" [disabled]="store.busy()" (click)="cashOut()">
-                                {{ t('story.colosseum.cashoutAmount', { amount: fmt(receipt()?.run?.purse ?? 0) }) }}
-                            </button>
+                            @if (purse() > 0) {
+                                <button type="button"
+                                    #cashOutButton
+                                    libGameBtn variant="secondary"
+                                    data-testid="colosseum-cashout"
+                                    aria-haspopup="dialog"
+                                    [disabled]="store.busy()"
+                                    (click)="cashOut(cashOutButton)">
+                                    {{ t('story.colosseum.cashoutAmount', { amount: fmt(purse()) }) }}
+                                </button>
+                            }
                         </div>
                     }
                 }
@@ -538,11 +548,14 @@ export class ColosseumPhasePanelComponent {
 
     protected readonly store = inject(ColosseumHudStore);
     protected readonly run = inject(ColosseumRunService);
+    private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
     protected readonly t = colosseumT(this.trans);
 
     protected readonly rules = BALANCE.colosseum;
     protected readonly receipt = this.run.receipt;
+    /** What Cash out would pay. At 0 it is not offered: it would only lose the fee (Leave keeps the run). */
+    protected readonly purse = computed(() => this.receipt()?.run.purse ?? 0);
     protected readonly replaceSlot = signal<number | null>(null);
     /** The pouch stack a fifth kind of token goes in place of, when the pouch is full. */
     protected readonly replaceStack = signal<number | null>(null);
@@ -760,7 +773,29 @@ export class ColosseumPhasePanelComponent {
         await this.store.run(a => a.leaveStall());
     }
 
-    protected async cashOut(): Promise<void> {
+    /**
+     * Cash out ends the run, so it asks first, naming what it pays (doc 64
+     * polish, finding 6). A no leaves the run as it was, with focus back on
+     * the button that asked.
+     */
+    protected async cashOut(button: HTMLElement): Promise<void> {
+        const asked = this.receipt();
+        const yes = await this.dialogs.confirm({
+            title: this.t('story.colosseum.cashoutConfirm.title'),
+            body: this.t('story.colosseum.cashoutConfirm.body', { amount: this.fmt(this.purse()) }),
+            confirmLabel: this.t('story.colosseum.cashoutConfirm.confirm'),
+            cancelLabel: this.t('story.colosseum.cashoutConfirm.cancel'),
+            defaultTo: 'cancel',
+        });
+        if (!yes) {
+            // The dialog hands focus back to whatever had it, which is not
+            // the button where a tap or click never focuses one (Safari).
+            if (button.isConnected && !this.dialogs.hasOpenDialogs()) button.focus({ preventScroll: true });
+            return;
+        }
+        // The yes was to this run at this step, for this amount.
+        const now = this.receipt();
+        if (now?.id !== asked?.id || now?.rev !== asked?.rev) return;
         await this.store.run(a => a.cashOut());
     }
 }

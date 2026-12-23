@@ -94,23 +94,26 @@ export function dungeonSellPrice(basePrice: number, dungeonLevel: number): numbe
     return Math.max(1, Math.round(dungeonBuyPrice(basePrice, dungeonLevel) * BALANCE.dungeonShopSellShare));
 }
 
+/** One row a stall may carry, with its weight in the roll. */
+export interface DungeonStallCandidate {
+    readonly key: string;
+    readonly weight: number;
+}
+
 /**
- * Which items a stall at `dungeonLevel` may carry: the green counter's
- * catalogue (consumables and ordinary held items), plus a row the counter
- * never sells that has a stall weight of its own (the Y-Ray Specs, #6643),
- * each from its `BALANCE.stallMinDungeonLevel` where it has one. TMs are the
- * purple brother's hub trade and furniture the cousin's — neither belongs on
- * a dungeon floor, and a mega stone is a gated mode switch, never a dungeon
- * drop. Evolution items have a stall of their own on the dungeons that sell
- * them (`evolution-stall.config.ts`), never a place on this one's shelf.
+ * `stallCatalogue`'s rows, built once: the registry is fixed when its
+ * module loads, and walking all of it was 94% of a roll of the shelf
+ * (1.4 of 1.5 ms on a busy machine, 2026-12-23). Same reason as
+ * `tm-stall.config.ts`'s `tmsSold`.
  */
-export function dungeonStallCandidates(dungeonLevel: number): { key: string; weight: number }[] {
-    const minLevels = BALANCE.stallMinDungeonLevel;
-    return Object.entries(SHOP_PRICING)
+let stallRows: readonly DungeonStallCandidate[] | undefined;
+
+/** Every row a stall may carry at some depth, in registry order (the order the roll walks). */
+function stallCatalogue(): readonly DungeonStallCandidate[] {
+    stallRows ??= Object.entries(SHOP_PRICING)
         .filter(([key]) => {
             const item = ITEM_REGISTRY[key];
             if (!item) return false;
-            if (dungeonLevel < (minLevels[key] ?? 0)) return false;
             if (item.megaStone || item.evolutionItem) return false;
             // Crafting stock and tools are for a station at home, never for
             // a dungeon floor (doc 53 §1.3). Their `shopWeight: 0` already
@@ -125,6 +128,22 @@ export function dungeonStallCandidates(dungeonLevel: number): { key: string; wei
         // a counter row at `shopWeight: 0` with no `stallWeight` stays off.
         .map(([key, pricing]) => ({ key, weight: ITEM_REGISTRY[key].stallWeight ?? pricing.shopWeight }))
         .filter(candidate => candidate.weight > 0);
+    return stallRows;
+}
+
+/**
+ * Which items a stall at `dungeonLevel` may carry: the green counter's
+ * catalogue (consumables and ordinary held items), plus a row the counter
+ * never sells that has a stall weight of its own (the Y-Ray Specs, #6643),
+ * each from its `BALANCE.stallMinDungeonLevel` where it has one. TMs are the
+ * purple brother's hub trade and furniture the cousin's — neither belongs on
+ * a dungeon floor, and a mega stone is a gated mode switch, never a dungeon
+ * drop. Evolution items have a stall of their own on the dungeons that sell
+ * them (`evolution-stall.config.ts`), never a place on this one's shelf.
+ */
+export function dungeonStallCandidates(dungeonLevel: number): DungeonStallCandidate[] {
+    const minLevels = BALANCE.stallMinDungeonLevel;
+    return stallCatalogue().filter(({ key }) => dungeonLevel >= (minLevels[key] ?? 0));
 }
 
 /**

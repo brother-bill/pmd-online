@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
@@ -7,6 +7,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import type { PortraitManifest, PortraitVariant } from '../../../../../shared/lib/portraits/portrait-manifest';
 import { PARTNER_CANDIDATES } from '../../../config/partner-registry';
 import {
     PartnerSelectDialogComponent,
@@ -124,11 +125,11 @@ describe('PartnerSelectDialogComponent', () => {
         tick();
     }
 
-    function open(): void {
+    function open(excludeSpecies = STARTER): void {
         closed = 'pending';
         const ref = service.open<PartnerSelectDialogComponent, PartnerSelectData, string>(
             PartnerSelectDialogComponent,
-            { data: { excludeSpecies: STARTER }, disableClose: true },
+            { data: { excludeSpecies }, disableClose: true },
         );
         ref.closed.subscribe(value => {
             closed = value;
@@ -251,6 +252,51 @@ describe('PartnerSelectDialogComponent', () => {
 
             tap(LibGamepadButton.A);
             expect(closed).toBe(OFFERED[2]);
+        });
+    });
+
+    describe('Chespin (owner 2026-12-22)', () => {
+        /** The first `count` names, walked with Right alone: the grid pages, so the DOM holds only some. */
+        function walk(count: number): string[] {
+            (grid().querySelector('[tabindex="0"]') as HTMLElement).focus();
+            tick();
+            const seen = [nameOf(active())];
+            while (seen.length < count) {
+                press('ArrowRight');
+                seen.push(nameOf(active()));
+            }
+            return seen;
+        }
+
+        it('is offered with its own portrait', async () => {
+            Object.assign(TestBed.inject(PortraitLoaderService), {
+                getManifest: async (id: string): Promise<PortraitManifest> => ({
+                    id,
+                    default_variant: '0000',
+                    variants: { '0000': { id: '0000', path: '0000', traits: ['Normal'] } },
+                }),
+                preloadTraits: async () => undefined,
+                buildImageUrl: (id: string, variant: PortraitVariant, trait: string) =>
+                    `https://cdn.test/portraits/${id}/${variant.path}/${trait}.png`,
+            });
+            open();
+            expect(walk(OFFERED.indexOf('Chespin') + 1).at(-1)).toBe('Chespin');
+            await vi.waitFor(() => {
+                tick();
+                expect(active()?.querySelector('app-pokemon-icon img')?.getAttribute('src')).toBe(
+                    'https://cdn.test/portraits/0650/0000/Normal.png',
+                );
+            });
+        });
+
+        it('is left out when the hero is Chespin', () => {
+            open('Chespin');
+            const others = PARTNER_CANDIDATES.filter(species => species !== 'Chespin');
+            expect(others).toHaveLength(PARTNER_CANDIDATES.length - 1);
+            expect(walk(others.length)).toEqual(others);
+            // Right on the last card has nowhere left to go inside the list.
+            press('ArrowRight');
+            expect(nameOf(active())).not.toBe('Chespin');
         });
     });
 
