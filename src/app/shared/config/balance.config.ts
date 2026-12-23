@@ -865,10 +865,21 @@ export const BALANCE = {
      * after it began, while at least one relay socket is open, is reported
      * as the `no-peer` failure: a wrong code, or a host that is gone, raises
      * nothing else (Trystero's `onJoinError` needs an SDP exchange first).
-     * The join notice changes at the same moment, open relay or not, from
-     * "waiting" to what the player can do (`MpEventLogService.joinUnanswered`).
+     * The join notice changes at the same moment, from "waiting" to what the
+     * player can do (`MpEventLogService.joinUnanswered`).
      */
     partyJoinNoPeerMs: 30_000,
+    /**
+     * A party room, created or joined, with no peer and no event delivered by
+     * any signaling relay this long after the attempt began is `no-signaling`
+     * (`signaling-delivery.ts`): the player is told the party service cannot
+     * be reached. Sized on doc 49: a working relay brings our own
+     * announcement back in 0.15 to 3 s of the socket's first try (§6 item 5)
+     * and the slowest measured pairing took 3.0 s (§4). This is five times
+     * that, and leaves room for the join's own waits before the room opens
+     * (1.5 s) and two of Trystero's socket retries (up to 3.3 s, then 6.7 s).
+     */
+    partyNoSignalingMs: 15_000,
     /**
      * The longest a party offer or answer waits for gathering to end before
      * it is sent with what has been gathered (`boundIceGathering`). The party
@@ -1790,8 +1801,8 @@ export const BALANCE = {
 
     /**
      * How many times a day one device reports a party link that keeps
-     * dropping (`sentFromEveryDevice`, owner 2026-12-20). Every device sends
-     * it, unsampled. Not balance.
+     * dropping, or a party service it cannot reach (`sentFromEveryDevice`,
+     * owner 2026-12-20). Every device sends it, unsampled. Not balance.
      */
     crashReportRepeatedDropsPerDay: 2,
 

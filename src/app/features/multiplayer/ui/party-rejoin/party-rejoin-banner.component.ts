@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { PartyRejoinService } from '../../services/party-rejoin.service';
@@ -28,6 +29,11 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
  * Dismiss (doc 52 §3.2); Dismiss is where the code is forgotten. Every other
  * state is a report the player can dismiss.
  *
+ * The same banner says that the party service cannot be reached
+ * (`PartyRejoinService.unreachable`, doc 49 §6 item 5) for a room opened any
+ * other way, with Try again and Dismiss. It waits while a dialog is up: Play
+ * Together says the same thing there, and one of them is enough.
+ *
  * Every button is a real button, so keyboard (Tab, Enter/Space) and touch
  * reach it as they reach anything. A pad reaches it through Y (Try again)
  * and X (Cancel / Dismiss), shown on the buttons while a pad is the device
@@ -52,7 +58,19 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        @if (rejoin.notifying()) {
+        @if (unreachable()) {
+        <div class="banner unreachable" role="status" data-screen-notice-avoid>
+            <span class="text">{{ t('story.party.join.no-signaling', { code: session.shareCode() }) }}</span>
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="retryUnreachable()">
+                @if (padHints()) {<span class="glyph" aria-hidden="true">{{ retryGlyph() }}</span>}
+                {{ t('story.party.rejoin.try-again') }}
+            </button>
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="rejoin.dismissUnreachable()">
+                @if (padHints()) {<span class="glyph" aria-hidden="true">{{ closeGlyph() }}</span>}
+                {{ t('story.party.rejoin.dismiss') }}
+            </button>
+        </div>
+        } @else if (rejoin.notifying()) {
         <div class="banner" role="status" data-screen-notice-avoid>
             <span class="text">{{ message() }}</span>
             @if (rejoin.status() === 'rejoining') {
@@ -79,6 +97,7 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
         `
             :host {
                 font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
             }
 
             .banner {
@@ -89,10 +108,16 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
                 left: 50%;
                 transform: translateX(-50%);
                 z-index: var(--pmd-z-banner);
+                /* The buttons drop under the words where both do not fit. */
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
-                gap: 0.85em;
-                max-width: min(46em, 92vw);
+                justify-content: center;
+                gap: 0.65em 0.85em;
+                box-sizing: border-box;
+                /* Not shrink-to-fit, which left: 50% bounds to half the screen. */
+                width: max-content;
+                max-width: min(36em, 92vw);
                 padding: 0.65em 1em;
                 /* A colour, not --pmd-menu-border: that token is a
                    border-IMAGE value (url(...) 8), which makes a border
@@ -103,17 +128,15 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
                 border-radius: 0.5em;
                 background: var(--pmd-panel-bg);
                 color: #fff;
-                /* UI_FONT_LINE_HEIGHT. Spelled out rather than interpolated:
-                   a styles template literal has to be statically analyzable,
-                   and an interpolated one fails the build with a "Failed to
-                   resolve styles at position 0" that names another file. */
-                line-height: 0.625;
+                /* The words wrap to several lines, so a readable one: the
+                   font's own 0.625 (UI_FONT_LINE_HEIGHT) is for one line. */
+                line-height: 1.3;
             }
 
             .text {
                 font-size: 1.15em;
-                /* The code and the ellipsis are read, not skimmed — keep the
-                   whole line on one row and let the box grow instead. */
+                flex: 1 1 18em;
+                min-width: 0;
                 white-space: normal;
             }
 
@@ -133,7 +156,8 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
 })
 export class PartyRejoinBannerComponent {
     protected readonly rejoin = inject(PartyRejoinService);
-    private readonly session = inject(PartySessionService);
+    protected readonly session = inject(PartySessionService);
+    private readonly crashReports = inject(CrashReportService);
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
@@ -160,6 +184,13 @@ export class PartyRejoinBannerComponent {
         });
     }
 
+    /** The "cannot reach the party service" notice, in place of an older rejoin report. */
+    protected readonly unreachable = computed(() => this.rejoin.unreachable() && !this.dialogs.hasOpenDialogs());
+
+    protected retryUnreachable(): void {
+        this.rejoin.reopenUnreachable().catch(this.crashReports.reportRejection('PartyRejoinBanner.retryUnreachable'));
+    }
+
     /** Pad glyphs on the buttons, while a pad is what the player is holding. */
     protected padHints(): boolean {
         return this.inputDevice.device() === 'gamepad';
@@ -170,6 +201,7 @@ export class PartyRejoinBannerComponent {
         const seconds = Math.round(this.rejoin.windowMs / 1000);
         switch (this.rejoin.status()) {
             case 'rejoining':
+                if (this.rejoin.rejoinUnreachable()) return this.t('story.party.rejoin.no-signaling', { code });
                 // A link lost in play holds the room it is in (`PartyRejoinService.linkLost`).
                 return this.t(this.rejoin.lostLink() ? 'story.party.rejoin.lost-link' : 'story.party.rejoin.rejoining', { code, seconds });
             case 'rejoined':
@@ -195,20 +227,22 @@ export class PartyRejoinBannerComponent {
     }
 
     private padRetry(): void {
-        if (!this.padReaches() || !this.rejoin.canTryAgain()) return;
-        this.rejoin.tryAgain();
+        if (!this.padReaches()) return;
+        if (this.unreachable()) this.retryUnreachable();
+        else if (this.rejoin.canTryAgain()) this.rejoin.tryAgain();
     }
 
     private padClose(): void {
         if (!this.padReaches()) return;
-        if (this.rejoin.status() === 'rejoining') this.rejoin.cancel();
+        if (this.unreachable()) this.rejoin.dismissUnreachable();
+        else if (this.rejoin.status() === 'rejoining') this.rejoin.cancel();
         else this.rejoin.dismiss();
     }
 
     /** The banner is up, the player is in the square, and no dialog owns the pad. */
     private padReaches(): boolean {
         return (
-            this.rejoin.notifying() &&
+            (this.unreachable() || this.rejoin.notifying()) &&
             !this.dialogs.hasOpenDialogs() &&
             this.session.localWhereabouts().location === 'hub'
         );
