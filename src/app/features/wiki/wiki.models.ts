@@ -110,10 +110,20 @@ export interface WikiMore {
     table?: WikiTable;
 }
 
+/** A line of text as a key and its params; a param may itself be a keyed text (a dungeon's name). */
+export interface WikiText {
+    readonly key: string;
+    readonly params?: Readonly<Record<string, string | number | WikiText>>;
+    /** Said when the key has no row (a dungeon with no name key). */
+    readonly fallback?: string;
+}
+
 export interface WikiTopic {
     title: string;
     paragraphs?: readonly string[];
     bullets?: readonly string[];
+    /** More bullets, after the English ones, drawn in the player's language (the static pages draw English). */
+    keyedBullets?: readonly WikiText[];
     /** Works, but not the way the main Pokémon games (or Explorers of Sky) do it. */
     difference?: string;
     /** Not built, or built only in part. */

@@ -1,8 +1,8 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
-    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
+    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
@@ -71,6 +71,7 @@ import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-s
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { REGULAR_ATTACK_MOVE } from '../dungeon/lib/turn-system/regular-attack-move';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
+import { boardDepthLines } from './lib/board-depth';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
@@ -1233,22 +1234,15 @@ const JITTER_LOW = Math.min(...BOARD_REWARD_TUNING.jitterSteps);
 const JITTER_HIGH = Math.max(...BOARD_REWARD_TUNING.jitterSteps);
 
 /**
- * The deepest floor a daily board notice can point at: the board's own roll
- * (`BOARD_MAX_TARGET_FLOOR`), never the mission schema's cap, which is a
- * whole dungeon deep for a player rescue (pmd-contracts #103) and would put
- * a floor-99 pay the board never rolls into every star's range.
- */
-const BOARD_MAX_FLOOR = BOARD_MAX_TARGET_FLOOR;
-
-/**
  * The RP a board notice of `star` can pay, low to high: `rollBoardReward`
- * itself, asked for every target floor and every jitter step (one draw
+ * itself, asked for every floor a notice of that star can point at (the
+ * longest of its dungeons, `boardMaxTargetFloor`) and every jitter step (one draw
  * picks the step, so a stream that always answers the step's middle reaches it).
  */
 export function boardRpRange(star: BoardDifficulty): readonly [number, number] {
     const steps = BOARD_REWARD_TUNING.jitterSteps;
     const paid: number[] = [];
-    for (let floor = 1; floor <= BOARD_MAX_FLOOR; floor++) {
+    for (let floor = MIN_BOARD_TARGET_FLOOR; floor <= boardMaxTargetFloor(star); floor++) {
         steps.forEach((_, step) => paid.push(rollBoardReward(() => (step + 0.5) / steps.length, star, floor).rp));
     }
     return [Math.min(...paid), Math.max(...paid)];
@@ -3234,7 +3228,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A client’s treasure does not have to get out of the dungeon: that job is done once you leave the box’s floor with it. Go on to the next floor and you are asked there whether to leave.',
                 'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
-            ] },
+            ], keyedBullets: boardDepthLines() },
             { title: 'Rescues', paragraphs: [
                 'When your team collapses in a dungeon, another player can come and get you. Until somebody does, the run is kept as it was, and the collapse penalty waits.',
             ], diagram: SOS_STEPS, table: RESCUE_SIDES_TABLE, bullets: [

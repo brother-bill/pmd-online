@@ -69,8 +69,8 @@ if (DEFAULT_BOARD_DUNGEONS.length !== DUNGEON_REGISTRY.length) {
 } else {
     DUNGEON_REGISTRY.forEach((d, i) => {
         const snap = DEFAULT_BOARD_DUNGEONS[i];
-        if (snap.id !== d.id || snap.index !== d.index) {
-            fail(`pmd-contracts snapshot mismatch at ${i}: ${snap.id}/${snap.index} ≠ ${d.id}/${d.index}`);
+        if (snap.id !== d.id || snap.index !== d.index || snap.floors !== d.floors) {
+            fail(`pmd-contracts snapshot mismatch at ${i}: ${snap.id}/${snap.index}/${snap.floors}F ≠ ${d.id}/${d.index}/${d.floors}F`);
         }
     });
 }

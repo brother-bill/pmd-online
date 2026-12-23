@@ -11,6 +11,7 @@ import {
     SeededCheckpointReceiptSchema,
     SeededInputLogSchema,
     SeededPublicBoardResponseSchema,
+    SeededTeamVerdictSchema,
     SeededTodayResponseSchema,
     pmdSeeded,
     type EndSeededAttemptRequest,
@@ -19,6 +20,7 @@ import {
     type SeededAttemptResult,
     type SeededAttemptTicket,
     type SeededBoardResponse,
+    type SeededBroughtSave,
     type SeededPublicBoardMode,
     type SeededPublicBoardResponse,
     type SeededTodayResponse,
@@ -74,6 +76,16 @@ export async function fetchSeededToday(
     return answer.ok ? { kind: 'today', today: answer.data } : unanswered(answer);
 }
 
+/**
+ * A daily's team verdict as this build reads it (doc 87 §5.3.1, SR-8): null
+ * when an api-time from before SR-8 sends none, or a later one a word this
+ * build does not know. Either way the attempt is as recorded as before; only
+ * the line about the public board is missing.
+ */
+const TEAM = SeededTeamVerdictSchema.nullable().catch(null);
+const TICKET = SeededAttemptTicketSchema.extend({ team: TEAM });
+const RESULT = SeededAttemptResultSchema.extend({ team: TEAM });
+
 /** How an open ended. */
 export type SeededOpenReply =
     | { readonly kind: 'opened'; readonly ticket: SeededAttemptTicket }
@@ -84,6 +96,10 @@ export type SeededOpenReply =
  * `POST /pmd/seeded/attempts` for `mode` under this build's generator. Only
  * the open's two keyed refusals are refusals here; any other answer is no
  * answer, and the run plays as phase 1.
+ *
+ * `save` is the save a daily brought its team from (SR-8): the server judges
+ * it once, here, for the public daily board. Null leaves it out, which
+ * refuses nothing (the verdict is `unnamed`).
  */
 export async function openSeededAttempt(
     http: HttpClient,
@@ -91,11 +107,12 @@ export async function openSeededAttempt(
     mode: SeededAttemptMode,
     idempotencyKey: string,
     timeoutMs: number,
+    save: SeededBroughtSave | null = null,
 ): Promise<SeededOpenReply> {
     const answer = await pmdRoute(
         pmdSeeded.pmdOpenSeededAttempt,
-        { body: { mode, generator: GENERATOR_VERSION } },
-        { http, session, schema: SeededAttemptTicketSchema, timeoutMs, headers: { 'Idempotency-Key': idempotencyKey } },
+        { body: { mode, generator: GENERATOR_VERSION, ...(save ? { save } : {}) } },
+        { http, session, schema: TICKET, timeoutMs, headers: { 'Idempotency-Key': idempotencyKey } },
     );
     if (answer.ok) {
         // A ticket for the other mode is not this open's: a server that
@@ -154,7 +171,7 @@ export async function endSeededAttempt(
     const answer = await pmdRoute(
         pmdSeeded.pmdEndSeededAttempt,
         { params: { attemptKey }, body: { ...body, turns, ...(log?.success ? { log: log.data } : {}) } },
-        { http, session, schema: SeededAttemptResultSchema, timeoutMs },
+        { http, session, schema: RESULT, timeoutMs },
     );
     if (answer.ok) return { kind: 'recorded', result: answer.data };
     const status = answer.status ?? 0;
@@ -194,8 +211,10 @@ export type SeededPublicBoardReply = { readonly kind: 'board'; readonly board: S
 
 /**
  * `GET /pmd/seeded/board/public?mode&key` (doc 87 §5.3, SR-7): every
- * account's best ended attempt, with the review hold. Public: a guest reads
- * it too. The session goes with it so a signed-in caller's own row says so.
+ * account's best ended attempt, with the review hold; the daily's holds only
+ * the attempts whose team the server still holds, judged at each read
+ * (§5.3.1, SR-8). Public: a guest reads it too. The session goes with it so
+ * a signed-in caller's own row says so.
  */
 export async function fetchSeededPublicBoard(
     http: HttpClient,

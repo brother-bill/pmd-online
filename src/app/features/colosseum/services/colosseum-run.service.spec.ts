@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { bankFileName } from '../lib/colosseum-bank';
 import { colosseumSimVersion } from '../lib/colosseum-fingerprint';
@@ -9,6 +10,7 @@ import {
     COLOSSEUM_DISCARDED_RUN_KEYS,
     readArmyReceipt,
 } from '../lib/colosseum-army-receipt';
+import { COLOSSEUM_DAILY_KEY, dailyBoutSeed, dailyRunSeed, readDailyRecord } from '../lib/colosseum-daily';
 import { frontColumn } from '../lib/colosseum-sim';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
@@ -32,9 +34,13 @@ describe('ColosseumRunService (doc 64 v2)', () => {
     const FEE = BALANCE.colosseum.entryFee;
     /** Carried Poké once the fee is paid. */
     const AFTER_FEE = CARRIED - FEE;
+    const DAY = '2026-10-29';
     let profile: PmdProfile;
     let writes: number;
     let dirty: number;
+    /** The game day, and what the CSPRNG draws. */
+    const today = signal(DAY);
+    let drawn: number;
 
     beforeEach(() => {
         console.debug = () => undefined;
@@ -42,13 +48,15 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         vi.stubGlobal('fetch', () => Promise.resolve(new Response(bank, { status: 200 })));
         // Seeds from the CSPRNG, pinned: the run (and so its card and bouts) is the same every time.
         vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
-            if (array instanceof Int32Array) array.fill(20261026);
+            if (array instanceof Int32Array) array.fill(drawn);
             return array;
         });
         const discarded = Object.fromEntries(COLOSSEUM_DISCARDED_RUN_KEYS.map(key => [key, '{"id":1}']));
         profile = { money: CARRIED, settings: discarded } as unknown as PmdProfile;
         writes = 0;
         dirty = 0;
+        today.set(DAY);
+        drawn = 20261026;
         configure();
     });
 
@@ -68,7 +76,7 @@ describe('ColosseumRunService (doc 64 v2)', () => {
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: () => dirty++ } },
-                { provide: ServerClock, useValue: { gameDay: () => '2026-10-29' } },
+                { provide: ServerClock, useValue: { gameDay: today.asReadonly() } },
             ],
         });
     }
@@ -303,5 +311,188 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         // Both tokens are spent, and an emptied stack leaves the pouch.
         expect(again.pouch()).toEqual([]);
     });
-});
 
+    describe('the Daily Card (doc 64 §16.3)', () => {
+        const NEXT_DAY = '2026-10-30';
+
+        async function dailyStarted(): Promise<ColosseumRunService> {
+            const service = await opened();
+            expect(await service.startDaily()).toBe(true);
+            expect(await service.chooseStarter(0)).toBe(true);
+            return service;
+        }
+
+        async function fight(service: ColosseumRunService): Promise<void> {
+            await toPlacement(service);
+            expect(await service.startBout()).toBe(true);
+            expect(await service.settle(service.receipt()!.boutRecord!.seed)).toBe(true);
+        }
+
+        /** Put the open run on a bank this build does not ship. */
+        function shipNewBank(): void {
+            const receipt = { ...readArmyReceipt(profile.settings)!, simVersion: 'another-build' };
+            profile = { ...profile, settings: { ...profile.settings, [COLOSSEUM_ARMY_RUN_KEY]: JSON.stringify(receipt) } };
+        }
+
+        it('is taken once a day: a second start is refused and moves no Poké, and the next day is open', async () => {
+            const service = await opened();
+            expect(service.dailyStatus()).toBe('open');
+            expect(service.dailyToday()).toBeNull();
+            expect(await service.startDaily()).toBe(true);
+            // The fee, the receipt and the attempt in one save.
+            expect(writes).toBe(1);
+            expect(dirty).toBe(1);
+            expect(profile.money).toBe(AFTER_FEE);
+            expect(service.receipt()!.daily).toEqual({ dayKey: DAY, outcomes: [] });
+            expect(readDailyRecord(profile.settings).day).toMatchObject({ dayKey: DAY, outcomes: [] });
+            expect(service.dailyStatus()).toBe('playing');
+            expect(service.dailyToday()).toBeNull();
+
+            expect(await service.cashOut()).toBe(true);
+            expect(service.dailyStatus()).toBe('done');
+            expect(service.dailyToday()).toMatchObject({ dayKey: DAY, outcomes: [], end: 'cashOut', paid: 0 });
+            // A normal run in between changes nothing about the day.
+            expect(await service.start()).toBe(true);
+            expect(service.receipt()!.daily).toBeUndefined();
+            expect(await service.cashOut()).toBe(true);
+            const again = await reloaded();
+            expect(again.dailyStatus()).toBe('done');
+            const [money, before] = [profile.money, writes];
+            expect(await again.startDaily()).toBe(false);
+            expect(again.refusal()).toBe('dailySpent');
+            expect(profile.money).toBe(money);
+            expect(writes).toBe(before);
+
+            today.set(NEXT_DAY);
+            expect(again.dailyStatus()).toBe('open');
+            expect(again.dailyToday()).toBeNull();
+            expect(await again.startDaily()).toBe(true);
+            expect(again.receipt()!.runSeed).toBe(dailyRunSeed(NEXT_DAY));
+        });
+
+        it('gives two players who pick the same the same card, offers, bout seeds and winners', async () => {
+            /** The whole run by one fixed plan, and everything the day dealt it. */
+            async function playDay(): Promise<unknown[]> {
+                const service = await opened();
+                expect(await service.startDaily()).toBe(true);
+                const seen: unknown[] = [service.receipt()!.card];
+                for (let guard = 0; guard < 40 && service.phase() !== 'over'; guard++) {
+                    seen.push([
+                        service.starterOffer(), service.recruitOffer(), service.spoilsOffer(), service.spoilsPouch(),
+                        service.stallOffer(), service.stallStacks(),
+                    ]);
+                    const phase = service.phase();
+                    if (phase === 'place') {
+                        expect(await service.startBout()).toBe(true);
+                        const { seed } = service.receipt()!.boutRecord!;
+                        expect(await service.settle(seed)).toBe(true);
+                        seen.push([seed, service.receipt()!.last]);
+                    } else if (phase === 'spoils') {
+                        const full = service.receipt()!.run.kit.length >= BALANCE.colosseum.kitSlots;
+                        expect(await service.spoils(0, full ? 0 : undefined)).toBe(true);
+                    } else if (phase === 'recruit') {
+                        expect(await service.recruit({ kind: 'offer', index: 0 })).toBe(true);
+                    } else {
+                        await toPlacement(service);
+                    }
+                }
+                expect(service.phase()).toBe('over');
+                seen.push(service.receipt()!.run, service.dailyToday());
+                return seen;
+            }
+            const first = await playDay();
+            // Another player: a save of their own, and other draws from their CSPRNG.
+            profile = { money: 9_000, settings: {} } as unknown as PmdProfile;
+            drawn = 4242;
+            TestBed.resetTestingModule();
+            configure();
+            expect(await playDay()).toEqual(first);
+            // Two whole runs simulated: a gate runner under load gets a minute.
+        }, 60_000);
+
+        it('replays the open bout after a reload, on the day\'s seed, and settles it once', async () => {
+            const service = await dailyStarted();
+            expect(await service.startBout()).toBe(true);
+            const { seed } = service.receipt()!.boutRecord!;
+            expect(seed).toBe(dailyBoutSeed(dailyRunSeed(DAY), 0));
+            const plan = service.openBoutPlan()!;
+            const again = await reloaded();
+            expect(again.phase()).toBe('bout');
+            expect(again.dailyStatus()).toBe('playing');
+            expect(again.openBoutPlan()!.turns).toEqual(plan.turns);
+            expect(await again.settle(seed)).toBe(true);
+            const settled = again.receipt()!;
+            const letter = plan.result.winner === null ? 'D' : plan.result.winner === 'red' ? 'W' : 'L';
+            expect(settled.daily!.outcomes).toEqual([letter]);
+            expect(readDailyRecord(profile.settings).day!.outcomes).toEqual([letter]);
+            expect(await again.settle(seed)).toBe(false);
+            expect(again.receipt()).toEqual(settled);
+            expect(readDailyRecord(profile.settings).day!.outcomes).toEqual([letter]);
+        });
+
+        it('records a run open over the rollover under its own day', async () => {
+            const service = await dailyStarted();
+            await fight(service);
+            today.set(NEXT_DAY);
+            expect(service.dailyStatus()).toBe('open');
+            // One run at a time: yesterday's is still open.
+            expect(await service.startDaily()).toBe(false);
+            expect(service.refusal()).toBe('liveRun');
+            await toPlacement(service);
+            expect(await service.cashOut()).toBe(true);
+            const { payout } = service.receipt()!.run;
+            const { day, best } = readDailyRecord(profile.settings);
+            expect(day).toMatchObject({ dayKey: DAY, end: 'cashOut', paid: payout });
+            expect(best).toEqual(day);
+            expect(service.dailyBest()).toEqual(day);
+            // Its payout counts in the net of the day it ended on.
+            expect(service.day()).toEqual({ dayKey: NEXT_DAY, net: payout });
+            expect(service.dailyStatus()).toBe('open');
+            expect(service.dailyToday()).toBeNull();
+            expect(await service.startDaily()).toBe(true);
+            expect(service.dailyStatus()).toBe('playing');
+            expect(service.dailyBest()).toEqual(day);
+        });
+
+        it('returns the fee and the attempt when the card is called off', async () => {
+            const service = await dailyStarted();
+            shipNewBank();
+            await service.refresh();
+            expect(service.receipt()).toMatchObject({ paid: true, run: { endReason: 'calledOff' } });
+            expect(profile.money).toBe(CARRIED);
+            expect(service.dailyStatus()).toBe('open');
+            expect(readDailyRecord(profile.settings)).toEqual({ day: null, best: null });
+            expect(await service.startDaily()).toBe(true);
+            // The same through the call-off step, with a bout sealed and unplayed.
+            expect(await service.chooseStarter(0)).toBe(true);
+            expect(await service.startBout()).toBe(true);
+            shipNewBank();
+            expect(await service.callOff()).toBe(true);
+            expect(profile.money).toBe(CARRIED);
+            expect(service.dailyStatus()).toBe('open');
+        });
+
+        it('is refused at the daily cap, and the refusal does not spend the attempt', async () => {
+            const net = BALANCE.colosseum.dailyNetWinCap;
+            profile = { ...profile, settings: { 'colosseum.day.v1': JSON.stringify({ dayKey: DAY, net }) } };
+            const service = await opened();
+            expect(await service.startDaily()).toBe(false);
+            expect(service.refusal()).toBe('gateClosed');
+            expect(service.dailyStatus()).toBe('open');
+            expect(profile.settings![COLOSSEUM_DAILY_KEY]).toBeUndefined();
+        });
+
+        it('leaves the record alone on a normal run, and reads a broken one as none', async () => {
+            profile = { ...profile, settings: { [COLOSSEUM_DAILY_KEY]: 'not json' } };
+            const service = await started();
+            await fight(service);
+            await toPlacement(service);
+            expect(await service.cashOut()).toBe(true);
+            expect(profile.settings![COLOSSEUM_DAILY_KEY]).toBe('not json');
+            expect(service.dailyStatus()).toBe('open');
+            expect(service.dailyBest()).toBeNull();
+            expect(await service.startDaily()).toBe(true);
+            expect(service.dailyStatus()).toBe('playing');
+        });
+    });
+});
