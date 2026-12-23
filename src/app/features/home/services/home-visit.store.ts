@@ -99,6 +99,16 @@ export class HomeVisitStore {
      */
     readonly plotKey = computed(() => this._visit()?.plotKey ?? this.session.selfId);
 
+    /** The host of this live visit is no longer in the party. */
+    readonly hostLeft = computed(() => {
+        const visit = this._visit();
+        return visit?.kind === 'live' && visit.status === 'ready' && !this.inParty(visit.plotKey);
+    });
+
+    private inParty(peerId: string): boolean {
+        return this.session.isActive() && this.session.peers().some(peer => peer.peerId === peerId);
+    }
+
     /**
      * Which visit operation owns the plot right now. `begin`, `end` and
      * `leftPlot` each start a new one; nothing else does. A live owner
@@ -403,9 +413,7 @@ export class HomeVisitStore {
     checkHostStillPresent(): boolean {
         const current = this._visit();
         if (current?.kind !== 'live' || current.status !== 'ready') return true;
-        const stillHere =
-            this.session.isActive() &&
-            this.session.peers().some(peer => peer.peerId === current.plotKey);
+        const stillHere = this.inParty(current.plotKey);
         if (!stillHere) this._visit.set({ ...current, status: 'gone' });
         return stillHere;
     }

@@ -9,9 +9,14 @@ import { PartySessionService } from '../../multiplayer/services/party-session.se
 import { BIG_HOME, isDesignRoom } from '../view-3d/rooms/pack-room';
 import type { SharedRoomStage } from '../view-3d/rooms/pack-room-together';
 
-/** A room of the packs or a floor of the shop is everyone's; a player's own home and design rooms are theirs. */
-function isShared(room: string): boolean {
-    return room !== BIG_HOME.id && !isDesignRoom({ id: room });
+/**
+ * What the party calls a room, or null for one nobody else is in: a room of
+ * the packs or a floor of the shop is everyone's, a design room is its
+ * player's, and a home is of whoever's it is.
+ */
+function sharedName(room: string, homeOf: string | null): string | null {
+    if (room === BIG_HOME.id) return homeOf && `home:${homeOf}`;
+    return isDesignRoom({ id: room }) ? null : room;
 }
 
 /**
@@ -43,8 +48,12 @@ export class RoomSyncService {
         });
     }
 
-    /** Share a stage's rooms with the party until the answer is called. */
-    attach(stage: SharedRoomStage): () => void {
+    /**
+     * Share a stage's rooms with the party until the answer is called.
+     * `homeOf` says whose home it shows, when it shows one: a visit's
+     * `plotKey`, which for a player at home is their own peer id.
+     */
+    attach(stage: SharedRoomStage, homeOf: string | null = null): () => void {
         const entry = { stage, room: null as string | null };
         this.stages.push(entry);
         const shares = (kind: 'set' | 'turn', id: string, value: boolean | number): void => {
@@ -52,8 +61,8 @@ export class RoomSyncService {
         };
         stage.share({
             room: id => {
-                entry.room = id;
-                if (this.stages.at(-1) === entry) this.enter(id);
+                entry.room = sharedName(id, homeOf);
+                if (this.stages.at(-1) === entry) this.enter(entry.room);
             },
             switched: (key, on) => shares('set', key, on),
             turned: (id, turn) => shares('turn', id, turn),
@@ -83,7 +92,7 @@ export class RoomSyncService {
         this.here.clear();
         this.state = new RoomSyncState();
         this.said = '';
-        this.room = id !== null && isShared(id) ? id : null;
+        this.room = id;
         this.stage?.showGuests([]);
         if (this.room) this.party.sendRoomSync({ room: this.room, kind: 'ask' });
     }
