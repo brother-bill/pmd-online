@@ -521,7 +521,10 @@ interface MoveCard {
             /* The slim row (a touch phone on its side, doc 69 §7): one
                finger's height, the move's name over its type and PP. The
                text is the HUD's floor, said in design space over the
-               scale, so it never drops under it. */
+               scale, so it never drops under it. A long name takes two
+               lines rather than being cut ("Dynamic / Punch"): two lines
+               at the font's own box, the gap and the facts are 38 of the
+               44 CSS px (owner 2026-12-23: four moves with long names). */
             :host(.slim) {
                 $gap: calc(3 * var(--ui-real-px, 1px));
                 height: auto;
@@ -536,12 +539,12 @@ interface MoveCard {
                     flex-direction: column;
                     align-items: stretch;
                     justify-content: center;
-                    flex: 0 1 calc(66 * var(--ui-real-px, 1px));
-                    width: auto;
-                    min-width: calc(50 * var(--ui-real-px, 1px));
+                    flex: 0 1 auto;
+                    width: calc(84 * var(--ui-real-px, 1px));
+                    min-width: chrome.$touch-floor;
                     height: chrome.$touch-floor;
-                    padding: 0 calc(4 * var(--ui-real-px, 1px));
-                    row-gap: calc(4 * var(--ui-real-px, 1px));
+                    padding: 0 calc(2 * var(--ui-real-px, 1px)) 0 calc(5 * var(--ui-real-px, 1px));
+                    row-gap: calc(3 * var(--ui-real-px, 1px));
                     font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));
                     line-height: chrome.$line-height;
                 }
@@ -550,6 +553,13 @@ interface MoveCard {
                     flex: none;
                     font-size: 1em;
                     text-align: left;
+                    display: -webkit-box;
+                    -webkit-box-orient: vertical;
+                    -webkit-line-clamp: 2;
+                    white-space: normal;
+                    /* One long word ("Flamethrower") breaks before it is cut */
+                    overflow-wrap: anywhere;
+                    line-height: 0.68;
                 }
 
                 .slim-facts {

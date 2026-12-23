@@ -8236,7 +8236,7 @@
                 },
                 "slimBar": {
                     "label": "Moves and items on screen",
-                    "hint": "With your phone on its side in a dungeon. On: one small row shows your moves and quick items. Off: L opens your moves, R your quick items and START the menu."
+                    "hint": "With your phone on its side in a dungeon. On: one small row shows your moves and first quick items. Either way, L opens your moves, R all eight quick items, and START then Items your whole bag."
                 },
                 "quickSlotsInstant": {
                     "label": "Quick slots use instantly",
@@ -21328,6 +21328,7 @@
                 "page": "{{page}}/{{total}}",
                 "page_quick": "Quick slots {{from}} to {{to}}, page {{page}} of {{total}}",
                 "page_bag": "Rest of the bag, page {{page}} of {{total}}",
+                "more_slots": "More quick slots with items: {{count}}. R opens all eight.",
                 "page_hint": "{{label}} ({{key}} or {{pad}})",
                 "system_aria": "Bag and menu"
             },

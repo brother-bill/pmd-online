@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { Directionality } from '@angular/cdk/bidi';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
 import { QUICK_SLOTS_WHERE, QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
@@ -23,6 +23,7 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import type { PageDirection } from '../../../../core/services/input/dialog-page-input.service';
+import { UiSettingsService, touchDeckShown } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { INPUT_ACTIONS, type InputAction } from '../../../../shared/config/input-bindings.config';
 import { keyName, padButtonName } from '../../../../shared/lib/controls-labels/controls-labels';
@@ -151,7 +152,8 @@ import {
                 <app-hud-icon class="chevron" name="chevron-left" />
             </button>
             }
-            <div class="slots" libRovingToolbar [attr.aria-label]="toolbarLabel()">
+            <div class="slots" libRovingToolbar [attr.aria-label]="toolbarLabel()"
+                [attr.aria-describedby]="slimMore() > 0 ? 'dhud-more-slots' : null">
             @for (cell of shownCells(); track $index) {
             <!-- One button per position, whatever it holds, so the focus a
                  page turn keeps survives the cell changing kind. A spent
@@ -200,6 +202,13 @@ import {
             } @else {
             <span class="slot gap" [attr.data-strip-cell]="$index + 1" aria-hidden="true"></span>
             }
+            }
+            @if (slimMore() > 0) {
+            <!-- The slots the slim row leaves out, on its last cell's edge:
+                 "R +4", the button that opens them and how many hold an
+                 item. A mark, never a control: a tap goes to the cell. -->
+            <span class="more-slots" aria-hidden="true">{{ slimMoreMark() }}</span>
+            <span id="dhud-more-slots" class="sr-only">{{ t('dungeon.hud.items.more_slots', { count: slimMore() }) }}</span>
             }
             </div>
             @if (slimSlots() === null) {
@@ -561,8 +570,27 @@ import {
                 }
 
                 .slots {
+                    position: relative;
                     display: flex;
                     gap: calc(3 * var(--ui-real-px, 1px));
+                }
+
+                /* Half over the last cell's top edge, clear of its number
+                   and its count */
+                .more-slots {
+                    position: absolute;
+                    right: calc(-2 * var(--ui-real-px, 1px));
+                    top: calc(-11 * var(--ui-real-px, 1px));
+                    padding: calc(2 * var(--ui-real-px, 1px)) calc(4 * var(--ui-real-px, 1px));
+                    border: 1px solid var(--dhud-frame);
+                    border-radius: 999px;
+                    background: var(--dhud-panel-bg);
+                    color: var(--pmd-gold);
+                    font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                    font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));
+                    line-height: chrome.$line-height;
+                    white-space: nowrap;
+                    pointer-events: none;
                 }
 
                 /* No panel behind it here: solid, for the numbers over snow */
@@ -588,6 +616,7 @@ export class DungeonQuickItemsComponent {
     private readonly language = inject(PAGE_LANGUAGE);
     private readonly announcer = inject(HudAnnouncerService);
     private readonly layout = inject(PhoneLayoutService);
+    private readonly uiSettings = inject(UiSettingsService);
     private readonly cdr = inject(ChangeDetectorRef);
     private readonly dir = inject(Directionality, { optional: true });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -682,6 +711,20 @@ export class DungeonQuickItemsComponent {
      * everywhere else: the strip and its pages.
      */
     readonly slimSlots = input<number | null>(null);
+
+    /** How many quick slots that hold an item the slim row leaves out. */
+    protected readonly slimMore = computed(() => {
+        const slim = this.slimSlots();
+        return slim ? this.cells().slice(slim).filter(cell => cell.kind !== 'empty').length : 0;
+    });
+
+    /** "R +4" while the touch deck and its R are up; a pad prints its own button. */
+    protected slimMoreMark(): string {
+        const r = touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch())
+            ? 'R'
+            : this.inputDevice.padGlyph(LibGamepadButton.RT);
+        return `${r} +${this.slimMore()}`;
+    }
 
     /** Every page: the quick slots, then the rest of the bag. The slim row is one page, of its slots. */
     readonly pages = computed((): StripPage[] => {

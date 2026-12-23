@@ -511,7 +511,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 <button type="button" libGameBtn variant="secondary" class="log-fold compact-chat"
                     [attr.aria-keyshortcuts]="shortcutLabel()"
                     [attr.aria-label]="pillLabel()"
-                    [attr.title]="pillTitle()"
+                    [libTooltip]="pillTitle()" libTooltipPosition="above" libTooltipPassEscape
                     (click)="openPanel()">
                     <app-hud-icon name="chat" />
                 </button>
@@ -791,7 +791,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 tabindex="0"
                 aria-expanded="false"
                 [attr.aria-label]="t('dungeon.hud.log.open')"
-                [attr.title]="cornerHint()"
+                [libTooltip]="cornerHint()" libTooltipPassEscape
                 (mousedown)="$event.preventDefault()"
                 (click)="onCornerPress()">
                 <app-hud-icon name="chat" />

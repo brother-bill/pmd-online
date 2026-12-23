@@ -6304,7 +6304,7 @@
                 "title": "Controles",
                 "slimBar": {
                     "label": "Movimientos y objetos en pantalla",
-                    "hint": "Con el móvil en horizontal, dentro de una mazmorra. Sí: una fila pequeña muestra tus movimientos y objetos rápidos. No: L abre los movimientos, R los objetos rápidos y START el menú."
+                    "hint": "Con el móvil en horizontal, dentro de una mazmorra. Sí: una fila pequeña muestra tus movimientos y los primeros objetos rápidos. En ambos casos, L abre los movimientos, R los ocho objetos rápidos y START y luego Objetos toda la bolsa."
                 },
                 "quickSlotsInstant": {
                     "label": "Usar al instante desde los accesos rápidos",
@@ -20724,6 +20724,7 @@
                 "page": "{{page}}/{{total}}",
                 "page_quick": "Ranuras rápidas {{from}} a {{to}}, página {{page}} de {{total}}",
                 "page_bag": "Resto de la bolsa, página {{page}} de {{total}}",
+                "more_slots": "Más accesos rápidos con objetos: {{count}}. R abre los ocho.",
                 "page_hint": "{{label}} ({{key}} o {{pad}})",
                 "system_aria": "Bolsa y menú"
             },

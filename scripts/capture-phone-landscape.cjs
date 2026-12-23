@@ -28,8 +28,14 @@ const { bootToHub, enterDungeon } = require('@singularity/pmd-capture/automation
 const ROOT = path.resolve(process.argv[2] || 'dist/apps/pmd-online-e2e/browser');
 const OUT = process.argv[3] || recordsDir('review', 'phone-landscape');
 const PREFIX = process.argv[4] || 'new';
-/** The four the owner is shown; `first-run-chat-locked`, `4-rescues` and `party-of-4` run when named. */
-const ONLY = (process.argv[5] || '1-hidden-by-default,2-turned-on,3-in-a-fight,4-smallest-phone').split(',');
+/**
+ * The full case: four moves with long names, eight quick slots and a fuller
+ * bag, with move 4 and slot 8 pressed at both sizes. The rest run when named:
+ * `1-hidden-by-default`, `2-turned-on`, `3-in-a-fight`, `4-smallest-phone`,
+ * `first-run-chat-locked`, `4-rescues`, `party-of-4`.
+ */
+const FULL = ['full-row', 'R-open-all-eight'];
+const ONLY = (process.argv[5] || FULL.join(',')).split(',');
 
 const SIZES = [{ width: 844, height: 390 }, { width: 640, height: 360 }];
 const DUNGEON = 'tiny-woods';
@@ -40,6 +46,10 @@ const FIRST_RUN_BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial'];
 const BEATS = [...FIRST_RUN_BEATS, 'square.chat-intro'];
 /** What quick slots 1-4 hold. */
 const ITEMS = [['oran_berry', 3, 'Oran Berry'], ['pecha_berry', 2, 'Pecha Berry'], ['max_elixir', 1, 'Max Elixir'], ['reviver_seed', 2, 'Reviver Seed']];
+const EIGHT = [...ITEMS, ['sleep_seed', 2, 'Sleep Seed'], ['blast_seed', 3, 'Blast Seed'], ['rawst_berry', 1, 'Rawst Berry'], ['escape_orb', 2, 'Escape Orb']];
+/** More of the bag than the slots hold. */
+const SPARE = [['heal_seed', 1], ['warp_seed', 2], ['luminous_orb', 1]];
+const LONG_MOVES = ['Dynamic Punch', 'Ancient Power', 'Thunder Wave', 'Double-Edge'];
 const RESCUES = ['Caterpie', 'Pidgey', 'Wurmple', 'Sunkern'];
 const PEERS = [
     { name: 'Mika', species: 'Eevee', hp: 31, maxHp: 44, floor: 1, rankTier: 3 },
@@ -130,9 +140,9 @@ async function enterFloor(page, keepAll = false) {
  * empty slot whether or not the row is drawn (today's landscape hides it),
  * and a tap picks the item. The tap also makes touch the last input again.
  */
-async function fillSlots(page) {
-    for (const [key, qty] of ITEMS) await page.evaluate(([k, n]) => window.__pmdTestApi.grantRunItems(k, n), [key, qty]);
-    for (const [index, [key, , name]] of ITEMS.entries()) {
+async function fillSlots(page, items = ITEMS) {
+    for (const [key, qty] of items) await page.evaluate(([k, n]) => window.__pmdTestApi.grantRunItems(k, n), [key, qty]);
+    for (const [index, [key, , name]] of items.entries()) {
         await onPlayerPhase(page);
         await page.keyboard.press(`Shift+Digit${index + 1}`);
         await page.locator('app-dungeon-ground-menu .item-entry', { hasText: name }).first().tap();
@@ -358,6 +368,68 @@ async function main() {
         await page.context().close();
     };
 
+    /** Four long-named moves, eight slots, a fuller bag; then move 4 and slot 8 by the deck. */
+    const fullRun = async viewport => {
+        const page = await newPage(viewport, BEATS, true);
+        await page.evaluate(async moves => {
+            const api = window.__pmdTestApi;
+            const [leader] = (await api.getRoster()).filter(entry => entry.partySlot === 0);
+            await api.updateRosterEntry(leader.id, { moves });
+        }, LONG_MOVES);
+        await enterFloor(page);
+        const known = await page.evaluate(() => window.__pmdTestApi.dungeonState().player.moveSlots.map(m => m.name));
+        if (known.join() !== LONG_MOVES.join()) throw new Error(`the leader knows ${known.join(', ')}`);
+        await page.evaluate(() => window.__pmdTestApi.clearEnemies());
+        for (const [key, qty] of SPARE) await page.evaluate(([k, n]) => window.__pmdTestApi.grantRunItems(k, n), [key, qty]);
+        await fillSlots(page, EIGHT);
+        await shoot(page, 'full-row');
+        const cut = await page.evaluate(() => Array.from(document.querySelectorAll('app-dungeon-move-cards .name'), el => ({
+            text: el.textContent.trim(),
+            cut: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
+            size: parseFloat(getComputedStyle(el).fontSize) * (el.getBoundingClientRect().width / el.offsetWidth),
+            box: el.closest('button').getBoundingClientRect().toJSON(),
+        })));
+        const where = `${viewport.width}x${viewport.height}`;
+        for (const c of cut) console.log(`  ${where} "${c.text}" ${c.cut ? 'CUT' : 'whole'}, ${c.size.toFixed(1)} px text in ${c.box.width.toFixed(0)}x${c.box.height.toFixed(0)}`);
+        if (cut.some(c => c.cut)) faulty = true;
+
+        const read = () => page.evaluate(() => {
+            const api = window.__pmdTestApi;
+            const state = api.dungeonState();
+            return { turn: state.turnNumber, pp: state.player.moveSlots.map(m => m.currentPp), bag: Object.fromEntries(api.runBagStacks().map(i => [i.itemKey, i.count])) };
+        });
+        const report = (what, happened) => console.log(`  ${where} ${what}: ${happened}`);
+        // Move 4: L and its spoke, then its own button in the row.
+        for (const [what, press] of [
+            ['L, then the 4th move', async () => { await pressDeck(page, '.shoulder-l'); await page.locator('.wheel .spoke.left').first().tap(); }],
+            ['the 4th move in the row', () => page.locator('app-dungeon-move-cards [data-slot="4"]').tap()],
+        ]) {
+            await settled(page);
+            const was = await read();
+            await press();
+            await page.waitForFunction(t => window.__pmdTestApi.dungeonState().turnNumber > t, was.turn);
+            await settled(page);
+            const now = await read();
+            const line = await page.evaluate(() => window.__pmdTestApi.dungeonState().messages.at(-1));
+            if (now.pp[3] !== was.pp[3] - 1) throw new Error(`${what} did not use Double-Edge`);
+            report(what, `${LONG_MOVES[3]} PP ${was.pp[3]} to ${now.pp[3]}, turn ${was.turn} to ${now.turn}, log ${JSON.stringify(line)}`);
+        }
+        // Slot 8: R and its spoke, then A twice down to Use.
+        await settled(page);
+        await pressDeck(page, '.shoulder-r');
+        await page.locator('app-dungeon-item-wheel .spoke[data-quick-slot="8"]').waitFor();
+        await shoot(page, 'R-open-all-eight');
+        const wheel = await page.locator('app-dungeon-item-wheel .spoke').evaluateAll(els => els.map(el => el.getAttribute('aria-label')));
+        report('R', `${wheel.length} slots: ${wheel.join(' | ')}`);
+        await page.locator('app-dungeon-item-wheel .spoke[data-quick-slot="8"]').tap();
+        await page.locator('app-dungeon-ground-menu .ground-menu').waitFor();
+        const title = await page.locator('app-dungeon-ground-menu .menu-title').first().innerText();
+        const rows = await page.locator('app-dungeon-ground-menu [role="option"]').allInnerTexts();
+        if (!title.includes(EIGHT[7][2])) throw new Error(`slot 8 opened "${title}"`);
+        report('R, then slot 8', `opened "${title.trim()}": ${rows.map(row => row.trim()).join(', ')}`);
+        await page.context().close();
+    };
+
     const partyRun = async viewport => {
         const page = await newPage(viewport, BEATS);
         await enterFloor(page);
@@ -401,6 +473,7 @@ async function main() {
     };
 
     const runs = [
+        [fullRun, FULL, SIZES],
         [usualRun, USUAL, SIZES.slice(0, 1)],
         [smallRun, ['4-smallest-phone'], SIZES.slice(1)],
         [partyRun, ['party-of-4'], SIZES],
