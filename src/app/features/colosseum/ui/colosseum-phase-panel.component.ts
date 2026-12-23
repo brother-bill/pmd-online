@@ -43,7 +43,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * is a lib scroll region (`app-pmd-scroll-shell` + `appPmdDialogScroll`), so
  * a 30-a-side scouting report scrolls by wheel, touch, and the arrow keys or
  * d-pad on its bar, and never runs off the screen. The step's primary action
- * sits in the footer, outside the scroll, where it is always reachable.
+ * sits in the footer, outside the scroll, where it is always reachable, and
+ * a refusal is said right above it.
  * Each scouted species' moves are `libGameBtn`s with `appMovePreview`, so
  * pointing, focus or a tap shows what a move does (`app-move-preview`).
  */
@@ -163,27 +164,32 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                         <ng-container [ngTemplateOutlet]="slotsTpl" />
                         <div class="pieces">
                             @for (piece of run.stallOffer(); track piece.id; let i = $index) {
+                                @let short = bought(i) ? 0 : missing(price(piece));
                                 <button type="button"
                                     libGameBtn variant="card"
-                                    [attr.aria-disabled]="blockedPick() || bought(i) || null"
+                                    [class.unaffordable]="short > 0"
+                                    [attr.aria-disabled]="short > 0 || blockedPick() || bought(i) || null"
                                     [attr.aria-pressed]="bought(i)"
                                     [attr.data-testid]="'colosseum-stall-' + i"
                                     [disabled]="store.busy()"
-                                    (click)="buyStall(i)">
+                                    (click)="buyStall(i, piece)">
                                     <app-colosseum-piece [piece]="piece">
                                         <span class="price">
                                             {{ bought(i) ? t('story.colosseum.stall.bought') : t('story.colosseum.stall.price', { amount: fmt(price(piece)) }) }}
                                         </span>
                                     </app-colosseum-piece>
+                                    <ng-container [ngTemplateOutlet]="missingTpl" [ngTemplateOutletContext]="{ short }" />
                                 </button>
                             }
                             @for (stack of run.stallStacks(); track stack.item; let i = $index) {
+                                @let short = stackBought(i) ? 0 : missing(stackCost(stack.item));
                                 @if (!stackBought(i)) {
                                     <ng-container [ngTemplateOutlet]="pouchSlotsTpl" [ngTemplateOutletContext]="{ item: stack.item }" />
                                 }
                                 <button type="button"
                                     libGameBtn variant="card"
-                                    [attr.aria-disabled]="stackBought(i) || stackBlocked(stack.item) || null"
+                                    [class.unaffordable]="short > 0"
+                                    [attr.aria-disabled]="short > 0 || stackBought(i) || stackBlocked(stack.item) || null"
                                     [attr.aria-pressed]="stackBought(i)"
                                     [attr.data-testid]="'colosseum-stall-stack-' + i"
                                     [disabled]="store.busy()"
@@ -192,14 +198,12 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                                     <span class="price">
                                         {{ stackBought(i) ? t('story.colosseum.stall.bought') : t('story.colosseum.stall.price', { amount: fmt(stackCost(stack.item)) }) }}
                                     </span>
+                                    <ng-container [ngTemplateOutlet]="missingTpl" [ngTemplateOutletContext]="{ short }" />
                                 </button>
                             }
                         </div>
                         <ng-container [ngTemplateOutlet]="pouchTpl" />
                     }
-                }
-                @if (refusalText(); as refusal) {
-                    <p class="refusal" data-testid="colosseum-refusal">{{ refusal }}</p>
                 }
             </div>
         </app-pmd-scroll-shell>
@@ -268,6 +272,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             <span class="stack-text">{{ itemText(stack.item) }}</span>
         </ng-template>
 
+        <!-- How far short the purse is of a stall card's price. -->
+        <ng-template #missingTpl let-short="short">
+            @if (short > 0) {
+                <span class="missing" data-testid="colosseum-stall-missing">{{ t('story.colosseum.stall.missing', { amount: fmt(short) }) }}</span>
+            }
+        </ng-template>
+
         <!-- The run's pouch, as it stands. -->
         <ng-template #pouchTpl>
             <p class="note pouch-line" data-testid="colosseum-pouch">
@@ -293,7 +304,12 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
         </ng-template>
 
+        <!-- Outside the scroll, so a refusal is on screen wherever the list
+             stands. The HUD's live region speaks it. -->
         <div class="foot">
+            @if (refusalText(); as refusal) {
+                <p class="refusal" data-testid="colosseum-refusal">{{ refusal }}</p>
+            }
             @switch (phaseKey()) {
                 @case ('start') {
                     @if (run.gateOpen() && canPay()) {
@@ -458,6 +474,19 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .price {
                 color: var(--pmd-gold, #f8d030);
+            }
+            /* Out of the purse's reach: the card's content goes gray, but the
+               line that says how much is missing keeps its full contrast, so
+               the lib's dim (the whole button) is lifted here. */
+            .lib-game-btn.unaffordable {
+                opacity: 1;
+            }
+            .unaffordable > :not(.missing) {
+                opacity: 0.7;
+                filter: grayscale(1);
+            }
+            .missing {
+                color: var(--pmd-warn, #ffb347);
             }
             .stack-row {
                 display: flex;
@@ -635,6 +664,11 @@ export class ColosseumPhasePanelComponent {
         return stallPrice(piece.rarity) ?? 0;
     }
 
+    /** How much more than the purse holds something at `price` costs; 0 when the purse covers it. */
+    protected missing(price: number): number {
+        return Math.max(0, price - (this.receipt()?.run.purse ?? 0));
+    }
+
     protected bought(i: number): boolean {
         return this.receipt()?.stallBought.includes(i) ?? false;
     }
@@ -682,8 +716,9 @@ export class ColosseumPhasePanelComponent {
         this.replaceStack.set(null);
     }
 
+    /** As `buyStall`: a press the purse cannot cover goes through, to be refused out loud. */
     protected async buyStack(i: number, item: ConsumableId): Promise<void> {
-        if (this.stackBought(i) || this.stackBlocked(item)) return;
+        if (this.stackBought(i) || (this.stackBlocked(item) && this.missing(this.stackCost(item)) === 0)) return;
         const replace = this.needsSwap(item) ? (this.replaceStack() ?? undefined) : undefined;
         await this.store.run(a => a.buyStallStack(i, replace));
         this.replaceStack.set(null);
@@ -709,8 +744,9 @@ export class ColosseumPhasePanelComponent {
         this.replaceSlot.set(null);
     }
 
-    protected async buyStall(i: number): Promise<void> {
-        if (this.blockedPick() || this.bought(i)) return;
+    /** A press the purse cannot cover goes through: the run refuses it, and the footer says so. */
+    protected async buyStall(i: number, piece: KitPiece): Promise<void> {
+        if (this.bought(i) || (this.blockedPick() && this.missing(this.price(piece)) === 0)) return;
         const replace = this.kitFull() ? (this.replaceSlot() ?? undefined) : undefined;
         await this.store.run(a => a.buyStall(i, replace));
         this.replaceSlot.set(null);

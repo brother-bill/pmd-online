@@ -668,6 +668,10 @@ Spoils after every bout, win or lose. That gives a loss too much, given R4.
   banking them is the stall's decision.
 - Prices are fixed Poké, no longer shares of a buy-in (§5.1).
 - A purchase can never take the purse below 0.
+- What the purse cannot cover is grayed out, stays focusable, and says how
+  much is missing ("You need 30 P more."). A visit where every item costs
+  more than the purse is skipped (owner 2026-12-22); a run saved at the
+  stall before that still opens on it.
 
 ### §4.2 Kit pieces as army-wide relics
 

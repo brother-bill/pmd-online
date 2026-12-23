@@ -46,7 +46,9 @@ import {
 import { FINAL_BOUT, cardSpecies, drawOpponents } from './colosseum-opponents';
 import { ColosseumSim, spawnTiles } from './colosseum-sim';
 import { EMPTY_DAILY_RECORD, dailyBoutSeed, dailyRunSeed, finishDaily, type DailyRecord } from './colosseum-daily';
-import { stackPrice } from './colosseum-consumables';
+import { armyStallOpen, stallPrice } from './colosseum-army-run';
+import { CONSUMABLE_IDS, stackPrice } from './colosseum-consumables';
+import { makePiece } from './colosseum-kit';
 import type { ColosseumEvent, ColosseumSide, ConsumableUse } from './colosseum-types';
 
 const C = BALANCE.colosseum;
@@ -362,6 +364,73 @@ describe('the army grows by one a bout (§1.3)', () => {
         expect(buyArmyStallPiece(poor, expectOf(poor), cheap, room, TODAY)).toEqual({ ok: false, reason: 'price' });
         const shut = ok(closeArmyStall(r, expectOf(r), TODAY)).receipt;
         expect(armyPhase(shut)).toBe('place');
+    });
+
+    describe('a stall the purse cannot shop at (owner 2026-12-22)', () => {
+        /** Bout 1 won, bout 2 lost, the recruit still to take: the pick right before the stall. */
+        const beforeStall = (seed: number, purse?: number): ArmyReceipt => {
+            const r = fight(toPlacement(fight(toPlacement(started(seed)), 'red').receipt), 'blue').receipt;
+            expect(armyPhase(r)).toBe('recruit');
+            return purse === undefined ? r : { ...r, run: { ...r.run, purse } };
+        };
+        const cheapest = (r: ArmyReceipt) =>
+            Math.min(...armyStallOffer(r).map(p => stallPrice(p.rarity)!), ...armyStallStacks(r).map(s => stackPrice(s.item)));
+        /** The first run seed whose stall before bout 3 starts at `price`. */
+        const seedFrom = (price: number): number => {
+            for (let seed = 1; seed < 400; seed++) if (cheapest(beforeStall(seed)) === price) return seed;
+            throw new Error(`no stall starts at ${price} P`);
+        };
+        const { seed: SEED_PRICE, orb: ORB_PRICE } = C.stallStackPrices;
+
+        it('is skipped at 50 P, where every item costs more', () => {
+            const r = beforeStall(RUN_SEED);
+            expect(r.run.purse).toBe(50);
+            expect(armyStallOpen(r.run)).toBe(true);
+            expect(cheapest(r)).toBeGreaterThan(50);
+            const next = pickOnce(r);
+            expect(armyPhase(next)).toBe('place');
+            expect(next.stallBought).toEqual([]);
+            expect(reload(next)).toEqual(next);
+        });
+
+        it('opens at 80 P when a seed is on offer, not at 79 P, and not at 80 P with only dearer things', () => {
+            const withSeed = seedFrom(SEED_PRICE);
+            expect(armyPhase(pickOnce(beforeStall(withSeed, SEED_PRICE)))).toBe('stall');
+            expect(armyPhase(pickOnce(beforeStall(withSeed, SEED_PRICE - 1)))).toBe('place');
+            const orbsOnly = seedFrom(ORB_PRICE);
+            expect(armyPhase(pickOnce(beforeStall(orbsOnly, SEED_PRICE)))).toBe('place');
+            expect(armyPhase(pickOnce(beforeStall(orbsOnly, ORB_PRICE)))).toBe('stall');
+        });
+
+        it('is skipped after the Spoils too, a piece, the pouch or a pass', () => {
+            const won = fight(toPlacement(fight(toPlacement(started()), 'red').receipt), 'red').receipt;
+            const at = pickOnce({ ...won, run: { ...won.run, purse: 50 } });
+            expect(armyPhase(at)).toBe('spoils');
+            const e = expectOf(at);
+            for (const step of [takeArmySpoils(at, e, 0, undefined, TODAY), takeArmySpoils(at, e, -1, undefined, TODAY), takeArmySpoilsPouch(at, e, undefined, TODAY)]) {
+                expect(armyPhase(ok(step).receipt)).toBe('place');
+            }
+        });
+
+        it('still opens when the run was saved at it, sells nothing, and says the purse is why', () => {
+            const saved = reload({ ...pickOnce(beforeStall(RUN_SEED)), pick: 'stall' })!;
+            expect(armyPhase(saved)).toBe('stall');
+            // A full kit and a full pouch are not the reason either.
+            const kit = [
+                makePiece('a', 'muscleBand', 'common', { value: 8 })!,
+                makePiece('b', 'muscleBand', 'common', { value: 8 })!,
+                makePiece('c', 'muscleBand', 'common', { value: 8 })!,
+            ];
+            expect(kit).toHaveLength(C.kitSlots);
+            const items = CONSUMABLE_IDS.filter(id => !armyStallStacks(saved).some(s => s.item === id))
+                .slice(0, C.pouchSlots)
+                .map(item => ({ item, count: 1 }));
+            for (const r of [saved, { ...saved, run: { ...saved.run, kit, items } }]) {
+                expect(buyArmyStallPiece(r, expectOf(r), 0, undefined, TODAY)).toEqual({ ok: false, reason: 'price' });
+                expect(buyArmyStallStack(r, expectOf(r), 0, undefined, TODAY)).toEqual({ ok: false, reason: 'price' });
+            }
+            expect(armyPhase(ok(closeArmyStall(saved, expectOf(saved), TODAY)).receipt)).toBe('place');
+        });
     });
 });
 
