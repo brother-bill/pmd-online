@@ -153,7 +153,7 @@ async function floor(move: string, seat: Seat, foeHp = 1) {
                 queueRounds();
                 resolve(true);
             }, HIT_MS + 50));
-            return { settled, swungTo: () => undefined };
+            return { settled };
         };
     }
     const run = engine.run();

@@ -70,10 +70,6 @@ export const CDN_ROOTS: readonly string[] = [
     'video',
 ];
 
-/** Why the lookalike icons wait (`ItemDef.lookalike.icon`). */
-const LOOKALIKE_ICONS =
-    "painnodanna's lookalike item icons (doc 06 §3.12), staged under docs/art/lookalikes/cdn/; the bag and the floor show the counterpart's sprite until the upload";
-
 /**
  * Keys the client asks for that the CDN does not carry yet, each waiting on
  * an upload only the owner can run (a production write). Emptied on
@@ -100,67 +96,7 @@ const LOOKALIKE_ICONS =
  * make a red check green. Remove a key once it answers 200 (the audit says
  * which) and `--write` records it.
  */
-export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
-    'item/Belt_Purple.None.png': 'owner procuring, #7097',
-    'item/Belt_Red.None.png': 'owner procuring, #7097',
-    'item/Berry_Oren.None.png': LOOKALIKE_ICONS,
-    'item/Bottle_Blue.None.png': 'owner procuring, #7097',
-    'item/Brooch_Gold.None.png': 'owner procuring, #7097',
-    'item/Cape_White.None.png': 'owner procuring, #7097',
-    'item/Charm_DarkBlue.None.png': 'owner procuring, #7097',
-    'item/Charm_Gray.None.png': 'owner procuring, #7097',
-    'item/Charm_Yellow.None.png': 'owner procuring, #7097',
-    'item/Crystal_Pink.None.png': 'owner procuring, #7097',
-    'item/Fang_Gray.None.png': 'owner procuring, #7097',
-    'item/Gummi_Wander.None.png': LOOKALIKE_ICONS,
-    'item/Hair_Brown.None.png': 'owner procuring, #7097',
-    'item/Hat_Blue.None.png': 'owner procuring, #7097',
-    'item/Hat_Gold.None.png': 'owner procuring, #7097',
-    'item/Hat_Gray.None.png': 'owner procuring, #7097',
-    'item/Hat_Yellow.None.png': 'owner procuring, #7097',
-    'item/Heart_2_Pink.None.png': 'owner procuring, #7097',
-    'item/Horn_DarkBlue.None.png': 'owner procuring, #7097',
-    'item/Horn_Tan.None.png': 'owner procuring, #7097',
-    'item/Key_LightBlue.None.png': 'owner procuring, #7097',
-    'item/Leaf_Green.None.png': 'owner procuring, #7097',
-    'item/Medal_Gray.None.png': 'owner procuring, #7097',
-    'item/Medicine_Mix.None.png': LOOKALIKE_ICONS,
-    'item/Orb_LightPurple.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Blue.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Gold.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Purple.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Red.None.png': 'owner procuring, #7097',
-    'item/Rock_2_White.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Yellow.None.png': 'owner procuring, #7097',
-    'item/Rock_Gone.None.png': LOOKALIKE_ICONS,
-    'item/Rock_Gravely.None.png': LOOKALIKE_ICONS,
-    'item/Scarf_2_Blue.None.png': 'owner procuring, #7097',
-    'item/Seed_Dough.None.png': LOOKALIKE_ICONS,
-    'item/Seed_Pink.None.png': 'owner procuring, #7097',
-    'item/Seed_Reviser.None.png': LOOKALIKE_ICONS,
-    'item/Seed_Slip.None.png': LOOKALIKE_ICONS,
-    'item/Seed_Via.None.png': LOOKALIKE_ICONS,
-    'item/Silk_Clear.None.png': 'owner procuring, #7097',
-    'item/Silk_Magenta.None.png': 'owner procuring, #7097',
-    'item/Silk_Violet.None.png': 'owner procuring, #7097',
-    'item/Slab_Yellow.None.png': 'owner procuring, #7097',
-    'item/Song_Blue.None.png': 'owner procuring, #7097',
-    'item/Specs_Gray.None.png': 'owner procuring, #7097',
-    'item/Tail_2_White.None.png': 'owner procuring, #7097',
-    'item/Tail_Brown.None.png': 'owner procuring, #7097',
-    'item/Tooth_White.None.png': 'owner procuring, #7097',
-    'item/Torc_Blue.None.png': 'owner procuring, #7097',
-    'item/Torc_Gold.None.png': 'owner procuring, #7097',
-    'item/Torc_Gray.None.png': 'owner procuring, #7097',
-    'item/Torc_LightBlue.None.png': 'owner procuring, #7097',
-    'item/Torc_Red.None.png': 'owner procuring, #7097',
-    'item/Torc_Silver.None.png': 'owner procuring, #7097',
-    'item/Wing_LightBlue.None.png': 'owner procuring, #7097',
-    'sound/battle/DUN_Throw_Arc.mp3':
-        'the throw sound (epic #85, owner 2026-12-19); encoded from the rip\'s Ogg into cdn-upload/, 2026-12-20',
-    'sound/battle/DUN_Throw_Spike.mp3':
-        'the throw sound (epic #85, owner 2026-12-19); encoded from the rip\'s Ogg into cdn-upload/, 2026-12-20',
-};
+export const PENDING_UPLOAD: Readonly<Record<string, string>> = {};
 
 /**
  * Files whose keys are written relative to a CDN folder the code joins on
