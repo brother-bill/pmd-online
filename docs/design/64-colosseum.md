@@ -3128,7 +3128,8 @@ public day key, as in doc 87 §4.2's first step, so somebody who reads the code
 can work out a future card and its bouts on the build they hold. The same goes
 for a friend who has played today's card and tells you how it went. With no
 ranking this costs other players nothing, and §16.4 says why it mints nothing.
-If Q-D5 ever becomes a board, the server has to hold the seed.
+This section first said that a board would need the server to hold the seed.
+The friends ranking looks at that again (§16.6.2, Q-F1).
 
 ### §16.4 Why the money adds no faucet
 
@@ -3161,6 +3162,250 @@ the authority**: where a brief and §16 differ, §16 wins. It was first written 
 
 **What the answers change for these lanes:** to be filled in from the owner's
 answers.
+
+### §16.6 The friends ranking
+
+_Status: **planned 2026-12-23, not built; Q-F1 to Q-F3 (§16.6.2) wait for the
+owner.** Written by fleet job 11317 for #6469, on the owner's answer to Q-D5
+(2026-12-22): "Yes, plus a friends ranking (needs server work)". The code was
+read at pmd-online `1be1c4806` with #7542's branch, pmd-shared `51b8a84` and
+api-time `7b3d8e65`. The sections below are written to the recommended picks._
+
+#### §16.6.1 In one screen
+
+**You and your friends, ranked on today's Daily Card.** Bouts won come first,
+then Poké paid, which is the rule the best day already uses. The game sends
+your result by itself when the run ends. A *Friends ranking* button on the
+arena's start panel and on the day's result opens the list.
+
+- **Friends only.** There is no public list.
+- **Rank never pays.** No Poké, item, badge or cosmetic reads it.
+- **Offline play still counts**, if the result is sent before the next game
+  day ends. A guest plays the same card and is not ranked.
+- **The server believes the result.** It checks who sent it, which day it is
+  for, that it is that account's first for the day, and that the card's rules
+  allow it. It cannot tell that the run was played (§16.6.4).
+
+#### §16.6.2 Questions for the owner
+
+| # | Question | Recommended | Alternative |
+|---|---|---|---|
+| **Q-F1** | **Where does the day's seed come from, now that there is a ranking?** §16.3 said a board would need the server to hold it | **Keep the public seed.** The card works offline and for guests, and it is the same for everybody. The cost: somebody who reads the code can work out tomorrow's card. Hiding it would not stop cheating here, because the same person could simply send a made-up result | The server holds the seed and opens each attempt, as the Daily Descent does. Tomorrow's card is then secret and one attempt a day holds on every device. But an offline or guest player gets a different card, a start waits on the server, and #7542's seed rule is rebuilt |
+| **Q-F2** | **What do you see before you have finished today's card?** Everybody plays the same bouts, so a friend's result is a hint | **Who has played, without their results.** The results appear when your own run ends. Yesterday's ranking is always open | Everything, at once. A friend's score is then a target to beat, and "lost bout 3" is a warning |
+| **Q-F3** | **Which days does it show?** | **Today and yesterday.** Each day is its own contest, and missing one costs nothing | Also a running total, such as days won this month. It rewards turning up every day, which is why Q-D4 left out a streak |
+
+#### §16.6.3 What is ranked
+
+- **The order** is `betterDaily`'s: more bouts won, then more Poké paid. Equal
+  on both shares a rank, and the next rank skips (1, 1, 3), as on the seeded
+  boards.
+- **Every finished run counts**, however it ended: champion, cashed out, out of
+  hearts. A run in play does not, nor does a card called off by a new bank,
+  which gives the attempt back.
+- **The first result of the day counts**, not the best. One attempt a day is
+  enforced in the save, and an account has two save slots and any number of
+  devices. The server keeps the first result it receives for the account and
+  the day, and answers any later one with the stored one.
+- **Only the same card is compared.** Two builds can deal different cards on
+  one day, and §16.3 says a different card code means the results do not
+  compare. So ranks are counted per code. The player's own code comes first,
+  and the others follow under *Played a different card*, each with its own
+  ranks. Before the player has a result, their code is their build's.
+
+#### §16.6.4 What the server checks
+
+The shape is the café Weekly Shift's (doc 45 §20.4): the result is the
+client's word, a bound refuses the impossible, only friends see it, and it
+pays nothing. The café's server half was never built, so there is no table to
+reuse. This plan builds one that the café can join (§16.6.5).
+
+| | What | How |
+|---|---|---|
+| Verifies | Who sent it | The signed-in session |
+| Verifies | The day | By the server's clock: today's game day or the one before. That leaves time for a run finished after 02:00, or offline |
+| Verifies | One result an account and day | A unique index. The first one stays |
+| Verifies | The account may take part | The one standing check (§16.6.6) |
+| Bounds | The result is one the rules allow | The table below |
+| Believes | **That the run was played, and how it went** | Nothing checks it |
+
+**The bound.** `colosseumDailyResultFits` in pmd-contracts, pure, over the
+outcomes, the end and the Poké. The purse is the sum of the prizes for the
+bouts won before the Final. The stall can only lower it, so the Poké has a
+ceiling and not one exact value.
+
+| End | Outcomes | Poké paid |
+|---|---|---|
+| `champion` | 6, the last a win, at most 1 loss | From 1,500 to twice the purse plus 1,500 |
+| `cashOut` | 0 to 5, at most 1 loss | At most the purse |
+| `finalDrawn` | 6, the last a draw, at most 1 loss | At most the purse |
+| `finalLost` | 6, the last the only loss | At most the purse |
+| `betLost` | 6, the last a loss, at most 2 losses, and a win before it | 0 |
+| `hearts` | The last bout is the 2nd loss | At most half the purse, rounded down |
+
+`calledOff` is never sent. The numbers (6 bouts, 2 hearts, the prizes) are
+copied into pmd-contracts. A pmd-online spec holds them equal to
+`BALANCE.colosseum` and drives the real reducer over every sequence of
+outcomes, with and without the bet, so an honest result is never refused.
+**Raising a prize therefore ships the server first.**
+
+**What this leaves open, said plainly:** a made-up perfect run (6 wins, 5,400
+Poké) passes, because a real one looks the same. The people who see it are the
+sender's friends, and it earns nothing. That is the limit doc 87 §3 and doc 45
+§20.4 already accept.
+
+**Doc 100's rules, applied.** It takes from nobody, and no save figure becomes
+Vault Poké. A flag refuses nothing, and a person's decision does (doc 100
+§4.4). A refused result is logged and raises no flag.
+
+**A replay on the server is possible later and is not planned.** The sim runs
+without Phaser, and the day's seeds are known. It would need every pick,
+formation and order recorded and sent, and the sim with its bank moved where
+api-time can import it. Doc 100 §4.9 says when a replay becomes worth
+building, and a friends-only list that pays nothing is not that case.
+
+#### §16.6.5 The table and the routes, shared
+
+**One table, `pmd_friend_board_result`**, for any friends board whose result is
+sent once and believed:
+
+| Column | For the Daily Card |
+|---|---|
+| `user_id` | The account |
+| `board` | `colosseum-daily` |
+| `key` | The game day key |
+| `variant` | The card code. Ranks are counted within it |
+| `score`, `tiebreak` | Bouts won, and Poké paid. The server works them out from the result and never takes them from the client |
+| `detail` (jsonb) | The outcomes and the end |
+| `received_at` | The server's time |
+
+It is unique on (`user_id`, `board`, `key`), and that index also serves the
+read, which asks for at most 101 accounts. A send deletes its own account's
+rows older than 30 days, so it needs no cron. **It needs a migration**, which
+an operator generates.
+
+**Two routes, signed in:**
+
+- `PUT /pmd/friend-boards/{board}/{key}` sends the caller's result. The answer
+  is the stored result and whether it is the one just sent (`counted`). Sending
+  again is harmless. Refusals: 400 `friend-board.impossible`, 409
+  `friend-board.closed` (not today or yesterday), and the standing check's 403.
+- `GET /pmd/friend-boards/{board}?key=` answers the ranked rows and `friends`,
+  how many friends the caller has. A row carries the rank, `userId`, `you`, the
+  chosen name or pseudonym, its portrait, the card code, the outcomes, the end
+  and the Poké.
+
+**The café's board, if it is built, is a row in `FRIEND_BOARDS`**: its period
+(the week), its own result shape and ceiling, and a *best counts* rule beside
+*first counts*. The table and both routes stay as they are. The seeded runs
+keep `pmd_seeded_attempt`: their attempts are opened by the server and timed by
+it, and one account can have many in a week.
+
+#### §16.6.6 Who sees whom, and held accounts
+
+- **The caller and their friends, decided before any result is read**
+  (`friendIdsOf`, as `SeededBoardService` does it). Removing or blocking a
+  friend takes each off the other's list at the next read. A deleted account is
+  left off.
+- **A banned or frozen account** is `accountHold`'s answer, the check every
+  other door uses:
+  - **Its rows are left off its friends' rankings** while the hold lasts
+    (`accountsOnHold`), and they come back when it ends.
+  - **Its results are refused** with 403 `online_banned` or `frozen`. The game
+    says why in words (`accountHoldIn`), and keeps the result in the save. If
+    the hold ends in time, the result is sent then.
+  - **It can still play the card**, keep its best day, be paid and copy its
+    line. That is its own save. It can also still read its friends' ranking,
+    without its own row.
+- **Resetting a save keeps the day's row.** The reset must not hand back a day,
+  as with the daily claims (`account-reset.ts`).
+
+#### §16.6.7 What the player sees
+
+The dialog follows the seeded runs' friends board: a plain table, *Today* and
+*Yesterday* as two `libGameBtn`s with `aria-pressed`, "(you)" in words, and
+*Try again* when it cannot be read. The columns are rank, player, bouts won,
+the bouts in order, Poké and how it ended. The bouts are letters, with the
+words for a screen reader.
+
+| State | What it says |
+|---|---|
+| Today's card not finished (Q-F2) | The names of the friends who have played, and "Finish today's card to see how they did." |
+| **No friends yet** | Your own result if you have one, "Add friends to see how they did on the same card.", and a **Friends** button that opens `FRIENDS_DIALOG` |
+| Friends, but none has played | Your own row, and "None of your friends has played this card yet." |
+| Nobody has played, you included | "Nobody has played today's card yet." |
+| A guest | "The ranking needs an account. Your result stays in this save." |
+| Offline, or the server cannot answer | "The ranking cannot be read right now.", with *Try again* |
+| A build with no server | The online-only notice every server dialog shows |
+| Account banned or under review | The reason, over the friends' ranking |
+
+**The day's result** gains one line on where it stands: on your friends'
+ranking, waiting to be sent, not sent because you are a guest, not sent because
+of a hold, too late to count, or "Your first result today is the one your
+friends see." when another save slot or device was first.
+
+**Sending** rides a landed save push (`SavePushedEvents`), as the lantern does.
+That push has already proved the session, the connection and that this save is
+this account's, so a guest's save is never sent as somebody else's. The answer
+is kept on the day's row in `colosseum.daily.v1` as an optional `sent`, so
+there is no schema bump. The record holds one day: a result still unsent when
+the next card is started is never sent.
+
+#### §16.6.8 Behavior (decided)
+
+Technical calls of this plan, which the owner can overrule:
+
+- Friends see results without a separate opt-in, as on the seeded runs' friends
+  board.
+- The first result counts, per account, across save slots and devices.
+- Ranks are per card code, and other codes are shown apart.
+- A result is accepted until the end of the next game day.
+- A held account's result is refused and said, not stored in silence.
+- The bouts in order are shown, because two results with the same wins read
+  differently.
+
+#### §16.6.9 Tickets
+
+Three, in order. The blocks are what fleet job 11317 files once Q-F1 to Q-F3
+are answered.
+
+| Ticket | Builds | After | Changes with |
+|---|---|---|---|
+| friend-board-contracts | The board list, the Daily Card's result and its bound, both routes | #7543 | Q-F1 |
+| friend-board-api | The table (**migration required**) and the two routes | friend-board-contracts | Q-F1 |
+| friend-board-client | Sending, the dialog, the result's line, the manual | friend-board-api, #7543, #7544 | Q-F1, Q-F2, Q-F3 |
+
+```
+FLEET_TICKET_BEGIN
+pmd-contracts: the friend boards' routes, and the Colosseum Daily Card's result with its bound
+key: friend-board-contracts
+touches: libs/pmd-shared/pmd-contracts/src/friend-board.ts, libs/pmd-shared/pmd-contracts/src/core.ts, libs/pmd-shared/pmd-contracts/src/http/pmd-friend-boards/routes.ts, libs/pmd-shared/pmd-contracts/src/http/pmd.ts, libs/pmd-shared/pmd-contracts/src/http/index.ts, libs/pmd-shared/pmd-contracts/test/friend-board.spec.ts, libs/pmd-shared/pmd-contracts/test/http-routes.spec.ts, libs/contracts/src/http-routes.ts, libs/contracts/src/http/document.ts, libs/contracts/openapi/bundled.yaml
+apps: singularity
+depends_on: #7543
+pmd-online doc 64 §16.6 is the authority (§16.6.3 to §16.6.5). A new friend-board.ts: FRIEND_BOARDS, one row today, 'colosseum-daily' { period: 'day', keep: 'first' }; COLOSSEUM_DAILY_RULES (6 bouts, 2 hearts, prizes 50, 200, 350, 550, 800, the Final's 1,500, the bet's multiple 2, the bust share 0.5); ColosseumDailyResultSchema { code (1 to 4 of 0-9A-Z), outcomes (W, L or D, at most 6), end (ArmyEndReason without calledOff), paid }; the pure colosseumDailyResultFits(result), which is §16.6.4's table, and colosseumDailyScore(result) → { score: bouts won, tiebreak: paid }; friendBoardKeysOpen(board, now) → today's and yesterday's game day keys; the row and response schemas (rows at most FRIEND_LIMITS.maxFriends + 1, and `friends`, the count); FRIEND_BOARD_ERRORS impossible 'friend-board.impossible' (400) and closed 'friend-board.closed' (409) with their statuses. Routes in http/pmd-friend-boards/routes.ts, on pmd-seeded's pattern: PUT /pmd/friend-boards/{board}/{key} (200 { counted, result }; 400, 401, 403 with the standing codes, 409, 429) and GET /pmd/friend-boards/{board}?key= (200, 400, 401, 429), then httpRoutes, the tag and the bundled document in libs/contracts. Do not build the café's row. Specs: every row of §16.6.4's table at its edges, the 5,400 ceiling, a loss too many, a result one Poké over; the open keys around 02:00 New York time and both DST changes. Acceptance: pmd-contracts build and node tests; the browser tsconfig accepts the file; libs/contracts tests, and its OpenAPI bundle regenerates.
+FLEET_TICKET_END
+```
+
+```
+FLEET_TICKET_BEGIN
+api-time: the friend boards' table and routes, for the Colosseum's Daily Card [MIGRATION REQUIRED]
+key: friend-board-api
+touches: apps/api-time/src/app-modules/pmd/friend-boards/**, apps/api-time/src/entities/pmd/pmd-friend-board-result.entity.ts, apps/api-time/src/entities/pmd/index.ts, apps/api-time/src/mikro-orm.config.ts, apps/api-time/src/app-modules/pmd/pmd.module.ts, apps/api-time/src/app-modules/pmd/account-standing/account-standing.service.ts, apps/api-time/src/app-modules/pmd/account-standing/account-standing.integration.spec.ts, apps/api-time/src/app-modules/pmd/account-reset.ts, apps/api-time/src/app/throttlers.ts, apps/api-time/src/app/cross-user/pmd.fixtures.ts
+apps: api-time
+depends_on: friend-board-contracts
+MIGRATION REQUIRED: one new table. Change the entity and say so in the handoff; never write the migration (an operator generates it, one pending at a time). pmd-online doc 64 §16.6.4 to §16.6.6 is the authority. Entity PmdFriendBoardResult (pmd_friend_board_result): user, board, key, variant, score, tiebreak, detail jsonb, receivedAt; unique (user, board, key), and no other index. PUT: 400 on a key that is no game day, AccountStandingService.assertMayEarnAndTrade, friendBoardKeysOpen by the server's clock (409), colosseumDailyResultFits (400, logged, no flag), then insert ON CONFLICT DO NOTHING and read back, so two racing sends agree; the score and tiebreak are computed here, never read from the body; delete the caller's own rows older than 30 days in the same transaction. GET: friendIdsOf plus the caller, decided before any result is read, minus accountsOnHold and soft-deleted accounts; named by bylinesFor; ranked per variant by score, then tiebreak, ties sharing a rank (1, 1, 3); `friends` is the friend count before anybody is left off. Add the two routes to AccountStandingService's table of doors, the kept row to account-reset.ts's docblock, two throttle buckets with their reasons (about 20 sends an hour, 60 reads a minute), and the cross-user fixtures (A, no friend of B's, never sees B's row). Specs: the first result stays against a better later one; a race; yesterday accepted and the day before refused; an impossible result; a banned and a frozen account refused, left off a friend's list, and back after the hold; two card codes ranked apart; no friends. Acceptance: api-time lint, both typechecks, unit and integration tests.
+FLEET_TICKET_END
+```
+
+```
+FLEET_TICKET_BEGIN
+pmd-online: the Daily Card's friends ranking: sending the result, the dialog and the manual
+key: friend-board-client
+touches: apps/pmd-online/src/app/features/colosseum/lib/colosseum-daily.ts, apps/pmd-online/src/app/features/colosseum/lib/colosseum-daily.spec.ts, apps/pmd-online/src/app/features/colosseum/lib/colosseum-daily-board.ts, apps/pmd-online/src/app/features/colosseum/lib/colosseum-daily-board.spec.ts, apps/pmd-online/src/app/features/colosseum/services/colosseum-daily-board.service.ts, apps/pmd-online/src/app/features/colosseum/services/colosseum-daily-board.service.spec.ts, apps/pmd-online/src/app/features/colosseum/services/colosseum-daily-board-fetch.ts, apps/pmd-online/src/app/features/colosseum/services/colosseum-run.service.ts, apps/pmd-online/src/app/features/colosseum/services/colosseum-run.service.spec.ts, apps/pmd-online/src/app/features/colosseum/ui/dialog/colosseum-daily-board-dialog/**, apps/pmd-online/src/app/features/colosseum/ui/colosseum-phase-panel.component.ts, apps/pmd-online/src/app/features/colosseum/ui/colosseum-hud.component.ts, apps/pmd-online/src/app/features/colosseum/ui/colosseum-hud-run.component.spec.ts, apps/pmd-online/src/app/features/wiki/wiki.content.ts, apps/pmd-online/src/app/features/wiki/wiki.content.spec.ts, apps/pmd-online/src/app/shared/config/balance.config.ts, apps/pmd-online/public/i18n/en.json, apps/pmd-online/public/i18n/es.json, apps/pmd-online/public/i18n/ja.json, apps/pmd-online/i18n/translation-state.json, apps/pmd-online/src/app/i18n-keys.spec.ts, apps/pmd-online/docs/design/64-colosseum.md
+apps: pmd-online
+depends_on: friend-board-api, #7543, #7544
+pmd-online doc 64 §16.6 is the authority, §16.6.7 for the screens. The record's `day` gains an optional `sent` (counted, another result was first, or too late), read tolerantly, no schema bump. ColosseumDailyBoardService sends a finished, unsent day on SavePushedEvents, as LanternWallService does, so a guest's or another account's save is never sent; a hold (accountHoldIn) or no answer leaves it unsent for the next push; writing `sent` does not mark the save dirty again. Its requests are a lazy chunk (colosseum-daily-board-fetch.ts, on seeded-attempt-fetch.ts's pattern, over pmdRoute), with the timeout in BALANCE. The dialog is marked onlineOnly and follows SeededBoardDialogComponent: Today and Yesterday, a plain table, ngx-ui only, every state of §16.6.7's table, the player's card code first and the others under their own heading; opening it with an unsent result asks for a save push first. Before today's own run has ended it shows names only (Q-F2). The start panel and the day's result open it, and the result says where the result stands. The Colosseum's manual page says who sees the ranking, that the first result of the day counts, and that rank pays nothing. Keys in en, es and ja, then pnpm run i18n:state. Specs: COLOSSEUM_DAILY_RULES equals BALANCE.colosseum, and colosseumDailyResultFits accepts every result the real reducer can end on (all outcome sequences, bet and no bet, stall spending from nothing to the whole purse); sending once, again after no answer, never for a guest; each state's words. Set this section's status to built. Acceptance: eslint on the changed files, typecheck, test:dir on every changed folder, the AOT run for src/app/features/colosseum, validate:story-keys, i18n:state -- --check, lint:spelling, lint:doc-followups.
+FLEET_TICKET_END
+```
 
 ---
 
@@ -3342,7 +3587,8 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #6469 **The Daily Card as a seeded daily army run** (§16; §14 call 3, v1
   phase 7). Unfrozen by the owner on 2026-12-22, design first. §16 is written.
   The owner approved it on 2026-12-22 as recommended, with one change: friends
-  see each other's results in a ranking, which needs server work.
+  see each other's results in a ranking, which needs server work. The ranking
+  is planned in §16.6 (2026-12-23), and Q-F1 to Q-F3 there wait for the owner.
 - #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
   designed 2026-12-22; the owner approved every recommended answer in §15.2
   that day.
