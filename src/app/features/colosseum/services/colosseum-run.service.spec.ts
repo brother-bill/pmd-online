@@ -480,6 +480,12 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             expect(service.refusal()).toBe('gateClosed');
             expect(service.dailyStatus()).toBe('open');
             expect(profile.settings![COLOSSEUM_DAILY_KEY]).toBeUndefined();
+
+            // The cap and the card turn at the same moment, with nothing read again.
+            expect(service.gateOpen()).toBe(false);
+            today.set(NEXT_DAY);
+            expect(service.gateOpen()).toBe(true);
+            expect(await service.startDaily()).toBe(true);
         });
 
         it('leaves the record alone on a normal run, and reads a broken one as none', async () => {

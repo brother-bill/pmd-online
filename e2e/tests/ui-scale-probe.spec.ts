@@ -175,7 +175,9 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   both ways, every visible text run at least `UI_TEXT_FLOOR_PX` and every
  *   text field's font at least `UI_FIELD_FONT_MIN_PX` (iOS zooms the page
  *   onto a smaller one), then the issue report opened from Settings' Help. No
- *   CDN: the dialogs need none.
+ *   CDN: the dialogs need none. The save holds exclusive items and a Partner
+ *   an any-five swap helps, so Croagunk's Swap Shop is measured with its
+ *   rows and, on the Any five tab, its - and + buttons drawn, not empty.
  *   First, in the same touch context turned on its side (844x390, a live
  *   resize, polish pass 2026-11-22): the Trade Post as a guest with no
  *   listings, where the empty Market's line and its two buttons are on
@@ -1796,6 +1798,17 @@ test.describe('small phone, 360x640, every station', () => {
             [DEFAULT_STARTER.nature, DEFAULT_STARTER.species] as const,
         );
 
+        // Something for Croagunk to swap: a 1★ pair (two named swaps) and a
+        // Partner whose family has any-five items (Charmander's has none).
+        await page.evaluate(() =>
+            (window as any).__pmdTestApi.arrange(async () => {
+                const api = (window as any).__pmdTestApi;
+                await api.recruitPartner('Wurmple');
+                await api.addToBag('red_silk', 1);
+                await api.addToBag('fire_dust', 1);
+            }),
+        );
+
         const frame = page.locator('.pmd-dialog-pane app-pmd-dialog-frame');
         // Sudowoodo's shelves are api-time's day stock (#4598): answered, so
         // the floors are measured on his tiles rather than a closed stall.
@@ -1876,7 +1889,16 @@ test.describe('small phone, 360x640, every station', () => {
         for (const station of stations) {
             await page.evaluate(s => (window as any).__pmdTestApi.openHubStation(s), station);
             await expect(frame, station).toBeVisible({ timeout: 15_000 });
+            // Its rows are read from the save after it opens.
+            const swapRows = frame.locator('.swap-row');
+            if (station === 'swapshop') await expect(swapRows.first(), 'the named swaps').toBeVisible({ timeout: 15_000 });
             faults.push(...(await phoneFloorFaultLines(page, station)));
+            if (station === 'swapshop') {
+                await frame.getByRole('tab').nth(1).click();
+                await expect(swapRows.first(), 'the any-five swaps').toBeVisible();
+                await expect(frame.locator('.pay-line .step'), 'a - and a + for each item held').toHaveCount(4);
+                faults.push(...(await phoneFloorFaultLines(page, 'swapshop, any five')));
+            }
             await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
             await expect(frame, `${station} closed`).toHaveCount(0);
         }

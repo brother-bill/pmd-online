@@ -13518,6 +13518,42 @@
                 "short": "You need {{fee}} P carried to enter.",
                 "last": "Last run:"
             },
+            "daily": {
+                "heading": "Daily Card {{day}}",
+                "lede": "One run a day, the same card for every player: same opponents and starters.",
+                "go": "Pay {{fee}} P for the Daily Card",
+                "short": "You need {{fee}} P carried to take the Daily Card.",
+                "closed": "You've won enough in the arena today, so the Daily Card is closed too. A new one comes at 2:00 AM New York time.",
+                "spent": "That was today's one attempt. A new card comes at 2:00 AM New York time.",
+                "outcomes": "Bouts: {{list}}.",
+                "noBouts": "No bouts fought",
+                "outcome": {
+                    "W": "won",
+                    "L": "lost",
+                    "D": "drawn"
+                },
+                "letter": {
+                    "W": "W",
+                    "L": "L",
+                    "D": "D"
+                },
+                "end": {
+                    "champion": "Champion",
+                    "cashOut": "Cashed out",
+                    "finalDrawn": "Final drawn",
+                    "betLost": "Final and bet lost",
+                    "finalLost": "Final lost",
+                    "hearts": "Out of hearts"
+                },
+                "best": "Best day {{day}}:",
+                "bestToday": "This is your best day so far.",
+                "line": "Daily Card {{day}} · {{code}} · {{outcomes}} · {{end}} · {{amount}} Poké",
+                "lineLabel": "Result to share",
+                "copy": "Copy result",
+                "copied": "Result copied.",
+                "copyFailed": "Couldn't copy. Select the line and copy it yourself.",
+                "bout": "Daily Card {{day}} · {{bout}}"
+            },
             "end": {
                 "champion": "Champion! {{amount}} P paid out.",
                 "cashOut": "Cashed out: {{amount}} P paid out.",
