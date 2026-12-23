@@ -15,6 +15,7 @@ import {
 import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { StoryTapAdvanceService } from '../../../../core/services/dialog/story-tap-advance.service';
 import { TownFaceHoldService } from '../../../../core/services/input/town-face-hold.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
@@ -47,6 +48,15 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
  * bottom-docked panel may use without covering any of them
  * (`touch-deck-band.ts`): the story box sits there, in the empty middle of
  * the portrait deck and between the landscape corners.
+ *
+ * A story box's backdrop lies over the whole deck, transparent, so the deck
+ * looks live under it. While lines are read that is fine: a tap anywhere
+ * reads on. At a QUESTION a page tap does nothing, so A, B and the stick were
+ * dead with the cursor sitting on a reply, and only a touch on the reply's
+ * own words went on: "Snubbull question freeze the game" (player report,
+ * 2026-12-22). A yes/no prompt (`DialogService.confirm`) was the same. So
+ * while a question is up the deck takes a finger on its face buttons and
+ * stick back from the backdrop (`underQuestion`).
  *
  * Magnification (ui-scale.config.ts, the overlay's siblings): the LABELS
  * read `--ui-magnification`, so the player's text size reaches them as it
@@ -669,6 +679,7 @@ export class TouchControlsComponent {
 
     private readonly dungeon = inject(DungeonTurnStore);
     private readonly dialogs = inject(DialogService);
+    private readonly storyTaps = inject(StoryTapAdvanceService);
     private readonly townFaceHold = inject(TownFaceHoldService);
 
     /** L's and R's words, on a floor only, where L holds the move wheel and R the item wheel. */
@@ -741,6 +752,8 @@ export class TouchControlsComponent {
     private stickCenter = { x: 0, y: 0, radius: 1 };
     /** Touch identifiers that began on the canvas inside the zone (see onTouch). */
     private readonly stickTouches = new Set<number>();
+    /** Where a finger taken from a question's backdrop went down, until its touchstart is seen (see onTouch). */
+    private questionDown: { x: number; y: number } | null = null;
     private menuDpad: number | null = null;
     /** The menu d-pad's pending first repeat, then the repeat itself (see syncMenuDpad). */
     private menuRepeat: ReturnType<typeof setTimeout> | null = null;
@@ -872,10 +885,20 @@ export class TouchControlsComponent {
      * face and shoulder buttons keep working mid-drag.
      */
     private readonly onPointerDown = (event: PointerEvent): void => {
-        if (this.stickPointer !== null || event.button > 0) return;
-        if (!this.claims(event.target, event.clientX, event.clientY)) return;
+        if (event.button > 0) return;
+        const under = this.underQuestion(event);
+        const face = under ? this.faceAt(under) : null;
+        if (face !== null) {
+            event.preventDefault();
+            event.stopPropagation();
+            this.questionDown = { x: event.clientX, y: event.clientY };
+            this.tapUiButton(face);
+            return;
+        }
+        if (this.stickPointer !== null || !this.claims(under ?? event.target, event.clientX, event.clientY)) return;
         event.preventDefault();
         event.stopPropagation();
+        if (under) this.questionDown = { x: event.clientX, y: event.clientY };
         const zone = this.stickZone().nativeElement.getBoundingClientRect();
         const size = this.stickBase().nativeElement.offsetWidth;
         const radius = Math.max(1, size / 2);
@@ -910,10 +933,20 @@ export class TouchControlsComponent {
      * events, held back from the canvas for as long as it is the stick's.
      * Only a canvas start can need it — the portrait zone is DOM no game
      * listens on, and the deck already stops its compatibility mouse events.
+     *
+     * A finger taken back from a question's backdrop is stopped the way
+     * the deck stops its own: without that, its mouse events and click would
+     * land on the backdrop, or on whatever the reply it picked put there, and
+     * a drag on the stick would be the browser's to scroll with.
      */
     private readonly onTouch = (event: TouchEvent): void => {
         const touches = Array.from(event.changedTouches ?? []);
         if (event.type === 'touchstart') {
+            const down = this.questionDown;
+            this.questionDown = null;
+            if (down && touches.some(touch => Math.hypot(touch.clientX - down.x, touch.clientY - down.y) <= 1)) {
+                event.preventDefault();
+            }
             for (const touch of touches) {
                 if (touch.target instanceof HTMLCanvasElement && this.claims(touch.target, touch.clientX, touch.clientY)) {
                     this.stickTouches.add(touch.identifier);
@@ -941,6 +974,27 @@ export class TouchControlsComponent {
         if (!(target instanceof HTMLCanvasElement) || canvasTouchesClaimed()) return false;
         const box = zone.getBoundingClientRect();
         return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+    }
+
+    /**
+     * The deck element a press is on when a question's backdrop took it, or
+     * null: a story box's replies, or a yes/no prompt. Only what the player
+     * sees through that backdrop counts: a full view or a panel over the deck
+     * is found first, and keeps the press.
+     */
+    private underQuestion(event: PointerEvent): Element | null {
+        const backdrop = (el: EventTarget | null): boolean =>
+            el instanceof Element && el.classList.contains('cdk-overlay-backdrop');
+        if (!backdrop(event.target)) return null;
+        if (!this.storyTaps.asking() && !this.dialogs.promptWaiting()) return null;
+        const under = this.documentRef.elementsFromPoint(event.clientX, event.clientY).find(el => !backdrop(el));
+        return under && this.deck().nativeElement.contains(under) ? under : null;
+    }
+
+    /** The pad index of the face button `el` is in, or null. */
+    private faceAt(el: Element): number | null {
+        const at = Array.from(this.diamond().nativeElement.children).findIndex(button => button.contains(el));
+        return this.faceButtons()[at]?.index ?? null;
     }
 
     private trackStick(clientX: number, clientY: number): void {
@@ -1033,15 +1087,20 @@ export class TouchControlsComponent {
         this.stopMenuRepeat();
         this.menuDpad = next;
         if (next === null) return;
-        this.tapMenuDpad(next);
+        this.tapUiButton(next);
         const { delayMs, intervalMs } = BALANCE.touchMenuRepeat;
         this.menuRepeat = setTimeout(() => {
-            this.tapMenuDpad(next);
-            this.menuRepeat = setInterval(() => this.tapMenuDpad(next), intervalMs);
+            this.tapUiButton(next);
+            this.menuRepeat = setInterval(() => this.tapUiButton(next), intervalMs);
         }, delayMs);
     }
 
-    private tapMenuDpad(button: number): void {
+    /**
+     * Press and let go at once, in the UI world only. An answer to a
+     * question is one too: held, the pad's repeat would read on past the
+     * reply, and gameplay would find the button down once the box closed.
+     */
+    private tapUiButton(button: number): void {
         this.gamepad.setVirtualButton(button, true);
         this.gamepad.setVirtualButton(button, false);
     }
