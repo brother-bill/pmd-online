@@ -32,7 +32,8 @@ import { ColosseumHudComponent } from './colosseum-hud.component';
  * shut on a player who cannot pay it), the army picker offers the starters
  * (1 of 3, each card's species, types, level and moves, the first opponent
  * beside them) and is walked by the arrow keys and the pad, the next bout's
- * panel scouts both sides and offers To the sand or Cash out, and after a
+ * panel scouts both sides and offers To the sand, and Cash out once the
+ * purse holds something (it asks first; a no changes nothing), and after a
  * bout the army picker takes the new Pokémon (and hides the column), with no
  * skip. The Daily Card beside the normal start (§16) goes the same way, and
  * leaves the first focus where it was. The scene's part (the
@@ -180,6 +181,23 @@ async function fightOffScreen(m: Mounted): Promise<void> {
     expect(await m.run.settle(m.run.receipt()!.boutRecord!.seed)).toBe(true);
     await m.settle();
 }
+
+/** Win the next bout, whatever the sim says of it, and take every pick up to the next bout's panel. */
+async function winBout(m: Mounted): Promise<void> {
+    expect(await m.run.startBout()).toBe(true);
+    const plan = m.run.openBoutPlan()!;
+    const won = vi.spyOn(m.run, 'openBoutPlan').mockReturnValue({ ...plan, result: { ...plan.result, winner: 'red' } });
+    expect(await m.run.settle(m.run.receipt()!.boutRecord!.seed)).toBe(true);
+    won.mockRestore();
+    expect(await m.run.recruit({ kind: 'offer', index: 0 })).toBe(true);
+    expect(await m.run.spoils(-1)).toBe(true);
+    expect(m.run.phase()).toBe('place');
+    await m.settle();
+}
+
+/** The Cash out question, while it is up, and its two buttons in reading order. */
+const question = () => document.querySelector<HTMLElement>('app-confirm-dialog');
+const answers = () => [...question()!.querySelectorAll<HTMLButtonElement>('.actions button')];
 
 describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
     afterEach(() => {
@@ -479,17 +497,82 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         for (const { id, price } of cards.filter(c => c !== buy)) expect(missing(id), id).toBe(expected(price));
     });
 
-    it('Cash out on the next bout\'s panel pays the purse and returns to the start', async () => {
+    it('offers no Cash out while the purse is empty; Leave keeps the run', async () => {
         const m = await mount();
         await start(m);
+        expect(panelPhase(m.root)).toBe('place');
+        expect(m.run.receipt()!.run.purse).toBe(0);
+        expect(q(m.root, 'colosseum-to-sand')).not.toBeNull();
+        expect(q(m.root, 'colosseum-cashout')).toBeNull();
+        expect(q(m.root, 'colosseum-leave')).not.toBeNull();
+    });
+
+    it('Cash out asks first, on the safe answer, and a no keeps the run with focus back on the button', async () => {
+        onTestFinished(makeElementsVisible());
+        // The CDK focuses only what has geometry, and jsdom gives nothing any.
+        vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList);
+        const m = await mount();
+        await start(m);
+        await winBout(m);
+        const before = m.run.receipt()!;
+        const purse = BALANCE.colosseum.prizes[0];
+        expect(before.run.purse).toBe(purse);
+        const button = q<HTMLButtonElement>(m.root, 'colosseum-cashout')!;
+        expect(button.textContent!.trim()).toBe(`Cash out ${purse} P`);
+        expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+
+        // A click that never focuses the button, as in Safari: focus is on To the sand.
+        expect(active()?.getAttribute('data-testid')).toBe('colosseum-to-sand');
+        button.click();
+        await m.settle();
+        const ask = question()!;
+        expect(ask.querySelector('h2')!.textContent).toBe('Cash out?');
+        expect(ask.querySelector('.body')!.textContent).toBe(`Take your ${purse} P and end this run. Your army, kit and pouch go with it.`);
+        expect(answers().map(b => b.textContent!.trim())).toEqual(['Cash out', 'Keep fighting']);
+        expect(active()).toBe(answers()[1]);
+        expect(m.run.receipt()).toBe(before);
+
+        answers()[1]!.click();
+        await m.settle();
+        expect(question()).toBeNull();
+        expect(m.run.receipt()).toBe(before);
+        expect(m.run.money()).toBe(777 - FEE);
+        expect(panelPhase(m.root)).toBe('place');
+        expect(active()).toBe(button);
+    });
+
+    it('Cash out ends the run only after a yes: it pays the purse and returns to the start', async () => {
+        const m = await mount();
+        await start(m);
+        await winBout(m);
+        const purse = BALANCE.colosseum.prizes[0];
         q<HTMLButtonElement>(m.root, 'colosseum-cashout')!.click();
         await m.settle();
-        expect(m.run.receipt()).toMatchObject({ paid: true, run: { endReason: 'cashOut', payout: 0 } });
-        expect(m.run.money()).toBe(777 - FEE);
+        expect(m.run.receipt()).toMatchObject({ paid: false, run: { over: false } });
+        answers()[0]!.click();
+        await m.settle();
+        expect(question()).toBeNull();
+        expect(m.run.receipt()).toMatchObject({ paid: true, run: { endReason: 'cashOut', payout: purse } });
+        expect(m.run.money()).toBe(777 - FEE + purse);
         expect(panelPhase(m.root)).toBe('start');
-        expect(q(m.root, 'colosseum-last-run')!.textContent).toContain('Cashed out: 0 P paid out.');
+        expect(active()?.getAttribute('data-testid')).toBe('colosseum-start');
+        expect(q(m.root, 'colosseum-last-run')!.textContent).toContain(`Cashed out: ${purse} P paid out.`);
         // A normal run spends nothing of the day's card.
         expect(q(m.root, 'colosseum-daily-start')).not.toBeNull();
+    });
+
+    it('a yes to a run that has moved on since the question ends nothing', async () => {
+        const m = await mount();
+        await start(m);
+        await winBout(m);
+        q<HTMLButtonElement>(m.root, 'colosseum-cashout')!.click();
+        await m.settle();
+        expect(await m.run.startBout()).toBe(true);
+        const sealed = m.run.receipt();
+        answers()[0]!.click();
+        await m.settle();
+        expect(m.run.receipt()).toBe(sealed);
+        expect(m.run.refusal()).toBeNull();
     });
 
     it('takes the Daily Card from the start panel, names it on the top bar, and shows its result after', async () => {
@@ -503,7 +586,8 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(q(m.root, 'colosseum-bout')!.textContent).toBe(`Daily Card 2026-10-29 · Bout 1 of ${BALANCE.colosseum.bouts}`);
 
         await pickStarter(m);
-        q<HTMLButtonElement>(m.root, 'colosseum-cashout')!.click();
+        // An empty purse has no Cash out button; the run is ended through the service.
+        await m.run.cashOut();
         await m.settle();
         expect(q(m.root, 'colosseum-daily')!.getAttribute('data-state')).toBe('done');
         expect(q(m.root, 'colosseum-daily-start')).toBeNull();

@@ -50,6 +50,7 @@ import {
 } from '../lib/floor-state';
 import type {
     EnemyLiveState,
+    EnemyReinforcement,
     FloorItemInstance,
     EscortLiveState,
     MissionItemClaim,
@@ -1368,6 +1369,7 @@ export class FloorSyncService {
         level: number;
         at: GridPos;
         shiny?: boolean;
+        coatDraw?: number;
     }) => void | Promise<void>;
     /** Host-ordered enemy turn (doc 10 §2 upgrade) — non-hosts replay it. */
     onEnemyActed?: (act: {
@@ -1663,6 +1665,11 @@ export class FloorSyncService {
             enemies: this.state.enemies ?? {},
             defeated: this.state.defeatedEnemies,
         };
+    }
+
+    /** The host's announcement of a reinforcement, kept for the whole floor: alive, dead or never placed here. */
+    announcedReinforcement(enemyId: string): EnemyReinforcement | undefined {
+        return this.state?.reinforcements.find(spawn => spawn.enemyId === enemyId);
     }
 
     /** Reducer view of current escort identity, position and HP. */
@@ -3225,9 +3232,10 @@ export class FloorSyncService {
         level: number,
         at: GridPos,
         shiny = false,
+        coatDraw?: number,
     ): void {
         if (!this.host || !this.state) return;
-        this.broadcastAndApply([this.host.reinforceEnemy(enemyId, species, level, at, shiny)]);
+        this.broadcastAndApply([this.host.reinforceEnemy(enemyId, species, level, at, shiny, coatDraw)]);
     }
 
     /**
@@ -4211,6 +4219,7 @@ export class FloorSyncService {
                 level: event.body.level,
                 at: event.body.at,
                 shiny: event.body.shiny === true,
+                ...(event.body.coatDraw !== undefined ? { coatDraw: event.body.coatDraw } : {}),
             }));
         }
         // Host-authoritative enemy replication: the host already executed

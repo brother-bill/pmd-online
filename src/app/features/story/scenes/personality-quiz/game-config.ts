@@ -14,6 +14,10 @@
  * `nature_to_pokemon` is Explorers of Sky's table, male column first, row for
  * row (`quiz-sitting.spec.ts` pins it). Four rows differ from Time/Darkness's,
  * each where Sky brought in a new hero: Jolly, Hasty, Sassy and Relaxed.
+ *
+ * `nature_to_newcomer` is this game's own (owner 2026-12-22): one first
+ * partner of generations 5 to 9 per nature, with its gender. It stays out of
+ * the pairs so they remain Sky's.
  */
 export const QUIZ_CONFIG = {
     modes: {
@@ -345,4 +349,24 @@ export const QUIZ_CONFIG = {
         Rash: ['Mudkip', 'Torchic'],
         Bold: ['Turtwig', 'Squirtle'],
     } satisfies Record<string, readonly [string, string]>,
+
+    nature_to_newcomer: {
+        // Fifteen species over sixteen natures: Grookey has two rows, one of each gender.
+        Hardy: { species: 'Popplio', gender: 'M' },
+        Docile: { species: 'Quaxly', gender: 'F' },
+        Brave: { species: 'Oshawott', gender: 'M' },
+        Jolly: { species: 'Grookey', gender: 'M' },
+        Impish: { species: 'Tepig', gender: 'M' },
+        Naive: { species: 'Grookey', gender: 'F' },
+        Timid: { species: 'Sobble', gender: 'M' },
+        Hasty: { species: 'Scorbunny', gender: 'F' },
+        Sassy: { species: 'Snivy', gender: 'F' },
+        Calm: { species: 'Rowlet', gender: 'M' },
+        Relaxed: { species: 'Fuecoco', gender: 'F' },
+        Lonely: { species: 'Litten', gender: 'F' },
+        Quirky: { species: 'Sprigatito', gender: 'M' },
+        Quiet: { species: 'Froakie', gender: 'F' },
+        Rash: { species: 'Fennekin', gender: 'F' },
+        Bold: { species: 'Chespin', gender: 'M' },
+    } satisfies Record<string, { readonly species: string; readonly gender: 'M' | 'F' }>,
 };
