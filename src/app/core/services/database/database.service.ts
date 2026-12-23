@@ -548,6 +548,13 @@ export interface PmdRunState {
     rescueJobId?: number | null;
     /** Persistent identity of this particular frozen run, not its reusable seed. */
     collapseSettlementId?: string;
+    /**
+     * The wallet when the team fell (v23), written with the freeze
+     * (`writeRunState`). A given-up or expired SOS takes no more than this:
+     * what was earned in town since was never carried into the dungeon.
+     * Absent = frozen before v23, which is charged on the wallet as it is.
+     */
+    walletAtCollapse?: number;
     /** Non-resumable, local-only skip recovery manifest. */
     tutorialSkipSettlement?: TutorialSkipSettlement;
     /** SOS thank-you item (v4): deducted at post, refunded on expiry/cancel. */
@@ -1024,6 +1031,9 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // 2026-12-23 — absent means none has)
             // v22 added optional storyGuest.guards (a cure berry's guard on
             // the story guest, doc 07 §6 — absent means none was up)
+            // v23 added optional walletAtCollapse (the wallet an SOS froze
+            // with, the most giving it up may take, player report 2026-12-23
+            // — absent means frozen before it: the amount is not known)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1047,6 +1057,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 20: (d: unknown) => d,
                 21: (d: unknown) => d,
                 22: (d: unknown) => d,
+                23: (d: unknown) => d,
             },
         },
     };
@@ -1946,7 +1957,11 @@ export class DatabaseService {
 
     private async writeRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
         if (state.dungeonId === TUTORIAL_SKIP_ACTIVITY || state.tutorialSkipSettlement) throw new Error('Reserved tutorial recovery row');
-        const { pmdRunState } = await this.collections();
+        const { pmdRunState, pmdProfile } = await this.collections();
+        const frozen = state.status === 'awaiting-rescue';
+        // (`?.`: some specs open the run-state collection alone.)
+        const walletAtCollapse = frozen
+            ? (state.walletAtCollapse ?? (await pmdProfile?.findOne('main').exec())?.money) : undefined;
         // One parked run per activity: drop docs for the same dungeon under
         // OTHER primary keys (the pre-multi-run singleton used id 'active')
         const stale = await pmdRunState.find().exec();
@@ -1957,8 +1972,9 @@ export class DatabaseService {
         }
         await pmdRunState.upsert({
             ...state,
-            collapseSettlementId: state.status === 'awaiting-rescue'
+            collapseSettlementId: frozen
                 ? (state.collapseSettlementId ?? crypto.randomUUID()) : undefined,
+            walletAtCollapse,
             id: state.dungeonId,
             updatedAt: new Date().toISOString(),
         });

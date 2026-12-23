@@ -3074,7 +3074,9 @@ export class SaveService {
     }
 
     /** A frozen collapse is recoverable: each debit/credit carries its receipt
-     * in the SAME document write. UI visits never own financial completion. */
+     * in the SAME document write. UI visits never own financial completion.
+     * The money cut is of the wallet the team fell with (`walletAtCollapse`),
+     * and of what is left of it: Poké earned while the SOS waited is kept. */
     async settleFrozenCollapse(state: PmdRunState, accountActive: () => boolean): Promise<boolean> {
         const generation = this.db.saveGeneration;
         // An SOS offer a crash left between its writes is finished first, in
@@ -3094,7 +3096,8 @@ export class SaveService {
             return this.mutateProfile(profile => {
                 if (!owned()) return { patch: {}, result: false };
                 if (profile.storyFlags[penalty]) return { patch: {}, result: true };
-                return { patch: { money: profile.money - Math.floor(profile.money * BALANCE.collapseMoneyLossPct),
+                const atStake = Math.min(profile.money, frozen.walletAtCollapse ?? profile.money);
+                return { patch: { money: profile.money - Math.floor(atStake * BALANCE.collapseMoneyLossPct),
                     storyFlags: { ...profile.storyFlags, [penalty]: true } }, result: true };
             });
         });

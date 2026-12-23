@@ -237,6 +237,25 @@ describe('durable frozen collapse settlement', () => {
         expect((await h.save.getProfile()).money).toBe(0);
     });
 
+    it('keeps the first wallet when the frozen row is written again, and drops it once the run thaws', async () => {
+        const h = await harness();
+        expect(h.frozen.walletAtCollapse).toBe(200);
+        await h.save.earnMoney(500);
+        await h.db.saveRunState(h.frozen);
+        expect((await h.db.getRunState())!.walletAtCollapse).toBe(200);
+        await h.db.saveRunState({ ...h.frozen, status: 'active' });
+        expect((await h.db.getRunState())!.walletAtCollapse).toBeUndefined();
+    });
+
+    it('charges an SOS frozen before the wallet was recorded on the wallet as it is', async () => {
+        const h = await harness();
+        const doc = await (await h.db.collections()).pmdRunState.findOne(h.frozen.id).exec();
+        await doc!.incrementalModify(({ walletAtCollapse: _wallet, ...row }) => row);
+        await h.save.earnMoney(50);
+        expect(await h.save.settleFrozenCollapse((await h.db.getRunState())!, () => true)).toBe(true);
+        expect((await h.save.getProfile()).money).toBe(0);
+    });
+
     it('uses a fresh frozen identity for a later offline collapse with the same seed', async () => {
         const h = await harness();
         expect(await h.save.settleFrozenCollapse(h.frozen, () => true)).toBe(true);

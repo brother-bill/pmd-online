@@ -179,6 +179,10 @@ Faithful to the originals' rescue system, but live:
    loot intact. Rescuer gets 30 RP + a reward item mailed to storage.
    Rescued player can send a thank-you item (classic).
 5. Jobs expire after 48h → auto-fail to normal collapse penalty.
+   The money half is of the wallet the team fell with (`walletAtCollapse`,
+   written with the freeze): Poké earned while the SOS waited is kept, and
+   what was spent or banked since is not charged again (player report
+   2026-12-23). An SOS withdrawn by its poster is charged the same way.
 
 Rules added 2026-07-11 (implemented):
 

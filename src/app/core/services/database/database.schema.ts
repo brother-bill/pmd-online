@@ -1004,7 +1004,7 @@ export const RUN_COATS_TAKEN_MAX = 256;
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 22,
+    version: 23,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1173,6 +1173,9 @@ export const pmdRunStateSchema = {
             }, required: ['id', 'money', 'goods', 'members'],
         },
         collapseSettlementId: { type: 'string', maxLength: 64 },
+        /** The wallet the team fell with (v23): the most a given-up or expired
+         *  SOS may take. Absent = frozen before it, or not frozen. */
+        walletAtCollapse: { type: 'number', minimum: 0 },
         /** The story descent a parked run is (v13, doc 68 §3.9): its boss
          *  beat, or null for full depth. Absent = parked before it. */
         storyDescentBeat: {

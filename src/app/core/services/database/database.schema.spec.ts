@@ -50,6 +50,11 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.properties.collapseSettlementId).toEqual({ type: 'string', maxLength: 64 });
         expect(pmdRunStateSchema.required).not.toContain('collapseSettlementId');
     });
+    it('records the wallet an SOS froze with at v23, required of no row (player report 2026-12-23)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(23);
+        expect(pmdRunStateSchema.properties.walletAtCollapse).toEqual({ type: 'number', minimum: 0 });
+        expect(pmdRunStateSchema.required).not.toContain('walletAtCollapse');
+    });
     it('records a parked run’s story descent (v13) without requiring it on legacy runs', () => {
         expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(13);
         expect(pmdRunStateSchema.properties.storyDescentBeat).toEqual({ type: ['string', 'null'] });
