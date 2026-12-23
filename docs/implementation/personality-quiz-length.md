@@ -354,6 +354,11 @@ What each part involves:
 - **The dialog.** Three cards, the newcomer third and marked suggested in the
   full list, which grew from 20 to 35. The cards stand side by side, or one
   under the other where the dialog is under 480px wide (an upright phone).
+  The list's tiles share out the box they are in: on a computer at least four
+  columns and three rows, three pages, from 1280x720 to 2560x1440 and at
+  1024x768. On an upright phone the names are the dialog title's size and the
+  types and "Suggested for you" the story box's, on the cards and in the list,
+  which is two columns and ten a page at 390x844.
   "Suits these two" and "The two Pokémon..." became three in en, es and ja,
   and "Neither, let me choose" became "None of these, let me choose" (en and
   ja; the Spanish already fits three).

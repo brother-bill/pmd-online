@@ -201,7 +201,7 @@ interface StarterCard {
                  stay in view while it asks. The slot element is always
                  there (projection cannot reach into an @if); before a pick
                  it holds the hint and the way to the other view. -->
-            <div pmdDialogFooter class="confirm" aria-live="polite">
+            <div pmdDialogFooter class="confirm" [class.in-grid]="view() === 'grid'" aria-live="polite">
                 @if (selected(); as name) {
                     <!-- The gender again beside the question, so the live
                          region says it with the name: what Yes saves. -->
@@ -243,15 +243,12 @@ interface StarterCard {
                narrower frame; the grid view is size full, the partner pick's
                workspace, so its window gets every row the screen can spare.
                On a phone its body is what the column has left (fillBody
-               rest), so Back and the confirm row stay on the same screen,
-               and a 150px tile puts two columns on a 360px phone. */
+               rest), so Back and the confirm row stay on the same screen. */
             app-pmd-dialog-frame.suited {
                 width: 640px;
             }
 
             app-pmd-dialog-frame {
-                --starter-cell-w: 150px;
-                --starter-cell-h: 72px;
                 --starter-gap: 6px;
             }
 
@@ -329,8 +326,11 @@ interface StarterCard {
 
             /* The grid host. No flex or overflow here: the directive
                host-binds flex 1 1 0, min-height 0 and overflow hidden, so
-               the measured box is what the frame body had left. */
+               the measured box is what the frame body had left. That also
+               makes it a size container: its box never depends on its
+               tiles, so the tiles can be a share of it. */
             .grid {
+                container-type: size;
                 list-style: none;
                 margin: 0;
                 padding: 0;
@@ -348,14 +348,50 @@ interface StarterCard {
                 flex: 0 0 auto;
             }
 
-            /* A FIXED box, which is what makes the column count measurable. */
+            /* The box shared out over --cols and --rows, so no strip of it
+               stays empty (picture review, 2026-12-23: six tiles a page
+               and an empty column at 1920x1080). A share of the ROW and of
+               the grid, never of what is in them, which is what keeps the
+               directive's count measurable; it works in whole px, so each
+               share gives a little up or it would count one too few. The
+               steps are how many tiles of at least 140 x 57px fit. */
             .cell {
+                --cols: 2;
+                --rows: 2;
                 display: block;
                 flex: 0 0 auto;
                 box-sizing: border-box;
-                width: var(--starter-cell-w);
-                height: var(--starter-cell-h);
+                width: calc((100% - (var(--cols) - 1) * var(--starter-gap)) / var(--cols) - 1px);
+                height: max(57px, calc((100cqh - 2px - (var(--rows) - 1) * (var(--starter-gap) + 1px)) / var(--rows)));
                 padding: 0;
+            }
+
+            @container (min-width: 434px) {
+                .cell { --cols: 3; }
+            }
+
+            @container (min-width: 580px) {
+                .cell { --cols: 4; }
+            }
+
+            @container (min-width: 730px) {
+                .cell { --cols: 5; }
+            }
+
+            @container (min-height: 187px) {
+                .cell { --rows: 3; }
+            }
+
+            @container (min-height: 251px) {
+                .cell { --rows: 4; }
+            }
+
+            @container (min-height: 315px) {
+                .cell { --rows: 5; }
+            }
+
+            @container (min-height: 379px) {
+                .cell { --rows: 6; }
             }
 
             .tile {
@@ -372,18 +408,23 @@ interface StarterCard {
 
             .tile-portrait {
                 flex: 0 0 auto;
-                width: 48px;
-                height: 48px;
+                height: min(48px, 100%);
+                aspect-ratio: 1;
                 image-rendering: pixelated;
                 border-radius: 4px;
             }
 
+            /* Three lines and the ring's clearance inside a 57px tile. */
             .tile .words {
-                gap: 2px;
+                gap: 1px;
+            }
+
+            .tile-types {
+                /* A long pair wraps at its space (Japanese, wider glyphs). */
+                word-break: keep-all;
             }
 
             .tile-name-text,
-            .tile-types,
             .suggested {
                 max-width: 100%;
                 overflow: hidden;
@@ -399,7 +440,7 @@ interface StarterCard {
                 min-width: 0;
                 max-width: 100%;
                 font-size: 0.875rem;
-                line-height: 1.2;
+                line-height: 1.1;
             }
 
             .tile-name .gender-icon {
@@ -408,13 +449,13 @@ interface StarterCard {
 
             .tile-types {
                 font-size: 0.75rem;
-                line-height: 1.2;
+                line-height: 1.1;
                 opacity: 0.85;
             }
 
             .suggested {
                 font-size: 0.75rem;
-                line-height: 1.2;
+                line-height: 1.1;
                 color: var(--pmd-gold-bright, #ffd54f);
             }
 
@@ -463,6 +504,80 @@ interface StarterCard {
                 padding: 8px 12px;
                 font-size: 0.875rem;
                 line-height: 1.2;
+            }
+
+            /* The full list, anywhere wider than an upright phone: the line
+               and its buttons share one row, and the height they gave up is
+               a row of tiles. The same height before and after a pick, so
+               choosing never re-pages the list. */
+            @media (min-width: 501px) {
+                .confirm.in-grid {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 14px;
+                    margin-top: 4px;
+                }
+
+                .confirm.in-grid .hint,
+                .confirm.in-grid .question {
+                    margin: 0;
+                }
+
+                .confirm.in-grid button {
+                    min-height: max(24px, var(--ui-target-min));
+                    margin: 0;
+                    padding: 5px 14px;
+                    font-size: 0.875rem;
+                }
+            }
+
+            /* An upright phone: the names at the dialog title's size, the
+               types and the suggestion at the story box's, which the player
+               has just read (picture review, 2026-12-23: too small). Two
+               columns of taller tiles, at least 92px for the suggestion on
+               two lines (Spanish). */
+            @media (max-width: 500px) {
+                .name,
+                .tile-name {
+                    font-size: 1.125rem;
+                }
+
+                .types,
+                .tile-types,
+                .suggested {
+                    font-size: 1rem;
+                }
+
+                .suggested {
+                    white-space: normal;
+                    line-height: 1.05;
+                }
+
+                .cell {
+                    --rows: 1;
+                    height: max(92px, calc((100cqh - 2px - (var(--rows) - 1) * (var(--starter-gap) + 1px)) / var(--rows)));
+                }
+
+                @container (min-height: 193px) {
+                    .cell { --rows: 2; }
+                }
+
+                @container (min-height: 292px) {
+                    .cell { --rows: 3; }
+                }
+
+                @container (min-height: 391px) {
+                    .cell { --rows: 4; }
+                }
+
+                @container (min-height: 490px) {
+                    .cell { --rows: 5; }
+                }
+
+                @container (min-height: 589px) {
+                    .cell { --rows: 6; }
+                }
             }
         `,
     ],

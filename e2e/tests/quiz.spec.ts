@@ -94,8 +94,8 @@ import type { Locator, Page, Route } from '@playwright/test';
  * The starter choice itself is measured in both tests: its three cards at
  * 1280x720, the 360x780 phone and that phone on its side, none clipped.
  * The third test then opens "None of these, let me choose" (owner
- * 2026-12-02): all thirty-five starters in a grid that fits 1280x720 and the
- * 360x780 phone with its focus in view, every one reached with the arrow key
+ * 2026-12-02): all thirty-five starters in a grid that fills 1280x720,
+ * 1366x768 and 1024x768 and fits the 360x780 phone with its focus in view, every one reached with the arrow key
  * alone, and Back to the three cards. It reloads on that grid, and Play comes
  * back to the same three Pokémon; takes one from the grid, its tile marked
  * Female by the table, reloads on
@@ -115,6 +115,11 @@ const DESKTOP = { width: 1280, height: 720 } as const;
 const PHONE = { label: '360x780 portrait', width: 360, height: 780 } as const;
 /** The same phone on its side, the shortest box the three cards stand in. */
 const PHONE_SIDEWAYS = { label: '780x360 landscape', width: 780, height: 360 } as const;
+/** Computers whose box is not the desktop's: a laptop's, and a 4:3 one, which is taller. */
+const LAPTOPS = [
+    { label: '1366x768', width: 1366, height: 768 },
+    { label: '1024x768', width: 1024, height: 768 },
+] as const;
 /** The other half of the report. */
 const IPAD = { label: '768x1024 iPad portrait', width: 768, height: 1024 } as const;
 
@@ -250,6 +255,25 @@ function starterTiles(page: Page) {
     return starterChoice(page).locator('.grid .tile');
 }
 
+/**
+ * On a computer the list fills its box: at least four columns and three rows,
+ * so the thirty-five are three pages (operator, 2026-12-23: six a page and an
+ * empty column).
+ */
+async function expectComputerGridFull(page: Page, label: string): Promise<void> {
+    await expect
+        .poll(
+            async () => {
+                const window = await starterChoice(page).locator('.grid').getAttribute('data-pmd-icon-window');
+                const [columns, rows] = (window ?? '0x0').split('x').map(Number);
+                return columns >= 4 && rows >= 3 ? 'full' : window;
+            },
+            { message: label, timeout: 10_000 },
+        )
+        .toBe('full');
+    await expectStarterGridFits(page, label);
+}
+
 /** The focused element's species, if it is a tile. */
 async function focusedSpecies(page: Page): Promise<string | null> {
     return page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset['species'] ?? null);
@@ -282,6 +306,12 @@ async function expectStarterGridFits(page: Page, label: string): Promise<void> {
                         if (r.top < gridBox.top - 1 || r.bottom > gridBox.bottom + 1 || r.left < gridBox.left - 1 ||
                             r.right > gridBox.right + 1) found.push(`${name} is clipped by the grid`);
                         if (r.width < 24 || r.height < 24) found.push(`${name} is ${r.width}x${r.height}`);
+                        for (const text of tile.querySelectorAll<HTMLElement>('.tile-name-text, .tile-types, .suggested')) {
+                            const t = text.getBoundingClientRect();
+                            if (text.scrollWidth > text.clientWidth + 1 || t.top < r.top || t.bottom > r.bottom) {
+                                found.push(`"${text.textContent}" is cut in ${name}'s tile`);
+                            }
+                        }
                     }
                     for (const button of host.querySelectorAll<HTMLElement>('.confirm button')) {
                         if (!onScreen(button.getBoundingClientRect())) found.push(`"${button.textContent?.trim()}" is off screen`);
@@ -764,7 +794,21 @@ test.describe('personality quiz through the real scenes', () => {
                 await neither.click();
                 await expect(starterChoice(page)).toContainText('None of these feel like you? Choose for yourself.');
                 await expect(starterTiles(page).first()).toBeFocused();
-                await expectStarterGridFits(page, '1280x720 grid');
+                // Off the grid: a tile a resize slides under the mouse takes the cursor.
+                await page.mouse.move(1, 1);
+                await expectComputerGridFull(page, '1280x720 grid');
+                for (const laptop of LAPTOPS) {
+                    await settleAt(page, laptop);
+                    await expectComputerGridFull(page, `${laptop.label} grid`);
+                }
+                await settleAt(page, DESKTOP);
+                // Picking never re-pages it: the question's row is the hint's height.
+                await expect(starterTiles(page).first()).toBeFocused();
+                await page.keyboard.press('Enter');
+                await expect(starterChoice(page).getByRole('button', { name: /yes/i })).toBeFocused();
+                await expectComputerGridFull(page, '1280x720 grid, confirming');
+                await starterChoice(page).getByRole('button', { name: /choose again/i }).click();
+                await expectComputerGridFull(page, '1280x720 grid again');
                 // Every one, by the arrow key alone: across rows and pages.
                 // The nature's three say "Suggested for you", and no other does.
                 // Each press waits for its tile: a page turn renders the next
