@@ -44,23 +44,21 @@ const log = (...parts) => console.log(`[${new Date().toISOString().slice(11, 19)
 function candidateFiles(dir) {
     const models = new Map();
     const sprites = new Map();
-    if (!dir) return { models, sprites, art: {} };
+    if (!dir) return { models, sprites };
     const m = path.join(dir, 'models');
     if (fs.existsSync(m)) for (const f of fs.readdirSync(m)) if (f.endsWith('.glb')) models.set(f.slice(0, -4), path.join(m, f));
     const s = path.join(dir, 'sprites');
     if (fs.existsSync(s)) for (const f of fs.readdirSync(s)) if (f.endsWith('.png')) sprites.set(f.slice(0, -4), path.join(s, f));
-    const boxes = path.join(dir, 'sprites', 'art-boxes.json');
-    const art = fs.existsSync(boxes) ? JSON.parse(fs.readFileSync(boxes, 'utf8')) : {};
-    return { models, sprites, art };
+    return { models, sprites };
 }
 
 (async () => {
     fs.mkdirSync(OUT, { recursive: true });
-    const { models, sprites, art } = candidateFiles(CANDIDATE);
+    const { models, sprites } = candidateFiles(CANDIDATE);
     const init = `try {
         localStorage.setItem('pmd:graphics', JSON.stringify({ v: 1, mode: '${PRESET}' }));
         localStorage.setItem('pmd:home-renderer', '2d');
-        localStorage.setItem('pmd:art-preview', ${JSON.stringify(JSON.stringify({ ids: [...models.keys()], art }))});
+        localStorage.setItem('pmd:art-preview', ${JSON.stringify(JSON.stringify({ ids: [...models.keys()] }))});
     } catch {}`;
     const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
     const context = await browser.newContext({ baseURL: BASE, viewport: { width: 1600, height: 900 } });

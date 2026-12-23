@@ -6,7 +6,6 @@ import type { RoomEffects } from './room-effects.config';
 import type { CraftStationId } from './craft-recipes.config';
 import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { Compass } from '../lib/home-layout/facing';
-import { artPreviewBox } from '../lib/graphics/art-preview';
 
 /**
  * Placeable furniture (design doc 22 §5.1, T2b).
@@ -696,14 +695,7 @@ function prop(id: string, baseTexture: string, rest: FurnitureRow): FurnitureDef
         baseTexture,
         ...rest,
         ...(PERCH_ROWS.has(id) ? { perch: true as const } : {}),
-        ...previewArt(id),
     };
-}
-
-/** The art reset's preview box (`art-preview.ts`; dev or debugHooks only): new art box, no turnaround. */
-function previewArt(id: string): Partial<FurnitureDef> {
-    const art = artPreviewBox(id);
-    return art ? { art: { w: art.w, h: art.h }, turnaround: undefined } : {};
 }
 
 /**
