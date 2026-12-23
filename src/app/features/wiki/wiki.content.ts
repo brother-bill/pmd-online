@@ -56,6 +56,7 @@ import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/col
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { itemSources } from '../../shared/lib/items/treasure-rates';
+import { JUICE_BERRY_IDS, berryJuiceIq } from '../restaurant/lib/berry-juice/berry-juice';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
 import {
@@ -3065,7 +3066,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
                 `A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores ${rainbowGummiBelly()} Belly.`,
                 'A Pokémon’s IQ group decides which skills it can ever learn. The first 492 Pokémon have their Explorers of Sky groups. Arceus and every later legendary or mythical have a group picked for how they fight, the same in a family: sturdy ones like Zamazenta are in group E, healers like Xerneas in H, fast ones like Zacian in D, and heavy hitters like Zekrom in C. Every other later Pokémon takes its group from its Egg Group.',
-                'Outside a dungeon, the juice bar at Spinda’s Café blends Gummis into juice for any Pokémon on your team, as many at once as you like (see Spinda’s Café).',
+                'Outside a dungeon, the juice bar at Spinda’s Café blends Gummis into juice for any Pokémon on your team, as many at once as you like. Berries that cure one condition go in too, a few a day (see Spinda’s Café).',
             ] },
             { title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
@@ -3575,7 +3576,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The Colosseum is on the Guild Grounds. The dojo must be open to you first.',
                 `Entry costs ${commas(COLOSSEUM.entryFee)} Poké from the money you carry. Pick one of ${COLOSSEUM.starterOffers} starters, then fight a card of ${COLOSSEUM.bouts} bouts, the last one the Final. After each bout one more Pokémon joins, so your army grows from 1 to ${COLOSSEUM.teamCap}.`,
                 `You have ${COLOSSEUM.hearts} hearts. A loss costs one; a draw costs none. The Final is played whatever your hearts.`,
-                'Each win adds a prize to the purse. Before any bout you may cash out. Leaving between bouts keeps the run open, and reloading replays the same bout.',
+                'Each win adds a prize to the purse. Before any bout you may cash out, once the purse holds something. Leaving between bouts keeps the run open, and reloading replays the same bout.',
             ], difference: 'Your own team stays home. The army belongs to the run, levels with the card, and never joins your roster.',
             ...(COLOSSEUM.playerOpen ? {} : { note: 'The arena is not open to players yet, and its numbers may change.' }) },
             { title: 'The card', paragraphs: [
@@ -3647,6 +3648,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/restaurant/lib/kitchen/kitchen-run.ts',
             'src/app/features/restaurant/scenes/restaurant.scene.ts',
             'src/app/features/restaurant/ui/dialog/juice-bar/juice-bar.model.ts',
+            'src/app/features/restaurant/lib/berry-juice/berry-juice.ts',
             'src/app/features/dungeon/lib/gummi-feed.ts',
         ],
         topics: [
@@ -3685,6 +3687,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The juice bar', paragraphs: [
                 'The café’s card has a Juice Bar row. Spinda blends a Gummi, a vitamin, a Life Seed, a Joy Seed or a Golden Seed from your bag or storage into juice for any Pokémon on your team. It does just what eating it in a dungeon does, and stays with that Pokémon.',
                 `Gummis, vitamins and the Life Seed go by the handful: pick how many, or All. A Gummi raises IQ by what it would give that Pokémon in a dungeon (see Recruitment & IQ), and a handful stops at IQ ${MAX_IQ}, using only the Gummis eaten. A Joy or Golden Seed is one at a time, and a Pokémon at Lv. ${MAX_LEVEL} cannot have one.`,
+                `Berry juice takes ${listAnd(JUICE_BERRY_IDS.map(id => getItemDef(id)?.name ?? id))}, mixed as you like. Every ${BALANCE.berryJuice.berriesPerIq} berries raise IQ by 1, whatever the Pokémon’s type. You choose how many of each go in. You can blend ${BALANCE.berryJuice.berriesPerDay} berries a game day (+${berryJuiceIq(BALANCE.berryJuice.berriesPerDay)} IQ), and the window says how many are left today. Fewer than ${BALANCE.berryJuice.berriesPerIq} do nothing and are not used. Berries stuck in your bag, locked in storage or held by a Pokémon can’t go in.`,
             ] },
         ],
     },

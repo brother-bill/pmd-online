@@ -7195,8 +7195,8 @@
             },
             "wardrobe": {
                 "empty": "Sudowoodo: «¡Ya tienes todo lo del estante de Vestuario de hoy! Mañana traigo piezas nuevas.»",
-                "info": "Pieza de Vestuario ({{slot}}). Es tuya para siempre: cualquier miembro del equipo puede llevarla (Equipo → Vestuario).",
-                "bought": "¡Has comprado {{name}}! Póntelo desde Equipo → Vestuario."
+                "info": "Pieza de Vestuario ({{slot}}). Es tuya para siempre: cualquier miembro del equipo puede llevarla (Chansey → un Pokémon → Vestuario).",
+                "bought": "¡Has comprado {{name}}! Póntelo desde Tu tarjeta → Cambiar aspecto."
             },
             "workshop": {
                 "scroll": {
@@ -8177,32 +8177,6 @@
             },
             "tm-others": "Tus otros Pokémon que pueden aprenderlo: {{names}}."
         },
-        "pit-tutor": {
-            "title": "Mostrador de Electivire",
-            "purse": "Dinero: {{money}} Poké",
-            "back": "Atrás",
-            "run-only": "Un movimiento aprendido aquí solo dura esta expedición.",
-            "power": "Enseño movimientos de estado y ataques de potencia {{power}} o menos, sumando todos sus golpes.",
-            "left": "Movimientos que aún puedes comprar en esta expedición: {{left}}.",
-            "none-left": "Ya has comprado todos los movimientos que vendo en una expedición.",
-            "member": "{{name}}, Nv {{level}}",
-            "hint": {
-                "member": "¿Quién quiere recuperar un movimiento?",
-                "move": "Movimientos que {{name}} ya podría haber aprendido. Elige uno para leerlo antes.",
-                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Solo dura esta expedición.",
-                "forget": "{{name}} ya conoce cuatro movimientos. ¿Cuál debería olvidar por {{move}}?"
-            },
-            "move": {
-                "known": "ya lo conoce",
-                "too-strong": "demasiado fuerte para este mostrador",
-                "poor": "no tienes suficientes Poké",
-                "none": "Aquí no hay nada para este Pokémon."
-            },
-            "confirm": {
-                "teach": "Enseñarlo: {{cost}} Poké",
-                "other": "Elegir otro movimiento"
-            }
-        },
         "moves": {
             "link": {
                 "open": "Enlazar movimientos ▸",
@@ -8330,6 +8304,7 @@
             "aria_max": "Rango {{rank}} de {{max}}, máximo",
             "meter_label": "Rango de {{move}}",
             "excluded": "No sube de rango",
+            "next_label": "Siguiente rango",
             "detail": {
                 "line": "Rango {{rank}} ({{standing}}): {{bonuses}}",
                 "points": "{{points}} / {{next}}",
@@ -9774,12 +9749,12 @@
                 },
                 "items": "Objetos que Spinda puede licuar",
                 "hint": {
-                    "items": "Spinda convierte en zumo los Gumis, las vitaminas y las semillas que suben el nivel o los PS. Elige uno de tu bolsa o del almacén.",
+                    "items": "Spinda convierte en zumo los Gumis, las vitaminas, las bayas que curan un solo estado y las semillas que suben el nivel o los PS. Elige uno de tu bolsa o del almacén.",
                     "stat": "Sube {{stat}} para siempre, igual que en una mazmorra.",
                     "level": "Sube el nivel, igual que en una mazmorra. Un Pokémon de Nv. {{max}} no puede tomarlo.",
                     "iq": "Sube el CI para siempre, igual que en una mazmorra. La ficha de cada Pokémon dice cuánto le da uno."
                 },
-                "empty": "No hay nada que licuar. Los Gumis, las vitaminas y las semillas que suben el nivel o los PS aparecen en mazmorras y tiendas.",
+                "empty": "No hay nada que licuar. Los Gumis, las vitaminas, las bayas que curan un solo estado y las semillas que suben el nivel o los PS aparecen en mazmorras y tiendas.",
                 "pile": "{{item}} ×{{count}}",
                 "pileDetail": "{{source}} · {{effect}}",
                 "source": {
@@ -9851,6 +9826,48 @@
                         "party": "En tu grupo"
                     },
                     "refusedIq": "{{item}} no le hace nada a {{name}}."
+                },
+                "berry": {
+                    "name": "Zumo de bayas",
+                    "where": "En tu bolsa y el almacén",
+                    "source": "en tu bolsa y el almacén",
+                    "chip": "▲ CI +1 por cada {{need}}",
+                    "effect": "cada {{need}} suben el CI en 1",
+                    "hint": "Cada {{need}} bayas suben el CI en 1, para siempre. Mézclalas como quieras. No entran las bayas pegadas, las que están bajo llave en el almacén ni las que lleva un Pokémon.",
+                    "left": "Hoy puedes licuar {{left}} bayas más, de un total de {{max}}.",
+                    "full": "Ya van las {{max}} bayas de hoy. Vuelve mañana.",
+                    "paneLabel": "Qué hace el zumo de bayas",
+                    "sub": "×{{count}} · hoy puedes licuar {{left}} de {{max}}",
+                    "mix": {
+                        "title": "¿Qué lleva el zumo de bayas?",
+                        "grid": "Bayas para el zumo",
+                        "none": "Aún no hay nada en la mezcla.",
+                        "total": "Mezcla completa: {{count}}, para CI +{{iq}}.",
+                        "spare": "Sin usar: {{spare}}.",
+                        "chip": "En la mezcla: {{count}}",
+                        "paneLabel": "{{item}} para el zumo de bayas",
+                        "sub": "×{{count}} · en la mezcla: {{mixed}}",
+                        "qty": "Cuántas van en la mezcla",
+                        "above": "No caben más de {{max}}. Se ha puesto {{value}}.",
+                        "next": "Elegir quién se lo toma",
+                        "nextIq": "Elegir quién se lo toma (CI +{{iq}})"
+                    },
+                    "member": {
+                        "title": "¿Quién se toma el zumo de bayas?",
+                        "paneLabel": "{{name}} y el zumo de bayas",
+                        "fact": "CI {{iq}} → {{after}}",
+                        "max": "su CI ya es {{max}}",
+                        "change": "Cambiar la mezcla"
+                    },
+                    "drank": "{{name}} se tomó el zumo de bayas.",
+                    "used": "Bayas usadas: {{count}}.",
+                    "refused": {
+                        "few": "Un zumo lleva {{need}} bayas. No se ha usado nada.",
+                        "iqMax": "El CI de {{name}} no puede subir más, así que el zumo no haría nada. No se ha usado nada.",
+                        "missing": "Algunas de esas bayas ya no están ahí. No se ha usado nada.",
+                        "day": "Son más de las {{max}} bayas que se pueden licuar hoy. No se ha usado nada.",
+                        "stale": "El CI de {{name}} cambió mientras tanto. No se ha usado nada. Inténtalo de nuevo."
+                    }
                 }
             }
         },
@@ -11648,6 +11665,12 @@
             },
             "hearts": "Corazones: {{n}} de {{max}}",
             "cashoutAmount": "Cobrar {{amount}} P",
+            "cashoutConfirm": {
+                "title": "¿Cobrar?",
+                "body": "Cobra tus {{amount}} P y termina esta campaña. Tu ejército, tu equipo y tus semillas y orbes se van con ella.",
+                "confirm": "Cobrar",
+                "cancel": "Seguir luchando"
+            },
             "start": {
                 "title": "La campaña del ejército",
                 "lede": "La entrada cuesta {{fee}} P de tu dinero. Marowak te ofrece tres Pokémon y eliges uno para empezar, y tras cada combate sumas uno más, hasta {{cap}}. Supera {{bouts}} combates: cada victoria suma un premio a tu bolsa, y puedes cobrar entre combates. Cada combate perdido te cuesta uno de tus {{hearts}} corazones, y solo la Final admite apuesta.",
@@ -18599,6 +18622,32 @@
             },
             "back": "Atrás",
             "close": "Cerrar"
+        },
+        "pit-tutor": {
+            "title": "Mostrador de Electivire",
+            "purse": "Dinero: {{money}} Poké",
+            "back": "Atrás",
+            "run-only": "Un movimiento aprendido aquí solo dura esta expedición.",
+            "power": "Enseño movimientos de estado y ataques de potencia {{power}} o menos, sumando todos sus golpes.",
+            "left": "Movimientos que aún puedes comprar en esta expedición: {{left}}.",
+            "none-left": "Ya has comprado todos los movimientos que vendo en una expedición.",
+            "member": "{{name}}, Nv {{level}}",
+            "hint": {
+                "member": "¿Quién quiere recuperar un movimiento?",
+                "move": "Movimientos que {{name}} ya podría haber aprendido. Elige uno para leerlo antes.",
+                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Solo dura esta expedición.",
+                "forget": "{{name}} ya conoce cuatro movimientos. ¿Cuál debería olvidar por {{move}}?"
+            },
+            "move": {
+                "known": "ya lo conoce",
+                "too-strong": "demasiado fuerte para este mostrador",
+                "poor": "no tienes suficientes Poké",
+                "none": "Aquí no hay nada para este Pokémon."
+            },
+            "confirm": {
+                "teach": "Enseñarlo: {{cost}} Poké",
+                "other": "Elegir otro movimiento"
+            }
         }
     },
     "species": {
@@ -22423,8 +22472,8 @@
                 "night": "Noche"
             },
             "title": "Visor de modelos",
-            "turnLeft": "Girar a la izquierda",
-            "turnRight": "Girar a la derecha",
+            "turnLeft": "Girar la cámara a la izquierda",
+            "turnRight": "Girar la cámara a la derecha",
             "view": "Vista",
             "zoomIn": "Acercar",
             "zoomOut": "Alejar"
@@ -22729,21 +22778,17 @@
             "details": "La pieza elegida",
             "shelves": "Qué ver",
             "shelf": {
-                "today": "Hoy",
-                "room": "Esta sala",
-                "all": "Todo",
+                "today": "Tienda de hoy",
+                "rooms": "Exposición",
                 "tracked": "Marcadas"
             },
-            "choose": "Pasea y pulsa cualquier cosa para ver su precio.",
-            "closer": "Ver de cerca",
+            "choose": "Elige un mueble para ver su precio.",
             "price": "{{price}} Poké",
             "alike": "Más parecidos",
             "alikeBack": "Todas las piezas",
             "track": "Seguir",
             "tracked": "En seguimiento",
             "noneTracked": "Aún no sigues nada. Elige una pieza y pulsa Seguir, aquí o al decorar.",
-            "floorMixed": "Más salas",
-            "floor": "Tienda: {{name}}",
             "whyNot": {
                 "tomorrow": "Hoy no está a la venta. Vuelve mañana.",
                 "later": "Hoy no está a la venta. Vuelve en {{days}} días.",
@@ -22752,15 +22797,12 @@
                 "full": "Tienes {{most}} tipos de muebles, el máximo que cabe en una casa."
             },
             "trackInfo": "Una pieza marcada aparece señalada en la tienda de Sudowoodo y en su lista de marcadas, para encontrarla fácilmente cuando quieras comprarla.",
-            "back": "Volver a la tienda",
-            "talk": "Hablar con Sudowoodo",
+            "talk": "Emotes, atuendos y semillas",
             "buy": "Comprar",
-            "furniture": "Muebles",
             "looks": "Paredes y suelos",
             "looksInfo": "Se prueba en la sala donde estás, hasta que dejes esta planta.",
-            "todayInfo": "La tienda ofrece cosas distintas cada día. Todo vuelve; marca una pieza para encontrarla cuando lo haga.",
-            "left": "Novedades en {{hours}} h {{minutes}} min",
-            "featured": "La sala de hoy: {{room}}",
+            "todayInfo": "Todo lo que hay en la tienda se puede comprar. Cada día llegan otras salas, y todas vuelven. Las paredes y los suelos están siempre a la venta.",
+            "left": "Todo esto está a la venta. Nuevas salas en {{hours}} h {{minutes}} min",
             "trackRoom": "Seguir esta sala",
             "trackRoomInfo": "Todo lo de esta sala queda marcado en la tienda de Sudowoodo, y la tienda te dice cuánto está a la venta cada día.",
             "trackedRooms": "Salas seguidas",
@@ -22769,12 +22811,15 @@
             "money": "Tienes {{money}} Poké",
             "have": "Tienes {{count}}",
             "bought": "{{name}}: comprado. Te espera en casa.",
-            "failed": "No se pudo comprar {{name}}. No se ha cobrado nada."
+            "failed": "No se pudo comprar {{name}}. No se ha cobrado nada.",
+            "roomsInfo": "Nada de aquí se vende hasta que su sala llegue a la tienda. Sigue un mueble, o la sala entera, para encontrarlo cuando llegue.",
+            "elsewhere": "Buscar en la exposición",
+            "forSale": "A la venta hoy",
+            "inDays": "En {{days}} d",
+            "roomsOnly": "Solo para mirar"
         },
         "panel": {
             "label": "El panel lateral",
-            "hide": "Ocultar el panel",
-            "show": "Mostrar el panel",
             "pieces": "Muebles",
             "options": "Vista"
         },
@@ -22828,7 +22873,8 @@
             "before": "Tipos anteriores",
             "after": "Más tipos",
             "all": "Todo",
-            "none": "Nada tiene ese nombre."
+            "none": "Nada tiene ese nombre.",
+            "here": "Esta sala"
         },
         "design": {
             "1": "Mi sala de diseño 1",
@@ -23032,6 +23078,13 @@
                 "sparkles": "Completo: aquí flotan destellos",
                 "music": "Completo: aquí flotan notas musicales"
             }
+        },
+        "split": {
+            "grip": "Cambiar el tamaño de la lista"
+        },
+        "light": "Luz: {{time}}",
+        "tools": {
+            "label": "Botones de la imagen"
         }
     },
     "site_home": {

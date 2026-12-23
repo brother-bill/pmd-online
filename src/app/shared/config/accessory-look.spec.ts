@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+    ACCESSORY_FIT_FACINGS,
     ACCESSORY_FIT_RULES,
     ACCESSORY_FIT_SLOTS,
     WORLD_PRESENCE_LIMITS,
     type AccessoryFit,
+    type AccessoryNudge,
 } from '@singularity/pmd-contracts';
 import {
     ACCESSORIES,
     formatAccessoryLook,
+    normalizeAccessoryLook,
     parseAccessoryIds,
     parseAccessoryLook,
     selectAccessories,
@@ -39,15 +42,18 @@ function longestPerSlot(): AccessoryDefinition[] {
     );
 }
 
+const CORNER: AccessoryNudge = {
+    x: ACCESSORY_FIT_RULES.x.min,
+    y: ACCESSORY_FIT_RULES.y.min,
+    rotation: ACCESSORY_FIT_RULES.rotation.min,
+    layer: 'behind',
+};
+
+/** Every slot, and every facing of it, at the far corner of every range: the longest tokens. */
 const MAXIMAL_FIT: AccessoryFit = Object.fromEntries(
     ACCESSORY_FIT_SLOTS.map(slot => [
         slot,
-        {
-            x: ACCESSORY_FIT_RULES.x.min,
-            y: ACCESSORY_FIT_RULES.y.min,
-            rotation: ACCESSORY_FIT_RULES.rotation.min,
-            layer: 'behind',
-        },
+        { ...CORNER, facings: Object.fromEntries(ACCESSORY_FIT_FACINGS.map(facing => [facing, CORNER])) },
     ]),
 );
 
@@ -79,6 +85,41 @@ describe('the accessory look with a nudge (parent #7316)', () => {
         const look = formatAccessoryLook(['straw-hat', 'gold-pendant'], fit);
         expect(look).toBe('straw-hat,gold-pendant,hat_2_-1_b_r15,neck_-6_8_f');
         expect(parseAccessoryLook(look)).toEqual({ ids: ['straw-hat', 'gold-pendant'], fit });
+    });
+
+    it('round-trips a single facing\'s own nudge, beside a slot with none', () => {
+        const fit: AccessoryFit = {
+            hat: { x: 0, y: 1, rotation: 0, layer: 'auto', facings: { 'up-right': { x: 1, y: -3, rotation: 5, layer: 'auto' } } },
+            neck: { x: -6, y: 8, rotation: 0, layer: 'front' },
+        };
+        const look = formatAccessoryLook(['straw-hat', 'gold-pendant'], fit);
+        expect(look).toMatch(/^straw-hat,gold-pendant,hat_[0-9a-z]{27},neck_-6_8_f$/);
+        expect(parseAccessoryLook(look)).toEqual({ ids: ['straw-hat', 'gold-pendant'], fit });
+        // Presence sends and receives through this.
+        expect(normalizeAccessoryLook(look)).toBe(look);
+        // Swapped, the hat keeps its facings; taken off, they go with it.
+        expect(parseAccessoryLook(formatAccessoryLook(['top-hat'], fit)).fit).toEqual({ hat: fit.hat });
+        expect(formatAccessoryLook(['gold-pendant'], fit)).toBe('gold-pendant,neck_-6_8_f');
+    });
+
+    it('writes a string from before the facings back byte for byte', () => {
+        for (const legacy of [
+            '',
+            'straw-hat',
+            'straw-hat,gold-pendant',
+            'straw-hat,hat_1_1',
+            'straw-hat,gold-pendant,hat_2_-1_b_r15,neck_-6_8_f',
+            'straw-hat,gold-pendant,hat_-6_-8_b_r-30,neck_-6_-8_b_r-30',
+        ]) {
+            expect(normalizeAccessoryLook(legacy)).toBe(legacy);
+        }
+    });
+
+    it('takes the whole catalog with a packed token a slot, the longest string there is', () => {
+        const ids = ACCESSORIES.map(def => def.id);
+        const tokens = formatAccessoryLook(ids, MAXIMAL_FIT).split(',').slice(-ACCESSORY_SLOTS.length);
+        expect(parseAccessoryLook([...ids, ...tokens].join(',')).fit).toEqual(MAXIMAL_FIT);
+        expect(parseAccessoryLook([...ids, ...tokens, 'x'].join(','))).toEqual({ ids: [], fit: {} });
     });
 
     it('writes a look with no nudge exactly as the ids alone', () => {

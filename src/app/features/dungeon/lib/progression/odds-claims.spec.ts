@@ -384,7 +384,7 @@ describe('boss recruitment (doc 03 §2, boss-floor.ts maybeRecruitBoss)', () => 
         expect(bossLevel(dungeonLevel(10))).toBe(dungeonLevel(10) + 5);
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
         expect(recruit).toContain('const level = this.host.run.bossLevel();');
-        expect(recruit).toContain('addToRoster(def.boss.species, level, { moves, isBossRecruit: true, ...(shiny ? { shiny: true } : {}), origin: \'boss\', });');
+        expect(recruit).toContain('this.payBossOnce(() => this.host.saveService.addToRoster(def.boss.species, level, { moves, isBossRecruit: true, ...(shiny ? { shiny: true } : {}), origin: \'boss\', }));');
     });
 });
 

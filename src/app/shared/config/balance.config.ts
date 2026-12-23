@@ -7140,6 +7140,14 @@ export const BALANCE = {
      */
     duplicateThanks: { pointsPerGummi: 5, shinyPoints: 5, gummisPerDay: 3 },
     /**
+     * The berry juice at Spinda's Juice Bar (owner 2026-12-23, doc 45 §21):
+     * every `berriesPerIq` of the five berries that cure one condition raise
+     * IQ by 1, at most `berriesPerDay` berries a game day for one save, so a
+     * saved-up pile takes days to drink. `berriesPerDay` is a multiple of
+     * `berriesPerIq`. Read through `berry-juice.ts`.
+     */
+    berryJuice: { berriesPerIq: 3, berriesPerDay: 30 },
+    /**
      * Rows per roster page. A thousand entries cannot be one list: the
      * register, the team desk and the storage list all page through
      * `RosterQueryStore` at this size (doc 28 §7 — retro page controls, not
@@ -8037,15 +8045,6 @@ export const BALANCE = {
         medium: { buy: 850, sell: 210 },
         large: { buy: 2400, sell: 600 },
     },
-    /**
-     * How much of the furniture packs is for sale on a day (`waresToday`,
-     * owner 2026-12-21: "we can't just offer all furniture items on sale").
-     * Every department offers everything it sells once in `cycleDays`, a
-     * day's share of it at a time and never fewer than `minPerDepartment`,
-     * so nothing is away for more than two cycles. The featured room's set
-     * is on top.
-     */
-    waresFurniture: { cycleDays: 45, minPerDepartment: 4 },
 
     // ─── Crafting (doc 53) ───
     /**

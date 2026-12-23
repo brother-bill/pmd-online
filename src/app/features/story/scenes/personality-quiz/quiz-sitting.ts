@@ -62,6 +62,27 @@ export function quizStarterPair(nature: string | null | undefined): readonly [st
     return QUIZ_STARTERS[nature];
 }
 
+/** A nature's newcomer: the species, and the gender the table gives it. */
+export interface QuizNewcomer {
+    readonly species: string;
+    readonly gender: 'M' | 'F';
+}
+
+/**
+ * Nature → its newcomer, a first partner of generations 5 to 9 (owner
+ * 2026-12-22, `docs/implementation/personality-quiz-length.md`, "Generation 5
+ * to 9 starters"). The same table as the register's `NATURE_NEWCOMERS`.
+ * Data only for now: no choice offers a newcomer until it is on
+ * `CHOOSABLE_STARTER_SPECIES`.
+ */
+export const QUIZ_NEWCOMERS: Readonly<Record<string, QuizNewcomer>> = QUIZ_CONFIG.nature_to_newcomer;
+
+/** The newcomer a nature offers, or null for a name the quiz never gives. */
+export function quizNewcomer(nature: string | null | undefined): QuizNewcomer | null {
+    if (!nature || !Object.hasOwn(QUIZ_NEWCOMERS, nature)) return null;
+    return QUIZ_NEWCOMERS[nature];
+}
+
 /** True when `species` is one of the two `nature` offers: the pair the choice suggests. */
 export function isQuizStarterFor(nature: string, species: string): boolean {
     return quizStarterPair(nature)?.includes(species) ?? false;

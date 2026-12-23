@@ -134,6 +134,13 @@ bossRecruitChance = 20%                        // base, per user spec
     confirm come after it.
 - A recruited boss joins at `bossLevel`, usable like any roster member, and
   is marked `isBossRecruit`. The boss floor still runs on every revisit.
+- **Once per run** (owner, 2026-12-23). The parked run is kept until its
+  settlement ends, because it holds the bag, so a reload while the "joined"
+  box is up resumes the same boss in the same coat. The parked row therefore
+  names the boss as taken (`PmdRunState.bossTakenFloor`) before the roster
+  does (`BossFloor.payBossOnce`), and the resumed fight offers nothing. A
+  Pit trial's prize follows the same rule, held at the register or not. A
+  declined offer is not a recruit and may come again on the resume.
 
 ### The weekly raid's prize (#7153, doc 100 §4.4)
 

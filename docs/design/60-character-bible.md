@@ -88,9 +88,9 @@ stage of the line, so a Charizard partner still does the Charmander bit.
 | Riolu | "Your aura says otherwise." · goes quiet and closes its eyes to "listen" to a room |
 | Phanpy | "Rolling!" in place of walking anywhere · sprays from its trunk to make a point |
 
-`partner-registry.ts` offers 14 more partner species outside these lines:
+`partner-registry.ts` offers 15 more partner species outside these lines:
 Vulpix, Meowth, Psyduck, Machop, Cubone, Eevee, Skitty, Munchlax, Snivy,
-Tepig, Oshawott, Axew, Fennekin and Froakie. Until a follow-up gives them
+Tepig, Oshawott, Axew, Chespin, Fennekin and Froakie. Until a follow-up gives them
 tics they use the shared voice alone (§7 R10). A Psyduck or Munchlax partner
 standing beside the NPC of the same species is fine, but their tics must not
 match (§4, §5).
@@ -221,9 +221,9 @@ in step) unless it says otherwise.
   `act1.mewtwo.after.1` and one Tiny Woods line. That's 48 rows at most, and
   the scene plays identically without them (doc 13 §13). Needs the
   per-species fallback lookup if the dialog pipeline doesn't do it yet.
-- **R10. Tics for the 14 off-line partner species.** Extend §2.1 for Vulpix,
+- **R10. Tics for the 15 off-line partner species.** Extend §2.1 for Vulpix,
   Meowth, Psyduck, Machop, Cubone, Eevee, Skitty, Munchlax, Snivy, Tepig,
-  Oshawott, Axew, Fennekin and Froakie. Docs only. They must not collide with
+  Oshawott, Axew, Chespin, Fennekin and Froakie. Docs only. They must not collide with
   §4 and §5 (Psyduck's "…ow", Munchlax's best-of-N).
 - **R11. The two new townsfolk.** The Anthony-hater and the cultivator
   Psyduck are built to their §5 rows by their own tickets. Those tickets

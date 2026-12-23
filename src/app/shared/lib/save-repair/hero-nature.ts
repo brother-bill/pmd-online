@@ -16,7 +16,7 @@
  *
  * - A quiz starter carries its OWN nature, on its roster entry
  *   (`PmdRosterEntry.quizNature`), and only when it is one of the two that
- *   nature suits (`quizNatureFor`). A free pick outside the pair has none:
+ *   nature suits, or its newcomer (`quizNatureFor`). A free pick has none:
  *   the quiz's verdict named two other Pokémon, and showing it beside this
  *   one is exactly the report.
  * - `profile.quizNature` is the HERO's nature once a hero exists, and before
@@ -53,8 +53,8 @@ export interface NatureProfile {
 
 /**
  * The nature a quiz starter is recorded with: the sitting's nature when the
- * species is one of the two it suits, otherwise none (a free pick outside
- * the pair, #2171).
+ * species is one of the two it suits or its newcomer, otherwise none (a free
+ * pick, #2171).
  */
 export function quizNatureFor(nature: string | null | undefined, species: string): string | null {
     return nature && isStarterForNature(nature, species) ? nature : null;

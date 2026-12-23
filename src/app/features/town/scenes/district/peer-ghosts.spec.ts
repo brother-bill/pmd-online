@@ -1,10 +1,13 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { ACCESSORY_FIT_FACINGS } from '@singularity/pmd-contracts';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
 import { withDestroyEvents } from '../../../../../testing/sprite-destroy-events.fake';
 import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
+import { formatAccessoryLook } from '../../../../shared/config/accessories.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { plotFrame } from '../../../home/scenes/plot-frame';
 import { PeerGhostLayer, drawnGhostBox, ghostAtPoint, ghostFootprint, placeGhostFootprint } from './peer-ghosts';
@@ -321,6 +324,30 @@ describe('a ghost glides between presence reports (owner 2026-12-01, the 3D camp
         expect(setAccessories).toHaveBeenCalledExactlyOnceWith(
             ['straw-hat'], { hat: { x: 0, y: 4, rotation: 0, layer: 'auto' } },
         );
+        f.layer.reset();
+    });
+
+    it('wears a peer\'s own nudge for each of the 8 facings, and re-dresses when one of them changes', async () => {
+        const setAccessories = vi
+            .spyOn(PMDAnimationDriver.prototype, 'setAccessories')
+            .mockImplementation((ids: readonly string[]) => [...ids]);
+        onTestFinished(() => setAccessories.mockRestore());
+        const facings = Object.fromEntries(ACCESSORY_FIT_FACINGS.map((facing, i) => [
+            facing, { x: i - 3, y: 1 - i, rotation: 5 * (i - 3), layer: 'auto' as const },
+        ]));
+        const fit: AccessoryFit = { hat: { x: 1, y: 2, rotation: 0, layer: 'auto', facings } };
+        const faced = { ...peer, accessories: formatAccessoryLook(['straw-hat'], fit) };
+        const f = await setup();
+        f.layer.render([faced], frameMs);
+        f.complete(f.manager);
+        await f.pending;
+        expect(setAccessories).toHaveBeenLastCalledWith(['straw-hat'], fit);
+        setAccessories.mockClear();
+        const edited: AccessoryFit = {
+            hat: { ...fit.hat!, facings: { ...facings, left: { x: 5, y: -8, rotation: 0, layer: 'behind' } } },
+        };
+        f.layer.render([{ ...faced, accessories: formatAccessoryLook(['straw-hat'], edited), lastSeen: 1 }], frameMs);
+        expect(setAccessories).toHaveBeenCalledExactlyOnceWith(['straw-hat'], edited);
         f.layer.reset();
     });
 });

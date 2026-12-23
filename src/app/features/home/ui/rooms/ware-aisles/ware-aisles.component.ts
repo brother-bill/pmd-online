@@ -9,6 +9,8 @@ import { LeftOffService } from '../../../services/left-off.service';
 import { PieceGridComponent } from '../piece-grid/piece-grid.component';
 import { roomLabel } from '../room-view/room-view.component';
 
+type Aisle = WaresDepartment | 'here' | 'looks';
+
 /**
  * Six thousand pieces to look through, a page at a time: all of them, or one
  * department's, or what the search finds of either. Nothing has to be typed
@@ -25,16 +27,25 @@ import { roomLabel } from '../room-view/room-view.component';
         }
         <div class="aisles" libRovingToolbar [attr.aria-label]="t('packRooms.aisles.label')">
             <lib-game-scroll-strip [prevLabel]="t('packRooms.aisles.before')" [nextLabel]="t('packRooms.aisles.after')">
-                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-aisle="all" [attr.aria-pressed]="department() === null" (click)="go(null)">{{ t('packRooms.aisles.all') }}</button>
+                @if (here(); as room) {
+                    <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-aisle="here" [attr.aria-pressed]="open() === 'here'" (click)="go('here')">{{ t('packRooms.aisles.here') }}</button>
+                }
+                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-aisle="all" [attr.aria-pressed]="open() === null" (click)="go(null)">{{ t('packRooms.aisles.all') }}</button>
                 @for (aisle of aisles(); track aisle) {
-                    <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-aisle]="aisle" [attr.aria-pressed]="department() === aisle" (click)="go(aisle)">{{ name(aisle) }}</button>
+                    <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-aisle]="aisle" [attr.aria-pressed]="open() === aisle" (click)="go(aisle)">{{ name(aisle) }}</button>
+                }
+                @if (looks()) {
+                    <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-aisle="looks" [attr.aria-pressed]="open() === 'looks'" (click)="go('looks')">{{ t('packRooms.wares.looks') }}</button>
                 }
             </lib-game-scroll-strip>
         </div>
-        @if (found().length) {
-            <app-piece-grid [place]="spot()" [pieces]="found()" [chosen]="chosen()" [note]="note()" (picked)="picked.emit($event)" />
+        @if (open() === 'looks') {
+            <ng-content />
+        } @else if (found().length) {
+            <app-piece-grid [place]="spot()" [pieces]="found()" [chosen]="chosen()" [note]="note()" [later]="later()" (picked)="picked.emit($event)" />
         } @else {
             <p class="none" role="status">{{ t('packRooms.aisles.none') }}</p>
+            <ng-content select="[aislesNone]" />
         }
     `,
     styles: [
@@ -42,6 +53,7 @@ import { roomLabel } from '../room-view/room-view.component';
             :host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-space-2); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
             .search { display: flex; flex: none; font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .none { margin: 0; }
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { :host { flex: none; } }
             .aisles { flex: none; --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; --lib-game-btn-padding: 3px 7px; --lib-game-btn-min-height: var(--ui-target-min); }
             .aisles button { flex: none; font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1))); line-height: 1.2; }
         `,
@@ -51,6 +63,12 @@ export class WareAislesComponent {
     readonly catalog = input.required<readonly CatalogPiece[]>();
     readonly chosen = input<string | null | undefined>(undefined);
     readonly note = input<((piece: CatalogPiece) => string) | null>(null);
+    /** What its picture is dimmed for: not to be had today. */
+    readonly later = input<((piece: CatalogPiece) => boolean) | null>(null);
+    /** The pieces of the room on show, which then have a button of their own, and are listed first. */
+    readonly here = input<readonly CatalogPiece[] | null>(null);
+    /** Walls and floors have a button too; what is put inside this list is shown for them. */
+    readonly looks = input(false, { transform: booleanAttribute });
     readonly query = model('');
     /** The dialog has its own search box, and gives what is typed there. */
     readonly searchless = input(false, { transform: booleanAttribute });
@@ -58,9 +76,13 @@ export class WareAislesComponent {
 
     /** Names the list, so it opens again in the department it was left in. */
     readonly place = input('aisles');
-    protected readonly department = linkedSignal<WaresDepartment | null>(() => this.leftOff.get(`aisle:${this.place()}`, null));
+    /** What is listed: a department, null for everything, the room on show, or the walls and floors. A search is of the furniture. */
+    readonly open = linkedSignal<Aisle | null>(() => {
+        const left = this.leftOff.get<Aisle | null>(`aisle:${this.place()}`, this.here() ? 'here' : null);
+        return this.query().trim() && (left === 'here' || left === 'looks') ? null : left;
+    });
     /** What the grid's page is kept by: a search begins at its first. */
-    protected readonly spot = computed(() => (this.query().trim() ? '' : `${this.place()}:${this.department() ?? 'all'}`));
+    protected readonly spot = computed(() => (this.query().trim() ? '' : `${this.place()}:${this.open() ?? 'all'}`));
     private readonly leftOff = inject(LeftOffService);
     private readonly stock = computed(() => departments(this.catalog()));
     protected readonly aisles = computed(() => [...this.stock()].filter(([, pieces]) => pieces.length).map(([key]) => key));
@@ -68,8 +90,9 @@ export class WareAislesComponent {
     /** What to list. */
     protected readonly found = computed(() => {
         const words = this.query().trim().toLowerCase().split(/\s+/).filter(Boolean);
-        const open = this.department();
-        const pieces = open ? this.stock().get(open)! : this.every();
+        const open = this.open();
+        if (open === 'here') return this.here() ?? [];
+        const pieces = open && open !== 'looks' ? this.stock().get(open)! : this.every();
         if (!words.length) return pieces;
         return pieces.filter(({ label, file }) => {
             const all = `${label} ${this.setOf(file)}`.toLowerCase();
@@ -82,9 +105,11 @@ export class WareAislesComponent {
         return this.translations.instant(key, params) as string;
     }
 
-    protected go(department: WaresDepartment | null): void {
-        this.department.set(department);
-        this.leftOff.set(`aisle:${this.place()}`, department);
+    protected go(aisle: Aisle | null): void {
+        // The room's own pieces and the walls are not searched.
+        if (aisle === 'here' || aisle === 'looks') this.query.set('');
+        this.open.set(aisle);
+        this.leftOff.set(`aisle:${this.place()}`, aisle);
     }
 
     protected name(department: WaresDepartment): string {

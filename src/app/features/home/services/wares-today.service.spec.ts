@@ -1,15 +1,16 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { WARE_SHOWROOMS } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import type { CatalogPiece } from '../view-3d/rooms/pack-room-decor';
+import { ROLLED_ROOMS } from '../view-3d/rooms/pack-room-wares';
 import { WaresTodayService } from './wares-today.service';
 
-const CATALOG: readonly CatalogPiece[] = Array.from({ length: 600 }, (_, i) => ({
-    name: `R${i % 30}_Chair_${i}`, file: i % 30, label: 'Chair', kind: 'chair', size: [1, 1, 1], picture: `R${i % 30}_Chair_${i}`, repeat: false,
-}));
+/** A chair of every room there is. */
+const CATALOG: readonly Pick<CatalogPiece, 'file'>[] = ROLLED_ROOMS;
 
 describe('WaresTodayService', () => {
     it('answers for the server\'s day, and says why a piece cannot be bought', () => {
@@ -22,13 +23,14 @@ describe('WaresTodayService', () => {
             ],
         });
         const today = TestBed.inject(WaresTodayService);
-        expect(CATALOG.some(piece => today.isOnSaleToday(piece))).toBe(false);
-        today.stock(CATALOG);
+        today.start();
         expect(clock.ensureSynced).toHaveBeenCalledOnce();
         const sold = CATALOG.filter(piece => today.isOnSaleToday(piece));
-        expect(sold.length).toBeGreaterThan(0);
-        expect(sold.length).toBeLessThan(CATALOG.length / 5);
-        expect(CATALOG.filter(({ file }) => file === today.featured()).every(piece => sold.includes(piece))).toBe(true);
+        // All of a room or none of it.
+        expect(sold.map(({ file }) => file).sort()).toEqual([...today.rooms()].sort());
+        expect(sold).toHaveLength(WARE_SHOWROOMS);
+        // What only decorates the maps is never sold.
+        expect(today.daysUntil({ file: 1001 })).toBeNull();
         expect(today.whyNot(sold[0])).toBeNull();
         expect(today.whyNot(CATALOG.find(piece => !sold.includes(piece))!)).toMatch(/whyNot\.(tomorrow|later)/);
         // 02:00 New York is 07:00 UTC in winter.

@@ -9027,8 +9027,8 @@
             },
             "wardrobe": {
                 "empty": "Sudowoodo: “You already own everything on today’s Wardrobe shelf! New pieces tomorrow.”",
-                "info": "Wardrobe piece ({{slot}}). Yours for good once bought: any team member can wear it (Team → Wardrobe).",
-                "bought": "Bought {{name}}! Put it on from Team → Wardrobe."
+                "info": "Wardrobe piece ({{slot}}). Yours for good once bought: any team member can wear it (Chansey → a Pokémon → Wardrobe).",
+                "bought": "Bought {{name}}! Put it on from Your card → Edit look."
             },
             "workshop": {
                 "scroll": {
@@ -10019,32 +10019,6 @@
             },
             "tm-others": "Your other Pokémon that can learn it: {{names}}."
         },
-        "pit-tutor": {
-            "title": "Electivire's Counter",
-            "purse": "Poké: {{money}}",
-            "back": "Back",
-            "run-only": "A move learned here lasts for this run only.",
-            "power": "I teach status moves, and attacks of power {{power}} or less, all their hits added up.",
-            "left": "Moves you can still buy this run: {{left}}.",
-            "none-left": "You have bought all the moves I sell in one run.",
-            "member": "{{name}}, Lv {{level}}",
-            "hint": {
-                "member": "Who wants a move back?",
-                "move": "Moves {{name}} could already have learned. Pick one to read it first.",
-                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? It lasts for this run only.",
-                "forget": "{{name}} already knows four moves. Which one should it forget for {{move}}?"
-            },
-            "move": {
-                "known": "already knows it",
-                "too-strong": "too strong for this counter",
-                "poor": "not enough Poké",
-                "none": "Nothing here for this one."
-            },
-            "confirm": {
-                "teach": "Teach it: {{cost}} Poké",
-                "other": "Choose another move"
-            }
-        },
         "moves": {
             "link": {
                 "open": "Link moves ▸",
@@ -10172,6 +10146,7 @@
             "aria_max": "Rank {{rank}} of {{max}}, Max",
             "meter_label": "{{move}} rank",
             "excluded": "Doesn't rank",
+            "next_label": "Next rank",
             "detail": {
                 "line": "Rank {{rank}} ({{standing}}): {{bonuses}}",
                 "points": "{{points}} / {{next}}",
@@ -11616,12 +11591,12 @@
                 },
                 "items": "Items Spinda can blend",
                 "hint": {
-                    "items": "Spinda blends Gummis, vitamins and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
+                    "items": "Spinda blends Gummis, vitamins, berries that cure one condition, and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
                     "stat": "It raises {{stat}} for good, just as it would in a dungeon.",
                     "level": "It raises the level, just as it would in a dungeon. A Pokémon at Lv. {{max}} can't have it.",
                     "iq": "It raises IQ for good, just as it would in a dungeon. Each Pokémon’s tile says how much one gives it."
                 },
-                "empty": "Nothing to blend. Gummis, vitamins and Life, Joy and Golden Seeds turn up in dungeons and shops.",
+                "empty": "Nothing to blend. Gummis, vitamins, berries that cure one condition, and Life, Joy and Golden Seeds turn up in dungeons and shops.",
                 "pile": "{{item}} ×{{count}}",
                 "pileDetail": "{{source}} · {{effect}}",
                 "source": {
@@ -11693,6 +11668,48 @@
                         "party": "In your party"
                     },
                     "refusedIq": "The {{item}} does nothing for {{name}}."
+                },
+                "berry": {
+                    "name": "Berry juice",
+                    "where": "In your bag and storage",
+                    "source": "in your bag and storage",
+                    "chip": "▲ IQ +1 per {{need}}",
+                    "effect": "every {{need}} raise IQ by 1",
+                    "hint": "Every {{need}} berries raise IQ by 1, for good. Mix the kinds as you like. Berries that are stuck, locked in storage or held by a Pokémon stay out.",
+                    "left": "You can blend {{left}} more berries today, out of {{max}}.",
+                    "full": "That's all {{max}} berries for today. Come back tomorrow.",
+                    "paneLabel": "What the berry juice does",
+                    "sub": "×{{count}} · {{left}} of {{max}} left to blend today",
+                    "mix": {
+                        "title": "What goes in the berry juice?",
+                        "grid": "Berries for the juice",
+                        "none": "Nothing is in the mix yet.",
+                        "total": "Whole mix: {{count}}, for IQ +{{iq}}.",
+                        "spare": "Not used: {{spare}}.",
+                        "chip": "In the mix: {{count}}",
+                        "paneLabel": "{{item}} for the berry juice",
+                        "sub": "×{{count}} · in the mix: {{mixed}}",
+                        "qty": "How many go in the mix",
+                        "above": "No more than {{max}} can go in. Set to {{value}}.",
+                        "next": "Choose who drinks it",
+                        "nextIq": "Choose who drinks it (IQ +{{iq}})"
+                    },
+                    "member": {
+                        "title": "Who drinks the berry juice?",
+                        "paneLabel": "{{name}} and the berry juice",
+                        "fact": "IQ {{iq}} → {{after}}",
+                        "max": "IQ is already {{max}}",
+                        "change": "Change the mix"
+                    },
+                    "drank": "{{name}} drank the berry juice.",
+                    "used": "Berries used: {{count}}.",
+                    "refused": {
+                        "few": "One juice takes {{need}} berries. Nothing was used.",
+                        "iqMax": "{{name}}'s IQ can't go any higher, so the juice would do nothing. Nothing was used.",
+                        "missing": "Some of those berries aren't there anymore. Nothing was used.",
+                        "day": "That's more than today's {{max}} berries allow. Nothing was used.",
+                        "stale": "{{name}}'s IQ changed meanwhile. Nothing was used. Try again."
+                    }
                 }
             }
         },
@@ -13516,6 +13533,12 @@
             },
             "hearts": "Hearts {{n}} of {{max}}",
             "cashoutAmount": "Cash out {{amount}} P",
+            "cashoutConfirm": {
+                "title": "Cash out?",
+                "body": "Take your {{amount}} P and end this run. Your army, kit and pouch go with it.",
+                "confirm": "Cash out",
+                "cancel": "Keep fighting"
+            },
             "start": {
                 "title": "The army run",
                 "lede": "Entry costs {{fee}} P from your carried Poké. Marowak offers you three Pokémon and you pick one to start, and after every bout you take one more, up to {{cap}}. Climb {{bouts}} bouts: every win adds a prize to your purse, and you may cash out between bouts. Each lost bout costs one of your {{hearts}} hearts, and only the Final takes a bet.",
@@ -19946,6 +19969,32 @@
             },
             "back": "Back",
             "close": "Close"
+        },
+        "pit-tutor": {
+            "title": "Electivire's Counter",
+            "purse": "Poké: {{money}}",
+            "back": "Back",
+            "run-only": "A move learned here lasts for this run only.",
+            "power": "I teach status moves, and attacks of power {{power}} or less, all their hits added up.",
+            "left": "Moves you can still buy this run: {{left}}.",
+            "none-left": "You have bought all the moves I sell in one run.",
+            "member": "{{name}}, Lv {{level}}",
+            "hint": {
+                "member": "Who wants a move back?",
+                "move": "Moves {{name}} could already have learned. Pick one to read it first.",
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? It lasts for this run only.",
+                "forget": "{{name}} already knows four moves. Which one should it forget for {{move}}?"
+            },
+            "move": {
+                "known": "already knows it",
+                "too-strong": "too strong for this counter",
+                "poor": "not enough Poké",
+                "none": "Nothing here for this one."
+            },
+            "confirm": {
+                "teach": "Teach it: {{cost}} Poké",
+                "other": "Choose another move"
+            }
         }
     },
     "species": {
@@ -22760,8 +22809,8 @@
             "stageLabel": "The chosen model",
             "stageShows": "The 3D model {{id}}",
             "view": "View",
-            "turnLeft": "Turn left",
-            "turnRight": "Turn right",
+            "turnLeft": "Turn camera left",
+            "turnRight": "Turn camera right",
             "zoomIn": "Zoom in",
             "zoomOut": "Zoom out",
             "reset": "Reset view",
@@ -23098,21 +23147,17 @@
             "details": "The chosen piece",
             "shelves": "What to browse",
             "shelf": {
-                "today": "Today",
-                "room": "This room",
-                "all": "All",
+                "today": "Today's shop",
+                "rooms": "Showrooms",
                 "tracked": "Tracked"
             },
-            "choose": "Walk around and press anything to see its price.",
-            "closer": "Look closer",
+            "choose": "Choose a piece to see its price.",
             "price": "{{price}} Poké",
             "alike": "More like it",
             "alikeBack": "All pieces",
             "track": "Track",
             "tracked": "Tracked",
             "noneTracked": "Nothing tracked yet. Choose a piece and press Track, here or while decorating.",
-            "floorMixed": "More rooms",
-            "floor": "Shop: {{name}}",
             "whyNot": {
                 "tomorrow": "Not for sale today. Back tomorrow.",
                 "later": "Not for sale today. Back in {{days}} days.",
@@ -23121,15 +23166,12 @@
                 "full": "You own {{most}} kinds of furniture, the most a home can keep."
             },
             "trackInfo": "A tracked piece is marked in Sudowoodo's shop and listed under Tracked there, so it is easy to find when you want to buy it.",
-            "back": "Back to the shop",
-            "talk": "Talk to Sudowoodo",
+            "talk": "Emotes, outfits and seeds",
             "buy": "Buy",
-            "furniture": "Furniture",
             "looks": "Walls and floors",
             "looksInfo": "Tried on the room you are in, until you leave this floor.",
-            "todayInfo": "The shop offers other things every day. Everything comes back; track a piece to find it when it does.",
-            "left": "New things in {{hours}} h {{minutes}} min",
-            "featured": "Today's room: {{room}}",
+            "todayInfo": "Everything that stands in the shop can be bought. Other rooms come in every day, and every room comes back. Walls and floors are always for sale.",
+            "left": "All of this is for sale. New rooms in {{hours}} h {{minutes}} min",
             "trackRoom": "Track this room",
             "trackRoomInfo": "Everything in this room is marked in Sudowoodo's shop, and the shop tells you how much of it is for sale each day.",
             "trackedRooms": "Tracked rooms",
@@ -23138,12 +23180,15 @@
             "money": "You have {{money}} Poké",
             "have": "You own {{count}}",
             "bought": "{{name}} is yours. It is waiting at home.",
-            "failed": "{{name}} could not be bought. Nothing was paid."
+            "failed": "{{name}} could not be bought. Nothing was paid.",
+            "roomsInfo": "Nothing here is for sale until its room comes to the shop. Track a piece, or the whole room, to find it when it does.",
+            "elsewhere": "Look in the showrooms",
+            "forSale": "For sale today",
+            "inDays": "In {{days}} d",
+            "roomsOnly": "Only to look at"
         },
         "panel": {
             "label": "The side panel",
-            "hide": "Hide the panel",
-            "show": "Show the panel",
             "pieces": "Furniture",
             "options": "View"
         },
@@ -23197,7 +23242,8 @@
             "before": "Earlier kinds",
             "after": "More kinds",
             "all": "All",
-            "none": "Nothing has that name."
+            "none": "Nothing has that name.",
+            "here": "This room"
         },
         "design": {
             "1": "My design room 1",
@@ -23401,6 +23447,13 @@
                 "sparkles": "Finished: sparkles drift here",
                 "music": "Finished: music notes drift here"
             }
+        },
+        "split": {
+            "grip": "Resize the list"
+        },
+        "light": "Light: {{time}}",
+        "tools": {
+            "label": "Buttons for the picture"
         }
     },
     "site_home": {

@@ -8,9 +8,14 @@ choices; it does not introduce an inventory, ownership checks, unlocks or prices
 
 ## Wardrobe
 
-Open **Team / Guild Register → a Pokémon's Info → Wardrobe**. Choose a hat and
+Two places open it: **Adjust** in the own player card's Edit look (and so at
+Smeargle's studio), which opens it on the Adjust tab, and **Team / Guild
+Register → a Pokémon's Info → Wardrobe**. The town menu's Team page has no
+row for it, by the owner's decision (2026-12-23: it is already in the card,
+and one function should not sit in too many places). Choose a hat and
 a necklace (or “No hat” / “No necklace”), then Save appearance. Cancel leaves
-the saved look untouched. Choices have named toggle buttons and pressed states;
+the saved look untouched; opened from Adjust, neither Cancel nor Escape closes
+it while a save is being written. Choices have named toggle buttons and pressed states;
 the shared cursor list supports arrows, Enter/Space, d-pad/A and touch. Left/right
 leaves the list for Save/Cancel; B/Escape cancels. The list windows its rows with
 the standard page rail on smaller screens. CDK supplies the modal focus trap and
@@ -191,21 +196,38 @@ in this order, every frame the body shows:
    turn, re-layer or hide it on a given frame.
 4. **The player's nudge**: the look's nudge for the piece's slot
    (`AccessoryFit`, pmd-contracts `accessory-fit.ts`; one per slot, in the
-   look string as one more entry), added last.
+   look string as one more entry), added last. The facing being drawn picks
+   it: that facing's own nudge, or the slot's "all directions" one.
+
+A slot's nudge may also hold a nudge of its own for any of the 8 facings
+(`AccessorySlotFit.facings`, owner 2026-12-23), used whole in place of the
+slot's "all directions" one. The look string carries it: a slot with one writes
+a single packed token (`<slot>_` and 27 base-36 characters) instead of the
+plain one, so the relay's pattern takes it unchanged. The contract's
+`accessoryFitForFacing(slotFit, facing)` returns the nudge to draw and owns the
+mirroring: a facing's own `x` is stored as drawn there and never mirrored.
+`resolveAccessoryPose` draws what it returns for the displayed frame's facing,
+so a hat can sit higher on the diagonals and lower facing front, for the player
+and for everyone who sees them. A facing's own nudge that moves nothing holds
+that facing on its usual seat. The wardrobe's Adjust tab writes only the "all
+directions" nudge so far: its steps keep any facing's own, and Reset clears
+them with the slot's.
 
 Because the nudge comes last, a nudged piece still follows the head frame by
 frame and still sits on each facing's own seat; the nudge only moves it on
 from there. Its parts:
 
-- **x mirrors per facing.** A nudge's `x` is stored as seen from the front.
-  The facings in `ACCESSORY_FIT_RULES.facingsAsStored` (down, down-right,
+- **An "all directions" x mirrors per facing.** It is stored as seen from the
+  front. The facings in `ACCESSORY_FIT_RULES.facingsAsStored` (down, down-right,
   right, up-right) add it as stored; those in `facingsMirrored` (up, up-left,
-  left, down-left) add `-x` (`nudgeOffset`). So in profile a nudge moves the
-  piece forward or back along the snout, the same way on both sides.
+  left, down-left) add `-x`. So in profile it moves the piece forward or back
+  along the snout, the same way on both sides. A facing's own `x` is added as
+  is: positive is right on the screen, on the left side too.
 - **y is added as is**, positive down, in every facing.
 - **Rotation is added** to the authored rotation (clockwise degrees).
 - **Layer**: `auto` keeps the placement's own layer for each facing; `front`
-  or `behind` replaces it in every facing.
+  or `behind` replaces it in every facing the nudge is drawn in (one facing
+  for a facing's own, every other one for the "all directions" nudge).
 - **A hidden placement stays hidden.** The nudge is read only for a pose that
   is drawn, so it never shows the pendant on a back facing, glasses where
   `seatedOnly` hides them, or anything during Sleep, Faint or Tumble.

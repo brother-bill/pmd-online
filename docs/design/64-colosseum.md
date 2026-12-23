@@ -398,7 +398,7 @@ was taken.
 | End | When | Pays |
 |---|---|---|
 | **Champion** | Final won | purse + the Final's prize; **with the bet**, 2 × purse + the Final's prize |
-| **Cash out** | you choose it, between any two bouts (before the Final's bell at the latest) | the purse |
+| **Cash out** | you choose it, between any two bouts (before the Final's bell at the latest), once the purse is above 0; the button asks first | the purse |
 | **Final drawn** | the Final is a draw | the purse (a bet is a push), no Final prize |
 | **Final lost, bet** | Final lost with the bet | nothing: the bet took the purse |
 | **Final lost, hearts left** | Final lost without the bet, with ≥ 1 heart after it | the purse |

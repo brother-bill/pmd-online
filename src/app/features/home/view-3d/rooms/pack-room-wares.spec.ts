@@ -1,9 +1,11 @@
+import { WARE_PRICES } from '@singularity/pmd-contracts';
+import { WARE_ROOM_TABLE } from '@singularity/pmd-contracts/ware-rooms';
 import { describe, expect, it } from 'vitest';
 
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { CatalogPiece } from './pack-room-decor';
 import { PACK_ROOM_EXTRAS } from './pack-room-extras';
-import { WARES_ROOMS, alike, sameRoom, warePrice, waresRoom } from './pack-room-wares';
+import { ROLLED_ROOMS, WARES_ROOMS, alike, sameRoom, warePrice, waresRoom } from './pack-room-wares';
 
 const piece = (name: string, file: number, size: readonly [number, number, number]): CatalogPiece => ({ name, file, label: name, kind: name, size, picture: name, repeat: false });
 const SOFA = piece('R1_Sofa_1', 1, [2.6, 0.9, 0.9]);
@@ -17,6 +19,13 @@ describe('the pack as wares', () => {
         for (const file of [1, 20, 101, 201, 301, 401]) expect(waresRoom(file)?.parts[0].file, String(file)).toBe(file);
         expect(WARES_ROOMS.every(({ parts }) => parts.length === 1)).toBe(true);
         expect(PACK_ROOM_EXTRAS.filter(({ parts: [part] }) => waresRoom(part.file))).toEqual([]);
+    });
+
+    it('has the server\'s rooms and prices, or it would refuse what the shop offers (pnpm run generate:ware-rooms)', () => {
+        const byFile = <T extends { readonly file: number }>(rooms: readonly T[]): T[] => [...rooms].sort((a, b) => a.file - b.file);
+        expect(byFile(ROLLED_ROOMS)).toEqual(byFile(WARE_ROOM_TABLE.rooms).map(({ file, kind }) => ({ file, kind })));
+        const { decor, small, medium, large } = BALANCE.furniturePriceBand;
+        expect(WARE_PRICES).toEqual({ decor: decor.buy, small: small.buy, medium: medium.buy, large: large.buy, look: BALANCE.wallpaperPrice });
     });
 
     it('lists a piece that stands in its room several times once', () => {

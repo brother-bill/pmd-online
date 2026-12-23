@@ -125,6 +125,7 @@ function harness(options: { hosting: boolean }) {
             reportMove: vi.fn(),
             // The host's regular-only EXP verdict: not what this file is about.
             regularOnlyKill: () => false,
+            announcedReinforcement: () => undefined,
         },
         turnEngine: engine,
         enemies: engine.getAllEnemies(),

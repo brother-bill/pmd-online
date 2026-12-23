@@ -232,6 +232,8 @@ const MAX_TRAP_USES = 99;
  */
 const MAX_WEATHER_TURNS = 999;
 const MAX_ENEMY_IDS = 512;
+/** The highest coat draw a floor names: what `pmdRunStateSchema.coatsTaken` stores. */
+const COAT_DRAW_MAX = 100000;
 /**
  * Missions in one `runStart` (doc 50 §7a.7). Every board — daily, story,
  * rescue — accepts through `SaveService.acceptMission`, which caps a player
@@ -1601,7 +1603,8 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const level = int(raw['level'], 1, MAX_LEVEL);
             const at = tile(raw['at']);
             const shiny = optional(raw['shiny'], flag);
-            if (!enemyId || !species || level === null || !at || bad(shiny)) return null;
+            const coatDraw = optional(raw['coatDraw'], coatDrawIn);
+            if (!enemyId || !species || level === null || !at || bad(shiny) || bad(coatDraw)) return null;
             return {
                 kind: 'enemyReinforced',
                 enemyId,
@@ -1609,6 +1612,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 level,
                 at,
                 shiny: shiny ?? undefined,
+                ...(coatDraw !== undefined ? { coatDraw } : {}),
             };
         }
         case 'enemyActed': {
@@ -1976,13 +1980,19 @@ function enemyState(value: unknown): EnemyLiveState | null {
     const species = text(value['species']);
     const level = int(value['level'], 0, MAX_LEVEL);
     const shiny = flag(value['shiny']);
-    if (!pos || !dir || hp === null || species === null || level === null || shiny === null) {
+    const coatDraw = optional(value['coatDraw'], coatDrawIn);
+    if (!pos || !dir || hp === null || species === null || level === null || shiny === null || bad(coatDraw)) {
         return null;
     }
     // Both halves of the sentinel or neither: a named species at level 0,
     // or a level with no species, is not a state any reducer writes.
     if ((species === '') !== (level === 0)) return null;
-    return { pos, dir, hp, species, level, shiny };
+    return { pos, dir, hp, species, level, shiny, ...(coatDraw !== undefined ? { coatDraw } : {}) };
+}
+
+/** A coat draw (`EnemyEntity.coatDraw`), bounded as the parked row holds it (`pmdRunStateSchema.coatsTaken`). */
+function coatDrawIn(value: unknown): number | null {
+    return int(value, 0, COAT_DRAW_MAX);
 }
 
 /** One `FloorSimState.rangedThreats` entry: a sorted, unique peer list and its round. */
@@ -2249,8 +2259,12 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
         const level = int(entry['level'], 1, MAX_LEVEL);
         const at = tile(entry['at']);
         const shiny = optional(entry['shiny'], flag);
-        if (!enemyId || !species || level === null || !at || bad(shiny)) return null;
-        return { enemyId, species, level, at, shiny: shiny ?? undefined };
+        const coatDraw = optional(entry['coatDraw'], coatDrawIn);
+        if (!enemyId || !species || level === null || !at || bad(shiny) || bad(coatDraw)) return null;
+        return {
+            enemyId, species, level, at, shiny: shiny ?? undefined,
+            ...(coatDraw !== undefined ? { coatDraw } : {}),
+        };
     });
     // Who is down (2026-09-21): a resyncing peer has to learn it from the
     // snapshot, or its first rebuilt round would gate on a corpse again.
