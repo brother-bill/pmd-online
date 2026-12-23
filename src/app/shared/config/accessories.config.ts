@@ -1,6 +1,6 @@
 import {
-    ACCESSORY_FIT_RULES,
     ACCESSORY_FIT_SLOTS,
+    DEFAULT_ACCESSORY_SLOT_FIT,
     formatAccessoryFitTokens,
     parseAccessoryFitTokens,
     type AccessoryFit,
@@ -1108,8 +1108,8 @@ export function parseAccessoryIds(value: unknown): string[] {
 
 /**
  * The look string read whole: the worn ids, as `parseAccessoryIds` reads
- * them, and each worn slot's cosmetic nudge (pmd-contracts
- * `accessory-fit.ts`). A legacy string has no nudge; a nudge for a slot with
+ * them, and each worn slot's cosmetic nudge, any single facing's own included
+ * (pmd-contracts `accessory-fit.ts`). A legacy string has no nudge; a nudge for a slot with
  * nothing worn in it is dropped.
  */
 export interface AccessoryLook {
@@ -1164,17 +1164,15 @@ function wornFit(worn: readonly AccessoryDefinition[], fit: AccessoryFit): Acces
     return kept;
 }
 
-/** The longest fit tokens there are: every slot at the far end of every range. */
+/**
+ * The longest fit tokens there are: a slot with a facing of its own writes a
+ * packed token, longer than any plain one and the same length whatever it holds.
+ */
 const LONGEST_FIT_TOKENS = formatAccessoryFitTokens(
     Object.fromEntries(
         ACCESSORY_FIT_SLOTS.map(slot => [
             slot,
-            {
-                x: ACCESSORY_FIT_RULES.x.min,
-                y: ACCESSORY_FIT_RULES.y.min,
-                rotation: ACCESSORY_FIT_RULES.rotation.min,
-                layer: 'behind',
-            },
+            { ...DEFAULT_ACCESSORY_SLOT_FIT, facings: { down: DEFAULT_ACCESSORY_SLOT_FIT } },
         ]),
     ),
 );

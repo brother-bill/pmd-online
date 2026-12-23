@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import type { joinRoom } from 'trystero';
 import {
+    ACCESSORY_FIT_FACINGS,
     ACCESSORY_FIT_RULES,
     ACCESSORY_FIT_SLOTS,
     CAFE_DISH_RE,
@@ -615,24 +616,24 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             });
         });
 
-        it('takes the look string the client builds, with a nudge on every slot (parent #7316)', () => {
+        it('takes the look string the client builds, with a nudge on every slot and facing (parent #7316)', () => {
             const longest = ACCESSORY_SLOTS.map(
                 slot => ACCESSORIES.filter(def => def.slot === slot).sort((a, b) => b.id.length - a.id.length)[0].id,
             );
-            const fit = Object.fromEntries(
-                ACCESSORY_FIT_SLOTS.map(slot => [
-                    slot,
-                    {
-                        x: ACCESSORY_FIT_RULES.x.min,
-                        y: ACCESSORY_FIT_RULES.y.min,
-                        rotation: ACCESSORY_FIT_RULES.rotation.min,
-                        layer: 'behind' as const,
-                    },
-                ]),
-            );
-            const look = formatAccessoryLook(longest, fit);
-            expect(look.split(',')).toHaveLength(2 * ACCESSORY_SLOTS.length);
-            expect(isWorldPresenceValue('accessories', look)).toBe(true);
+            const corner = {
+                x: ACCESSORY_FIT_RULES.x.min,
+                y: ACCESSORY_FIT_RULES.y.min,
+                rotation: ACCESSORY_FIT_RULES.rotation.min,
+                layer: 'behind' as const,
+            };
+            const facings = Object.fromEntries(ACCESSORY_FIT_FACINGS.map(facing => [facing, corner]));
+            const fit = Object.fromEntries(ACCESSORY_FIT_SLOTS.map(slot => [slot, corner]));
+            const packed = Object.fromEntries(ACCESSORY_FIT_SLOTS.map(slot => [slot, { ...corner, facings }]));
+            for (const nudges of [fit, packed]) {
+                const look = formatAccessoryLook(longest, nudges);
+                expect(look.split(',')).toHaveLength(2 * ACCESSORY_SLOTS.length);
+                expect(isWorldPresenceValue('accessories', look), look).toBe(true);
+            }
             expect(isWorldPresenceValue('accessories', formatAccessoryLook(longest, {}))).toBe(true);
             expect(isWorldPresenceValue('accessories', formatAccessoryLook([], fit))).toBe(true);
             for (const def of ACCESSORIES) {

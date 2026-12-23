@@ -198,6 +198,16 @@ in this order, every frame the body shows:
    (`AccessoryFit`, pmd-contracts `accessory-fit.ts`; one per slot, in the
    look string as one more entry), added last.
 
+A slot's nudge may also hold a nudge of its own for any of the 8 facings
+(`AccessorySlotFit.facings`, owner 2026-12-23), used whole in place of the
+slot's "all directions" one. The look string carries it: a slot with one writes
+a single packed token (`<slot>_` and 27 base-36 characters) instead of the
+plain one, so the relay's pattern takes it unchanged. The contract's
+`accessoryFitForFacing(slotFit, facing)` returns the nudge to draw and owns the
+mirroring: a facing's own `x` is stored as drawn there and never mirrored.
+`resolveAccessoryPose` does not read it yet and the wardrobe does not write it:
+both still use the "all directions" nudge described below.
+
 Because the nudge comes last, a nudged piece still follows the head frame by
 frame and still sits on each facing's own seat; the nudge only moves it on
 from there. Its parts:
