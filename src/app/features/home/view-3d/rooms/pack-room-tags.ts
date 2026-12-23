@@ -46,12 +46,13 @@ export class PriceTags {
         if (key === this.shown) return;
         this.shown = key;
         this.group.clear();
-        for (const { price, box } of chosen) {
+        for (const { id, price, box } of chosen) {
             const { material, wide } = this.tag(price);
             const sprite = new THREE.Sprite(material);
             box.getCenter(sprite.position);
             sprite.position.y = Math.min(box.max.y + 0.12, 2.6);
             sprite.userData['wide'] = wide;
+            sprite.userData['id'] = id;
             this.fit(sprite);
             sprite.renderOrder = ORDER;
             this.group.add(sprite);
@@ -69,15 +70,15 @@ export class PriceTags {
         sprite.scale.set(high * (sprite.userData['wide'] as number), high, 1);
     }
 
-    /** Leave out a tag that would lie over a bigger piece's, from where the lens is. */
-    part(lens: THREE.PerspectiveCamera): void {
+    /** Leave out a tag that would lie over a bigger piece's, from where the lens is; with a piece chosen, every other's. */
+    part(lens: THREE.PerspectiveCamera, only: string | null = null): void {
         const high = this.high * 2;
         const at = new THREE.Vector3();
         const taken: { readonly x: number; readonly y: number; readonly half: number }[] = [];
         for (const sprite of this.group.children) {
             sprite.getWorldPosition(at).project(lens);
             const half = (this.high * sprite.scale.x) / sprite.scale.y / lens.aspect;
-            sprite.visible = at.z < 1 && taken.every(({ x, y, half: other }) => Math.abs(x - at.x) > half + other || Math.abs(y - at.y) > high);
+            sprite.visible = at.z < 1 && (only === null || sprite.userData['id'] === only) && taken.every(({ x, y, half: other }) => Math.abs(x - at.x) > half + other || Math.abs(y - at.y) > high);
             if (sprite.visible) taken.push({ x: at.x, y: at.y, half });
         }
     }

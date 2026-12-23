@@ -14,6 +14,9 @@ import {
     viewChild,
 } from '@angular/core';
 import type { Provider } from '@angular/core';
+import { cropOf } from '../../../../../shared/config/crops.config';
+import { isFlowerRow } from '../../../../../shared/config/flower-genetics';
+import { packsOn } from '../../../../../shared/config/pack-assets';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
@@ -207,6 +210,17 @@ export type WaresTranslate = (key: string, params?: Record<string, string | numb
 export function waresWeekdayKey(weekday: WaresStockResponse['weekday']): string {
     return `story.shop.wares.weekday.${weekday}`;
 }
+
+/** The shelves left beside the packs' own shop: nothing that furnishes a home. */
+const BESIDE_PACKS: ReadonlySet<ShopTab> = new Set(['plants', 'workshop', 'ground', 'wardrobe', 'emotes']);
+/** Whether a ware is the old furniture, or the recipe for a piece of it; a garden bed's recipe stays. */
+function furnishesTheOldHome(itemKey: string): boolean {
+    const made = scrollWareRecipe(itemKey)?.output;
+    if (made) return made.kind === 'furniture' && !cropOf(made.id) && !isFlowerRow(made.id);
+    return OLD_FURNISHING.has(wareKindKey(itemKey));
+}
+/** The kinds of ware the packs' shop takes the place of. */
+const OLD_FURNISHING: ReadonlySet<string> = new Set(['story.shop.kind.furniture', 'story.shop.kind.wallpaper', 'story.shop.kind.flooring']);
 
 /** The key of a season's line, with an `until` param (`story.shop.wares.season.halloween` …). */
 export function waresSeasonLineKey(season: WaresSeasonId): string {
@@ -507,7 +521,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
         FurniturePictureComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="title" size="full" [scroll]="closedShort() ? 'body' : 'none'">
+        <app-pmd-dialog-frame [label]="title" size="full" fillBody="rest" [scroll]="closedShort() ? 'body' : 'none'">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <!-- Sudowoodo's day (#4598): the server's weekday set, or
                  the season's line on a seasonal day, and when the stock next
@@ -519,7 +533,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 @if (waresDay(); as day) {
                 @if (day.season) {
                 <p class="season">{{ day.season }}</p>
-                } @else {
+                } @else if (day.weekday) {
                 <p class="weekday">{{ day.weekday }}</p>
                 }
                 <p class="next-stock">{{ day.nextStock }}</p>
@@ -975,19 +989,19 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 flex: 1 1 auto;
                 min-width: 0;
                 --worn-height: 176px;
+                --stage-height: 112px;
             }
 
             /* Two rows of four on a phone, and the shelf keeps its half. */
             @media (max-width: 700px), (max-height: 500px) {
                 .stage-preview {
                     --worn-height: 104px;
-                    --stage-height: 112px;
                 }
             }
 
             .stage-preview.furniture {
                 box-sizing: border-box;
-                height: var(--stage-height, 148px);
+                height: var(--stage-height);
                 padding: var(--ui-space-2, 4px);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: var(--ui-radius-sm, 4px);
@@ -1177,6 +1191,13 @@ export class KecleonShopDialogComponent {
     protected readonly title = this.t(TITLE_KEYS[this.kind]);
 
     /**
+     * The furniture is the art packs', sold in the shop the player walks
+     * round: this counter keeps what is no furniture, and the old pieces are
+     * sold nowhere (owner 2026-12-22).
+     */
+    private readonly besidePacks = this.kind === 'wares' && packsOn();
+
+    /**
      * Which tabs this counter has. Three of them are Buy / Sell; the Wares
      * counter is the one that browses by SHELF (doc 31 §4 D1) — its "Buy" is
      * ten category tabs, and the old Swatches tab is two of them (Wallpaper
@@ -1188,7 +1209,7 @@ export class KecleonShopDialogComponent {
      */
     private readonly openTabs: readonly { key: ShopTab; label: string }[] =
         this.kind === 'wares'
-            ? [...WARES_CATEGORIES, { key: 'sell' as const }, { key: 'buyback' as const }].map(({ key }) => ({
+            ? [...WARES_CATEGORIES.filter(({ key }) => !this.besidePacks || BESIDE_PACKS.has(key)), { key: 'sell' as const }, { key: 'buyback' as const }].map(({ key }) => ({
                   key,
                   label: this.t(TAB_LABEL_KEYS[key]),
               }))
@@ -1301,7 +1322,9 @@ export class KecleonShopDialogComponent {
     protected readonly waresDay = computed<WaresDayLines | null>(() => {
         const stock = this.serverStock();
         if (!stock) return null;
-        return waresDayLines(stock, (key, params) => this.t(key, params), documentLocale(this.document));
+        const lines = waresDayLines(stock, (key, params) => this.t(key, params), documentLocale(this.document));
+        // The weekday's set and the season's wares are furniture, which the packs' shop sells.
+        return this.besidePacks ? { ...lines, weekday: '', season: null } : lines;
     });
 
     /**
@@ -1528,7 +1551,7 @@ export class KecleonShopDialogComponent {
         ...this.wardrobeRows(),
         ...this.emoteRows(),
         ...this.ground(),
-    ]);
+    ].filter(({ itemKey }) => !this.besidePacks || !furnishesTheOldHome(itemKey)));
 
     /** The current tab's cells, in the one shape the icon grid renders. */
     protected readonly rows = computed<ShopRow[]>(() => {

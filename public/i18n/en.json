@@ -22766,8 +22766,8 @@
             "stageLabel": "The chosen model",
             "stageShows": "The 3D model {{id}}",
             "view": "View",
-            "turnLeft": "Turn left",
-            "turnRight": "Turn right",
+            "turnLeft": "Turn camera left",
+            "turnRight": "Turn camera right",
             "zoomIn": "Zoom in",
             "zoomOut": "Zoom out",
             "reset": "Reset view",
@@ -23104,21 +23104,17 @@
             "details": "The chosen piece",
             "shelves": "What to browse",
             "shelf": {
-                "today": "Today",
-                "room": "This room",
-                "all": "All",
+                "today": "Today's shop",
+                "rooms": "Showrooms",
                 "tracked": "Tracked"
             },
-            "choose": "Walk around and press anything to see its price.",
-            "closer": "Look closer",
+            "choose": "Choose a piece to see its price.",
             "price": "{{price}} Poké",
             "alike": "More like it",
             "alikeBack": "All pieces",
             "track": "Track",
             "tracked": "Tracked",
             "noneTracked": "Nothing tracked yet. Choose a piece and press Track, here or while decorating.",
-            "floorMixed": "More rooms",
-            "floor": "Shop: {{name}}",
             "whyNot": {
                 "tomorrow": "Not for sale today. Back tomorrow.",
                 "later": "Not for sale today. Back in {{days}} days.",
@@ -23127,15 +23123,12 @@
                 "full": "You own {{most}} kinds of furniture, the most a home can keep."
             },
             "trackInfo": "A tracked piece is marked in Sudowoodo's shop and listed under Tracked there, so it is easy to find when you want to buy it.",
-            "back": "Back to the shop",
-            "talk": "Talk to Sudowoodo",
+            "talk": "Emotes, outfits and seeds",
             "buy": "Buy",
-            "furniture": "Furniture",
             "looks": "Walls and floors",
             "looksInfo": "Tried on the room you are in, until you leave this floor.",
-            "todayInfo": "The shop offers other things every day. Everything comes back; track a piece to find it when it does.",
-            "left": "New things in {{hours}} h {{minutes}} min",
-            "featured": "Today's room: {{room}}",
+            "todayInfo": "Everything that stands in the shop can be bought. Other rooms come in every day, and every room comes back. Walls and floors are always for sale.",
+            "left": "All of this is for sale. New rooms in {{hours}} h {{minutes}} min",
             "trackRoom": "Track this room",
             "trackRoomInfo": "Everything in this room is marked in Sudowoodo's shop, and the shop tells you how much of it is for sale each day.",
             "trackedRooms": "Tracked rooms",
@@ -23144,12 +23137,15 @@
             "money": "You have {{money}} Poké",
             "have": "You own {{count}}",
             "bought": "{{name}} is yours. It is waiting at home.",
-            "failed": "{{name}} could not be bought. Nothing was paid."
+            "failed": "{{name}} could not be bought. Nothing was paid.",
+            "roomsInfo": "Nothing here is for sale until its room comes to the shop. Track a piece, or the whole room, to find it when it does.",
+            "elsewhere": "Look in the showrooms",
+            "forSale": "For sale today",
+            "inDays": "In {{days}} d",
+            "roomsOnly": "Only to look at"
         },
         "panel": {
             "label": "The side panel",
-            "hide": "Hide the panel",
-            "show": "Show the panel",
             "pieces": "Furniture",
             "options": "View"
         },
@@ -23203,7 +23199,8 @@
             "before": "Earlier kinds",
             "after": "More kinds",
             "all": "All",
-            "none": "Nothing has that name."
+            "none": "Nothing has that name.",
+            "here": "This room"
         },
         "design": {
             "1": "My design room 1",
@@ -23407,6 +23404,13 @@
                 "sparkles": "Finished: sparkles drift here",
                 "music": "Finished: music notes drift here"
             }
+        },
+        "split": {
+            "grip": "Resize the list"
+        },
+        "light": "Light: {{time}}",
+        "tools": {
+            "label": "Buttons for the picture"
         }
     },
     "site_home": {

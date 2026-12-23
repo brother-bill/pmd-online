@@ -78,6 +78,9 @@ export const HUD_ICON_PATHS = {
     // The 3D views' buttons: turn it either way, nearer, farther, the whole of it again.
     'turn-left': 'M8 2.5a5.5 5.5 0 1 1-5.3 4h1.9A3.7 3.7 0 1 0 8 4.3V7L4 3.7 8 .4v2.1Z',
     'turn-right': 'M8 2.5a5.5 5.5 0 1 0 5.3 4h-1.9A3.7 3.7 0 1 1 8 4.3V7l4-3.3L8 .4v2.1Z',
+    // The camera taken round, where 'turn-left' turns a thing: a camera under the way it goes.
+    'camera-left': 'M1 4.2 4.6.8v2.4h9.6v2H4.6v2.4L1 4.2ZM2 9h2.6l1-1.4h4.8l1 1.4H14v6H2V9Zm6 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+    'camera-right': 'M15 4.2 11.4.8v2.4H1.8v2h9.6v2.4L15 4.2ZM2 9h2.6l1-1.4h4.8l1 1.4H14v6H2V9Zm6 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
     'zoom-in':
         'M6.8 1.5a5.3 5.3 0 0 1 4.2 8.5l3.7 3.7-1.2 1.2-3.7-3.7A5.3 5.3 0 1 1 6.8 1.5Zm0 1.7a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2ZM6 4.7h1.6V6h1.3v1.6H7.6v1.3H6V7.6H4.7V6H6V4.7Z',
     'zoom-out':
