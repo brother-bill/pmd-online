@@ -42,7 +42,7 @@ import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
 import { DECOR_IDLE, catalogEntry, type CatalogPiece, type DecorPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
 import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
 import { wareId, warePrice, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
-import { countWares, lookWare, startPlan } from '../../../view-3d/rooms/pack-home';
+import { PACK_HOME_MOST, countWares, lookWare, startPlan } from '../../../view-3d/rooms/pack-home';
 import { packSetEffect, packSets, setsIn, type PackSet, type RoomEffect } from '../../../view-3d/rooms/pack-sets';
 import { packsOn } from '../../../../../shared/config/pack-assets';
 import { PackHomeService } from '../../../services/pack-home.service';
@@ -800,6 +800,10 @@ export class PackRoomDialogComponent {
     protected async add(piece: CatalogPiece): Promise<void> {
         this.trouble.set(null);
         if (this.living() && this.leftOf(wareId(piece)) < 1) return;
+        if ((this.view()?.stage?.pieces().length ?? 0) >= PACK_HOME_MOST.pieces) {
+            this.trouble.set(this.t('packRooms.decor.full', { most: PACK_HOME_MOST.pieces }));
+            return;
+        }
         const added = await this.view()?.stage?.addPiece(piece.file, piece.name);
         if (this.destroyed) return;
         if (added) this.view()?.focusKeys();

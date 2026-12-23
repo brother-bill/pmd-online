@@ -1,5 +1,6 @@
 import { Injectable, computed, inject } from '@angular/core';
 
+import { PACK_HOME_MOST } from '../view-3d/rooms/pack-home';
 import type { CatalogPiece } from '../view-3d/rooms/pack-room-decor';
 import { wareId } from '../view-3d/rooms/pack-room-wares';
 import { PackHomeService } from './pack-home.service';
@@ -37,7 +38,7 @@ export class WaresTrackedService {
 
     toggle(piece: Ware): void {
         const id = wareId(piece);
-        this.homes.change(home => ({ ...home, tracked: home.tracked.includes(id) ? home.tracked.filter(each => each !== id) : [...home.tracked, id] }));
+        this.homes.change(home => ({ ...home, tracked: home.tracked.includes(id) ? home.tracked.filter(each => each !== id) : [...home.tracked, id].slice(-PACK_HOME_MOST.tracked) }));
     }
 
     hasDesign(id: string): boolean {
@@ -48,7 +49,7 @@ export class WaresTrackedService {
     toggleDesign(id: string, pieces: readonly Ware[]): void {
         this.homes.change(home => ({
             ...home,
-            designs: home.designs.some(room => room.id === id) ? home.designs.filter(room => room.id !== id) : [...home.designs, { id, wares: [...new Set(pieces.map(wareId))] }],
+            designs: home.designs.some(room => room.id === id) ? home.designs.filter(room => room.id !== id) : [...home.designs, { id, wares: [...new Set(pieces.map(wareId))].slice(0, PACK_HOME_MOST.designWares) }].slice(-PACK_HOME_MOST.designs),
         }));
     }
 }

@@ -30,7 +30,7 @@ import { SHOP_FLOORS, WARES_ROOMS, alike, sameRoom, wareId, warePrice, waresRoom
 import { packsOn } from '../../../../../shared/config/pack-assets';
 import { PackHomeService } from '../../../../home/services/pack-home.service';
 import { WaresTodayService } from '../../../../home/services/wares-today.service';
-import { lookWare } from '../../../../home/view-3d/rooms/pack-home';
+import { PACK_HOME_MOST, lookWare } from '../../../../home/view-3d/rooms/pack-home';
 import { LeftOffService } from '../../../../home/services/left-off.service';
 import { RoomSyncService } from '../../../../home/services/room-sync.service';
 import { WaresTrackedService } from '../../../../home/services/wares-tracked.service';
@@ -409,6 +409,7 @@ export class WaresShopDialogComponent {
         const money = this.money();
         if (!ware || money === undefined || this.buying()) return '';
         if (ware.closed) return ware.closed;
+        if (this.homes.fullFor(ware.id)) return this.text('packRooms.wares.whyNot.full', { most: PACK_HOME_MOST.wares.toLocaleString(documentLocale()) });
         return money < ware.price ? this.text('packRooms.wares.whyNot.money', { short: (ware.price - money).toLocaleString(documentLocale()) }) : null;
     });
 

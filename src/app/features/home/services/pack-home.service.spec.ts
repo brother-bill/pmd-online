@@ -5,6 +5,7 @@ import { homeSave } from '../../../../testing/fakes/home-save';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
+import { PACK_HOME_MOST } from '../view-3d/rooms/pack-home';
 import { PackHomeService } from './pack-home.service';
 
 const OTHER = { id: 'someone-else', x: 1 };
@@ -45,6 +46,16 @@ describe('PackHomeService', () => {
         expect(await homes.buy('3/Bed', 501)).toBe(false);
         expect(save.state.money).toBe(500);
         expect(save.state.placed).toEqual([OTHER, HOME]);
+    });
+
+    it('sells no new kind to a home that keeps as many as it can, and still one more of a kind it has', async () => {
+        const owned = Object.fromEntries(Array.from({ length: PACK_HOME_MOST.wares }, (_, index) => [`1/Chair${index}`, 1]));
+        const { save, homes } = setup(homeSave({ money: 500, placed: [{ ...HOME, owned }] }));
+        await homes.load();
+        expect(await homes.buy('3/Bed', 10)).toBe(false);
+        expect(save.state.money).toBe(500);
+        expect(await homes.buy('1/Chair0', 10)).toBe(true);
+        expect(homes.count('1/Chair0')).toBe(2);
     });
 
     it('gives the money back when the piece could not be kept', async () => {

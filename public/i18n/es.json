@@ -22609,6 +22609,7 @@
             "chosen": "Elegido: {{name}}",
             "holding": "En la mano: {{name}}",
             "notAdded": "{{name}} no se cargó",
+            "full": "En esta casa caben {{most}} piezas. Guarda una para añadir otra.",
             "fine": "Pasos finos",
             "keys": "Haz clic en una pieza para elegirla y arrástrala, o arrastra lo que tiene encima: una flecha la desliza en una dirección, un cuadrado en dos y el anillo la gira. Lo que hay sobre ella va con ella. Haz clic en el suelo para caminar hasta allí, y en una pared para cambiarla. Teclas, con el botón de la esquina elegido: flechas o WASD caminan o mueven la pieza elegida; Intro usa lo que hay delante, o coge y suelta; N siguiente pieza; coma y punto giran la pieza, Q y E la vista; Re Pág y Av Pág suben y bajan; Supr guarda la pieza; Ctrl+Z deshace; Escape suelta.",
             "act": {
@@ -22679,7 +22680,8 @@
                 "tomorrow": "Hoy no está a la venta. Vuelve mañana.",
                 "later": "Hoy no está a la venta. Vuelve en {{days}} días.",
                 "owned": "Ya lo tienes. Sirve para todas las salas.",
-                "money": "Te faltan {{short}} Poké."
+                "money": "Te faltan {{short}} Poké.",
+                "full": "Tienes {{most}} tipos de muebles, el máximo que cabe en una casa."
             },
             "trackInfo": "Una pieza marcada aparece señalada en la tienda de Sudowoodo y en su lista de marcadas, para encontrarla fácilmente cuando quieras comprarla.",
             "back": "Volver a la tienda",

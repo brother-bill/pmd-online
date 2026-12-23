@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { emptyPackHome, readPackHome, type KeptRoom, type PackHome } from '../view-3d/rooms/pack-home';
+import { PACK_HOME_MOST, emptyPackHome, readPackHome, type KeptRoom, type PackHome } from '../view-3d/rooms/pack-home';
 
 /**
  * The home of the art packs as it is saved: the rooms the player built, what
@@ -71,12 +71,19 @@ export class PackHomeService {
         });
     }
 
+    /** Whether the player owns as many kinds of furniture as a home keeps; more of a kind they have always fits. */
+    fullFor(ware: string): boolean {
+        const { owned } = this.record();
+        return !owned[ware] && Object.keys(owned).length >= PACK_HOME_MOST.wares;
+    }
+
     count(ware: string): number {
         return this.record().owned[ware] ?? 0;
     }
 
-    /** Pay for one and take it home; false, and nothing changed, for a player who is short. */
+    /** Pay for one and take it home; false, and nothing changed, for a player who is short or has no space for another kind. */
     async buy(ware: string, price: number): Promise<boolean> {
+        if (this.fullFor(ware)) return false;
         if (!(await this.save.spendMoney(price))) return false;
         try {
             await this.update(home => ({ ...home, owned: { ...home.owned, [ware]: (home.owned[ware] ?? 0) + 1 } }));

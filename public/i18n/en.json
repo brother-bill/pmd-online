@@ -22978,6 +22978,7 @@
             "chosen": "Chosen: {{name}}",
             "holding": "In hand: {{name}}",
             "notAdded": "{{name}} did not load",
+            "full": "This home holds {{most}} pieces. Put one away to add another.",
             "fine": "Fine steps",
             "keys": "Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the button in the corner chosen: arrows or WASD walk, or move a chosen piece; Enter uses what is in front, or picks up and puts down; N next piece; comma and period turn a piece, Q and E the view; Page Up and Page Down raise and lower; Delete puts away; Ctrl+Z undoes; Escape lets go.",
             "act": {
@@ -23048,7 +23049,8 @@
                 "tomorrow": "Not for sale today. Back tomorrow.",
                 "later": "Not for sale today. Back in {{days}} days.",
                 "owned": "You own this one already. It works in every room.",
-                "money": "You need {{short}} more Poké."
+                "money": "You need {{short}} more Poké.",
+                "full": "You own {{most}} kinds of furniture, the most a home can keep."
             },
             "trackInfo": "A tracked piece is marked in Sudowoodo's shop and listed under Tracked there, so it is easy to find when you want to buy it.",
             "back": "Back to the shop",

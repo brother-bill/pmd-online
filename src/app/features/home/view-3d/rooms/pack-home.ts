@@ -10,9 +10,14 @@ import { parseDecor, type DecorPiece } from './pack-room-decor';
  */
 
 const PACK_HOME_ID = 'pack-home';
-/** More than this in one home is not from the game. */
-const MOST_PIECES = 600;
-const MOST_WARES = 8000;
+/**
+ * The most each list may hold, so that the home always fits the save
+ * (`SAVE_LIMITS.homeBytes`, which the old home shares): the editor takes no
+ * more pieces than this into a room, the shop sells no more kinds than this
+ * to one player, and a new mark in the shop takes the oldest one's place.
+ * `pack-home.spec.ts` weighs it all full.
+ */
+export const PACK_HOME_MOST = { pieces: 500, wares: 2000, tracked: 300, designs: 12, designWares: 120 } as const;
 
 /** A room as it is kept: how it is built, and what stands in it. */
 export interface KeptRoom {
@@ -52,14 +57,15 @@ export function readPackHome(placed: readonly Record<string, unknown>[] | undefi
     for (const [id, room] of Object.entries(isRecord(raw['rooms']) ? raw['rooms'] : {})) {
         if (!isRecord(room)) continue;
         const pieces = parseDecor(room['pieces']);
-        rooms[id] = { ...(room['plan'] ? { plan: room['plan'] as HomePlan } : {}), ...(pieces ? { pieces: pieces.slice(0, MOST_PIECES) } : {}) };
+        rooms[id] = { ...(room['plan'] ? { plan: room['plan'] as HomePlan } : {}), ...(pieces ? { pieces: pieces.slice(0, PACK_HOME_MOST.pieces) } : {}) };
     }
     const owned = Object.entries(isRecord(raw['owned']) ? raw['owned'] : {})
         .filter((each): each is [string, number] => Number.isInteger(each[1]) && (each[1] as number) > 0)
-        .slice(0, MOST_WARES);
+        .slice(0, PACK_HOME_MOST.wares);
     const designs = (Array.isArray(raw['designs']) ? raw['designs'] : [])
-        .flatMap(value => (isRecord(value) && isText(value['id']) ? [{ id: value['id'], wares: texts(value['wares']) }] : []));
-    return { id: PACK_HOME_ID, rooms, owned: Object.fromEntries(owned), tracked: texts(raw['tracked']), designs };
+        .flatMap(value => (isRecord(value) && isText(value['id']) ? [{ id: value['id'], wares: texts(value['wares']).slice(0, PACK_HOME_MOST.designWares) }] : []))
+        .slice(-PACK_HOME_MOST.designs);
+    return { id: PACK_HOME_ID, rooms, owned: Object.fromEntries(owned), tracked: texts(raw['tracked']).slice(-PACK_HOME_MOST.tracked), designs };
 }
 
 /** A wall or a floor of the shop, as a ware. */
