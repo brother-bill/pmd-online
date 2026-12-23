@@ -37,7 +37,7 @@ describe('DungeonPlayer swing lock', () => {
             anims.isPlaying = true;
             anims.currentAnim = { key: `0025_${name}_down` };
         };
-        const sprite = { anims, scene: {}, setAlpha: vi.fn(), setTint: vi.fn(), clearTint: vi.fn() };
+        const sprite = { anims, scene: {}, on: vi.fn(), off: vi.fn(), setAlpha: vi.fn(), setTint: vi.fn(), clearTint: vi.fn() };
         const shadow = { setAlpha: vi.fn() };
         const driver = {
             hasAnimation: vi.fn(() => true),
@@ -111,6 +111,42 @@ describe('DungeonPlayer swing lock', () => {
         await vi.runAllTimersAsync();
         await flash;
         expect(driver.playNamed).toHaveBeenCalledWith('Hurt', 'down');
+        expect(driver.setIdle).toHaveBeenCalledWith('down');
+    });
+
+    it('a Speed raise landing mid-swing plays no speed-up pose over it (#7664)', async () => {
+        const { player, priv, driver, finish, completed } = makePlayer();
+        player.useMove('Tackle');
+        const pose = player.playSpeedUpAnim();
+        await vi.runAllTimersAsync();
+        await pose;
+        expect(driver.playNamed).not.toHaveBeenCalledWith('Double', 'down');
+        expect(driver.setIdle).not.toHaveBeenCalled();
+        finish('Tackle');
+        expect(completed).toHaveBeenCalledOnce();
+        expect(priv['isAttacking']).toBe(false);
+    });
+
+    it('the speed-up pose does not idle over a swing that started during it', async () => {
+        const { player, priv, driver, finish, completed } = makePlayer();
+        // A Quick Seed, then a move before the pose has run out.
+        const pose = player.playSpeedUpAnim();
+        expect(driver.playNamed).toHaveBeenCalledWith('Double', 'down');
+        player.useMove('Tackle');
+        await vi.runAllTimersAsync();
+        await pose;
+        expect(driver.setIdle).not.toHaveBeenCalled();
+        finish('Tackle');
+        expect(completed).toHaveBeenCalledOnce();
+        expect(priv['isAttacking']).toBe(false);
+    });
+
+    it('a speed-up with no swing still plays its pose and returns to idle', async () => {
+        const { player, driver } = makePlayer();
+        const pose = player.playSpeedUpAnim();
+        await vi.runAllTimersAsync();
+        await pose;
+        expect(driver.playNamed).toHaveBeenCalledWith('Double', 'down');
         expect(driver.setIdle).toHaveBeenCalledWith('down');
     });
 
