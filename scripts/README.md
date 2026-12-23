@@ -108,7 +108,8 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 
 | File | `pnpm run` | Writes |
 |---|---|---|
-| [`generate-spawn-tables.ts`](generate-spawn-tables.ts) | `generate:spawn-tables` | Each dungeon's weighted species pool (doc 02 §5) |
+| [`generate-spawn-tables.ts`](generate-spawn-tables.ts) | `generate:spawn-tables` | Each dungeon's weighted species pool before hand edits, `dungeon-spawn-tables.base.generated.ts` (doc 02 §5); it ends by running the next one. The rules are [`lib/spawn-generator.ts`](lib/spawn-generator.ts) |
+| [`apply-spawn-overrides.ts`](apply-spawn-overrides.ts) | `apply:spawn-overrides`; `--check` is in `validate:content` | `dungeon-spawn-tables.generated.ts`, the tables the game reads: the generator's plus the hand edits in `dungeon-spawn-overrides.ts` (doc 02 §5.1). Spec, with the generator's: [`spawn-tables.spec.ts`](spawn-tables.spec.ts) |
 | [`generate-fishing-pools.ts`](generate-fishing-pools.ts) | `generate:fishing-pools` (accepts `--check`) | The pond's fishing pools by tier, and the same species by dungeon theme tag (doc 27) |
 | [`generate-mega-stones.ts`](generate-mega-stones.ts) | `generate:mega-stones` | One held item per Mega Stone, inlined into the item registry |
 | [`generate-move-data.ts`](generate-move-data.ts) | `generate:move-data` | Explorers of Sky move PP, accuracy and descriptions |
