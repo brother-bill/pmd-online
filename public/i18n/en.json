@@ -13153,6 +13153,7 @@
             "refusal": {
                 "liveRun": "You already have a run going.",
                 "gateClosed": "The gate is closed for today.",
+                "dailySpent": "You've already played today's Daily Card.",
                 "fee": "You can't cover the entry fee.",
                 "stale": "That ticket was out of date; try again.",
                 "phase": "That isn't open right now.",

@@ -11285,6 +11285,7 @@
             "refusal": {
                 "liveRun": "Ya tienes una partida en curso.",
                 "gateClosed": "La puerta está cerrada por hoy.",
+                "dailySpent": "Ya has jugado el Cartel diario de hoy.",
                 "fee": "No te alcanza para la entrada.",
                 "stale": "Ese boleto estaba desfasado; inténtalo de nuevo.",
                 "phase": "Eso no está disponible ahora.",
