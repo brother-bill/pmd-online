@@ -20,8 +20,7 @@ import { BoardGridComponent, artKey } from './board-grid.component';
 import { YardPrizeWallComponent } from './yard-prize-wall.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TABLE_DIALOG } from '../../../../../core/dialogs/table.dialog';
-import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
-import type { Provider } from '@angular/core';
+import { injectDialogData, injectDialogRef } from '../../../../../core/services/dialog/dialog-key';
 
 /** Munchlax's two tabs (doc 26 §5): the tables, and the prize wall. */
 type YardTab = 'tables' | 'prizes';
@@ -740,9 +739,4 @@ export class TableDialogComponent {
             this.artUrlMap.update(current => ({ ...current, ...resolved }));
         }
     }
-}
-
-/** `TABLE_DIALOG` is this component. Provided once, in `app.config.ts`. */
-export function provideTableDialog(): Provider {
-    return provideDialog(TableDialogComponent);
 }
