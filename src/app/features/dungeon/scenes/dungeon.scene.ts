@@ -472,6 +472,7 @@ import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
+import { parkedBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
 import { parkedMoveRankPoints, type MoveRankLedger } from '../lib/progression/move-rank-ledger';
 import { CAFE_MEAL_KEYS } from '../../../shared/config/cafe/cafe-meals.config';
 import { emotePortraitIcon } from '../../multiplayer/lib/emote/emote-portrait';
@@ -5677,7 +5678,12 @@ export class DungeonScene extends BaseScene {
             if (!entity) continue;
             const pp = applyResumedVitals(entity.stats, vitals, saved.rescued);
             if (pp) this.turnEngine.setPpRestore(entity.id, pp);
+            if (!saved.rescued) this.turnEngine.restoreBerryGuards(entity, vitals.guards);
         }
+        // The story guest came back through the ally carry, which holds no status.
+        const guest = saved.storyGuest;
+        const guestBody = guest && this.entityGrid?.getAllAllies().find(a => a.id === guest.id);
+        if (guestBody && !saved.rescued) this.turnEngine.restoreBerryGuards(guestBody, guest.guards);
     }
 
     /** Party vitals for the floor-granular quicksave (doc 09 §1 runState). */
@@ -5690,6 +5696,7 @@ export class DungeonScene extends BaseScene {
                 maxHp: this.playerAdapter.stats.maxHp,
                 // Empty pp = fully rested (floor-start snapshots pre-date PP tracking)
                 pp: this.turnEngine?.getPpSnapshot(this.playerAdapter.id) ?? [],
+                ...parkedBerryGuards(this.playerAdapter.statuses),
             });
         }
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
@@ -5699,6 +5706,7 @@ export class DungeonScene extends BaseScene {
                 hp: ally.stats.hp,
                 maxHp: ally.stats.maxHp,
                 pp: this.turnEngine?.getPpSnapshot(ally.id) ?? [],
+                ...parkedBerryGuards(ally.statuses),
             });
         }
         return party;

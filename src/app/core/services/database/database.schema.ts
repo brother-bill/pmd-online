@@ -1004,7 +1004,7 @@ export const RUN_COATS_TAKEN_MAX = 256;
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 21,
+    version: 22,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1191,6 +1191,8 @@ export const pmdRunStateSchema = {
                 moves: { type: 'array', maxItems: 4, items: { type: 'string', minLength: 1, maxLength: 64 } },
                 pp: { type: 'array', maxItems: 4, items: { type: 'integer', minimum: 0 } },
                 moveLinks: { type: 'array', maxItems: 3, items: { type: 'boolean' } },
+                /** Turns left on each cure berry's guard (v22, doc 07 §6). */
+                guards: { type: 'object', additionalProperties: { type: 'integer', minimum: 1, maximum: 1000 } },
             },
             required: ['id', 'level', 'hp', 'maxHp', 'moves', 'pp'],
         },

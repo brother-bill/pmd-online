@@ -59,7 +59,8 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume
         floor: partyFloor,
         belly: parked.belly,
         inventory: parked.inventory,
-        party: parked.party,
+        // A cure berry's guard ends with its floor (doc 07 §6)
+        party: sameFloor ? parked.party : parked.party?.map(({ guards: _guards, ...member }) => member),
         turnCount: parked.turnCount,
         shopTheftValue: parked.shopTheftValue,
         money: parked.money,

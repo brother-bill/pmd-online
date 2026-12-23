@@ -7073,6 +7073,7 @@
                 "pp-full": "PP ya al máximo",
                 "status": "{{count}} por curar",
                 "status-none": "nada que curar",
+                "status-guard": "nada que curar, protege {{turns}} turnos",
                 "stat": "{{stat}}: {{value}}",
                 "level": "Nv {{level}}",
                 "level-min": "Nv 1: no puede bajar más",
@@ -8473,7 +8474,13 @@
                 "forestCursed": "También es de tipo Planta.",
                 "trickOrTreated": "También es de tipo Fantasma.",
                 "discharged": "No es de tipo Eléctrico durante el resto del piso. Electropalmas falla.",
-                "roosting": "No es de tipo Volador hasta su próximo turno."
+                "roosting": "No es de tipo Volador hasta su próximo turno.",
+                "poisonGuard": "No puede ser envenenado.",
+                "paralysisGuard": "No puede quedar paralizado.",
+                "sleepGuard": "No puede dormirse ni adormecerse.",
+                "burnGuard": "No puede sufrir quemaduras.",
+                "freezeGuard": "No puede quedar congelado.",
+                "lumGuard": "No puede dormirse ni quedar envenenado, quemado, paralizado, congelado o confuso."
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
@@ -20266,6 +20273,30 @@
                 "roosting": {
                     "applied": "¡{{name}} plegó las alas y perdió el tipo Volador!",
                     "expired": "{{name}} volvió a desplegar las alas."
+                },
+                "poisonGuard": {
+                    "applied": "¡El veneno no afectará a {{name}} durante un tiempo!",
+                    "expired": "La Guardia antiveneno de {{name}} se pasó."
+                },
+                "paralysisGuard": {
+                    "applied": "¡La parálisis no afectará a {{name}} durante un tiempo!",
+                    "expired": "La Guardia antiparálisis de {{name}} se pasó."
+                },
+                "sleepGuard": {
+                    "applied": "¡El sueño no afectará a {{name}} durante un tiempo!",
+                    "expired": "La Guardia antisueño de {{name}} se pasó."
+                },
+                "burnGuard": {
+                    "applied": "¡Las quemaduras no afectarán a {{name}} durante un tiempo!",
+                    "expired": "La Guardia antiquemaduras de {{name}} se pasó."
+                },
+                "freezeGuard": {
+                    "applied": "¡La congelación no afectará a {{name}} durante un tiempo!",
+                    "expired": "La Guardia antihielo de {{name}} se pasó."
+                },
+                "lumGuard": {
+                    "applied": "¡Los problemas de estado no afectarán a {{name}} durante un tiempo!",
+                    "expired": "La Guardia Ziuela de {{name}} se pasó."
                 }
             },
             "move": {
@@ -21034,7 +21065,13 @@
                 "forestCursed": "Condena Silvana",
                 "trickOrTreated": "Halloween",
                 "discharged": "Descargado",
-                "roosting": "Respiro"
+                "roosting": "Respiro",
+                "poisonGuard": "Guardia antiveneno",
+                "paralysisGuard": "Guardia antiparálisis",
+                "sleepGuard": "Guardia antisueño",
+                "burnGuard": "Guardia antiquemaduras",
+                "freezeGuard": "Guardia antihielo",
+                "lumGuard": "Guardia Ziuela"
             }
         },
         "name": {

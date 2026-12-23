@@ -4214,6 +4214,13 @@ export const BALANCE = {
     screenDamageScalar: 0.5,
     /** Safeguard: no NEW major status may land while it is up. */
     safeguardTurns: 8,
+    /**
+     * Turns the guard a cure berry leaves lasts (Pecha, Cheri, Chesto, Rawst,
+     * Aspear, Lum): the eater cannot get the cured condition again for this
+     * long, or until the floor ends if that is sooner (owner, 2026-12-23).
+     * Eating a second one starts the count again. Measured in doc 07 §6.
+     */
+    berryGuardTurns: 100,
     /** Mist: foes cannot lower the holder's stat stages. */
     mistTurns: 8,
     /**

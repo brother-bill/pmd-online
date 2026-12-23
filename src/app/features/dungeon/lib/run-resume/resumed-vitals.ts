@@ -1,3 +1,5 @@
+import type { BerryGuardTurns } from '../../../../shared/lib/berry-guards/berry-guards';
+
 /**
  * One team member's saved vitals laid over the fresh spawn of a resumed run
  * (doc 09 §1 runState, doc 05 §4). Returns the PP to restore, or null when
@@ -11,7 +13,8 @@
  * the leader up at 1 HP with dry moves, next to whatever had knocked it down
  * (player reports, 2026-12-03: "an endless loop of dying and being
  * rescued"). Status conditions need nothing here: the resumed floor spawns
- * every member without one. The belly is the floor engine's
+ * every member without one, and the scene puts a parked run's berry guards
+ * back (`TurnEngine.restoreBerryGuards`). The belly is the floor engine's
  * (`TurnEngine.fillBellyOnFloorEntry`), since only it knows the run's max.
  */
 export function applyResumedVitals(
@@ -59,6 +62,8 @@ interface SavedVitals {
     hp: number;
     maxHp: number;
     pp: number[];
+    /** A cure berry's guard (doc 07 §6): a parked run keeps it, a rescued team fainted and has none. */
+    guards?: BerryGuardTurns;
 }
 
 /**
@@ -82,7 +87,11 @@ export function entrySaveVitals<M extends SavedVitals, G extends SavedVitals = S
     resumed: { party: readonly M[]; rescued: boolean; storyGuest?: G | null } | null,
     turnsOnFloor: number | undefined,
 ): { party: M[]; turnsOnFloor: number; storyGuest: G | null } {
-    const rested = <T extends SavedVitals>(member: T): T => (resumed?.rescued ? { ...member, hp: member.maxHp, pp: [] } : { ...member });
+    const rested = <T extends SavedVitals>(member: T): T => {
+        if (!resumed?.rescued) return { ...member };
+        const { guards: _guards, ...vitals } = member;
+        return { ...vitals, hp: member.maxHp, pp: [] } as unknown as T;
+    };
     const party = (resumed?.party ?? []).map(rested);
     const guest = resumed?.storyGuest;
     return { party, turnsOnFloor: turnsOnFloor ?? 0, storyGuest: guest ? rested(guest) : null };

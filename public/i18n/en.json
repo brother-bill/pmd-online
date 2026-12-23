@@ -8905,6 +8905,7 @@
                 "pp-full": "PP already full",
                 "status": "{{count}} to cure",
                 "status-none": "nothing to cure",
+                "status-guard": "nothing to cure, guards for {{turns}} turns",
                 "stat": "{{stat}} {{value}}",
                 "level": "Lv {{level}}",
                 "level-min": "Lv 1: can't go lower",
@@ -10316,7 +10317,13 @@
                 "forestCursed": "Also a Grass type.",
                 "trickOrTreated": "Also a Ghost type.",
                 "discharged": "Not an Electric type for the rest of the floor. Double Shock fails.",
-                "roosting": "Not a Flying type until its next turn."
+                "roosting": "Not a Flying type until its next turn.",
+                "poisonGuard": "Cannot be poisoned.",
+                "paralysisGuard": "Cannot be paralyzed.",
+                "sleepGuard": "Cannot be put to sleep or made drowsy.",
+                "burnGuard": "Cannot be burned.",
+                "freezeGuard": "Cannot be frozen.",
+                "lumGuard": "Cannot be put to sleep, poisoned, burned, paralyzed, frozen or confused."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -20817,6 +20824,30 @@
                 "roosting": {
                     "applied": "{{name}} folded its wings and lost its Flying type!",
                     "expired": "{{name}} spread its wings again."
+                },
+                "poisonGuard": {
+                    "applied": "{{name}} can't be poisoned for a while!",
+                    "expired": "{{name}}'s Poison Guard wore off."
+                },
+                "paralysisGuard": {
+                    "applied": "{{name}} can't be paralyzed for a while!",
+                    "expired": "{{name}}'s Paralysis Guard wore off."
+                },
+                "sleepGuard": {
+                    "applied": "{{name}} can't be put to sleep for a while!",
+                    "expired": "{{name}}'s Sleep Guard wore off."
+                },
+                "burnGuard": {
+                    "applied": "{{name}} can't be burned for a while!",
+                    "expired": "{{name}}'s Burn Guard wore off."
+                },
+                "freezeGuard": {
+                    "applied": "{{name}} can't be frozen for a while!",
+                    "expired": "{{name}}'s Freeze Guard wore off."
+                },
+                "lumGuard": {
+                    "applied": "{{name}} is guarded from bad conditions for a while!",
+                    "expired": "{{name}}'s Lum Guard wore off."
                 }
             },
             "move": {
@@ -21585,7 +21616,13 @@
                 "forestCursed": "Forest's Curse",
                 "trickOrTreated": "Trick-or-Treat",
                 "discharged": "Discharged",
-                "roosting": "Roosting"
+                "roosting": "Roosting",
+                "poisonGuard": "Poison Guard",
+                "paralysisGuard": "Paralysis Guard",
+                "sleepGuard": "Sleep Guard",
+                "burnGuard": "Burn Guard",
+                "freezeGuard": "Freeze Guard",
+                "lumGuard": "Lum Guard"
             }
         },
         "pit": {

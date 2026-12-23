@@ -7073,6 +7073,7 @@
                 "pp-full": "PPは まんたんだ",
                 "status": "なおせる じょうたい {{count}}",
                 "status-none": "なおすものが ない",
+                "status-guard": "なおすものは ないが {{turns}}ターン まもられる",
                 "stat": "{{stat}}：{{value}}",
                 "level": "Lv {{level}}",
                 "level-min": "Lv1 これいじょう さがらない",
@@ -8473,7 +8474,13 @@
                 "forestCursed": "くさタイプが くわわっている。",
                 "trickOrTreated": "ゴーストタイプが くわわっている。",
                 "discharged": "この フロアの あいだ でんきタイプでは ない。でんこうそうげきは しっぱいする。",
-                "roosting": "つぎの じぶんの ターンまで ひこうタイプでは ない。"
+                "roosting": "つぎの じぶんの ターンまで ひこうタイプでは ない。",
+                "poisonGuard": "どくに ならない。",
+                "paralysisGuard": "まひに ならない。",
+                "sleepGuard": "ねむりにも ねむけにも ならない。",
+                "burnGuard": "やけどに ならない。",
+                "freezeGuard": "こおりに ならない。",
+                "lumGuard": "ねむり どく やけど まひ こおり こんらんに ならない。"
             },
             "vitamin": "ドーピングで +{{amount}}",
             "iq-skills": {
@@ -20266,6 +20273,30 @@
                 "roosting": {
                     "applied": "{{name}}は つばさを やすめて、ひこうタイプでは なくなった！",
                     "expired": "{{name}}は また つばさを ひろげた。"
+                },
+                "poisonGuard": {
+                    "applied": "{{name}}は しばらく どくに ならない！",
+                    "expired": "{{name}}の どくガードが きれた。"
+                },
+                "paralysisGuard": {
+                    "applied": "{{name}}は しばらく まひに ならない！",
+                    "expired": "{{name}}の まひガードが きれた。"
+                },
+                "sleepGuard": {
+                    "applied": "{{name}}は しばらく ねむらされない！",
+                    "expired": "{{name}}の ねむりガードが きれた。"
+                },
+                "burnGuard": {
+                    "applied": "{{name}}は しばらく やけどに ならない！",
+                    "expired": "{{name}}の やけどガードが きれた。"
+                },
+                "freezeGuard": {
+                    "applied": "{{name}}は しばらく こおりに ならない！",
+                    "expired": "{{name}}の こおりガードが きれた。"
+                },
+                "lumGuard": {
+                    "applied": "{{name}}は しばらく わるい じょうたいに ならない！",
+                    "expired": "{{name}}の ラムガードが きれた。"
                 }
             },
             "move": {
@@ -21034,7 +21065,13 @@
                 "forestCursed": "もりののろい",
                 "trickOrTreated": "ハロウィン",
                 "discharged": "ほうでん",
-                "roosting": "はねやすめ"
+                "roosting": "はねやすめ",
+                "poisonGuard": "どくガード",
+                "paralysisGuard": "まひガード",
+                "sleepGuard": "ねむりガード",
+                "burnGuard": "やけどガード",
+                "freezeGuard": "こおりガード",
+                "lumGuard": "ラムガード"
             }
         },
         "name": {

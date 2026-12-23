@@ -395,6 +395,13 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // Laid on the user by Double Shock and Roost, never a cast of its own.
         discharged: undefined,
         roosting: undefined,
+        // Laid by eating a berry (doc 07 §6), never by a cast.
+        poisonGuard: undefined,
+        paralysisGuard: undefined,
+        sleepGuard: undefined,
+        burnGuard: undefined,
+        freezeGuard: undefined,
+        lumGuard: undefined,
 
         // The last three (doc 30 §1.1). Smokescreen, Worry Seed and Embargo
         // are plain afflictions aimed at a foe, and scored as the plain ones
