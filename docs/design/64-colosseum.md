@@ -3129,7 +3129,7 @@ can work out a future card and its bouts on the build they hold. The same goes
 for a friend who has played today's card and tells you how it went. With no
 ranking this costs other players nothing, and §16.4 says why it mints nothing.
 This section first said that a board would need the server to hold the seed.
-The friends ranking looks at that again (§16.6.2, Q-F1).
+The owner kept the public seed for the friends ranking (§16.6.2, Q-F1).
 
 ### §16.4 Why the money adds no faucet
 
@@ -3165,11 +3165,11 @@ answers.
 
 ### §16.6 The friends ranking
 
-_Status: **planned 2026-12-23, not built; Q-F1 to Q-F3 (§16.6.2) wait for the
-owner.** Written by fleet job 11317 for #6469, on the owner's answer to Q-D5
+_Status: **approved 2026-12-22, not built.** The owner took the recommended
+answer to all three questions in §16.6.2. Written by fleet job 11317 for #6469, on the owner's answer to Q-D5
 (2026-12-22): "Yes, plus a friends ranking (needs server work)". The code was
 read at pmd-online `1be1c4806` with #7542's branch, pmd-shared `51b8a84` and
-api-time `7b3d8e65`. The sections below are written to the recommended picks._
+api-time `7b3d8e65`._
 
 #### §16.6.1 In one screen
 
@@ -3186,7 +3186,11 @@ arena's start panel and on the day's result opens the list.
   for, that it is that account's first for the day, and that the card's rules
   allow it. It cannot tell that the run was played (§16.6.4).
 
-#### §16.6.2 Questions for the owner
+#### §16.6.2 Questions for the owner (all answered 2026-12-22)
+
+**The owner said yes to all three recommended choices:** Q-F1, the public seed,
+so the card works offline and for guests; Q-F2, who has played, with no results
+until you finish; Q-F3, today and yesterday only.
 
 | # | Question | Recommended | Alternative |
 |---|---|---|---|
@@ -3360,19 +3364,22 @@ Technical calls of this plan, which the owner can overrule:
 - Ranks are per card code, and other codes are shown apart.
 - A result is accepted until the end of the next game day.
 - A held account's result is refused and said, not stored in silence.
+- Hiding today's results until you finish (Q-F2) is the game's to do. The
+  server sends the whole list, because a player who peeks spoils only their
+  own run.
 - The bouts in order are shown, because two results with the same wins read
   differently.
 
 #### §16.6.9 Tickets
 
-Three, in order. The blocks are what fleet job 11317 files once Q-F1 to Q-F3
-are answered.
+Three, in order, filed on the owner's answers. The blocks below are the
+tickets as filed; the board holds their ids.
 
-| Ticket | Builds | After | Changes with |
-|---|---|---|---|
-| friend-board-contracts | The board list, the Daily Card's result and its bound, both routes | #7543 | Q-F1 |
-| friend-board-api | The table (**migration required**) and the two routes | friend-board-contracts | Q-F1 |
-| friend-board-client | Sending, the dialog, the result's line, the manual | friend-board-api, #7543, #7544 | Q-F1, Q-F2, Q-F3 |
+| Ticket | Builds | After |
+|---|---|---|
+| friend-board-contracts | The board list, the Daily Card's result and its bound, both routes | #7543 |
+| friend-board-api | The table (**migration required**) and the two routes | friend-board-contracts |
+| friend-board-client | Sending, the dialog, the result's line, the manual | friend-board-api, #7543, #7544 |
 
 ```
 FLEET_TICKET_BEGIN
@@ -3392,7 +3399,7 @@ key: friend-board-api
 touches: apps/api-time/src/app-modules/pmd/friend-boards/**, apps/api-time/src/entities/pmd/pmd-friend-board-result.entity.ts, apps/api-time/src/entities/pmd/index.ts, apps/api-time/src/mikro-orm.config.ts, apps/api-time/src/app-modules/pmd/pmd.module.ts, apps/api-time/src/app-modules/pmd/account-standing/account-standing.service.ts, apps/api-time/src/app-modules/pmd/account-standing/account-standing.integration.spec.ts, apps/api-time/src/app-modules/pmd/account-reset.ts, apps/api-time/src/app/throttlers.ts, apps/api-time/src/app/cross-user/pmd.fixtures.ts
 apps: api-time
 depends_on: friend-board-contracts
-MIGRATION REQUIRED: one new table. Change the entity and say so in the handoff; never write the migration (an operator generates it, one pending at a time). pmd-online doc 64 §16.6.4 to §16.6.6 is the authority. Entity PmdFriendBoardResult (pmd_friend_board_result): user, board, key, variant, score, tiebreak, detail jsonb, receivedAt; unique (user, board, key), and no other index. PUT: 400 on a key that is no game day, AccountStandingService.assertMayEarnAndTrade, friendBoardKeysOpen by the server's clock (409), colosseumDailyResultFits (400, logged, no flag), then insert ON CONFLICT DO NOTHING and read back, so two racing sends agree; the score and tiebreak are computed here, never read from the body; delete the caller's own rows older than 30 days in the same transaction. GET: friendIdsOf plus the caller, decided before any result is read, minus accountsOnHold and soft-deleted accounts; named by bylinesFor; ranked per variant by score, then tiebreak, ties sharing a rank (1, 1, 3); `friends` is the friend count before anybody is left off. Add the two routes to AccountStandingService's table of doors, the kept row to account-reset.ts's docblock, two throttle buckets with their reasons (about 20 sends an hour, 60 reads a minute), and the cross-user fixtures (A, no friend of B's, never sees B's row). Specs: the first result stays against a better later one; a race; yesterday accepted and the day before refused; an impossible result; a banned and a frozen account refused, left off a friend's list, and back after the hold; two card codes ranked apart; no friends. Acceptance: api-time lint, both typechecks, unit and integration tests.
+MIGRATION REQUIRED: one new table. Change the entity and say so in the handoff; never write the migration (an operator generates it, one pending at a time). pmd-online doc 64 §16.6.4 to §16.6.6 is the authority. Entity PmdFriendBoardResult (pmd_friend_board_result): user, board, key, variant, score, tiebreak, detail jsonb, receivedAt; unique (user, board, key), and no other index. PUT: 400 on a key that is no game day, AccountStandingService.assertMayEarnAndTrade, friendBoardKeysOpen by the server's clock (409), colosseumDailyResultFits (400, logged, no flag), then insert ON CONFLICT DO NOTHING and read back, so two racing sends agree; the score and tiebreak are computed here, never read from the body; delete the caller's own rows older than 30 days in the same transaction. GET: friendIdsOf plus the caller, decided before any result is read, minus accountsOnHold and soft-deleted accounts; named by bylinesFor; ranked per variant by score, then tiebreak, ties sharing a rank (1, 1, 3); `friends` is the friend count before anybody is left off. The answer never hides a result: the game does that (Q-F2). Add the two routes to AccountStandingService's table of doors, the kept row to account-reset.ts's docblock, two throttle buckets with their reasons (about 20 sends an hour, 60 reads a minute), and the cross-user fixtures (A, no friend of B's, never sees B's row). Specs: the first result stays against a better later one; a race; yesterday accepted and the day before refused; an impossible result; a banned and a frozen account refused, left off a friend's list, and back after the hold; two card codes ranked apart; no friends. Acceptance: api-time lint, both typechecks, unit and integration tests.
 FLEET_TICKET_END
 ```
 
@@ -3588,7 +3595,8 @@ Checked against the code on 2026-12-12. The #3120 children are built
   phase 7). Unfrozen by the owner on 2026-12-22, design first. §16 is written.
   The owner approved it on 2026-12-22 as recommended, with one change: friends
   see each other's results in a ranking, which needs server work. The ranking
-  is planned in §16.6 (2026-12-23), and Q-F1 to Q-F3 there wait for the owner.
+  is planned in §16.6, and the owner approved its three questions as
+  recommended on 2026-12-22. Its three tickets (§16.6.9) build it.
 - #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
   designed 2026-12-22; the owner approved every recommended answer in §15.2
   that day.
