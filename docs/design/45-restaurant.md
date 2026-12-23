@@ -3034,6 +3034,50 @@ differ from the recommendation.
 | cafe-weekly-api | The table (an operator generates its migration) and the two routes | cafe-weekly-contracts | Q1, Q2, Q3, Q5, Q6 |
 | cafe-weekly-board | Sending the best, and the friends board dialog | cafe-weekly-shift, cafe-weekly-api | Q1, Q2, Q3, Q5, Q6 |
 
+## §21 Berry juice at the Juice Bar (owner, 2026-12-23; built 2026-12-23)
+
+The Juice Bar (a row on the café's card, #6030 and #6337) blends Gummis,
+vitamins and seeds. It now also takes the five berries that cure one
+condition: Pecha, Cheri, Chesto, Rawst and Aspear. A player had dozens of
+them and no use for them.
+
+- **Three berries give +1 IQ**, in any mix of the five, for any Pokémon.
+  Fewer than three give nothing and take nothing.
+- **At most 30 berries (+10 IQ) a game day**, so a saved-up pile takes days.
+- The numbers are `BALANCE.berryJuice`; the rules are
+  `features/restaurant/lib/berry-juice/berry-juice.ts`.
+
+**The window.** Berry juice is one tile on the item shelf. Pressing it opens
+a step where the player says how many of each pile go in. The mix starts
+empty, so no press spends a berry the player did not put there. Berries stuck
+in the bag, locked in storage or held by a Pokémon are never offered. The
+game has no "keep" mark for items, so leaving a pile at 0 is how a player
+keeps it.
+
+**The day's count** is in the save (`settings.berryJuice`, `<game
+day>|<berries>`), like the Gummis for spare duplicates (doc 28 §6). A reload
+and another device read the same count. Each save slot has its own berries,
+its own Pokémon and its own count, as with every daily limit kept in the save.
+
+**Is 30 fair?** What one run gives a player who picks up every item, over the
+104 dungeons (one seeded run each through the real floor generator, times
+`floorItemTileOdds`):
+
+| Dungeon level | Floors | Gummis found | IQ from them | Berries found | IQ from them |
+|---|---|---|---|---|---|
+| Up to 14 | 7 | 3 | 11 | 3 | 1 |
+| 15 to 40 | 18 | 10 | 39 | 9 | 3 |
+| 41 to 69 | 29 | 19 | 70 | 18 | 6 |
+| 70 and up | 57 | 35 | 132 | 34 | 11 |
+
+The IQ from Gummis is for a Pokémon of no particular type; feeding each one
+to the best of a party of four gives about a fifth more. So the berries of a
+run add under a tenth to its Gummis, and the limit only slows a saved-up pile.
+For one middle dungeon a day the full 30 are a quarter of the Gummis' IQ. For
+a beginner they come close to a day's Gummis, but 30 berries are about ten
+beginner runs' worth. IQ 999 from berries alone takes 100 days and 3,000
+berries.
+
 ## Open items
 
 Checked against the code on 2026-12-12. The tickets are built (commit

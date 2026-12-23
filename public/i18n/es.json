@@ -9749,12 +9749,12 @@
                 },
                 "items": "Objetos que Spinda puede licuar",
                 "hint": {
-                    "items": "Spinda convierte en zumo los Gumis, las vitaminas y las semillas que suben el nivel o los PS. Elige uno de tu bolsa o del almacén.",
+                    "items": "Spinda convierte en zumo los Gumis, las vitaminas, las bayas que curan un solo estado y las semillas que suben el nivel o los PS. Elige uno de tu bolsa o del almacén.",
                     "stat": "Sube {{stat}} para siempre, igual que en una mazmorra.",
                     "level": "Sube el nivel, igual que en una mazmorra. Un Pokémon de Nv. {{max}} no puede tomarlo.",
                     "iq": "Sube el CI para siempre, igual que en una mazmorra. La ficha de cada Pokémon dice cuánto le da uno."
                 },
-                "empty": "No hay nada que licuar. Los Gumis, las vitaminas y las semillas que suben el nivel o los PS aparecen en mazmorras y tiendas.",
+                "empty": "No hay nada que licuar. Los Gumis, las vitaminas, las bayas que curan un solo estado y las semillas que suben el nivel o los PS aparecen en mazmorras y tiendas.",
                 "pile": "{{item}} ×{{count}}",
                 "pileDetail": "{{source}} · {{effect}}",
                 "source": {
@@ -9826,6 +9826,48 @@
                         "party": "En tu grupo"
                     },
                     "refusedIq": "{{item}} no le hace nada a {{name}}."
+                },
+                "berry": {
+                    "name": "Zumo de bayas",
+                    "where": "En tu bolsa y el almacén",
+                    "source": "en tu bolsa y el almacén",
+                    "chip": "▲ CI +1 por cada {{need}}",
+                    "effect": "cada {{need}} suben el CI en 1",
+                    "hint": "Cada {{need}} bayas suben el CI en 1, para siempre. Mézclalas como quieras. No entran las bayas pegadas, las que están bajo llave en el almacén ni las que lleva un Pokémon.",
+                    "left": "Hoy puedes licuar {{left}} bayas más, de un total de {{max}}.",
+                    "full": "Ya van las {{max}} bayas de hoy. Vuelve mañana.",
+                    "paneLabel": "Qué hace el zumo de bayas",
+                    "sub": "×{{count}} · hoy puedes licuar {{left}} de {{max}}",
+                    "mix": {
+                        "title": "¿Qué lleva el zumo de bayas?",
+                        "grid": "Bayas para el zumo",
+                        "none": "Aún no hay nada en la mezcla.",
+                        "total": "Mezcla completa: {{count}}, para CI +{{iq}}.",
+                        "spare": "Sin usar: {{spare}}.",
+                        "chip": "En la mezcla: {{count}}",
+                        "paneLabel": "{{item}} para el zumo de bayas",
+                        "sub": "×{{count}} · en la mezcla: {{mixed}}",
+                        "qty": "Cuántas van en la mezcla",
+                        "above": "No caben más de {{max}}. Se ha puesto {{value}}.",
+                        "next": "Elegir quién se lo toma",
+                        "nextIq": "Elegir quién se lo toma (CI +{{iq}})"
+                    },
+                    "member": {
+                        "title": "¿Quién se toma el zumo de bayas?",
+                        "paneLabel": "{{name}} y el zumo de bayas",
+                        "fact": "CI {{iq}} → {{after}}",
+                        "max": "su CI ya es {{max}}",
+                        "change": "Cambiar la mezcla"
+                    },
+                    "drank": "{{name}} se tomó el zumo de bayas.",
+                    "used": "Bayas usadas: {{count}}.",
+                    "refused": {
+                        "few": "Un zumo lleva {{need}} bayas. No se ha usado nada.",
+                        "iqMax": "El CI de {{name}} no puede subir más, así que el zumo no haría nada. No se ha usado nada.",
+                        "missing": "Algunas de esas bayas ya no están ahí. No se ha usado nada.",
+                        "day": "Son más de las {{max}} bayas que se pueden licuar hoy. No se ha usado nada.",
+                        "stale": "El CI de {{name}} cambió mientras tanto. No se ha usado nada. Inténtalo de nuevo."
+                    }
                 }
             }
         },

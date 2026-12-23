@@ -19,8 +19,8 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
  * hundreds of gummies… just takes too long"): ngx-ui's stepper, editable
  * so a count in the hundreds is typed rather than stepped to, and an All
  * button that sets it to `max`. The town's item use and Spinda's Café
- * juice bar show it; the feed itself, and the one summary line after it, are
- * `GummiFeedService`'s.
+ * juice bar show it (the bar for its berry mix too); the feed itself, and the
+ * one summary line after it, are `GummiFeedService`'s.
  *
  * Keys are the stepper's: Up/Down by one, PageUp/PageDown by
  * `BALANCE.storageQtyBigStep`, Home/End to the ends, digits typed in. The
@@ -32,12 +32,12 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameStepperComponent, LibGameButtonDirective],
     template: `
-        <div class="row" role="group" [attr.aria-label]="t('story.gummi_feed.qty_group')">
+        <div class="row" role="group" [attr.aria-label]="t(groupKey())">
             <lib-game-stepper
                 class="qty"
                 editable
                 [(value)]="value"
-                [min]="1"
+                [min]="min()"
                 [max]="max()"
                 [bigStep]="bigStep"
                 [label]="t('story.storage.qty.label')"
@@ -71,10 +71,15 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
 export class GummiQtyComponent {
     private readonly trans = inject(TranslationService);
 
-    /** How many to feed; kept within 1..`max` by the stepper. */
+    /** How many to feed; kept within `min`..`max` by the stepper. */
     readonly value = model(1);
     /** The most that can be fed: the copies on hand. */
     readonly max = input.required<number>();
+    /** The fewest: 0 for the berry juice's mix, where a pile may stay out. */
+    readonly min = input(1);
+    /** The group's name, and what a typed count above `max` is told. */
+    readonly groupKey = input('story.gummi_feed.qty_group');
+    readonly aboveKey = input(CORRECTION_KEYS.above);
 
     protected readonly bigStep = BALANCE.storageQtyBigStep;
     protected readonly spinbuttonAttrs = {
@@ -90,7 +95,7 @@ export class GummiQtyComponent {
         this.t('story.storage.qty.valuetext', { count, max: max ?? count });
 
     protected readonly correctionText = (correction: LibGameStepperCorrection): string =>
-        this.t(CORRECTION_KEYS[correction.reason], {
+        this.t(correction.reason === 'above' ? this.aboveKey() : CORRECTION_KEYS[correction.reason], {
             value: correction.value,
             min: correction.min,
             max: correction.max ?? correction.value,
