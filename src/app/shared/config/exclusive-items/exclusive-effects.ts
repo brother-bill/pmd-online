@@ -87,7 +87,7 @@ export type ExclusiveEffect =
     | { kind: 'ppOnDamage'; oneMove?: true }
     /** Earns `amount` Exp. Points after taking damage. */
     | { kind: 'xpOnDamage'; amount: number }
-    /** Earns `scalar` times the Exp. Points; null when the source gives no number. */
+    /** Earns `scalar` times the Exp. Points by the source; null when it gives no number. The engine reads EoS's own number, `BALANCE.exclusiveItems.expBoost`. */
     | { kind: 'xpScale'; scalar: number | null }
     /** Explosion damage: `one` takes 1, `half` halves it (`selfDestruct`: the source names its own Selfdestruct; EoS gives every such item that). */
     | { kind: 'explosionGuard'; mode: 'one' | 'half'; selfDestruct?: true }
@@ -135,7 +135,7 @@ export type ExclusiveEffect =
     | { kind: 'allyPassThrough' }
     /** Pickup activates more often (here: sometimes with full hands too). */
     | { kind: 'pickupUp' }
-    /** Eating a Berry or an Apple also restores some HP. */
+    /** Eating or drinking anything also restores some HP (EoS's list; the wiki says Berries and Apples). */
     | { kind: 'berryHeal' }
     /** A status move aimed at it is sometimes sent back at its user (EoS's rule; the wiki says the status is). */
     | { kind: 'statusReflect' }
@@ -145,7 +145,7 @@ export type ExclusiveEffect =
     | { kind: 'speedUpWhenHit' }
     /** Damage dealt multiplied by `scalar`. */
     | { kind: 'damageDealtScale'; scalar: number }
-    /** Its stat-raising moves reach the rest of the party. */
+    /** The moves it uses on itself reach the rest of the party (EoS's rule; the wiki names stat-raising ones). */
     | { kind: 'statMovesShareParty' }
     /** Its type changes to one that resists the move it is hit by. */
     | { kind: 'typeShiftResist' }
@@ -211,12 +211,12 @@ export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKin
     attackerSlow: { support: 'adapt', path: 'a timed travel level off the attacker, on a chance: `answerStruckHolder` (`exclusive-on-hit.ts`)' },
     allyPassThrough: { support: 'new', path: 'a line move\'s walk (`RangeResolver`) and a throw\'s flight (`itemThrowPath`, beside Gap Prober) step past teammates' },
     pickupUp: { support: 'adapt', path: 'Pickup (`floorEntryPickup`) with full hands, on a chance, into the Treasure Bag: `TurnEngine.applyFullHandsPickup`' },
-    berryHeal: { support: 'new', path: 'a flat heal beside Cheek Pouch\'s, on Berries and Apples: `eatingHeals` in `item-use-handler.ts`' },
+    berryHeal: { support: 'new', path: 'a flat heal beside Cheek Pouch\'s, on everything eaten or drunk: `eatingHeals` in `item-use-handler.ts`' },
     statusReflect: { support: 'adapt', path: 'Magic Bounce\'s bounce of a `reflectable` status move, on a chance: `CombatResolver.itemTurnsMove` (EoS bounces the move, not a status already taken)' },
     invisibleWhenHit: { support: 'adapt', path: 'the `invisible` status, on a chance when hit: `answerStruckHolder` (`exclusive-on-hit.ts`)' },
     speedUpWhenHit: { support: 'adapt', path: 'a timed travel level, on a chance when hit: `answerStruckHolder` (`exclusive-on-hit.ts`)' },
     damageDealtScale: { support: 'adapt', path: 'a damage multiplier: `exclusiveDamageScalar` (`exclusive-mechanics.ts`), the `bagScalar` layer of `landedDamage`' },
-    statMovesShareParty: { support: 'new', path: 'a self move that raises stats lands on the team on the floor too: `CombatResolver.shareStatMove`' },
+    statMovesShareParty: { support: 'new', path: 'a move used on the user lands on the team on the floor too: `CombatResolver.selfMoveShare`, for the moves `isSharedSelfMove` names' },
     typeShiftResist: { support: 'new', path: 'Conversion 2\'s table after each hit: `exclusive-type-shift.ts` writes the body\'s one type (`EntityStats.typeShift`), and `retypedContext` (`live-types.ts`) tells `pmd-damage.ts`, which builds a body from its species' },
     moveReflect: { support: 'adapt', path: 'EoS\'s Mirror Move state, on a chance: `CombatResolver.itemTurnsMove`; the move lands on its user' },
     absorbTeamPoison: { support: 'new', path: 'the team\'s poison off and the holder\'s HP back at the end of a turn: `TurnEngine.absorbTeamPoison`' },
