@@ -17,7 +17,10 @@ import { InputDeviceService } from '../../../core/services/input/input-device.se
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { COLOSSEUM_ARMY_RUN_KEY, readArmyReceipt, writeArmyReceipt, type ArmyReceipt } from '../lib/colosseum-army-receipt';
+import { purseCeiling, stallPrice } from '../lib/colosseum-army-run';
 import { bankFileName } from '../lib/colosseum-bank';
+import { stackPrice } from '../lib/colosseum-consumables';
 import { colosseumSimVersion } from '../lib/colosseum-fingerprint';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import { HANDBOOK } from '../../../core/services/handbook/handbook';
@@ -113,6 +116,7 @@ async function mount(money = 777, keep = false, extra: unknown[] = []): Promise<
         recruit: choice => run.recruit(choice),
         spoils: (pick, replace) => run.spoils(pick, replace),
         buyStall: (pick, replace) => run.buyStall(pick, replace),
+        buyStallStack: (pick, replace) => run.buyStallStack(pick, replace),
         leaveStall: () => run.leaveStall(),
         toSand: async () => {
             sand.push(run.receipt()!.run.bout);
@@ -403,6 +407,76 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(army[1]).toEqual(offers[1]);
         expect(q(m.root, 'colosseum-picker')).toBeNull();
         expect(m.run.phase()).not.toBe('recruit');
+    });
+
+    /** A run saved at Kecleon's stall before bout 3 with `purse` P in hand, opened again. */
+    async function savedAtStall(purse: number): Promise<Mounted> {
+        await start(await mount());
+        const r = readArmyReceipt(profile.settings)!;
+        const at: ArmyReceipt = { ...r, pick: 'stall', run: { ...r.run, bout: 2, purse } };
+        profile = { ...profile, settings: { ...profile.settings, [COLOSSEUM_ARMY_RUN_KEY]: writeArmyReceipt(at) } };
+        TestBed.resetTestingModule();
+        document.body.innerHTML = '';
+        return mount(777, true);
+    }
+
+    /** Every card on the stall, with its price. */
+    const stallCards = (m: Mounted) => [
+        ...m.run.stallOffer().map((p, i) => ({ id: `colosseum-stall-${i}`, price: stallPrice(p.rarity)! })),
+        ...m.run.stallStacks().map((s, i) => ({ id: `colosseum-stall-stack-${i}`, price: stackPrice(s.item) })),
+    ];
+
+    it('grays out what the purse cannot cover at a saved stall, and says how much is missing', async () => {
+        const m = await savedAtStall(50);
+        expect(panelPhase(m.root)).toBe('stall');
+        const cards = stallCards(m);
+        expect(cards).toHaveLength(BALANCE.colosseum.stallPieces + BALANCE.colosseum.stallTokens);
+        for (const { id, price } of cards) {
+            const card = q<HTMLButtonElement>(m.root, id)!;
+            expect(card.getAttribute('aria-disabled'), id).toBe('true');
+            expect(card.classList, id).toContain('unaffordable');
+            expect(card.querySelector('[data-testid="colosseum-stall-missing"]')!.textContent, id).toBe(`You need ${price - 50} P more.`);
+            // Out of reach, not out of the focus order.
+            expect(card.disabled, id).toBe(false);
+            card.focus();
+            expect(active(), id).toBe(card);
+        }
+    });
+
+    it('says why beside the bottom button, outside the scroll, when a card out of reach is pressed', async () => {
+        const m = await savedAtStall(50);
+        for (const { id } of stallCards(m)) {
+            q<HTMLButtonElement>(m.root, id)!.click();
+            await m.settle();
+            const refusal = q(m.root, 'colosseum-refusal')!;
+            expect(refusal.textContent, id).toBe('The purse can\'t cover that piece.');
+            expect(refusal.closest('[data-testid="colosseum-panel-body"]'), id).toBeNull();
+            expect(refusal.nextElementSibling, id).toBe(q(m.root, 'colosseum-stall-done'));
+        }
+        // ...and is spoken.
+        expect([...m.root.querySelectorAll('.sr-only[aria-live]')].map(e => e.textContent)).toContain('The purse can\'t cover that piece.');
+        expect(m.run.receipt()!.run.purse).toBe(50);
+        q<HTMLButtonElement>(m.root, 'colosseum-stall-done')!.click();
+        await m.settle();
+        expect(panelPhase(m.root)).toBe('place');
+        expect(q(m.root, 'colosseum-refusal')).toBeNull();
+    });
+
+    it('leaves what the purse covers as it was, and re-reads the rest after a purchase', async () => {
+        const m = await savedAtStall(purseCeiling(2));
+        const cards = stallCards(m);
+        const missing = (id: string) => q(m.root, id)!.querySelector('[data-testid="colosseum-stall-missing"]')?.textContent ?? null;
+        const expected = (price: number) => (price > m.run.receipt()!.run.purse ? `You need ${price - m.run.receipt()!.run.purse} P more.` : null);
+        for (const { id, price } of cards) expect(missing(id), id).toBe(expected(price));
+        const buy = cards.find(c => c.price <= purseCeiling(2))!;
+        expect(q(m.root, buy.id)!.getAttribute('aria-disabled')).toBeNull();
+        q<HTMLButtonElement>(m.root, buy.id)!.click();
+        await m.settle();
+        expect(m.run.receipt()!.run.purse).toBe(purseCeiling(2) - buy.price);
+        // The bought card says Bought, never that it is out of reach.
+        expect(missing(buy.id)).toBeNull();
+        expect(q(m.root, buy.id)!.textContent).toContain('Bought');
+        for (const { id, price } of cards.filter(c => c !== buy)) expect(missing(id), id).toBe(expected(price));
     });
 
     it('Cash out on the next bout\'s panel pays the purse and returns to the start', async () => {

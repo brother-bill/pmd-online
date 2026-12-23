@@ -334,6 +334,24 @@ describe('the move cards on a phone (doc 69 §7, ticket H10)', () => {
         expect(requestMoveWheel).toHaveBeenCalledTimes(1);
     });
 
+    it('the slim row draws every known move small, each named in full, and casts on a tap (owner 2026-12-23)', () => {
+        const { fixture, host, card, submitAction } = render([FOUR[0], { ...FOUR[1], sealed: true }, FOUR[2]], { phone: true });
+        const full = [1, 2].map(slot => card(slot).getAttribute('aria-label'));
+        fixture.componentRef.setInput('slim', true);
+        fixture.detectChanges();
+        // The moves there are: no empty card and no More
+        expect(host.querySelectorAll('.card')).toHaveLength(3);
+        expect(host.querySelector('[data-move-more]')).toBeNull();
+        expect([1, 2].map(slot => card(slot).getAttribute('aria-label'))).toEqual(full);
+        expect(card(1).querySelector('.name')?.textContent).toBe(FOUR[0].name);
+        expect(card(1).querySelector('.pp')?.textContent?.trim()).toBe(`${FOUR[0].currentPp}/${FOUR[0].maxPp}`);
+        // Shut, it says why instead of its PP
+        expect(card(2).querySelector('.pp')).toBeNull();
+        expect(card(2).querySelector('.state')?.textContent).toBe(logText('dungeon.hud.moves.sealed'));
+        card(1).click();
+        expect(submitAction).toHaveBeenCalledWith({ type: 'attack', moveName: FOUR[0].name });
+    });
+
     it('keeps all four cards and no More card off a phone', () => {
         const { host } = render(FOUR);
         expect(host.querySelectorAll('[data-slot]')).toHaveLength(4);

@@ -433,6 +433,12 @@ export interface HostStrikeTicket {
      * moment it is known that none is coming (refused, or timed out).
      */
     settled: Promise<boolean>;
+    /**
+     * Once `settled`: the direction the host swung the leader, which for a
+     * confused leader is the host's roll. Undefined when it swung nowhere
+     * (Nontraitor held the attack) or no outcome came.
+     */
+    swungTo(): Direction8 | undefined;
 }
 
 /** Why the full-bag prompt opened: an item stepped on, or the one kept from a Trawl (doc 95 §4). */
@@ -4876,6 +4882,7 @@ export class TurnEngine implements TurnEngineContext {
 
         const deferred = action.deferredSwing === true;
         const direction = action.direction ?? adapter.direction;
+        const from = { ...adapter.position };
         const hitDelayMs = Math.round(adapter.getAttackHitDelayMs?.() ?? 0);
         const vfx = deferred ? [] : predictStrikeVfx(adapter, action, this);
         const ticket = send({
@@ -4903,6 +4910,9 @@ export class TurnEngine implements TurnEngineContext {
             emitMoveVfx(vfx, direction);
         }
         const landed = await ticket.settled;
+        if (landed && !action.moveName && !struggle) {
+            this.findTrapAt(this.attackedTile(deferred ? ticket.swungTo() : direction, from));
+        }
         await this.awaitAnimation(animDone, 'player-attack');
         if (landed && moveName && !struggle) {
             // Owner-local, as in the local branch: the floor's weather flips
@@ -4976,10 +4986,16 @@ export class TurnEngine implements TurnEngineContext {
             // ATK - DEF is linear and uncapped, so past ~Lv30 the free
             // spacebar out-damaged the real moves it was meant to be a
             // fallback for.
-            await this.playCombatStrikes(this.playerAdapter, playerAction, animDone, results => {
+            const inFront = this.attackedTile(playerAction.direction ?? this.playerAdapter.direction);
+            const strikes = this.playCombatStrikes(this.playerAdapter, playerAction, animDone, results => {
                 this.reportEnemyEffects(results);
                 this.reportPeerFriendlyFire(this.playerAdapter, results, undefined);
             });
+            // The strike resolved in that call, at the hit frame, and what
+            // follows is its flashes and faints: the trap is found now, and
+            // its line comes after the attack's own.
+            this.findTrapAt(inFront);
+            await strikes;
             animationHandled = true;
             cast = true;
         } else {
@@ -5065,6 +5081,31 @@ export class TurnEngine implements TurnEngineContext {
             await this.handlePlayerDown();
         }
         return cast;
+    }
+
+    /**
+     * The one tile the leader's regular attack reaches in `direction`
+     * (`RangeResolver.regularAttackTile`), where it looks for a hidden trap;
+     * null when a wall or a wall corner stops it, when it swung nowhere, and
+     * for a leader too frightened to swing (`terrified`), whose attack the
+     * resolver refuses.
+     */
+    private attackedTile(direction: Direction8 | undefined, from?: GridPosition): GridPosition | null {
+        if (!direction || hasStatus(this.playerAdapter, 'terrified')) return null;
+        return RangeResolver.regularAttackTile(this.playerAdapter, direction, this, from);
+    }
+
+    /**
+     * The leader's regular attack went over `at`: a hidden trap there is
+     * found (owner 2026-12-22), whether the attack hit, missed or met
+     * nobody. Only ever called for this client's own leader: a move, a
+     * Struggle, a throw, a partner and a foe find nothing. A teammate finds
+     * theirs on their own screen, and `TRAP_REVEALED` carries it to the
+     * party. No draw.
+     */
+    private findTrapAt(at: GridPosition | null): void {
+        // The minimap's markers are otherwise re-read on a step.
+        if (at && this.tileHandler.findTrapByAttack(this.playerAdapter, at, this)) this.syncMinimapPois();
     }
 
     /**

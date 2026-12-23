@@ -60,7 +60,7 @@ function harness() {
         syncEntities: vi.fn(), setEndReason: vi.fn(), endDungeon: vi.fn(),
         allyTacticFor: () => 'normal' as const,
     };
-    const engine = new TurnEngine(store as never, grid, {} as never, player as never, {} as never);
+    const engine = new TurnEngine(store as never, grid, {} as never, player as never, { getTileStateAt: () => undefined } as never);
     vi.spyOn(engine, 'isWalkable').mockReturnValue(true);
     engine.setEnemies([enemy]);
     const internal = engine as unknown as {
@@ -192,7 +192,7 @@ describe('Blood Moon and Gigaton Hammer: never twice in a row', () => {
         const sent: HostStrikeRequest[] = [];
         const send = (strike: HostStrikeRequest): HostStrikeTicket => {
             sent.push(strike);
-            return { settled: Promise.resolve(true) };
+            return { settled: Promise.resolve(true), swungTo: () => undefined };
         };
         const hammer: EntityAction = { type: 'attack', moveName: 'Gigaton Hammer', direction: 'right' };
 

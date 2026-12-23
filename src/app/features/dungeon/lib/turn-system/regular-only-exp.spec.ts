@@ -58,7 +58,7 @@ function harness() {
         syncEntities: vi.fn(), setEndReason: vi.fn(), endDungeon: vi.fn(),
         allyTacticFor: () => 'normal' as const,
     };
-    const engine = new TurnEngine(store as never, grid, {} as never, player as never, {} as never);
+    const engine = new TurnEngine(store as never, grid, {} as never, player as never, { getTileStateAt: () => undefined } as never);
     vi.spyOn(engine, 'isWalkable').mockReturnValue(true);
     engine.setEnemies([enemy]);
     const internal = engine as unknown as {
