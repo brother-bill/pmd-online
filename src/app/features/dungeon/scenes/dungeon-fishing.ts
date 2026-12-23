@@ -58,18 +58,24 @@ export function castOutcomeLines(outcome: DungeonCastOutcome): LogLine[] {
         case 'no-rod':
         case 'nothing':
             return [logLine('dungeon.log.fish.nothing')];
+        case 'roster-full':
+            // The line a wild gets at the cap, for a shiny too (doc 93 §5.3).
+            return [
+                logLine('story.register.cap.wild', {
+                    species: entityRef('neutral', outcome.species),
+                    cap: BALANCE.rosterCap,
+                }),
+            ];
         case 'storage-full':
             return [logLine('dungeon.log.fish.storage-full', { species: entityRef('neutral', outcome.species) })];
-        case 'caught':
-        case 'held': {
+        case 'caught': {
             const lines = [
-                logLine(outcome.kind === 'held' ? 'dungeon.log.fish.held' : 'dungeon.log.fish.caught', {
+                logLine('dungeon.log.fish.caught', {
                     species: entityRef('neutral', outcome.species),
                     size: outcome.sizeCm,
                 }),
             ];
-            // Only a shiny is ever held.
-            if (outcome.kind === 'held' || outcome.shiny) lines.push(logLine('dungeon.log.fish.shiny'));
+            if (outcome.shiny) lines.push(logLine('dungeon.log.fish.shiny'));
             // The day's cap is said on the catch that reaches it and on every
             // catch it then stops from paying, as at the pond.
             const cap = BALANCE.fishTicketCapPerDay;
@@ -147,8 +153,7 @@ export class FloorFishing {
         }
         host.say('dungeon.log.fish.cast');
         const outcome = await this.roll(floor);
-        // A held shiny was landed too: only a refusal leaves the count alone.
-        if (outcome.kind === 'caught' || outcome.kind === 'held') floor.landed++;
+        if (outcome.kind === 'caught') floor.landed++;
         for (const line of castOutcomeLines(outcome)) host.say(line.key, line.params);
         return 'spent';
     }
