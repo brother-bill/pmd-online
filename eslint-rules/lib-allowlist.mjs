@@ -184,10 +184,6 @@ export const LIB_ALLOWLIST = {
             count: 3,
             reason: 'The docked editor undoes the HUD\'s zoom over the canvas and re-applies the model by hand; goes when it becomes a full view.',
         },
-        'src/app/features/town/ui/hub-menu/hub-menu.component.ts': {
-            count: 2,
-            reason: 'Not in a dialog pane: a full-screen layer over the canvas, which sets the scale its content is authored for (2026-12-21, when the rule landed).',
-        },
         'src/app/features/town/ui/player-card/player-card.component.ts': {
             count: 1,
             reason: 'Not in a dialog pane: a full-screen layer over the canvas, which sets the scale its content is authored for (2026-12-21, when the rule landed).',
@@ -205,8 +201,8 @@ export const LIB_ALLOWLIST = {
             reason: 'The full view IS a pane without the CDK: it applies the model\'s own magnification (ui-scale.config.spec.ts pins it).',
         },
         'src/app/shared/components/overlays/pmd-menu-panel.scss': {
-            count: 2,
-            reason: 'The phone band\'s sheet, not in a dialog pane: it sets the scale its content is authored for, and its 14px text floor (#7390), both on main before the rule.',
+            count: 4,
+            reason: 'The phone band\'s sheet, not in a dialog pane: it sets the scale its content is authored for, and its 14px text floor (#7390), both on main before the rule; and its pager\'s two, moved here from the hub menu (#7539), whose own entry of 2 is gone, when the dungeon\'s bag became a sheet too.',
         },
         'src/app/shell/phaser-game/base-ui/base-ui-overlay.component.scss': {
             count: 1,

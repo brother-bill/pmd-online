@@ -186,6 +186,22 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
         expect(MENU).not.toMatch(/app-pmd-cursor-rail\s*\{[^}]*padding/);
     });
 
+    it('stands the upright phone’s sheet on the screen’s bottom edge, the band its least height and not its box', () => {
+        // Its top was the canvas's bottom edge plus the deck's shoulder row,
+        // which is below the screen once the deck hides and a portrait-fill
+        // scene's canvas takes its place (screen-options.spec.ts, in a browser).
+        const sheet = capture(PANEL, /\n\.ground-menu\.sheet\s*\{([^}]*)\}/, 'the sheet');
+        expect(sheet).toMatch(/\n\s*top:\s*auto;/);
+        expect(sheet).toMatch(/\n\s*bottom:\s*0;/);
+        expect(sheet).toMatch(/min-height:\s*calc\(100% - 100vw \/ var\(--pmd-game-aspect, 1\.78\) - var\(--pmd-touch-shoulder-h, 64px\)\);/);
+        expect(sheet).toMatch(/max-height:\s*calc\(100% - env\(safe-area-inset-top, 0px\)\);/);
+        expect(sheet).toMatch(/overflow-y:\s*auto;/);
+        // The Bag's page is the exception: its list fills a box, so the box is definite.
+        expect(capture(PANEL, /\n\.ground-menu\.sheet\.bag-sheet\s*\{([^}]*)\}/, 'the bag sheet')).toMatch(
+            /\n\s*top:\s*calc\(100vw \/ var\(--pmd-game-aspect, 1\.78\) \+ var\(--pmd-touch-shoulder-h, 64px\)\);/,
+        );
+    });
+
     it('starts the title, every row label and the info line on one inset (owner playtest 2026-11-22)', () => {
         // The title, the bag's rows, the info line and lib-game-menu's rows
         // all read the panel's one --pmd-menu-inset, and the blinking arrow

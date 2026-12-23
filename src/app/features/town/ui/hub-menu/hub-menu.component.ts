@@ -364,12 +364,15 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * is drawn out of the overlay by `PmdBandSheetDirective`, as a sheet in the
  * band under the deck's L / START / R row (styles in pmd-menu-panel.scss):
  * screen space, 44px rows, nothing under 14px. Everything above still holds,
- * since only the DOM moves and the view stays this component's. Two things
- * are the sheet's own: it scrolls (the cursor row is kept in view), and it
- * has a Back / Close button, because the deck's B is under it. The backdrop
- * stays over the canvas, so a tap on the game still closes the menu, and
- * START, still uncovered, toggles it as ever. Landscape and desktop keep the
- * centered panel.
+ * since only the DOM moves and the view stays this component's. A page taller
+ * than that band makes the sheet taller, up over the L / START / R row and
+ * the canvas, so the whole page shows with the deck up and with it hidden (a
+ * controller or a keyboard in use), when there is no band. Two things are the
+ * sheet's own: it scrolls when a page is taller than the screen (the cursor
+ * row is kept in view), and it has a Back / Close button, because the deck's
+ * B, and START under a tall page, are beneath it. The backdrop stays over the
+ * canvas, so a tap on the game still closes the menu. Landscape and desktop
+ * keep the centered panel.
  */
 @Component({
     selector: 'app-hub-menu',
@@ -1512,9 +1515,9 @@ export class HubMenuComponent {
             if (move) untracked(() => this.loadBoxLearners(move));
         });
 
-        // The sheet scrolls where the centered panel never had to: the band
-        // under a 360x640 canvas is shorter than the main page with Skip,
-        // and the Team page with a full party. A pad or keyboard cursor
+        // The sheet scrolls where the centered panel never had to: a page can
+        // be taller than a small phone's screen (the player's text size, a
+        // short browser window). A pad or keyboard cursor
         // that walked off its edge would be a cursor nobody can see.
         afterRenderEffect(() => {
             this.selectedIndex();

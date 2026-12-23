@@ -7060,17 +7060,6 @@
                 "heldBlocked": "¡{{item}} se ha pegado a {{pokemon}}! No se despega. Busca un Orbe Limpieza.",
                 "cantDeposit": "Kangaskhan: «Mm. Ese está bien pegado a tu bolsa. Entonces, un Orbe Limpieza.»"
             },
-            "exclusive": {
-                "marker": "Funciona en la bolsa",
-                "helps": "Ayuda a: {{names}}.",
-                "helps_nobody": "No ayuda a nadie de este equipo.",
-                "who_family": "{{name}} y sus evoluciones pueden usarlo.",
-                "who_family_except": "{{name}} y sus evoluciones pueden usarlo, salvo {{except}}.",
-                "who_one": "Solo {{name}} puede usarlo.",
-                "who_named": "{{names}} pueden usarlo.",
-                "who_egg": "Solo el {{name}} que nació con él puede usarlo.",
-                "who_type": "Cualquier Pokémon de tipo {{type}} puede usarlo."
-            },
             "target": {
                 "title": "Usar {{item}} en…",
                 "you": "(tú)",
@@ -7109,6 +7098,17 @@
                 "label": "Ordenar",
                 "done": "Bolsa ordenada.",
                 "already": "La bolsa ya está en orden."
+            },
+            "exclusive": {
+                "marker": "Funciona en la bolsa",
+                "helps": "Ayuda a: {{names}}.",
+                "helps_nobody": "No ayuda a nadie de este equipo.",
+                "who_family": "{{name}} y sus evoluciones pueden usarlo.",
+                "who_family_except": "{{name}} y sus evoluciones pueden usarlo, salvo {{except}}.",
+                "who_one": "Solo {{name}} puede usarlo.",
+                "who_named": "{{names}} pueden usarlo.",
+                "who_egg": "Solo el {{name}} que nació con él puede usarlo.",
+                "who_type": "Cualquier Pokémon de tipo {{type}} puede usarlo."
             },
             "category": {
                 "food": "Comida",
@@ -8172,32 +8172,6 @@
                 "scroll": "{{where}}; receta de un pergamino"
             },
             "tm-others": "Tus otros Pokémon que pueden aprenderlo: {{names}}."
-        },
-        "pit-tutor": {
-            "title": "Mostrador de Electivire",
-            "purse": "Dinero: {{money}} Poké",
-            "back": "Atrás",
-            "run-only": "Un movimiento aprendido aquí solo dura esta expedición.",
-            "power": "Enseño movimientos de estado y ataques de potencia {{power}} o menos, sumando todos sus golpes.",
-            "left": "Movimientos que aún puedes comprar en esta expedición: {{left}}.",
-            "none-left": "Ya has comprado todos los movimientos que vendo en una expedición.",
-            "member": "{{name}}, Nv {{level}}",
-            "hint": {
-                "member": "¿Quién quiere recuperar un movimiento?",
-                "move": "Movimientos que {{name}} ya podría haber aprendido. Elige uno para leerlo antes.",
-                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Solo dura esta expedición.",
-                "forget": "{{name}} ya conoce cuatro movimientos. ¿Cuál debería olvidar por {{move}}?"
-            },
-            "move": {
-                "known": "ya lo conoce",
-                "too-strong": "demasiado fuerte para este mostrador",
-                "poor": "no tienes suficientes Poké",
-                "none": "Aquí no hay nada para este Pokémon."
-            },
-            "confirm": {
-                "teach": "Enseñarlo: {{cost}} Poké",
-                "other": "Elegir otro movimiento"
-            }
         },
         "moves": {
             "link": {
@@ -18558,6 +18532,32 @@
             },
             "back": "Atrás",
             "close": "Cerrar"
+        },
+        "pit-tutor": {
+            "title": "Mostrador de Electivire",
+            "purse": "Dinero: {{money}} Poké",
+            "back": "Atrás",
+            "run-only": "Un movimiento aprendido aquí solo dura esta expedición.",
+            "power": "Enseño movimientos de estado y ataques de potencia {{power}} o menos, sumando todos sus golpes.",
+            "left": "Movimientos que aún puedes comprar en esta expedición: {{left}}.",
+            "none-left": "Ya has comprado todos los movimientos que vendo en una expedición.",
+            "member": "{{name}}, Nv {{level}}",
+            "hint": {
+                "member": "¿Quién quiere recuperar un movimiento?",
+                "move": "Movimientos que {{name}} ya podría haber aprendido. Elige uno para leerlo antes.",
+                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Solo dura esta expedición.",
+                "forget": "{{name}} ya conoce cuatro movimientos. ¿Cuál debería olvidar por {{move}}?"
+            },
+            "move": {
+                "known": "ya lo conoce",
+                "too-strong": "demasiado fuerte para este mostrador",
+                "poor": "no tienes suficientes Poké",
+                "none": "Aquí no hay nada para este Pokémon."
+            },
+            "confirm": {
+                "teach": "Enseñarlo: {{cost}} Poké",
+                "other": "Elegir otro movimiento"
+            }
         }
     },
     "species": {
