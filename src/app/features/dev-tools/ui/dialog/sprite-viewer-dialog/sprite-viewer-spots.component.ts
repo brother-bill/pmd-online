@@ -111,7 +111,7 @@ import { parseSpotSeed, spotSeedHex, stepSpotSeed } from '../../../lib/sprite-vi
             .row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
             .field { font: inherit; font-size: 0.875rem; line-height: 1.3; padding: 6px 8px; flex: 1 1 8em; min-width: 0; box-sizing: border-box; }
             .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 3px; }
-            .tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 0; min-width: 0; font-size: 0.75rem; line-height: 1.2; }
+            .tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px; min-width: 0; font-size: 0.75rem; line-height: 1.2; }
             .tile canvas { height: 36px; width: auto; max-width: 100%; image-rendering: pixelated; }
         `,
     ],

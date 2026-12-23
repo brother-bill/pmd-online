@@ -84,6 +84,9 @@ function fakeScene() {
             cancelled: () => null,
             cancelBuffered: () => null,
         },
+        // …and its Fish row (doc 27 §2.3).
+        floorFishingController: { hereNow: () => false },
+        fishingSpot: { setHere: vi.fn() },
         pollMonsterHouseCleared: vi.fn(),
         floorEncounterController: { poll: vi.fn() },
         pollTutorialMoments: vi.fn(),

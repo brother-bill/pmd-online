@@ -332,7 +332,7 @@ export function otherSourceText(source: OtherSource): string {
         case 'boss': return source.group
             ? `Boss of ${dungeonNameOf(source.dungeonId)}, as a group: a group never asks to join.`
             : `Boss of ${dungeonNameOf(source.dungeonId)}. Clear it, then beat the boss there again: ${percentText(bossRecruitChance())} chance it asks to join (up to ${percentText(bossRecruitChance({ rankBonus: BEST_RANK_RECRUIT_BONUS, itemBonus: BEST_HELD_RECRUIT_BONUS }))}).`;
-        case 'raid': return 'A weekly raid legendary, always shiny. One member of the winning team takes it home, once per week each.';
+        case 'raid': return 'A weekly raid legendary, always shiny. Everyone who cleared the raid takes one home, once per week each.';
         case 'pit': return `A shiny prize of the ${PIT_NAME}: the trial on floor ${source.floor} and every lap after.`;
         case 'fishing': return source.opensAtLevel > 0
             ? `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}), once your team has cleared a dungeon of level ${source.opensAtLevel} or higher.`

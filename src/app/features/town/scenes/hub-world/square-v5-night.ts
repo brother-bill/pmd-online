@@ -3,7 +3,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { SceneLoadCancelled, SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 import { LampSchedule } from '../../../../shared/lib/lighting/lamp-lights';
 import { lightMapAmbient, nightGlowPresence, nightLightPresence, presentLights } from '../../../../shared/lib/lighting/light-map';
-import type { Rgb } from '../../../../shared/lib/lighting/light-map';
+import type { LightSource, Rgb } from '../../../../shared/lib/lighting/light-map';
 import type { SheetSource } from '../../lib/ambient/plant-sway-layer';
 import { LightMapLayer } from '../../../../shared/lib/lighting/light-map-layer';
 import type { LightMapReport } from '../../../../shared/lib/lighting/light-map-layer';
@@ -34,6 +34,8 @@ export interface SquareV5NightOptions {
     readonly spills?: readonly SquareV5Spill[];
     /** Ampharos's tail now (`SquareGuildLight.light`), or null while nobody carries it. */
     guildGlow?(): SquareV5GuildGlow | null;
+    /** Lights the scene stands up itself (the lantern wall's), at their level now. */
+    sceneLights?(): readonly LightSource[];
     /** The town's light now (`outdoorLightingFrame`): its dusk and its tint. */
     frame(): LightingFrame;
     reducedMotion(): boolean;
@@ -168,6 +170,7 @@ export class SquareV5Night {
             ...v5LanternLights(lanterns, lanternLevels, this.lampReaches.slice(lamps)),
             ...v5SpillLights(this.opts.spills ?? [], lanterns, lanternLevels),
             ...guild,
+            ...(this.opts.sceneLights?.() ?? []),
         ], frame.duskMix);
         this.presence = nightLightPresence(frame.duskMix);
         this.lightMap.update(lightMapAmbient(frame), lights, time);

@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { POKE_MONEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import { TrapType } from '../../../../shared/config/trap-table';
+import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { pushLog, pushLogKeys } from '../../../../../testing/log-text';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import { DungeonStateManager } from '../dungeon-state';
@@ -113,9 +114,9 @@ function harness(options: { fullBag?: boolean; hostile?: boolean } = {}) {
     const toKeys = pushLogKeys(keys);
     const toLines = pushLog(lines);
     const context = {
-        addMessage: (key: string, params?: Record<string, string | number>) => {
-            toKeys(key, params);
-            toLines(key, params);
+        addMessage: (key: string | LogLine, params?: Record<string, string | number>) => {
+            toKeys(key as string, params);
+            toLines(key as string, params);
         },
     } as unknown as TurnEngineContext;
     const leader = { isPlayer: true, speciesName: 'Piplup', stats: { hp: 20 } } as DungeonEntity;
@@ -128,7 +129,7 @@ function harness(options: { fullBag?: boolean; hostile?: boolean } = {}) {
         EventBus.on(event, (payload: unknown) => emitted.push({ event, payload }));
     }
     const step = (at: { x: number; y: number }) => handler.checkTile(leader, at, context);
-    return { state, store, step, keys, lines, emitted };
+    return { state, store, step, keys, lines, emitted, context };
 }
 
 describe('TileInteractionHandler — a Poké pile', () => {
@@ -205,6 +206,32 @@ describe('TileInteractionHandler — floor loot names the item with its article'
             expect(lines).toEqual([line]);
         });
     }
+});
+
+describe('TileInteractionHandler — goods from another player (doc 100 §4.8)', () => {
+    it.each([false, true])('leaves what the day’s limit refuses, before any swap is offered (full bag: %s)', fullBag => {
+        const { state, store, step, keys, emitted, context } = harness({ fullBag });
+        context.floorItemRefusal = at => (at.x === OFF_CARPET.x ? logLine('dungeon.log.mp.goods-limit', { item: 'Oran Berry', max: 50 }) : null);
+        state.setItemAt(OFF_CARPET.x, OFF_CARPET.y, ORAN, 1);
+        state.setItemAt(1, 0, ORAN, 1);
+
+        expect(step(OFF_CARPET)).toEqual({ type: 'none' });
+        expect(keys).toEqual(['dungeon.log.mp.goods-limit']);
+        expect(store.addToInventory).not.toHaveBeenCalled();
+        expect(state.getTileStateAt(OFF_CARPET.x, OFF_CARPET.y)?.hasItem?.pickedUp).toBe(false);
+        expect(emitted).toEqual([]);
+
+        // The next tile holds the floor's own: taken, or swapped for, as ever.
+        expect(step({ x: 1, y: 0 }).type).toBe(fullBag ? 'full-bag' : 'item');
+    });
+
+    it('says a pickup was off this player’s floor alone, so the party is asked for nothing', () => {
+        const { state, step, emitted } = harness();
+        state.setItemAt(OFF_CARPET.x, OFF_CARPET.y, ORAN, 1);
+        state.markOwnItem(OFF_CARPET.x, OFF_CARPET.y);
+        step(OFF_CARPET);
+        expect(emitted.map(entry => entry.payload)).toEqual([expect.objectContaining({ itemKey: ORAN, own: true })]);
+    });
 });
 
 describe('TileInteractionHandler — a Kecleon shop ware', () => {

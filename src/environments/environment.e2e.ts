@@ -40,4 +40,7 @@ export const environment = {
     /** No source link until the public repository exists; see `environment.ts`. */
     repositoryUrl: '',
     serviceWorker: false,
+    // The published key; dojo-seal.spec.ts hands over its own per-run key
+    // through __pmdTestApi.useRegistryKey (environment.ts says more).
+    registryPublicKey: '',
 };

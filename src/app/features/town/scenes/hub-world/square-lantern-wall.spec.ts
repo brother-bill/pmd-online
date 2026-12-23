@@ -28,6 +28,7 @@ import {
     lanternWallSlots,
     mountLanternWall,
 } from './square-lantern-wall';
+import { LANTERN_WALL_SHEET } from './square-lantern-wall-ring';
 
 /**
  * The lantern wall in the square (doc 92 §2.1, §2.4, §2.5): its spot, its
@@ -231,6 +232,40 @@ describe('HubWorldScene: the lantern wall', () => {
         // Nothing changed: a second read draws nothing more.
         await h.refresh();
         expect(h.made).toHaveLength(2);
+    });
+
+    it('stands as the moon ring once its sheet is here, its label clear over the star', async () => {
+        const h = makeScene({ stands: true, own: 'blue-step' });
+        const images: { name: string }[] = [];
+        const image = (_x: number, _y: number, _key: string, name: string) => {
+            const made = new Proxy({ name } as Record<string, unknown> & { name: string }, {
+                get: (target, key) => (key in target ? target[key as string] : () => made),
+            });
+            images.push(made);
+            return made;
+        };
+        const lit = vi.fn();
+        Object.assign(h.scene, {
+            add: { image },
+            assetUrl: (path: string) => path,
+            load: {},
+            textures: { exists: () => true, get: () => ({ has: () => true }) },
+            effectiveReducedMotion: () => false,
+            registerLightingArt: lit,
+        });
+        await h.refresh();
+        // Nothing drawn in code; the ring, five lanterns of a cap and two papers, one ribbon.
+        expect(h.made).toEqual([]);
+        expect(images.map(made => made.name).filter(name => name === 'ribbon')).toHaveLength(1);
+        expect(images).toHaveLength(1 + 5 * 3 + 1);
+        expect(lit).toHaveBeenCalledTimes(images.length);
+        expect(h.solids).toHaveLength(1);
+        const { frame } = LANTERN_WALL_SHEET;
+        const target = h.interactables.targets().find(entry => entry.key === LANTERN_WALL_KEY)!;
+        expect(target.y - target.labelLiftPx!).toBeLessThan(LANTERN_WALL_POINT.y - (frame.h - frame.shadow));
+        // Nothing changed: a second read stands nothing more.
+        await h.refresh();
+        expect(images).toHaveLength(17);
     });
 
     it('stands nowhere before it', async () => {

@@ -172,62 +172,15 @@ export const EXCLUSIVE_ITEM_ADDITION_LOOKS: Readonly<Record<string, ExclusiveIte
 };
 
 /**
- * The look keys the CDN does not carry yet: new files the owner is sourcing
- * (#7097), each on `PENDING_UPLOAD` in `scripts/assets/asset-refs.ts` with
- * the reason "owner procuring, #7097". That list is a Node script's and
- * cannot ship, so the game keeps its own copy for the Dev tools asset map's
- * Exclusive tab, which tells a key waiting on its upload from a broken one.
- * `exclusive-item-art.config.spec.ts` holds this set, `PENDING_UPLOAD` and
- * the CDN key list equal: when a file is uploaded, take its key off both.
+ * The look keys the CDN does not carry yet, each on `PENDING_UPLOAD` in
+ * `scripts/assets/asset-refs.ts` with the reason "owner procuring, #7097".
+ * Empty since 2026-12-22, when the last 46 were uploaded. That list is a Node
+ * script's and cannot ship, so the game keeps its own copy for the Dev tools
+ * asset map's Exclusive tab, which tells a key waiting on its upload from a
+ * broken one. `exclusive-item-art.config.spec.ts` holds this set,
+ * `PENDING_UPLOAD` and the CDN key list equal.
  */
-export const EXCLUSIVE_ITEM_ART_PENDING: ReadonlySet<string> = new Set([
-    'item/Belt_Purple.None.png',
-    'item/Belt_Red.None.png',
-    'item/Bottle_Blue.None.png',
-    'item/Brooch_Gold.None.png',
-    'item/Cape_White.None.png',
-    'item/Charm_DarkBlue.None.png',
-    'item/Charm_Gray.None.png',
-    'item/Charm_Yellow.None.png',
-    'item/Crystal_Pink.None.png',
-    'item/Fang_Gray.None.png',
-    'item/Hair_Brown.None.png',
-    'item/Hat_Blue.None.png',
-    'item/Hat_Gold.None.png',
-    'item/Hat_Gray.None.png',
-    'item/Hat_Yellow.None.png',
-    'item/Heart_2_Pink.None.png',
-    'item/Horn_DarkBlue.None.png',
-    'item/Horn_Tan.None.png',
-    'item/Key_LightBlue.None.png',
-    'item/Leaf_Green.None.png',
-    'item/Medal_Gray.None.png',
-    'item/Orb_LightPurple.None.png',
-    'item/Rock_2_Blue.None.png',
-    'item/Rock_2_Gold.None.png',
-    'item/Rock_2_Purple.None.png',
-    'item/Rock_2_Red.None.png',
-    'item/Rock_2_White.None.png',
-    'item/Rock_2_Yellow.None.png',
-    'item/Scarf_2_Blue.None.png',
-    'item/Seed_Pink.None.png',
-    'item/Silk_Clear.None.png',
-    'item/Silk_Magenta.None.png',
-    'item/Silk_Violet.None.png',
-    'item/Slab_Yellow.None.png',
-    'item/Song_Blue.None.png',
-    'item/Specs_Gray.None.png',
-    'item/Tail_2_White.None.png',
-    'item/Tail_Brown.None.png',
-    'item/Tooth_White.None.png',
-    'item/Torc_Blue.None.png',
-    'item/Torc_Gold.None.png',
-    'item/Torc_Gray.None.png',
-    'item/Torc_LightBlue.None.png',
-    'item/Torc_Red.None.png',
-    'item/Torc_Silver.None.png',
-    'item/Wing_LightBlue.None.png',
-]);
+export const EXCLUSIVE_ITEM_ART_PENDING: ReadonlySet<string> = new Set<string>();
 
 /** One exclusive item's art: its look, and where its shape and tint came from. */
 export interface ExclusiveItemArt extends ExclusiveItemLook {

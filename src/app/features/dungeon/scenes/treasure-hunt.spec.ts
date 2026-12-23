@@ -244,7 +244,7 @@ describe('the treasure hunt job', () => {
             const h = await setup({ joinedMidRun: true });
             h.pickUp(hunt.id);
             // The party's ledger never heard of this tile's tag, and would refuse it.
-            expect(h.claimItem).toHaveBeenCalledExactlyOnceWith(TILE, BOX, 1, undefined);
+            expect(h.claimItem).toHaveBeenCalledExactlyOnceWith(TILE, BOX, 1, undefined, { kept: true });
             await h.leaveFloor();
             expect(h.doc().status).toBe('completed');
         });

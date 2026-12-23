@@ -56,6 +56,7 @@ import { RangeResolver } from './range-resolver';
 import { reachFor } from './movement-corners';
 import { CombatResolver } from './combat-resolver';
 import { noteStageRaises } from './stats-rose';
+import { isTradeable } from '../../../../shared/lib/items/item-trade';
 import { logLine, type AddMessage, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import {
     abilityBerryHealFraction,
@@ -1109,16 +1110,20 @@ export class ItemUseHandler {
             return true;
         }
         // Narrated before the drop is announced, whose refund line (a drop
-        // the floor host can never receive, #6482) follows it.
-        context.addMessage('dungeon.log.item.throw-passed', {
-            name: who(catcher),
-            item: itemName,
-        });
+        // the floor host can never receive, #6482) follows it. An item that
+        // cannot change hands (doc 100 §4.8) is nobody's catch: it lands on
+        // the thrower's own floor, and the drop's listener says so.
+        const passes = isTradeable(itemKey);
+        context.addMessage(
+            passes
+                ? logLine('dungeon.log.item.throw-passed', { name: who(catcher), item: itemName })
+                : logLine('dungeon.log.item.throw-landed', { item: itemName }),
+        );
         this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
         EventBus.emit(AppEvents.ITEM_DROPPED, {
             ...rest,
             itemKey,
-            catcherEntityId: catcher.id,
+            ...(passes ? { catcherEntityId: catcher.id } : {}),
             fromBag: true,
         });
         return true;

@@ -636,6 +636,47 @@ export type PeerCue = (typeof PEER_CUES)[number];
 export const STRIKE_REFUSALS = ['allowance', 'downed', 'atStairs', 'sheet'] as const;
 export type StrikeRefusal = (typeof STRIKE_REFUSALS)[number];
 
+/**
+ * The party leaving a Pit floor (doc 97 §5.3). `go` false: the vote is over
+ * and the party waits for an open move decision. `go` true: it leaves, on
+ * this one ordered event, so everybody goes or nobody does.
+ */
+export interface PartyLeave extends PartyExit {
+    go: boolean;
+}
+
+/**
+ * What a choosing player's client tells a waiting party (doc 97 §5.2): the
+ * seconds left before the choice closes by itself, `NOTE_WAITING` while they
+ * are there and no time is running, or `NOTE_AWAY` as it closes.
+ */
+export type MoveWaitNote = number;
+export const NOTE_WAITING = 0;
+export const NOTE_AWAY = -1;
+/** The longest time left a note may claim. A bound for the parser, not a rule. */
+export const MAX_NOTE_SECONDS = 600;
+
+/** One way out of a place: both halves are 0 or a `DETOUR_WIRE_CODE`. */
+export interface PartyExit {
+    /** The stairs taken: 0 the exit, else the detour they lead to. */
+    secret: number;
+    /**
+     * Where the party stood: 0 the floor itself, else the detour room. A room
+     * between floor N and N+1 keeps N's number, so the number alone would let
+     * the word that took the party INTO the room take somebody out of it.
+     */
+    from: number;
+}
+
+/**
+ * Is this about leaving a Pit floor rather than the stairs themselves (doc 97
+ * §5.3)? `FloorSyncService` runs these beside its queue.
+ */
+export function isExitWord(message: FloorIntent | FloorEventBody): boolean {
+    return (message.kind === 'stairsWait' || message.kind === 'peerAtStairs') &&
+        (message.deciding !== undefined || message.leave !== undefined);
+}
+
 export type FloorIntent =
     /** roomIndex: sender-computed room at `to` (0xFF corridor). spd: the
      *  sender's live actions-per-round allowance (travel speed, 1..2).
@@ -791,8 +832,20 @@ export type FloorIntent =
      * so a catcher who is gone, full or never hears of it loses nothing.
      *
      * `boxFoe`: a Treasure Box's foe (`floor-item-wire.ts`).
+     *
+     * `spawned`: the floor made it (what a beaten foe left), so it is no
+     * player's goods (`party-goods.ts`). Absent, it left a player's bag, and
+     * the host refuses an item a trade refuses.
      */
-    | { kind: 'dropItem'; at: GridPos; itemKey: string; count?: number; catcher?: string; boxFoe?: string }
+    | {
+          kind: 'dropItem';
+          at: GridPos;
+          itemKey: string;
+          count?: number;
+          catcher?: string;
+          boxFoe?: string;
+          spawned?: true;
+      }
     /**
      * I walked out of the floor's Kecleon shop with unpaid wares (doc 30
      * §1.3). Costs no action — it is a consequence of a step already spent —
@@ -845,6 +898,23 @@ export type FloorIntent =
            * Absent only for mixed-build compatibility.
            */
           transitionId?: number;
+          /**
+           * "I have a move decision open" (Pit, doc 97 §5.3), or, false, no
+           * longer. It rides this kind rather than one of its own because a
+           * host from before it drops a kind it does not know, and the hole
+           * that leaves in our numbered intents stops every later one. Sent
+           * with no `transitionId`, such a host reads the message as the
+           * stairs flag we already have and acknowledges it. Never on the
+           * same message as a real stairs report, or as `leave`.
+           */
+          deciding?: boolean;
+          /** With `deciding: true`, while the party waits for it. */
+          note?: MoveWaitNote;
+          /**
+           * "My stairs vote is over: may the party leave?" (doc 97 §5.3),
+           * with the stairs it was for. Carried like `deciding`.
+           */
+          leave?: PartyExit;
       }
     /**
      * A trap on this floor resolved under something of mine (doc 30 §1.2).
@@ -1228,6 +1298,8 @@ export type FloorEventBody =
           catcherPeerId?: string;
           /** A Treasure Box's foe (see the `dropItem` intent). */
           boxFoe?: string;
+          /** The floor made it (see the `dropItem` intent). */
+          spawned?: true;
       }
     /**
      * A move intent lost host arbitration (tile already taken, or the
@@ -1250,8 +1322,13 @@ export type FloorEventBody =
      * on the wire, so that client kept the item it had already put in its
      * bag — which is how a thrown gift could be picked up twice, once by the
      * friend it was for and once by the thrower (owner report 2026-09-21).
+     *
+     * `outOfReach`: nobody took the item, the claimant was too far from it
+     * (doc 100 §4.8). The pickup is rolled back and the item stays on every
+     * floor. A build from before the field retires the tile, as it does for
+     * a lost race.
      */
-    | { kind: 'itemClaimRejected'; peerId: string; at: GridPos; itemKey: string }
+    | { kind: 'itemClaimRejected'; peerId: string; at: GridPos; itemKey: string; outOfReach?: true }
     /** Somebody robbed the floor's shop: every client turns its Kecleons
      *  hostile, and the host pours the wave in via enemyReinforced. */
     | { kind: 'shopTurnedHostile'; byPeerId: string; value?: number }
@@ -1355,6 +1432,17 @@ export type FloorEventBody =
           waiting: boolean;
           /** Host-ordered echo/watermark of `stairsWait.transitionId`. */
           transitionId?: number;
+          /**
+           * This peer's move decision opened or closed (doc 97 §5.3). An
+           * event with this field or `leave` says nothing about the stairs:
+           * `waiting` only repeats what they are, so a build from before
+           * either field applies it as no change and sees no gap.
+           */
+          deciding?: boolean;
+          /** What the others read about it (never kept in the floor's state). */
+          note?: MoveWaitNote;
+          /** The party's word on leaving this floor (`PartyLeave`). */
+          leave?: PartyLeave;
       }
     /**
      * `reason: 'leftRun'`: the peer chose to leave the dungeon after a

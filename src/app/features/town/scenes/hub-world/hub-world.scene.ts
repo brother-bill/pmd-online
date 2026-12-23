@@ -92,6 +92,7 @@ import { parkedRunResume } from '../../../dungeon/services/parked-resume';
 import { floorBoostExtra, saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
 import { startingFloorBoosts } from './starting-floor-boosts';
 import { parkedDescentBeat } from './parked-descent';
+import { PitGateWaitService } from '../../../multiplayer/services/pit-gate-wait.service';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
 import {
@@ -265,6 +266,7 @@ import type { SleeperIdentity } from './square-sleeper';
 import { CHALK_STAR_BEAT, CHALK_STAR_KEY, chalkStarInteractable, chalkStarShown, mountChalkStar } from './square-chalk-star';
 import {
     LANTERN_WALL_KEY,
+    LANTERN_WALL_ART,
     lanternWallFootprint,
     lanternWallGlow,
     lanternWallInteractable,
@@ -272,8 +274,11 @@ import {
     mountLanternWall,
     type LanternWallArt,
 } from './square-lantern-wall';
+import { LanternWallScenery } from './square-lantern-wall-art';
+import { LANTERN_WALL_SHEET, hungLanterns } from './square-lantern-wall-ring';
+import { loadStoryImage } from '../../../story/scenes/story-backdrops';
 import { LanternWallService } from '../../../story/services/lantern-wall.service';
-import { lanternWallRows } from '../../../story/lib/lantern-wall';
+import { lanternWallRows, type LanternWallRow } from '../../../story/lib/lantern-wall';
 import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
 import {
     JIRACHI,
@@ -538,6 +543,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly rescue = inject(RescueService);
     /** "Gathering the party…" while the gate waits on the square (doc 66 §4). */
     private readonly gatheringLine = inject(GatheringLineService);
+    private readonly pitGate = inject(PitGateWaitService);
     private readonly rescueThanks = inject(RescueThanksService);
     private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly rescueTurnIn = inject(RescueTurnInService);
@@ -656,6 +662,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private lanternWallSolid?: Phaser.GameObjects.Rectangle;
     private lanternWallGlowOff?: () => void;
     private lanternWallDrawn?: string;
+    /** The wall's art, when its sheet is here; `lanternWallArt` is the one drawn in code without it. */
+    private lanternWallScenery?: LanternWallScenery;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
     /** The square visit (`hubVisitId`) that last pushed the Lantern Festival (`maybePushFestival`). */
@@ -1080,7 +1088,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Both are also SELF-LIMITING, and must stay that way — hub entry is
         // a doorway a player crosses dozens of times an hour, so "call it on
         // every entry" only works while the callee decides how much of that
-        // becomes HTTP. `syncPending()` spends a bounded, spaced write budget
+        // becomes HTTP. `syncPending()` spends bounded, spaced write budgets
         // and honours a 429 cooldown; `refreshAttestation()` serves the
         // cached attestation and backs off when one did not arrive. Gating
         // either of them from HERE would put that rule in the wrong place —
@@ -1723,7 +1731,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.jirachiSleeper.answer();
             return Promise.resolve(true);
         }
-        if (key === LANTERN_WALL_KEY && this.lanternWallArt) {
+        if (key === LANTERN_WALL_KEY && (this.lanternWallArt || this.lanternWallScenery)) {
             if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
             void this.openLanternWall();
             return Promise.resolve(true);
@@ -2352,6 +2360,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             lanterns: this.v5Lanterns.map(hung => hung.lantern),
             spills: v5Spills(v5.contract, this.v5Lanterns.map(hung => hung.lantern)),
             guildGlow: () => this.guildLight?.light() ?? null,
+            sceneLights: () => this.lanternWallScenery?.lights() ?? [],
             frame: () => this.outdoorLightingFrame(),
             reducedMotion,
             current,
@@ -3639,6 +3648,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             if (!alive()) return;
             const received = await this.rescueThanks.receivePending();
             if (received.length > 0 && alive()) await this.rescueThanks.announce(received);
+            if (alive()) await this.rescueThanks.announceHeld();
         } catch (error) {
             this.crashReports.reportRejection('hub/rescue-thanks-delivery')(error);
         }
@@ -4786,32 +4796,57 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             }
             const [own, townsfolk] = await Promise.all([this.lanternWall.own(), this.lanternWall.townsfolk()]);
             if (!current()) return;
-            const slots = lanternWallSlots(lanternWallRows({ own, townsfolk, server: this.lanternWall.cachedWall() }));
-            const drawn = JSON.stringify(slots);
-            if (this.lanternWallArt && this.lanternWallDrawn === drawn) return;
+            const rows = lanternWallRows({ own, townsfolk, server: this.lanternWall.cachedWall() });
+            const { texture, path } = LANTERN_WALL_SHEET;
+            const art = await loadStoryImage(this, texture, path, BALANCE.lanternWall.readTimeoutMs);
+            if (!current()) return;
+            const drawn = JSON.stringify([art, rows]);
+            if (this.lanternWallDrawn === drawn) return;
             this.takeDownLanternWall();
-            this.lanternWallArt = mountLanternWall(this, slots);
-            this.lanternWallDrawn = drawn;
-            const day = BALANCE.lanternWall.dayGlow;
-            const light = () => this.lanternWallArt?.glow.setAlpha(lanternWallGlow(this.outdoorLightingFrame().emissiveStrength, day));
-            light();
-            this.lanternWallGlowOff = this.onFrame('update', light);
+            if (art) this.standLanternWall(rows);
+            else this.drawLanternWall(rows);
             // The frame's foot: the walker bumps into it rather than through it.
             this.lanternWallSolid = this.addSolidRect(lanternWallFootprint());
-            this.addInteractable(lanternWallInteractable());
+            this.addInteractable(lanternWallInteractable(art ? LANTERN_WALL_SHEET.frame.h : LANTERN_WALL_ART.h));
+            this.lanternWallDrawn = drawn;
         } catch (error) {
             this.crashReports.reportRejection('hub/lantern-wall')(error);
         }
     }
 
+    /** The wall as its art: the moon ring and its lanterns, lit by the town's dusk and lighting the square. */
+    private standLanternWall(rows: readonly LanternWallRow[]): void {
+        const scenery = new LanternWallScenery(this, {
+            lanterns: hungLanterns(rows),
+            // With the street lamps' own glow: under the crowns, over every walker.
+            haloDepth: DISTRICT_DEPTHS.above - 0.25,
+            duskMix: () => this.outdoorLightingFrame().duskMix,
+            reducedMotion: () => this.effectiveReducedMotion(),
+        });
+        for (const sprite of scenery.images()) this.registerLightingArt({ sprite, kind: 'surface' });
+        this.lanternWallScenery = scenery;
+        this.lanternWallGlowOff = this.onFrame('update', (time: number) => scenery.update(time));
+    }
+
+    /** The wall drawn in code, while its sheet is not here. */
+    private drawLanternWall(rows: readonly LanternWallRow[]): void {
+        this.lanternWallArt = mountLanternWall(this, lanternWallSlots(rows));
+        const day = BALANCE.lanternWall.dayGlow;
+        const light = () => this.lanternWallArt?.glow.setAlpha(lanternWallGlow(this.outdoorLightingFrame().emissiveStrength, day));
+        light();
+        this.lanternWallGlowOff = this.onFrame('update', light);
+    }
+
     /** Take the wall down: its art, collider, light and prompt. */
     private takeDownLanternWall(): void {
-        if (!this.lanternWallArt) return;
+        if (!this.lanternWallArt && !this.lanternWallScenery) return;
         this.lanternWallGlowOff?.();
         this.lanternWallGlowOff = undefined;
-        this.lanternWallArt.frame.destroy();
-        this.lanternWallArt.glow.destroy();
+        this.lanternWallArt?.frame.destroy();
+        this.lanternWallArt?.glow.destroy();
         this.lanternWallArt = undefined;
+        this.lanternWallScenery?.destroy();
+        this.lanternWallScenery = undefined;
         this.lanternWallDrawn = undefined;
         this.lanternWallSolid?.destroy();
         this.lanternWallSolid = undefined;
@@ -5311,9 +5346,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * to tell the player (nothing when the run carried nothing).
      */
     private async returnUnresumableRun(state: PmdRunState, reason: UnresumableReason): Promise<string[]> {
-        const { items, money } = await returnParkedGoods(state, reason, {
-            returnLootToBag: (rows, runKey) => this.save.returnLootToBag(rows, runKey),
-            earnMoney: amount => this.save.earnMoney(amount),
+        const { items, money } = await returnParkedGoods(state, {
+            returnParkedItems: parked => this.save.returnParkedItems(parked, 'bag'),
+            creditParkedRunMoney: parked => this.save.creditParkedRunMoney(parked),
             clearRunState: id => this.db.clearRunState(id),
         });
         if (items === 0 && money === 0) return [];
@@ -5369,12 +5404,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * A parked run ended from town: its locked loot banks to STORAGE and its
-     * locked money is credited, THEN the park is cleared. The park holds the
-     * run's whole bag, so a clear without this loses every item in it.
+     * locked money is credited (each once per park, `returnParkedItems` and
+     * `creditParkedRunMoney`), THEN the park is cleared. The park holds the run's whole bag, so a clear
+     * without this loses every item in it.
      */
     private async retireParkedRun(state: PmdRunState): Promise<void> {
-        await this.bankLootToStorage(state.inventory);
-        if (state.money) await this.save.earnMoney(state.money);
+        await this.bankLootToStorage(state);
+        await this.save.creditParkedRunMoney(state);
         await this.db.clearRunState(state.dungeonId);
     }
 
@@ -5418,18 +5454,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /**
      * A run's locked items coming home go STRAIGHT to storage (2026-07-15):
      * the rank-capped bag can't absorb a whole expedition's haul, and run
-     * items never had home-bag copies to merge with.
+     * items never had home-bag copies to merge with. Once per park, so
+     * ending the run again after its row's delete failed banks nothing twice.
      */
-    private async bankLootToStorage(
-        inventory: { itemKey: string; count: number }[],
-        keepFraction = 1,
-    ): Promise<void> {
-        for (const item of inventory) {
-            const qty = Math.floor(item.count * keepFraction);
-            if (qty > 0) {
-                await this.save.bankToStorage(item.itemKey, qty);
-            }
-        }
+    private async bankLootToStorage(state: PmdRunState): Promise<void> {
+        await this.save.returnParkedItems(state, 'storage');
     }
 
     /**
@@ -5480,6 +5509,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** Resume a parked pit run: the level-5 copies pick up where they rested. */
     private async launchFrozenPit(state: PmdRunState): Promise<void> {
+        if (!(await this.pitPartyReady())) return;
         this.run.startPitRun(state.runSeed);
         this.run.pitAdvanceTo(state.floorNumber);
         // Fresh items on the parked floors and the same coats, as any
@@ -5663,6 +5693,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             return;
         }
         this.selectOpen = true;
+        // At the gate again: whoever was waiting to set out for the Pit is not.
+        this.pitGate.cancel();
         // The next fresh expedition's public seed, asked for now while the
         // player chooses, so its start finds the salted answer already in
         // (doc 87 §9.2.3).
@@ -5934,7 +5966,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
         // A parked run in the teammate's dungeon (pit included) would be
         // clobbered by the shared-seed run's first quicksave. Let the
-        // player choose: send its loot home and follow, or stay behind.
+        // player choose: send its loot and Poké home and follow, or stay
+        // behind.
         // Unless it is THIS run (doc 52 §3.3): the quicksave is our own
         // place in the party's expedition, so it is resumed below — bag,
         // belly, team and the Pit's copies — with nothing asked or banked.
@@ -5949,15 +5982,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const parked = plan.kind === 'other' ? plan.parked : null;
         if (parked) {
             this.closeGateUi();
+            const money = parked.money ?? 0;
             const follow = await this.dialogService.confirm({
                 title: this.storyText('story.hub.party.parked.title', { dungeon: dungeonName }),
                 body: this.storyText('story.hub.party.parked.body', { floor: String(parked.floorNumber) }),
+                ...(money > 0 ? { note: this.storyText('story.hub.party.parked.money', { money: String(money) }) } : {}),
                 confirmLabel: this.storyText('story.hub.party.parked.confirm'),
                 cancelLabel: this.storyText('story.hub.party.parked.cancel'),
             });
             if (!follow) return 'stayed';
-            await this.bankLootToStorage(parked.inventory);
-            await this.db.clearRunState(parked.dungeonId);
+            await this.retireParkedRun(parked);
         }
 
         // A story run (doc 68 §3.2 item 5b) goes by its own id, never a
@@ -6061,6 +6095,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         return states.find(s => s.status === 'awaiting-rescue') ?? null;
     }
 
+    /**
+     * The party waits for a teammate choosing their Pit moves (doc 97 §5.4).
+     * False when this player gave the wait up: they opened the gate again,
+     * followed somebody else, or left the square.
+     */
+    private async pitPartyReady(): Promise<boolean> {
+        return this.gatheringLine.during(this.pitGate.whenReady());
+    }
+
     /** Endless mode (pit-config): everyone descends as a level-5 copy. */
     private async launchPit(): Promise<void> {
         // A parked pit run would be clobbered by a fresh run's first
@@ -6071,6 +6114,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             return;
         }
         if (await this.offerUnfinishedRunFirst(PIT_ID)) return;
+        if (!(await this.pitPartyReady())) return;
         this.run.startPitRun();
         await this.settleFloorBoosts();
         if (this.session.isActive()) {
@@ -6353,6 +6397,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (placedId) this.worldMapHere.setOutTo(placementFor(placedId)?.regionId);
         const visit = this.hubVisitId;
         this.departing = true;
+        this.pitGate.cancel();
         this.gatheringLine.clear();
         const player = this.player;
         const locked = !!player && !player.inputLocked;
@@ -6369,6 +6414,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     protected override onShutdown(): void {
         this.hubVisitId++;
+        this.pitGate.cancel();
         this.gatheringLine.clear();
         this.cancelSquareStutter();
         this.rescueConfirmed?.unsubscribe();

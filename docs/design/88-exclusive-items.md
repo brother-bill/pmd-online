@@ -465,7 +465,7 @@ and its spec holds each of the 72 type items to a source (§8, EX-3d).
 | EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first. EX-4a is the box and its appraisal, EX-4b the foes that drop it, EX-4c the egg items that raise the chance, EX-4d what a box holds by the foe that left it (all built, below) | EX-2 |
 | EX-5 | The legend items at their floors (§5.1) | EX-3 |
 | EX-6 | The `adapt` kinds, then the `new` ones, each lowering the ratchet as its items land | EX-1 |
-| EX-7 | Art: EoS's own icon for each item, its item sprite in its palette (98 looks for 910 items; EoS tints only the Silks by type), 52 of them PMDO files on the CDN and 46 for the owner to source. Table `exclusive-item-art.config.ts`, list `docs/art/exclusive-items/README.md` (#7097). Each registry row's `texture` is `exclusiveItemTexture(eosName)`, held by `exclusive-items/exclusive-item-art.spec.ts` (EX-7.3), which also named the one bag id another row held: `lucky_charm`, the garden's Lucky Charm (EX-1a gave EoS's the id `chansey_lucky_charm`, so the list is empty now). Pending the owner's upload, on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`) until the CDN has them: `Belt_Purple`, `Belt_Red`, `Bottle_Blue`, `Brooch_Gold`, `Cape_White`, `Charm_DarkBlue`, `Charm_Gray`, `Charm_Yellow`, `Crystal_Pink`, `Fang_Gray`, `Hair_Brown`, `Hat_Blue`, `Hat_Gold`, `Hat_Gray`, `Hat_Yellow`, `Heart_2_Pink`, `Horn_DarkBlue`, `Horn_Tan`, `Key_LightBlue`, `Leaf_Green`, `Medal_Gray`, `Orb_LightPurple`, `Rock_2_Blue`, `Rock_2_Gold`, `Rock_2_Purple`, `Rock_2_Red`, `Rock_2_White`, `Rock_2_Yellow`, `Scarf_2_Blue`, `Seed_Pink`, `Silk_Clear`, `Silk_Magenta`, `Silk_Violet`, `Slab_Yellow`, `Song_Blue`, `Specs_Gray`, `Tail_2_White`, `Tail_Brown`, `Tooth_White`, `Torc_Blue`, `Torc_Gold`, `Torc_Gray`, `Torc_LightBlue`, `Torc_Red`, `Torc_Silver`, `Wing_LightBlue` (each `item/<key>.None.png`); until then those items' icons 404 and the bag draws its stand-in | in parallel |
+| EX-7 | Art: EoS's own icon for each item, its item sprite in its palette (98 looks for 910 items; EoS tints only the Silks by type), 52 of them PMDO files and 46 exported from the owner's Explorers of Sky (uploaded 2026-12-22). Table `exclusive-item-art.config.ts`, list `docs/art/exclusive-items/README.md` (#7097). Each registry row's `texture` is `exclusiveItemTexture(eosName)`, held by `exclusive-items/exclusive-item-art.spec.ts` (EX-7.3), which also named the one bag id another row held: `lucky_charm`, the garden's Lucky Charm (EX-1a gave EoS's the id `chansey_lucky_charm`, so the list is empty now). Pending the owner's upload, on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`) until the CDN has them: `Belt_Purple`, `Belt_Red`, `Bottle_Blue`, `Brooch_Gold`, `Cape_White`, `Charm_DarkBlue`, `Charm_Gray`, `Charm_Yellow`, `Crystal_Pink`, `Fang_Gray`, `Hair_Brown`, `Hat_Blue`, `Hat_Gold`, `Hat_Gray`, `Hat_Yellow`, `Heart_2_Pink`, `Horn_DarkBlue`, `Horn_Tan`, `Key_LightBlue`, `Leaf_Green`, `Medal_Gray`, `Orb_LightPurple`, `Rock_2_Blue`, `Rock_2_Gold`, `Rock_2_Purple`, `Rock_2_Red`, `Rock_2_White`, `Rock_2_Yellow`, `Scarf_2_Blue`, `Seed_Pink`, `Silk_Clear`, `Silk_Magenta`, `Silk_Violet`, `Slab_Yellow`, `Song_Blue`, `Specs_Gray`, `Tail_2_White`, `Tail_Brown`, `Tooth_White`, `Torc_Blue`, `Torc_Gold`, `Torc_Gray`, `Torc_LightBlue`, `Torc_Red`, `Torc_Silver`, `Wing_LightBlue` (each `item/<key>.None.png`); until then those items' icons 404 and the bag draws its stand-in | in parallel |
 | EX-8 | Eggs that hatch after one day: the plan (§11.1, [doc 91](91-eggs.md)), which makes the 15 egg items and egg moves on a hatched Pokémon possible | filed 2026-12-12 |
 
 ### As built (EX-1a, 2026-12-19, parent #7091)
@@ -520,9 +520,7 @@ is still 910: an item is built only when its kind is wired as well.
   `exclusive-items/exclusive-item-art.spec.ts` requires. (EX-1a first drew
   one existing CDN texture per shape; that stand-in table went when EX-7.3
   landed.) `scripts/audit-item-assets.ts` reads the art table's keys and
-  HEAD-checks each one but the 46 on `PENDING_UPLOAD`, which `asset-refs`
-  holds to that list; until the owner uploads them those items draw the
-  bag's stand-in. Since `lucky_charm` stays the garden's item and EoS's is
+  HEAD-checks each one. The last 46 were uploaded on 2026-12-22. Since `lucky_charm` stays the garden's item and EoS's is
   `chansey_lucky_charm`, the art guard's list of taken bag ids is empty.
 
 ### As built (EX-1b, 2026-12-21, parent #7091)
@@ -1014,8 +1012,8 @@ changed.
   page. Its table (`TYPE_ITEM_TABLE`) has a row for each type, built from the
   source table, `chamberPlacements` and `describeExclusiveEffect`. The Dust
   rate is read from `BALANCE`. "Sealed staircases" says these floors always
-  have one. The table draws no icons: some of the looks are still waiting for
-  their upload (EX-7).
+  have one. The table draws no icons: it was built before the last looks were
+  uploaded on 2026-12-22 (EX-7).
 
 ### As built (EX-5, 2026-12-22, ticket #7096)
 

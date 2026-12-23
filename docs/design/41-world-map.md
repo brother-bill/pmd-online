@@ -12,8 +12,12 @@ against `main` @ `38110cd`.
 `assets.tahatime.com` since 2026-10-04 07:46 UTC (`last-modified`). Checked
 2026-10-13 (automated job #2841): all fourteen answer 200 and are byte-identical
 to the package below, and the backdrop's ETag (R2's MD5) matches the file.
-`sea.png`, `sky.png` and `marker-party.png` 404, as intended. The paragraph
-below is the 2026-10-04 state, kept for its provenance.
+The paragraph below is the 2026-10-04 state, kept for its provenance.
+
+**W3 art: PUBLISHED and switched on, 2026-12-22.** `sea.png`, `sky.png` and
+`marker-party.png` answered 404 until that day, as intended. The owner approved
+all three, and each now answers 200 with the bytes in the package (§4.3, §4.4).
+
 Since 2026-10-13 the overlay also never shows the placeholder as the first
 frame when the art exists: see §9 W2 "Loading".
 
@@ -528,13 +532,13 @@ A node is two sprites, drawn centered on the node's source coordinate:
   arrow stands past the plate. It keeps clear of the emblem, the request pins
   and a teammate's flag.
 
-  **Wired; the upload is left.** Its row is `WORLD_MAP_MARKER` in
+  **Live since 2026-12-22.** Its row is `WORLD_MAP_MARKER` in
   `world-map.config.ts` (file, frame size, tip, 2 frames at 2 fps), under the
-  strips' rule (§4.4): `shipped: false` until the file is on the CDN, so the
-  game never asks for a key that would 404. Once flipped, `WorldMapArtService`
-  asks for it after the backdrop has loaded, and the map never waits for it.
-  Until then, or if it fails to load, the map draws the **same arrow in CSS**
-  in the same place, with the word.
+  strips' rule (§4.4): `shipped` is true only for a file on the CDN, so the
+  game never asks for a key that would 404. `WorldMapArtService` asks for it
+  after the backdrop has loaded, and the map never waits for it. On an open
+  that comes before the file has loaded, or if it fails to load, the map draws
+  the **same arrow in CSS** in the same place, with the word.
 
 ### 4.4 Animated strips — optional, and the map works without them
 
@@ -547,7 +551,10 @@ sea is one, and it is opt-in:
 | `feature/world-map/sea.png` | `{x:156, y:300, w:276, h:60}` | 276×480 | 8 | 8 fps |
 
 **The owner's answers, 2026-12-22.** The sea's drawing is approved (#7474),
-and so are the drifting clouds, as shown (#7475).
+and so are the drifting clouds, as shown (#7475). Both files went to the CDN and
+both rows of `WORLD_MAP_STRIPS` were switched on that day. They are asked for
+after the backdrop, and each open draws one picture (§9 W2, "Loading"), so on a
+cold cache they may first show on the second open.
 
 The sea is rendered as a `<div>` at the region rect with `background-image` and
 `background-position-y` stepped by `animation: … steps(frames) infinite` —
@@ -1030,7 +1037,8 @@ publication is outstanding.**
   references, revisions). One command, `node pipeline/build.mjs`, rebuilds
   everything byte-identically.
 - *Not made, on purpose.* `sea.png`, `sky.png` and `marker-party.png` — the
-  backdrop paints sea and sky, and motion is W3.
+  backdrop paints sea and sky, and motion is W3. _All three were made and
+  shipped on 2026-12-22 (W3 below)._
 - *Still open.* (1) Judge at ×3 in the running game through the staging
   override. (2) The owner's upload to `feature/world-map/` — the exact
   `aws s3 cp` and the 200-check are in the package README. (3) Optionally,
@@ -1059,17 +1067,16 @@ draws ONE picture (`WorldMapArtView` in the overlay):
 
 ### W3 — motion and polish
 
-State on 2026-12-22: the motion is in, sea and clouds included, and so is the
-marker's word. Left is the marker's picture: approved, waiting for its upload.
+State on 2026-12-22: the motion is in, sea and clouds included, and so are the
+marker's picture and its word.
 
 - The `sea.png` strip and the drifting `sky.png` (§4.4). **Shipped**
   2026-12-22 (#7474, #7475): the owner approved both, and both are on the CDN.
 - The traveling highlight on the next road. **Built** 2026-12-22 (#7470), with
   its static form (§4.5).
-- `marker-party.png` on the current node. **Waits on the upload**: wired in
-  `WORLD_MAP_MARKER`, `shipped: false`, with the same arrow in CSS in its
-  place, and the word YOU beside it (§4.3). The owner approved it on
-  2026-12-22 (#7476).
+- `marker-party.png` on the current node. **Shipped** 2026-12-22
+  (#7476): approved, on the CDN, wired in `WORLD_MAP_MARKER`, with the word
+  YOU beside it (§4.3). Without the file, the same arrow in CSS.
 - The panel's dock-side slide (§7.2). **Built** 2026-12-22 (#7472) as the
   slide of the gate's list, since the panel itself is gone.
 - Reduced motion from the in-game setting, for all of it. **Built** 2026-12-22
@@ -1108,8 +1115,8 @@ Judge at game scale before uploading: `serve-staging.sh` + `?assets=http://local
 puts them in the running game at ×3, which is the only size the judgment
 means anything at.
 
-*Rows 1–14 now exist as a committed package — see W2 above; rows 15–17
-remain unmade (W3).*
+*All seventeen are made, committed in the package and on the CDN: rows 1–14
+since 2026-10-04 (W2 above), rows 15–17 since 2026-12-22 (W3).*
 
 **These seventeen files are a list, not yet a work order.** Doc 42 (written
 the same day, independently) is what a work order looks like once the design
@@ -1270,12 +1277,12 @@ the one picture to make first.
 
 ## §13 Open items
 
-W1 and W2 shipped, and §11 is answered. Since 2026-11-03 the gate opens doc
+W1, W2 and W3 shipped, and §11 is answered. Since 2026-11-03 the gate opens doc
 69's Set Out dialog first, with this map one press inside it (doc 69 G1).
 
 - #7474 done W3's `sea.png` strip (§4.4): approved, uploaded and switched on, 2026-12-22.
 - #7475 done W3's drifting `sky.png` (§4.4): approved, uploaded and switched on, 2026-12-22.
-- #7476 W3's `marker-party.png`, "you are here" (§4.3), wired in `WORLD_MAP_MARKER` with `shipped: false`. The owner approved the straight arrow and its upload on 2026-12-22, and the map draws it in CSS, with the word YOU as translated text, until the file is up. Left: the upload, and flipping the row.
+- #7476 done W3's `marker-party.png`, "you are here" (§4.3): the straight arrow, approved, uploaded and switched on, 2026-12-22. The word YOU beside it is translated text.
 - none (owned by doc 69, which now holds the gate and the map's region panel) The narrower scoped panel that would keep a middle node clear of the docked dialog (§7.2, "As built").
 - none (hooks the plan names, not approved as work) §9 W4: the recolor as Keepers are freed, a story beacon on a node, and a music sting per region.
 - none (no art commissioned; the owner's art call) §12's regional maps for the Lantern Marches, the Riftfall Isles, the Sunless Span and the Hometown Wilds, and a drawn Alakazam's map.

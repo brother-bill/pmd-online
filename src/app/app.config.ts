@@ -64,6 +64,7 @@ import { provideLanternWall } from './features/story/services/lantern-wall.servi
 import { provideSceneEditorDialog } from './features/player-stories/ui/dialog/scene-editor-dialog/scene-editor-dialog.component';
 import { providePlayerStoryShelf } from './features/player-stories/services/player-story-shelf.lazy';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
+import { provideFloorChat } from './features/multiplayer/services/floor-chat';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideDungeonFishing } from './features/fishing/services/dungeon-fishing.service';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
@@ -207,6 +208,8 @@ export const appConfig: ApplicationConfig = {
         provideOnlineUnavailableDialog(),
         // Menus list the live party's members (`PARTY_ROSTER`).
         providePartyRoster(),
+        // The dungeon Menu's Chat row opens the live chat (`FLOOR_CHAT`).
+        provideFloorChat(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).
         provideUiText(),
         // The bag menus and quick items follow a language switch while open (`PAGE_LANGUAGE`).

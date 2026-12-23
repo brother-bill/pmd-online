@@ -128,8 +128,9 @@ describe('a foe may leave a Treasure Box: the roll', () => {
         expect(f.placed).toEqual([{ ...FELL_AT, itemKey: RATTATA_BOX }]);
         expect(f.landed()).toEqual([{ item: TREASURE_BOX.name }]);
         // The party hears of it as any floor drop; no `fromBag`, so no co-op
-        // refund ever pays it back (#6482).
-        expect(f.drops).toEqual([{ ...FELL_AT, itemKey: RATTATA_BOX }]);
+        // refund ever pays it back (#6482), and `spawned`, so it is nobody's
+        // goods and every teammate's game lays it (doc 100 §4.8).
+        expect(f.drops).toEqual([{ ...FELL_AT, itemKey: RATTATA_BOX, spawned: true }]);
         expect(rolled.count()).toBe(1);
     });
 

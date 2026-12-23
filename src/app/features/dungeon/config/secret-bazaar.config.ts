@@ -48,6 +48,14 @@ export type BazaarServiceKind =
     /** Swalot: swallows one of your items and brings up another. */
     | 'trade';
 
+/**
+ * Anyone in a hand-built room who opens a counter when walked up to: the
+ * bazaar's five, and the Pit's move tutor on a rest floor (doc 97 §3), who
+ * shares their tile, prompt and sprite and nothing else. He is no row of
+ * `BAZAAR_STALLS`, so he never stands in a bazaar.
+ */
+export type KeeperKind = BazaarServiceKind | 'tutor';
+
 export interface BazaarStallDef {
     /** Stable key — the i18n suffix, the dialog's discriminator, the spec's id. */
     key: BazaarServiceKind;

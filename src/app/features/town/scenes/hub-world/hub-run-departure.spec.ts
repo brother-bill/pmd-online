@@ -42,6 +42,7 @@ function square(options: { handsOff: boolean; locked?: boolean }): StandIn {
             if (options.handsOff) phaser.outgoing = true;
         }),
         gatheringLine: new GatheringLineService(),
+        pitGate: { cancel: vi.fn() },
         run: TestBed.inject(DungeonRunService),
         worldMapHere: TestBed.inject(WorldMapHereService),
     });

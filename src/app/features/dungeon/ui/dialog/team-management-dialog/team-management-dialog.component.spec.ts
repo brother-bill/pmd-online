@@ -13,13 +13,18 @@ import { DialogPageInputService } from '../../../../../core/services/input/dialo
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { TOWN_LOOK_SETTING } from '../../../../../core/services/save/town-look';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
+import { FakeServerClock } from '../../../../../../testing/fake-server-clock';
 import { RegistryService } from '../../../../../core/services/registry/registry.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { SpriteManifestService } from '../../../../../shared/lib/sprites/sprite-manifest.service';
 import type { RosterQueryStore } from '../../../../../shared/lib/roster/roster-query.store';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
-import { applyRosterQuery } from '../../../../../shared/lib/roster/roster-query';
+import { applyRosterQuery, matchesRosterFilters } from '../../../../../shared/lib/roster/roster-query';
+import type { RosterFilters } from '../../../../../shared/lib/roster/roster-query';
+import { spareDuplicates } from '../../../../../shared/lib/roster/roster-duplicates';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../shared/config/item-registry';
 import { PORTRAIT_DETAIL_QUERY } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
@@ -233,9 +238,12 @@ describe('team & guild register — the party as the first cells of one box of i
     let save: SaveStub;
     let session: SessionStub;
     let media: FakeMediaMatcher;
-    const registryFailure = signal<{ key: string; status: number } | null>(null);
+    const registryFailure = signal<{ key: string; status: number; held?: true } | null>(null);
     const registrySyncStatus = signal({ pending: 0, retryAt: 0 });
     const release = vi.fn(() => Promise.resolve());
+    const NOW = new Date('2026-12-22T17:00:00Z');
+    const grant = vi.fn();
+    const outcomeOf = vi.fn();
 
     /** The party session, recorded: Make leader has to announce the switch. */
     interface SessionStub {
@@ -250,6 +258,7 @@ describe('team & guild register — the party as the first cells of one box of i
         moveToParty: ReturnType<typeof vi.fn>;
         moveToStorage: ReturnType<typeof vi.fn>;
         releaseFromRoster: ReturnType<typeof vi.fn>;
+        previewSpareThanks: ReturnType<typeof vi.fn>;
         [key: string]: unknown;
     }
 
@@ -262,6 +271,8 @@ describe('team & guild register — the party as the first cells of one box of i
         registryFailure.set(null);
         registrySyncStatus.set({ pending: 0, retryAt: 0 });
         release.mockClear();
+        grant.mockReset().mockResolvedValue('bag');
+        outcomeOf.mockReset().mockResolvedValue('storage');
         media = new FakeMediaMatcher();
         const entries = roster();
         team = entries;
@@ -303,6 +314,14 @@ describe('team & guild register — the party as the first cells of one box of i
                     { itemId: 'grass_gummi', qty: 2 },
                     { itemId: 'water_gummi', qty: 7, stickyQty: 1 },
                 ]),
+            // The real rule over the whole roster, narrowed by the view, as the real one does.
+            spareDuplicates: vi.fn((filters: RosterFilters) =>
+                Promise.resolve(
+                    spareDuplicates(entries, { heroRosterId: 'mon-0001', partnerRosterId: 'mon-0002' }).filter(e =>
+                        matchesRosterFilters(e, filters),
+                    ),
+                ),
+            ),
             // Give and Take read the member fresh (HeldItemService).
             getRoster: () => Promise.resolve(entries),
             setLeader: vi.fn(() => Promise.resolve()),
@@ -319,8 +338,10 @@ describe('team & guild register — the party as the first cells of one box of i
                     freed: ids,
                     refused: [],
                     stored: ids.flatMap(id => entry(id).heldItem ?? []),
+                    thanks: null,
                 }),
             ),
+            previewSpareThanks: vi.fn(() => Promise.resolve(null)),
             // Writes through, so the refresh after a reorder reads it back.
             updateRosterEntry: vi.fn((id: string, patch: Partial<PmdRosterEntry>) => {
                 Object.assign(entry(id), patch);
@@ -380,6 +401,8 @@ describe('team & guild register — the party as the first cells of one box of i
                 // The hover card's pad hints read ngx-translate directly.
                 { provide: TranslateService, useValue: transStub },
                 { provide: SaveService, useValue: save },
+                { provide: ItemGrantService, useValue: { grant, outcomeOf } },
+                new FakeServerClock(NOW).provider(),
                 { provide: SyncService, useValue: { markDirty: () => undefined } },
                 {
                     provide: RegistryService,
@@ -394,6 +417,8 @@ describe('team & guild register — the party as the first cells of one box of i
                 { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 { provide: PartySessionService, useValue: session },
                 { provide: MinecraftTransferService, useValue: { list: () => minecraftList() } },
+                // No manifest: nothing is known of a shiny's sprite unless a spec says.
+                { provide: SpriteManifestService, useValue: { drawsShiny: async () => null } },
                 {
                     provide: PortraitLoaderService,
                     // Every species has its base portrait, as on the CDN, and
@@ -489,6 +514,29 @@ describe('team & guild register — the party as the first cells of one box of i
             el.querySelector('app-species-art-note'),
         )!;
         expect(row.querySelector('.detail-key')?.textContent?.trim()).toBe(enText('story.register.detail.art'));
+    });
+
+    it('says on the detail pane and the Info page that a shiny’s sprite has not been drawn (owner, 2026-12-22)', async () => {
+        // Pikachu (mon-0003) is the shiny one; its manifest is made to have no shiny.
+        vi.spyOn(TestBed.inject(SpriteManifestService), 'drawsShiny').mockResolvedValue(false);
+        const line = enText('speciesArt.shinyUndrawn');
+        cell('mon-0003').focus();
+        await settle();
+        await settle();
+        expect(detailText()).toContain(line);
+        expect(detailText()).not.toContain('Full art');
+
+        await chooseFromMenu(cell('mon-0003'), 'Info');
+        await settle();
+        expect(pane().querySelector('.panel')!.textContent).toContain(line);
+    });
+
+    it('says nothing of the kind for a Pokémon in its usual colors', async () => {
+        const drawsShiny = vi.spyOn(TestBed.inject(SpriteManifestService), 'drawsShiny').mockResolvedValue(false);
+        cell('mon-0004').focus();
+        await settle();
+        expect(detailText()).toContain('Full art');
+        expect(drawsShiny).not.toHaveBeenCalled();
     });
 
     it('filters registration visibly, resets pagination and keeps sorting and party actions', async () => {
@@ -614,6 +662,18 @@ describe('team & guild register — the party as the first cells of one box of i
         tick();
         expect(notice.textContent).toContain('3 still to file');
         expect(notice.textContent).not.toContain(clock);
+    });
+
+    it.each([
+        ['story.register.sync.raid_account_banned', 'This account is banned from online play'],
+        ['story.register.sync.raid_account_frozen', 'This account is under review'],
+    ])('says why a raid prize has no seal before the queue it still waits in (%s)', (key, words) => {
+        registryFailure.set({ key, status: 403, held: true });
+        registrySyncStatus.set({ pending: 1, retryAt: 0 });
+        tick();
+        const notice = pane().querySelector<HTMLElement>('.notice[role="status"]')!;
+        expect(notice.textContent).toContain(words);
+        expect(notice.textContent).not.toContain('still to file');
     });
 
     // ─── the layout: the party's cells, then storage, in one grid ───
@@ -1192,6 +1252,13 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(shownMove()).toBe('Bite');
     });
 
+    it('reads the EXP of a recruit saved with 0 from the start of its level', async () => {
+        // Lv 13 with xp 0, as every new recruit is saved: 13³ of 14³, never
+        // "0 · 2744 to Lv 14".
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        expect(pane().querySelector('.panel')!.textContent).toContain('2197 · 547 to Lv 14');
+    });
+
     it('keeps each move\'s rank meter in its row and its rank detail line under it (doc 87 §7)', async () => {
         await chooseFromMenu(cell('mon-0004'), 'Info');
         const item = (move: string) => moveButton(move).closest('li')!;
@@ -1693,6 +1760,153 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('.box-empty')).toBeNull();
     });
 
+    // ─── the Duplicates filter (#7371) ───
+
+    /** Give storage and the party copies: `species` for each id, in its usual coat unless `shiny`. */
+    function become(species: string, ids: readonly string[], shiny = false): void {
+        for (const id of ids) Object.assign(team.find(e => e.id === id)!, { species, shiny });
+    }
+
+    /** Tick (or untick) a filter checkbox the way a click or Space does. */
+    async function toggleCheckbox(label: string): Promise<HTMLInputElement> {
+        const input = [...pane().querySelectorAll<HTMLElement>('.filter.check')]
+            .find(el => el.textContent!.trim() === label)!
+            .querySelector('input')!;
+        input.click();
+        await settle();
+        return input;
+    }
+
+    const storageIds = () => storageCells().map(el => el.dataset['memberId']);
+    const badge = (id: string) => cell(id).querySelector('.copies')?.textContent?.trim() ?? null;
+    /** The pane's row, its key and value run together (a margin parts them on screen). */
+    const copiesRow = () => pane().querySelector('[data-testid="copies"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+    const filterToggle = () => pane().querySelector('.filter-toggle')!.textContent!.trim();
+    const emptyNote = () => pane().querySelector('.box-empty')?.textContent?.trim() ?? null;
+
+    it('narrows the box to duplicates, with the count on the face, in the name and in the pane', async () => {
+        // Three Zubat in storage; the leader's Bulbasaur has one copy there.
+        become('Zubat', ['mon-0008', 'mon-0009']);
+        become('Bulbasaur', ['mon-0010']);
+        await windowOf(COLS * 4);
+        expect(pane().querySelector('.copies')).toBeNull();
+        expect(copiesRow()).toBeNull();
+        expect(cell('mon-0007').getAttribute('aria-label')).not.toContain('copies');
+
+        await toggleCheckbox('Duplicates');
+        expect(storageIds()).toEqual(['mon-0009', 'mon-0008', 'mon-0007', 'mon-0010']);
+        expect(['mon-0009', 'mon-0008', 'mon-0007', 'mon-0010'].map(badge)).toEqual(['×3', '×3', '×3', '×2']);
+        expect(cell('mon-0007').getAttribute('aria-label')).toContain('Zubat, level 16, 3 copies');
+        expect(filterToggle()).toBe('Filters (1)');
+        expect(pane().querySelector('.live')!.textContent).toContain('4 Pokémon match.');
+        cell('mon-0007').focus();
+        await settle();
+        expect(copiesRow()).toBe('Copies3');
+
+        // The party heads the page: the leader counts its copy in the box,
+        // the partner has none and wears no badge.
+        expect(badge('mon-0001')).toBe('×2');
+        expect(cell('mon-0001').getAttribute('aria-label')).toContain('2 copies');
+        expect(badge('mon-0002')).toBeNull();
+        expect(cell('mon-0002').getAttribute('aria-label')).not.toContain('copies');
+        cell('mon-0002').focus();
+        await settle();
+        expect(copiesRow()).toBe('Copies1');
+
+        await toggleCheckbox('Duplicates');
+        expect(storageCells()).toHaveLength(BOX_ORDER.length);
+        expect(pane().querySelector('.copies')).toBeNull();
+        expect(copiesRow()).toBeNull();
+        expect(filterToggle()).toBe('Filters');
+    });
+
+    it('lists duplicate shinies with Duplicates and Shiny both on, and Clear turns both off', async () => {
+        become('Zubat', ['mon-0008']);
+        become('Zubat', ['mon-0009', 'mon-0010'], true);
+        await windowOf(COLS * 4);
+        const duplicates = await toggleCheckbox('Duplicates');
+        const shiny = await toggleCheckbox('Shiny only');
+        // Not Pikachu (mon-0003), the only shiny one of its species.
+        expect(storageIds()).toEqual(['mon-0010', 'mon-0009']);
+        expect(badge('mon-0010')).toBe('×2');
+        expect(cell('mon-0010').getAttribute('aria-label')).toContain('shiny, 2 copies');
+        expect(filterToggle()).toBe('Filters (2)');
+
+        [...pane().querySelectorAll<HTMLButtonElement>('.filters button')]
+            .find(b => b.textContent!.trim() === 'Clear filters')!
+            .click();
+        await settle();
+        expect([duplicates.checked, shiny.checked]).toEqual([false, false]);
+        expect(filterToggle()).toBe('Filters');
+        expect(storageCells()).toHaveLength(BOX_ORDER.length);
+        expect(pane().querySelector('.copies')).toBeNull();
+    });
+
+    it('says there are no duplicates only when that is why nobody matched', async () => {
+        await windowOf(COLS * 4);
+        await toggleCheckbox('Duplicates');
+        expect(storageCells()).toHaveLength(0);
+        expect(emptyNote()).toBe(enText('story.register.empty_duplicates'));
+        // Still the reason on the Favorites tab.
+        const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        tabs()[3].click();
+        await settle();
+        expect(emptyNote()).toBe(enText('story.register.empty_duplicates'));
+        tabs()[0].click();
+        await settle();
+
+        // There are duplicates now, but no shiny ones, and none is starred.
+        await toggleCheckbox('Duplicates');
+        become('Zubat', ['mon-0008']);
+        await toggleCheckbox('Duplicates');
+        expect(storageCells()).toHaveLength(2);
+        await toggleCheckbox('Shiny only');
+        expect(emptyNote()).toBe(enText('story.register.empty'));
+        await toggleCheckbox('Shiny only');
+        tabs()[3].click();
+        await settle();
+        expect(emptyNote()).toBe(enText('story.register.empty'));
+    });
+
+    it('gives the empty line a row of its own in portrait, and keeps it through a reload', async () => {
+        const component = dialog as unknown as { store: RosterQueryStore };
+        await windowOf(COLS * 4);
+        media.set(PORTRAIT_DETAIL_QUERY, true);
+        await toggleCheckbox('Duplicates');
+        const note = () => pane().querySelector<HTMLElement>('.box-empty');
+        expect(pane().querySelectorAll('.box-empty')).toHaveLength(1);
+        expect(note()!.nextElementSibling).toBe(pane().querySelector('.detail'));
+        const lift = (el: HTMLElement) => el.style.getPropertyValue('--pmd-box-unused-rows');
+        expect(Number(lift(note()!))).toBeGreaterThan(0);
+        expect(lift(note()!)).toBe(lift(pane().querySelector<HTMLElement>('.detail')!));
+        // The window it leaves is measured and reloaded: the line must not
+        // come and go with that, or the two would chase each other.
+        const reload = component.store.reload();
+        tick();
+        expect(component.store.loading()).toBe(true);
+        expect(note()).not.toBeNull();
+        await reload;
+        // Open filters take the box's height, so nothing is lifted over them.
+        pane().querySelector<HTMLElement>('.filter-toggle')!.click();
+        await settle();
+        expect(lift(note()!)).toBe('0');
+        // Beside the box, it floats under the party's row again.
+        media.set(PORTRAIT_DETAIL_QUERY, false);
+        tick();
+        expect(note()!.closest('.box-main')).not.toBeNull();
+    });
+
+    it('counts again after a Pokémon leaves the roster', async () => {
+        become('Bulbasaur', ['mon-0009', 'mon-0010']);
+        await windowOf(COLS * 4);
+        await toggleCheckbox('Duplicates');
+        expect(['mon-0001', 'mon-0009'].map(badge)).toEqual(['×3', '×3']);
+        team.splice(team.findIndex(e => e.id === 'mon-0010'), 1);
+        await (dialog as unknown as { refresh(): Promise<void> }).refresh();
+        await settle();
+        expect(['mon-0001', 'mon-0009'].map(badge)).toEqual(['×2', '×2']);
+    });
+
     // ─── Meloetta's forme, picked in town (owner 2026-12-07) ───
 
     /**
@@ -2064,9 +2278,15 @@ describe('team & guild register — the party as the first cells of one box of i
         await chooseFromMenu(cell('mon-0003'), 'Set free');
 
         expect(asked).toEqual([
-            { members: [{ species: 'Pikachu', level: 12, heldItemId: 'oran_berry', heldItemName: 'Oran Berry', registered: true }] },
+            {
+                members: [
+                    { species: 'Pikachu', level: 12, heldItemId: 'oran_berry', heldItemName: 'Oran Berry', registered: true, shiny: true },
+                ],
+                oneOfEachStays: false,
+                thanks: null,
+            },
         ]);
-        expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0003']);
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0003'], { thanksAt: NOW });
         expect(release).toHaveBeenCalledWith(['mon-0003']);
         expect(pane().querySelector('.notice')!.textContent).toContain(
             '1 Pokémon set free. Held items went to storage: Oran Berry.',
@@ -2145,7 +2365,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(asked).toHaveLength(1);
         const species = (id: string) => SPECIES[Number(id.slice(4)) - 1];
         expect(asked[0].members.map(m => m.species)).toEqual(marked.map(species));
-        expect(save.releaseFromRoster).toHaveBeenCalledWith(marked);
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(marked, { thanksAt: NOW });
         expect(release).toHaveBeenCalledWith(marked);
         // Done is done: the marks and the mode go together, and focus lands
         // on Select rather than on the Set free button that just went away.
@@ -2161,8 +2381,9 @@ describe('team & guild register — the party as the first cells of one box of i
         pane().querySelector<HTMLButtonElement>('.free')!.click();
         await settle();
         expect(asked[0].members).toEqual([
-            { species: 'Pikachu', level: 12, heldItemId: 'oran_berry', heldItemName: 'Oran Berry', registered: true },
+            { species: 'Pikachu', level: 12, heldItemId: 'oran_berry', heldItemName: 'Oran Berry', registered: true, shiny: true },
         ]);
+        expect(asked[0].oneOfEachStays).toBe(false);
         expect(save.releaseFromRoster).not.toHaveBeenCalled();
         // Kept: the mark and the mode stay, to adjust and ask again.
         expect(pane().querySelector('.free')!.textContent!.trim()).toBe('Set free (1)');
@@ -2207,7 +2428,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(asked).toHaveLength(1);
         expect(asked[0].members).toHaveLength(BOX_ORDER.length);
         expect(save.releaseFromRoster).toHaveBeenCalledTimes(1);
-        expect(save.releaseFromRoster).toHaveBeenCalledWith(BOX_ORDER);
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(BOX_ORDER, { thanksAt: NOW });
         expect(release).toHaveBeenCalledWith(BOX_ORDER);
     });
 
@@ -2271,6 +2492,291 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('.notice')!.textContent).toContain(
             'Nobody on this page is marked at once.',
         );
+    });
+
+    // ─── Gummis for the spares (owner 2026-12-22) ───
+
+    const THANKS = { points: 5, leftover: 0, itemId: 'electric_gummi', count: 1, withheld: 0, dayFull: false };
+    /** Set mon-0003 free from its menu, owing one Gummi; the notice's words after. */
+    async function freeOwing(): Promise<string> {
+        answerRelease(true);
+        save.releaseFromRoster.mockResolvedValueOnce({
+            freed: ['mon-0003'],
+            refused: [],
+            stored: [],
+            thanks: { grantId: 'spare-thanks:1', itemId: 'electric_gummi', qty: 1 },
+        });
+        await chooseFromMenu(cell('mon-0003'), 'Set free');
+        await settle();
+        const said = pane().querySelector('.notice')!.textContent!.trim();
+        expect(pane().querySelector('.live')!.textContent!.trim()).toBe(said);
+        return said;
+    }
+
+    it('tells the confirmation what comes back, asked for these ids at this instant', async () => {
+        const asked = answerRelease(false);
+        save.previewSpareThanks.mockResolvedValueOnce(THANKS);
+        await chooseFromMenu(cell('mon-0003'), 'Set free');
+        await settle();
+        expect(save.previewSpareThanks).toHaveBeenCalledWith(['mon-0003'], NOW);
+        expect(asked[0].thanks).toEqual(THANKS);
+        expect(grant).not.toHaveBeenCalled();
+    });
+
+    it('delivers the Gummis under the release’s own grant id, and says where they went', async () => {
+        expect(await freeOwing()).toBe('1 Pokémon set free. As thanks, Electric Gummi ×1 went to your bag.');
+        expect(grant).toHaveBeenCalledWith({
+            id: 'spare-thanks:1',
+            itemId: 'electric_gummi',
+            qty: 1,
+            source: 'spares',
+            interactive: true,
+        });
+    });
+
+    it.each([
+        ['storage', 'As thanks, Electric Gummi ×1 went to storage.'],
+        ['already-granted', 'As thanks, Electric Gummi ×1 went to storage.'],
+        ['pending', 'As thanks you get Electric Gummi ×1, but your bag and storage are full. It waits for you in town.'],
+    ])('says so when the Gummis are %s', async (placed, words) => {
+        grant.mockResolvedValue(placed);
+        expect(await freeOwing()).toBe(`1 Pokémon set free. ${words}`);
+    });
+
+    it('says nothing of Gummis the player chose to leave', async () => {
+        grant.mockResolvedValue('declined');
+        expect(await freeOwing()).toBe('1 Pokémon set free.');
+    });
+
+    it('still sets the Pokémon free when the Gummis cannot be worked out', async () => {
+        answerRelease(true);
+        save.previewSpareThanks.mockRejectedValueOnce(new Error('read failed'));
+        await chooseFromMenu(cell('mon-0003'), 'Set free');
+        await settle();
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0003'], { thanksAt: NOW });
+    });
+
+    // ─── every spare duplicate at once (#7371) ───
+
+    const duplicatesButton = () => pane().querySelector<HTMLButtonElement>('.select-duplicates')!;
+    const duplicatesLabel = () => duplicatesButton().textContent!.trim();
+    const noticeText = () => pane().querySelector('.notice')!.textContent!.trim();
+    const liveText = () => pane().querySelector('.live')!.textContent!.trim();
+    const isMarked = (id: string) => cell(id).getAttribute('aria-pressed') === 'true';
+    async function pressDuplicates(): Promise<void> {
+        duplicatesButton().click();
+        await settle();
+    }
+    async function reread(): Promise<void> {
+        await (dialog as unknown as { refresh(): Promise<void> }).refresh();
+        await settle();
+    }
+    /** Set free (n), pressed; the ids it handed the save. */
+    async function setMarkedFree(): Promise<string[]> {
+        pane().querySelector<HTMLButtonElement>('.free')!.click();
+        await settle();
+        return [...((save.releaseFromRoster.mock.calls.at(-1)?.[0] as string[] | undefined) ?? [])].sort();
+    }
+
+    /** Seven Zubat in storage: mon-0012 is the highest level, so it is the one that stays. */
+    const ZUBATS = ['mon-0006', 'mon-0007', 'mon-0008', 'mon-0009', 'mon-0010', 'mon-0011', 'mon-0012'];
+    const ZUBAT_SPARES = ZUBATS.slice(0, -1);
+    async function sevenZubats(): Promise<void> {
+        become('Zubat', ZUBATS);
+        for (const id of ZUBATS) delete team.find(e => e.id === id)!.arrivedAs;
+        await reread();
+    }
+
+    it('shows the duplicates, marks every spare on every page, and unmarks them again', async () => {
+        await sevenZubats();
+        await windowOf(COLS);
+        expect(pane().querySelector('.select-duplicates')).toBeNull();
+        await selectMode();
+        expect(duplicatesLabel()).toBe('Show duplicates');
+        expect(tabbables()).toContain(duplicatesButton());
+
+        await pressDuplicates();
+        expect(filterToggle()).toBe('Filters (1)');
+        expect(freeLabel()).toBe('Set free (0)');
+        expect(duplicatesLabel()).toBe('Select all duplicates');
+        expect(pane().querySelector('.hint')!.textContent).toContain('press a marked Pokémon to keep it this time');
+
+        // More of them than one page holds.
+        expect(storageCells().length).toBeLessThan(ZUBATS.length);
+        // On a phone the answer is a line below the fold: it is brought up.
+        const scrollIntoView = vi.fn();
+        Object.assign(pane().querySelector('.notice')!, { scrollIntoView });
+        await pressDuplicates();
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+        expect(freeLabel()).toBe('Set free (6)');
+        expect(noticeText()).toBe('6 spare Pokémon marked to set free, on every page. One of each was left.');
+        expect(liveText()).toBe(noticeText());
+        expect(duplicatesLabel()).toBe('Unmark all duplicates');
+        expect(isMarked('mon-0012')).toBe(false);
+        await turnPageDown();
+        expect(storageCells().every(c => c.getAttribute('aria-pressed') === 'true')).toBe(true);
+
+        await pressDuplicates();
+        expect(freeLabel()).toBe('Set free (0)');
+        expect(noticeText()).toBe('6 spare Pokémon unmarked.');
+        expect(liveText()).toBe(noticeText());
+        expect(duplicatesLabel()).toBe('Select all duplicates');
+    });
+
+    it('marks only the shiny spares with Shiny on as well', async () => {
+        await sevenZubats();
+        become('Zubat', ['mon-0006', 'mon-0007'], true);
+        await windowOf(COLS * 4);
+        await selectMode();
+        await pressDuplicates();
+        await toggleCheckbox('Shiny only');
+        await pressDuplicates();
+        expect(freeLabel()).toBe('Set free (1)');
+        expect(isMarked('mon-0006')).toBe(true);
+        expect(isMarked('mon-0007')).toBe(false);
+        // The wider view has spares that are not marked yet.
+        await toggleCheckbox('Shiny only');
+        expect(duplicatesLabel()).toBe('Select all duplicates');
+    });
+
+    it('leaves a starred, a party, a raid and a gift Pokémon unmarked, and always one copy', async () => {
+        await sevenZubats();
+        const of = (id: string) => team.find(e => e.id === id)!;
+        of('mon-0006').partySlot = 2;
+        of('mon-0007').favorite = true;
+        of('mon-0008').origin = 'raid';
+        of('mon-0009').origin = 'gift';
+        await reread();
+        await windowOf(COLS * 4);
+        await selectMode();
+        await pressDuplicates();
+        await pressDuplicates();
+        for (const id of ['mon-0006', 'mon-0007', 'mon-0008', 'mon-0009']) expect(isMarked(id), id).toBe(false);
+        // The party's copy is the one that stays, so the best in storage may go.
+        expect(['mon-0010', 'mon-0011', 'mon-0012'].every(isMarked)).toBe(true);
+        expect(freeLabel()).toBe('Set free (3)');
+    });
+
+    it('refuses a retake starter by all three ways, says why, and still frees it from its menu', async () => {
+        await sevenZubats();
+        team.find(e => e.id === 'mon-0008')!.origin = 'quiz';
+        team.find(e => e.id === 'mon-0009')!.origin = 'partner';
+        await windowOf(COLS * 4);
+        await selectMode();
+        const starter = cell('mon-0008');
+        expect(starter.getAttribute('aria-disabled')).toBe('true');
+        expect(starter.getAttribute('aria-pressed')).toBeNull();
+        expect(starter.getAttribute('aria-label')).toContain(enText('story.register.cell.anchor'));
+        expect(starter.querySelector('.check.anchor')!.textContent).toContain('⚓');
+
+        await pressCell(starter);
+        expect(freeLabel()).toBe('Set free (0)');
+        expect(noticeText()).toContain('Zubat joined you as a starter or a partner, so it can never be marked.');
+
+        const line = enText('story.register.free.starters_left');
+        selectPage()!.click();
+        await settle();
+        expect(freeLabel()).toBe(`Set free (${BOX_ORDER.length - 2})`);
+        expect(noticeText()).toContain(line);
+        selectPage()!.click();
+        await settle();
+
+        await pressDuplicates();
+        await pressDuplicates();
+        // A permanent copy is the one kept, so every other Zubat is a spare.
+        expect(freeLabel()).toBe('Set free (5)');
+        expect(noticeText()).toContain(line);
+        expect([isMarked('mon-0008'), isMarked('mon-0009')]).toEqual([false, false]);
+
+        await selectMode();
+        const asked = answerRelease(true);
+        await chooseFromMenu(cell('mon-0008'), 'Set free');
+        expect(asked).toHaveLength(1);
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0008'], { thanksAt: NOW });
+    });
+
+    it('marks the leader with the anchor as well, and says to change leader first', async () => {
+        team.find(e => e.id === 'mon-0001')!.partySlot = 2;
+        team.find(e => e.id === 'mon-0005')!.partySlot = 0;
+        await reread();
+        await selectMode();
+        const leader = cell('mon-0005');
+        expect(leader.querySelector('.check.anchor')).not.toBeNull();
+        expect(leader.getAttribute('aria-pressed')).toBeNull();
+        await pressCell(leader);
+        expect(noticeText()).toBe(enText('story.register.free.refused_leader'));
+    });
+
+    it('keeps a mark made by hand, and frees exactly the marked ones, focus back on Select', async () => {
+        const asked = answerRelease(true);
+        await sevenZubats();
+        await windowOf(COLS * 4);
+        await selectMode();
+        await pressCell(cell('mon-0005'));
+        await pressDuplicates();
+        await pressDuplicates();
+        expect(freeLabel()).toBe('Set free (7)');
+        expect(noticeText()).toContain('One of each was left. The marks you made on others stay.');
+        // One taken back out by hand: the button would mark it again.
+        await pressCell(cell('mon-0010'));
+        expect(duplicatesLabel()).toBe('Select all duplicates');
+
+        expect(await setMarkedFree()).toEqual(['mon-0005', ...ZUBAT_SPARES.filter(id => id !== 'mon-0010')]);
+        // Machop is nobody's spare, so the confirmation cannot promise one of each.
+        expect(asked.map(a => a.oneOfEachStays)).toEqual([false]);
+        expect(document.activeElement).toBe(pane().querySelector('.select-toggle'));
+    });
+
+    it('unmarks the spares and leaves a mark made by hand', async () => {
+        await sevenZubats();
+        await windowOf(COLS * 4);
+        await selectMode();
+        await pressCell(cell('mon-0005'));
+        await pressDuplicates();
+        await pressDuplicates();
+        await pressDuplicates();
+        expect(freeLabel()).toBe('Set free (1)');
+        await toggleCheckbox('Duplicates');
+        expect(isMarked('mon-0005')).toBe(true);
+    });
+
+    it('tells the confirm that one of each stays when every mark is a spare, and frees nobody on Keep', async () => {
+        const asked = answerRelease(false);
+        await sevenZubats();
+        await selectMode();
+        await pressDuplicates();
+        await pressDuplicates();
+        expect(await setMarkedFree()).toEqual([]);
+        expect(asked).toHaveLength(1);
+        expect(asked[0].oneOfEachStays).toBe(true);
+        expect(asked[0].members).toHaveLength(6);
+        expect(save.releaseFromRoster).not.toHaveBeenCalled();
+        expect(freeLabel()).toBe('Set free (6)');
+
+        // The seventh too: nobody of that kind would be left.
+        await pressCell(cell('mon-0012'));
+        await setMarkedFree();
+        expect(asked[1].oneOfEachStays).toBe(false);
+    });
+
+    it('asks once when Set free is pressed twice', async () => {
+        const asked = answerRelease(false);
+        await selectMode();
+        await pressCell(cell('mon-0005'));
+        const free = pane().querySelector<HTMLButtonElement>('.free')!;
+        free.click();
+        free.click();
+        await settle();
+        expect(asked).toHaveLength(1);
+    });
+
+    it('says why when there is no spare duplicate to mark', async () => {
+        await selectMode();
+        await pressDuplicates();
+        await pressDuplicates();
+        expect(freeLabel()).toBe('Set free (0)');
+        expect(noticeText()).toBe(enText('story.register.free.select_duplicates_none'));
+        expect(duplicatesLabel()).toBe('Select all duplicates');
     });
 
     // ─── helpers that need the DOM above ───

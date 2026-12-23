@@ -84,7 +84,10 @@ to a partner fills it, as an Apple does. The Gummi's 20 is
    floor item at their feet, the `dropItem` naming them as `catcher`, and
    their client picks it up through the ordinary pickup — one ordered drop,
    one host claim (doc 10 §2), so no retry or race puts it in two bags. A
-   full bag, a KO or a catcher who left leaves it on the floor for anyone.
+   full bag, a KO or a catcher who left leaves it on the floor for anyone, and
+   so does the daily limit on goods from other players (doc 54 §5.1). An item
+   the trade table refuses (doc 54 §2) is nobody's catch: it lands on the
+   thrower's own floor and no teammate sees it.
    Ammunition and on-hit berries/seeds keep their hit semantics: rocks
    bounce off teammates, supportive berries go off on them via
    `itemHitPeer`, and enemies never catch.

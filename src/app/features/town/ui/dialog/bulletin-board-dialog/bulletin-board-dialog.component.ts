@@ -1,6 +1,6 @@
 import { localizeMissionClient } from '../../../../dungeon/lib/rescue-code/rescue-code-client';
 import { missionTitle } from '../../../lib/missions/mission-title';
-import { eggReceiptLine, vaultCreditLine } from '../../../lib/missions/turn-in-lines';
+import { eggReceiptLine, turnInCreditLine } from '../../../lib/missions/turn-in-lines';
 import { boardDust } from '../../../lib/missions/board-dust';
 import { boardRecruit } from '../../../lib/missions/board-recruit';
 import {
@@ -53,7 +53,7 @@ import {
 import { availableNotices, noticeSeenFlag, type NoticeAction } from '../../../config/board-notices';
 import { BOARD_BEAT_SCENES, BOARD_NOTICE_ROWS, type BoardBeatScene } from '../../../lib/board-notice/board-beat-scenes';
 import type { DueStoryBeat } from '../../../../story/lib/story-director';
-import { BOARD } from '../../../../../shared/config/balance.config';
+import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import type { StoryQuestDef } from '../../../../story/config/story-quests';
 import { rankForRp } from '../../../../dungeon/lib/progression';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
@@ -86,6 +86,7 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../../story/services/story-director.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
+import { PartyGoodsService } from '../../../../../core/services/party-goods/party-goods.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
 import { SPECIALS_OPEN_AFTER } from '../../../../dungeon/ui/dialog/dungeon-select-dialog/gate-rows';
@@ -1670,6 +1671,7 @@ export class BulletinBoardDialogComponent {
     private readonly storyDirector = inject(StoryDirectorService);
     private readonly progress = inject(ProgressService);
     private readonly townRecords = inject(TownRecordsService);
+    private readonly partyGoods = inject(PartyGoodsService);
     private readonly progression = inject(ProgressionService);
     private readonly storyQuestService = inject(StoryQuestService);
     private readonly rewardScene = inject(RewardSceneService);
@@ -2326,7 +2328,19 @@ export class BulletinBoardDialogComponent {
                 bonusItem: pointsOnly ? null : rescueOfferPaid(result.job),
                 pointsOnly,
                 rpWithheld,
+                postCredit: result.job.postCredit,
             };
+            // Today's limit on goods from other players has no room for the
+            // offered item (doc 100 §4.8): the job stays finished, and turns
+            // in on a later day.
+            if (rescue.bonusItem && (await this.partyGoods.refresh()) < 1) {
+                if (this.closed()) return;
+                this.notice.set(this.t('story.board.notice.goods-limit', {
+                    item: this.itemLabel(rescue.bonusItem),
+                    max: BALANCE.partyGoods.itemsPerDay,
+                }));
+                return;
+            }
         }
         const outcome = await this.turnIns.turnIn(doc, { via: 'board', asking, rescue });
         switch (outcome.kind) {
@@ -2367,7 +2381,7 @@ export class BulletinBoardDialogComponent {
                 : itemNames.length
                 ? this.t('story.board.notice.claimed-items', { ...reward, items: itemNames.join(' + ') })
                 : this.t('story.board.notice.claimed', reward)) +
-                (paid.vaultCredited ? ` ${this.vaultCreditLine(mission)}` : '') +
+                this.creditLine(paid) +
                 this.eggReceiptLine(payment.egg),
         );
 
@@ -2412,9 +2426,10 @@ export class BulletinBoardDialogComponent {
         if (recruit) await this.recruitOffers.ask(recruit).catch(this.crashReports.reportRejection('board/recruit'));
     }
 
-    /** The vault half of a first completion (`turn-in-lines.ts`). */
-    private vaultCreditLine(mission: Mission): string {
-        return vaultCreditLine(mission, (key, params) => this.t(key, params));
+    /** What the turn-in paid into the vault, or why nothing, led by a space, or '' (`turn-in-lines.ts`). */
+    private creditLine(paid: TurnInPaid): string {
+        const line = turnInCreditLine(paid, (key, params) => this.t(key, params));
+        return line ? ` ${line}` : '';
     }
 
     /** The turn-in receipt's Egg sentence, led by a space, or '' (`turn-in-lines.ts`). */

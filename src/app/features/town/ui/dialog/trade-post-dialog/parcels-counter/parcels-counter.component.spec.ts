@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { pressActivationKey } from '@singularity/ngx-ui';
+import { MARKET_CONFIG, parcelPokeFeeFor } from '@singularity/pmd-contracts';
 import type { Parcel, VaultResponse } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../../core/services/dialog/dialog.service';
 import { enText } from '../../../../../../../testing/en-pack';
@@ -50,6 +51,12 @@ const INBOX = [
     parcel({ id: 4, fromId: 41, status: 'expired' }),
 ];
 const OUTBOX = [parcel({ id: 3, fromId: 7, toId: 52 })];
+
+/** The Post's fee on those parcels' 50 Poké (doc 100 §4.7), from the contract. */
+const FEE = parcelPokeFeeFor(50);
+const FEE_PARAMS = { poke: 50, percent: MARKET_CONFIG.parcelPokeFeeRate * 100, fee: FEE, net: 50 - FEE };
+/** What lands of the offer, and what the Post took out of it. */
+const ARRIVES = `Oran Berry ×2 · ${50 - FEE} Poké`;
 
 /**
  * The Parcels counter (doc 24 §6): the inbox and Sent as shelves of tiles
@@ -234,7 +241,26 @@ describe('Trade Post: the Parcels counter', () => {
             await open();
             expect(field(paneSummary(), 'give')).toContain(enText('story.market.parcels.gift'));
             expect(panelDesc()).toBe(
-                say('story.market.parcels.detail.incoming.gift', { offer: 'Oran Berry ×2 · 50 Poké' }),
+                `${say('story.market.parcels.detail.incoming.gift', { offer: ARRIVES })} ${say('story.market.parcels.fee.received', FEE_PARAMS)}`,
+            );
+        });
+
+        it('says before Accept what arrives of a parcel’s Poké, after the Post’s fee', async () => {
+            await open();
+            expect(FEE).toBeGreaterThan(0);
+            expect(field(paneSummary(), 'get')).toContain(`${50 - FEE} Poké`);
+            expect(field(paneSummary(), 'get')).not.toContain('50 Poké');
+            // A parcel with no Poké in its offer pays none, and says nothing.
+            cells()[1].click();
+            await settle();
+            expect(panelDesc()).not.toContain('fee');
+        });
+
+        it('tells the sender what the fee takes of a parcel’s Poké, and that it comes back too', async () => {
+            await open();
+            await pick('sent');
+            expect(panelDesc()).toBe(
+                `${say('story.market.parcels.detail.outgoing', { who: 'Player 52', offer: 'Oran Berry ×2 · 50 Poké' })} ${say('story.market.parcels.fee.sent', FEE_PARAMS)}`,
             );
         });
 
@@ -266,7 +292,7 @@ describe('Trade Post: the Parcels counter', () => {
             button('.answers button.accept')!.click();
             await settle();
             expect(confirm.mock.calls[0][0].body).toBe(
-                say('story.market.parcels.accepting.gift', { who: 'Team Brine', offer: 'Oran Berry ×2 · 50 Poké' }),
+                `${say('story.market.parcels.accepting.gift', { who: 'Team Brine', offer: ARRIVES })} ${say('story.market.parcels.fee.received', FEE_PARAMS)}`,
             );
             expect(acceptParcel).not.toHaveBeenCalled();
         });
@@ -382,6 +408,12 @@ describe('Trade Post: the Parcels counter', () => {
             expect(field(header(), 'status')).toContain(enText('story.market.summary.review'));
             const sendButton = button('.review button.send')!;
             expect(document.activeElement).toBe(sendButton);
+            // The parcel fee is said, and describes Send, before the press.
+            const feeNote = element.querySelector('.review .fee')!;
+            expect(feeNote.textContent!.trim()).toBe(
+                say('story.market.parcels.fee.note', { percent: MARKET_CONFIG.parcelPokeFeeRate * 100 }),
+            );
+            expect(sendButton.getAttribute('aria-describedby')).toBe(feeNote.id);
             pressActivationKey(sendButton, 'Enter');
             await settle();
 

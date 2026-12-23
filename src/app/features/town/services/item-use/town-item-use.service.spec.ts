@@ -185,6 +185,48 @@ describe('TownItemUseService — Gummis', () => {
     });
 });
 
+/** Vitamins from the bag in town, as Gummis are (owner, 2026-12-22). */
+describe('TownItemUseService — vitamins', () => {
+    it('a Zinc from the bag raises Sp. Def for good and spends one copy', async () => {
+        const h = setup({
+            roster: [member('partner', 'Bulbasaur', 1, { iq: 40, statBoosts: { spDef: 2, atk: 1 } })],
+            bag: [{ itemId: 'zinc', qty: 3 }],
+        });
+        expect(await h.use.use('zinc', 'bag', 'partner')).toEqual({
+            kind: 'boosted',
+            name: 'Bulbasaur',
+            itemId: 'zinc',
+            stat: 'spDef',
+            eaten: 1,
+            amount: 1,
+        });
+        expect(h.rosterRow('partner').statBoosts).toEqual({ spDef: 3, atk: 1 });
+        expect(h.rosterRow('partner').iq).toBe(40);
+        expect(h.qty('pmdBag', 'zinc')).toBe(2);
+        expect(h.markDirty).toHaveBeenCalledTimes(1);
+    });
+
+    it('a handful goes in one spend, from storage and to a boxed Pokémon too', async () => {
+        const h = setup({ storage: [{ itemId: 'protein', qty: 5, lockedQty: 0 }] });
+        const outcome = await h.use.use('protein', 'storage', 'boxed', undefined, 4);
+        expect(outcome).toMatchObject({ kind: 'boosted', stat: 'atk', eaten: 4, amount: 4 });
+        expect(h.rosterRow('boxed').statBoosts).toEqual({ atk: 4 });
+        expect(h.qty('pmdStorage', 'protein')).toBe(1);
+        expect(h.markDirty).toHaveBeenCalledTimes(1);
+    });
+
+    it('a stuck copy, too few copies or a Pokémon gone spends nothing', async () => {
+        const h = setup({ bag: [{ itemId: 'iron', qty: 1, stickyQty: 1 }, { itemId: 'zinc', qty: 2 }] });
+        expect(await h.use.use('iron', 'bag', 'partner')).toEqual({ kind: 'refused', reason: 'missing' });
+        expect(await h.use.use('zinc', 'bag', 'partner', undefined, 3)).toEqual({ kind: 'refused', reason: 'missing' });
+        expect(await h.use.use('zinc', 'bag', 'gone')).toEqual({ kind: 'refused', reason: 'no-member' });
+        expect(h.rosterRow('partner').statBoosts).toBeUndefined();
+        expect(h.qty('pmdBag', 'iron')).toBe(1);
+        expect(h.qty('pmdBag', 'zinc')).toBe(2);
+        expect(h.markDirty).not.toHaveBeenCalled();
+    });
+});
+
 describe('TownItemUseService — TMs', () => {
     it('a free slot learns the move: appended, links trimmed, one disc spent', async () => {
         const h = setup({ bag: [{ itemId: TM, qty: 1 }] });

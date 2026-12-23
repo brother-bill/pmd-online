@@ -204,6 +204,19 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             expect(abandonMission).not.toHaveBeenCalled();
         });
 
+        it('says the vault credit the server says it paid, or why it paid none, and pays the job either way', async () => {
+            const target = job(TODAY, posts => posts.find(m => m.difficulty < MARKET_CONFIG.postCreditItemDifficulty)!);
+            completion = { kind: 'recorded', credited: true, postCredit: { paid: 77, reason: null } };
+            expect(await turnIn(target)).toContain('story.board.vault-credit {"poke":77}');
+
+            completion = { kind: 'recorded', credited: false, postCredit: { paid: 0, reason: 'no-run' } };
+            const notice = await turnIn(target);
+            expect(notice).toMatch(/^story\.board\.notice\.claimed/);
+            expect(notice).toContain('story.board.no-credit.no-run');
+            expect(notice).not.toContain('vault-credit');
+            expect(claimMissionReward).toHaveBeenCalledTimes(2);
+        });
+
         it("names what it paid in Spanish in the payout notice, and saves the item's id", async () => {
             TestBed.overrideProvider(TranslationService, { useValue: { instant: esInstant } });
             const base = job(TODAY);

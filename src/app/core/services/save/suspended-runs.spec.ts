@@ -7,6 +7,8 @@ import {
     cloudRunsToAdopt,
     isKeepableSuspendedRun,
     mergeSuspendedRuns,
+    parkedRunItemsFlag,
+    parkedRunMoneyFlag,
     parkedRunOf,
     suspendedRunFate,
     suspendedRunsForBlob,
@@ -52,6 +54,15 @@ describe('suspended runs across a restore', () => {
 
     it('a later park of the same run is a different key', () => {
         expect(suspendedRunKey(run())).not.toBe(suspendedRunKey(run({ updatedAt: '2026-12-09T14:00:00.000Z' })));
+    });
+
+    it.each([
+        ['Poké', parkedRunMoneyFlag, 'parked.money.'],
+        ['bag', parkedRunItemsFlag, 'parked.items.'],
+    ])('the %s receipt names one park, in a key the cloud save accepts', (_name, flag, prefix) => {
+        expect(flag(run())).toBe(`${prefix}${suspendedRunKey(run())}`);
+        // The longest id a row holds (`pmdRunStateSchema`)
+        expect(flag(run({ dungeonId: 'x'.repeat(32) })).length).toBeLessThanOrEqual(SAVE_LIMITS.recordKeyMax);
     });
 
     it('notes the floor and every item in the bag', () => {
@@ -230,6 +241,16 @@ describe('a suspended run on the wire', () => {
             expect(malformed).not.toHaveProperty('coatSalt');
             expect(malformed).not.toHaveProperty('coatsTaken');
         });
+    });
+
+    it("a Pit run's bought moves ride the server copy, so a resume elsewhere is not sold another (doc 97 §3)", () => {
+        const pitParty = [{ rosterId: 'leader', species: 'Charmander', dexNo: 4, level: 24, xp: 13_824, moves: ['Ember', 'Dragon Breath'], heldItem: null, tutorMoves: 1 }];
+        const state = suspendedRunState({ ...SKY_TOWER, mode: 'pit', pitParty })!;
+        const back = (run: SuspendedRunRecord) => parkedRunOf(run)!.pitParty;
+        const record: SuspendedRunRecord = { ...state, slot: 1, storedAt: '2026-12-22T13:40:01.000Z' };
+        expect(back(record)).toEqual(pitParty);
+        const forged = { ...(state.detail as object), pitParty: [{ ...pitParty[0], tutorMoves: 'none' }] };
+        expect(back({ ...record, detail: forged } as SuspendedRunRecord)![0]).not.toHaveProperty('tutorMoves');
     });
 
     describe('the story guest standing at the park (bug #7010)', () => {

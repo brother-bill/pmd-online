@@ -189,6 +189,31 @@ describe('town item use dialog — a Gummi', () => {
     });
 });
 
+describe('town item use dialog — a vitamin (owner, 2026-12-22)', () => {
+    const roster = [member('leader', 'Charmander', 0), member('partner', 'Bulbasaur', 1, { statBoosts: { spDef: 2 } })];
+
+    it('says the stat and its boost so far, feeds a handful, and says what rose', async () => {
+        const ui = open(
+            { itemId: 'zinc', source: 'bag' },
+            {
+                roster,
+                left: 5,
+                outcome: { kind: 'boosted', name: 'Bulbasaur', itemId: 'zinc', stat: 'spDef', eaten: 3, amount: 3 },
+            },
+        );
+        await ui.ready();
+        const el = ui.fixture.nativeElement as HTMLElement;
+        expect(el.textContent).toContain('It raises Sp. Def for good, just as it would in a dungeon.');
+        expect(ui.component.options().map(option => option.description)).toEqual(['Sp. Def +0 so far', 'Sp. Def +2 so far']);
+        expect(el.querySelector('app-gummi-qty')).not.toBeNull();
+
+        ui.component.qty.set(3);
+        await ui.component.useOn('partner');
+        expect(ui.use.use).toHaveBeenCalledWith('zinc', 'bag', 'partner', undefined, 3);
+        expect(ui.component.notice()).toMatch(/^Bulbasaur drank the Zinc.*! Its Sp\. Def rose by 3!$/);
+    });
+});
+
 describe('town item use dialog — a held item (Give, owner 2026-12-06)', () => {
     const roster = [
         member('leader', 'Charmander', 0),

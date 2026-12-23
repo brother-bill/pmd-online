@@ -78,6 +78,27 @@ export function suspendedRunKey(row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'
 }
 
 /**
+ * The story flag a parked run's credited Poké leaves in the save
+ * (`SaveService.creditParkedRunMoney`), as a money gift's does
+ * (`giftMoneyFlag`). By `suspendedRunKey`, never the seed: seeds are reused
+ * (a party's run entered again keeps its seed), and a second run on one seed
+ * is owed its own Poké. At most 70 characters, under
+ * `SAVE_LIMITS.recordKeyMax`.
+ */
+export function parkedRunMoneyFlag(row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): string {
+    return `parked.money.${suspendedRunKey(row)}`;
+}
+
+/**
+ * The story flag a parked run's bag leaves once all of it is home
+ * (`SaveService.returnParkedItems`), and until then the receipt each item's
+ * row carries. By `suspendedRunKey`, for the reason above.
+ */
+export function parkedRunItemsFlag(row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): string {
+    return `parked.items.${suspendedRunKey(row)}`;
+}
+
+/**
  * The parked runs a same-account restore leaves on the device, out of the
  * rows it holds now: every keepable run (`isKeepableSuspendedRun`) except one
  * the server has already been told about (`accepted`, by `suspendedRunKey`),
@@ -537,6 +558,7 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
         const links = copy['moveLinks'];
         const moveLinks = Array.isArray(links) && links.every(link => typeof link === 'boolean') ? (links as boolean[]) : undefined;
         const held = copy['heldItem'];
+        const tutorMoves = wholeIn(copy['tutorMoves'], 1, 999);
         copies.push({
             rosterId: copy['rosterId'],
             species: copy['species'],
@@ -546,6 +568,7 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
             moves,
             ...(moveLinks ? { moveLinks } : {}),
             ...(typeof held === 'string' || held === null ? { heldItem: held } : {}),
+            ...(tutorMoves ? { tutorMoves } : {}),
         });
     }
     return copies;
