@@ -19543,8 +19543,8 @@
         },
         "choice": {
             "title": "¿Quién eres?",
-            "prompt": "Una naturaleza {{nature}} encaja con estos dos. ¿Cuál eres tú?",
-            "candidates": "Los dos Pokémon que encajan con una naturaleza {{nature}}",
+            "prompt": "Una naturaleza {{nature}} encaja con estos tres. ¿Cuál eres tú?",
+            "candidates": "Los tres Pokémon que encajan con una naturaleza {{nature}}",
             "types": "Tipo: {{types}}",
             "hint": "Elige uno y luego confírmalo.",
             "confirm": "¿Empezar como {{name}}?",

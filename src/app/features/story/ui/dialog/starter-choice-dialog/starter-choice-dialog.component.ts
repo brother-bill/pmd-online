@@ -15,6 +15,7 @@ import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portr
 import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { CHOOSABLE_STARTER_SPECIES } from '../../../scenes/personality-quiz/quiz-sitting';
+import type { QuizNewcomer } from '../../../scenes/personality-quiz/quiz-sitting';
 import { starterGender } from '../../../scenes/personality-quiz/starter-gender';
 import type { StarterGender } from '../../../scenes/personality-quiz/starter-gender';
 
@@ -23,13 +24,15 @@ export interface StarterChoiceData {
     readonly natureLabel: string;
     /** The two Pokémon that nature suits (`quizStarterPair`), in the table's order. */
     readonly pair: readonly [string, string];
+    /** The nature's newcomer (`quizNewcomer`): the third card, with the gender its row gives it. */
+    readonly newcomer: QuizNewcomer;
 }
 
 export type { StarterGender };
 
 /**
  * What the player chose. The dialog has no cancel, so it always closes with
- * a species: one of the pair, or any of the full list. `gender` is the one
+ * a species: one of the three cards, or any of the full list. `gender` is the one
  * its card or tile showed (`starterGender`), absent for a genderless species.
  */
 export interface StarterChoiceResult {
@@ -43,7 +46,7 @@ interface StarterCard {
     readonly portraitUrl: string | null;
     /** What the card's icon shows, and what Yes saves; absent for a genderless species. */
     readonly gender?: StarterGender;
-    /** One of the nature's pair: the full list marks it "Suggested for you". */
+    /** One of the nature's three: the full list marks it "Suggested for you". */
     readonly suggested: boolean;
 }
 
@@ -51,21 +54,24 @@ interface StarterCard {
  * The personality quiz's starter choice (owner 2026-12-02: "i want people to
  * get skitty/eevee/vulpix as their hero starter … we could give both options
  * to players to choose from rather than asking them for gender?"). Every
- * nature suits two Pokémon, the original games' boy and girl columns, and the
- * player picks which one they are.
+ * nature suits two Pokémon, the original games' boy and girl columns, and a
+ * newcomer of generations 5 to 9 (owner 2026-12-22), the third card. The
+ * player picks which one they are. The three stand side by side where there
+ * is room and one under the other on an upright phone.
  *
- * ## Neither, let me choose
+ * ## None of these, let me choose
  *
- * Under the two cards sits a quieter third action that opens every starter
- * (`CHOOSABLE_STARTER_SPECIES`: the table's nineteen and Klefki, the one
- * extra no nature names, owner 2026-12-06) in one grid, the nature's two marked
+ * Under the cards sits a quieter action that opens every starter
+ * (`CHOOSABLE_STARTER_SPECIES`: the table's nineteen, the fifteen newcomers
+ * and Klefki, the one extra no nature names, owner 2026-12-06) in one grid,
+ * the nature's three marked
  * "Suggested for you" (owner 2026-12-02: "lets people pick their starters if
  * they don't like what they got from the quiz … should be available to
  * everyone right away"). The grid is `appPmdIconGrid`, the partner pick's
  * primitive: `@angular/aria`'s grid owns the arrows and the single tab stop,
  * the d-pad arrives as those arrows (`DialogService` forwards it to any
  * `role="grid"`), and a page that does not fit turns with the rail, so
- * nothing is ever clipped. Back returns to the two cards.
+ * nothing is ever clipped. Back returns to the cards.
  *
  * ## Two steps, like the partner pick
  *
@@ -80,8 +86,8 @@ interface StarterCard {
  * 2026-12-02: "the gender assigned to the pokemon is based on their nature
  * too … could have the gender icon by the starter"). Every card and tile
  * shows its gender as an icon with the word beside it for a screen reader
- * (`starterGender`: the pair's first is male, its second female, any other
- * starter its leaning in the table or one roll). Each species' gender is
+ * (`starterGender`: the pair's first is male, its second female, the newcomer
+ * what its row says, any other starter its leaning in the tables or one roll). Each species' gender is
  * decided once per dialog, so Choose again and Back show the same one, and
  * what the card showed is what `completeQuiz` registers.
  */
@@ -102,17 +108,18 @@ interface StarterCard {
     ],
     template: `
         <app-pmd-dialog-frame
-            [class.pair]="view() === 'pair'"
+            [class.suited]="view() === 'suited'"
             [title]="t('personality_quiz.choice.title')"
-            [subtitle]="view() === 'pair'
+            [subtitle]="view() === 'suited'
                 ? t('personality_quiz.choice.prompt', { nature: data.natureLabel })
                 : t('personality_quiz.choice.grid_prompt')"
             [size]="view() === 'grid' ? 'full' : 'auto'"
             [scroll]="view() === 'grid' ? 'none' : 'body'"
             [fillBody]="view() === 'grid' ? 'rest' : 'screen'">
-            @if (view() === 'pair') {
+            @if (view() === 'suited') {
+            <div class="cards-box">
             <ul class="cards" [attr.aria-label]="t('personality_quiz.choice.candidates', { nature: data.natureLabel })">
-                @for (card of pairCards(); track card.species; let i = $index) {
+                @for (card of suitedCards(); track card.species; let i = $index) {
                     <li>
                         <!-- The name and the type are the button's own text, so
                              they are its accessible name too; aria-pressed
@@ -141,6 +148,7 @@ interface StarterCard {
                     </li>
                 }
             </ul>
+            </div>
             } @else {
             <ul
                 class="grid"
@@ -208,7 +216,7 @@ interface StarterCard {
                     </div>
                 } @else {
                     <p class="hint">{{ t('personality_quiz.choice.hint') }}</p>
-                    @if (view() === 'pair') {
+                    @if (view() === 'suited') {
                     <button #neither type="button" libGameBtn variant="ghost" class="neither" (click)="openGrid()">
                         {{ t('personality_quiz.choice.neither') }}
                     </button>
@@ -231,14 +239,14 @@ interface StarterCard {
     styles: [
         `
             /* Screen space (a CDK pane): real px, and an explicit unitless
-               line-height for every line of text. The two cards keep the
-               narrow frame; the grid view is size full, the partner pick's
+               line-height for every line of text. The three cards keep a
+               narrower frame; the grid view is size full, the partner pick's
                workspace, so its window gets every row the screen can spare.
                On a phone its body is what the column has left (fillBody
                rest), so Back and the confirm row stay on the same screen,
                and a 150px tile puts two columns on a 360px phone. */
-            app-pmd-dialog-frame.pair {
-                width: 520px;
+            app-pmd-dialog-frame.suited {
+                width: 640px;
             }
 
             app-pmd-dialog-frame {
@@ -247,17 +255,29 @@ interface StarterCard {
                 --starter-gap: 6px;
             }
 
+            .cards-box {
+                container-type: inline-size;
+            }
+
+            /* One under the other on an upright phone, three across from
+               480px: never two and one, which would set the newcomer apart. */
             .cards {
                 list-style: none;
                 margin: 0;
                 padding: 0;
                 display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 12px;
+                grid-template-columns: minmax(0, 1fr);
+                gap: 10px;
+            }
+
+            @container (min-width: 480px) {
+                .cards {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                }
             }
 
             /* Portrait beside the words, so the card is one portrait tall
-               and the "Start as …?" row fits under both cards without the
+               and the "Start as …?" row fits under the cards without the
                body scrolling at 1280x720 (probe 2026-12-02: stacked, the
                cards scrolled half out of view once the question opened). */
             .card {
@@ -458,21 +478,24 @@ export class StarterChoiceDialogComponent {
     private readonly neitherButton = viewChild<ElementRef<HTMLButtonElement>>('neither');
     private readonly grid = viewChild<PmdIconGridDirective<StarterCard>>('grid');
 
-    /** The nature's two cards, or every starter (after "Neither, let me choose"). */
-    protected readonly view = signal<'pair' | 'grid'>('pair');
+    /** The nature's three, in card order: its pair, then its newcomer. */
+    private readonly suited: readonly string[] = [...this.data.pair, this.data.newcomer.species];
+
+    /** The nature's three cards, or every starter (after "None of these, let me choose"). */
+    protected readonly view = signal<'suited' | 'grid'>('suited');
     protected readonly selected = signal<string | null>(null);
     /** The cards' portraits (`SpeciesArtCache`): a missing one is the placeholder. */
     private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
     /** Each species' gender, decided once per dialog: a roll is never shown twice differently. */
     private readonly genders = new Map<string, StarterGender | undefined>();
 
-    protected readonly pairCards = computed((): StarterCard[] => this.cardsFor(this.data.pair));
+    protected readonly suitedCards = computed((): StarterCard[] => this.cardsFor(this.suited));
     protected readonly allCards = computed((): StarterCard[] => this.cardsFor(CHOOSABLE_STARTER_SPECIES));
 
     constructor() {
-        // The pair's two first, then the full list (the cache skips the two).
+        // The nature's three first, then the full list (the cache skips the three).
         const subjects = (species: readonly string[]) => species.map(name => speciesPortrait(name));
-        void this.art.load(subjects(this.data.pair)).then(() => this.art.load(subjects(CHOOSABLE_STARTER_SPECIES)));
+        void this.art.load(subjects(this.suited)).then(() => this.art.load(subjects(CHOOSABLE_STARTER_SPECIES)));
     }
 
     /** Choose a card and ask "Start as …?", focus on Yes once it has rendered. */
@@ -497,21 +520,21 @@ export class StarterChoiceDialogComponent {
             this.grid()?.focusCursor();
             return;
         }
-        const index = Math.max(0, this.data.pair.indexOf(was ?? ''));
+        const index = Math.max(0, this.suited.indexOf(was ?? ''));
         afterNextRender(() => this.cardButtons()[index]?.nativeElement.focus(), { injector: this.injector });
     }
 
-    /** "Neither, let me choose": every starter, the cursor on the first. */
+    /** "None of these, let me choose": every starter, the cursor on the first. */
     protected openGrid(): void {
         this.selected.set(null);
         this.view.set('grid');
         afterNextRender(() => this.grid()?.focusCursor(), { injector: this.injector });
     }
 
-    /** Back to the nature's two, focus on the first card. */
+    /** Back to the nature's three, focus on the first card. */
     protected closeGrid(): void {
         this.selected.set(null);
-        this.view.set('pair');
+        this.view.set('suited');
         afterNextRender(() => (this.cardButtons()[0] ?? this.neitherButton())?.nativeElement.focus(), {
             injector: this.injector,
         });
@@ -525,7 +548,9 @@ export class StarterChoiceDialogComponent {
 
     /** The gender the quiz gives `species` (`starterGender`), decided on first ask and kept. */
     protected genderOf(species: string): StarterGender | undefined {
-        if (!this.genders.has(species)) this.genders.set(species, starterGender(species, this.data.pair));
+        if (!this.genders.has(species)) {
+            this.genders.set(species, starterGender(species, this.data.pair, undefined, this.data.newcomer));
+        }
         return this.genders.get(species);
     }
 
@@ -535,7 +560,7 @@ export class StarterChoiceDialogComponent {
             types: this.typesOf(name),
             portraitUrl: this.art.url(speciesPortrait(name)),
             gender: this.genderOf(name),
-            suggested: this.data.pair.includes(name),
+            suggested: this.suited.includes(name),
         }));
     }
 
