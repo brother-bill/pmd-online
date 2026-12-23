@@ -16,7 +16,7 @@ PMD-canon ladder, 10 tiers. Points are cumulative rank points (RP).
 | 1 | Normal | 0 | 16 | 64 | +0% | — |
 | 2 | Bronze | 100 | 20 | 80 | +0.5% | Bronze badge + 500 Poké + 2 Reviver Seeds |
 | 3 | Silver | 300 | 24 | 96 | +1% | Silver badge + 1,000 Poké + Power Band |
-| 4 | Gold | 800 | 28 | 128 | +1.5% | Gold badge + 2,000 Poké + Friend Bow¹ |
+| 4 | Gold | 800 | 28 | 128 | +1.5% | Gold badge + 2,000 Poké + a quest that pays a Friend Bow¹ |
 | 5 | Diamond | 2,000 | 32 | 160 | +2% | Diamond badge + 4,000 Poké + rare orb bundle |
 | 6 | Super | 4,000 | 36 | 192 | +2.5% | Super badge + 6,000 Poké |
 | 7 | Ultra | 7,500 | 40 | 224 | +3% | Ultra badge + 10,000 Poké + rare held item |
@@ -25,7 +25,9 @@ PMD-canon ladder, 10 tiers. Points are cumulative rank points (RP).
 | 10 | Guildmaster | 35,000 | 56 | 320 | +5% | Guildmaster badge + cosmetic team flair (MP-visible) |
 
 ¹ Friend Bow (+10% recruit) intentionally arrives at Gold, when revisit-
-recruiting bosses becomes a core loop.
+recruiting bosses becomes a core loop. Until 2026-12-23 the tier gave the bow
+outright; now the first climb to Gold opens `skitty-first-day`, and that quest
+pays it (see "Gold's quest" below). Every other source of the bow is unchanged.
 
 ² Kangaskhan's limit in spaces, a stack of up to 99 counting as one, the
 way the bag counts slots (doc 57 §2, 2026-12-09). Until 2026-12-06 it was
@@ -93,6 +95,27 @@ stops earlier, so a 6-icon set would need a rule for the top four.
 Rank-ups are evaluated when RP is awarded **in the hub** (mission turn-in,
 doc 05) — never mid-dungeon — so the celebratory dialog + badge + bag
 expansion all happen in one place and bag size can't change during a run.
+
+## Gold's quest (owner, 2026-12-23)
+
+`RankTier.opensQuest` names the quest a tier opens. The first climb to the tier
+writes the profile flag `rank-quest:<quest id>` in the same commit as the tier's
+money (`rankUpsFor`), and the quest waits on that flag (`requires.flag`), not on
+the rank. Each player gets one bow:
+
+- **Reaches Gold now:** 2,000 Poké and the quest. A tier climbed back into
+  after a theft opens nothing again.
+- **Reached Gold before:** no flag, so no quest. They were given the bow.
+- **Old gift not delivered yet** (`OLD_GOLD_GIFT`, a grant ledger row): it is
+  delivered as before when the bag or storage has room. With no room it becomes
+  the quest, which is part of the save, so the bow can be earned on any device.
+  The ledger row is not part of the save.
+- **Another copy of the save is loaded:** a leftover row is dropped when that
+  save has the quest, and waits when that save has not reached Gold. A story
+  quest the loaded copy has not turned in pays its item again
+  (`PendingGrantStore.reopenStoryRewards`).
+
+`friend-bow-quest.spec.ts` plays each of these.
 
 ## Definition of done (M6, rank part)
 

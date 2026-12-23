@@ -10983,6 +10983,17 @@
                     "2": "Pelipper sella el registro de entregas con una dignidad tremenda."
                 }
             },
+            "skitty-first-day": {
+                "intro": {
+                    "1": "Chansey: “Skitty venía hoy a mi mostrador para unirse al gremio. No ha llegado, cielo.”",
+                    "2": "Chansey: “El camino cruza el Campo Relámpago, y a Skitty le dan miedo los truenos. Por favor, buscad a Skitty y traedlo al pueblo.”"
+                },
+                "outro": {
+                    "1": "Skitty escribe su nombre en el libro de Chansey. Ya es miembro del gremio.",
+                    "2": "Chansey: “Tengo un Lazo Amistad para vosotros, cielo. Yo lo llevaba cuando era nueva aquí y no conocía a nadie.”",
+                    "3": "Chansey: “Dádselo a vuestro líder para que lo lleve. Más Pokémon de los que venzáis en las mazmorras querrán unirse a vosotros.”"
+                }
+            },
             "genie-stormfront": {
                 "intro": {
                     "1": "Maractus: “Ahora las lluvias llegan todas de golpe: las llanuras se inundan y luego se agrietan de sequía durante semanas.”",
@@ -11982,7 +11993,8 @@
                 "now": "¡Ahora sois un equipo de rescate de rango {{rank}}!",
                 "reward": "¡Recompensa de rango: {{money}} Poké! La bolsa tiene ahora {{slots}} espacios.",
                 "repeat": "La recompensa de este rango ya se os pagó la primera vez que lo alcanzasteis, así que esta vez el gremio os da un objeto: {{item}}. La bolsa tiene ahora {{slots}} espacios.",
-                "recipe": "📜 Nueva receta: {{name}}"
+                "recipe": "📜 Nueva receta: {{name}}",
+                "quest": "📌 Nuevo trabajo en el tablón de anuncios: {{title}}"
             },
             "rescue-job": {
                 "detail": "Cayó en {{dungeon}} · S{{floor}} · misma semilla · {{rp}} RP",
@@ -17268,6 +17280,7 @@
             "temporal-echo": "El segundo que se escapó",
             "nightmare-patient": "El que no despierta",
             "canyon-post": "La carta que nadie podía entregar",
+            "skitty-first-day": "El primer día de Skitty",
             "genie-stormfront": "Dos tormentas, un cielo",
             "genie-landsong": "El surco fértil",
             "tao-embers": "La verdad entre las cenizas",

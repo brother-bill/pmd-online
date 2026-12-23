@@ -809,6 +809,8 @@ describe('player wiki derived tables', () => {
     it('reproduces the rank ladder, the Trade Post’s stall rule and the badges', () => {
         expect(RANK_TABLE.rows.map(row => row[0])).toEqual(RANK_TIERS.map(tier => tier.name));
         expect(RANK_TABLE.rows[0][2]).toBe(String(RANK_TIERS[0].bagSlots));
+        const reward = RANK_TABLE.headings.indexOf('Reward');
+        expect(RANK_TABLE.rows.find(row => row[0] === 'Gold')?.[reward]).toBe('2,000 Poké, a side quest that gives a Friend Bow, 2 Quick Chat phrases');
         const stalls = RANK_TABLE.headings.indexOf('Trade Post stalls');
         expect(RANK_TABLE.rows.map(row => row[stalls])).toEqual(RANK_TIERS.map(tier => String(stallSlotsForTier(tier.tier))));
         expect([...RANK_BADGE_ART, ...RANK_BADGE_GLYPH].sort()).toEqual(RANK_TIERS.map(tier => tier.name).sort());

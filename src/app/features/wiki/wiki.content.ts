@@ -20,13 +20,13 @@ import { HOME_TIERS } from '../../shared/config/home.config';
 import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config/item-registry';
 import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
-import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
+import { RANK_TIERS, RP_AWARDS, type RankTier } from '../../shared/config/rank.config';
 import { firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { RESCUE_REWARD_ITEMS, rescueRewardRp } from '../dungeon/lib/rescue-reward/rescue-reward';
 import { SHARE_CODE_LENGTH } from '../../shared/lib/net/share-code';
-import { STORY_QUESTS } from '../story/config/story-quests';
+import { STORY_QUESTS, getStoryQuest } from '../story/config/story-quests';
 import { JIRACHI_WEEK_LENGTH } from '../story/lib/jirachi-week';
 import { TRAP_DEFS, TrapType, trapDisplayName, type TrapBand } from '../../shared/config/trap-table';
 import { enemySpringsTrap, trapUseLimit } from '../../shared/config/trap-rules';
@@ -1204,6 +1204,12 @@ const HOME_STORAGE_BY_TIER = HOME_TIERS.map(
 export const RANK_BADGE_ART = RANK_TIERS.filter(tier => tier.badge.image).map(tier => tier.name);
 export const RANK_BADGE_GLYPH = RANK_TIERS.filter(tier => !tier.badge.image).map(tier => tier.name);
 
+/** The item the side quest a rank opens pays (`RankTier.opensQuest`), by name; none for a rank that opens no quest. */
+function rankQuestItem(tier: RankTier): string | undefined {
+    const item = tier.opensQuest ? getStoryQuest(tier.opensQuest)?.reward.item : undefined;
+    return item && (getItemDef(item)?.name ?? item);
+}
+
 export const RANK_TABLE: WikiTable = {
     caption: 'The rank ladder: what each rank opens',
     headings: ['Rank', 'Rank points', 'Bag slots', 'Kangaskhan storage (spaces)', 'Recruit bonus', 'Trade Post stalls', 'Reward'],
@@ -1214,6 +1220,8 @@ export const RANK_TABLE: WikiTable = {
             const name = getItemDef(item.itemId)?.name ?? item.itemId;
             rewards.push(item.qty > 1 ? `${name} ×${item.qty}` : name);
         }
+        const questItem = rankQuestItem(tier);
+        if (questItem) rewards.push(`a side quest that gives a ${questItem}`);
         if (tier.unlocksPhrases?.length) rewards.push(`${tier.unlocksPhrases.length} Quick Chat phrases`);
         return [
             tier.name,
@@ -3215,6 +3223,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The ladder', paragraphs: [
                 `Rank points come from jobs, side quests, rescues and first clears, and the table below says how many each pays. A job pays when you turn it in at the bulletin board; a finished rescue is turned in for you when you are back in the square. The one thing that takes points away is stealing from a Kecleon shop: ${BALANCE.kecleonTheftRpPenaltyPer100} points for every 100 Poké of loot, rounded up, at most ${BALANCE.kecleonTheftRpPenaltyCap}, and never below zero. Rank changes in town, not during a run.`,
                 `Each rank opens more: a bigger bag, more room in Kangaskhan’s storage, a better chance that a wild Pokémon asks to join, and more stalls at the Trade Post. Reaching a rank also pays its reward once: drop below it and climb back, and you get ${BALANCE.rankRepeatReward.qty === 1 ? 'one' : BALANCE.rankRepeatReward.qty} ${getItemDef(BALANCE.rankRepeatReward.itemId)?.name ?? 'item'} instead. The ladder table lists all four for every rank.`,
+                ...RANK_TIERS.flatMap(tier => {
+                    const item = rankQuestItem(tier);
+                    return item ? [`Reaching ${tier.name} for the first time also puts a side quest on the bulletin board, and finishing it gives a ${item}. Teams that reached ${tier.name} before this quest was added were given the ${item} then, so they do not see it.`] : [];
+                }),
                 ...(RANK_BADGE_GLYPH.length ? [`${listAnd(RANK_BADGE_GLYPH)} still show an emoji badge.`] : []),
             ], table: RP_SOURCE_TABLE, extraTable: RANK_TABLE },
             { title: 'The bulletin board', bullets: [

@@ -106,6 +106,8 @@ import {
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import {
+    OLD_GOLD_GIFT,
+    oldGoldGiftState,
     rankRepeatGrantId,
     rankUpsFor,
     unrecordedHeldTierFlags,
@@ -4070,6 +4072,11 @@ export class SaveService {
             const prizes = tier.repeat
                 ? [{ id: rankRepeatGrantId(tier.tier, repeatKey), ...BALANCE.rankRepeatReward }]
                 : tier.rewardItems.map(reward => ({ id: `rank:${tier.tier}:${reward.itemId}`, ...reward }));
+            // The replay of a turn-in committed before Gold opened a quest:
+            // that commit wrote no quest flag, so the bow itself is still due.
+            if (!tier.repeat && tier.tier === OLD_GOLD_GIFT.tier && oldGoldGiftState(await this.getProfile()) === 'owed') {
+                prizes.push({ id: OLD_GOLD_GIFT.grantId, itemId: OLD_GOLD_GIFT.itemId, qty: OLD_GOLD_GIFT.qty });
+            }
             for (const prize of prizes) {
                 const queued = await this.grants.enqueue({ id: prize.id, itemId: prize.itemId, qty: prize.qty, source: 'rank' });
                 // A failed insert may be reported as a duplicate by the store.
@@ -4242,6 +4249,11 @@ export class SaveService {
             }
         });
         this.missionsNormalised = false;
+        // A story quest this device already paid, on a save that has not
+        // turned it in, is due its item again.
+        await this.grants.reopenStoryRewards(
+            new Set((blob.missions ?? []).filter(mission => mission.status === 'claimed').map(mission => mission.id)),
+        );
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
 
         // Opaque extras last: their collections may not exist in this build,

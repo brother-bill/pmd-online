@@ -4,6 +4,7 @@ import { isRecord } from '../../../shared/lib/util/is-record';
 import { migrateStoryRecord } from '../lib/story-record';
 import type { QuestBoardId } from '../../../core/dialogs/bulletin-board.dialog';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import { rankQuestFlag } from '../../../shared/lib/rank/rank-rewards';
 import { TM_KECLEON_COAT } from '../../../shared/config/shops/kecleon-shop.config';
 import { jirachiDayBeat } from '../lib/jirachi-week';
 import { KECLEON_MESSAGES_BEAT } from '../lib/campaigns/act2-epilogue.campaign';
@@ -43,6 +44,8 @@ export interface StoryQuestDef {
          * jobs were board jobs).
          */
         notBeat?: string;
+        /** A profile flag that must be set: a rank's quest waits on the one its tier writes (`rankQuestFlag`). */
+        flag?: string;
     };
     /**
      * Shown when accepting (StoryTextDialog): i18n keys, one per box, named
@@ -597,6 +600,30 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         setsFlags: ['canyon_letter_delivered'],
     }),
 
+    // ─── Gold rank: the Friend Bow (owner 2026-12-23) ───
+    // Opened by the first climb to Gold (`RankTier.opensQuest`), never by
+    // holding the rank: a team that reached Gold before was given the bow.
+    // The bow is the pay, so no money, and the least rank points a quest
+    // pays. Lightning Field is open to every Gold team, whatever it has
+    // cleared.
+    quest({
+        id: 'skitty-first-day',
+        titleKey: 'story.quest-title.skitty-first-day',
+        requires: { flag: rankQuestFlag('skitty-first-day') },
+        intro: [
+            'story.quest.skitty-first-day.intro.1',
+            'story.quest.skitty-first-day.intro.2',
+        ],
+        outro: [
+            'story.quest.skitty-first-day.outro.1',
+            'story.quest.skitty-first-day.outro.2',
+            'story.quest.skitty-first-day.outro.3',
+        ],
+        mission: { type: 'rescue', dungeonId: 'lightning-field', targetFloor: 3, client: 'Chansey', target: 'Skitty' },
+        reward: { money: 0, rp: 20, item: 'friend_bow' },
+        setsFlags: ['skitty_joined_guild'],
+    }),
+
     // ─── Band 4: the storm genies (Gold) ───
     quest({
         id: 'genie-stormfront',
@@ -778,6 +805,7 @@ export function availableStoryQuests(input: {
         if (r.rankTier && input.rankTier < r.rankTier) return false;
         if (r.beat && !input.beats.has(r.beat)) return false;
         if (r.notBeat && input.beats.has(r.notBeat)) return false;
+        if (r.flag && input.storyFlags[r.flag] !== true) return false;
         // A prerequisite quest counts once claimed (its first flag is set)
         return prerequisiteQuests(r).every(prior => {
             const flag = flagFor(prior);
