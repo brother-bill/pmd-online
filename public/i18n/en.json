@@ -13485,6 +13485,12 @@
             },
             "hearts": "Hearts {{n}} of {{max}}",
             "cashoutAmount": "Cash out {{amount}} P",
+            "cashoutConfirm": {
+                "title": "Cash out?",
+                "body": "Take your {{amount}} P and end this run. Your army, kit and pouch go with it.",
+                "confirm": "Cash out",
+                "cancel": "Keep fighting"
+            },
             "start": {
                 "title": "The army run",
                 "lede": "Entry costs {{fee}} P from your carried Poké. Marowak offers you three Pokémon and you pick one to start, and after every bout you take one more, up to {{cap}}. Climb {{bouts}} bouts: every win adds a prize to your purse, and you may cash out between bouts. Each lost bout costs one of your {{hearts}} hearts, and only the Final takes a bet.",
