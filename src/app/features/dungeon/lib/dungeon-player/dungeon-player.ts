@@ -2268,7 +2268,16 @@ export class DungeonPlayer {
         return this.animationDriver?.preloadAnimations?.(names) ?? Promise.resolve();
     }
 
+    /**
+     * The speed-up pose, never over a swing, for the reason `playDamageFlash`
+     * gives. A move that raises its user's Speed (Trailblaze, Agility) lands
+     * the raise at its own hit frame, so this used to replace the swing every
+     * time: solo the turn waited out the engine's 2s bound, and a co-op guest
+     * fell behind for good (player report 2026-12-23, #7664). The log line and
+     * the arrows still say the raise.
+     */
     public async playSpeedUpAnim(): Promise<void> {
+        if (this.isAttacking) return;
         const dir = this.currentDirection as Direction8;
         if (!this.animationDriver?.hasAnimation?.('Double', dir)) return;
 
@@ -2279,7 +2288,9 @@ export class DungeonPlayer {
                 if (resolved) return;
                 resolved = true;
                 this.sprite.off('animationcomplete', handler);
-                this.animationDriver?.setIdle(dir);
+                // A swing that started during the pose (a Quick Seed, then a
+                // move) is left to end by itself.
+                if (!this.isAttacking) this.animationDriver?.setIdle(dir);
                 resolve();
             };
             const handler = () => finish();
