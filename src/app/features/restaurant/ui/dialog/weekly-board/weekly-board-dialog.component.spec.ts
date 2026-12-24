@@ -75,6 +75,14 @@ describe('WeeklyBoardDialogComponent', () => {
             ['3', 'Ash (you)', '640', '12'],
         ]);
         expect([...root.querySelectorAll('tr.you')]).toHaveLength(1);
+        // The row says the save's best, so the line over the table does not say it again.
+        expect(text('.best')).toBeNull();
+    });
+
+    it('keeps the save\'s best above a board whose own row is another one', async () => {
+        const better = { ...PLAYED, weekly: { ...PLAYED.weekly!, takings: 900, served: 15 } };
+        const { text } = await render([BOARD], better);
+        expect(text('.best')).toBe('Your best this week: 900 takings, 15 served.');
     });
 
     it('has a line for an empty board, and one of its own for last week’s', async () => {

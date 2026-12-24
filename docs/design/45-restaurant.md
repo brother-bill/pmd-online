@@ -3182,12 +3182,16 @@ lazy chunk, `cafe-weekly-fetch.ts`.
   up under the account the guest's save moves into, and is that account's
   from then on.
 - **The results** say where the best stands: on the board, not sent yet, kept
-  on this device until the player signs in, or too late for its week.
+  on this device until the player signs in, or too late for its week. The pay
+  and these lines stand above the dishes, so no screen hides them under its
+  scroll.
 - **The board** is `WeeklyBoardDialogComponent`, opened from the shift's
   results and from the records board. The start card has no button for it
   (§20.3 proposed one). It shows this week, with last week's final board one
   button away, in api-time's order and with its ranks. The player's own best
-  of this week is read off the save, so a guest sees it too.
+  of this week is read off the save, so a guest sees it too. It goes when the
+  board's own row says the same. Pictures:
+  [`previews/cafe-friends-board/`](previews/cafe-friends-board/README.md).
 - **The takings ceiling** per row (§20.4) was not built. The server holds a
   result to one bound for every row, `CAFE_WEEKLY_LIMITS`.
 

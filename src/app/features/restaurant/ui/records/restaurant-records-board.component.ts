@@ -30,10 +30,12 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
     imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.records.title')">
-            <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
-            <h2 class="title" pmdDialogHeader tabindex="-1" data-lib-focus-target cdkFocusInitial>
-                {{ t('story.restaurant.records.title') }}
-            </h2>
+            <div pmdDialogHeader>
+                <p class="cafe-name">{{ cafeName() }}</p>
+                <h2 class="title" tabindex="-1" data-lib-focus-target cdkFocusInitial>
+                    {{ t('story.restaurant.records.title') }}
+                </h2>
+            </div>
             <div class="body">
                 <p class="level">
                     {{ t('story.restaurant.records.level', { level: v.level, stars: v.xp }) }}

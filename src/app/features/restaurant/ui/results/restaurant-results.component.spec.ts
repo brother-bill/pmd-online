@@ -154,13 +154,16 @@ describe('RestaurantResultsComponent pay lines', () => {
             TestBed.resetTestingModule();
             // An earlier best's place on the board is not this shift's news.
             standing.set('sent');
-            expect(render(touched, null).querySelector('.standing')!.textContent).toBe('');
+            expect(render(touched, null).querySelector('.standing')).toBeNull();
         });
 
         it('says where the best stands with the friends board, as the answer comes in', () => {
             standing.set('waiting');
-            const line = render(WEEKLY, null).querySelector('.standing')!;
-            expect(line.getAttribute('role')).toBe('status');
+            const root = render(WEEKLY, null);
+            const line = root.querySelector('.standing')!;
+            expect(line.closest('[role="status"]')).not.toBeNull();
+            // Above the dishes: a computer's and a sideways phone's scroll hid it below them.
+            expect(line.compareDocumentPosition(root.querySelector('.dishes')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
             expect(line.textContent).toBe('story.restaurant.weekly.board.standing.waiting');
             standing.set('sent');
             TestBed.tick();

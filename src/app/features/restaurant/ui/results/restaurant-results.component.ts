@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { CafeWeeklyService, type CafeWeeklyStanding } from '../../services/cafe-weekly.service';
@@ -42,9 +43,10 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
  * already paid, and a run day says what went into the wallet and, on the
  * day that adds the run's bonus, why that is more than its share.
  *
- * The Weekly Shift's also say where its best stands with the friends board
- * (§20.3), which changes in place when a send is answered, and open that
- * board on top.
+ * The Weekly Shift's lead with the pay, the week's best and where that best
+ * stands with the friends board (§20.3), above the dishes, so no screen
+ * hides them under its scroll. The standing changes in place when a send is
+ * answered. The board opens on top.
  *
  * Closes with `'continue'` (the lobby; in a run, planning — or back to the
  * lobby once the run is over) or `'leave'` (out of the door; in a run the
@@ -55,16 +57,21 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
     selector: 'app-restaurant-results',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [ItemIconComponent, LibGameButtonDirective, NgTemplateOutlet, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
-            <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
-            <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
+            <div pmdDialogHeader>
+                <p class="cafe-name">{{ cafeName() }}</p>
+                <h2 class="title">{{ title() }}</h2>
+            </div>
             <div class="body">
                 <p class="stars">
                     <span aria-hidden="true" class="glyphs">{{ starGlyphs() }}</span>
                     <span>{{ t('story.restaurant.results.stars', { stars: s.stars }) }}</span>
                 </p>
+                @if (data.mode === 'weekly') {
+                    <ng-container [ngTemplateOutlet]="pay" />
+                }
                 @if (s.run; as run) {
                     <p class="ledger">
                         {{ t('story.restaurant.results.ledger', { served: s.served, lost: s.lost, limit: run.limit }) }}
@@ -92,6 +99,17 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
                     <div class="total"><dt>{{ t('story.restaurant.results.takings') }}</dt><dd><span class="coin" aria-hidden="true">💰</span>{{ s.takings }}</dd></div>
                 </dl>
 
+                @if (data.mode !== 'weekly') {
+                    <ng-container [ngTemplateOutlet]="pay" />
+                }
+
+                @if (s.run?.tomorrow; as tomorrow) {
+                    <p class="tomorrow">
+                        {{ t('story.restaurant.day.tomorrow', { day: tomorrow.day, title: t(tomorrow.titleKey) }) }}
+                    </p>
+                }
+            </div>
+            <ng-template #pay>
                 <div class="pay" role="status">
                     @for (line of payLines(); track $index) {
                         <p>
@@ -104,18 +122,11 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
                             {{ line.text }}
                         </p>
                     }
+                    @if (standing(); as where) {
+                        <p class="standing">{{ where }}</p>
+                    }
                 </div>
-
-                @if (data.mode === 'weekly') {
-                    <p class="standing" role="status">{{ standing() }}</p>
-                }
-
-                @if (s.run?.tomorrow; as tomorrow) {
-                    <p class="tomorrow">
-                        {{ t('story.restaurant.day.tomorrow', { day: tomorrow.day, title: t(tomorrow.titleKey) }) }}
-                    </p>
-                }
-            </div>
+            </ng-template>
             <div class="actions" pmdDialogFooter>
                 <button type="button" libGameBtn variant="secondary" cdkFocusInitial (click)="close('continue')">
                     {{ continueLabel() }}

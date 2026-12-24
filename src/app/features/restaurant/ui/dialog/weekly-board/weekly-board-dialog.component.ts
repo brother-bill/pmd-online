@@ -25,7 +25,8 @@ type BoardWeek = 'this' | 'last';
  * says "(you)" in words, not by color alone. Loading, an empty board, no
  * account and no answer each have their own line, the last with Try again.
  * The player's own best of this week is read off the save, so it shows in
- * all of them, a guest's too.
+ * all of them, a guest's too, and goes only when the board's own row says
+ * the same.
  *
  * Before reading, it sends a best the server has not answered for
  * (`sendBest`), so a shift finished offline is on the board it opens.
@@ -62,7 +63,7 @@ type BoardWeek = 'this' | 'last';
                 </button>
             </div>
             <p class="about">{{ t('story.restaurant.weekly.board.about') }}</p>
-            @if (shown() === 'this') {
+            @if (shown() === 'this' && !listed()) {
                 <p class="best">
                     @if (best(); as own) {
                         {{ t('story.restaurant.weekly.best', { takings: own.takings, served: own.served }) }}
@@ -207,6 +208,11 @@ export class WeeklyBoardDialogComponent {
     protected readonly rows = computed(() => {
         const state = this.state();
         return state.kind === 'board' ? state.board.rows : [];
+    });
+    /** The board's own row is the save's best: said once. A best not sent yet, or beaten elsewhere, is not. */
+    protected readonly listed = computed(() => {
+        const best = this.best();
+        return best !== null && this.rows().some(row => row.you && row.takings === best.takings && row.served === best.served);
     });
     protected readonly weekName = computed(() =>
         this.t(this.shown() === 'this' ? 'story.restaurant.weekly.board.thisWeek' : 'story.restaurant.weekly.board.lastWeek'),
