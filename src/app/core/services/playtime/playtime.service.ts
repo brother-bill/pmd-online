@@ -1,13 +1,23 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { addPlaytime, isPlaytimeDeviceId, playtimeRecordOf, totalPlaytimeSeconds } from '../../../shared/lib/records/playtime-records';
+import {
+    addPlaytime,
+    devicePlaytimeSeconds,
+    isPlaytimeDeviceId,
+    playtimeRecordOf,
+    raisePlaytime,
+    totalPlaytimeSeconds,
+    type PmdPlaytimeRecord,
+} from '../../../shared/lib/records/playtime-records';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { DatabaseService } from '../database/database.service';
 import { InputDeviceService } from '../input/input-device.service';
 import { SaveService } from '../save/save.service';
 import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
+import { readPendingRestore, readSaveOwner } from '../sync/save-owner';
+import { forgetUnsavedPlaytime, readUnsavedPlaytime, removeUnsavedPlaytime, writeUnsavedPlaytime } from './unsaved-playtime';
 
 /** This device's id for the playtime record. Global, not slot-scoped: one device, every slot. */
 export const PLAYTIME_DEVICE_KEY = 'pmd.playtime.device';
@@ -19,6 +29,21 @@ export function playtimeLockName(databaseName: string): string {
 
 /** Where the lock stands for the stretch in progress. `free`: no Web Locks here, count without. */
 type LockState = 'none' | 'asking' | 'held' | 'denied' | 'free';
+
+/** Whole seconds in the save: every device's, and this one's own entry. */
+interface StoredPlaytime {
+    readonly total: number;
+    readonly own: number;
+}
+
+/** Seconds on their way to the save. */
+interface PlaytimeWrite {
+    readonly ms: number;
+    /** The save generation they were counted against. */
+    readonly generation: number;
+    /** A note holds them now (`keepUnsaved`): this write leaves them to it. */
+    noted: boolean;
+}
 
 /**
  * Active play time (#5150): how long somebody was actually playing, counted
@@ -45,13 +70,21 @@ type LockState = 'none' | 'asking' | 'held' | 'denied' | 'free';
  *
  * **Writes.** The counted seconds go to the save through
  * `SaveService.mutateTownRecords(addPlaytime(...))` every `flushIntervalMs`
- * while there are some, and at once when the tab goes hidden or the page is
- * hidden (`pagehide`); never per input. Whole seconds only: the fraction
- * waits for the next write. A restore or reset in between
+ * while there are some, and at once when the tab goes hidden; never per
+ * input. Whole seconds only: the fraction waits for the next write. A
+ * restore or reset in between
  * (`DatabaseService.saveGeneration` moved) drops what was counted against
  * the save it replaced. The write never marks the cloud save dirty: the
- * record rides along with the next push of something else. Nothing unsaved
- * is copied to localStorage, so a crash loses at most one interval.
+ * record rides along with the next push of something else.
+ *
+ * **A page that goes away.** A write started on `pagehide` does not land
+ * when the player never comes back. So the seconds not known to be in the
+ * save go to localStorage there and then (`unsaved-playtime.ts`), for this
+ * save slot and the account its save belongs to, and the note is what puts
+ * them in the save: at once if the page lives, else at the next boot, or at
+ * the next stretch of a tab still open. A note names the entry it raises,
+ * so it counts once however often it is settled. A crash, which has no
+ * `pagehide`, still loses at most one interval.
  */
 @Injectable({ providedIn: 'root' })
 export class PlaytimeService {
@@ -73,13 +106,15 @@ export class PlaytimeService {
     readonly sessionSeconds = this.session.asReadonly();
 
     private started = false;
-    /** Total in the save as last read or written; null until the first read. */
-    private stored: number | null = null;
+    /** The slot this page's save is in: another tab may move the pointer. */
+    private readonly slot = activeSaveSlot();
+    /** What the save holds as last read or written, a note's seconds included; null until the first read. */
+    private stored: StoredPlaytime | null = null;
     private storedLoad: Promise<void> | null = null;
     /** Counted, not written yet (ms, sub-second remainder included). */
     private unsavedMs = 0;
-    /** Taken by a write in flight: still shown, not counted again. */
-    private writingMs = 0;
+    /** Writes in flight: their seconds are still shown, not counted again. */
+    private readonly writing = new Set<PlaytimeWrite>();
     private sessionMs = 0;
     /** The save generation the unsaved milliseconds belong to. */
     private generation = 0;
@@ -112,12 +147,18 @@ export class PlaytimeService {
         };
         const pagehide = () => {
             this.endStretch();
-            void this.flush();
+            void (this.keepUnsaved() ? this.settle() : this.flush());
         };
+        const offReplaced = this.db.onSaveReplaced(() => forgetUnsavedPlaytime(this.slot));
+        // What the last page here could not save. Asked for once the save is
+        // open: a write queued before that would hold the queue a failed
+        // open's recovery needs.
+        void this.db.ready.then(() => this.settle());
         this.document.addEventListener('visibilitychange', visibility);
         win.addEventListener('pagehide', pagehide);
         this.destroyRef.onDestroy(() => {
             offInput();
+            offReplaced();
             this.document.removeEventListener('visibilitychange', visibility);
             win.removeEventListener('pagehide', pagehide);
             this.endStretch();
@@ -180,13 +221,13 @@ export class PlaytimeService {
     private askLock(at: number): void {
         const locks = this.document.defaultView?.navigator.locks;
         if (!locks) {
-            this.lockState = 'free';
+            this.startCounting('free');
             return;
         }
         this.lockState = 'asking';
         this.lastAsk = at;
         const ticket = this.lockTicket;
-        const name = playtimeLockName(saveDatabaseName(activeSaveSlot()));
+        const name = playtimeLockName(saveDatabaseName(this.slot));
         let request: Promise<unknown>;
         try {
             request = locks.request(name, { mode: 'exclusive', ifAvailable: true }, lock => {
@@ -195,7 +236,7 @@ export class PlaytimeService {
                     this.lockState = 'denied';
                     return undefined;
                 }
-                this.lockState = 'held';
+                this.startCounting('held');
                 // Credit runs from the grant, not from the input that asked.
                 if (this.previous !== null) this.previous = Math.max(this.previous, performance.now());
                 return new Promise<void>(resolve => {
@@ -208,8 +249,19 @@ export class PlaytimeService {
         request.catch(() => {
             // A browser whose Web Locks refuse outright (a sandboxed frame)
             // has no lock to share: count as if it had none.
-            if (ticket === this.lockTicket && this.lockState === 'asking') this.lockState = 'free';
+            if (ticket === this.lockTicket && this.lockState === 'asking') this.startCounting('free');
         });
+    }
+
+    /**
+     * This tab counts from here. Another one may have counted since the save
+     * was last read, or closed with seconds it could not save: take those
+     * in, and read where this device's entry stands.
+     */
+    private startCounting(state: 'held' | 'free'): void {
+        this.lockState = state;
+        void this.settle();
+        if (this.stored !== null) this.readStored();
     }
 
     private credit(ms: number): void {
@@ -233,8 +285,7 @@ export class PlaytimeService {
         this.generation = now;
         this.unsavedMs = 0;
         this.stored = null;
-        this.storedLoad = null;
-        this.loadStored();
+        this.readStored();
     }
 
     /**
@@ -255,38 +306,104 @@ export class PlaytimeService {
         this.adoptGeneration();
         const seconds = Math.floor(this.unsavedMs / 1000);
         if (seconds <= 0) return Promise.resolve();
-        const ms = seconds * 1000;
-        this.unsavedMs -= ms;
-        this.writingMs += ms;
         const generation = this.generation;
+        const writing: PlaytimeWrite = { ms: seconds * 1000, generation, noted: false };
+        this.unsavedMs -= writing.ms;
+        this.writing.add(writing);
         const deviceId = this.deviceId();
         const write = this.db.withSaveMutation(generation, () => true, owned =>
             this.save.mutateTownRecords(current => {
-                if (!owned()) return { patch: {}, result: null };
+                if (!owned() || writing.noted) return { patch: {}, result: null };
                 const playtime = addPlaytime(playtimeRecordOf(current.playtime), deviceId, seconds);
-                return { patch: { playtime }, result: totalPlaytimeSeconds(playtime) };
+                return { patch: { playtime }, result: playtime };
             }));
-        return write.then(total => {
-            this.writingMs -= ms;
-            if (total !== null && generation === this.generation) this.stored = total;
+        return write.then(playtime => {
+            this.writing.delete(writing);
+            // Noted meanwhile: `stored` already counts them.
+            if (playtime !== null && !writing.noted) this.nowStored(playtime, generation);
             this.publish();
         }, (error: unknown) => {
-            this.writingMs -= ms;
-            // Not written: they go back for the next write, unless the save they
-            // were counted against has been replaced meanwhile.
-            if (generation === this.db.saveGeneration && generation === this.generation) this.unsavedMs += ms;
+            this.writing.delete(writing);
+            // Not written: they go back for the next write, unless a note has
+            // them or the save they were counted against has been replaced.
+            if (!writing.noted && generation === this.db.saveGeneration && generation === this.generation) {
+                this.unsavedMs += writing.ms;
+            }
             this.publish();
             throw error;
         }).then(() => undefined, this.crashReports.reportRejection('playtime'));
     }
 
-    /** Read the save's total once (and again after a restore). */
+    /**
+     * Hand every second not known to be in the save to a note in
+     * localStorage, those of a write in flight included: whether it lands is
+     * no longer this page's to see. False when there is nothing to keep, or
+     * no note can be: storage refused it, the save has not been read yet, or
+     * a restore is half way (`readPendingRestore`), so it is nobody's.
+     */
+    private keepUnsaved(): boolean {
+        this.adoptGeneration();
+        if (this.stored === null || readPendingRestore(this.slot)) return false;
+        const counted = Math.floor(this.unsavedMs / 1000) * 1000;
+        const writes = this.pendingWrites();
+        const seconds = (counted + sumMs(writes)) / 1000;
+        if (seconds <= 0) return false;
+        if (!writeUnsavedPlaytime(this.slot, readSaveOwner(this.slot), this.stored.own, seconds)) return false;
+        this.unsavedMs -= counted;
+        for (const write of writes) write.noted = true;
+        this.stored = { total: this.stored.total + seconds, own: this.stored.own + seconds };
+        this.storedLoad = null; // a read under way does not know of the note
+        return true;
+    }
+
+    /** Put what the notes for this save hold into it, then drop them. */
+    private settle(): Promise<void> {
+        const notes = () => readUnsavedPlaytime(this.slot, readSaveOwner(this.slot));
+        if (readPendingRestore(this.slot) || notes().length === 0) return Promise.resolve();
+        const generation = this.db.saveGeneration;
+        const deviceId = this.deviceId();
+        const write = this.db.withSaveMutation(generation, () => true, owned =>
+            this.save.mutateTownRecords(current => {
+                if (!owned()) return { patch: {}, result: null };
+                const before = playtimeRecordOf(current.playtime);
+                // Read again: another tab may have settled them during the wait.
+                const settled = notes();
+                const playtime = settled.reduce((record, note) => raisePlaytime(record, deviceId, note.base, note.seconds), before);
+                return { patch: playtime === before ? {} : { playtime }, result: { playtime, settled } };
+            }));
+        return write.then(result => {
+            if (result === null) return;
+            removeUnsavedPlaytime(result.settled);
+            this.nowStored(result.playtime, generation);
+            this.publish();
+        }).catch(this.crashReports.reportRejection('playtime/unsaved'));
+    }
+
+    /** The save holds this record: a read started before it is out of date. */
+    private nowStored(record: PmdPlaytimeRecord, generation: number): void {
+        if (generation !== this.generation) return;
+        this.stored = { total: totalPlaytimeSeconds(record), own: devicePlaytimeSeconds(record, this.deviceId()) };
+        this.storedLoad = null;
+    }
+
+    /** Writes in flight whose seconds are neither known to be in the save nor in a note. */
+    private pendingWrites(): PlaytimeWrite[] {
+        return [...this.writing].filter(write => !write.noted && write.generation === this.generation);
+    }
+
+    /** Read what the save holds, unless it is known or being read. */
     private loadStored(): void {
-        if (this.stored !== null || this.storedLoad) return;
+        if (this.stored === null && !this.storedLoad) this.readStored();
+    }
+
+    private readStored(): void {
         const generation = this.generation;
         const load = this.save.getTownRecords().then(records => {
             if (generation !== this.generation || this.storedLoad !== load) return;
-            this.stored ??= totalPlaytimeSeconds(playtimeRecordOf(records.playtime));
+            // With a write in flight the record may or may not hold it: the
+            // write says what the save holds when it lands.
+            if (this.pendingWrites().length > 0) this.storedLoad = null;
+            else this.nowStored(playtimeRecordOf(records.playtime), generation);
             this.publish();
         }, (error: unknown) => {
             if (this.storedLoad === load) this.storedLoad = null;
@@ -311,7 +428,7 @@ export class PlaytimeService {
 
     private publish(): void {
         this.lastPublish = performance.now();
-        this.total.set((this.stored ?? 0) + Math.floor((this.unsavedMs + this.writingMs) / 1000));
+        this.total.set((this.stored?.total ?? 0) + Math.floor((this.unsavedMs + sumMs(this.pendingWrites())) / 1000));
         this.session.set(Math.floor(this.sessionMs / 1000));
     }
 
@@ -338,4 +455,8 @@ export class PlaytimeService {
         }
         return (this.device = minted);
     }
+}
+
+function sumMs(writes: readonly PlaytimeWrite[]): number {
+    return writes.reduce((sum, write) => sum + write.ms, 0);
 }

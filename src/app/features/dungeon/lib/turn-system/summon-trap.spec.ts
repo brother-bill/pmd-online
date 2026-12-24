@@ -436,6 +436,7 @@ describe('the Summon Trap is spent after its uses (BALANCE.trapSummonUses)', () 
         expect(handler.checkTile(ally, ROOM_TRAP, context)).toEqual({
             type: 'trap',
             trapType: TrapType.Summon,
+            hiddenTrap: true,
         });
     });
 
@@ -609,7 +610,7 @@ describe('wild Pokémon do not spring the traps that call more of them', () => {
             });
             // …and it is still there for the player's side
             const leader = { ...wildPokemon(ROOM_TRAP, false), id: 'player', isPlayer: true } as DungeonEntity;
-            expect(handler.checkTile(leader, ROOM_TRAP, context)).toEqual({ type: 'trap', trapType });
+            expect(handler.checkTile(leader, ROOM_TRAP, context)).toEqual({ type: 'trap', trapType, hiddenTrap: true });
         });
     }
 
@@ -631,6 +632,7 @@ describe('wild Pokémon do not spring the traps that call more of them', () => {
         expect(handler.checkTile(wild, ROOM_TRAP, context)).toEqual({
             type: 'trap',
             trapType: TrapType.Slumber,
+            hiddenTrap: true,
         });
     });
 

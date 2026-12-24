@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest, type FakeSprite } from '../../../../../testing/phaser-scene.fake';
 import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import type { CampGround } from '../../../home/lib/camps/camp-layout';
@@ -61,5 +61,21 @@ describe('CampResidents and the sheets they draw from (doc 65 §5)', () => {
         other.destroy();
         expect(camp.report().map(r => r.id).sort()).toEqual(['a', 'b']);
         camp.destroy();
+    });
+
+    it.each<[string, Partial<PmdRosterEntry>, object]>([
+        ['Marowak-Alola', { species: 'Marowak-Alola', dexNo: 105 }, { form: '0001' }],
+        ['an arrived Unown-B', { species: 'Unown', dexNo: 201, arrivedAs: { id: 'unownb', name: 'Unown-B' } }, { form: '0001' }],
+        ['alternate colors', { species: 'Bulbasaur', dexNo: 1, look: 1 }, { look: '0001' }],
+        ['a shiny in alternate colors', { species: 'Bulbasaur', dexNo: 1, look: 1, shiny: true }, { shiny: true, look: '0001' }],
+        ['the usual look', {}, {}],
+    ])('loads the body of %s in its own form and coat', async (_name, look, variant) => {
+        const load = vi.fn<CampResidentsDeps['load']>(async () => undefined);
+        const deps: CampResidentsDeps = {
+            load, current: () => true, reducedMotion: () => true, zoom: () => 2, translate: key => key, talking: () => false, swims: () => false,
+        };
+        const entry = { ...resident('a'), ...look };
+        await CampResidents.mount(fakePhaserScene(makeSpriteManifest(['Idle'], { id: '0001' })).scene, OPEN, [entry], deps, 'spec');
+        expect(load.mock.calls).toEqual([[expect.any(String), entry.species, { ...variant, animations: CAMP_RESIDENT_ANIMATIONS }]]);
     });
 });

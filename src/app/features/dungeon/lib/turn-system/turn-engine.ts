@@ -12,6 +12,7 @@ import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import { recordMirrorExclusiveGrant, type RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { placeRefusal, placeRefusalLogLine, placeSlotIndex } from './place-item';
+import { foeTickLine } from './foe-tick-lines';
 import { waterBeside } from './fishable-water';
 import { abilityTheftRefusal, heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
@@ -77,6 +78,7 @@ import {
     hasStatus,
     countsAsAsleep,
     isAsleep,
+    sleepsUntilRoused,
     isBlinded,
     hasDropeye,
     isHealBlocked,
@@ -207,7 +209,7 @@ import { EnemyAI } from './enemy-ai';
 import { shieldedBlast } from './explosion-blast';
 import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
-import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
+import { entityRef, logLine, toLogLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
@@ -2517,6 +2519,7 @@ export class TurnEngine implements TurnEngineContext {
                         this.playerAdapter,
                         tileResult.trapType,
                         playerAction.targetPosition,
+                        tileResult.hiddenTrap,
                     );
                     if (halt) {
                         this.running = false;
@@ -4055,11 +4058,18 @@ export class TurnEngine implements TurnEngineContext {
         } else {
             for (const enemy of [...this.enemies]) {
                 if (enemy.stats.hp <= 0) continue;
+                // Logged once the damage is known: a tick that knocks the foe
+                // out never folds into its earlier ones (`foeTickLine`).
+                const lines: LogLine[] = [];
                 const enemyTick = this.statusEngine.tick(
                     enemy,
-                    (key, params) => this.addMessage(key, params),
+                    (key, params) => void lines.push(toLogLine(key, params)),
                     this,
                 );
+                const knockedOut = enemyTick.damage >= enemy.stats.hp;
+                for (const line of lines) {
+                    this.addMessage(foeTickLine(line, enemy, this.store.floorNumber(), knockedOut));
+                }
                 if (enemyTick.damage > 0) {
                     enemy.stats.hp -= enemyTick.damage;
                     if (enemy.stats.hp <= 0) {
@@ -6510,6 +6520,8 @@ export class TurnEngine implements TurnEngineContext {
             ),
             isPlayer: true,
             isAlly: false,
+            isShiny: this.playerAdapter.isShiny === true,
+            ...(this.playerAdapter.looks ? { looks: this.playerAdapter.looks } : {}),
             megaForme: this.playerAdapter.megaForme,
             ...(this.playerAdapter.formeSpecies ? { formeSpecies: this.playerAdapter.formeSpecies } : {}),
             statuses: player.statuses.map(s => ({ ...s })),
@@ -6559,6 +6571,7 @@ export class TurnEngine implements TurnEngineContext {
                 isPlayer: false,
                 isAlly: true,
                 isShiny: ally.isShiny === true,
+                ...(ally.looks ? { looks: ally.looks } : {}),
                 megaForme: ally.megaForme,
                 ...(ally.formeSpecies ? { formeSpecies: ally.formeSpecies } : {}),
                 statuses: shown.statuses.map(s => ({ ...s })),
@@ -7096,11 +7109,16 @@ export class TurnEngine implements TurnEngineContext {
      * speed sub-round step, and every enemy/ally step all come through here,
      * so a trap can never mean two different things depending on who stood
      * on it.
+     *
+     * `hiddenTrap` says nobody could see the trap when it was stepped on.
+     * All it changes is that the damage does not turn a calm shopkeeper
+     * (`ENTITY_DAMAGED.hiddenTrap`).
      */
     private async resolveTrap(
         entity: DungeonEntity,
         trapType: string,
         pos: GridPosition,
+        hiddenTrap = false,
     ): Promise<boolean> {
         // The spring plays before the effect lands (`onTrapSpring`).
         await this.awaitAnimation(
@@ -7135,9 +7153,14 @@ export class TurnEngine implements TurnEngineContext {
         }
         if (result.warp) this.warpEntity(entity);
         if (result.damage) {
-            if (await this.applyTrapDamage(entity, result.damage, trapDisplayName(trapType))) return true;
+            if (await this.applyTrapDamage(entity, result.damage, trapDisplayName(trapType), hiddenTrap)) return true;
         }
-        if (result.blast && (await this.applyTrapBlast(pos, result.blast, trapDisplayName(trapType)))) return true;
+        if (
+            result.blast &&
+            (await this.applyTrapBlast(pos, result.blast, trapDisplayName(trapType), hiddenTrap))
+        ) {
+            return true;
+        }
         if (result.alarm) await this.ringTrapAlarm(pos);
         if (result.grudge) this.layGrudge(result.grudge, entity);
         if (result.summon) await this.summonFromTrap(pos, result.summon);
@@ -7243,6 +7266,7 @@ export class TurnEngine implements TurnEngineContext {
         target: DungeonEntity,
         amount: number,
         trapName: DamageSourceName = DEFEAT_SOURCE.trap,
+        hiddenTrap = false,
     ): Promise<boolean> {
         if (target.stats.hp <= 0 || target.isRemotePeer) return false;
         const damage = Math.max(1, Math.round(amount));
@@ -7256,6 +7280,7 @@ export class TurnEngine implements TurnEngineContext {
             entityId: target.id,
             damage,
             remainingHp: target.stats.hp,
+            ...(hiddenTrap ? { hiddenTrap } : {}),
         });
         this.restorePpFromDamage(target);
         await target.playDamageFlash?.();
@@ -7266,7 +7291,7 @@ export class TurnEngine implements TurnEngineContext {
         EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: target.id, defeatedBy: 'trap' });
         // The one defeat pipeline: an ally's Reviver Seed prompt, the
         // holder's Aftermath (which can fell the leader beside it).
-        await this.defeatEntity(target);
+        await this.defeatEntity(target, undefined, undefined, false, hiddenTrap);
         return !this.running;
     }
 
@@ -7275,6 +7300,7 @@ export class TurnEngine implements TurnEngineContext {
         center: GridPosition,
         blast: { radius: number; fraction: number; min: number },
         trapName = 'Explosion Trap',
+        hiddenTrap = false,
     ): Promise<boolean> {
         const caught: DungeonEntity[] = [];
         for (let dx = -blast.radius; dx <= blast.radius; dx++) {
@@ -7293,7 +7319,7 @@ export class TurnEngine implements TurnEngineContext {
             const damage = victim.isRemotePeer
                 ? share
                 : shieldedBlast(victim, share, (key, params) => this.addMessage(key, params));
-            if (await this.applyTrapDamage(victim, damage, trapName)) return true;
+            if (await this.applyTrapDamage(victim, damage, trapName, hiddenTrap)) return true;
         }
         return false;
     }
@@ -7429,7 +7455,7 @@ export class TurnEngine implements TurnEngineContext {
         this.wildPickUp(entity, pos);
         const tileResult = this.tileHandler.checkTile(entity, pos, this);
         if (tileResult.type !== 'trap' || !tileResult.trapType) return;
-        await this.resolveTrap(entity, tileResult.trapType, pos);
+        await this.resolveTrap(entity, tileResult.trapType, pos, tileResult.hiddenTrap);
     }
 
     /**
@@ -8673,6 +8699,8 @@ export class TurnEngine implements TurnEngineContext {
             spares?: (entity: DungeonEntity) => boolean;
             /** Collects every body the blast took to 0 HP, for the caller to faint. */
             felled?: DungeonEntity[];
+            /** A trap nobody could see felled the holder, so its blast is that trap's too. */
+            hiddenTrap?: boolean;
         } = {},
     ): number {
         if (!hasAbilityMechanic(defeated, 'faintExplode')) return 0;
@@ -8703,6 +8731,7 @@ export class TurnEngine implements TurnEngineContext {
                 entityId: e.id,
                 damage: taken,
                 remainingHp: e.stats.hp,
+                ...(opts.hiddenTrap ? { hiddenTrap: true } : {}),
             });
             this.restorePpFromDamage(e);
             // An enemy the blast felled faints through `defeatEntity`'s blast
@@ -9661,6 +9690,7 @@ export class TurnEngine implements TurnEngineContext {
     applyReplicatedEnemyMove(enemyId: string, to: GridPosition, direction: Direction8): void {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
+        this.rouseEnemy(enemy);
         const voltSwitched = this.voltSwitchers.delete(enemyId);
         const oldPos = { ...enemy.position };
         const isKeeper = enemyId === KECLEON_SHOPKEEPER_ID;
@@ -9929,6 +9959,7 @@ export class TurnEngine implements TurnEngineContext {
         // from. Let the step land first — same order the host used (its
         // mover batch is awaited before any attacker swings).
         await this.awaitAnimation(this.replicatedMoveAnims.get(enemyId), 'puppet-enemy-walk');
+        this.rouseEnemy(enemy);
         const action: EntityAction = { type: 'attack', direction, moveName };
         const animDone = enemy.executeAction(action, this);
         const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
@@ -10658,6 +10689,7 @@ export class TurnEngine implements TurnEngineContext {
         // never what was left of the target.
         const delta = label ?? enemy.stats.hp - clamped;
         enemy.stats.hp = clamped;
+        if (clamped > 0 && clamped < enemy.stats.maxHp) this.rouseEnemy(enemy);
         if (delta > 0) {
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                 entityId: enemyId,
@@ -11620,6 +11652,34 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The wild Pokémon asleep since the floor began (`wild-sleep.ts`): one
+     * wakes when a team member stands on any of the eight tiles around it,
+     * or when anything has taken HP off it (they are laid at full HP, so
+     * sand, a trap and a Leech Seed all count, as they do in Explorers of
+     * Sky). Asked as the foes decide, so one that wakes acts this turn. The
+     * whole party counts, teammates' mirrors included. Draws nothing.
+     */
+    private rouseWildSleepers(): void {
+        const sleepers = this.enemies.filter(enemy => enemy.stats.hp > 0 && sleepsUntilRoused(enemy));
+        if (sleepers.length === 0) return;
+        const team = [this.playerAdapter, ...this.entityGrid.getAllAllies()].filter(body => body.stats.hp > 0);
+        for (const enemy of sleepers) {
+            if (enemy.stats.hp < enemy.stats.maxHp || team.some(body => chebyshev(body.position, enemy.position) <= 1)) {
+                this.rouseEnemy(enemy);
+            }
+        }
+    }
+
+    /**
+     * Wake one, with its line. A follower calls it too, for a sleeper the
+     * host has just moved, swung or hurt: a client that built this floor
+     * late laid it asleep long after the host's woke.
+     */
+    private rouseEnemy(enemy: DungeonEntity): void {
+        this.statusEngine.rouse(enemy, (key, params) => this.addMessage(key, params));
+    }
+
+    /**
      * `standing`: bodies that keep their tiles while `enemies` decide (a
      * speed sub-round's slower foes). Their tiles are claimed like the
      * deciders' own; the normal round passes none, so nothing changes there.
@@ -11628,6 +11688,7 @@ export class TurnEngine implements TurnEngineContext {
         enemies: DungeonEntity[],
         standing: readonly DungeonEntity[] = [],
     ): Promise<{ enemy: DungeonEntity; action: EntityAction; oldPos: GridPosition }[]> {
+        this.rouseWildSleepers();
         const claimed = new Set<string>();
 
         // Pre-claim all current enemy positions
@@ -11648,7 +11709,11 @@ export class TurnEngine implements TurnEngineContext {
             // Pass context with claimed positions
             const claimedContext = this.withClaimedPositions(claimed);
             let action: EntityAction;
-            if (!this.statusEngine.canAct(enemy, (key, params) => this.addMessage(key, params))) {
+            if (sleepsUntilRoused(enemy)) {
+                // Nobody has come near it: no line a turn for a Pokémon that
+                // may be on the other side of the floor.
+                action = { type: 'wait' };
+            } else if (!this.statusEngine.canAct(enemy, (key, params) => this.addMessage(key, params))) {
                 action = { type: 'wait' };
             } else {
                 try {
@@ -11862,7 +11927,7 @@ export class TurnEngine implements TurnEngineContext {
      * faint, and the LEADER, felled by the foe it had just knocked out,
      * fainted on screen and stayed in the dungeon.
      */
-    private async settleBlastFaints(felled: readonly DungeonEntity[]): Promise<void> {
+    private async settleBlastFaints(felled: readonly DungeonEntity[], hiddenTrap: boolean): Promise<void> {
         for (const body of felled) {
             if (body.stats.hp > 0 || body.isRemotePeer) continue;
             if (body === this.playerAdapter) {
@@ -11872,7 +11937,7 @@ export class TurnEngine implements TurnEngineContext {
             if (!this.running) return;
             body.stats.hp = 0;
             this.addMessage(FAINTED, { name: who(body) });
-            await this.defeatEntity(body);
+            await this.defeatEntity(body, undefined, undefined, false, hiddenTrap);
         }
     }
 
@@ -11899,6 +11964,8 @@ export class TurnEngine implements TurnEngineContext {
          * thrown item, a trap or the floor's clock is not one.
          */
         byStrike = false,
+        /** A trap nobody could see felled it (`resolveTrap`). */
+        hiddenTrap = false,
     ): Promise<void> {
         // Remote-peer mirrors never die locally — the owning client is
         // authoritative for its own faint (doc 10 §5)
@@ -11984,7 +12051,7 @@ export class TurnEngine implements TurnEngineContext {
 
         // Aftermath explodes on the fallen holder before it's removed.
         const blasted: DungeonEntity[] = [];
-        this.applyAftermath(defeated, { felled: blasted });
+        this.applyAftermath(defeated, { felled: blasted, hiddenTrap });
         // The Pit's faint song (`faint-song.ts`): 0 everywhere else, and
         // then nothing is drawn.
         rollFaintSong(defeated, this.faintSongChance, this);
@@ -12001,7 +12068,7 @@ export class TurnEngine implements TurnEngineContext {
         // What the blast felled goes down now, before the recruit roll: a
         // solo leader who fell to it has ended the run, and the roll asks
         // nothing of a run that is over.
-        await this.settleBlastFaints(blasted);
+        await this.settleBlastFaints(blasted, hiddenTrap);
 
         // Wild recruitment triggers only on the LEADER's KO (doc 03 §3),
         // rolled after removal so the recruit can take the fallen tile. A
