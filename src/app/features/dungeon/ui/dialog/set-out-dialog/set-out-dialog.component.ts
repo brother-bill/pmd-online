@@ -10,6 +10,7 @@ import {
     inject,
     signal,
     viewChild,
+    type Signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
@@ -139,7 +140,9 @@ import {
     type PlaceRequest,
 } from './detail/place-requests';
 import {
+    actItemId,
     actLabel,
+    defaultStoryLine,
     eventItems,
     eventKindsPresent,
     freeItems,
@@ -177,6 +180,7 @@ import {
 import { SetOutFooterComponent } from './footer/set-out-footer.component';
 import { setOutLayoutFor, setOutShortFor, type SetOutLayout } from './set-out-layout';
 import { detailScrollStep } from './detail-scroll';
+import { lastPlace, lastPlaceAct, lastPlaceItemId } from './last-place';
 import { settingOutMembers, type SettingOutMember } from './footer/setting-out';
 import { joinablePartyRuns, type JoinablePartyRun } from './footer/party-runs';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
@@ -227,6 +231,12 @@ export interface SetOutDialogData {
      *   with its cursor there.
      */
     readonly focus?: string;
+    /**
+     * The dungeon the player last went to, when the gate opens with no
+     * `focus` (owner 2026-12-23): its group is unfolded, and the cursor and
+     * focus are on its row. One that is locked or gone changes nothing.
+     */
+    readonly lastDungeon?: string;
 }
 
 /** List or Map: the two views of the one gate (doc 69 §9, decided 2026-11-03). */
@@ -1354,10 +1364,14 @@ export class SetOutDialogComponent {
     /**
      * The region Free Exploration lists: this open's pick, else the one
      * remembered here while it is reached, else the most recently reached.
+     * A gate that opens here on the last dungeon lists that dungeon's region
+     * in place of the remembered one.
      */
     protected readonly scopeRegion = computed(() => {
         const pick = this.regionPick();
         if (pick && (getRegion(pick) || isStoryPlace(pick))) return pick;
+        const last = this.lastPlace();
+        if (last && !this.lastAct()) return last.regionId;
         return gateRegionDefault(this.storedRegion, REGIONS, id => this.progress.isRegionArrived(id));
     });
     /** The node under the map's cursor (selection in the Map view). */
@@ -1475,7 +1489,7 @@ export class SetOutDialogComponent {
 
     // ─── rows (gate-rows.ts) ───
 
-    private readonly rowContext = computed<GateRowContext>(() => {
+    private readonly rowContext: Signal<GateRowContext> = computed(() => {
         const counts = this.missionCounts();
         const overrides = this.expandedOverride();
         return {
@@ -1487,7 +1501,7 @@ export class SetOutDialogComponent {
             whyRegionLocked: id => this.progression.whyRegionLocked(id),
             whyThreadLocked: id => this.progression.whyThreadLocked(id),
             missionCount: id => counts[id] ?? 0,
-            isExpanded: (groupId, open) => overrides[groupId] ?? open,
+            isExpanded: (groupId, open) => overrides[groupId] ?? (open || groupId === this.lastActId()),
             storyDescent: id => this.storyDescents().get(id) ?? null,
         };
     });
@@ -1588,17 +1602,45 @@ export class SetOutDialogComponent {
         });
     });
 
-    /** Story when a scene waits in an open place, else Free Exploration. */
+    /** What says whether a story scene waits, and in which line. */
+    private readonly storyContext = computed(() => ({
+        lines: this.storyLines(),
+        actStates: this.actStates(),
+        storyDungeons: this.storyDungeons(),
+        storyRuns: this.storyRuns(),
+        rows: this.rowContext(),
+    }));
+
+    private readonly storyWaits = computed(() => storyWaiting(this.storyContext()));
+
+    // ─── the dungeon last entered (`last-place.ts`) ───
+
+    /** The dungeon the gate opens on, or null: none known, it is locked or gone, or the gate was opened for a row. */
+    private readonly lastPlace = computed(() =>
+        this.openedWith?.focus ? null : lastPlace(this.openedWith?.lastDungeon, this.progress),
+    );
+
+    /** The act the gate opens with unfolded for it; null when the gate opens on Free Exploration. */
+    private readonly lastAct = computed(() =>
+        this.storyWaits()
+            ? lastPlaceAct(this.lastPlace(), defaultStoryLine(this.storyContext())?.acts ?? [], act =>
+                  this.actStates().get(act.campaignId),
+              )
+            : null,
+    );
+
+    private readonly lastActId = computed(() => {
+        const act = this.lastAct();
+        return act ? actItemId(act) : null;
+    });
+
+    /**
+     * Story when a scene waits in an open place, else Free Exploration. The
+     * last dungeon is in the list either way: when no act of the Story tab
+     * lists it, the gate opens on Free Exploration, which does.
+     */
     private readonly defaultTab = computed(() =>
-        defaultGateTab(
-            storyWaiting({
-                lines: this.storyLines(),
-                actStates: this.actStates(),
-                storyDungeons: this.storyDungeons(),
-                storyRuns: this.storyRuns(),
-                rows: this.rowContext(),
-            }),
-        ),
+        defaultGateTab(this.storyWaits() && (!this.lastPlace() || this.lastAct() !== null)),
     );
 
     /** The open tab: the player's pick while that tab exists, else the default. */
@@ -2302,17 +2344,19 @@ export class SetOutDialogComponent {
     );
 
     constructor() {
-        void this.refreshRequests();
+        const listLoads = [
+            this.refreshRequests().catch(this.crashReports.reportRejection('SetOutDialog.requests')),
+            this.loadStoryDungeons(),
+            this.loadStoryRuns(),
+            this.loadRouteBeats(),
+        ];
         void this.loadRaidClaim();
         // The event panel's "Next week" line: api-time's answer (an override when one is stored).
         void this.raidSchedule.resolveNextWeek();
         void this.progression.refresh();
-        void this.loadStoryDungeons();
-        void this.loadStoryRuns();
         void this.loadStoryJournal();
         void this.loadStoryDescents();
         void this.loadClockNudge();
-        void this.loadRouteBeats();
         void this.loadStoryPlaces();
         void this.loadBagSummary();
         void this.loadJirachiWeek();
@@ -2349,6 +2393,48 @@ export class SetOutDialogComponent {
         // map's door) or one region (a region map's own gate).
         const focus = this.openedWith?.focus;
         if (focus) this.openOn(focus);
+        else if (this.lastPlace()) this.openOnLast(Promise.allSettled(listLoads));
+    }
+
+    /**
+     * Start on the dungeon last entered: the cursor AND focus on its row, so
+     * a key or the pad goes on from there. What the list holds is still
+     * loading (which tab, which acts are open), so the row is found again
+     * after every change until `loaded`, or until the player does anything.
+     */
+    private openOnLast(loaded: Promise<unknown>): void {
+        // Walking onto the gate opens it, the walk key still down.
+        this.dialogs.ignoreHeldDirections();
+        const settled = signal(false);
+        void loaded.then(() => settled.set(true));
+        const host = this.host.nativeElement;
+        const inputs = ['keydown', 'pointerdown', 'click'] as const;
+        const onInput = (event: Event): void => {
+            // A repeat is a key held from before the gate opened.
+            if (!(event instanceof KeyboardEvent && event.repeat)) stop();
+        };
+        const watch = afterRenderEffect(
+            () => {
+                const last = this.lastPlace();
+                // A pad's shoulder picks a tab with no key or click.
+                if (!last || this.tabPick()) return stop();
+                const list = this.list();
+                const id = lastPlaceItemId(last, this.lastAct());
+                const index = this.items().findIndex(item => item.id === id);
+                if (list && index >= 0) {
+                    list.moveTo(index);
+                    // Once the row's page has rendered, and after the dialog's own first focus.
+                    afterNextRender({ write: () => list.focusCursor() }, { injector: this.injector });
+                }
+                if (settled()) stop();
+            },
+            { injector: this.injector },
+        );
+        const stop = (): void => {
+            watch.destroy();
+            for (const type of inputs) host.removeEventListener(type, onInput, true);
+        };
+        for (const type of inputs) host.addEventListener(type, onInput, true);
     }
 
     /**
@@ -2633,7 +2719,7 @@ export class SetOutDialogComponent {
             });
             if (!go || this.info()?.result !== info.result) return;
         }
-        if (!(await this.carriedMoneyCleared(info.title))) return;
+        if (!(await this.carriedMoneyCleared(info.title, info.result))) return;
         if (this.info()?.result !== info.result) return;
         this.dialogRef.close(info.result);
     }
@@ -2672,10 +2758,13 @@ export class SetOutDialogComponent {
      * this device. True to set out; a wallet that cannot be read is no
      * reason to stop anyone.
      */
-    private async carriedMoneyCleared(place: string): Promise<boolean> {
+    private async carriedMoneyCleared(place: string, result: SetOutResult): Promise<boolean> {
         let money = 0;
         try {
-            money = (await this.save.findProfile())?.money ?? 0;
+            // Entering a rescued run that still holds its wallet banks the
+            // purse and takes the held Poké in instead (`save/sos-wallet.ts`).
+            const held = 'id' in result ? await this.save.heldSosWallet(result.id) : 0;
+            money = held || ((await this.save.findProfile())?.money ?? 0);
         } catch {
             return true;
         }

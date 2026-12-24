@@ -4,6 +4,9 @@ import { DungeonScene } from './dungeon.scene';
 import type { BossFloor } from './boss-floor';
 import { payStoryReward } from './boss-cutscene';
 import type { BossEncounterContext } from './boss-cutscene';
+import type { BossEncounterScript } from '../config/boss-encounters.config';
+import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryScript } from '../../story/lib/story-script';
 import { bossRewardPaidFlag } from '../lib/boss-story-reward';
 
 /**
@@ -16,7 +19,7 @@ import { bossRewardPaidFlag } from '../lib/boss-story-reward';
 
 const TINY_WOODS = getDungeonById('tiny-woods')!;
 
-async function bossFloor(opts: { cleared?: boolean; flagged?: boolean; raid?: boolean; flagReadFails?: boolean } = {}) {
+async function bossFloor(opts: { cleared?: boolean; flagged?: boolean; raid?: boolean; flagReadFails?: boolean; savings?: 'take' | 'refuse' } = {}) {
     const earnRunMoney = vi.fn();
     const flags = new Set(opts.flagged ? [bossRewardPaidFlag(TINY_WOODS.id)] : []);
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
@@ -38,6 +41,10 @@ async function bossFloor(opts: { cleared?: boolean; flagged?: boolean; raid?: bo
                 return flags.has(flag);
             },
             setStoryFlag: async () => undefined,
+        },
+        storyState: {
+            getChoice: async (id: string) => (id === 'bidoof-savings' ? opts.savings ?? null : null),
+            hasBeat: async () => false,
         },
         crashReports: { reportRejection: () => () => undefined },
         dungeonTurnStore: { earnRunMoney, floorNumber: () => 4 },
@@ -94,5 +101,44 @@ describe("BossFloor's story reward gate", () => {
         ctx.awardMoney(1000);
         floor.beginRun();
         expect(floor.storyRewardPaid).toBe(0);
+    });
+});
+
+describe("what a later clear's empty chest says (user 4814, 2026-12-23)", () => {
+    const LEADER = { rosterId: 'hero', species: 'Riolu', dexNo: 447, name: 'Riolu' };
+    /** Every director/music/sfx call resolves at once: only the lines matter. */
+    const noop = (): object => new Proxy({}, { get: () => () => Promise.resolve() });
+
+    /** The chest's lines on a Tiny Woods revisit, from the script the real boss floor picks for this save. */
+    async function chestLines(savings?: 'take' | 'refuse') {
+        const { floor, ctx, earnRunMoney } = await bossFloor({ cleared: true, ...(savings ? { savings } : {}) });
+        const { script } = await (floor as unknown as {
+            bossEncounterFor(ctx: BossEncounterContext): Promise<{ script: BossEncounterScript }>;
+        }).bossEncounterFor(ctx);
+        const batches: string[][] = [];
+        const picks = await script.outro({
+            ...ctx,
+            director: noop(),
+            music: noop(),
+            sfx: noop(),
+            player: { sprite: {}, turnLocked: false, cinematicWalkTo: async () => undefined, face: () => undefined },
+            script: new StoryScript({ instant: (key: string) => key }, { hero: LEADER, partner: LEADER }),
+            say: async (lines: (string | StoryLine)[]) => {
+                batches.push(lines.map(line => (typeof line === 'string' ? line : line.text)));
+                return {};
+            },
+            placeGoldenChest: async () => null,
+        } as unknown as BossEncounterContext);
+        expect(picks, 'the choice is not asked again').toEqual({});
+        expect(earnRunMoney).not.toHaveBeenCalled();
+        return batches.find(batch => batch[0] === 'story.guardian.chest.1');
+    }
+
+    it('does not say the savings went to you when you told Bidoof to keep them', async () => {
+        expect(await chestLines('refuse')).toEqual(['story.guardian.chest.1', 'story.guardian.chest.kept', 'story.guardian.chest.4']);
+    });
+
+    it.each(['take', undefined] as const)('keeps the old line when the save holds %s', async savings => {
+        expect(await chestLines(savings)).toEqual(['story.guardian.chest.1', 'story.guardian.chest.empty', 'story.guardian.chest.4']);
     });
 });

@@ -175,7 +175,7 @@ world map's graph (doc 41 §2 stands); §9 adds a story layer over it.
 | Move wheel | hold Q / LT / RT; four spokes with name and PP; casts through `DungeonActionService.submitAction`. **No always-on move cards** | `dungeon-move-wheel.component.ts:62`, cast `:527-533`; `MoveSlotSnapshot` `features/dungeon/lib/turn-system/entity-types.ts:787` |
 | Ground menu | Tab/Esc/Start/X; pages main, moves, items, throw, party, tactics, more. **No item quick slots** | `dungeon-ground-menu.component.ts:190`, toggles `:1080-1099`, `:1174-1196` |
 | HUD dock | `app-hud-dock`, screen space, bottom-right desktop / top-right touch-landscape | `shared/components/overlays/hud-dock/hud-dock.component.ts` |
-| Touch deck | shoulders, Start, stick, face diamond into `virtual-pad.ts` | `features/dungeon/ui/touch-controls/touch-controls.component.ts:39` |
+| Touch deck | shoulders, Start, stick (or the D-pad, Settings → Controls), face diamond into `virtual-pad.ts` | `features/dungeon/ui/touch-controls/touch-controls.component.ts:39` |
 | Folding | only automatic: `PhoneLayoutService.hudFolded` (phone, cutscene); the chat's resting/idle fade. **No player-facing collapse, no persisted HUD prefs** | `features/dungeon/services/phone-layout/phone-layout.service.ts:34`; prefs `core/services/ui-settings/ui-settings.service.ts:9-19` |
 
 Input today: arrows/WASD move, Space attacks (`dungeon-player.ts:1252-1260`),
@@ -911,6 +911,18 @@ the button's name says "Grasslands, 3 requests, shown".
   otherwise the most recently reached region. A remembered region that is
   unknown or shut falls back the same way. When the Next marker's place is
   in another region, that region's strip button carries the marker.
+- **The gate opens on the last dungeon entered** (owner 2026-12-23, a
+  player's report): its group is unfolded and its row has the cursor and
+  focus. The tab is still the default one. With a story scene waiting that is
+  Story, with the act that lists the dungeon unfolded (the act in progress
+  first, else the latest one done); when no act lists it, and with no scene
+  waiting, it is Free Exploration on the dungeon's region, which wins over
+  the remembered one for that open. A dungeon that is locked or gone changes
+  nothing. "Has requests" stays as the player left it: when it hides the
+  dungeon, the gate still opens on its region or act, with the cursor on the
+  first row. A gate opened for a row (`focus`) goes to that row. The Pit, raids, seeded runs and story runs are not remembered. The
+  record is `WorldMapHereService.dungeon` (doc 41 §5), the pick
+  `last-place.ts`.
 - On a phone the strip scrolls sideways in one line (`lib-game-scroll-strip`,
   as the header does), so a region's name is never cut.
 

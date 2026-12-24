@@ -276,7 +276,9 @@ comedy register. Sprint A work is surgical:
 - **First battle only** (owner, 2026-10-13): Bidoof keeps the template on
   the first battle because it is the joke. The choice is asked there and
   nowhere else; a revisit plays the plain template with the classic chest
-  (`BOSS_ENCOUNTERS['tiny-woods']`).
+  (`BOSS_ENCOUNTERS['tiny-woods']`). The chest is empty by then, and its
+  line reads the recorded answer: `chest.kept` after `refuse`, `chest.empty`
+  otherwise.
 
 reads: (existing boss-floor trigger). writes: existing flags +
 `spine.act1.bidoof`, the ripple above.

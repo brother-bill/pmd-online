@@ -374,6 +374,10 @@ export class RescueCodeService {
      */
     async redeemAokCode(reading: RescueCodeReading): Promise<RedeemAokOutcome> {
         if (reading.code.kind !== 'a-ok') return 'wrong-kind';
+        // The thawed run keeps the wallet until it is resumed, so a wallet
+        // still on its way in goes the rest of it first (`save/sos-wallet.ts`).
+        const account = this.auth.accountVersion;
+        await this.save.holdSosWallets(() => this.auth.accountVersion === account);
         const states = await this.db.listRunStates();
         const frozen = states.find(
             s => s.dungeonId === reading.dungeon.id && namesRun(reading, s) && s.status === 'awaiting-rescue',

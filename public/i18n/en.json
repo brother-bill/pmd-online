@@ -3631,7 +3631,8 @@
                 "2": "{{species}}'s life savings!",
                 "3": "({{money}} Poké)",
                 "4": "Well alrighty then...",
-                "empty": "...nothing! {{species}}'s life savings went to you on your first clear."
+                "empty": "...nothing! {{species}}'s life savings went to you on your first clear.",
+                "kept": "...nothing! You let {{species}} keep his life savings on your first clear."
             },
             "voice": {
                 "magma-cavern-pit": {
@@ -6667,6 +6668,10 @@
                         "private": "Your door is shut. Nobody will find your house on the register.",
                         "friends": "Your door is open to friends.",
                         "public": "Your door is open. Anyone walking the road may come in."
+                    },
+                    "unsent": {
+                        "text": "This change has not reached the server yet. Until it does, your home may still be open to the people it was open to before. We'll keep trying.",
+                        "dismiss": "OK"
                     }
                 },
                 "door": "{{team}}'s Door",
@@ -8184,7 +8189,8 @@
                         "label": "Move",
                         "keyboard": "Arrow keys / WASD",
                         "gamepad": "Left stick / d-pad",
-                        "touch": "On-screen stick"
+                        "touch": "On-screen stick",
+                        "touchDpad": "On-screen D-pad"
                     },
                     "attack": {
                         "label": "Attack",
@@ -8257,6 +8263,12 @@
                     "hint": "Auto hides the touch buttons while you play with a controller or a keyboard, and brings them back as soon as you touch the screen. Always keeps them up.",
                     "auto": "Auto",
                     "always": "Always"
+                },
+                "touchPad": {
+                    "label": "Touch controls",
+                    "hint": "The stick moves to wherever your thumb lands. The D-pad stays in one place: tap an arrow for one step, or hold it to keep going.",
+                    "stick": "Stick",
+                    "dpad": "D-pad"
                 },
                 "faceLayout": {
                     "label": "Touch button layout",
@@ -13292,7 +13304,8 @@
                     "lose": "Defeat",
                     "draw": "A draw!"
                 },
-                "prize": "+{{amount}} P to the purse."
+                "prize": "+{{amount}} P to the purse.",
+                "topDamage": "{{species}} did the most damage: {{amount}}."
             },
             "refusal": {
                 "liveRun": "You already have a run going.",
@@ -23165,6 +23178,46 @@
             "failed": "Room file {{file}} did not load."
         },
         "walk": "Walk",
+        "tap": {
+            "open": "Open it: tap",
+            "close": "Close it: tap",
+            "turn": "Turn it: tap",
+            "sit": "Sit down: tap",
+            "lie": "Lie down: tap",
+            "rise": "Get up: tap the floor",
+            "seated": "Look around: drag. Get up: tap the floor",
+            "face": "Look the other way: tap. Get up: tap the floor",
+            "lightOn": "Light on: tap",
+            "lightOff": "Light off: tap",
+            "pick": "Choose it: tap",
+            "place": "Put it down: tap",
+            "blocked": "It does not fit there",
+            "drag": "Move it: drag it, or an arrow on it",
+            "look": "See its price: tap",
+            "slide": "Slide it: drag, or tap for one step",
+            "spin": "Turn it: drag, or tap for one step",
+            "talk": "Talk: tap"
+        },
+        "pad": {
+            "open": "Open it: {{use}}",
+            "close": "Close it: {{use}}",
+            "turn": "Turn it: {{use}}",
+            "sit": "Sit down: {{use}}",
+            "lie": "Lie down: {{use}}",
+            "rise": "Get up: {{use}}, or walk",
+            "seated": "Look around: left stick. Get up: {{use}}",
+            "face": "Look the other way: left stick. Get up: {{use}}",
+            "lightOn": "Light on: {{use}}",
+            "lightOff": "Light off: {{use}}",
+            "pick": "Choose it: {{use}}",
+            "place": "Put it down: {{use}}. Put it back: {{back}}",
+            "blocked": "It does not fit there",
+            "drag": "Move it: left stick",
+            "look": "See its price: {{use}}",
+            "slide": "Slide it: {{use}}",
+            "spin": "Turn it: {{use}}",
+            "talk": "Talk: {{use}}"
+        },
         "use": {
             "open": "Open it: click, or press Enter",
             "close": "Close it: click, or press Enter",

@@ -590,7 +590,7 @@ import type { DungeonDevAction, DungeonDevRefusal } from '../services/dungeon-de
 import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 import { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
-import { BossFloor, type BossFloorHost } from './boss-floor';
+import { BossFloor, type BossFloorHost, type BossGroupMember } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
 import { FloorWeather, teamWeatherAbilities, type FloorWeatherHost } from './floor-weather';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
@@ -1575,8 +1575,8 @@ export class DungeonScene extends BaseScene {
             initTurnSystem: (x, y, freshEntry) => scene.initTurnSystem(x, y, freshEntry),
             advanceFloor: () => scene.advanceFloor(),
             seedFloorSyncEnemies: () => scene.seedFloorSyncEnemies(),
-            noteBossTaken: taken => scene.noteBossTaken(taken),
-            bossTaken: () => scene.bossTaken(),
+            noteBossTaken: (taken, member) => scene.noteBossTaken(taken, member),
+            bossTaken: slot => scene.bossTaken(slot),
             refreshLeaderSwitchLock: () => scene.refreshLeaderSwitchLock(),
             resyncPlayerGrid: from => scene.resyncPlayerGrid(from),
             preloadCutscenePortraits: dexNos => scene.preloadCutscenePortraits(dexNos),
@@ -7604,7 +7604,8 @@ export class DungeonScene extends BaseScene {
             } else if (
                 // A plain boss asks on a revisit only; a shiny one on this
                 // player's first clear too, since the next run rolls a new
-                // coat (owner 2026-12-23, doc 03 §2). A Pit trial pays its
+                // coat (owner 2026-12-23, doc 03 §2). In a group boss only
+                // the shiny ones ask, on either. A Pit trial pays its
                 // shiny itself (`handlePitBossVictory`).
                 (revisit || this.bossFloor.guardianShiny) &&
                 !this.run.isPit() &&
@@ -13436,14 +13437,19 @@ export class DungeonScene extends BaseScene {
      * parked row, which a reload resumes from, and on the save, which
      * outlives the row (`boss-taken.ts`). Rejects when either could not be
      * written, so nothing is handed over unrecorded.
+     *
+     * `member` is one shiny of a group boss. The run and its row hold one
+     * mark a floor, so they take it only with the last of the group's
+     * shinies; the save's mark names each.
      */
-    private async noteBossTaken(taken: boolean): Promise<void> {
+    private async noteBossTaken(taken: boolean, member?: BossGroupMember): Promise<void> {
         const floor = this.dungeonTurnStore.floorNumber();
-        this.run.noteBossTaken(floor, taken);
+        const wholeFloor = member === undefined || member.last;
+        if (wholeFloor) this.run.noteBossTaken(floor, taken);
         const id = this.parkedRowId();
         if (id === null) return;
-        await this.db.noteRunBossTaken(id, this.run.runSeed(), floor, taken);
-        const boss = this.bossMet();
+        if (wholeFloor) await this.db.noteRunBossTaken(id, this.run.runSeed(), floor, taken);
+        const boss = this.bossMet(member?.slot);
         if (boss) await this.saveService.noteBossTaken(boss, taken);
     }
 
@@ -13451,19 +13457,20 @@ export class DungeonScene extends BaseScene {
      * Did this floor's boss already join this save on this run, or its Pit
      * trial already pay it? The run's own word covers a resume; the save's
      * covers a guest who gave its parked run up and follows the host back in.
+     * `slot` asks about one member of a group boss.
      */
-    private async bossTaken(): Promise<boolean> {
+    private async bossTaken(slot?: number): Promise<boolean> {
         if (this.run.bossTakenOn(this.dungeonTurnStore.floorNumber())) return true;
-        const boss = this.bossMet();
+        const boss = this.bossMet(slot);
         return boss !== null && await this.saveService.wasBossTaken(boss);
     }
 
     /** This floor's boss as the save names it. Null on a run that never parks, or that no salt tells from another of its seed. */
-    private bossMet(): BossMet | null {
+    private bossMet(slot?: number): BossMet | null {
         const dungeonId = this.parkedRowId();
         const coatSalt = dungeonId === null ? null : this.run.coatSalt();
         if (dungeonId === null || coatSalt === null) return null;
-        return { dungeonId, runSeed: this.run.runSeed(), coatSalt, floor: this.dungeonTurnStore.floorNumber() };
+        return { dungeonId, runSeed: this.run.runSeed(), coatSalt, floor: this.dungeonTurnStore.floorNumber(), ...(slot === undefined ? {} : { slot }) };
     }
 
     /**
@@ -13629,6 +13636,12 @@ export class DungeonScene extends BaseScene {
             const decision = entryOverParked(saved, this.run.runSeed());
             if (decision === 'none') return null;
             if (decision === 'adopt' && !this.run.isFollowingParty()) {
+                // A way back in like the board's, so the wallet it holds
+                // comes out the same way (`save/sos-wallet.ts`).
+                if (saved.walletAtCollapse) {
+                    const account = this.auth.accountVersion;
+                    await this.saveService.resumeSosWallet(saved, () => this.auth.accountVersion === account);
+                }
                 this.run.resumeSaved(saved);
                 return null;
             }
@@ -13793,7 +13806,7 @@ export class DungeonScene extends BaseScene {
         const fromBag = offer?.from === 'bag' ? takeOneFromBag(inventory, offer.itemId) : null;
 
         // Freeze the run: loot intact, no penalty, continue offered on rescue
-        await this.db.saveRunState({
+        await this.freezeForRescue({
             ...DungeonScene.parkedRow(this, def),
             inventory: fromBag ?? inventory,
             status: 'awaiting-rescue',
@@ -13814,6 +13827,19 @@ export class DungeonScene extends BaseScene {
         }
         if (code) await this.showRescueCode(code, 'story.rescue.code.board-posted');
         return true;
+    }
+
+    /**
+     * Park the run awaiting rescue, and the whole wallet with it (owner
+     * 2026-12-23, `save/sos-wallet.ts`). The row is the SOS: a wallet that
+     * could not follow is moved by the hub's next look at the run, so a
+     * failure there is reported and never undoes the freeze.
+     */
+    private async freezeForRescue(row: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+        await this.db.saveRunState(row);
+        const account = this.auth.accountVersion;
+        await this.saveService.holdSosWallets(() => this.auth.accountVersion === account)
+            .catch(this.crashReports.reportRejection('dungeon/sos-wallet'));
     }
 
     /**
@@ -13885,7 +13911,7 @@ export class DungeonScene extends BaseScene {
             return false;
         }
 
-        await this.db.saveRunState({
+        await this.freezeForRescue({
             ...DungeonScene.parkedRow(this, def),
             inventory: this.dungeonTurnStore
                 .inventory()

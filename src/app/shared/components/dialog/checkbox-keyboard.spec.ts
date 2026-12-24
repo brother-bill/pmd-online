@@ -249,6 +249,8 @@ describe('checkbox keyboard operability', () => {
                             setOnScreenControls: () => undefined,
                             touchFaceLayout: signal('nintendo').asReadonly(),
                             setTouchFaceLayout: () => undefined,
+                            touchPad: signal('stick').asReadonly(),
+                            setTouchPad: () => undefined,
                             warnFriendlyFire: signal(true).asReadonly(),
                             setWarnFriendlyFire: () => undefined,
                         },

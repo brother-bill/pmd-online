@@ -552,6 +552,7 @@ describe('the template in a boss\'s own voice (#5072 R55)', () => {
         }
         expect(isGuardianTemplate(GUARDIAN_TEMPLATE)).toBe(true);
         expect(isGuardianTemplate(GUARDIAN_TEMPLATE_SHORT)).toBe(true);
+        expect(isGuardianTemplate(bossEncounterScript('tiny-woods', 'revisit', { storyGuardian: true, storyState: BLANK_SAVE })), 'bound to the save').toBe(true);
         expect(isGuardianTemplate(bossEncounter('western-cave').first)).toBe(false);
     });
 });

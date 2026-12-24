@@ -2360,7 +2360,7 @@ export const SHINY_TABLE: WikiTable = {
         ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
             'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
-            'Yes. A shiny boss you beat always asks to join, and it stays shiny, even if you already have that boss. In a party, a teammate who already has it is not asked. Never a swarm boss.'],
+            'Yes. A shiny boss you beat always asks to join, and it stays shiny, even if you already have that boss. In a party, a teammate who already has it is not asked. In a group boss, only the shiny ones ask.'],
         ['A legendary or mythical Pokémon in a dungeon, wild or as its boss', oneIn(BALANCE.legendaryShinyChance),
             'Yes, the same way as any other wild Pokémon or boss. For a shiny legendary you can count on, win the weekly raid or a trial of the Pit.'],
         ['The weekly raid’s legendary', 'Always',
@@ -3048,7 +3048,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A beaten boss that is not shiny can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
                 'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
                 'In a party, a teammate who already has that boss is not asked, and that counts one from the weekly raid or a trial of the Pit. Teammates who do not have it are asked, and the log tells the one who was passed over why.',
-                'A swarm boss never asks to join, on any visit.',
+                'A boss that fights as a group (Tiny Woods’ Bidoof, Mt. Steel’s Meltan) asks to join only if it is shiny. A shiny one always asks.',
                 `With a full roster, ${commas(BALANCE.rosterCap)} Pokémon, a wild Pokémon does not ask to join.`,
             ], table: RECRUIT_LEVEL_TABLE,
             difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.',
@@ -3578,6 +3578,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/colosseum/lib/colosseum-opponents.ts',
         ],
         topics: [
+            // What How to play opens on (doc 64, finding 11): at most 90 words, held by the spec.
+            { title: 'In short', bullets: [
+                `Pay ${commas(COLOSSEUM.entryFee)} Poké and pick one of ${COLOSSEUM.starterOffers} starters.`,
+                `Fight ${COLOSSEUM.bouts} bouts. The last one is the Final.`,
+                'After each bout before the Final, take one more Pokémon.',
+                `You have ${COLOSSEUM.hearts} hearts. A loss costs one, and the run ends when they are gone.`,
+                `Each win adds to your purse. Between bouts, cash out to keep it, or go on for the Final’s ${commas(COLOSSEUM.finalPrize)} P prize.`,
+                `Your army fights by itself. To order a fighter yourself, press Take control, from turn ${COLOSSEUM.hopInBellTurns[1]} of any bout.`,
+            ] },
             { title: 'The run', paragraphs: [
                 'The Colosseum is on the Guild Grounds. The dojo must be open to you first.',
                 `Entry costs ${commas(COLOSSEUM.entryFee)} Poké from the money you carry. Pick one of ${COLOSSEUM.starterOffers} starters, then fight a card of ${COLOSSEUM.bouts} bouts, the last one the Final. After each bout one more Pokémon joins, so your army grows from 1 to ${COLOSSEUM.teamCap}.`,

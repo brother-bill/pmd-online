@@ -937,7 +937,8 @@ describe('BulletinBoardDialogComponent', () => {
         let mutations = 0;
         vi.spyOn(database, 'withSaveMutation').mockImplementation((generation, active, mutation) =>
             write(generation, active, async owned => {
-                if (++mutations === 3) await storageGate;
+                // The wallet's hold, the settlement's identity, its debit, then its goods.
+                if (++mutations === 4) await storageGate;
                 return mutation(owned);
             }));
         const cleared = vi.spyOn(database, 'clearFrozenCollapse');

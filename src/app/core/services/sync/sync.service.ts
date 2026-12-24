@@ -18,7 +18,7 @@ import {
 } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob, RunLoadout, SaveRosterRows, SuspendedRunRecord, WorldTicketRequest } from '@singularity/pmd-contracts';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
-import { DatabaseService, type PmdRunState } from '../database/database.service';
+import { DatabaseService, type PmdProfile, type PmdRunState } from '../database/database.service';
 import { repairedAny } from '../database/level-cap-repair';
 import { ServerClock } from '../clock/server-clock.service';
 import { SaveService } from '../save/save.service';
@@ -105,6 +105,7 @@ import {
     suspendedRunsToKeep,
     type SuspendedRunNote,
 } from '../save/suspended-runs';
+import { sosWalletAway, sosWalletHeldFlag, sosWalletIsAway } from '../save/sos-wallet';
 import { RunStateEvents } from '../database/run-state-events';
 import {
     markOf,
@@ -942,7 +943,9 @@ export class SyncService {
      * has none.
      */
     async buildSaveBlob(): Promise<PmdSaveBlob> {
-        const [profile, roster, bag, storage, missions, progress, home, townRecords, runs] =
+        // Read before AND after the profile, for the wallets on the move (`sosWalletAway`).
+        const parkedBefore = await this.parkedRunsForBlob();
+        const [wallet, roster, bag, storage, missions, progress, home, townRecords] =
             await Promise.all([
                 this.save.getProfile(),
                 this.save.getRoster(),
@@ -952,8 +955,14 @@ export class SyncService {
                 this.db.getProgress(),
                 this.save.getSyncExtra('home'),
                 this.save.getSyncExtra('townRecords'),
-                this.parkedRunsForBlob(),
             ]);
+        const parked = await this.parkedRunsForBlob();
+        const runs = parked && suspendedRunsForBlob(parked);
+        // A run waiting on an SOS stays on this device, and a restore clears
+        // it. So the cloud copy counts the wallet a run holds as still in the
+        // purse, from the SOS until the resume: restoring it can never lose
+        // that Poké, nor pay it twice (`SaveService.mergeRunStates`).
+        const profile = { ...wallet, money: wallet.money + this.sosWalletOf(wallet, parkedBefore, parked) };
         // The slot's lineage stamp (`verified-base.ts`), copied forward as it
         // is: local play never changes it.
         const verifiedBase = readVerifiedBase(this.slot);
@@ -987,10 +996,25 @@ export class SyncService {
         return PmdSaveBlobSchema.parse(blob);
     }
 
-    /** The parked runs a save carries (`suspendedRunsForBlob`), or null when they cannot be read. */
+    /**
+     * Poké of `profile` its runs hold. A save whose runs cannot be read while
+     * a wallet may be in one is not built at all: it would say that Poké does
+     * not exist, and the next restore would make it so.
+     */
+    private sosWalletOf(profile: PmdProfile, ...readings: (PmdRunState[] | null)[]): number {
+        const read = readings.filter(rows => rows !== null);
+        const prefix = sosWalletHeldFlag('');
+        if (read.length < readings.length && Object.keys(profile.storyFlags).some(flag =>
+            flag.startsWith(prefix) && sosWalletIsAway(profile.storyFlags, flag.slice(prefix.length)))) {
+            throw new Error('A run holding the wallet could not be read');
+        }
+        return sosWalletAway(profile, ...read);
+    }
+
+    /** Every parked run on the device, for `buildSaveBlob`, or null when they cannot be read. */
     private async parkedRunsForBlob(): Promise<PmdRunState[] | null> {
         try {
-            return suspendedRunsForBlob(await this.db.listRunStates());
+            return await this.db.listRunStates();
         } catch {
             return null;
         }

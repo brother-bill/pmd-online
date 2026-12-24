@@ -51,6 +51,7 @@ const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
             controls: {
                 onScreen: Record<string, string> & { label: string; hint: string; auto: string; always: string };
                 faceLayout: Record<string, string> & { label: string; hint: string; nintendo: string; xbox: string };
+                touchPad: Record<string, string> & { label: string; hint: string; stick: string; dpad: string };
             };
         };
     };
@@ -60,6 +61,7 @@ const languageStrings = en.story.settings.language;
 const devStrings = en.story.settings.dev;
 const onScreenStrings = en.story.settings.controls.onScreen;
 const faceLayoutStrings = en.story.settings.controls.faceLayout;
+const touchPadStrings = en.story.settings.controls.touchPad;
 
 
 @Component({ selector: 'app-minecraft-link-row', standalone: true, template: '' })
@@ -86,6 +88,7 @@ function configureSettings(
                 if (key.startsWith('story.settings.dev.')) return devStrings[key.split('.').at(-1)!];
                 if (key.startsWith('story.settings.controls.onScreen.')) return onScreenStrings[key.split('.').at(-1)!];
                 if (key.startsWith('story.settings.controls.faceLayout.')) return faceLayoutStrings[key.split('.').at(-1)!];
+                if (key.startsWith('story.settings.controls.touchPad.')) return touchPadStrings[key.split('.').at(-1)!];
                 return key.startsWith('story.settings.interface.') ? strings[key.split('.').at(-1)!] : key;
             }, getCurrentLang: () => activeLanguage } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
@@ -677,6 +680,7 @@ describe('Settings screen options', () => {
         expect(controlsRadios()).toEqual([]);
         expect(faceLayoutRadios()).toEqual([]);
         expect(document.querySelector('.touch-face-layout-row')).toBeNull();
+        expect(document.querySelector('.touch-pad-row')).toBeNull();
         await showTab('interface');
         expect(document.querySelector('#always-daytime-toggle')).not.toBeNull();
         expect(fullScreenBox()).toBeNull();
@@ -722,6 +726,28 @@ describe('Settings screen options', () => {
         nintendo.click();
         expect(setLayout).toHaveBeenLastCalledWith('nintendo');
         expect(settings.touchFaceLayout()).toBe('nintendo');
+    });
+
+    it('picks Stick (first, the default) or D-pad for the touch controls, and the reference says which', async () => {
+        await open({ touch: true }, 'controls');
+        const group = document.querySelector('.touch-pad-row [role="radiogroup"]')!;
+        expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent?.trim()).toBe(touchPadStrings.label);
+        expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(touchPadStrings.hint);
+        const [stick, dpad] = group.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+        expect(nameFromLabel(stick)).toBe(touchPadStrings.stick);
+        expect(nameFromLabel(dpad)).toBe(touchPadStrings.dpad);
+        expect(stick.checked).toBe(true);
+        TestBed.inject(InputDeviceService).use('touch');
+        const move = () => document.querySelector('.controls .desc')?.textContent?.trim();
+        dpad.click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(settings.touchPad()).toBe('dpad');
+        expect(move()).toBe('On-screen D-pad');
+        stick.click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(settings.touchPad()).toBe('stick');
+        expect(move()).toBe('On-screen stick');
+        localStorage.removeItem('pmd:ui-settings');
     });
 
     it("starts following the browser's full screen when it opens", async () => {
