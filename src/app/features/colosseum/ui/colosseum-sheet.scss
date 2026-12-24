@@ -3,17 +3,22 @@
    it drew 8px text and 20px buttons. So PmdBandSheetDirective draws each one
    in the band under the strip instead, in screen space, and the box is this
    file: the picker, the run's steps, the result, the Kit and the Log, taking
-   control, the items and the placement.
+   control, the items, the placement, and a playing bout's scoreboard with its
+   pause card. The top bar is a row of its own over them (.colosseum-bar).
 
    Worn with .pmd-band-sheet (styles.scss), which holds the font scale, the
    14px text floor and the focus ring in real px. Two classes, so it wins over
    the panel's own box in design space whatever order the styles load in.
 
-   It starts under the deck's L / START / R row, so the arena and those
-   buttons stay clear, and it covers the stick and the face buttons: what B
+   It starts under the top bar, which is under the deck's L / START / R row, so
+   the arena and those buttons stay clear, and it covers the stick and the face buttons: what B
    does has a button of its own in the sheet. */
+.colosseum-bar.pmd-band-sheet,
 .colosseum-sheet.pmd-band-sheet {
-    --colosseum-sheet-top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
+    --colosseum-bar-top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
+    /* A 44px button, 2px clear of the 2px frame. */
+    --colosseum-bar-h: 52px;
+    --colosseum-sheet-top: calc(var(--colosseum-bar-top) + var(--colosseum-bar-h));
     /* ngx-ui's coarse-pointer floor on every game button, both axes. */
     --lib-game-btn-touch-target: 44px;
     position: fixed;
@@ -31,6 +36,21 @@
     /* Opaque: it stands over the deck's stick and face buttons. */
     background: #101830;
     /* Out of the panel's host, so what it inherited there is restated. */
+    pointer-events: auto;
+    font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+    color: #fff;
+}
+
+/* The top bar, between the deck's L / START / R and whichever sheet is up. */
+.colosseum-bar.pmd-band-sheet {
+    top: var(--colosseum-bar-top);
+    right: 0;
+    left: 0;
+    box-sizing: border-box;
+    height: var(--colosseum-bar-h);
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 0;
     pointer-events: auto;
     font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
     color: #fff;

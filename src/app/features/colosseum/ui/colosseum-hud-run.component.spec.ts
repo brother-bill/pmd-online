@@ -164,6 +164,9 @@ async function start(m: Mounted): Promise<void> {
 }
 
 const active = () => document.activeElement as HTMLElement | null;
+const onConfirm = () => active()?.getAttribute('data-testid') === 'army-picker-confirm';
+/** Past the moment in which a fresh Confirm answers no key or button (`BALANCE.confirmGraceMs`). */
+const afterGrace = () => vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5000);
 /** A key pressed where the browser sends it: on the focused element. */
 const press = (key: string) => (active() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 
@@ -314,20 +317,66 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(q(m.root, 'army-picker-offer-o2')!.getAttribute('aria-pressed')).toBe('false');
         // ...and back up to the second.
         await walkTo(m, () => press('ArrowUp'), isCard(1));
-        // The pad: A picks the focused card, the d-pad walks on to Confirm, and A confirms.
-        m.pad.next({ type: 'down', action: 'pmdDialogConfirm' });
+        // The pad: A picks the focused card and lands on Confirm, the d-pad
+        // still walks back to the moves and on again, and A confirms.
+        const a = (type: 'down' | 'up') => m.pad.next({ type, action: 'pmdDialogConfirm' });
+        a('down');
         await m.settle();
+        a('up');
         expect(q(m.root, 'army-picker-offer-o1')!.getAttribute('aria-pressed')).toBe('true');
         expect(m.run.phase()).toBe('starter');
-        const onConfirm = () => active()?.getAttribute('data-testid') === 'army-picker-confirm';
+        expect(onConfirm()).toBe(true);
+        await walkTo(m, () => m.pad.next({ type: 'down', action: 'pmdDialogUp' }), () => !!active()?.closest('[data-card="o1"] .moves'));
         await walkTo(m, () => m.pad.next({ type: 'down', action: 'pmdDialogDown' }), onConfirm);
-        m.pad.next({ type: 'down', action: 'pmdDialogConfirm' });
+        afterGrace();
+        a('down');
         await m.settle();
         expect(m.run.receipt()!.run.army).toEqual([{ species: offers[1]!.species, from: 'starter' }]);
         expect(q(m.root, 'colosseum-picker')).toBeNull();
         expect(panelPhase(m.root)).toBe('place');
         // Focus lands on the next step's primary control.
         expect(active()?.getAttribute('data-testid')).toBe('colosseum-to-sand');
+    });
+
+    it.each(['key', 'pad', 'pointer'] as const)('a pick by %s moves focus to Confirm, and the press that picked does not confirm', async by => {
+        const m = await mount();
+        await enter(m);
+        const card = q<HTMLButtonElement>(m.root, 'army-picker-offer-o0')!;
+        const pad = (type: 'down' | 'up') => m.pad.next({ type, action: 'pmdDialogConfirm' });
+        /** Enter as the browser gives it: the focused button is clicked unless the keydown was called off. */
+        const enterKey = (type: 'keydown' | 'keyup', repeat = false) => {
+            const on = active()!;
+            const event = new KeyboardEvent(type, { key: 'Enter', repeat, bubbles: true, cancelable: true });
+            if (on.dispatchEvent(event) && type === 'keydown') on.click();
+        };
+        expect(active()).toBe(card);
+        if (by === 'key') enterKey('keydown');
+        else if (by === 'pad') pad('down');
+        else card.click();
+        await m.settle();
+        expect(card.getAttribute('aria-pressed')).toBe('true');
+        expect(onConfirm()).toBe(true);
+
+        // Held on, long past the grace window, the key and the pad repeat; a pointer does not.
+        afterGrace();
+        if (by === 'key') enterKey('keydown', true);
+        if (by === 'pad') pad('down');
+        await m.settle();
+        expect(m.run.phase()).toBe('starter');
+
+        // Let go and pressed again, it is Confirm's.
+        if (by === 'key') {
+            enterKey('keyup');
+            enterKey('keydown');
+        } else if (by === 'pad') {
+            pad('up');
+            pad('down');
+        } else {
+            q<HTMLButtonElement>(m.root, 'army-picker-confirm')!.click();
+        }
+        await m.settle();
+        expect(m.run.receipt()!.run.army).toHaveLength(1);
+        expect(panelPhase(m.root)).toBe('place');
     });
 
     it('shows the same three starters after a reload, and the pick made after it stays made', async () => {
@@ -639,7 +688,10 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
     describe('on a phone held upright, the steps and the picker are sheets under the canvas (doc 64 polish, finding 1)', () => {
         const portrait = signal(true);
         const phone = { provide: TouchDeviceService, useValue: { isPortraitTouch: portrait, isPhoneSideways: signal(false), isTouchDevice: signal(true) } };
-        const sheet = () => document.querySelector<HTMLElement>('.pmd-band-sheet-pane');
+        const panes = () => [...document.querySelectorAll<HTMLElement>('.pmd-band-sheet-pane')];
+        /** The top bar is a row of its own over the sheet (`.colosseum-bar`). */
+        const bar = () => panes().find(p => p.querySelector('.colosseum-bar'))!;
+        const sheet = () => panes().find(p => !p.querySelector('.colosseum-bar')) ?? null;
         const inSheet = (id: string) => q<HTMLButtonElement>(sheet()!, id)!;
         beforeEach(() => portrait.set(true));
 
@@ -686,7 +738,7 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
             const down = () => (by === 'arrows' ? press('ArrowDown') : m.pad.next({ type: 'down', action: 'pmdDialogDown' }));
             await walkTo(m, down, at('army-picker-confirm'), 80);
             await walkTo(m, down, at('colosseum-leave'), 80);
-            expect(m.root.contains(active())).toBe(true);
+            expect(bar().contains(active())).toBe(true);
             await walkTo(m, down, at('army-picker-offer-o0'), 80);
             expect(sheet()!.contains(active())).toBe(true);
         });
@@ -704,18 +756,17 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
             expect(active()).toBe(inSheet('army-picker-offer-o2'));
         });
 
-        it('keeps the pick, and the focus on it, when the phone is turned', async () => {
+        it('keeps the pick, and the focus on Confirm, when the phone is turned', async () => {
             const m = await mount(777, false, [phone]);
             await enter(m);
-            inSheet('army-picker-offer-o1').focus();
             inSheet('army-picker-offer-o1').click();
             await m.settle();
+            expect(active()).toBe(inSheet('army-picker-confirm'));
             portrait.set(false);
             await m.settle();
             expect(sheet()).toBeNull();
-            const card = q(m.root, 'army-picker-offer-o1')!;
-            expect(card.getAttribute('aria-pressed')).toBe('true');
-            expect(active()).toBe(card);
+            expect(q(m.root, 'army-picker-offer-o1')!.getAttribute('aria-pressed')).toBe('true');
+            expect(active()).toBe(q(m.root, 'army-picker-confirm'));
         });
     });
 });

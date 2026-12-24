@@ -4743,6 +4743,40 @@ export class SaveService {
         });
     }
 
+    /**
+     * Credit payments a town ledger recorded as owed (the café's,
+     * `RestaurantRecordsService`) into carried Poké, each once. The ledger is
+     * another document in another collection, and RxDB writes one document at
+     * a time, so the two cannot be one commit: the amounts and their
+     * receipts (`owedPokeFlag`) land in ONE profile commit instead, and a
+     * retry after a tab closed in between finds the receipts and adds
+     * nothing. Returns the Poké added now.
+     */
+    async creditOwedPoke(rows: readonly { id: string; amount: number }[]): Promise<number> {
+        if (rows.length === 0) return 0;
+        return this.mutateProfile(current => {
+            const due = rows.filter(row => current.storyFlags[owedPokeFlag(row.id)] !== true);
+            const amount = due.reduce((sum, row) => sum + Math.max(0, row.amount), 0);
+            if (due.length === 0) return { patch: {}, result: 0 };
+            const receipts = Object.fromEntries(due.map(row => [owedPokeFlag(row.id), true]));
+            return {
+                patch: { money: current.money + amount, storyFlags: { ...current.storyFlags, ...receipts } },
+                result: amount,
+            };
+        });
+    }
+
+    /** Drop the receipts of payments the ledger no longer lists: only then can nothing pay them again. */
+    async dropOwedPokeReceipts(ids: readonly string[]): Promise<void> {
+        const flags = new Set(ids.map(owedPokeFlag));
+        await this.mutateProfile(current => {
+            const kept = Object.entries(current.storyFlags).filter(([flag]) => !flags.has(flag));
+            return kept.length === Object.keys(current.storyFlags).length
+                ? { patch: {}, result: null }
+                : { patch: { storyFlags: Object.fromEntries(kept) }, result: null };
+        });
+    }
+
     // ─── Trade Post withdrawal (doc 24 §5) ───
 
     /**
@@ -4946,6 +4980,11 @@ export class SaveService {
             return { patch: { yard: award.records }, result: award };
         });
     }
+}
+
+/** The story flag an owed payment leaves in the profile while its ledger row still stands (`creditOwedPoke`). */
+export function owedPokeFlag(id: string): string {
+    return `owed.poke.${id}`;
 }
 
 /** What a pay-once claim's profile commit hands `finishRankAward`. */

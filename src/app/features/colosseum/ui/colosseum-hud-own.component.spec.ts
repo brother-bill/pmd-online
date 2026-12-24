@@ -168,6 +168,7 @@ async function mount(opts: { open?: boolean; daily?: boolean; extra?: unknown[] 
     const pad = async (action: string) => {
         buttons.next({ type: 'down', action });
         await settle();
+        buttons.next({ type: 'up', action });
     };
     return { fixture, pad, run, dialogs: TestBed.inject(DialogService), settle, click, save };
 }
@@ -367,6 +368,9 @@ describe('ColosseumHudComponent: Bring your own (doc 64 §15.4)', () => {
         expect(m.dialogs.hasOpenDialogs()).toBe(false);
         expect(at('army-picker-offer-own:b')).toBe(true);
         await walkTo(m, down, () => at('army-picker-confirm'));
+        // Past the moment in which a Confirm just made ready answers no press.
+        const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5000);
+        onTestFinished(() => now.mockRestore());
         await go();
         expect(m.run.receipt()!.run.army.map(a => a.own?.id)).toEqual(['b']);
     });
@@ -412,7 +416,8 @@ describe('ColosseumHudComponent: Bring your own (doc 64 §15.4)', () => {
         const m = await mount({
             extra: [{ provide: TouchDeviceService, useValue: { isPortraitTouch: portrait, isPhoneSideways: signal(false), isTouchDevice: signal(true) } }],
         });
-        const sheet = () => document.querySelector('.pmd-band-sheet-pane');
+        // Not the top bar's pane, a row of its own over the sheet.
+        const sheet = () => [...document.querySelectorAll('.pmd-band-sheet-pane')].find(p => !p.querySelector('.colosseum-bar')) ?? null;
         expect(sheet()!.contains(q('army-picker-own'))).toBe(true);
         await m.click('army-picker-own');
         row('Truffle').click();
@@ -423,6 +428,7 @@ describe('ColosseumHudComponent: Bring your own (doc 64 §15.4)', () => {
         await m.settle();
         expect(sheet()).toBeNull();
         expect(picked()).toEqual(['own:b']);
-        expect(at('army-picker-offer-own:b')).toBe(true);
+        // Turned with the pick made, the focus is on Confirm, as for any other pick.
+        expect(at('army-picker-confirm')).toBe(true);
     });
 });

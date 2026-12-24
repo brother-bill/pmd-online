@@ -368,7 +368,7 @@ import { DatabaseService } from '../../../../core/services/database/database.ser
 import { parkedRunPoke, sosPokeAtStake } from '../../../../core/services/save/sos-wallet';
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
-import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../../../dungeon/services/rescue.service';
+import { RescueService, rescueCodeFrom, rescueJobToMission } from '../../../dungeon/services/rescue.service';
 import { rescueRewardGone } from '../../../dungeon/lib/rescue-reward/rescue-reward-gone';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
@@ -401,11 +401,11 @@ import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/genera
 import type { SeededResultData } from '../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily-cycle/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../../shared/config/town/daily-visitor';
-import type { Mission } from '@singularity/pmd-contracts';
 import { peerFacing, townPose } from '../../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { followRunIn, TownRunFollow } from '../district/town-run-follow';
 import { setOutIn } from './set-out-handoff';
+import { carriedRescues, startCarriedRescues, unstartedClaims } from './carried-rescue-start';
 import { mountNoticeBoard, preloadNoticeBoard } from '../../../../core/scenes/district-kit/notice-board-prop';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { GateStepInLatch, gateStepInZone } from './gate-step-in';
@@ -420,7 +420,8 @@ interface ClaimedRescueSeed {
      * code nothing answered for is the refusal instead.
      */
     seeds: RunSeeds | LayoutSeedRefusal;
-    startJobId: number | null;
+    /** The claims to signal set-out for, or null when the board was not read (a code rescue). */
+    startJobIds: number[] | null;
     rewardGone: boolean;
     job: RescueJob | null;
 }
@@ -5660,7 +5661,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // carries it so every member walks the same floors (doc 71 §16.1).
         if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor, descentBeat }, { parked: state });
         else await this.settleFloorBoosts({ parked: state });
+        this.signalCarriedRescues(def.id);
         void this.changeScene();
+    }
+
+    /** Tell the board we set out on the rescues carried into this dungeon; the run never waits on it. */
+    private signalCarriedRescues(dungeonId: string): void {
+        void startCarriedRescues({ save: this.save, rescue: this.rescue }, dungeonId).catch(this.crashReports.reportRejection('hub/rescue-start'));
     }
 
     // ─── the dungeon gate (doc 08 §1, doc 41) ───
@@ -6114,6 +6121,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // A dungeon that fails to load treats a follower as the Rest door does
         // (`dungeon-load-recovery.ts`): its run stays saved, never merged.
         this.run.markFollowingParty();
+        // The Pit, a raid and a story run are nobody's SOS dungeon.
+        if (def) this.signalCarriedRescues(def.id);
         void this.changeScene();
         return null;
     }
@@ -6250,13 +6259,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // by the run start as it is.
         const seeds = rescueSeed ?? (this.run.hasPinnedSeed() ? undefined : await this.layoutSeeds.takeFresh());
         this.run.startRun(def, seeds);
-        // Setting out on a board rescue we hold the live claim on: the server
-        // moves its deadline from the start-by time to the claim's cap, and
-        // the poster's board reads "on the way". Once per claim (a claim
-        // already started says so in `startedAt`); the run never waits on
-        // it, and an api-time without the route (404) is simply ignored.
-        if (rescue?.startJobId != null) {
-            void this.rescue.start(rescue.startJobId).catch(this.crashReports.reportRejection('hub/rescue-start'));
+        // Setting out on the board rescues carried here, off the board read
+        // above. Once per claim (a claim already started says so in
+        // `startedAt`); the run never waits on it, and an api-time without
+        // the route (404) is simply ignored. A run on an SOS code read no
+        // board, so the claims carried beside it are looked up behind it.
+        if (rescue?.startJobIds) {
+            for (const id of rescue.startJobIds) {
+                void this.rescue.start(id).catch(this.crashReports.reportRejection('hub/rescue-start'));
+            }
+        } else if (rescue) {
+            this.signalCarriedRescues(def.id);
         }
         // The campaign's run of an Act 4 dungeon is a capped story descent
         // (doc 68 §3.9, `story-descents.config.ts`); free play is the full
@@ -6353,8 +6366,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * Seed of my claimed rescue job in this dungeon, if I carry its mission,
-     * and the job to signal set-out for (`startJobId`): only a board job
-     * whose live claim is mine and has not started yet.
+     * and the jobs to signal set-out for (`startJobIds`): every board job
+     * carried here whose live claim is mine and has not started yet.
      *
      * `rewardGone` says the carried mission still promises a reward item
      * the job just read has already paid out (`rewardClaimed`, a shared SOS
@@ -6376,17 +6389,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 // An offline code is its own layout seed; a salted one asks
                 // the server for it, the one request a code rescue makes.
                 const seeds = await this.layoutSeeds.resolveCode({ seed: reading.seed, offline: reading.code.offline });
-                return { seeds, startJobId: null, rewardGone: false, job: null };
+                return { seeds, startJobIds: null, rewardGone: false, job: null };
             }
         }
-        const carriedMissions = new Map<number, Mission>();
-        for (const m of missions) {
-            const mission = m.missionJson as unknown as Mission;
-            if (m.status !== 'accepted' || mission.dungeonId !== dungeonId) continue;
-            const id = rescueJobIdFrom(m.id);
-            if (id !== null) carriedMissions.set(id, mission);
-        }
-        const carried = new Set(carriedMissions.keys());
+        const carried = carriedRescues(missions, dungeonId);
         if (carried.size === 0) return null;
         // Both reads are HTTP on the live square: the gathering line says
         // so if they take a while (doc 66 §4).
@@ -6400,11 +6406,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (!job) return null;
         const seed = Number(job.seed);
         if (!Number.isFinite(seed)) return null;
-        const startJobId = claimed && carried.has(claimed.id) && !claimed.startedAt ? claimed.id : null;
-        const rewardGone = rescueRewardGone(carriedMissions.get(job.id), job);
+        const startJobIds = unstartedClaims(mine, carried);
+        const rewardGone = rescueRewardGone(carried.get(job.id), job);
         // The job's seed is the fallen run's LAYOUT seed: the floors with no
         // public seed to go with them, so the run plays it offline.
-        return { seeds: offlineSeeds(seed), startJobId, rewardGone, job };
+        return { seeds: offlineSeeds(seed), startJobIds, rewardGone, job };
     }
 
     /**
