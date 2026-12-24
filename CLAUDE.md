@@ -30,7 +30,7 @@ From `apps/pmd-online/`:
 ```bash
 pnpm exec eslint <changed files>          # the files you changed; whole-app `pnpm run lint` only for lint config,
                                           # eslint-rules/ or a renamed/removed export (the bump gate lints everything)
-pnpm run typecheck                        # tsc --noEmit, all five projects (incremental); the specs in parts
+pnpm run typecheck                        # tsc --noEmit, all five projects (incremental): ~33s warm
 pnpm run test:dir <dir>                   # the specs under each folder you changed, seconds not minutes
 NODE_OPTIONS=--max-old-space-size=6144 pnpm exec ng test --watch=false --include='<dir>/**/*.spec.ts'
                                           # ONLY when you changed a template: AOT template check for that folder
@@ -60,20 +60,10 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
     A repeat warm run over the same error exits 1 rather than 2, which is
     still a failure.
   - The script exports a 6 GiB heap for its tsc runs, the same as `lint`
-    and `test`: Node's default heap on the fleet box is 2 GiB, and a cold app
-    or editor project peaks at 2.5 to 2.8 GiB.
-  - **The spec project is checked in parts** (2026-12-24,
-    `scripts/typecheck-specs.mjs`), because a cold `tsc -p
-    tsconfig.spec.json` had reached 6.0 GiB and no longer fitted an 8 GiB
-    container. Measured cold, same box: 257s at 6.00 GiB before, 145s at 3.52
-    GiB after; with nothing changed, 15 to 19s before, about 22s after. The
-    parts check the files of `tsconfig.spec.json` only. The app files the
-    specs import are the editor project's to check, so an error in one is
-    reported there (and by the app project), not again by the specs. A new
-    spec needs nothing: the last part takes what no other part names, and
-    `typecheck-specs.test.mjs` (in `pnpm run lint`) proves every spec is in
-    exactly one. The heap limit is 4 GiB; when a run dies on it, rebalance
-    `PARTS`. `node scripts/typecheck-specs.mjs <part>` runs one part.
+    and `test`. A COLD spec project peaked at ~2.8 GiB on 2026-10-17 and
+    needs ~4.15 GB now (2026-11-23: singularity bump run 45068204399 died at
+    ~4075 MB under the old 4 GiB), and Node's default heap on the fleet box is
+    2 GiB, so without it a fresh worktree's first typecheck dies with exit 134.
   - **The eslint cache can hide a real failure.** It keys each file on that
     file's own content and the config, so two things go stale in silence:
     a typed rule's verdict on an IMPORTER when only the imported types
