@@ -1,6 +1,8 @@
 import { vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import type { Scene } from 'phaser';
+import { pmdDirIndex } from '../app/shared/lib/grid/grid-util';
+import type { Direction8 } from '../app/shared/types/grid';
 import type { PokemonManifest } from '../app/shared/types/sprite-manifest';
 
 /**
@@ -376,6 +378,10 @@ export function fakePhaserScene(
     animXml: Document = makeAnimDataXml(
         Object.keys(manifest.variants[manifest.default_variant].animations),
     ),
+    opts: {
+        /** The directions an animation's atlas has frames for, by animation name; all eight without one. */
+        sheetRows?: Readonly<Record<string, readonly Direction8[] | undefined>>;
+    } = {},
 ): FakePhaserScene {
     const loads: LoadCall[] = [];
     const createdAnims: string[] = [];
@@ -466,6 +472,16 @@ export function fakePhaserScene(
             exists: (key: string) => textures.has(key),
             getFrame: (atlas: string, frame: string) =>
                 textures.has(atlas) ? { name: frame } : undefined,
+            // A sheet's atlas: `<Anim>-<layer>_<row>_<frame>.png`, for the rows it draws.
+            get: (key: string) => ({
+                key,
+                has: (frame: string) => {
+                    const at = /^(\w+)-(?:Anim|Shadow)_(\d{3})_\d{3}\.png$/.exec(frame);
+                    if (!at || !textures.has(key)) return false;
+                    const drawn = opts.sheetRows?.[at[1]];
+                    return !drawn || drawn.some(direction => pmdDirIndex(direction) === Number(at[2]));
+                },
+            }),
             // Phaser's TextureManager emits REMOVE ('removetexture') with the
             // key once the texture is gone, synchronously, as this does.
             remove: (key: string) => {

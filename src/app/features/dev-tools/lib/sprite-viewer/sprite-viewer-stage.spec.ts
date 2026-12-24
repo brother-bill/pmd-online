@@ -68,6 +68,8 @@ describe('a spot seed on the stage', () => {
         expect(h.fake.loads.filter(call => call.key === `Walk_Anim_${SPINDA}_0000`)).toHaveLength(1);
         // Still measured off the sheet as downloaded, not the repacked copy.
         expect(h.stage.sheetSize('Walk')).toEqual({ width: FRAMES_PER_ROW * FRAME_PX, height: 8 * FRAME_PX });
+        expect(h.stage.sheetDirections('Walk')).toHaveLength(8);
+        expect(h.stage.sheetDirections('Swing')).toBeNull();
     });
 
     it('frees the last seed when it changes, all of them for the stock spots, and the rest on close', async () => {

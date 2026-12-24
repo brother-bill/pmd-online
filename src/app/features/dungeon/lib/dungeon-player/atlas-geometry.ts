@@ -27,7 +27,10 @@
  * This file is pure (no Phaser) so the CDN audit
  * (`scripts/audit-sprite-atlases.ts`) and the unit spec share one rule.
  */
-import { PMD_DIRECTIONS, pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
+import { pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
+import { missingDirections } from '../../../../shared/lib/pokemon-sprite/drawn-direction';
+import { atlasFrameName, sheetDirections } from '../../../../shared/lib/pokemon-sprite/sheet-directions';
+import type { Direction8 } from '../../../../shared/types/grid';
 
 /** The part of a manifest animation entry the grid is built from. */
 export interface AtlasGridSpec {
@@ -35,11 +38,10 @@ export interface AtlasGridSpec {
     frame_height: number;
     frame_count: number;
     /**
-     * The directions the sprite manager registers. Absent means all eight;
-     * an empty list registers nothing. A row is named by its PMD direction
-     * index (`pmdDirIndex`), NOT by its place in this list: Weedle's Hurt
-     * lists five directions on an eight-row sheet and names rows 0, 3, 4, 5
-     * and 6.
+     * The manifest's guess at the sheet's rows, which leaves out rows that
+     * are drawn (`sheetDirections`): Weedle's Hurt lists five directions on
+     * an eight-row sheet. Read only for an atlas that names none of its
+     * frames.
      */
     available_directions?: readonly string[];
 }
@@ -72,26 +74,35 @@ export type AtlasGeometryFault =
     /** A frame is cut somewhere other than its cell. */
     | { kind: 'frame-rect'; frame: string; expected: AtlasRect; actual: AtlasRect };
 
-/** The sheet rows the sprite manager cuts frames from, by direction index. */
-export function atlasRows(spec: AtlasGridSpec): number[] {
-    // The same read as `PokemonSpriteManager.createAnimations`.
-    const listed = spec.available_directions ?? PMD_DIRECTIONS;
-    return listed.map(pmdDirIndex).filter(row => row >= 0);
+/** The directions an atlas draws, the same read as `PokemonSpriteManager.createAnimations`. */
+export function atlasDirections(prefix: string, atlas: SpriteAtlasJson): Direction8[] {
+    return sheetDirections(prefix, frame => !!atlas.frames[frame]);
 }
 
 /**
- * The smallest sheet that holds every frame the game asks for. A real sheet
- * may be taller (an eight-row sheet whose manifest lists five directions),
- * but never narrower or shorter, and always a whole number of cells.
+ * The directions a sheet of several rows truly lacks: no frames in its
+ * atlas. A one-row sheet (every Sleep) is direction-less and lacks nothing.
  */
-export function expectedSheetSize(spec: AtlasGridSpec): AtlasSize {
-    const rows = atlasRows(spec);
-    return { w: spec.frame_width * spec.frame_count, h: spec.frame_height * (Math.max(-1, ...rows) + 1) };
+export function atlasDirectionGaps(prefix: string, atlas: SpriteAtlasJson): Direction8[] {
+    return missingDirections(atlasDirections(prefix, atlas));
 }
 
-/** `Idle-Anim_003_005.png`: the frame name the game asks Phaser for. */
-export function atlasFrameName(prefix: string, row: number, frame: number): string {
-    return `${prefix}_${String(row).padStart(3, '0')}_${String(frame).padStart(3, '0')}.png`;
+/**
+ * The sheet rows the sprite manager cuts frames from, by direction index. An
+ * atlas that names none of the animation's frames is held to the manifest's
+ * list, so every one of them is reported missing.
+ */
+export function atlasRows(prefix: string, spec: AtlasGridSpec, atlas: SpriteAtlasJson): number[] {
+    const drawn = atlasDirections(prefix, atlas);
+    return (drawn.length > 0 ? drawn : sheetDirections(prefix, null, spec.available_directions)).map(pmdDirIndex);
+}
+
+/**
+ * The smallest sheet that holds every frame of `rows`. A real sheet may be
+ * larger, but never narrower or shorter, and always a whole number of cells.
+ */
+export function expectedSheetSize(spec: AtlasGridSpec, rows: readonly number[]): AtlasSize {
+    return { w: spec.frame_width * spec.frame_count, h: spec.frame_height * (Math.max(-1, ...rows) + 1) };
 }
 
 /** The cell frame `frame` of row `row` occupies in a correct sheet. */
@@ -104,9 +115,8 @@ export function expectedFrameRect(spec: AtlasGridSpec, row: number, frame: numbe
     };
 }
 
-/** Is `size` a whole grid of the spec's cells, holding at least `expectedSheetSize`? */
-function holdsGrid(spec: AtlasGridSpec, size: AtlasSize): boolean {
-    const least = expectedSheetSize(spec);
+/** Is `size` a whole grid of the spec's cells, holding at least `least`? */
+function holdsGrid(spec: AtlasGridSpec, size: AtlasSize, least: AtlasSize): boolean {
     return size.w % spec.frame_width === 0 && size.h % spec.frame_height === 0 &&
         size.w >= least.w && size.h >= least.h;
 }
@@ -119,7 +129,8 @@ const sameRect = (a: AtlasRect, b: AtlasRect) =>
  * `spec`. `prefix` is the frame-name stem: `Idle-Anim` for the art,
  * `Idle-Shadow` for its shadow. An empty result is a sheet the game draws
  * as the art was drawn. Only the frames the game asks for are checked: the
- * listed directions' rows, `frame_count` columns.
+ * rows the atlas has, `frame_count` columns. A row it lacks is no fault of
+ * the grid (`atlasDirectionGaps`).
  */
 export function atlasGeometryFaults(
     prefix: string,
@@ -128,15 +139,16 @@ export function atlasGeometryFaults(
     imageSize?: AtlasSize,
 ): AtlasGeometryFault[] {
     const faults: AtlasGeometryFault[] = [];
-    const expected = expectedSheetSize(spec);
+    const rows = atlasRows(prefix, spec, atlas);
+    const expected = expectedSheetSize(spec, rows);
     const declared = atlas.meta?.size ?? null;
-    if (!declared || !holdsGrid(spec, declared)) {
+    if (!declared || !holdsGrid(spec, declared, expected)) {
         faults.push({ kind: 'sheet-size', expected, actual: declared });
     }
-    if (imageSize && !holdsGrid(spec, imageSize)) {
+    if (imageSize && !holdsGrid(spec, imageSize, expected)) {
         faults.push({ kind: 'image-size', expected, actual: imageSize });
     }
-    for (const row of atlasRows(spec)) {
+    for (const row of rows) {
         for (let frame = 0; frame < spec.frame_count; frame++) {
             const name = atlasFrameName(prefix, row, frame);
             const entry = atlas.frames[name];
