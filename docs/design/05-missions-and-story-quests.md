@@ -239,6 +239,10 @@ Shared SOS rules (2026-12-09, parent #6019; the wire contract is
   rescuer's caps, still succeeds with `rewardWon: false` and earns
   `RESCUE_REWARD_RP` alone. One past a cap takes the reward from nobody, so
   it stays on offer (`rewardClaimed: false`).
+- **Every way into the dungeon is setting out** (2026-12-24). A fresh run, a
+  parked run resumed, a teammate's run followed and a run on an SOS code each
+  tell the server (`pmdStartRescue`) for every live, unstarted claim carried
+  into that dungeon (`carried-rescue-start.ts`). The run never waits on it.
 - **The board's note** (owner 2026-12-22). With other rescuers on the way and
   the reward still there, a row reads "Set out before the first rescue lands
   and you get the item too".
