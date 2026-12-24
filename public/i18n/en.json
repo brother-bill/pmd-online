@@ -23597,6 +23597,7 @@
             "body": "Your old furniture has been replaced. The new pieces are yours, and wait in your home's list.",
             "became": "{{old}} is now {{now}}",
             "refunded": "{{old}} has no new version, so you were paid back",
+            "recipes": "Recipes you can no longer use: {{count}}. You were paid back for each.",
             "ok": "OK",
             "paid": {
                 "money": "You also got {{amount}} Poké.",

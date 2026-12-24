@@ -23226,6 +23226,7 @@
             "body": "Hemos cambiado tus muebles antiguos. Las piezas nuevas son tuyas y te esperan en la lista de tu casa.",
             "became": "{{old}} ahora es {{now}}",
             "refunded": "{{old}} no tiene versión nueva, así que te lo hemos pagado",
+            "recipes": "Recetas que ya no puedes usar: {{count}}. Te hemos pagado cada una.",
             "ok": "Aceptar",
             "paid": {
                 "money": "También recibes {{amount}} Poké.",

@@ -9,11 +9,13 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
 import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { LOST_RECIPES } from '../lib/furniture-conversion';
 import { FurnitureConversionService } from './furniture-conversion.service';
 import { HomeService } from './home.service';
 import { PackHomeService } from './pack-home.service';
 
-interface Town { yard?: { tickets: number; refunds?: string[] }; fishing?: { tickets: number } }
+interface Town { crafting?: { v: 1; known: string[] }; yard?: { tickets: number; refunds?: string[] }; fishing?: { tickets: number } }
 
 function setup({ pending = [] as unknown[] } = {}) {
     const base = homeSave({ money: 100 });
@@ -31,6 +33,7 @@ function setup({ pending = [] as unknown[] } = {}) {
             await base.earnMoney(amount);
             return 'credited' as const;
         }),
+        getTownRecords: async () => town,
         mutateTownRecords: async (mutate: (current: Town) => { patch: Town }) => void Object.assign(town, mutate(town).patch),
     };
     const open = vi.fn(() => ({ closed: of(undefined) }));
@@ -86,6 +89,20 @@ describe('FurnitureConversionService', () => {
         await service.run();
         expect(homes.count('216/R216_Barrel_1')).toBe(3);
         expect(base.state.money).toBe(950);
+    });
+
+    it('pays each learned recipe back once, and one learned on another device when it arrives', async () => {
+        const { base, town, open, service } = setup();
+        await service.run();
+        const before = base.state.money;
+        town.crafting = { v: 1, known: ['patchwork_quilt_bed', 'cloth', 'trophy_bronze', 'from_a_newer_build'] };
+        await service.run();
+        await service.run();
+        expect(base.state.money).toBe(before + BALANCE.crafting.scrollPrice);
+        expect(open).toHaveBeenLastCalledWith(expect.anything(), { data: [expect.objectContaining({ from: { [LOST_RECIPES]: 1 } })] });
+        town.crafting.known.push('plank_table');
+        await service.run();
+        expect(base.state.money).toBe(before + 2 * BALANCE.crafting.scrollPrice);
     });
 
     it('waits while a piece is on its way between storage and a room', async () => {

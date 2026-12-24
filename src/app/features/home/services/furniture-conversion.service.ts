@@ -5,10 +5,11 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { furnitureConverts } from '../../../shared/config/pack-assets';
+import { craftingRecordOf } from '../../../shared/lib/records/crafting-records';
 import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
 import { emptyFishingRecord } from '../../../shared/lib/fishing-records/fishing-records';
 import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
-import { convert, oldPieces, type Due } from '../lib/furniture-conversion';
+import { convert, lostRecipes, oldPieces, type Due } from '../lib/furniture-conversion';
 import { FurnitureConversionDialogComponent } from '../ui/dialog/furniture-conversion-dialog/furniture-conversion-dialog.component';
 import { PackHomeService } from './pack-home.service';
 
@@ -55,13 +56,13 @@ export class FurnitureConversionService {
         // A piece on its way between storage and a room is in both for a moment: next time, then.
         const { rooms } = await this.save.getHome();
         if ((await this.journal.pending()).length) return;
-        const [bag, storage] = await Promise.all([this.save.getBag({ converted: true }), this.save.getStorage({ converted: true })]);
+        const [bag, storage, town] = await Promise.all([this.save.getBag({ converted: true }), this.save.getStorage({ converted: true }), this.save.getTownRecords()]);
         if ((await this.journal.pending()).length) return;
-        const rows = [...bag, ...storage];
+        const have = { ...oldPieces(rooms, [...bag, ...storage]), ...lostRecipes(craftingRecordOf(town.crafting).known) };
         const home = await this.homes.load();
-        if (convert(home, oldPieces(rooms, rows)) === home) return;
+        if (convert(home, have) === home) return;
         // Nothing moved since the rooms were read, or nothing is written.
-        await this.homes.update((each, now = rooms) => (JSON.stringify(now ?? []) === JSON.stringify(rooms ?? []) ? convert(each, oldPieces(rooms, rows)) : each));
+        await this.homes.update((each, now = rooms) => (JSON.stringify(now ?? []) === JSON.stringify(rooms ?? []) ? convert(each, have) : each));
     }
 
     /** Pays one conversion, each kind once however often it is asked; false when the save is no longer the one it was asked for. */

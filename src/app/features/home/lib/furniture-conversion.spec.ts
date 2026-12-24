@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FURNITURE_REFUNDS, FURNITURE_SWAPS } from '../../../shared/config/furniture-swaps.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
-import { convert, takePrize, NOTHING_CONVERTED, OLD_FURNITURE, oldPieces, readConverted, type Counts, type OldPiece } from './furniture-conversion';
+import { convert, LOST_RECIPES, lostRecipes, takePrize, NOTHING_CONVERTED, OLD_FURNITURE, oldPieces, readConverted, type Counts, type OldPiece } from './furniture-conversion';
 
 const pay = (money = 0, yard = 0, fishing = 0) => ({ money, yard, fishing });
 const TABLE = new Map<string, OldPiece>([
@@ -67,6 +67,22 @@ describe('the old pieces a player has', () => {
         const rooms = [{ placed: [{ furnitureId: 'chair' }, { furnitureId: 'chair' }] }, {}, { placed: [{ furnitureId: 'harp' }, { furnitureId: 'lamp' }] }];
         expect(oldPieces(rooms, [{ itemId: 'chair', qty: 1, lockedQty: 2 }, { itemId: 'apple', qty: 5 }, { itemId: 'harp', qty: 0 }], TABLE)).toEqual({ chair: 5, harp: 1 });
         expect(oldPieces(undefined, [], TABLE)).toEqual({});
+    });
+});
+
+describe('the recipes that are paid back', () => {
+    it('are those a scroll taught for furniture that is gone, each once', () => {
+        // A scroll's, twice; one that stays; one a rank taught; one of a newer build.
+        expect(lostRecipes(['patchwork_quilt_bed', 'patchwork_quilt_bed', 'cloth', 'trophy_bronze', 'later'])).toEqual({ [LOST_RECIPES]: 1 });
+        expect(lostRecipes([])).toEqual({});
+    });
+
+    it('come back from the save, and are paid no second time', () => {
+        const had = convert(NEW, { [LOST_RECIPES]: 3 });
+        const saved = { ...had, converted: readConverted(JSON.parse(JSON.stringify(had.converted))) };
+        expect(saved).toEqual(had);
+        expect(convert(saved, { [LOST_RECIPES]: 3 })).toBe(saved);
+        expect(convert(saved, { [LOST_RECIPES]: 4 }).converted.due.at(-1)?.from).toEqual({ [LOST_RECIPES]: 1 });
     });
 });
 

@@ -7,7 +7,7 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { warePicture } from '../../../../../shared/config/pack-assets';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
-import { OLD_FURNITURE, type Due, type Paid } from '../../../lib/furniture-conversion';
+import { LOST_RECIPES, OLD_FURNITURE, type Due, type Paid } from '../../../lib/furniture-conversion';
 import { pieceLabel } from '../../../view-3d/rooms/pack-room-decor';
 
 interface Row {
@@ -27,7 +27,8 @@ interface Row {
     template: `
         <app-pmd-dialog-frame [label]="t('title')">
             <h2 class="title" pmdDialogHeader>{{ t('title') }}</h2>
-            <p class="body">{{ t('body') }}</p>
+            @if (rows.length) { <p class="body">{{ t('body') }}</p> }
+            @if (recipes) { <p class="body" data-testid="conversion-recipes">{{ t('recipes', { count: recipes.toLocaleString(locale) }) }}</p> }
             @for (line of paid; track line) {
                 <p class="body paid" data-testid="conversion-paid">{{ line }}</p>
             }
@@ -62,8 +63,11 @@ export class FurnitureConversionDialogComponent {
     private readonly due = inject<readonly Due[]>(DIALOG_DATA);
     private readonly translations = inject(TranslationService);
 
+    protected readonly locale = documentLocale();
+    /** The recipes that were paid back. */
+    protected readonly recipes = this.due.reduce((all, { from }) => all + (from[LOST_RECIPES] ?? 0), 0);
     protected readonly rows: readonly Row[] = this.due.flatMap(({ id: receipt, from }) =>
-        Object.entries(from).map(([id, n]) => {
+        Object.entries(from).filter(([id]) => id !== LOST_RECIPES).map(([id, n]) => {
             const ware = OLD_FURNITURE.get(id)?.ware ?? null;
             const name = ware?.split('/')[1];
             const times = n > 1 ? ` ×${n}` : '';
@@ -77,9 +81,9 @@ export class FurnitureConversionDialogComponent {
     protected readonly paid = (['money', 'yard', 'fishing'] as const)
         .map((kind: keyof Paid) => ({ kind, amount: this.due.reduce((all, each) => all + each[kind], 0) }))
         .filter(({ amount }) => amount > 0)
-        .map(({ kind, amount }) => this.t(`paid.${kind}`, { amount: amount.toLocaleString(documentLocale()) }));
+        .map(({ kind, amount }) => this.t(`paid.${kind}`, { amount: amount.toLocaleString(this.locale) }));
 
-    protected t(key: 'title' | 'body' | 'became' | 'refunded' | 'ok' | `paid.${keyof Paid}`, params?: Record<string, string>): string {
+    protected t(key: 'title' | 'body' | 'became' | 'refunded' | 'recipes' | 'ok' | `paid.${keyof Paid}`, params?: Record<string, string>): string {
         return this.translations.instant(`packRooms.converted.${key}`, params) as string;
     }
 }

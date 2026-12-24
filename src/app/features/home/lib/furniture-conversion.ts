@@ -1,3 +1,6 @@
+import { BALANCE } from '../../../shared/config/balance.config';
+import { CRAFT_RECIPES } from '../../../shared/config/craft-recipes.config';
+import { isReplacedFurniture } from '../../../shared/config/furniture-old.config';
 import { FURNITURE_REFUNDS, FURNITURE_SWAPS } from '../../../shared/config/furniture-swaps.config';
 import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
 import { isRecord } from '../../../shared/lib/util/is-record';
@@ -67,6 +70,24 @@ export const OLD_FURNITURE: ReadonlyMap<string, OldPiece> = new Map<string, OldP
     ...FURNITURE_REFUNDS.map(([id, kind, worth]) => [id, { ware: null, pay: { ...NO_PAY, [kind]: worth } }] as const),
 ]);
 
+/**
+ * The recipes learned from a scroll whose furniture is made no more, counted
+ * as one more old piece: a scroll's price comes back for each (owner
+ * 2026-12-23). The save forgets no recipe, so their number is enough to pay
+ * each once.
+ */
+export const LOST_RECIPES = 'recipe_scrolls';
+const SCROLL_RECIPES: ReadonlySet<string> = new Set(CRAFT_RECIPES.filter(({ learn, output }) => learn === 'scroll' && output.kind === 'furniture' && isReplacedFurniture(output.id)).map(({ id }) => id));
+
+/** What a player learned from scrolls and can make no more. A starter's recipe, and one a story or a rank taught, was never paid for. */
+export function lostRecipes(known: readonly string[]): Counts {
+    const n = new Set(known.filter(id => SCROLL_RECIPES.has(id))).size;
+    return n ? { [LOST_RECIPES]: n } : {};
+}
+
+/** All that is converted or paid back. */
+const OWED: ReadonlyMap<string, OldPiece> = new Map<string, OldPiece>([...OLD_FURNITURE, [LOST_RECIPES, { ware: null, pay: { ...NO_PAY, money: BALANCE.crafting.scrollPrice } }]]);
+
 const plus = (a: Paid, b: Paid, times = 1): Paid => ({ money: a.money + b.money * times, yard: a.yard + b.yard * times, fishing: a.fishing + b.fishing * times });
 
 /** How many of each old piece a player has: standing in the home, in the bag and in storage, with what is over its limit there (`lockedQty`, which only moves to `qty`). Pieces lent to a friend's plot are still in storage. */
@@ -85,7 +106,7 @@ export function oldPieces(
 }
 
 /** The home with every old piece in `have` converted; the same home when none is new. */
-export function convert<T extends { readonly owned: Counts; readonly converted: Converted }>(home: T, have: Counts, table: ReadonlyMap<string, OldPiece> = OLD_FURNITURE): T {
+export function convert<T extends { readonly owned: Counts; readonly converted: Converted }>(home: T, have: Counts, table: ReadonlyMap<string, OldPiece> = OWED): T {
     const { done, paid, due } = home.converted;
     const owned: Record<string, number> = { ...home.owned };
     const from: Record<string, number> = {};
@@ -113,7 +134,7 @@ export function takePrize<T extends { readonly owned: Counts; readonly converted
 }
 
 const count = (value: unknown): number => (typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0);
-const counts = (value: unknown): Counts => Object.fromEntries(Object.entries(isRecord(value) ? value : {}).filter(([id, n]) => (OLD_FURNITURE.has(id) || Object.hasOwn(PACK_PRIZES, id)) && count(n)) as [string, number][]);
+const counts = (value: unknown): Counts => Object.fromEntries(Object.entries(isRecord(value) ? value : {}).filter(([id, n]) => (OWED.has(id) || Object.hasOwn(PACK_PRIZES, id)) && count(n)) as [string, number][]);
 const readPaid = (value: Record<string, unknown>): Paid => ({ money: count(value['money']), yard: count(value['yard']), fishing: count(value['fishing']) });
 
 export function readConverted(value: unknown): Converted {
