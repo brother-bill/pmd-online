@@ -2168,8 +2168,9 @@ nothing of its stars' item or level until they are recorded.
 
 **Old banks.** A save from before may hold `bank` rows. Each pays in full,
 ×1.0, once, on the next walk into the café, whatever its age. Those days
-count toward their run, so completing it still adds the bonus on them. `runPay` and `owed` are fields of the opaque `restaurant` record, so
-there is no save schema bump, and a build from before this one ignores both.
+count toward their run, so completing it still adds the bonus on them.
+`runPay` and `owed` are fields of the opaque `restaurant` record, so there is
+no save schema bump, and a build from before this one ignores both.
 
 **The daily soft cap becomes a Poké budget.** D2's "full pay for five
 services, half after" counted services, and a run is ten of them. It becomes
@@ -2482,7 +2483,9 @@ Chefs never draw from it.
   start installed on day 1 — PlateUp's answer; an addition on top of (a),
   not instead of it.
 
-**D5 — How a run pays.**
+**D5 — How a run pays.** _(Since 2026-12-24 each day pays its whole share as
+it closes, and completing day 10 adds a bonus: §16.4. The options below are
+the ones first weighed.)_
 
 - **(a) Bank each day, pay at the end with a survival multiplier —
   recommended** (§16.4). The ending matters (×0.8 … ×1.2), losing still pays,
@@ -2701,8 +2704,8 @@ name**, which is a translated string and so is never stored or synced.
 - **Amends R7 (HUD, results, payout, records).** The results dialog is a
   **day** result (Continue → planning in a run; Leave checkpoints); the
   record ships as §16.6's `v: 1` with every run and reward field; pay is
-  **banked per day** (`runId:day`) with the Poké budget replacing the
-  service count; the one-day payout for the tutorial and a solo day-1 loss.
+  settled per day (`runId:day`; banked then, paid as the day closes since
+  2026-12-24) with the Poké budget replacing the service count; the one-day payout for the tutorial and a solo day-1 loss.
   **Appliances bought from Spinda are removed** (D4 a — R11's shop sells
   per-run upgrades from the till, R14's Spinda shop sells cosmetics).
 - **Amends R8 (audio, a11y).** **No longer touches `music-registry.ts`**
