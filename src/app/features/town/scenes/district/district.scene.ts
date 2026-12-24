@@ -2929,6 +2929,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private depart(exit: DistrictExit): void {
         this.departing = true;
         this.player.inputLocked = true;
+        // Stopped ON the trigger, so walking on is the retry when the road is
+        // given back. A slow frame's leftover steps carried the walker over
+        // the forest camp's 8px strip onto the open bank its 3D view has
+        // behind it, where no step outward crosses the strip again.
+        this.player.halt();
         this.onDepartureStart();
         // A road out reads as a portal (doc 30 §3.3, A5) — a white column on
         // the leader, under the fade out.

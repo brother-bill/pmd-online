@@ -34,7 +34,16 @@ export interface RememberedParty {
     /** Last moment this code was known to be live (epoch ms). */
     at: number;
     spot?: RememberedSpot;
+    /**
+     * The peer ids we have held in this party, newest last. A page load draws
+     * a new one, and the party's floor still names what we did before the
+     * reload under the old one.
+     */
+    peerIds?: string[];
 }
+
+/** The most ids kept: that many reloads back. */
+const PEER_IDS_MAX = 8;
 
 /** `window.localStorage`, or null where storage is absent/blocked. */
 function storage(): Storage | null {
@@ -67,10 +76,16 @@ function read(): RememberedParty | null {
         const at = record['at'];
         if (!code || typeof at !== 'number' || !Number.isFinite(at)) return null;
         const spot = readSpot(record['spot']);
-        return spot ? { code, at, spot } : { code, at };
+        const peerIds = readPeerIds(record['peerIds']);
+        return { code, at, ...(spot ? { spot } : {}), ...(peerIds.length > 0 ? { peerIds } : {}) };
     } catch {
         return null;
     }
+}
+
+function readPeerIds(raw: unknown): string[] {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(-PEER_IDS_MAX);
 }
 
 function readSpot(raw: unknown): RememberedSpot | undefined {
@@ -83,13 +98,21 @@ function readSpot(raw: unknown): RememberedSpot | undefined {
     return { floor, x, y };
 }
 
-/** Remember a party code we are actually in. Drops any spot from an older party. */
+/** Remember a party code we are actually in. Drops any spot and peer ids from an older party. */
 export function rememberParty(code: string, now = Date.now()): void {
     const normalized = normalizeShareCode(code);
     if (!normalized) return;
     const previous = read();
-    const spot = previous?.code === normalized ? previous.spot : undefined;
-    write(spot ? { code: normalized, at: now, spot } : { code: normalized, at: now });
+    write({ ...(previous?.code === normalized ? previous : {}), code: normalized, at: now });
+}
+
+/** Our peer id in the remembered party, after the ones we held there `before` (oldest first). */
+export function notePartyPeerId(peerId: string, before?: readonly string[]): void {
+    const party = read();
+    if (!party) return;
+    const known = [...(before ?? []), ...(party.peerIds ?? [])];
+    const peerIds = [...new Set(known)].filter(id => id !== peerId);
+    write({ ...party, peerIds: [...peerIds, peerId].slice(-PEER_IDS_MAX) });
 }
 
 /**
@@ -107,7 +130,8 @@ export function rememberParty(code: string, now = Date.now()): void {
 export function touchParty(spot: RememberedSpot | null, now = Date.now()): void {
     const previous = read();
     if (!previous) return;
-    write(spot ? { code: previous.code, at: now, spot: { ...spot } } : { code: previous.code, at: now });
+    const { spot: _left, ...party } = previous;
+    write({ ...party, at: now, ...(spot ? { spot: { ...spot } } : {}) });
 }
 
 /**

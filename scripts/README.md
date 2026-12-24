@@ -67,6 +67,15 @@ ASSET_BASE_URL=http://localhost:8788 pnpm run emit:sprite-frames
   the game itself at the folder with `?assets=http://localhost:8788` (with
   `?dev` outside the dev server; [`docs/asset-cdn.md`](../docs/asset-cdn.md)).
 
+## The specs' typecheck runs in parts
+
+`pnpm run typecheck` checks the specs with `scripts/typecheck-specs.mjs`: three parts (`dungeon`, `platform`,
+`rest`) one after another, because one cold `tsc -p tsconfig.spec.json` had reached 6.0 GiB and no longer fitted an
+8 GiB container. A new spec needs nothing: the last part takes what no other part names, and
+`typecheck-specs.test.mjs` proves every spec is in exactly one. An error in an app file is reported by the app and
+editor projects, not by the specs. When a run dies on the 4 GiB heap limit, rebalance `PARTS`.
+`node scripts/typecheck-specs.mjs <part>` runs one part.
+
 ## Asset tools that live in pmd-asset-tools
 
 The asset pipeline is not in this app. It is the separate repository

@@ -259,6 +259,8 @@ export interface PeerGhostOptions {
     /**
      * Sprite scale for a ghost body. A district draws Pokémon at 1 under a
      * camera zoomed to 3; the club is a painting at zoom 1 and draws them at 3.
+     * A walker's pace goes by it too (`HubWorldPlayer.paceScale`), and so
+     * does how far a ghost may move between reports before it snaps.
      */
     scale?: number;
     /** How far above the sprite's origin the name label hangs, in WORLD px. */
@@ -422,8 +424,8 @@ export class PeerGhostLayer {
      * toward the newest report with a ~58 ms time constant, tuned for a
      * 50 ms send: with reports 100 to 200 ms apart (#2159's pacer, Zosma's
      * tick) it got there long before the next one and stood, then set off
-     * again (owner 2026-12-03). A jump wider than `townGhostWarpPx` (a scene
-     * change, a visit swap) still snaps.
+     * again (owner 2026-12-03). A move no sprint explains (a scene change, a
+     * visit swap) still snaps.
      *
      * `deltaMs` is the game time since the last call (the scene's `update`
      * delta), which drives the layer's clock; left out, it is one 60 fps
@@ -505,7 +507,7 @@ export class PeerGhostLayer {
             facing !== report.dir;
         if (fresh) {
             ghost.report = { lastSeen: peer.lastSeen, x: peer.x, y: peer.y, mv: peer.mv, dir: facing };
-            ghost.track.push({ t: this.stampOf(peer, deltaMs), x: peer.x, y: peer.y, dir: facing, mv: peer.mv });
+            ghost.track.push({ t: this.stampOf(peer, deltaMs), seenAt: peer.lastSeen, x: peer.x, y: peer.y, dir: facing, mv: peer.mv });
         }
         const at = ghost.track.sample(this.clock);
         ghost.sprite.setPosition(at.x, at.y);
@@ -696,7 +698,12 @@ export class PeerGhostLayer {
                 accessories,
                 accessoriesWire,
                 accessoriesLook: formatAccessoryLook(look.ids, look.fit),
-                track: new GhostTrack({ t: this.clock, x: latest.x, y: latest.y, dir: peerFacing(latest), mv: latest.mv }),
+                track: new GhostTrack(
+                    { t: this.clock, seenAt: latest.lastSeen, x: latest.x, y: latest.y, dir: peerFacing(latest), mv: latest.mv },
+                    BALANCE.ghostInterp,
+                    BALANCE.townGhostWarpPx,
+                    BALANCE.walkerRunPxPerSecond * (this.opts.scale ?? 1),
+                ),
                 report: { lastSeen: latest.lastSeen, x: latest.x, y: latest.y, mv: latest.mv, dir: peerFacing(latest) },
                 labelAt: this.clock,
                 labelRecord: latest,

@@ -21,8 +21,8 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
  *  - The song has Perish Song's own reach (EoS: the whole floor, the
  *    singer's foes), so it lands on the team, never on the other wilds.
  *  - The draw IS the rarity. Perish Song's accuracy of 15 is not rolled
- *    again on each hearer, or the owner's "very low percent" would be a
- *    fraction of a percent of one. What turns the move away still does:
+ *    again on each hearer, or the owner's number would be cut to about a
+ *    seventh of itself. What turns the move away still does:
  *    Protect and the guards that hold against it, and Soundproof. A body
  *    already counting down keeps its count (the status engine refuses a
  *    second one). The reach is the move's own floor read

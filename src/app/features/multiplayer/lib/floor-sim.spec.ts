@@ -16,6 +16,7 @@ import {
     engagedPeers,
     floorStateHash,
     initialFloorState,
+    ownDefeat,
     floorItemAt,
     floorTrapAt,
     floorTrapLedger,
@@ -2871,6 +2872,22 @@ describe('host-resolved strikes and item uses in shared state (doc 55 §4.2)', (
         const dead = applyEvent(floor(), at(1, { kind: 'enemyDefeated', enemyId: 'enemy-9', byPeerId: PEER }));
         const after = applyEvent(dead, at(2, strike([[{ targetEnemyId: 'enemy-9', damage: 3, hpAfter: 0, fainted: true }]])));
         expect(after.enemies?.['enemy-9']).toBeUndefined();
+    });
+
+    it('keeps who landed a kill, out of the hash: ours only when we earned it', () => {
+        const kill = (body: { participants?: string[] }) =>
+            applyEvent(floor(), at(1, { kind: 'enemyDefeated', enemyId: 'enemy-9', byPeerId: PEER, ...body }));
+        const earned = kill({ participants: [HOST, PEER] });
+        expect(earned.enemyDefeatedBy).toEqual({ 'enemy-9': PEER });
+        expect(ownDefeat(earned, 'enemy-9', [PEER])).toBe(true);
+        expect(ownDefeat(earned, 'enemy-9', ['ddd-reloaded', PEER])).toBe(true);
+        expect(ownDefeat(earned, 'enemy-9', [HOST])).toBe(false);
+        expect(ownDefeat(earned, 'enemy-8', [PEER])).toBe(false);
+        expect(ownDefeat(kill({ participants: [] }), 'enemy-9', [PEER])).toBe(false);
+        // A build from before the field keeps none, and has to agree
+        const { enemyDefeatedBy: _by, ...older } = earned;
+        expect(floorStateHash(older)).toBe(floorStateHash(earned));
+        expect(ownDefeat(older, 'enemy-9', [PEER])).toBe(false);
     });
 
     it("writes an itemUsed hit's hpAfter into the escort, clamped to its max, and spends the user's action", () => {

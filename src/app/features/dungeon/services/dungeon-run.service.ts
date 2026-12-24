@@ -367,6 +367,13 @@ export class DungeonRunService implements RunInPlay {
     private _recruitAsks: PmdRecruitAsk[] = [];
 
     /**
+     * Those of them nobody has put to the player on this visit yet: the ones
+     * the run was parked with, and a knockout heard of only by catching up
+     * (`takeUnaskedRecruits`).
+     */
+    private _unaskedRecruits: PmdRecruitAsk[] = [];
+
+    /**
      * The shinies of this run that already joined this save, as the save
      * tells it (`setShiniesJoined`): they come back plain on every floor,
      * also on a visit that has no parked row to say so.
@@ -587,6 +594,7 @@ export class DungeonRunService implements RunInPlay {
         this._coatsTaken = null;
         this._bossTakenFloor = null;
         this._recruitAsks = [];
+        this._unaskedRecruits = [];
         this._shiniesJoined = [];
         this._floorTaken = null;
         this._partyVotesEnabled = false;
@@ -1154,14 +1162,32 @@ export class DungeonRunService implements RunInPlay {
         return this._bossTakenFloor === floor;
     }
 
-    /** A beaten shiny is about to ask to join: open until `closeRecruitAsk`, whatever happens in between. */
-    openRecruitAsk(ask: PmdRecruitAsk): void {
+    /**
+     * A beaten shiny is about to ask to join: open until `closeRecruitAsk`,
+     * whatever happens in between. `unasked`: no faint is about to raise the
+     * question, so `takeUnaskedRecruits` hands it out.
+     */
+    openRecruitAsk(ask: PmdRecruitAsk, unasked = false): void {
         this._recruitAsks = withRecruitAsk(this._recruitAsks, ask);
+        if (unasked) this._unaskedRecruits = withRecruitAsk(this._unaskedRecruits, ask);
+    }
+
+    /** Is a question open that this visit has not put to the player? */
+    hasUnaskedRecruits(): boolean {
+        return this._unaskedRecruits.length > 0;
+    }
+
+    /** Those questions, oldest first, for a caller that asks them now: each is handed out once a visit. */
+    takeUnaskedRecruits(): PmdRecruitAsk[] {
+        const asks = this._unaskedRecruits;
+        this._unaskedRecruits = [];
+        return asks;
     }
 
     /** The player answered that shiny, or it will not ask after all. */
     closeRecruitAsk(coat: ShinyCoat): void {
         this._recruitAsks = withoutRecruitAsk(this._recruitAsks, coat);
+        this._unaskedRecruits = withoutRecruitAsk(this._unaskedRecruits, coat);
     }
 
     /** The beaten shinies still waiting for an answer, oldest first. */
@@ -1277,6 +1303,7 @@ export class DungeonRunService implements RunInPlay {
         this._coatsTaken = null;
         this._bossTakenFloor = null;
         this._recruitAsks = [];
+        this._unaskedRecruits = [];
         this._shiniesJoined = [];
         this._floorTaken = null;
         this._resume = null;
@@ -1306,6 +1333,7 @@ export class DungeonRunService implements RunInPlay {
             : null;
         this._bossTakenFloor = resume.bossTakenFloor ?? null;
         this._recruitAsks = [...(resume.recruitAsks ?? [])];
+        this._unaskedRecruits = [...this._recruitAsks];
         // A row parked before the ledger says nothing, and so do we
         this.setFloorTaken(resume.floor, resume.lootedTiles || resume.trapUses ? sharedFloorTaken(resume) : null);
         this._doughEatenOn = null;

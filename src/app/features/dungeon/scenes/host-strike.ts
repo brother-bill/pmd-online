@@ -163,6 +163,7 @@ export function resolveHostedStrike(
         self: resolution.self,
         log: resolution.log,
         defeats: resolution.defeats,
+        ...(resolution.uncredited ? { uncredited: resolution.uncredited } : {}),
         hitDelayMs: intent.hitDelayMs,
         animMs: intent.animMs,
         ...(resolution.swapWith !== undefined ? { swapWith: resolution.swapWith } : {}),

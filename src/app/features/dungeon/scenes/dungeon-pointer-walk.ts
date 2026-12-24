@@ -104,7 +104,7 @@ export interface PointerWalkScene {
 /** The leader's hooks this wires and reads. */
 export type PointerWalkLeader = Pick<
     DungeonPlayer,
-    'autoStep' | 'onStepLanded' | 'isFaceToggled' | 'faceToward' | 'canWalkStep' | 'isRotationLocked' | 'currentGridPosition'
+    'autoStep' | 'onStepLanded' | 'isFacePointerHeld' | 'faceToward' | 'canWalkStep' | 'isRotationLocked' | 'currentGridPosition'
 >;
 
 /** What the floor looks like to a click (`dungeonClickGrid` builds the planner's grid from it). */
@@ -129,8 +129,6 @@ export interface PointerWalkHost {
     readonly floor: PointerWalkFloor;
     /** The state a walk watches after each step (`DungeonClickWalk.observe`). */
     snapshot(): ClickWalkSnapshot;
-    /** The HUD toolbar's Face-in-place toggle. */
-    faceToggled(): boolean;
     /** The level-up panel would take the next press (`DungeonTurnStore.levelUpDismissible`). */
     levelUpDismissible(): boolean;
 }
@@ -226,7 +224,7 @@ export class DungeonPointerWalk {
         this.steering = null;
         this.leader = leader;
         this.grid = dungeonClickGrid(leader, this.host.floor);
-        leader.isFaceToggled = () => this.host.faceToggled() || this.rightDown;
+        leader.isFacePointerHeld = () => this.rightDown;
         leader.autoStep = () => this.nextStep(leader);
         leader.onStepLanded = () => {
             if (this.leader === leader) this.walk.observe(this.host.snapshot());
@@ -307,7 +305,7 @@ export class DungeonPointerWalk {
         if (leader) {
             leader.autoStep = undefined;
             leader.onStepLanded = undefined;
-            leader.isFaceToggled = () => this.host.faceToggled();
+            leader.isFacePointerHeld = undefined;
         }
         this.leader = null;
         this.grid = null;

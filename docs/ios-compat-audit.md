@@ -260,8 +260,10 @@ The scan of the e2e build found:
     the save still opening, the open failed and "Your save couldn't be
     opened" went up; the page now reloads instead
     (`save-open-put-away.ts`). A write started on `pagehide` never reached
-    the database when the player did not come back, kept page or not: for
-    playtime that is up to `BALANCE.playtime.flushIntervalMs`.
+    the database when the player did not come back, kept page or not. For
+    playtime that was up to `BALANCE.playtime.flushIntervalMs`; those seconds
+    now go to localStorage on `pagehide` and into the save at the next boot
+    (`unsaved-playtime.ts`).
 
 ### Storage persistence and the 7-day cap (finding A2)
 

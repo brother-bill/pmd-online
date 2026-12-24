@@ -75,7 +75,7 @@ function party(mission: Mission, ids: string[] = [MATE, OWNER]) {
             afterHitLands: (fn: () => void) => fn(), sendEscortHome: () => undefined,
         },
         dungeonState: { clearMissionClient }, dungeonTurnStore: store,
-        run: { runSeed: () => 1 },
+        run: { hasUnaskedRecruits: () => false, runSeed: () => 1 },
         time: { now: 0 }, afterMs: (_ms: number, fn: () => void) => fn(),
         session: { selfId: OWNER, isActive: () => true, peers: () => [] },
         floorSync: sync, saveService: { completeMission },

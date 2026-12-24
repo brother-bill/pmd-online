@@ -65,8 +65,13 @@ export PMD_API_TIME_DIR=<checkout of api-time>   # default: ../api-time
 pnpm run test:e2e:network                        # needs helm and openssl
 ```
 
-The chart is not public. Without `PMD_TURN_INFRA_DIR` these rows skip, and say
-so; under CI they fail instead.
+The chart is not public. What happens without `PMD_TURN_INFRA_DIR` depends on
+where the matrix runs (`coturn/gate.ts`):
+
+- **On your own machine** (`CI` unset) the coturn rows skip, and say so. The
+  other rows run.
+- **Under CI** (`CI` set) the coturn rows FAIL, with "PMD_TURN_INFRA_DIR is not
+  set". A skip there would turn the nightly green without testing the relay.
 
 **Proof that they can fail:** `PMD_COTURN_BREAK=secret` gives coturn another
 secret than api-time's, and `PMD_COTURN_BREAK=<setting>` drops that setting's
@@ -177,7 +182,8 @@ destroys a peer it clears on close, and is now a regression guard.
 
 It needs unprivileged user namespaces and, for the degraded rows,
 `sch_netem`. Where either is missing a row fails with the reason
-(`requireNetworkLab`) and never skips. A container whose `/proc/sys` is
+(`requireNetworkLab`) and never skips. The only rows that ever skip are the
+coturn rows, and only outside CI (above). A container whose `/proc/sys` is
 read-only cannot build a topology either (`sysctl: permission denied`), and
 automated agent jobs cannot run Playwright at all (`config/fleet-e2e-guard.mjs`).
 

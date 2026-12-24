@@ -5,6 +5,7 @@ import {
     emptyPlaytimeRecord,
     mergePlaytime,
     playtimeRecordOf,
+    raisePlaytime,
     samePlaytime,
     totalPlaytimeSeconds,
     type PmdPlaytimeRecord,
@@ -207,6 +208,21 @@ describe('playtime records (#5150)', () => {
             expect(totalPlaytimeSeconds(laptop)).toBe(once);
             expect(once).toBeLessThanOrEqual(sumOfTruth);
             for (const [id, seconds] of Object.entries(phone.devices)) expect(seconds).toBe(truth.get(id));
+        });
+    });
+
+    describe('raisePlaytime', () => {
+        it('raises an entry from its base once, and finishes one that is part of the way', () => {
+            const once = raisePlaytime(record({ phone: 60, laptop: 5 }), 'phone', 60, 30);
+            expect(once).toEqual(record({ phone: 90, laptop: 5 }));
+            expect(raisePlaytime(once, 'phone', 60, 30)).toBe(once);
+            expect(raisePlaytime(record({ phone: 70 }), 'phone', 60, 30)).toEqual(record({ phone: 90 }));
+            expect(raisePlaytime(emptyPlaytimeRecord(), 'phone', 0, 30)).toEqual(record({ phone: 30 }));
+        });
+
+        it('leaves an entry below its base alone: the save was replaced since', () => {
+            const replaced = record({ phone: 20 });
+            expect(raisePlaytime(replaced, 'phone', 60, 30)).toBe(replaced);
         });
     });
 

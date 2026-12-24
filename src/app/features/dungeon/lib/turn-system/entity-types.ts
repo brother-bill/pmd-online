@@ -840,6 +840,14 @@ export interface TurnEngineContext {
      */
     captureCombatEvent?(combatEvent: CombatEvent): void;
     /**
+     * Destiny Bond dealt `damage` to a linked `body`, whose HP is already
+     * down by it (0 or below when the share felled it). The strike may never
+     * have hit that body, so no `CombatResult` names it: a host resolving a
+     * teammate's strike sends it on as a hit of its own
+     * (`resolvePartyStrike`). Nobody else sets it.
+     */
+    noteBondShare?(body: DungeonEntity, damage: number): void;
+    /**
      * The Colosseum (doc 64 §3.2): two AI sides that fight as equals. Set,
      * the resolver treats BOTH sides as team members for the damage calc
      * (no non-team divisor), skips the enemy tuning layer, and the AI drops

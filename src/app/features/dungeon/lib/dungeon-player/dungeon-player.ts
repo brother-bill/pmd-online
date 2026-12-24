@@ -15,7 +15,7 @@ import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padDirection } from '../../../../shared/lib/input/gamepad-poll';
 import { KeyTapLatch } from '../../../../shared/lib/input/key-tap-latch';
-import { DIRECTION_OFFSETS, angleToDir8, manhattan, pmdDirIndex, rotateStepQuarterTurns } from '../../../../shared/lib/grid/grid-util';
+import { DIRECTION_OFFSETS, angleToDir8, chebyshev, manhattan, pmdDirIndex, rotateStepQuarterTurns } from '../../../../shared/lib/grid/grid-util';
 import {
     MOVE_TWEEN_GRACE_MS,
     WALK_LANDING_SLACK_PX,
@@ -149,11 +149,23 @@ export class DungeonPlayer {
      * The HUD toolbar's "Face in place" toggle (doc 69 §3 [E], ticket H7):
      * while it reads true the leader turns instead of walking, exactly as if
      * Z (pad Y) were held. A level, not an edge: releasing a held Z while
-     * the toggle is on leaves the lock on.
+     * the toggle is on leaves the lock on. Turning it on also turns the
+     * leader to the nearest foe in sight, as the press of Z does.
      */
     public isFaceToggled?: () => boolean;
-    /** The toggle's value last frame, for its off edge. */
-    private faceToggleWas = false;
+    /**
+     * The right mouse button held on the floor: the same lock, but the leader
+     * faces the pointer, so it never turns to a foe by itself.
+     */
+    public isFacePointerHeld?: () => boolean;
+    /**
+     * The toggle's value last frame, for its on edge. Undefined until the
+     * first read: a toggle left on across a floor or a leader switch was not
+     * just turned on.
+     */
+    private faceToggleWas?: boolean;
+    /** Whether the toggle or the pointer asked for the lock last frame, for the off edge. */
+    private faceLockWas = false;
     /**
      * Is the player's Sprint binding held on this pad or the keyboard
      * (`INPUT_ACTIONS.SPRINT` — Shift / pad Ⓑ by default)? Wired by the
@@ -334,10 +346,12 @@ export class DungeonPlayer {
     private lastDiagonalTime = 0;
     private readonly DIAGONAL_GRACE_MS = 120;
 
-    // Enemy targeting (Z / gamepad Y): set by the scene, returns the grid
-    // positions of enemies the player can currently see
-    public getVisibleEnemies?: () => { x: number; y: number }[];
+    // Enemy targeting (Z / gamepad Y): set by the scene, returns the ids and
+    // grid positions of enemies the player can currently see
+    public getVisibleEnemies?: () => { id: string; x: number; y: number }[];
     private targetCycleIndex = 0;
+    /** The nearest foe at the last press: another one nearest restarts the cycle. */
+    private nearestTargetId: string | null = null;
     // Z pressed mid-step: the orient runs as soon as the step lands instead
     // of being swallowed (2026-07-21)
     private queuedFaceEnemy = false;
@@ -559,14 +573,20 @@ export class DungeonPlayer {
                     // …and the direction or Sprint let go ends a run stop.
                     if (this.runStopAt) this.run.release(this.isDirectionHeld(), this.runHeld);
 
-                    const faceToggled = this.isFaceToggled?.() ?? false;
-                    if (faceToggled && !this.rotationLocked) {
+                    const faceToggled = this.isFaceToggled?.();
+                    const faceLock = !!faceToggled || !!this.isFacePointerHeld?.();
+                    if (faceLock && !this.rotationLocked) {
                         this.rotationLocked = true;
                         this.drawRotationGrid();
                         this.drawRotationHighlight();
-                    } else if (!faceToggled && this.faceToggleWas && this.rotationLocked) {
+                    } else if (!faceLock && this.faceLockWas && this.rotationLocked) {
                         this.rotationLocked = false;
                         this.clearRotationOverlay();
+                    }
+                    this.faceLockWas = faceLock;
+                    if (faceToggled && this.faceToggleWas === false) {
+                        this.targetCycleIndex = 0;
+                        this.cycleFaceEnemy();
                     }
                     this.faceToggleWas = faceToggled;
 
@@ -1537,7 +1557,12 @@ export class DungeonPlayer {
 
     /**
      * Z / gamepad-Y targeting: snap facing to the nearest visible enemy;
-     * each press cycles to the next one (nearest first).
+     * each press cycles to the next one (nearest first). The cycle starts
+     * over when another foe has become the nearest: the leader standing
+     * still while one walks up would otherwise be turned past it.
+     *
+     * Nearest is in steps, diagonals counting one, so a foe touching the
+     * leader's corner comes before one two tiles down a straight line.
      */
     private cycleFaceEnemy(): void {
         // turnLocked deliberately allowed: snapping facing consumes no turn
@@ -1554,8 +1579,14 @@ export class DungeonPlayer {
         const py = this.currentGridPosition.y;
         const origin = this.currentGridPosition;
         const sorted = [...enemies].sort(
-            (a, b) => manhattan(a, origin) - manhattan(b, origin) || a.y - b.y || a.x - b.x,
+            (a, b) =>
+                chebyshev(a, origin) - chebyshev(b, origin) ||
+                manhattan(a, origin) - manhattan(b, origin) ||
+                a.y - b.y ||
+                a.x - b.x,
         );
+        if (sorted[0].id !== this.nearestTargetId) this.targetCycleIndex = 0;
+        this.nearestTargetId = sorted[0].id;
         const target = sorted[this.targetCycleIndex % sorted.length];
         this.targetCycleIndex++;
 

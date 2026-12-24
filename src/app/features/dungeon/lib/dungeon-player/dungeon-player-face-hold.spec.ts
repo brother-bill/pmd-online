@@ -95,6 +95,8 @@ function makePlayer() {
     const decided: EntityAction[] = [];
     let captured = false;
     let toggled = false;
+    let pointerHeld = false;
+    let foes: { id: string; x: number; y: number }[] = [];
 
     const player = Object.assign(Object.create(DungeonPlayer.prototype) as object, {
         destroy$: new Subject<void>(),
@@ -129,6 +131,10 @@ function makePlayer() {
         tileOccupiedCheck: () => false,
         isUiCaptured: () => captured,
         isFaceToggled: () => toggled,
+        isFacePointerHeld: () => pointerHeld,
+        getVisibleEnemies: () => foes,
+        targetCycleIndex: 0,
+        nearestTargetId: null,
         onTurnActionDecided: (action: EntityAction) => decided.push(action),
         onTurnActionComplete: vi.fn(),
     }) as unknown as DungeonPlayer;
@@ -156,6 +162,10 @@ function makePlayer() {
         frame,
         setCaptured: (on: boolean) => (captured = on),
         setToggled: (on: boolean) => (toggled = on),
+        setPointerHeld: (on: boolean) => (pointerHeld = on),
+        setFoes: (next: typeof foes) => (foes = next),
+        facing: () => (player as unknown as { currentDirection: Direction8 }).currentDirection,
+        setMoving: (on: boolean) => ((player as unknown as { isMoving: boolean }).isMoving = on),
         teardown: () => priv.destroy$.next(),
     };
 }
@@ -296,6 +306,126 @@ describe('DungeonPlayer face-in-place hold', () => {
         view.setToggled(false);
         view.frame();
         expect(view.player.isRotationLocked).toBe(false);
+        view.teardown();
+    });
+});
+
+/**
+ * Which foe Face turns to (Discord feedback 2026-12-24: "properly face enemy
+ * Pokémon (sometimes it does not work)"). The leader stands on (5, 5).
+ */
+describe('DungeonPlayer face-in-place target', () => {
+    const near = { id: 'near', x: 7, y: 5 };
+    const far = { id: 'far', x: 5, y: 1 };
+
+    /** One press of Z, let go again. */
+    const pressZ = (view: ReturnType<typeof makePlayer>) => {
+        view.faceKey.isDown = true;
+        view.faceKey.emit('down', view.faceKey, { repeat: false });
+        view.frame();
+        view.faceKey.isDown = false;
+        view.faceKey.emit('up', view.faceKey);
+        view.frame();
+    };
+
+    it('turns to the nearest foe when the HUD toggle turns on, every time, and only then', () => {
+        const view = makePlayer();
+        view.setFoes([far, near]);
+        view.frame();
+        expect(view.facing()).toBe('down');
+
+        view.setToggled(true);
+        view.frame();
+        expect(view.facing()).toBe('right');
+        expect(view.player.isRotationLocked).toBe(true);
+
+        // Left on, it is the player's to aim.
+        view.player.faceToward('left');
+        view.frame();
+        expect(view.facing()).toBe('left');
+
+        view.setToggled(false);
+        view.frame();
+        view.setToggled(true);
+        view.frame();
+        expect(view.facing()).toBe('right');
+        view.teardown();
+    });
+
+    it('turns once the step lands when the toggle turns on mid-step', () => {
+        const view = makePlayer();
+        view.setFoes([near]);
+        view.frame();
+        view.setMoving(true);
+        const walker = view.player as unknown as { updateMovement: () => void };
+        walker.updateMovement = () => undefined;
+        view.setToggled(true);
+        view.frame();
+        expect(view.facing()).toBe('down');
+        view.setMoving(false);
+        view.frame();
+        expect(view.facing()).toBe('right');
+        view.teardown();
+    });
+
+    it('does not turn a leader built with the toggle already on, wired late or not', () => {
+        const view = makePlayer();
+        view.setFoes([near]);
+        const read = view.player.isFaceToggled;
+        view.player.isFaceToggled = undefined;
+        view.frame();
+        view.player.isFaceToggled = read;
+        view.setToggled(true);
+        view.frame();
+        expect(view.player.isRotationLocked).toBe(true);
+        expect(view.facing()).toBe('down');
+        view.teardown();
+    });
+
+    it('locks but never turns to a foe for the right mouse button', () => {
+        const view = makePlayer();
+        view.setFoes([near]);
+        view.frame();
+        view.setPointerHeld(true);
+        view.frame();
+        expect(view.player.isRotationLocked).toBe(true);
+        expect(view.facing()).toBe('down');
+        view.setPointerHeld(false);
+        view.frame();
+        expect(view.player.isRotationLocked).toBe(false);
+        view.teardown();
+    });
+
+    it('cycles outward on each press, a foe that only moved included', () => {
+        const view = makePlayer();
+        view.setFoes([far, near]);
+        pressZ(view);
+        expect(view.facing()).toBe('right');
+        // The same foe is still the nearest, a step closer.
+        view.setFoes([far, { ...near, x: 6 }]);
+        pressZ(view);
+        expect(view.facing()).toBe('up');
+        pressZ(view);
+        expect(view.facing()).toBe('right');
+        view.teardown();
+    });
+
+    it('starts over when another foe becomes the nearest while the leader stands still', () => {
+        const view = makePlayer();
+        view.setFoes([far, near]);
+        pressZ(view);
+        expect(view.facing()).toBe('right');
+        view.setFoes([far, near, { id: 'new', x: 4, y: 5 }]);
+        pressZ(view);
+        expect(view.facing()).toBe('left');
+        view.teardown();
+    });
+
+    it('counts a diagonal as one step: a foe at the corner comes before one two tiles off', () => {
+        const view = makePlayer();
+        view.setFoes([{ id: 'line', x: 5, y: 3 }, { id: 'corner', x: 6, y: 6 }]);
+        pressZ(view);
+        expect(view.facing()).toBe('down-right');
         view.teardown();
     });
 });

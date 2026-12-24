@@ -601,7 +601,7 @@ describe('who sets a trap off (doc 30 §1.2)', () => {
         const { handler, context } = floor(TrapType.Grudge);
         const ally = entity({ id: 'ally-1', isAlly: true, speciesName: 'Machop' });
         ally.stats.types = ['Fighting'];
-        expect(handler.checkTile(ally, { x: 2, y: 2 }, context)).toEqual({ type: 'trap', trapType: TrapType.Grudge });
+        expect(handler.checkTile(ally, { x: 2, y: 2 }, context)).toEqual({ type: 'trap', trapType: TrapType.Grudge, hiddenTrap: true });
     });
 
     it('with trapEnemiesSpring on, an enemy that steps on a Slumber trap falls asleep', () => {
@@ -643,7 +643,7 @@ describe('who sets a trap off (doc 30 §1.2)', () => {
 
         const result = handler.checkTile(leader, { x: 2, y: 2 }, context);
 
-        expect(result).toEqual({ type: 'trap', trapType: TrapType.Mud });
+        expect(result).toEqual({ type: 'trap', trapType: TrapType.Mud, hiddenTrap: true });
         expect(messages.some(line => /Mud Trap/.test(line))).toBe(true);
         expect(emit).toHaveBeenCalledWith(AppEvents.TRAP_TRIGGERED, {
             x: 2,

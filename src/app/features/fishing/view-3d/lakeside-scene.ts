@@ -217,6 +217,8 @@ const START_POSE: Readonly<OrbitPose> = {
 export interface LakesideLeader {
     readonly dexId: string;
     readonly shiny?: boolean;
+    /** The SpriteCollab form it is drawn in (`SpriteVariant.form`): an Alolan Marowak's '0001'. */
+    readonly form?: string;
     /** A Spinda's spot seed (`SpriteVariant.spots`): its own pattern, painted on its sheets. */
     readonly spots?: number;
 }
@@ -230,7 +232,7 @@ const HAND_FALLBACK = new THREE.Vector3(0.18, 0.5, 0);
 
 /** What came up on the line, as the lake draws it (doc 44 §2.5). */
 export type LakesideCatch =
-    | { readonly kind: 'pokemon'; readonly dexId: string; readonly shiny?: boolean }
+    | { readonly kind: 'pokemon'; readonly dexId: string; readonly shiny?: boolean; readonly form?: string }
     | { readonly kind: 'item'; readonly url: string };
 
 interface LivePalette {
@@ -656,7 +658,7 @@ export class LakesideScene {
         if (this.disposed) return false;
         let billboard: PmdBillboard;
         try {
-            const sheet = await this.sprites.load(leader.dexId, FISHING_ANIMATIONS, { shiny: leader.shiny, spots: leader.spots });
+            const sheet = await this.sprites.load(leader.dexId, FISHING_ANIMATIONS, { shiny: leader.shiny, form: leader.form, spots: leader.spots });
             if (this.disposed) return false;
             billboard = new PmdBillboard(sheet, { facing: LEADER_FACING, animation: 'Idle' });
             lakeBillboardLook(billboard.mesh);
@@ -698,7 +700,7 @@ export class LakesideScene {
         const token = ++this.catchToken;
         try {
             if (caught.kind === 'pokemon') {
-                const sheet = await this.sprites.load(caught.dexId, FISHING_CATCH_ANIMATIONS, { shiny: caught.shiny });
+                const sheet = await this.sprites.load(caught.dexId, FISHING_CATCH_ANIMATIONS, { shiny: caught.shiny, form: caught.form });
                 if (this.disposed || token !== this.catchToken) return false;
                 const billboard = new PmdBillboard(sheet, { facing: CATCH_FACING, animation: 'Idle' });
                 lakeBillboardLook(billboard.mesh);

@@ -226,7 +226,9 @@ town/overworld surfaces and are deliberately untouched.
 The third row is not a nicety: the Specs can leave the leader's hand mid-run
 (given to an ally, swapped in the ground menu, carried off by a leader
 switch), and a view that stayed pulled out after the item went is the gate
-leaking.
+leaking. A floor change is not that: while the next floor is built there is
+no leader to ask, so the last one's answer stands and a Specs holder's zoom
+carries across the stairs (2026-12-24, a player's report that it reset).
 
 ### Saying no out loud
 

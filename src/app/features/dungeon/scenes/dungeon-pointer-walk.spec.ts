@@ -62,7 +62,6 @@ function setup(opts: { known?: (x: number, y: number) => boolean } = {}) {
 
     const state = {
         blocked: null as ClickWalkCancelCause | null,
-        faceToggle: false,
         levelUp: false,
         snapshot: {
             visibleEnemyIds: [],
@@ -82,7 +81,6 @@ function setup(opts: { known?: (x: number, y: number) => boolean } = {}) {
             occupantAt: (x, y) => bodies.has(key(x, y)),
         },
         snapshot: () => state.snapshot,
-        faceToggled: () => state.faceToggle,
         levelUpDismissible: () => state.levelUp,
     };
 
@@ -144,7 +142,7 @@ function makeLeader(walls: (x: number, y: number) => boolean, bodies: Set<string
         facing: null as Direction8 | null,
         autoStep: undefined as PointerWalkLeader['autoStep'],
         onStepLanded: undefined as PointerWalkLeader['onStepLanded'],
-        isFaceToggled: undefined as PointerWalkLeader['isFaceToggled'],
+        isFacePointerHeld: undefined as PointerWalkLeader['isFacePointerHeld'],
         faceToward: vi.fn((direction: Direction8) => {
             leader.facing = direction;
         }),
@@ -284,7 +282,7 @@ describe('DungeonPointerWalk: the dungeon pointer (#4540)', () => {
             const right = t.at({ x: 6, y: 2 }, { button: 2, buttons: 2 });
             t.emit('pointerdown', right);
             expect(t.leader.facing).toBe('right');
-            expect(t.leader.isFaceToggled?.()).toBe(true);
+            expect(t.leader.isFacePointerHeld?.()).toBe(true);
             expect(t.turn()).toBeNull();
 
             right.x = tileToWorld(2);
@@ -297,13 +295,7 @@ describe('DungeonPointerWalk: the dungeon pointer (#4540)', () => {
             right.buttons = 0;
             t.emit('pointerup', right);
             expect(t.walk.rightHeld).toBe(false);
-            expect(t.leader.isFaceToggled?.()).toBe(false);
-        });
-
-        it('still reads the HUD toggle', () => {
-            const t = setup();
-            t.state.faceToggle = true;
-            expect(t.leader.isFaceToggled?.()).toBe(true);
+            expect(t.leader.isFacePointerHeld?.()).toBe(false);
         });
 
         it('a left click while the right button is held turns the leader and does not walk', () => {

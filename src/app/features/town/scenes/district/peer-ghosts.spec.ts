@@ -268,6 +268,49 @@ describe('a ghost glides between presence reports (owner 2026-12-01, the 3D camp
         f.layer.reset();
     });
 
+    it('a sprinter whose reports stop for 850 ms on a slow box glides on, in 2D and in the 3D camp (#7826)', async () => {
+        const f = await setup();
+        const onPlot = { ...peer, location: 'plot', homeOwner: 'owner', homeRoom: '', x: 0, y: 100, dir: 'right', mv: 1 } satisfies PeerPresence;
+        f.layer.render([onPlot], frameMs);
+        f.complete(f.manager);
+        await f.pending;
+        const drawnIn3d = (report: PeerPresence) => plotFrame({
+            plotKey: 'owner', selfId: 'me', roomKey: '', terrainId: 'forest',
+            leader: { species: 'Pikachu', variant: {}, x: 0, y: 0, dir: 'down', moving: false, running: false, sitting: false },
+            peers: [report], residents: [], prompt: null, camera: { x: 0, y: 0, following: true },
+            ghostDrawn: id => {
+                const body = f.layer.drawn(id);
+                return body ? { x: body.x, y: body.y, dir: body.direction, moving: body.walking } : undefined;
+            },
+        }).ghosts[0].x;
+        const xAt = (seenMs: number) => (BALANCE.walkerRunPxPerSecond * seenMs) / 1000;
+        // Five sprinting reports 200 ms apart, twelve frames each.
+        let report: PeerPresence = onPlot;
+        for (let n = 1; n <= 5; n++) {
+            report = { ...onPlot, x: xAt(200 * n), lastSeen: 200 * n };
+            for (let frame = 0; frame < 12; frame++) f.layer.render([report], frameMs);
+        }
+        const stood = report.x;
+        // 850 ms of silence that Phaser's capped delta counted as 400.
+        for (let frame = 0; frame < 4; frame++) f.layer.render([report], 100);
+        expect(drawnIn3d(report)).toBeCloseTo(stood, 6);
+        const late = { ...report, x: xAt(1_850), lastSeen: 1_850 };
+        expect(late.x - stood).toBeGreaterThan(BALANCE.townGhostWarpPx);
+        const xs = [stood];
+        for (let frame = 0; frame < 30; frame++) {
+            f.layer.render([late], frameMs);
+            xs.push(drawnIn3d(late));
+            expect(xs.at(-1)).toBe(f.layer.drawn('peer')!.x);
+        }
+        // No frame takes it further than the e2e allows (`home-visit-glide`: 2.5 sprints).
+        for (let i = 1; i < xs.length; i++) {
+            expect(xs[i]).toBeGreaterThanOrEqual(xs[i - 1]);
+            expect(xs[i] - xs[i - 1]).toBeLessThanOrEqual(xAt(frameMs) * 2.5);
+        }
+        expect(xs.at(-1)).toBeCloseTo(late.x, 6);
+        f.layer.reset();
+    });
+
     it('re-dresses and re-labels only when the record changes', async () => {
         const labelFor = vi.fn((p: PeerPresence) => ({ text: p.name, colour: '#fff' }));
         const setAccessories = vi

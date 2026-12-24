@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { Subject } from 'rxjs';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { MovePreviewComponent } from './move-preview.component';
+import { BALANCE } from '../../config/balance.config';
 import { MovePreviewController, placeMovePreview, type PreviewRect } from './move-preview.controller';
 import { MovePreviewDirective } from './move-preview.directive';
 
@@ -42,6 +43,7 @@ const EN = JSON.parse(
             </ul>
             <button type="button" libGameBtn data-testid="other">Other</button>
             <p data-testid="elsewhere">Not a control</p>
+            <p data-testid="marked" data-move-preview-avoid>Keep clear</p>
             <app-move-preview />
         </div>
     `,
@@ -249,6 +251,72 @@ describe('MovePreview', () => {
         });
     });
 
+    describe('laid out (jsdom has no layout, so the boxes are given)', () => {
+        const at = (target: Element, left: number, top: number, width: number, height: number) => {
+            target.getBoundingClientRect = () => new DOMRect(left, top, width, height);
+        };
+        const layer = () => el.querySelector<HTMLElement>('.layer')!;
+
+        beforeEach(() => {
+            const size = { offsetWidth: [440, 1920], offsetHeight: [420, 1080], clientWidth: [440, 1920], clientHeight: [420, 1080] };
+            for (const [name, [ofCard, ofLayer]] of Object.entries(size)) {
+                Object.defineProperty(card(), name, { configurable: true, value: ofCard });
+                Object.defineProperty(layer(), name, { configurable: true, value: ofLayer });
+            }
+            Object.defineProperty(card(), 'offsetParent', { configurable: true, value: layer() });
+            // The overlay at two thirds, as on a 1280x720 screen.
+            at(layer(), 0, 0, 1280, 720);
+            at(el.querySelector('[data-move-list]')!, 40, 260, 240, 80);
+            at(move('Ember'), 40, 260, 120, 40);
+        });
+
+        it('keeps clear of what the screen marked, in the overlay\'s own px', () => {
+            at(el.querySelector('[data-testid="marked"]')!, 0, 400, 1280, 40);
+            focus(move('Ember'));
+            // Level with the move (390) it would run to 810, over the row at 600: it slides up to end there.
+            expect(card().dataset['side']).toBe('right');
+            expect([card().style.left, card().style.top]).toEqual(['420px', '180px']);
+        });
+
+        it('a marked area that is not drawn moves nothing', () => {
+            at(el.querySelector('[data-testid="marked"]')!, 0, 0, 0, 0);
+            focus(move('Ember'));
+            expect([card().style.left, card().style.top]).toEqual(['420px', '390px']);
+        });
+
+        it('a card standing apart from its list waits for the pointer to cross, and goes if it does not', () => {
+            vi.useFakeTimers();
+            onTestFinished(() => void vi.useRealTimers());
+            at(card(), 40, 0, 293, 200);
+            const elsewhere = el.querySelector('[data-testid="elsewhere"]');
+
+            pointer(move('Ember'), 'pointerenter', 'mouse');
+            pointer(move('Ember'), 'pointerleave', 'mouse', elsewhere);
+            expect(shown()).toBe('Ember');
+            pointer(card(), 'pointerenter', 'mouse');
+            vi.advanceTimersByTime(BALANCE.movePreviewCrossMs * 2);
+            fixture.detectChanges();
+            expect(shown()).toBe('Ember');
+
+            pointer(card(), 'pointerleave', 'mouse', elsewhere);
+            vi.advanceTimersByTime(BALANCE.movePreviewCrossMs);
+            fixture.detectChanges();
+            expect(shown()).toBeNull();
+        });
+
+        it('another move takes the card over at once, and the first one\'s wait does not end it', () => {
+            vi.useFakeTimers();
+            onTestFinished(() => void vi.useRealTimers());
+            at(card(), 40, 0, 293, 200);
+            pointer(move('Ember'), 'pointerenter', 'mouse');
+            pointer(move('Ember'), 'pointerleave', 'mouse', move('Growl'));
+            pointer(move('Growl'), 'pointerenter', 'mouse');
+            vi.advanceTimersByTime(BALANCE.movePreviewCrossMs * 2);
+            fixture.detectChanges();
+            expect(shown()).toBe('Growl');
+        });
+    });
+
     it('a move button that goes away takes its card with it', () => {
         focus(move('Growl'));
         expect(shown()).toBe('Growl');
@@ -299,5 +367,87 @@ describe('placeMovePreview', () => {
         const p = placeMovePreview(anchor, list, size, small);
         // Below has 50px of the 200 it needs, more than either side's 100 of 440.
         expect(p).toEqual({ side: 'below', left: 100, top: 200 });
+    });
+
+    describe('with areas to keep clear', () => {
+        /** The Colosseum's own boxes, measured at 1920x1080 (2026-12-24). */
+        const card = { width: 440, height: 427 };
+        const topBar = rect(16, 16, 1888, 52);
+        const overlaps = (p: { left: number; top: number }, s: typeof card, area: PreviewRect) =>
+            p.left < area.left + area.width && area.left < p.left + s.width && p.top < area.top + area.height && area.top < p.top + s.height;
+
+        it('an area the card does not reach changes nothing', () => {
+            const list = rect(400, 300, 480, 80);
+            const anchor = rect(640, 340, 240, 40);
+            const plain = placeMovePreview(anchor, list, size, bounds);
+            expect(placeMovePreview(anchor, list, size, bounds, undefined, [rect(0, 900, 1920, 60)])).toEqual(plain);
+        });
+
+        it('the picker: beside the last starter\'s moves, lifted to end at the Confirm row', () => {
+            const foot = rect(106, 609, 1708, 59);
+            const list = rect(904, 396, 386, 103);
+            const anchor = rect(1099, 449, 191, 50);
+            const before = placeMovePreview(anchor, list, card, bounds);
+            expect(overlaps(before, card, foot)).toBe(true);
+            expect(placeMovePreview(anchor, list, card, bounds, undefined, [topBar, foot])).toEqual({ side: 'right', left: 1290, top: 182 });
+        });
+
+        it('the control panel: still above, past the keys and the title, and off the top bar', () => {
+            const areas = [
+                topBar,
+                rect(40, 603, 1402, 45),
+                rect(40, 665, 1840, 39),
+                rect(761, 712, 613, 206),
+                rect(1390, 712, 490, 206),
+                rect(1460, 594, 420, 63),
+            ];
+            const list = rect(40, 712, 705, 206);
+            const anchor = rect(42, 714, 346, 97);
+            expect(placeMovePreview(anchor, list, card, bounds, ['above', 'left', 'right', 'below'], areas)).toEqual({
+                side: 'above',
+                left: 42,
+                top: 176,
+            });
+        });
+
+        it('takes the next side when the first cannot get clear', () => {
+            // A column down the right, from the list to the edge.
+            const column = rect(880, 0, 1040, 1080);
+            const list = rect(480, 300, 400, 80);
+            expect(placeMovePreview(list, list, size, bounds, undefined, [column])).toEqual({ side: 'left', left: 40, top: 300 });
+        });
+
+        it('slides only as far as it is still beside the move, else steps further out', () => {
+            // Clear above the area would leave the card 100px over the move.
+            const area = rect(900, 200, 60, 400);
+            const list = rect(400, 300, 480, 80);
+            expect(placeMovePreview(list, list, size, bounds, ['right'], [area])).toEqual({ side: 'right', left: 960, top: 300 });
+        });
+
+        it('with no spot clear, the one that covers least', () => {
+            // Both sides are covered from top to bottom, the left by a narrower strip.
+            const small = { width: 1400, height: 400 };
+            const list = rect(450, 100, 500, 80);
+            const areas = [rect(950, 0, 450, 400), rect(200, 0, 100, 400)];
+            const tall = { width: 440, height: 390 };
+            expect(placeMovePreview(list, list, tall, small, undefined, areas)).toMatchObject({ side: 'left' });
+        });
+
+        it('a phone held sideways: with no room for all, the title row goes under, never the top bar or the keys', () => {
+            const phone = { width: 1948, height: 900 };
+            const keys = rect(40, 496, 1868, 40);
+            // The title row, the keys, then the targets, the aim and the actions.
+            const areas = [
+                { ...topBar, width: 1916 },
+                rect(40, 429, 1430, 44),
+                keys,
+                rect(772, 544, 622, 194),
+                rect(1410, 544, 498, 194),
+                rect(1488, 414, 420, 74),
+            ];
+            const list = rect(40, 544, 716, 194);
+            const p = placeMovePreview(rect(42, 546, 350, 90), list, card, phone, ['above', 'left', 'right', 'below'], areas);
+            expect(p).toEqual({ side: 'above', left: 42, top: 69 });
+        });
     });
 });

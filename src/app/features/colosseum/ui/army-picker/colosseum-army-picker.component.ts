@@ -66,7 +66,8 @@ let nextPickerId = 0;
  * - Each move is its own `libGameBtn` with `appMovePreview`: pointing at
  *   it, focusing it (Tab, the arrows, the pad's walk) or tapping it shows
  *   its details in the move preview card beside its card's move list
- *   (`app-move-preview`, which the HUD mounts over the whole overlay).
+ *   (`app-move-preview`, which the HUD mounts over the whole overlay), and
+ *   never over the bottom row, so a click on Confirm is always Confirm's.
  * - A card's level and copies sit in fixed-width columns of their own, so
  *   they line up down a column (an offer is always one, so it has no copies).
  * - The offers and the side column scroll apart, each with the game's
@@ -162,7 +163,7 @@ let nextPickerId = 0;
             @if (sheet() && refusal()) {
                 <p class="refusal" data-testid="colosseum-refusal">{{ refusal() }}</p>
             }
-            <div class="foot">
+            <div class="foot" data-move-preview-avoid>
                 <p class="status" role="status" data-testid="army-picker-status">
                     @if (busy()) {
                         {{ 'story.colosseum.picker.busy' | translate }}

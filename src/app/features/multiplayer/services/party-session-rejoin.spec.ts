@@ -4,7 +4,7 @@ import type { joinRoom } from '../lib/room-transport';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { PartyWhereabouts } from '../lib/protocol';
-import { recallParty, rememberParty, touchParty } from '../../../shared/lib/net/remembered-party';
+import { notePartyPeerId, recallParty, rememberParty, touchParty } from '../../../shared/lib/net/remembered-party';
 
 interface Action {
     send: ReturnType<typeof vi.fn>;
@@ -102,6 +102,16 @@ describe('party session — what survives a reload', () => {
         // `joinParty` leaves first, and leaving forgets — the aim has to
         // survive that or it is gone exactly when it is wanted.
         expect(recallParty()?.spot).toEqual({ floor: 3, x: 12, y: 7 });
+    });
+
+    it('keeps the id the party knew us by before the reload, beside our new one', async () => {
+        partyBus();
+        rememberParty('QK7PW3');
+        notePartyPeerId('before-the-reload');
+        const session = await connect('QK7PW3');
+        expect(recallParty()?.peerIds).toEqual(['before-the-reload', session.selfId]);
+        await connect('AB2CD3');
+        expect(recallParty()?.peerIds).not.toContain('before-the-reload');
     });
 
     it('drops the aim when the player joins a DIFFERENT party', async () => {

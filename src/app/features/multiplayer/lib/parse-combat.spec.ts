@@ -676,6 +676,21 @@ describe('FloorSimState.enemyRegularOnly in a snapshot (regular-only EXP)', () =
     });
 });
 
+describe('FloorSimState.enemyDefeatedBy in a snapshot', () => {
+    const base = upsertPeer(initialFloorState(2, 'aaa-host'), 'aaa-host', { x: 5, y: 5 }, 0);
+
+    it('keeps who landed each kill, and leaves an older snapshot without the field', () => {
+        const by = { 'enemy-0': 'bbb-guest', 'enemy-1': 'aaa-host' };
+        expect(parseFloorSnapshot(wire({ ...base, enemyDefeatedBy: by }))?.enemyDefeatedBy).toEqual(by);
+        expect('enemyDefeatedBy' in parseFloorSnapshot(wire(base))!).toBe(false);
+    });
+
+    it('refuses a killer that is no id', () => {
+        expect(parseFloorSnapshot(wire({ ...base, enemyDefeatedBy: { 'enemy-0': 7 } }))).toBeNull();
+        expect(parseFloorSnapshot(wire({ ...base, enemyDefeatedBy: ['bbb-guest'] }))).toBeNull();
+    });
+});
+
 describe('MissionPlanResponse.cleared (doc 55 §4.7)', () => {
     const response = { requestId: 3, dungeonId: 'tiny-woods', missions: [] };
 

@@ -33,6 +33,8 @@ export interface TileInteractionResult {
         | 'shop-checkout'
         | 'none';
     trapType?: string;
+    /** The sprung trap was still hidden when it was stepped on, so nobody could have avoided it. */
+    hiddenTrap?: true;
     itemKey?: string;
     /** How many the tile held — the full-bag swap must trade for the PILE. */
     itemCount?: number;
@@ -584,7 +586,7 @@ export class TileInteractionHandler {
         }
         context.addMessage('dungeon.log.trap.sprung', { trap: indefiniteTrap(trapType) });
         EventBus.emit(AppEvents.TRAP_TRIGGERED, { x: pos.x, y: pos.y, trapType });
-        return { type: 'trap', trapType };
+        return { type: 'trap', trapType, ...(known ? {} : { hiddenTrap: true as const }) };
     }
 
     /**

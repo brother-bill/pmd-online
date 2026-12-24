@@ -551,3 +551,35 @@ describe('applyCombatSheet (doc 55 §4.3)', () => {
         expect(Object.keys(DIRECTION_OFFSETS)).toContain(mirror.direction);
     });
 });
+
+/** Destiny Bond on a foe: the damage the attacker's own recoil passes on. */
+describe("resolvePartyStrike: a Destiny Bond's share on a foe", () => {
+    it('is a hit of its own behind the swing, and a KO by it is nobody’s', () => {
+        const world = partyStrikeWorld();
+        const [struck, bonded] = world.enemies;
+        struck.stats.hp = struck.stats.maxHp = 500;
+        bonded.stats.hp = 1;
+        bonded.statuses = [{ type: 'destinyBond', turnsLeft: 5, data: { sourceId: world.mirror.id } }];
+        const creditKnockout = vi.fn();
+        const watched: number[] = [];
+        const ctx = Object.assign(world.ctx, {
+            getAllCombatants: () => world.enemies.filter(e => e.stats.hp > 0),
+            creditKnockout,
+        });
+        const outcome = resolvePartyStrike(
+            ctx,
+            world.mirror,
+            { moveName: 'Take Down', direction: 'right' },
+            { floorSeed: FLOOR_SEED, seq: 2 },
+            { onSwing: (_move, strike) => void watched.push(strike.hits.length) },
+        );
+        expect(outcome.strikes[0].hits[0].miss).toBe(false);
+        expect(outcome.strikes[0].hits.map(hit => hit.targetEnemyId)).toEqual(['enemy-0', 'enemy-1']);
+        expect(outcome.strikes[0].hits[1]).toMatchObject({ damage: outcome.self.damage, hpAfter: 0, fainted: true });
+        expect(outcome.defeats).toEqual(['enemy-1']);
+        expect(outcome.uncredited).toEqual(['enemy-1']);
+        // Neither Moxie nor the move's own KO rules (Pay Day, rank points) see it.
+        expect(creditKnockout).not.toHaveBeenCalled();
+        expect(watched).toEqual([1]);
+    });
+});

@@ -3,12 +3,13 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { chance, mixSeed, withSeededRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { PeerSelfEffect, ResolvedStrike } from '../../../multiplayer/lib/protocol';
+import type { PeerSelfEffect, ReplicatedHit, ResolvedStrike } from '../../../multiplayer/lib/protocol';
 import { chainForMove, linkAccuracyScale } from '../progression/move-links';
 import { abilityDoubleStrikeName, abilityNamed, abilityStrikesAgainScale } from './ability-engine';
 import { CombatResolver, type CombatResult } from './combat-resolver';
 import { strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
+import { isEnemy } from './entity-queries';
 import type { EntityAction, EntityStats, TurnEngineContext } from './entity-types';
 import { iqExtraStrikeChance } from './iq-skills';
 import { strikesOnCast } from './move-support';
@@ -42,7 +43,8 @@ export interface PartyStrikeOptions {
      * the regular attack) and the swing as it goes on the wire. A linked
      * chain's swing names its own link, so a watcher can tell which move
      * did what (`foeHurtBy`). It only watches: the resolution is the same
-     * with it or without it.
+     * with it or without it. A Destiny Bond's share is not in it yet: that
+     * is not damage or a KO of the move's own.
      */
     onSwing?: (moveName: string | undefined, strike: ResolvedStrike) => void;
 }
@@ -88,6 +90,8 @@ export interface PartyStrikeResolution {
     log: LogLine[];
     /** Enemies this action knocked out, in the order they fell. */
     defeats: string[];
+    /** The `defeats` that nobody earned: felled by a Destiny Bond's share. Absent when none were. */
+    uncredited?: string[];
     /** PP the owner still owes past its own cast (Pressure, No-Charger). */
     extraPp: { moveName: string; amount: number }[];
     /**
@@ -172,6 +176,9 @@ function resolveOnStream(
     const hp = watchHp(mirror.stats);
     // Where each target's lines end in `log`, for its hit's `logTo` (doc 55 §4.2).
     const logEnds = new Map<CombatResult, number>();
+    // What a Destiny Bond dealt to enemies during the swing now resolving.
+    let bondShares: { enemyId: string; damage: number; felled: boolean }[] = [];
+    const uncredited: string[] = [];
 
     const context = capturingContext(ctx, host => ({
         addMessage: (key, params) => log.push(typeof key === 'string' ? logLine(key, params) : key),
@@ -182,6 +189,10 @@ function resolveOnStream(
         // Dropped on purpose: the hit's number, the faint and the flash are
         // all in the outcome, and the timeline plays them (doc 55 §4.5).
         captureCombatEvent: () => undefined,
+        // …except a Destiny Bond's share, which no result names (`swing`).
+        noteBondShare: (body, damage) => {
+            if (isEnemy(body) && !body.isRemotePeer) bondShares.push({ enemyId: body.id, damage, felled: body.stats.hp <= 0 });
+        },
         applyStatusToEntity: (target, status, source, data, options) => {
             const applied = host.applyStatusToEntity?.(target, status, source, data, options) ?? false;
             if (applied && target === mirror) selfStatus.push(status);
@@ -248,6 +259,7 @@ function resolveOnStream(
     };
     const swing = (action: EntityAction): void => {
         for (const resolve of CombatResolver.strikes(mirror, action, context)) {
+            bondShares = [];
             const results = resolve();
             const sfx = strikeSfxFromResults(results);
             const strike: ResolvedStrike = {
@@ -262,6 +274,13 @@ function resolveOnStream(
             };
             strikes.push(strike);
             options.onSwing?.(action.moveName, strike);
+            // An enemy sharing a Destiny Bond may never have been hit, so its
+            // damage and its faint go out as a hit of their own, behind the
+            // swing's: its HP, its number and its `enemyDefeated` need one.
+            for (const { enemyId, damage, felled } of bondShares) {
+                strike.hits.push(bondShareHit(enemyId, damage, felled, lookup.entityById(enemyId)?.stats.hp));
+                if (felled) uncredited.push(enemyId);
+            }
         }
     };
 
@@ -313,8 +332,10 @@ function resolveOnStream(
         // mirror's, so its rise is applied here, on the strike's stream and
         // under this capture, where `self` measures it for the owner and
         // `log` keeps its line. The faint handler never sees a party
-        // member's KO (the ordered `enemyDefeated` removes it).
+        // member's KO (the ordered `enemyDefeated` removes it). A foe a
+        // Destiny Bond took down is no KO of its, as in solo.
         for (const enemyId of knockouts(strikes)) {
+            if (uncredited.includes(enemyId)) continue;
             const defeated = context.getEntitiesById?.(enemyId);
             if (defeated) context.creditKnockout?.(mirror, defeated);
         }
@@ -359,7 +380,29 @@ function resolveOnStream(
     if (abilityAfter && abilityAfter !== abilityBefore) self.ability = abilityAfter;
 
     const defeats = knockouts(strikes);
-    return { direction, confused, strikes, self, log, defeats, extraPp, ...(swapWith !== undefined ? { swapWith } : {}) };
+    return {
+        direction,
+        confused,
+        strikes,
+        self,
+        log,
+        defeats,
+        extraPp,
+        ...(uncredited.length > 0 ? { uncredited } : {}),
+        ...(swapWith !== undefined ? { swapWith } : {}),
+    };
+}
+
+/** A Destiny Bond's share on an enemy, as the wire carries any other hit on it. */
+function bondShareHit(enemyId: string, damage: number, felled: boolean, hp = 0): ReplicatedHit {
+    return {
+        targetEnemyId: enemyId,
+        miss: false,
+        damage,
+        crit: false,
+        hpAfter: Math.max(0, hp),
+        ...(felled ? { fainted: true } : {}),
+    };
 }
 
 /** The enemies an action's swings knocked out, in the order they fell. */

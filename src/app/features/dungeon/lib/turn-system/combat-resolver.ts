@@ -2406,6 +2406,7 @@ export class CombatResolver {
                 remainingHp: Math.max(0, body.stats.hp),
                 visualDelayMs: 0,
             });
+            context.noteBondShare?.(body, damage);
             if (body.stats.hp > 0) continue;
             if ((body.isPlayer || body.isAlly) && context.tryReviverIntercept?.(body)) continue;
             body.stats.hp = 0;

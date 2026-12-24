@@ -91,6 +91,12 @@ export interface HostStrikeOutcome {
     log: LogLine[];
     /** Enemies the action knocked out, in the order they fell. */
     defeats: readonly string[];
+    /**
+     * The `defeats` nobody earned (a foe a Destiny Bond took down with its
+     * caster): each still leaves every board, with an EMPTY EXP roster, as a
+     * trap's KO does (`defeatEnemy.byPlayer`). Host-local, never on the wire.
+     */
+    uncredited?: readonly string[];
     hitDelayMs?: number;
     animMs?: number;
     /** A later swing of a turn its first swing already spent. */
@@ -1337,6 +1343,7 @@ export class FloorHost {
             outcome.defeats,
             outcome.log,
             outcome.regular === true,
+            outcome.uncredited,
         );
         const fit = fitStrikeOutcome({ log, strikes: outcome.strikes });
         const hitDelayMs = fitStrikeMs(outcome.hitDelayMs);
@@ -1425,9 +1432,9 @@ export class FloorHost {
     /**
      * What a resolved action's hits set off on the floor, ordered behind it
      * (`resolvedStrike`, `throwItem`): an `enemyDefeated` with the frozen EXP
-     * roster per KO in the order they fell, a fallen escort, a fallen
-     * outlaw's mission, the calm shopkeeper's assault — and the lines those
-     * add to the action's log.
+     * roster per KO in the order they fell (an empty one for a KO in
+     * `uncredited`), a fallen escort, a fallen outlaw's mission, the calm
+     * shopkeeper's assault — and the lines those add to the action's log.
      *
      * Each KO's regular-only verdict is read off the ledger as it stands
      * once these hits have landed (`regular`: they are a regular attack's),
@@ -1440,6 +1447,7 @@ export class FloorHost {
         defeats: readonly string[],
         outcomeLog: readonly LogLine[],
         regular: boolean,
+        uncredited: readonly string[] = [],
     ): { log: LogLine[]; after: FloorEventBody[] } {
         const log = [...outcomeLog];
         const after: FloorEventBody[] = [];
@@ -1452,7 +1460,7 @@ export class FloorHost {
                 kind: 'enemyDefeated',
                 enemyId,
                 byPeerId: from,
-                participants: defeatRoster(state, enemyId, from),
+                participants: uncredited.includes(enemyId) ? [] : defeatRoster(state, enemyId, from),
                 regularOnly: regularOnlyKill(ledger, enemyId),
             });
         }

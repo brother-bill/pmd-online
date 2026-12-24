@@ -267,7 +267,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { generateShareCode, normalizeShareCode } from '../../../shared/lib/net/share-code';
-import { forgetParty, recallParty, rememberParty, touchParty } from '../../../shared/lib/net/remembered-party';
+import { forgetParty, notePartyPeerId, recallParty, rememberParty, touchParty } from '../../../shared/lib/net/remembered-party';
 import { decodeSparLobby, encodeSparLobby, parseSparAck } from './spar-lobby-link';
 import type { SparAck, SparLinkStamp, SparLobbyMessage } from './spar-lobby-link';
 import type {
@@ -1820,7 +1820,8 @@ export class PartySessionService {
         this.joinRetry = options.retryOnce ? { code, joinedBy } : null;
         // Carried across our own leave→join: `leaveParty` forgets the party
         // (that is how a proven-dead code stops being retried), but a REJOIN
-        // of the SAME party still wants the tile it left from.
+        // of the SAME party still wants the tile it left from, and the ids
+        // the party knew us by.
         const carried = recallParty();
         // Asked for first, so the request overlaps the goodbye below. It
         // answers within `turnCredentialsTimeoutMs` and never rejects: no
@@ -2527,9 +2528,9 @@ export class PartySessionService {
         // only on a rejoin: the code a refresh needs is the one from the
         // party you were in, whichever way you got into it.
         rememberParty(code);
-        if (carried?.spot && carried.code === normalizeShareCode(code)) {
-            touchParty(carried.spot);
-        }
+        const again = carried?.code === normalizeShareCode(code) ? carried : null;
+        if (again?.spot) touchParty(again.spot);
+        notePartyPeerId(this.selfId, again?.peerIds);
         void this.loadLocalIdentity();
         this.heartbeat = setInterval(() => {
             this.broadcastPresence();

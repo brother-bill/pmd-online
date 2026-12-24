@@ -320,6 +320,24 @@ export class HubWorldPlayer {
     public inputLocked = false;
 
     /**
+     * Stop where the body is, this physics step. `inputLocked` alone is read
+     * by the next `update`, after every step the frame still holds: at 4fps
+     * that is ~15 steps of coasting. What input asked for goes with the
+     * velocity, or `restoreWalledVelocity` gives it straight back: an overlap
+     * (a road's trigger) marks the body as touching, as a wall does.
+     */
+    public halt(): void {
+        this.autoWalk?.cancel();
+        this.steerSpeed = 0;
+        this.lastPace = 0;
+        this.velocity.x = 0;
+        this.velocity.y = 0;
+        this.intended.x = 0;
+        this.intended.y = 0;
+        (this.sprite?.body as Phaser.Physics.Arcade.Body | null | undefined)?.setVelocity(0, 0);
+    }
+
+    /**
      * Stand still until every direction is let go: a run in circles has just
      * turned into a spin (`idle-emotes.ts`). The keys still held from the
      * circling would walk on the next frame, and a walk ends a held emote, so

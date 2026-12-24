@@ -1,11 +1,12 @@
 {
-  "checkedOn": "2026-12-22",
+  "checkedOn": "2026-12-24",
   "base": "https://assets.tahatime.com",
   "keys": [
     "feature/cafe/v2/cafe-art.json",
     "feature/cafe/v2/cafe-art.png",
     "feature/cafe/v2/facade.png",
     "feature/cafe/v2/ui/emblem_32.png",
+    "feature/cafe/v2/ui/hud_icon_coin.png",
     "feature/cafe/v2/ui/hud_icon_crate.png",
     "feature/cafe/v2/ui/hud_icon_flame.png",
     "feature/cafe/v2/ui/hud_icon_knife.png",
@@ -14,6 +15,7 @@
     "feature/cafe/v2/ui/hud_icon_pot.png",
     "feature/cafe/v2/ui/hud_icon_press.png",
     "feature/cafe/v2/ui/hud_icon_table.png",
+    "feature/cafe/v2/ui/hud_ticket_frame.png",
     "feature/cafe/v2/ui/plate_dirty.png",
     "feature/cafe/v2/ui/vessel_pan.png",
     "feature/district/colosseum-facade.png",
