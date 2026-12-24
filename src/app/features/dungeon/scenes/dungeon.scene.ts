@@ -359,6 +359,9 @@ import { GraypatchRoom } from './graypatch-room';
 import { FloorEncounter } from './floor-encounter';
 import { floorExit, storyObjectRoom, storyObjectTiles } from '../lib/story-floor-placement';
 import { contentsShinyRoll } from '../lib/floor-contents';
+import { floorWildSleepPercent } from '../lib/wild-sleep';
+import { STATUS_META } from '../lib/turn-system/status-engine';
+import { BADGE_CATEGORY } from '../lib/badges/status-badge-icons';
 import type { StoryObjectRoom } from '../lib/story-floor-placement';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
 import { readKeeperConditions, WITNESSED_SKIP_OPTIONS, WITNESSED_SKIP_PROMPT_KEY } from './keeper-scene';
@@ -2132,6 +2135,13 @@ export class DungeonScene extends BaseScene {
         // constructed in a dozen places that have no injector — this is the
         // one scene-scoped handoff of the loader they all read.
         provideBadgeSheets(this, this.sheetLoader);
+        // A foe may be asleep on arrival (`wild-sleep.ts`), and its badge has
+        // to be there with it. Asked for now, ahead of the spawns: a sheet
+        // lands with the loader's whole batch, and the one after them is the
+        // floor's spawn pool, seconds long on a cold cache.
+        if (this.run.isActive() && floorWildSleepPercent(this.run.dl()) > 0) {
+            void this.sheetLoader.ensureLoaded(this, BADGE_CATEGORY, STATUS_META.sleep.icon, BALANCE.statusBadgeFlashFps, 0);
+        }
 
         // Spawn player at the generated spawn — in MP, offset by party rank
         // so teammates never stack on one tile (they're solid to each other,
@@ -4434,6 +4444,9 @@ export class DungeonScene extends BaseScene {
                   // The Hallucination omen (doc 95 §3): every wild Pokémon
                   // wears a guise off this floor's table.
                   hallucination: this.seededModifier() === 'hallucination',
+                  // Some of the floor's wild Pokémon are asleep when the
+                  // team arrives (`wild-sleep.ts`).
+                  sleepPercent: floorWildSleepPercent(this.run.dl()),
                   // Every run but an authored one rolls its own shiny coats
                   // on the seed's roster (`floor-contents.ts`, owner
                   // 2026-12-06 and 2026-12-10), on the coat salt a resume

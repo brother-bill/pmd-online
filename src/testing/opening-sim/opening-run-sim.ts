@@ -78,10 +78,12 @@ import { createEntityStats, getDefaultMoveset, getWildMoveset } from '../../app/
 import { wildMovesetRng } from '../../app/features/dungeon/lib/wild-moveset';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { PPTracker } from '../../app/features/dungeon/lib/turn-system/pp-tracker';
-import { StatusEngine } from '../../app/features/dungeon/lib/turn-system/status-engine';
+import { StatusEngine, layWildSleep, sleepsUntilRoused } from '../../app/features/dungeon/lib/turn-system/status-engine';
+import { drawsWildSleep, floorWildSleepPercent } from '../../app/features/dungeon/lib/wild-sleep';
 import { DEFAULT_PMD_STAT_STAGES, getPMDMove, pmdGenerations } from '../../app/shared/lib/pokemon-data';
 import { calcPMDTypeEffectiveness } from '../../app/shared/lib/pokemon-data/pmd-type-effectiveness';
 import { levelForXp, xpForLevel, xpYield } from '../../app/shared/lib/xp-engine/xp-engine';
+import { chebyshev } from '../../app/shared/lib/grid/grid-util';
 import { floorSeedFrom, withGameplayRng } from '../../app/shared/lib/util/rng';
 import type { Direction8, GridPosition } from '../../app/shared/types/grid';
 import type { StatusType } from '../../app/shared/types/status';
@@ -178,6 +180,13 @@ export interface SimOptions {
      * the shipped row.
      */
     bossKit?: 'level' | readonly string[];
+    /**
+     * The percent chance that a floor's wild Pokémon is asleep when the team
+     * meets it, by dungeon level (`wild-sleep.ts`). Absent is this build's
+     * own (`floorWildSleepPercent`). The team always goes for a sleeper, so
+     * the rows read as the most sleepers can give a team that fights them.
+     */
+    sleepPercent?: (dungeonLevel: number) => number;
 }
 
 export interface SimRun {
@@ -192,6 +201,9 @@ export interface SimRun {
     endLevels: number[];
     /** What the floors' loot rolls found, whether or not the team kept it. */
     loot: SimLoot;
+    /** Wild Pokémon met on the regular floors, and how many of them were asleep. */
+    met: number;
+    metAsleep: number;
 }
 
 /** A run's floor loot, counted (the boss floor's included, as the sim rolls one there). */
@@ -298,6 +310,8 @@ export class OpeningRunSim {
         berriesUsed: 0,
         endLevels: [],
         loot: { floors: 0, itemTiles: 0, belly: 0, goldenSeeds: 0, joySeeds: 0 },
+        met: 0,
+        metAsleep: 0,
     };
     private readonly party: boolean;
     private readonly context: TurnEngineContext;
@@ -360,7 +374,7 @@ export class OpeningRunSim {
 
     /** A regular floor, from its first step to its stairs. False when the run is over. */
     protected async fightFloor(floor: number): Promise<boolean> {
-        const queue = await this.floorGroups(floor, this.metOn(floor));
+        const queue = await this.floorGroups(floor, this.metOn(floor), true);
         let restTurns = 0;
         // The stairs are the last stop: a careful player rests there too.
         for (let i = 0; i <= queue.length; i++) {
@@ -455,7 +469,8 @@ export class OpeningRunSim {
         return spawnLevelFor(this.def, entry, floor, floorLevel);
     }
 
-    private async floorGroups(floor: number, count: number): Promise<DungeonEntity[][]> {
+    /** `opening`: here since the floor began, so some are asleep; a newcomer never is. */
+    private async floorGroups(floor: number, count: number, opening = false): Promise<DungeonEntity[][]> {
         const pool = this.poolOn(floor);
         const level = this.levelOn(floor);
         const enemies: DungeonEntity[] = [];
@@ -464,17 +479,21 @@ export class OpeningRunSim {
             let roll = this.rand() * total;
             const entry = pool.find(e => (roll -= Math.max(1, e.weight)) < 0) ?? pool[pool.length - 1]!;
             const at = this.entryLevel(entry, floor, level);
-            enemies.push(
-                await makeBody(
-                    `enemy-${floor}-${this.spawned++}`,
-                    entry.species,
-                    at,
-                    'wild',
-                    false,
-                    undefined,
-                    this.options.wildRule === 'level-kit' ? undefined : floorSeedFrom(this.options.seed | 0, floor),
-                ),
+            const id = `enemy-${floor}-${this.spawned++}`;
+            const floorSeed = floorSeedFrom(this.options.seed | 0, floor);
+            const enemy = await makeBody(
+                id,
+                entry.species,
+                at,
+                'wild',
+                false,
+                undefined,
+                this.options.wildRule === 'level-kit' ? undefined : floorSeed,
             );
+            const percent = (this.options.sleepPercent ?? floorWildSleepPercent)(this.dl);
+            this.result.met++;
+            if (opening && drawsWildSleep(floorSeed, id, percent) && layWildSleep(enemy)) this.result.metAsleep++;
+            enemies.push(enemy);
         }
         const groups: DungeonEntity[][] = [];
         for (let i = 0; i < enemies.length; ) {
@@ -562,6 +581,7 @@ export class OpeningRunSim {
             const entity = body.entity;
             if (entity.stats.hp <= 0 || !this.grid.isIndexed(entity)) continue;
             if (this.living(body.side === 'team' ? 'wild' : 'team').length === 0) return;
+            if (body.side === 'wild' && this.staysAsleep(entity)) continue;
             if (!this.status.canAct(entity)) continue;
             if (body.leader && this.eat(body)) continue;
             this.claimed = new Set(this.living().filter(e => e !== entity).map(e => `${e.position.x},${e.position.y}`));
@@ -579,6 +599,14 @@ export class OpeningRunSim {
             if (damage > 0) body.entity.stats.hp -= damage;
         }
         this.sweep(null);
+    }
+
+    /** The engine's rule (`TurnEngine.rouseWildSleepers`): a sleeper wakes hurt or with somebody beside it, and acts at once. */
+    private staysAsleep(enemy: DungeonEntity): boolean {
+        if (!sleepsUntilRoused(enemy)) return false;
+        const near = this.living('team').some(e => chebyshev(e.position, enemy.position) <= 1);
+        if (near || enemy.stats.hp < enemy.stats.maxHp) this.status.rouse(enemy);
+        return sleepsUntilRoused(enemy);
     }
 
     private eat(body: Body): boolean {
