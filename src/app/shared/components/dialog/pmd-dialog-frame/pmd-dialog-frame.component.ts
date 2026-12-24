@@ -1367,6 +1367,12 @@ export class PmdDialogFrameComponent {
                 smoother.start();
             });
             inject(DestroyRef).onDestroy(() => smoother?.destroy());
+            let wasFilled: boolean | null = null;
+            effect(() => {
+                const filled = this.filled();
+                if (wasFilled !== null && filled !== wasFilled) afterNextRender(() => smoother?.refit(), { injector });
+                wasFilled = filled;
+            });
         }
     }
 }

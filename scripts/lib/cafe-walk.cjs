@@ -21,6 +21,8 @@ async function settle(page) {
     await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => undefined);
     await page.evaluate(async () => {
         await Promise.all([...document.images].map(img => img.complete || new Promise(r => { img.onload = img.onerror = r; })));
+        // ...and the dialog has come to rest at its height.
+        for (let i = 0; i < 90 && document.querySelector('app-pmd-dialog-frame[data-settling]'); i++) await new Promise(r => requestAnimationFrame(r));
         for (let i = 0; i < 2; i++) await new Promise(r => requestAnimationFrame(r));
     });
 }
