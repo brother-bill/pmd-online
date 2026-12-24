@@ -21,6 +21,9 @@
  *   move the reason the in-game wiki gives (`MOVE_SUPPORT.blocked`, the
  *   buckets of its `BLOCKED_MOVES` table).
  *
+ * The site search lists every row by the move's name and opens it here
+ * (`searchRows`).
+ *
  * `learnedMoves` is the level-up list a species page shows ("Moves it
  * learns", `pages/pokemon/`), linking here through `moveHref`.
  */
@@ -334,6 +337,7 @@ export function pages(): SitePage[] {
             h1: `${type} moves`,
             parent: PARENT_PATH,
             hub: { label: `${type} moves`, order: index },
+            searchRows: true,
             body: site => body(type, site),
             jsonLd: site => [
                 itemListNode(

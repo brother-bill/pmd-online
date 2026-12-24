@@ -1,9 +1,9 @@
 # 101. The wiki: a clearer structure, with moves easy to find
 
 _Provenance: **a plan written by an automated job** (fleet job 11540,
-2026-12-24). Nothing here is built. The owner asked for it the same day: "I
-feel like moves should be more easily reviewed/accessible from the wiki. We
-should dispatch a ticket to reorganize the wiki." The owner's words are the
+2026-12-24). Of §8, ticket 1 is built; the rest is not. The owner asked for
+it the same day: "I feel like moves should be more easily
+reviewed/accessible from the wiki. We should dispatch a ticket to reorganize the wiki." The owner's words are the
 only owner decision here. The questions in §1 are open, each with a
 recommendation. Every count was measured at pmd-online `e3c8ae138` by
 building the site's pages and searching them._
@@ -297,7 +297,8 @@ English only today, and this plan does not change that.
 
 ## Open items
 
-- none (tickets 1, 2 and 5 of §8 need no answer; they are proposed here and not filed yet)
+- none (ticket 1 of §8 is built: `searchRows` on the type pages puts every move's name in the search index, 97 KB of its 160 KB; ticket 8 points those results at the move pages)
+- none (tickets 2 and 5 of §8 need no answer; they are proposed here and not filed yet)
 - none (tickets 3 and 4 wait for the owner's answer to Q1)
 - none (tickets 6, 7 and 11 follow ticket 5)
 - none (tickets 8 and 10 wait for Q2, ticket 9 for Q3, ticket 12 for Q4 and ticket 13 for Q5)

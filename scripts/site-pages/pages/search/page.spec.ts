@@ -70,7 +70,7 @@ test('each page sits under its nearest hub, through pages that are not hubs; pag
 /** Index entries as the build reads them, from rendered fixture pages. */
 function indexOf(list: SitePage[]): SearchPage[] {
     const site = createSiteContext(list, FIXTURE_SPA);
-    const entries = list.map(page => searchEntry(page.path, renderPage(page, site, { stylesheet: '/s.css' })));
+    const entries = list.map(page => searchEntry(page.path, renderPage(page, site, { stylesheet: '/s.css' }), { rows: page.searchRows }));
     return (JSON.parse(writeSearchIndex(entries).json) as { pages: SearchPage[] }).pages;
 }
 
@@ -122,6 +122,43 @@ test('within a rank, an h1 with every term, then more of the terms in the title,
     assert.deepEqual(search(evolution, 'evolution').map(result => result.href), ['/wiki/evolution/', '/wiki/pokemon/muk/']);
 });
 
+/** A type's page as the search sees it: a named row for each move. */
+const typePage = (type: string, moves: string[]) =>
+    fixturePage({
+        path: `/wiki/moves/${type.toLowerCase()}/`,
+        title: `${type} moves | PMD Online wiki`,
+        h1: `${type} moves`,
+        // Longer than the excerpt, so a name is found by its row alone.
+        body: html`<p>${'How they work in a dungeon. '.repeat(20)}</p><table>${moves.map(name => html`<tr id="${name.toLowerCase().replace(/[^a-z]/g, '')}"><th scope="row">${name}</th><td>90</td></tr>`)}</table>`,
+        searchRows: true,
+    });
+const MOVES = indexOf([
+    typePage('Fire', ['Fire Fang', 'Flamethrower']),
+    typePage('Psychic', ['Psychic', 'Psychic Fangs']),
+    typePage('Bug', ['U-turn']),
+    fixturePage({ path: '/wiki/pokemon/psyduck/', h1: 'Psyduck', body: html`<p>It learns Flamethrower from nobody.</p>` }),
+]);
+const hrefs = (query: string) => search(MOVES, query).map(result => result.href);
+
+test('a named row is a result of its own that opens the row, before a page that only mentions the name', () => {
+    const [flamethrower, psyduck] = search(MOVES, 'FLAMETHROWER');
+    assert.deepEqual([flamethrower.href, flamethrower.row, flamethrower.heading], ['/wiki/moves/fire/#flamethrower', 'Flamethrower', null]);
+    assert.deepEqual([psyduck.href, psyduck.row], ['/wiki/pokemon/psyduck/', null]);
+    assert.deepEqual(hrefs('u-turn'), ['/wiki/moves/bug/#uturn']);
+    assert.deepEqual(hrefs('flamet'), ['/wiki/moves/fire/#flamethrower', '/wiki/pokemon/psyduck/'], 'the start of a name is enough');
+});
+
+test('a name typed in full comes first; short of that, a page comes before the rows', () => {
+    assert.deepEqual(hrefs('psychic'), ['/wiki/moves/psychic/#psychic', '/wiki/moves/psychic/', '/wiki/moves/psychic/#psychicfangs']);
+    assert.deepEqual(hrefs('fire'), ['/wiki/moves/fire/', '/wiki/moves/fire/#firefang']);
+});
+
+test('a row is also found by its name and its page’s, but never by its page’s alone', () => {
+    assert.deepEqual(hrefs('flamethrower move'), ['/wiki/moves/fire/#flamethrower']);
+    assert.deepEqual(hrefs('fire flamethrower'), ['/wiki/moves/fire/#flamethrower']);
+    assert.deepEqual(hrefs('bug moves'), ['/wiki/moves/bug/']);
+});
+
 test('the status line counts the results, says what was searched, and says when the list is cut', () => {
     assert.equal(statusLine(12, ' friend   area '), '12 results for friend area');
     assert.equal(statusLine(1, 'pond'), '1 result for pond');
@@ -154,6 +191,16 @@ test('with the script: ?q= goes back in the field, the index is fetched, the res
     assert.equal(doc.querySelector<HTMLElement>('[data-search-results]')!.hidden, false);
     assert.equal(doc.querySelector<HTMLElement>('[data-search-all]')!.hidden, true);
     assert.equal(doc.querySelector<HTMLElement>('[data-search-off]')!.hidden, true);
+});
+
+test('a row is listed by its name, with the page it is on under it', async () => {
+    const doc = searchDocument();
+    await installSearch(doc, '?q=u-turn', () => Promise.resolve({ version: 1, pages: MOVES }));
+    const item = doc.querySelector('[data-search-results] li')!;
+    assert.equal(item.querySelector('a')!.getAttribute('href'), '/wiki/moves/bug/#uturn');
+    assert.equal(item.querySelector('a')!.textContent, 'U-turn');
+    assert.equal(item.querySelector('p')!.textContent, 'On the Bug moves page.');
+    assert.equal(doc.querySelector('[data-search-status]')!.textContent, '1 result for u-turn');
 });
 
 test('no results: the line says so and the full list stays', async () => {
