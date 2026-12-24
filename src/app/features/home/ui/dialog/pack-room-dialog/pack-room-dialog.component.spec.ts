@@ -60,6 +60,7 @@ const LAMP: DecorState = {
 
 const attach = vi.fn((_stage: unknown) => () => undefined);
 const released = vi.fn();
+const confirm = vi.fn(async (_data: { readonly title: string; readonly defaultTo?: string }) => true);
 const claimInput = vi.fn((_claim: DialogInputClaim) => released);
 
 async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' }, stay: HomeStay | null = null, save = homeSave()) {
@@ -93,7 +94,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => false } },
-            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true, open, claimInput } },
+            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true, open, claimInput, confirm } },
             { provide: DialogRef, useValue: { close } },
             { provide: TranslationService, useValue: enTranslation() },
         ],
@@ -356,7 +357,7 @@ describe('the furnished rooms dialog', () => {
 
         // Another room: staying, then discarding.
         await click('[data-testid="room-on"]');
-        expect(open).toHaveBeenLastCalledWith(LeaveDecoratingDialogComponent);
+        expect(open).toHaveBeenLastCalledWith(LeaveDecoratingDialogComponent, { data: { yard: false } });
         answers.next(undefined);
         await settle();
         expect(stage.show).toHaveBeenCalledOnce();
@@ -482,6 +483,34 @@ describe('the player\'s own home', () => {
         await tab('Garden');
         await click('[data-stay="garden"]');
         expect(close).toHaveBeenCalledWith('garden');
+    });
+
+    it('asks before more than one change is thrown away, and calls the yard a yard', async () => {
+        const { root, stage, create, settle, click, tab, open } = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [] } }), saved());
+        const say = async (edits: number) => {
+            create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, unsaved: true, canUndo: true, edits });
+            await settle();
+        };
+        confirm.mockClear();
+        await say(1);
+        await click('[data-act="discard"]');
+        expect(confirm).not.toHaveBeenCalled();
+        expect(stage.decorate).toHaveBeenLastCalledWith('discard');
+
+        stage.decorate.mockClear();
+        await say(2);
+        confirm.mockResolvedValueOnce(false);
+        await click('[data-act="discard"]');
+        expect(confirm.mock.lastCall![0]).toMatchObject({ title: 'Discard all changes?', defaultTo: 'cancel' });
+        expect(stage.decorate).not.toHaveBeenCalled();
+        await click('[data-act="discard"]');
+        expect(stage.decorate).toHaveBeenLastCalledWith('discard');
+
+        await click('[data-testid="room-on"]');
+        expect(open).toHaveBeenLastCalledWith(LeaveDecoratingDialogComponent, { data: { yard: true } });
+        await tab('View');
+        expect(root.querySelector('[data-testid="room-track"]')?.textContent?.trim()).toBe('Track this yard');
+        expect(root.textContent).toContain('The whole yard');
     });
 
     it('on a phone, keeps Save, Undo and Discard over the yard as named icons, and only while something is changed', async () => {

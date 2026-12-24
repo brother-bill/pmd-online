@@ -202,7 +202,9 @@ export interface DecorState {
     readonly changed: boolean;
     /** There is something to save. */
     readonly unsaved: boolean;
+    /** How many steps away from the last save it is; asked of before they are all thrown away. */
+    readonly edits: number;
     /** An arrangement is only being looked at, until it is kept or not. */
     readonly trying: boolean;
 }
-export const DECOR_IDLE: DecorState = { chosen: null, piece: null, following: false, fits: true, canUndo: false, changed: false, unsaved: false, trying: false };
+export const DECOR_IDLE: DecorState = { chosen: null, piece: null, following: false, fits: true, canUndo: false, changed: false, unsaved: false, edits: 0, trying: false };

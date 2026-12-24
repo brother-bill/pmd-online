@@ -22924,7 +22924,8 @@
             "body": "Has cambiado esta sala y no la has guardado.",
             "save": "Guardar",
             "discard": "Descartar",
-            "stay": "Seguir decorando"
+            "stay": "Seguir decorando",
+            "yardBody": "Has cambiado tu patio y no lo has guardado."
         },
         "wares": {
             "open": "Abrir el Bazar de Sudowoodo (vista previa)",
@@ -23217,7 +23218,10 @@
             "garden": "Mover los arriates",
             "gardenInfo": "Los arriates de flores y bayas, y los objetos de exterior que ya tenías, se mueven en el editor del jardín. Los objetos nuevos no se pueden colocar encima.",
             "indoors": "{{name}} necesita una pared o un techo, así que no puede ir fuera.",
-            "choose": "Elige un mueble de tu patio para verlo aquí."
+            "choose": "Elige un mueble de tu patio para verlo aquí.",
+            "whole": "Todo el patio",
+            "track": "Seguir este patio",
+            "trackInfo": "Todo lo de tu patio que vende Sudowoodo queda marcado en la tienda, y la tienda te dice cuánto está a la venta cada día."
         },
         "stay": {
             "title": "Tu casa",
@@ -23255,7 +23259,11 @@
             "title": "La casa de {{team}}",
             "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro usa lo que hay delante, Q y E giran la vista, más y menos acercan y alejan."
         },
-        "titlePlace": "Decorando: {{name}}. Elegir otro lugar"
+        "titlePlace": "Decorando: {{name}}. Elegir otro lugar",
+        "discard": {
+            "title": "¿Descartar todos los cambios?",
+            "body": "Todo lo que has cambiado desde la última vez que guardaste vuelve a como estaba. No se puede deshacer."
+        }
     },
     "site_home": {
         "title": "PMD Online: un fangame multijugador gratuito de Pokémon Mystery Dungeon",

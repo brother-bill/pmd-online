@@ -113,6 +113,8 @@ export class PackRoomEditor {
     /** What an arrangement being looked at would replace. */
     private base: readonly DecorPiece[] | null = null;
     private readonly undos: (readonly DecorPiece[])[] = [];
+    /** Steps since the last save, below nothing once they are undone past it. */
+    private edits = 0;
     private told = '';
 
     constructor(private readonly host: EditorHost) {}
@@ -132,6 +134,7 @@ export class PackRoomEditor {
         this.following = false;
         this.fits = true;
         this.undos.length = 0;
+        this.edits = 0;
         this.tell();
     }
 
@@ -337,7 +340,9 @@ export class PackRoomEditor {
             return;
         }
         const before = this.undos.pop();
-        if (before) this.replace(before);
+        if (!before) return;
+        this.edits--;
+        this.replace(before);
     }
 
     /** The pack's own arrangement again. */
@@ -405,6 +410,7 @@ export class PackRoomEditor {
         this.settle();
         this.accept();
         this.saved = this.pieces;
+        this.edits = 0;
         this.host.onKeep(this.changed ? this.pieces : null);
         this.tell();
     }
@@ -414,6 +420,7 @@ export class PackRoomEditor {
         if (this.following) this.cancel();
         this.settle();
         this.undos.length = 0;
+        this.edits = 0;
         this.base = null;
         this.chosen = null;
         if (this.unsaved) this.replace(this.saved);
@@ -773,6 +780,7 @@ export class PackRoomEditor {
 
     private remember(before: readonly DecorPiece[]): void {
         this.undos.push(before);
+        this.edits++;
         if (this.undos.length > UNDO) this.undos.shift();
     }
 
@@ -809,6 +817,7 @@ export class PackRoomEditor {
             // Told once it is put down: while it moves this would be asked at every step.
             changed: this.lift ? true : this.changed,
             unsaved: this.lift ? true : this.unsaved,
+            edits: Math.abs(this.edits) + (this.lift ? 1 : 0),
         };
         const told = JSON.stringify(state);
         if (told === this.told) return;

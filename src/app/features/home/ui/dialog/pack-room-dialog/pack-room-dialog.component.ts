@@ -64,7 +64,7 @@ import { HOME_LOOKS_LOADER, NATURE_CATALOG_LOADER, PACK_ROOM_CATALOG_LOADER, Roo
 import { LightButtonsComponent } from '../../rooms/light-buttons/light-buttons.component';
 import { ViewButtonsComponent } from '../../rooms/view-buttons/view-buttons.component';
 import { WareAislesComponent } from '../../rooms/ware-aisles/ware-aisles.component';
-import { LeaveDecoratingDialogComponent, type LeaveDecorating } from '../leave-decorating-dialog/leave-decorating-dialog.component';
+import { LeaveDecoratingDialogComponent, type LeaveDecorating, type LeaveDecoratingData } from '../leave-decorating-dialog/leave-decorating-dialog.component';
 
 /** Each room's arrangement, kept in this browser. */
 const KEPT_KEY = 'pmd:pack-room:';
@@ -374,13 +374,13 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                         @if (designing()) {
                                             <p class="note">{{ t('packRooms.design.note') }}</p>
                                         }
-                                        <app-panel-section icon="kind" [label]="t('packRooms.decor.room')">
+                                        <app-panel-section icon="kind" [label]="t(outside() ? 'packRooms.yard.whole' : 'packRooms.decor.room')">
                                             <div class="group">
                                                 @for (act of roomActs; track act) {
                                                     <button type="button" libGameBtn variant="secondary" [attr.data-act]="act" [attr.aria-disabled]="!canDo(act) || null" (click)="perform(act)">{{ t(actKey(act)) }}</button>
                                                 }
-                                                <button type="button" libGameBtn variant="secondary" data-testid="room-track" [attr.aria-pressed]="tracked.hasDesign(selected().id)" (click)="trackRoom()"><app-room-icon name="track" /> {{ t('packRooms.wares.trackRoom') }}</button>
-                                                <lib-info-tip [label]="t('packRooms.about', { name: t('packRooms.wares.trackRoom') })"><p>{{ t('packRooms.wares.trackRoomInfo') }}</p></lib-info-tip>
+                                                <button type="button" libGameBtn variant="secondary" data-testid="room-track" [attr.aria-pressed]="tracked.hasDesign(selected().id)" (click)="trackRoom()"><app-room-icon name="track" /> {{ t(trackKey()) }}</button>
+                                                <lib-info-tip [label]="t('packRooms.about', { name: t(trackKey()) })"><p>{{ t(outside() ? 'packRooms.yard.trackInfo' : 'packRooms.wares.trackRoomInfo') }}</p></lib-info-tip>
                                             </div>
                                         </app-panel-section>
                                         @if (!stay) {
@@ -604,6 +604,8 @@ export class PackRoomDialogComponent {
     protected readonly plan = computed(() => planOf(this.selected()));
     private readonly savedPlan = signal<HomePlan | null>(null);
     protected readonly steps = signal<readonly PlanStep[]>([]);
+    /** Steps of the plan since the last save. */
+    private planEdits = 0;
     protected readonly spot = signal<HomeSpot>(NOWHERE);
     protected readonly unsaved = computed(() => this.decor().unsaved || this.plan() !== this.savedPlan());
     protected readonly looks = signal<HomeLooks>(NO_LOOKS);
@@ -760,6 +762,7 @@ export class PackRoomDialogComponent {
         const plan = start && readPlan(this.stay ? this.homes.home().rooms[set.id]?.plan : KEPT.read(`${set.id}:plan`), start);
         const next = plan ? setIn(set, plan) : set;
         this.steps.set([]);
+        this.planEdits = 0;
         this.savedPlan.set(plan);
         this.spot.set({ room: plan?.rooms[0].id ?? 1, wall: null });
         this.trouble.set(null);
@@ -779,7 +782,10 @@ export class PackRoomDialogComponent {
         const stage = this.view()?.stage;
         if (!before || !stage || plan === before) return;
         const pieces = stage.pieces();
-        this.reshape(plan, undefined, () => this.steps.update(steps => [...steps.slice(-59), { plan: before, pieces, after: JSON.stringify(stage.pieces()) }]));
+        this.reshape(plan, undefined, () => {
+            this.planEdits++;
+            this.steps.update(steps => [...steps.slice(-59), { plan: before, pieces, after: JSON.stringify(stage.pieces()) }]);
+        });
     }
 
     /** On a phone (owner 2026-12-23): what is done with changes stands over the view as icons, and only while there are any. */
@@ -823,6 +829,7 @@ export class PackRoomDialogComponent {
         }
         if (!step) return;
         this.steps.update(steps => steps.slice(0, -1));
+        this.planEdits--;
         this.reshape(step.plan, step.pieces);
     }
 
@@ -940,9 +947,21 @@ export class PackRoomDialogComponent {
         else this.trouble.set(this.t('packRooms.decor.notAdded', { name: pieceName(piece) }));
     }
 
-    /** Every change since the last save, undone: the furniture and the walls. */
+    protected readonly trackKey = computed(() => (this.outside() ? 'packRooms.yard.track' : 'packRooms.wares.trackRoom'));
+
+    /** Every change since the last save, undone: the furniture and the walls. Nothing brings them back, so more than one is asked about. */
     protected async discard(): Promise<void> {
         if (!this.unsaved()) return;
+        if (this.decor().edits + Math.abs(this.planEdits) > 1) {
+            const sure = await this.dialogs.confirm({
+                title: this.t('packRooms.discard.title'),
+                body: this.t('packRooms.discard.body'),
+                confirmLabel: this.t('packRooms.leave.discard'),
+                cancelLabel: this.t('packRooms.leave.stay'),
+                defaultTo: 'cancel',
+            });
+            if (!sure || this.destroyed || !this.unsaved()) return;
+        }
         this.view()?.stage?.decorate('discard');
         if (this.plan() !== this.savedPlan()) await this.enter(this.selected());
     }
@@ -953,6 +972,7 @@ export class PackRoomDialogComponent {
         if (this.stay) this.homes.keepRoom(this.selected().id, { plan });
         else KEPT.write(`${this.selected().id}:plan`, plan);
         this.savedPlan.set(plan);
+        this.planEdits = 0;
     }
 
     /** Show the room, or the home's chosen one, furnished another way: nothing is changed until it is kept. */
@@ -991,7 +1011,7 @@ export class PackRoomDialogComponent {
     private settled(): Promise<boolean> {
         if (!this.changed) return Promise.resolve(true);
         return this.asking ??= (async () => {
-            const answer = await firstValueFrom(this.dialogs.open<LeaveDecoratingDialogComponent, never, LeaveDecorating>(LeaveDecoratingDialogComponent).closed);
+            const answer = await firstValueFrom(this.dialogs.open<LeaveDecoratingDialogComponent, LeaveDecoratingData, LeaveDecorating>(LeaveDecoratingDialogComponent, { data: { yard: this.outside() } }).closed);
             this.asking = null;
             if (!answer || this.destroyed) return false;
             this.view()?.stage?.decorate(answer);
