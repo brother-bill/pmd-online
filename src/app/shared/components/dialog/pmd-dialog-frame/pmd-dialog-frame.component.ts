@@ -304,6 +304,9 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   its own (`size="full"` with `scroll="child"`, the handbook's reader)
  *   takes only what is left under the title and the header's extras
  *   instead, so the column does not scroll at all: one scroller, one bar.
+ * - A dialog whose footer is its next step says `pinFooter`: the footer
+ *   then stays on the screen's bottom edge, as the title stays on its top
+ *   (Spinda's Café: Solo, Open the doors, Plan day 2).
  * - A dialog that is not a panel opts out with `phoneLayout="keep"`: the
  *   story box, which sits at the bottom of the scene it narrates.
  *
@@ -376,6 +379,7 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
         // phone's screen". styles.scss keys the overlay wrapper's gutter on it.
         '[class.pmd-frame-fill]': 'filled()',
         '[class.fill-body-rest]': "fillBody() === 'rest'",
+        '[class.pin-foot]': 'pinFooter()',
         '[class.fill-upright]': 'filled() && upright()',
         // The height is still settling (held or easing, `FrameHeightSmoother`).
         // An attribute, not a class: the smoother watches its own classes.
@@ -1094,6 +1098,26 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 overflow-y: hidden;
             }
 
+            /* pinFooter: the footer stays on the screen's bottom edge while
+               the rest scrolls under it, opaque like the pinned title, and
+               what takes focus stops above it. */
+            :host(.pmd-frame-fill.pin-foot) .frame-foot:not(:empty) {
+                position: sticky;
+                bottom: calc(-1 * var(--pmd-frame-pad-y));
+                z-index: 2;
+                margin-top: auto;
+                padding-block: var(--ui-space-3, 6px);
+                border-radius: 0;
+                background: var(--pmd-dialog-frame-pin-bg, rgb(36, 50, 92));
+            }
+
+            /* On what the body holds, not as the column's scroll padding: that
+               would count the footer's own button as hidden, and a dialog
+               that opens with it focused would start scrolled. */
+            :host(.pmd-frame-fill.pin-foot) .frame-body ::ng-deep :is(button, input, a, [tabindex]) {
+                scroll-margin-block-end: calc(var(--pmd-frame-close-size) + 2 * var(--ui-space-4, 8px));
+            }
+
             /* The X never scrolls: it is the frame's, outside the column, on
                the pinned title's row, clear of the column's bar. */
             :host(.pmd-frame-fill) .frame-close {
@@ -1188,6 +1212,15 @@ export class PmdDialogFrameComponent {
      * below the fold at 844x390).
      */
     readonly fillBody = input<'screen' | 'rest'>('screen');
+
+    /**
+     * On a phone's filled screen, keep the footer on the screen's bottom edge
+     * instead of below everything else: for a dialog whose footer is the
+     * next step (Spinda's Café's chef's table, planning and day results).
+     * One short row of buttons only, since it takes its height from the
+     * content. Off a phone it changes nothing: the footer is always in view.
+     */
+    readonly pinFooter = input(false);
 
     /** True from the first time the footer went quiet: it comes and goes, so no pager moves into it. */
     private readonly fleetingFooter = linkedSignal<boolean, boolean>({
