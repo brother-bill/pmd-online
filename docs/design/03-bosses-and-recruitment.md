@@ -38,6 +38,15 @@ combat starts on the same turn engine.
   flee-and-chase (boss teleports across arena at HP thresholds), or
   add-waves. Defined per-entry via an optional `bossScript` field in the
   registry.
+- **A Pit trial with no attack gets a fixed kit** (owner 2026-12-24). Of the
+  52 guardians the Pit's trials reach, one learns no attack the game plays:
+  Cosmog (floor 300), whose moves are Splash (not built) and Teleport (the
+  boss AI never casts it), so it only swung the Tackle fallback at a target
+  beside it. In the Pit it fights with `COSMOG_PIT_KIT`: Psychic, Moonblast,
+  Shadow Ball and Night Daze, all on Lunala's level-up list
+  (`BossDef.pitKit`, read through `bossPitKit`). Sky Peak 7th Pass's own
+  Cosmog keeps its kit, and so does the Cosmog that joins the team.
+  `boss-level-kit.spec.ts` fails when a trial has no attack.
 - **Which scene plays** (owner brief 2026-10-13) is a keyed table,
   `BOSS_ENCOUNTERS` in `features/dungeon/config/boss-encounters.config.ts`:
   dungeon id → `{ first, revisit }`, each an encounter script (an `intro`

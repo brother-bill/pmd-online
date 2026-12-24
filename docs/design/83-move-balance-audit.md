@@ -472,7 +472,7 @@ None today.
 | Mist Ball | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L2 | boss: Latias |   |   | same |
 | Misty Explosion |  | fixed-damage, self-ko | damage rule override, explosion rule | TM |   |   | KO self | same |
 | Misty Terrain |  | range | range eos | L23 E2 TM | Alcremie, Audino, Brionne +8 |   |   | same |
-| Moonblast |  | stat-stages | side stages rule | L51 E4 | Altaria, Aromatisse, Bellossom +21; boss: Diancie, Enamorus +6 |   |   | same |
+| Moonblast |  | stat-stages | side stages rule | L51 E4 | Altaria, Aromatisse, Bellossom +21; boss: Cosmog, Diancie +7 |   |   | same |
 | Moongeist Beam |  |   |   | L1 | boss: Lunala |   |   | same |
 | Moonlight | ✓ | range | accuracy eos, range eos | L23 E4 | Clefairy, Gloom, Munna +2 |   |   | same |
 | Morning Sun | ✓ | range | range eos | L14 E7 | Espeon |   |   | same |
@@ -489,7 +489,7 @@ None today.
 | Nasty Plot | ✓ | stat-stages | accuracy eos, stages eos, range eos | L88 E30 TM | Aipom, Ambipom, Chimchar +38; boss: Munkidori | Pikachu |   | same |
 | Natural Gift | ✓ | fixed-damage | range eos, damage rule override | L3 E14 TM | Panpour, Pansage, Pansear |   |   | same |
 | Nature's Madness |  | fixed-damage | damage rule override | L4 |   |   |   |   |
-| Night Daze |  | stat-stages | range eos, side stages rule | L3 | Zoroark, Zorua |   |   | same |
+| Night Daze |  | stat-stages | range eos, side stages rule | L3 | Zoroark, Zorua; boss: Cosmog |   |   | same |
 | Night Shade | ✓ | fixed-damage | range eos, damage rule override | L43 E6 TM | Chandelure, Charcadet, Cursola +11; boss: Sableye |   | KO fixed | same |
 | Night Slash | ✓ |   | range eos | L59 E50 | Absol, Bisharp, Doublade +16; boss: Necrozma, Xerneas |   |   | same |
 | Nightmare | ✓ | status-chance | range eos | E3 |   |   |   |   |
@@ -545,7 +545,7 @@ None today.
 | Psybeam | ✓ | status-chance | range eos, confusion chance eos | L93 E19 TM | Azelf, Baltoy, Braixen +26; boss: Cresselia, Meloetta +2; dojo: Alakazam | Fennekin |   | same |
 | Psyblade |  |   |   | L1 |   |   |   |   |
 | Psych Up | ✓ |   | accuracy eos, range eos | L29 E36 TM | Aromatisse, Drowzee, Espeon +12 |   |   | same |
-| Psychic | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L107 E2 TM | Alakazam, Ariados, Beheeyem +55; boss: Calyrex, Deoxys +7 |   |   | same |
+| Psychic | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L107 E2 TM | Alakazam, Ariados, Beheeyem +55; boss: Calyrex, Cosmog +8 |   |   | same |
 | Psychic Fangs |  | protection | screen break rule | L2 E3 TM | Bruxish |   |   | same |
 | Psychic Noise |  | status-chance |   | TM |   |   |   |   |
 | Psychic Terrain |  | range | range rule | L10 E4 TM | Indeedee, Orbeetle |   |   | same |
@@ -622,7 +622,7 @@ None today.
 | Seed Flare | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L2 |   |   | KO 53% HP | same |
 | Seismic Toss | ✓ | fixed-damage | range eos, damage rule override | L31 E9 | Machamp, Machoke, Machop +2 |   | KO fixed | same |
 | Self-Destruct | ✓ | fixed-damage, self-ko | accuracy eos, range eos, damage rule override, explosion eos | L31 E4 | Baltoy, Claydol, Drifblim +7 |   | KO self | same |
-| Shadow Ball | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L65 TM | Banette, Chandelure, Cofagrigus +25; boss: Blacephalon, Pecharunt +1 |   |   | same |
+| Shadow Ball | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L65 TM | Banette, Chandelure, Cofagrigus +25; boss: Blacephalon, Cosmog +2 |   |   | same |
 | Shadow Bone |  | stat-stages | side stages rule | L2 |   |   |   |   |
 | Shadow Claw | ✓ |   | range eos | L15 E3 TM | Mimikyu, Sableye; boss: Giratina |   |   | same |
 | Shadow Force | ✓ | deferred | range eos | L2 | boss: Giratina |   | KO 53% HP | same |

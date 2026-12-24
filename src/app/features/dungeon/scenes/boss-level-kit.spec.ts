@@ -6,7 +6,9 @@ import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-anima
 import type { EnemyEntity } from '../lib/turn-system/enemy-entity';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
+    bossPitKit,
     bossUsesLevelKit,
+    COSMOG_PIT_KIT,
     DUNGEON_REGISTRY,
     dungeonBossLevel,
     dungeonLevel,
@@ -14,8 +16,10 @@ import {
     WESTERN_CAVE_MEWTWO_KIT,
     type DungeonDef,
 } from '../../../shared/config/dungeon-registry';
+import { pitBossLevel, pitDungeonLevel, pitSegmentDef, PIT_BOSS_INTERVAL } from '../../../shared/config/pit-config';
 import { levelUpLearnset } from '../../../shared/lib/pokemon-data/pmd-learnset';
 import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
+import { getBossMoveset, getDefaultMoveset } from '../lib/turn-system/entity-stats-factory';
 import { isMoveImplemented } from '../lib/turn-system/move-support';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import { CHIME_BELL_MOVES, SKYREACH_BELL_ID, STORY_RUNS, storyRun } from '../../story/config/story-runs.config';
@@ -177,6 +181,60 @@ describe('Moltres fights with its modern level kit (#6785), Mewtwo with its Expl
     it('keeps the guardian kit in the Pit, where the level kit never held', async () => {
         const [pit] = await spawn(WESTERN_CAVE, { pit: true, level: dungeonBossLevel(WESTERN_CAVE) });
         expect(pit.moves).not.toEqual([...WESTERN_CAVE_MEWTWO_KIT]);
+    });
+});
+
+describe('every Pit trial has an attack (owner 2026-12-24)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    const isAttack = (move: string) => getPMDMove(move).category !== 'Status' && isMoveImplemented(move);
+    /** The first floor each registry dungeon's guardian is a trial on; the Pit repeats them from there. */
+    const trials = new Map<string, { def: DungeonDef; floor: number }>();
+    for (let n = 1; n <= DUNGEON_REGISTRY.length; n++) {
+        const floor = n * PIT_BOSS_INTERVAL;
+        const def = pitSegmentDef(floor);
+        if (!trials.has(def.id)) trials.set(def.id, { def, floor });
+    }
+    const COSMOG = getDungeonById('sky-peak-7th-pass')!;
+
+    it('names a Pit kit for exactly the trials whose own kit holds no attack', async () => {
+        const without: string[] = [];
+        for (const { def, floor } of trials.values()) {
+            const level = pitBossLevel(floor);
+            const cap = Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(pitDungeonLevel(floor)));
+            const kit = bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: true })
+                ? await getDefaultMoveset(def.boss.species, level)
+                : await getBossMoveset(def.boss.species, level, 9, cap);
+            if (!kit.some(isAttack)) without.push(def.boss.species);
+        }
+        const named = [...trials.values()].filter(({ def }) => bossPitKit(def.boss, def.boss.species, { pit: true }));
+        expect(without).toEqual(['Cosmog']);
+        expect(named.map(({ def }) => def.boss.species)).toEqual(without);
+    });
+
+    it('Cosmog stands on floor 300 with its Pit kit', async () => {
+        const trial = trials.get(COSMOG.id)!;
+        expect(trial.floor).toBe(300);
+        const [boss] = await spawn(COSMOG, { pit: true, level: pitBossLevel(trial.floor) });
+        expect(boss.speciesName).toBe('Cosmog');
+        expect(boss.moves).toEqual([...COSMOG_PIT_KIT]);
+    });
+
+    it('keeps the kit out of its own dungeon and off any other body', async () => {
+        const [boss] = await spawn(COSMOG, { level: dungeonBossLevel(COSMOG) });
+        expect(boss.moves).toEqual(['Teleport']);
+        expect(bossPitKit(COSMOG.boss, 'Cosmog', { pit: false })).toBeUndefined();
+        expect(bossPitKit(COSMOG.boss, 'Cosmoem', { pit: true })).toBeUndefined();
+    });
+
+    it('is four attacks the game plays that Lunala learns by level, at least one of them ranged', async () => {
+        const lunala = (await levelUpLearnset('Lunala')).map(([, move]) => move);
+        expect(COSMOG_PIT_KIT).toHaveLength(4);
+        for (const move of COSMOG_PIT_KIT) {
+            expect(isAttack(move), move).toBe(true);
+            expect(lunala, move).toContain(move);
+        }
+        expect(COSMOG_PIT_KIT.some(move => getPMDMove(move).range === 'front-10')).toBe(true);
     });
 });
 
