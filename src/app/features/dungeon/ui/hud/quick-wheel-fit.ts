@@ -9,6 +9,10 @@
  * a screen notice stays off (`SCREEN_NOTICE_AVOID_ATTR`: the log, the
  * banners), and the pieces only a wheel has to know (`WHEEL_AVOID_ATTR`).
  *
+ * With no room it stands a little over the panels, drawn above them, and its
+ * cards then drop `HUD_OBSTACLE_ATTR`: a floating chat would otherwise move
+ * off them, the wheel would take that room, and the two would chase each other.
+ *
  * It writes styles straight to the elements, in the render that opened the
  * wheel, so the wheel is never painted in one place and then another. In the
  * `write` phase, so the floating chat, which stays off the cards in turn,
@@ -17,6 +21,7 @@
 
 import { DOCUMENT, DestroyRef, afterRenderEffect, inject, signal, untracked, type ElementRef, type Signal } from '@angular/core';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
@@ -28,7 +33,7 @@ import {
     type NoticeRect,
 } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 import { DungeonTurnStore } from '../../lib/turn-system';
-import { solveQuickWheel, wheelFontSteps, type QuickWheelLayout, type WheelMeasure, type WheelShape } from './quick-wheel-layout';
+import { quickWheelFloor, solveQuickWheel, wheelFontSteps, type QuickWheelLayout, type WheelMeasure, type WheelShape } from './quick-wheel-layout';
 
 /** What an open wheel keeps off. */
 const AVOIDED = [HUD_OBSTACLE_ATTR, SCREEN_NOTICE_AVOID_ATTR, WHEEL_AVOID_ATTR] as const;
@@ -96,6 +101,7 @@ function applyLayout(wheel: HTMLElement, cards: readonly HTMLElement[], hint: HT
     };
     cards.forEach((card, i) => stand(card, shape.cards[i]));
     stand(hint, shape.hint);
+    for (const card of cards) card.toggleAttribute(HUD_OBSTACLE_ATTR, layout.overlapPx === 0);
 }
 
 /**
@@ -131,14 +137,22 @@ export function leaderScreenBox(scene: LeaderView, tile: { readonly x: number; r
     return { left: x - size / 2, top: feet - size, right: x + size / 2, bottom: feet + size / 8 };
 }
 
+/** What of the game an open wheel is placed by, beside the page. */
+export interface WheelSurroundings {
+    readonly leader?: () => NoticeRect | null;
+    /** The player's UI size setting, 1 for normal. */
+    readonly uiScale?: number;
+}
+
 /** Places one open wheel. Does nothing where nothing is laid out (a unit spec's jsdom). */
-export function fitQuickWheel(wheel: HTMLElement, shapes: WheelShapes, leader: () => NoticeRect | null = () => null): void {
+export function fitQuickWheel(wheel: HTMLElement, shapes: WheelShapes, { leader = () => null, uiScale = 1 }: WheelSurroundings = {}): void {
     const view = wheel.ownerDocument.defaultView;
     const cards = Array.from(wheel.querySelectorAll<HTMLElement>('.spoke'));
     const hint = wheel.querySelector<HTMLElement>('.hint');
     if (!view || !hint || cards.length === 0) return;
     const parts = [...cards, hint];
     clearFit(wheel, parts);
+    for (const card of cards) card.setAttribute(HUD_OBSTACLE_ATTR, '');
     // The wheel fills the backdrop inside the safe-area gutter, so its own
     // box is the room there is.
     const bounds = wheel.getBoundingClientRect();
@@ -147,10 +161,13 @@ export function fitQuickWheel(wheel: HTMLElement, shapes: WheelShapes, leader: (
 
     const tuning = BALANCE.quickWheel;
     if (!isPhoneLayout(view.innerWidth, view.innerHeight)) {
+        const floor = (minOfChosen: number) =>
+            quickWheelFloor({ naturalFontPx: fontPx, uiScale, minFontPx: tuning.minFontPx, minOfNormal: tuning.minOfNormal, minOfChosen });
         const layout = solveQuickWheel({
             shapes: shapes(measureOn(wheel, cards, hint, fontPx)),
             naturalFontPx: fontPx,
-            minFontPx: tuning.minFontPx,
+            comfortFontPx: floor(tuning.comfortOfChosen),
+            minFontPx: floor(tuning.minOfChosen),
             fontStep: tuning.fontStep,
             bounds,
             center: { x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 },
@@ -159,6 +176,8 @@ export function fitQuickWheel(wheel: HTMLElement, shapes: WheelShapes, leader: (
             offCenterCost: tuning.offCenterCost,
             leader: leader(),
             leaderCost: tuning.leaderCost,
+            littleOverlapEm: tuning.littleOverlapEm,
+            maxOverlapEm: tuning.maxOverlapEm,
         });
         if (layout) {
             applyLayout(wheel, cards, hint, layout, bounds);
@@ -178,6 +197,7 @@ export function keepQuickWheelInHud(wheel: Signal<ElementRef<HTMLElement> | unde
     const document = inject(DOCUMENT);
     const scenes = inject(SceneService);
     const store = inject(DungeonTurnStore);
+    const uiSettings = inject(UiSettingsService);
     const leader = () => {
         const scene = scenes.getCurrentScene();
         const at = store.playerEntity()?.position;
@@ -213,7 +233,7 @@ export function keepQuickWheelInHud(wheel: Signal<ElementRef<HTMLElement> | unde
             content();
             untracked(() => {
                 if (!element) return stop();
-                fitQuickWheel(element, shapes, leader);
+                fitQuickWheel(element, shapes, { leader, uiScale: uiSettings.scale() });
                 watch(element);
             });
         },

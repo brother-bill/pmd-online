@@ -2,8 +2,10 @@ import { noticeRectsIntersect, type NoticeRect } from '../../../../shared/lib/sc
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     itemWheelShapes,
+    joinRiders,
     moveWheelShapes,
     nearestClearSpot,
+    quickWheelFloor,
     solveQuickWheel,
     wheelFontSteps,
     type QuickWheelLayout,
@@ -80,18 +82,28 @@ const plain = { up: 4.4, right: 4.4, down: 4.4, left: 4.4 };
 /** An item's card: its icon, its name and its count, and the short form of it. */
 const item = { up: 4.6, right: 4.6, down: 4.6, left: 4.6 };
 const short = { up: 3.5, right: 3.5, down: 3.5, left: 3.5 };
-/** The hint, one line of 0.8em text, two where it is narrow. */
-const hint = (width: number) => (width < 6 ? 2 : 1);
+/** The hint on its dark plate, one line of 0.8em text, two where it is narrow. */
+const hint = (width: number) => (width < 6 ? 2.4 : 1.4);
 const moveShapes = moveWheelShapes({ cards: () => plain, hint });
 const itemShapes = itemWheelShapes({ cards: (_, compact) => (compact ? { face: short, dpad: short } : { face: item, dpad: item }), hint });
 
 const boundsOf = ({ width, height }: { width: number; height: number }) => ({ left: 10, top: 10, right: width - 10, bottom: height - 10 });
 
+const tuning = BALANCE.quickWheel;
+/** The two smallest sizes on a screen: covering nothing, and at all. */
+const floorsOf = ({ font, size }: Screen) => {
+    const floor = (minOfChosen: number) => quickWheelFloor({ ...tuning, naturalFontPx: font, uiScale: size === 'largest' ? 2 : 1, minOfChosen });
+    return { comfort: floor(tuning.comfortOfChosen), min: floor(tuning.minOfChosen) };
+};
+
 function solve(screen: Screen, shapes: readonly WheelShape[], leader: NoticeRect | null = null): QuickWheelLayout | null {
     return solveQuickWheel({
         shapes,
         naturalFontPx: screen.font,
-        minFontPx: BALANCE.quickWheel.minFontPx,
+        comfortFontPx: floorsOf(screen).comfort,
+        minFontPx: floorsOf(screen).min,
+        littleOverlapEm: tuning.littleOverlapEm,
+        maxOverlapEm: tuning.maxOverlapEm,
         fontStep: BALANCE.quickWheel.fontStep,
         bounds: boundsOf(screen),
         center: { x: screen.width / 2, y: screen.height / 2 },
@@ -115,26 +127,55 @@ const placed = ({ shape, fontPx, center }: QuickWheelLayout): NoticeRect[] =>
 const middle = (r: NoticeRect) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
 const WHEELS = [['move wheel', moveShapes], ['item wheel', itemShapes]] as const;
 
+/** How deep a box stands into another, px: the least it would have to move to be clear of it. */
+const depthInto = (a: NoticeRect, b: NoticeRect) => Math.max(0, Math.min(a.right - b.left, b.right - a.left, a.bottom - b.top, b.bottom - a.top));
+
+/** The screens with less room than the wheel's comfortable size needs: only the largest UI size, up to full HD. */
+const TIGHT = SCREENS.filter(({ size, width }) => size === 'largest' && width <= 1920);
+
 describe('the quick wheels stand between the HUD panels', () => {
     for (const [wheel, shapes] of WHEELS) {
         for (const screen of SCREENS) {
-            it(`${wheel}, ${screen.width}x${screen.height}, ${screen.size} UI size: covers nothing, on screen, readable`, () => {
-                const layout = solve(screen, shapes);
+            const tight = TIGHT.includes(screen);
+            it(`${wheel}, ${screen.width}x${screen.height}, ${screen.size} UI size: ${tight ? 'overlaps a little' : 'covers nothing'}, on screen, readable`, () => {
+                const layout = solve(screen, shapes)!;
                 expect(layout).not.toBeNull();
-                const parts = placed(layout!);
+                const parts = placed(layout);
                 const bounds = boundsOf(screen);
                 for (const part of parts) {
                     expect(part.left).toBeGreaterThanOrEqual(bounds.left - 0.01);
                     expect(part.top).toBeGreaterThanOrEqual(bounds.top - 0.01);
                     expect(part.right).toBeLessThanOrEqual(bounds.right + 0.01);
                     expect(part.bottom).toBeLessThanOrEqual(bounds.bottom + 0.01);
-                    for (const piece of screen.hud) expect(noticeRectsIntersect(part, rect(piece)), `${piece}`).toBe(false);
+                }
+                const { comfort, min } = floorsOf(screen);
+                if (tight) {
+                    expect(layout.fontPx).toBeGreaterThanOrEqual(min);
+                    // Under one line of the wheel's own text, into every panel alike.
+                    expect(layout.overlapPx).toBeLessThanOrEqual(tuning.littleOverlapEm * layout.fontPx);
+                    for (const panel of joinRiders(screen.hud.map(rect))) {
+                        for (const part of parts) expect(depthInto(part, panel), JSON.stringify(panel)).toBeLessThanOrEqual(layout.overlapPx + 0.01);
+                    }
+                } else {
+                    expect(layout.overlapPx).toBe(0);
+                    expect(layout.fontPx).toBeGreaterThanOrEqual(comfort);
+                    for (const part of parts) for (const piece of screen.hud) expect(noticeRectsIntersect(part, rect(piece)), `${piece}`).toBe(false);
                 }
                 // PP is drawn at 0.75 of the name, "Hits allies" at 0.7: 14px or more.
-                expect(layout!.fontPx * 0.7).toBeGreaterThanOrEqual(Math.min(14, screen.font * 0.7));
+                expect(layout.fontPx * 0.7).toBeGreaterThanOrEqual(14);
             });
         }
     }
+
+    it('presses into the panels on both sides alike, never all into one', () => {
+        // Room for 300px between two walls: the wheel stands in the middle of it.
+        const screen: Screen = { width: 1600, height: 900, size: 'normal', font: 30, hud: [[0, 0, 650, 900], [950, 0, 1600, 900]] };
+        const layout = solve(screen, moveShapes)!;
+        const parts = placed(layout);
+        expect(layout.overlapPx).toBeGreaterThan(0);
+        const [intoLeft, intoRight] = [650 - Math.min(...parts.map(p => p.left)), Math.max(...parts.map(p => p.right)) - 950];
+        expect(Math.abs(intoLeft - intoRight)).toBeLessThan(2);
+    });
 
     it('keeps the full text size on a big screen at the normal UI size', () => {
         for (const screen of SCREENS.filter(s => s.size === 'normal')) expect(solve(screen, moveShapes)!.fontPx, `${screen.width}`).toBe(screen.font);
@@ -204,6 +245,43 @@ describe('the shapes', () => {
             expect(middle(cards[4]).x, `${screen.width}`).toBeLessThan(middle(cards[0]).x);
             expect(middle(cards[4]).y).toBeCloseTo(middle(cards[0]).y);
         }
+    });
+});
+
+describe('quickWheelFloor', () => {
+    const floor = (naturalFontPx: number, uiScale: number, minOfChosen: number = tuning.minOfChosen) => quickWheelFloor({ ...tuning, naturalFontPx, uiScale, minOfChosen });
+
+    it('is 85% of the size at the normal UI size', () => {
+        expect(floor(42, 1)).toBe(36);
+        expect(floor(28, 1)).toBe(24);
+    });
+
+    it('is a share of the size the player chose at a larger one, 46%, and 55% to cover nothing', () => {
+        expect(floor(84, 2)).toBe(39);
+        expect(floor(56, 2)).toBe(26);
+        expect(floor(56, 2, tuning.comfortOfChosen)).toBe(31);
+    });
+
+    it('is never under 20px, and never over a natural size that is', () => {
+        expect(floor(22, 1)).toBe(20);
+        expect(floor(18.2, 1)).toBe(18.2);
+        expect(floor(21, 0.75)).toBe(20);
+    });
+});
+
+describe('joinRiders', () => {
+    it('makes the cards in the bar, and a control on the log\'s edge, part of their panel', () => {
+        const bar = rect([404, 491, 2039, 699]);
+        const log = rect([21, 411, 641, 699]);
+        const joined = joinRiders([rect([414, 505, 1400, 690]), bar, log, rect([515, 392, 640, 430])]);
+        expect(joined).toHaveLength(2);
+        expect(joined).toContainEqual(bar);
+        expect(joined).toContainEqual({ ...log, top: 392 });
+    });
+
+    it('leaves two panels that only touch apart', () => {
+        const panels = [rect([0, 0, 100, 100]), rect([90, 0, 200, 100])];
+        expect(joinRiders(panels)).toHaveLength(2);
     });
 });
 

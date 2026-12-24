@@ -15,15 +15,20 @@
  * - no card and no hint touches a HUD piece grown by the margin, or leaves
  *   the bounds;
  * - the text is as large as it can be, from its natural size down in steps
- *   and never under `minFontPx`;
+ *   and never under `comfortFontPx`;
  * - a wheel nearer the middle of the screen is worth a little text size
  *   (`offCenterCost`), and an open shape a very little (`WheelShape.cost`);
  * - it stands round or beside the leader, whose facing is where a move goes,
  *   unless that would cost more text size than `leaderCost`.
  *
- * With no clear spot at the smallest size it answers null, and the wheel
- * keeps the stylesheet's compass on the edges of the screen, which covers
- * the HUD (a phone, a very small window).
+ * With no clear spot at that size the wheel stands over the panels round it
+ * rather than shrink on (owner 2026-12-24: "it can overlap a little once its
+ * that constrained"), by the same depth into each (`overlapALittle`): the
+ * largest text from there down to `minFontPx` that keeps the depth under
+ * `littleOverlapEm`, else the smallest at the least depth that fits.
+ *
+ * It answers null when even that would cover too much, and the wheel keeps
+ * the stylesheet's compass on the edges of the screen (a very small window).
  */
 
 import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
@@ -190,7 +195,9 @@ export interface QuickWheelInput {
     readonly shapes: readonly WheelShape[];
     /** The wheel's font size with nothing in the way, px. */
     readonly naturalFontPx: number;
-    /** The smallest font size it may shrink to, px (the natural size, when that is smaller). */
+    /** The smallest font size it shrinks to rather than cover a panel, px (`quickWheelFloor`). */
+    readonly comfortFontPx: number;
+    /** The smallest font size it may have at all, px (`quickWheelFloor`). */
     readonly minFontPx: number;
     /** Each step is this share of the one before. */
     readonly fontStep: number;
@@ -208,6 +215,10 @@ export interface QuickWheelInput {
     readonly leader: NoticeRect | null;
     /** The most text size, as a share of the natural size, given up to leave the leader in sight. */
     readonly leaderCost: number;
+    /** How deep over a panel still counts as a little, em: text shrinks on from `comfortFontPx` to stay under it. */
+    readonly littleOverlapEm: number;
+    /** The deepest it may stand over a panel at the smallest size, em. */
+    readonly maxOverlapEm: number;
 }
 
 export interface QuickWheelLayout {
@@ -215,6 +226,27 @@ export interface QuickWheelLayout {
     readonly fontPx: number;
     /** Where the wheel's middle stands, client px. */
     readonly center: { readonly x: number; readonly y: number };
+    /** How deep it stands over the panels round it, px: 0 where it covers none. */
+    readonly overlapPx: number;
+}
+
+export interface QuickWheelFloorInput {
+    /** The wheel's font size with nothing in the way, px. */
+    readonly naturalFontPx: number;
+    /** The player's UI size setting, 1 for normal. */
+    readonly uiScale: number;
+    /** Never under this, px. */
+    readonly minFontPx: number;
+    /** Never under this share of the size at the normal setting. */
+    readonly minOfNormal: number;
+    /** Never under this share of the size the player chose. */
+    readonly minOfChosen: number;
+}
+
+/** A smallest size for the wheel's text on this screen at this setting, whole px; never over the natural size. */
+export function quickWheelFloor({ naturalFontPx, uiScale, minFontPx, minOfNormal, minOfChosen }: QuickWheelFloorInput): number {
+    const normal = naturalFontPx / Math.max(1, uiScale);
+    return Math.min(naturalFontPx, Math.max(minFontPx, Math.round(normal * minOfNormal), Math.round(naturalFontPx * minOfChosen)));
 }
 
 /** The font sizes tried, largest first: the natural size, down by `step`, the smallest last. */
@@ -232,10 +264,11 @@ interface Scored {
     readonly score: number;
 }
 
-/** The largest clear layout nearest the middle, or null when none fits: see the module's note. */
+/** The largest clear layout nearest the middle, else the least overlap, else null: see the module's note. */
 export function solveQuickWheel(input: QuickWheelInput): QuickWheelLayout | null {
     const over = bestLayout(input, input.obstacles);
-    if (!over || !input.leader) return over?.layout ?? null;
+    if (!over) return overlapALittle(input);
+    if (!input.leader) return over.layout;
     // Half the panels' gap is plenty round a figure.
     const round = bestLayout(input, [...input.obstacles, growRect(input.leader, -input.margin / 2)]);
     return round && round.score >= over.score - input.leaderCost ? round.layout : over.layout;
@@ -250,28 +283,117 @@ function bestLayout(input: QuickWheelInput, avoid: readonly NoticeRect[]): Score
     const cheapest = Math.min(...input.shapes.map(shape => shape.cost));
     let best: Scored | null = null;
     let bestScore = -Infinity;
-    for (const fontPx of wheelFontSteps(naturalFontPx, input.minFontPx, input.fontStep)) {
+    for (const fontPx of wheelFontSteps(naturalFontPx, input.comfortFontPx, input.fontStep)) {
         const size = fontPx / naturalFontPx;
         // No smaller size can beat what is already in hand.
         if (size - cheapest <= bestScore) break;
         for (const shape of input.shapes) {
             const worth = size - shape.cost;
             if (worth <= bestScore) continue;
-            const parts = [...shape.cards, shape.hint].map(part => ({
-                left: part.left * fontPx,
-                top: part.top * fontPx,
-                right: part.right * fontPx,
-                bottom: part.bottom * fontPx,
-            }));
+            const parts = partsPx(shape, fontPx);
             const spot = nearestClearSpot(parts, bounds, obstacles, center);
             if (!spot) continue;
             const score = worth - (input.offCenterCost * Math.hypot(spot.x - center.x, spot.y - center.y)) / height;
             if (score <= bestScore) continue;
-            best = { layout: { shape, fontPx, center: spot }, score };
+            best = { layout: { shape, fontPx, center: spot, overlapPx: 0 }, score };
             bestScore = score;
         }
     }
     return best;
+}
+
+const partsPx = (shape: WheelShape, fontPx: number): NoticeRect[] =>
+    [...shape.cards, shape.hint].map(part => ({
+        left: part.left * fontPx,
+        top: part.top * fontPx,
+        right: part.right * fontPx,
+        bottom: part.bottom * fontPx,
+    }));
+
+/** How much deeper over the panels a shape may stand to save its whole cost, em. */
+const OVERLAP_PER_COST_EM = 5;
+/** The share of a panel's width and height, on each side, that a wheel may stand over at most. */
+const PANEL_GIVE = 0.35;
+
+/** The largest text whose least overlap is a little, else the smallest text: see the module's note. */
+function overlapALittle(input: QuickWheelInput): QuickWheelLayout | null {
+    let last: QuickWheelLayout | null = null;
+    for (const fontPx of wheelFontSteps(input.comfortFontPx, input.minFontPx, input.fontStep)) {
+        last = leastOverlap(input, fontPx);
+        if (last && last.overlapPx <= input.littleOverlapEm * fontPx) return last;
+    }
+    return last;
+}
+
+/**
+ * At one text size, the shape and spot that stand the least over the
+ * panels. Every panel gives way by the same depth on every side: first the
+ * margin round it, then its own edge, never more than `PANEL_GIVE` of it, so
+ * a thin one (HP and Belly) is not buried. The least such depth that lets a
+ * shape in is the most even overlap there is.
+ */
+function leastOverlap(input: QuickWheelInput, fontPx: number): QuickWheelLayout | null {
+    const { bounds, center, margin } = input;
+    const panels = joinRiders(input.obstacles).filter(
+        o => o.left < bounds.right && bounds.left < o.right && o.top < bounds.bottom && bounds.top < o.bottom,
+    );
+    const giving = (depth: number) =>
+        panels.map(o => {
+            if (depth <= 0) return growRect(o, -depth);
+            const x = Math.min(depth, (o.right - o.left) * PANEL_GIVE);
+            const y = Math.min(depth, (o.bottom - o.top) * PANEL_GIVE);
+            return { left: o.left + x, top: o.top + y, right: o.right - x, bottom: o.bottom - y };
+        });
+    let best: QuickWheelLayout | null = null;
+    let bestScore = Infinity;
+    for (const shape of input.shapes) {
+        const parts = partsPx(shape, fontPx);
+        let deep = input.maxOverlapEm * fontPx;
+        let spot = nearestClearSpot(parts, bounds, giving(deep), center);
+        if (!spot) continue;
+        // The least depth that still fits, to half a px.
+        for (let shallow = -margin; deep - shallow > 0.5; ) {
+            const depth = (deep + shallow) / 2;
+            const at = nearestClearSpot(parts, bounds, giving(depth), center);
+            if (at) [deep, spot] = [depth, at];
+            else shallow = depth;
+        }
+        const score = deep / fontPx + shape.cost * OVERLAP_PER_COST_EM;
+        if (score >= bestScore) continue;
+        bestScore = score;
+        best = { shape, fontPx, center: spot, overlapPx: Math.max(0, deep) };
+    }
+    return best;
+}
+
+const area = (rect: NoticeRect): number => (rect.right - rect.left) * (rect.bottom - rect.top);
+
+/**
+ * The panels, with what stands on one made part of it: the move cards inside
+ * the bar, and the small controls that ride the log's top edge. On their own
+ * they would each give way by the depth again, or not at all.
+ */
+export function joinRiders(rects: readonly NoticeRect[]): NoticeRect[] {
+    const shared = (a: NoticeRect, b: NoticeRect) =>
+        Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    const panels: NoticeRect[] = [];
+    for (const rect of [...rects].sort((a, b) => area(b) - area(a))) {
+        const hosts = panels.map((panel, i) => ({ i, on: shared(rect, panel) })).sort((a, b) => b.on - a.on);
+        const host = hosts[0];
+        const rides = host && host.on > 0 && (host.on >= area(rect) || area(rect) < area(panels[host.i]) / 4);
+        if (!rides) {
+            panels.push(rect);
+            continue;
+        }
+        const panel = panels[host.i];
+        panels[host.i] = {
+            left: Math.min(panel.left, rect.left),
+            top: Math.min(panel.top, rect.top),
+            right: Math.max(panel.right, rect.right),
+            bottom: Math.max(panel.bottom, rect.bottom),
+        };
+    }
+    return panels;
 }
 
 /**

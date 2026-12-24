@@ -4,7 +4,8 @@
  * Enters one pinned floor with a full HUD (an ally, two staged teammates,
  * two accepted jobs, the combat log, the minimap and the bar), then for each
  * screen size and UI size holds Q, reads the boxes and prints one line: the
- * spokes' size and text, and every HUD piece a spoke or the hint covers.
+ * spokes' size and text, and every HUD piece a spoke or the hint covers and
+ * how deep.
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &     # on 4201
  *   node scripts/probe-quick-wheel.cjs http://localhost:4201 <out dir> after
@@ -83,7 +84,7 @@ const read = (page, pieces) => page.evaluate(pieces => {
         const dir = ['up', 'right', 'down', 'left'].find(d => el.classList.contains(d)) ?? 'hint';
         wheel[side + dir] = { ...box(el), cut: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1 };
     }
-    return { hud, wheel, font: { name: px('.wheel .move, .wheel .name'), pp: px('.wheel .pp, .wheel .count'), chip: px('.wheel .chip'), key: px('.wheel .key'), hint: px('.wheel .hint') } };
+    return { hud, wheel, font: { name: px('.wheel .move, .wheel .name'), pp: px('.wheel .pp, .wheel .count'), chip: px('.wheel .chip'), key: px('.wheel .key'), hint: px('.wheel .hint'), icon: Math.round(document.querySelector('.wheel .icon')?.getBoundingClientRect().height ?? 0) } };
 }, pieces);
 
 /** The camera at rest: it eases to the leader after a resize, and the wheel stands round where they are. */
@@ -165,7 +166,7 @@ const meet = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
                 await frames(page, 4);
                 const { hud, wheel, font } = await read(page, PIECES);
                 const covers = [];
-                for (const [part, w] of Object.entries(wheel)) for (const [name, h] of Object.entries(hud)) if (meet(w, h)) covers.push(`${part}>${name}`);
+                for (const [part, w] of Object.entries(wheel)) for (const [name, h] of Object.entries(hud)) if (meet(w, h)) covers.push(`${part}>${name}:${Math.min(w.r - h.l, h.r - w.l, w.b - h.t, h.b - w.t)}px`);
                 const names = Object.keys(wheel);
                 for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) if (meet(wheel[names[i]], wheel[names[j]])) covers.push(`${names[i]}x${names[j]}`);
                 for (const [part, w] of Object.entries(wheel)) {
@@ -176,7 +177,7 @@ const meet = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
                 const spoke = wheel.up;
                 console.log(label, `card=${spoke.r - spoke.l}x${spoke.b - spoke.t}`, `font=${JSON.stringify(font)}`, `covers=${covers.join(' ') || 'nothing'}`);
                 all.push({ label, width, height, pref, kind, rest: rest.hud, hud, wheel, font, covers });
-                await page.screenshot({ path: path.join(OUT, `${PREFIX}-${label}.png`) });
+                await page.screenshot({ path: path.join(OUT, `${PREFIX}-${label}.jpg`), type: 'jpeg', quality: 85 });
                 await hold(false);
                 await page.locator('.wheel').first().waitFor({ state: 'detached', timeout: 5_000 });
             }

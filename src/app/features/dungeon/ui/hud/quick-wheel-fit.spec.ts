@@ -106,10 +106,26 @@ describe('fitQuickWheel', () => {
         expect(boxes().map(b => ({ left: b.left, top: b.top }))).toEqual(first);
     });
 
+    it('stands over the panels a little rather than shrink away, and then asks no chat to move', () => {
+        const { wheel, parts, font, boxes } = buildWheel(VIEW);
+        // Walls with less room between them than two cards need at 85%.
+        const walls = [piece(HUD_OBSTACLE_ATTR, { left: 0, top: 0, right: 750, bottom: 1080 }), piece(HUD_OBSTACLE_ATTR, { left: 1170, top: 0, right: 1920, bottom: 1080 })];
+        fitQuickWheel(wheel, shapes);
+        expect(wheel.classList.contains('fitted')).toBe(true);
+        expect(font()).toBeGreaterThanOrEqual(0.85 * NATURAL_PX - 1);
+        expect(boxes().some(box => walls.some(wall => noticeRectsIntersect(box, wall)))).toBe(true);
+        const cards = parts.filter(part => part.classList.contains('spoke'));
+        expect(cards.some(card => card.hasAttribute(HUD_OBSTACLE_ATTR))).toBe(false);
+        // Room again: the cards are HUD pieces again.
+        document.querySelectorAll('body > div').forEach(el => el !== wheel && el.remove());
+        fitQuickWheel(wheel, shapes);
+        expect(cards.every(card => card.hasAttribute(HUD_OBSTACLE_ATTR))).toBe(true);
+    });
+
     it('leaves the leader in sight', () => {
         const leader = { left: 898, top: 331, right: 1021, bottom: 470 };
         const { wheel, boxes } = buildWheel(VIEW);
-        fitQuickWheel(wheel, shapes, () => leader);
+        fitQuickWheel(wheel, shapes, { leader: () => leader });
         expect(wheel.classList.contains('fitted')).toBe(true);
         for (const box of boxes()) expect(noticeRectsIntersect(box, leader)).toBe(false);
     });

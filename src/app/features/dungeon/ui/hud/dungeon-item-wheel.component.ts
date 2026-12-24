@@ -254,21 +254,21 @@ interface Spoke {
                 filter: grayscale(1);
             }
             .name {
-                font-size: 1em;
+                font-size: max(14px, 1em);
                 line-height: 1.15;
                 /* Long names wrap rather than widening the spoke. */
                 overflow-wrap: anywhere;
             }
             /* "Empty: choose an item" is a hint, not a name: the hint's size. */
             .name.choose {
-                font-size: 0.8em;
+                font-size: max(14px, 0.8em);
                 line-height: 1.25;
                 color: var(--dhud-text-dim);
             }
             .count {
                 /* The times sign is drawn by the fallback face, so the
                    line states a box that fits it. */
-                font-size: 0.75em;
+                font-size: max(14px, 0.75em);
                 line-height: 1.2;
                 font-variant-numeric: tabular-nums;
             }

@@ -206,8 +206,9 @@
 .key {
     /* Arrows and the circled pad letters (ⒶⒷⓍⓎ) are not in
        Pokemon-MD, so this line is drawn by the fallback face and
-       states its own box. */
-    font-size: 0.8em;
+       states its own box. Like every small line here, 14px at least: only
+       a phone or a small window at a reduced UI size gets near it. */
+    font-size: max(14px, 0.8em);
     line-height: 1.25;
     color: var(--pmd-gold-bright);
 }
@@ -219,10 +220,18 @@
     /* The middle of the compass is the one place a spoke never
        reaches; 30% keeps it clear of the left/right cards on the
        narrowest screen the app supports (320px). */
-    width: min(16em, 30%);
-    font-size: 0.8em;
+    width: max-content;
+    max-width: min(16em, 30%);
+    /* On the HUD panel's own dark fill, as wide as its words: bare white
+       text was lost on a snow floor (owner 2026-12-24). */
+    box-sizing: border-box;
+    padding: 0.25em 0.7em;
+    border-radius: 0.6em;
+    border: max(1px, calc(1em / 14)) solid var(--dhud-frame-soft);
+    background: var(--dhud-panel-bg);
+    font-size: max(14px, 0.8em);
     line-height: 1.25;
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--dhud-text);
     text-align: center;
 }
 /* Placed by quick-wheel-fit.ts: each card and the hint by its middle, in px
@@ -237,5 +246,5 @@
     width: var(--wheel-card-w);
 }
 .wheel.fitted .hint {
-    width: var(--wheel-hint-w);
+    max-width: var(--wheel-hint-w);
 }

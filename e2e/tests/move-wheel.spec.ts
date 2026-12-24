@@ -91,7 +91,8 @@ async function openWheel(page: Page): Promise<void> {
  * cover none of them (owner: "it needs to fit within the HUD and not cover
  * the other UI elements"; `quick-wheel-fit.ts`). The box is still the whole
  * screen, and the text shrinks only when the room between the panels needs
- * it, never under 20px for a name.
+ * it, down to a smallest size. Under that the cards stand a little over the
+ * panels instead (owner, the same day), which is the 2x pass here.
  *
  * Two passes rather than one: at 1x there is room for the full size, so the
  * name is held to the model's own number, and the 2x pass is the top of the
@@ -130,8 +131,8 @@ interface WheelMeasurement {
     keyFontPx: number;
     ppFontPx: number;
     hintFontPx: number;
-    /** The marked HUD pieces a card or the hint overlaps, by class. */
-    covered: string[];
+    /** The marked HUD pieces a card or the hint overlaps, by class, and how deep, px. */
+    covered: { piece: string; depth: number }[];
     spokes: (Rect & { dir?: string })[];
 }
 
@@ -250,11 +251,12 @@ async function measureWheel(page: Page, scalePref: number): Promise<WheelMeasure
         const parts = [...wheel.querySelectorAll('.spoke, .hint')].map(rect);
         const covered = [...document.querySelectorAll('[data-hud-obstacle], [data-screen-notice-avoid], [data-wheel-avoid]')]
             .filter(el => !wheel.contains(el) && getComputedStyle(el).visibility !== 'hidden')
-            .filter(el => {
+            .map(el => {
                 const r = rect(el);
-                return r.w > 0 && r.h > 0 && parts.some(p => p.x < r.x + r.w && r.x < p.x + p.w && p.y < r.y + r.h && r.y < p.y + p.h);
+                const into = parts.map(p => Math.min(p.x + p.w - r.x, r.x + r.w - p.x, p.y + p.h - r.y, r.y + r.h - p.y));
+                return { piece: el.className, depth: r.w > 0 && r.h > 0 ? Math.max(...into) : 0 };
             })
-            .map(el => el.className);
+            .filter(({ depth }) => depth > 0.5);
         return {
             covered,
             magnification: Number.parseFloat(
@@ -341,8 +343,8 @@ test.describe('move wheel size', () => {
             expect(wheel.y + wheel.h).toBeLessThanOrEqual(PROBE_VIEWPORT.height);
 
             // ── the text: readable, and every spoke still clear ───────────
-            // BALANCE.quickWheel.minFontPx, and never over the model's own size.
-            expect(moveFontPx, `${label}: move name too small to read`).toBeGreaterThanOrEqual(20);
+            // BALANCE.quickWheel.minOfChosen (46%), and never over the model's own size.
+            expect(moveFontPx, `${label}: move name too small to read`).toBeGreaterThanOrEqual(Math.floor(14 * magnification * 0.46));
             expect(moveFontPx, `${label}: move name over the model`).toBeLessThanOrEqual(14 * magnification + 0.5);
             expect(passes[pref].ppFontPx, `${label}: PP too small to read`).toBeGreaterThanOrEqual(14);
             expect(spokes).toHaveLength(4);
@@ -365,7 +367,12 @@ test.describe('move wheel size', () => {
                 }
             }
             // ── between the HUD's panels, on none of them (owner 2026-12-24) ──
-            expect(passes[pref].covered, `${label}: what the wheel covers`).toEqual([]);
+            // At 2x this window has less room than the smallest text needs: a
+            // little of a panel's edge, under one line of a name.
+            if (pref === 1) expect(passes[pref].covered, `${label}: what the wheel covers`).toEqual([]);
+            for (const { piece, depth } of passes[pref].covered) {
+                expect(depth, `${label}: how deep it stands over ${piece}`).toBeLessThanOrEqual(moveFontPx);
+            }
         }
 
         // ── the item wheel (RT): eight spokes, two diamonds, all clear ────

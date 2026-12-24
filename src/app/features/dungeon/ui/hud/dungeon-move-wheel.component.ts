@@ -156,7 +156,7 @@ const PAD = {
     styles: [
         `
             .move {
-                font-size: 1em;
+                font-size: max(14px, 1em);
                 line-height: 1.15;
                 /* Long names wrap rather than widening the spoke. */
                 overflow-wrap: anywhere;
@@ -172,7 +172,7 @@ const PAD = {
             /* Room-wide moves hit teammates too (canon) — say so up front,
                and light it up when someone is actually in the blast. */
             .ally-warn {
-                font-size: 0.7em;
+                font-size: max(14px, 0.7em);
                 color: var(--pmd-warn);
                 line-height: 1.15;
             }
@@ -188,10 +188,13 @@ const PAD = {
                 flex-wrap: wrap;
                 gap: 0 0.5em;
             }
+            .facts app-move-rank-meter {
+                font-size: max(14px, 0.8em);
+            }
             .pp {
                 /* "12/20" is game-font text, but the slash sits next to the
                    fallback-drawn key line above, so it states a box too. */
-                font-size: 0.75em;
+                font-size: max(14px, 0.75em);
                 line-height: 1.2;
                 opacity: 0.7;
             }

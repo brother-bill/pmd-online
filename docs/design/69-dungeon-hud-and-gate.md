@@ -1170,9 +1170,20 @@ An open wheel covers no HUD panel on a computer (owner 2026-12-24).
 `quick-wheel-fit.ts` measures the panels and the cards, and
 `quick-wheel-layout.ts` pulls the cards together into the free middle: round
 the leader where there is room, else beside them, narrower next, and then in
-smaller text, never under 20px for a name and 14px for the smallest line.
-With no such room, and on a phone, the cards stay on the edges of the screen
-and may cover the HUD, but never leave the screen or meet each other. A new
+smaller text. The text has a smallest size (`BALANCE.quickWheel`), and icons
+and padding are in proportion to it: 85% of the wheel's size at the normal UI
+size, 46% of the size a larger setting asks for, and never under 20px for a
+name, which is 14px for the smallest line. Where the largest text leaves less
+room than that (full HD and under), the wheel stands a little over the panels
+instead, by the same depth into each and drawn above them (owner 2026-12-24:
+"it can overlap a little once its that constrained"). It takes the largest
+text, from 55% down, that keeps the depth under 0.9 of a name's height. The
+hint stands on a dark plate, so it reads on snow. Pictures:
+`previews/quick-wheel/`.
+
+On a phone, and in a window too small even for that, the cards stay on the
+edges of the screen and may cover the HUD, but never leave the screen or
+meet each other. A new
 panel is kept clear by `data-hud-obstacle` or `data-screen-notice-avoid`, or
 by `data-wheel-avoid` when only the wheels should know it.
 `scripts/probe-quick-wheel.cjs` measures what a wheel covers in a browser.
