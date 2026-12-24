@@ -116,6 +116,7 @@ function harness(options: { hosting: boolean }) {
     );
     const hostSetEnemyHp = vi.fn();
     const scene = Object.assign(Object.create(DungeonScene.prototype), {
+        run: { hasUnaskedRecruits: () => false },
         time: { get now() { return clock.now; }, delayedCall: clock.delayedCall },
         attackTimeline,
         session: { selfId: SELF, isActive: () => true },
