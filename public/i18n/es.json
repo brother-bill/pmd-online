@@ -7192,7 +7192,8 @@
             },
             "row": {
                 "town": "Usable",
-                "town_aria": "se puede usar en el pueblo"
+                "town_aria": "se puede usar en el pueblo",
+                "held_by": "Lo lleva {{name}}"
             }
         },
         "shop": {
@@ -17668,6 +17669,7 @@
             "use": "Usar…",
             "use-aria": "Usar {{item}} en un Pokémon",
             "menu_hint": "Toca, pulsa Intro o Ⓐ para usarlo en un Pokémon.",
+            "menu_hint_take": "Toca, pulsa Intro o Ⓐ para devolverlo a la bolsa.",
             "in-party": "(equipo)",
             "no-roster": "Aún no tienes Pokémon en tu equipo.",
             "left": {
@@ -20585,6 +20587,8 @@
                 "stranded": "No queda nadie de tu equipo en pie en la mazmorra. Tu equipo ha sido enviado de vuelta...",
                 "awaiting-return": "{{name}} perdió la conexión. Tu expedición espera hasta {{minutes}} minutos a que tu equipo vuelva...",
                 "caught-up": "¡Alcanzaste a tu equipo!",
+                "fell-behind": "{{name}} se quedó atrás y te alcanzará en el siguiente piso.",
+                "went-home": "{{name}} volvió al pueblo. En grupo, cada jugador lleva solo a su líder.",
                 "peer-defeated": "¡Un compañero derrotó a {{name}}!",
                 "strike-lost": "¡El movimiento de {{name}} no llegó a realizarse!",
                 "throw-lost": "¡El lanzamiento de {{item}} de {{name}} no llegó a realizarse!",
