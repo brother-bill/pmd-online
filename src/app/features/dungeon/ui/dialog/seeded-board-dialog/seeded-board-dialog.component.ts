@@ -426,6 +426,7 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                 display: inline-flex;
                 align-items: center;
                 gap: 4px;
+                vertical-align: middle;
                 white-space: nowrap;
             }
 

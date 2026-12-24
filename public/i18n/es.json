@@ -21416,6 +21416,7 @@
             "give-up": {
                 "title": "¿Abandonar este intento?",
                 "body": "Una partida con semilla no se puede guardar para luego. Si sales, el intento termina aquí y no te llevas nada.",
+                "body_rewarded": "Una partida con semilla no se puede guardar para luego. Si sales, el intento con premio de esta semana termina aquí. Conservas los sellos conseguidos.",
                 "yes": "Abandonar",
                 "no": "Seguir"
             },

@@ -1719,6 +1719,7 @@
         "dungeon.seeded.end.gave_up": ["a971ac30e228bb89","a971ac30e228bb89"],
         "dungeon.seeded.end.gave_up_heading": ["f3e761cc4ad8e2a0","f3e761cc4ad8e2a0"],
         "dungeon.seeded.give-up.body": ["54b72fbbc45cd022","54b72fbbc45cd022"],
+        "dungeon.seeded.give-up.body_rewarded": ["53f1d20f4054f076","53f1d20f4054f076"],
         "dungeon.seeded.give-up.no": ["9d7fd0e0bd0ac155","9d7fd0e0bd0ac155"],
         "dungeon.seeded.give-up.title": ["82703a2ddf092a76","82703a2ddf092a76"],
         "dungeon.seeded.give-up.yes": ["7af6d450c965ba02","7af6d450c965ba02"],

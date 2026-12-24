@@ -21908,6 +21908,7 @@
             "give-up": {
                 "title": "Give up this attempt?",
                 "body": "A seeded run can't be saved for later. Leaving ends the attempt here, and nothing from it comes home.",
+                "body_rewarded": "A seeded run can't be saved for later. Leaving ends this week's rewarded attempt here. The seals it has banked are kept.",
                 "yes": "Give up",
                 "no": "Keep going"
             },
