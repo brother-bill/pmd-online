@@ -1524,7 +1524,7 @@ export const TM_SCROLL_MATERIALS: readonly string[] = TM_MATERIAL_SOURCES
 
 /** The "Relearning and linking moves" paragraph on the TM page, or none while the page is off. */
 export const TM_TUTOR_PARAGRAPHS: readonly string[] = BALANCE.tmSupply.tutorEnabled
-    ? [`Electivire’s TM page teaches any move a TM teaches, if the Pokémon can learn it, with no disc. He takes crafted materials, never Poké, by the disc’s tier: ${TM_TUTOR_PRICE_WORDS}. They are made at the Crafting Table: ${listAnd(TM_MATERIAL_ROUTE)}. A recipe scroll teaches the ${listAnd(TM_SCROLL_MATERIALS)} recipes first. When you are short, the page names what is missing and where it is made.`]
+    ? [`Electivire’s TM page teaches any move a TM teaches, if the Pokémon can learn it, with no disc. He takes crafted materials, never Poké, by the disc’s tier: ${TM_TUTOR_PRICE_WORDS}. They are made at the Crafting Table: ${listAnd(TM_MATERIAL_ROUTE)}. ${TM_SCROLL_MATERIALS.length ? `A recipe scroll teaches the ${listAnd(TM_SCROLL_MATERIALS)} recipes first. ` : ''}When you are short, the page names what is missing and where it is made.`]
     : [];
 
 /** The Pit's rest floors (doc 97): the range the gate says too, never which floor. None while they are off. */
@@ -1642,6 +1642,19 @@ export const HAUL_TABLE: WikiTable = {
 };
 
 /**
+ * A scroll recipe as the table names it: what it makes, and when two
+ * recipes make the same thing (String from wool, String from plant fiber),
+ * what this one is made from.
+ */
+export function scrollRecipeName(recipe: (typeof CRAFT_RECIPES)[number]): string {
+    const name = recipeOutputName(recipe);
+    const twins = CRAFT_RECIPES.filter(other => recipeOutputName(other) === name);
+    return twins.length < 2
+        ? name
+        : `${name} (from ${recipe.inputs.map(input => getItemDef(input.itemId)?.name ?? input.itemId).join(' and ')})`;
+}
+
+/**
  * Every dungeon whose clears can teach a recipe, with each recipe its scrolls
  * can teach (Discord, 2026-12: "which recipes can drop in which dungeon
  * specifically"). Read from the pick itself (`scrollRecipesFor`, what
@@ -1650,33 +1663,8 @@ export const HAUL_TABLE: WikiTable = {
  * one. The Pit is no registry dungeon and pays no haul, so it has no row; nor
  * does a dungeon that could teach nothing.
  */
-const SCROLL_RECIPES = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll');
-
-/**
- * A scroll recipe as the table names it: what it makes, and when two scroll
- * recipes make the same thing (String from wool, String from plant fiber),
- * what this one is made from.
- */
-export function scrollRecipeName(recipe: (typeof CRAFT_RECIPES)[number]): string {
-    const name = recipeOutputName(recipe);
-    const twins = SCROLL_RECIPES.filter(other => recipeOutputName(other) === name);
-    return twins.length < 2
-        ? name
-        : `${name} (from ${recipe.inputs.map(input => getItemDef(input.itemId)?.name ?? input.itemId).join(' and ')})`;
-}
-
-/**
- * The refining basics a clear's scroll favors (`scrollPickWeight`), named as
- * the scroll table names them. Read from BALANCE, less any that became a
- * starter, so the page cannot name a basic the pick does not weight.
- */
-export const BASIC_SCROLL_RECIPES: readonly string[] = SCROLL_RECIPES
-    .filter(recipe => BALANCE.crafting.haul.basicRecipes.includes(recipe.id))
-    .map(scrollRecipeName)
-    .sort((a, b) => a.localeCompare(b));
-
 export const RECIPE_SCROLL_TABLE: WikiTable = {
-    caption: `The recipes each dungeon’s clears can teach. A clear that teaches one picks it at random from those you do not know yet, the ${listAnd(BASIC_SCROLL_RECIPES)} recipes ${BALANCE.crafting.haul.basicRecipeWeight} times as often as the rest.`,
+    caption: `The recipes each dungeon’s clears can teach. A clear that teaches one picks it at random from those you do not know yet.`,
     headings: ['Dungeon', 'Kind of place', 'Recipes', 'Which recipes'],
     rows: DUNGEON_REGISTRY
         .map(def => ({ def, recipes: scrollRecipesFor(def.themeTags).map(scrollRecipeName) }))
@@ -3419,7 +3407,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Every clear has a ${percent(BALANCE.crafting.haul.scrollChance)} chance to teach you a recipe you do not know yet. The Pit teaches none.`,
                 'Which recipes a dungeon can teach depends on the kinds of place it is, the same kinds as its materials: a recipe turns up where the raw materials it is made from are found. A plank is made from wood, so a recipe that needs planks can come from a forest.',
                 'The table below lists every recipe each dungeon can teach, not the odds of each. A clear that teaches one picks it at random from that dungeon’s recipes you do not know yet, so the fewer you have left there, the likelier each one is. Once you know them all, its clears teach nothing more.',
-                `The ${listAnd(BASIC_SCROLL_RECIPES)} recipes make what most other recipes need, so while you do not know one of them, it is ${BALANCE.crafting.haul.basicRecipeWeight} times as likely to be picked as any other.`,
+                'You know the materials and crafting tools other recipes need from the start, so scrolls never spend a turn on those.',
                 'In a party, a clear that teaches a recipe teaches one to everyone who still has one to learn there, each picked from the recipes they do not know.',
             ], more: { table: RECIPE_SCROLL_TABLE } },
         ],

@@ -90,10 +90,10 @@ describe('the TM tutor (tm-tutor.ts)', () => {
             });
         }
         // The issue's chain: Nails at the table with a Hammer, from an Iron
-        // Ingot, which is the Anvil, Tongs and a scroll.
+        // Ingot, which is the Anvil and Tongs. Both are known from the start.
         expect(tmMaterialSource('nails')).toMatchObject({ station: 'table', tools: ['hammer'], learn: 'starter' });
         expect(tmMaterialSource('nails')?.inputs.map(input => input.itemId)).toEqual(['iron_ingot']);
-        expect(tmMaterialSource('iron_ingot')).toMatchObject({ station: 'anvil', tools: ['tongs'], learn: 'scroll' });
+        expect(tmMaterialSource('iron_ingot')).toMatchObject({ station: 'anvil', tools: ['tongs'], learn: 'starter' });
         // A raw material has no recipe.
         expect(tmMaterialSource('wood')).toBeUndefined();
         expect(tmMaterialSource('iron_ore')).toBeUndefined();

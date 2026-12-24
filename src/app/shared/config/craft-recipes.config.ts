@@ -99,8 +99,9 @@ export interface CraftRecipeDef {
     tools?: readonly string[];
     output: CraftOutput;
     /**
-     * `starter`: known from the first Crafting Table (doc 53 §3.2), so every
-     * starter is a `table` recipe. `scroll`: learned from a recipe scroll
+     * `starter`: known from the first Crafting Table (doc 53 §3.2), whatever
+     * level its trade opens at. Every material and tool another recipe needs
+     * is one, so no scroll waits on a second scroll. `scroll`: learned from a recipe scroll
      * (§3.3). `story` and `rank`: taught by `taughtBy` alone (§15), so the
      * haul never drops one and the Workshop never sells one.
      */
@@ -180,32 +181,28 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         inputs: [{ itemId: 'iron_ore', qty: 3 }],
         tools: ['tongs'],
         output: item('iron_ingot'),
-        learn: 'scroll',
-        themeTags: recipeThemes([{ itemId: 'iron_ore', qty: 1 }]),
+        learn: 'starter',
     },
     {
         id: 'cloth',
         station: 'loom',
         inputs: [{ itemId: 'plant_fiber', qty: 4 }],
         output: item('cloth'),
-        learn: 'scroll',
-        themeTags: recipeThemes([{ itemId: 'plant_fiber', qty: 1 }]),
+        learn: 'starter',
     },
     {
         id: 'string',
         station: 'spinning',
         inputs: [{ itemId: 'wool_tuft', qty: 1 }],
         output: item('string', 2),
-        learn: 'scroll',
-        themeTags: recipeThemes([{ itemId: 'wool_tuft', qty: 1 }]),
+        learn: 'starter',
     },
     {
         id: 'glass',
         station: 'potter',
         inputs: [{ itemId: 'sand', qty: 3 }],
         output: item('glass'),
-        learn: 'scroll',
-        themeTags: recipeThemes([{ itemId: 'sand', qty: 1 }]),
+        learn: 'starter',
     },
     {
         id: 'nails',
@@ -219,15 +216,15 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     // ─── tools (doc 53 §1.1) ───
     tool('hammer', [{ itemId: 'wood', qty: 2 }, { itemId: 'iron_ore', qty: 1 }], [], 'starter'),
     tool('saw', [{ itemId: 'wood', qty: 2 }, { itemId: 'iron_ore', qty: 1 }], ['hammer'], 'starter'),
-    tool('tongs', [{ itemId: 'iron_ore', qty: 2 }, { itemId: 'wood', qty: 1 }], ['hammer']),
-    tool('axe', [{ itemId: 'wood', qty: 2 }, { itemId: 'iron_ingot', qty: 1 }], ['hammer']),
-    tool('pickaxe', [{ itemId: 'wood', qty: 2 }, { itemId: 'iron_ingot', qty: 1 }], ['hammer']),
-    tool('shovel', [{ itemId: 'plank', qty: 1 }, { itemId: 'iron_ingot', qty: 1 }], ['hammer']),
-    tool('chisel', [{ itemId: 'wood', qty: 1 }, { itemId: 'iron_ingot', qty: 1 }], ['hammer']),
-    tool('needle', [{ itemId: 'iron_ingot', qty: 1 }], ['tongs']),
-    tool('scissors', [{ itemId: 'iron_ingot', qty: 1 }], ['hammer']),
-    tool('paintbrush', [{ itemId: 'twigs', qty: 2 }, { itemId: 'feather', qty: 2 }], []),
-    tool('ruler', [{ itemId: 'plank', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], ['saw']),
+    tool('tongs', [{ itemId: 'iron_ore', qty: 2 }, { itemId: 'wood', qty: 1 }], ['hammer'], 'starter'),
+    tool('axe', [{ itemId: 'wood', qty: 2 }, { itemId: 'iron_ingot', qty: 1 }], ['hammer'], 'starter'),
+    tool('pickaxe', [{ itemId: 'wood', qty: 2 }, { itemId: 'iron_ingot', qty: 1 }], ['hammer'], 'starter'),
+    tool('shovel', [{ itemId: 'plank', qty: 1 }, { itemId: 'iron_ingot', qty: 1 }], ['hammer'], 'starter'),
+    tool('chisel', [{ itemId: 'wood', qty: 1 }, { itemId: 'iron_ingot', qty: 1 }], ['hammer'], 'starter'),
+    tool('needle', [{ itemId: 'iron_ingot', qty: 1 }], ['tongs'], 'starter'),
+    tool('scissors', [{ itemId: 'iron_ingot', qty: 1 }], ['hammer'], 'starter'),
+    tool('paintbrush', [{ itemId: 'twigs', qty: 2 }, { itemId: 'feather', qty: 2 }], [], 'starter'),
+    tool('ruler', [{ itemId: 'plank', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], ['saw'], 'starter'),
     tool('glue', [{ itemId: 'leather', qty: 1 }, { itemId: 'shell', qty: 2 }], []),
     tool('net', [{ itemId: 'string', qty: 3 }, { itemId: 'twigs', qty: 2 }], ['scissors']),
     tool('recipe_scroll', [{ itemId: 'plant_fiber', qty: 4 }, { itemId: 'feather', qty: 1 }], []),
@@ -547,16 +544,14 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         station: 'loom',
         inputs: [{ itemId: 'plant_fiber', qty: 3 }],
         output: item('paper'),
-        learn: 'scroll',
-        themeTags: recipeThemes([{ itemId: 'plant_fiber', qty: 1 }]),
+        learn: 'starter',
     },
     {
         id: 'dye',
         station: 'potter',
         inputs: [{ itemId: 'pecha_berry', qty: 1 }, { itemId: 'cheri_berry', qty: 1 }],
         output: item('dye', 4),
-        learn: 'scroll',
-        themeTags: recipeThemes([{ itemId: 'pecha_berry', qty: 1 }]),
+        learn: 'starter',
     },
 
     // Stone statues at the potter, on a chisel.

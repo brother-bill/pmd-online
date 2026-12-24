@@ -598,7 +598,8 @@ export const RECIPES: readonly RecipeDef[];
 - a `scroll` recipe has at least one source;
 - a `story` or `rank` recipe has a `taughtBy` of its own kind and no
   `themeTags`, and a rank tier is a real `RANK_TIERS` row;
-- every starter is a `table` recipe, so the first table can make all of them;
+- every starter PIECE is a `table` recipe, so the first table can make it;
+- whatever another recipe needs is a starter (§3.2, 2026-12-23);
 - the station graph has no cycle that only crafting can enter. For example,
   the Anvil is made from raw stone and ore, never from ingots (§10);
 - the §7 invariants.
@@ -635,6 +636,15 @@ pieces landed with §10's rows; none of them spends nails, so a first piece
 needs no Anvil. `CraftingService.known` is the starter set unioned with the
 save, so a save from before the content ticket knows the four new starters
 with no write.
+
+**Changed (2026-12-23):** the starter set is now 23 recipes: the eight above,
+and every material and tool another recipe needs (`iron_ingot`, `cloth`,
+`string`, `glass`, `paper`, `dye`, and the tongs, axe, pickaxe, shovel,
+chisel, needle, scissors, paintbrush and ruler). Each still needs its trade
+open at the table. Before, 177 of the 214 scroll recipes could not be made when
+they were learned, because each waited on a second scroll, and one of those
+took 160 to 490 clears to turn up. Now only the golden Watering Can waits, on
+the copper one. The haul's `basicRecipes` weighting went with the basics.
 
 ### 3.3 Recipe scrolls go straight into the known set
 

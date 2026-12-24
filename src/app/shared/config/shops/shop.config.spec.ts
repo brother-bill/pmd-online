@@ -233,14 +233,16 @@ describe('maxPerStock: one of a kind on a Kecleon counter (owner playtest 2026-1
 /** api-time's rows for a game day, exactly as `GET /pmd/wares` carries them. */
 const serverRows = (dayKey: string) => waresStockForDayKey(dayKey)!;
 const nothingOwned = { ownedAccessories: new Set<string>(), knownRecipes: new Set<string>() };
+/** A scroll for a recipe every player has: the server sells it until its list is generated again, and the counter leaves it off. */
+const knownFromTheStart = (itemKey: string): boolean => starterCraftRecipeIds().some(id => scrollWareId(id) === itemKey);
 const dayKeyAfter = (start: string, d: number) =>
     new Date(Date.parse(`${start}T00:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10);
 
 describe("Sudowoodo Wares — api-time's day stock, shelved (#4598)", () => {
     it('shelves every row of the server stock exactly once, at its list price and quantity', () => {
         for (const day of ['2026-01-01', '2026-09-09', '2026-10-15', '2026-12-10']) {
-            const rows = serverRows(day);
-            const { furniture, wardrobe, scrolls } = waresStockShelves(rows, nothingOwned);
+            const rows = serverRows(day).filter(({ itemKey }) => !knownFromTheStart(itemKey));
+            const { furniture, wardrobe, scrolls } = waresStockShelves(serverRows(day), nothingOwned);
             const shelved = [...furniture, ...wardrobe, ...scrolls];
             expect(shelved.map(entry => entry.itemKey).sort(), day).toEqual(rows.map(row => row.itemKey).sort());
             for (const row of rows) {
@@ -557,7 +559,8 @@ describe('workshopShelf — the Workshop shelf at Sudowoodo Wares (doc 53 §2.3)
 
     it("shelves the server's scrolls for the day at the scroll price, never as an item", () => {
         const today = scrolls();
-        expect(today).toHaveLength(WARES_CONFIG.scrollsPerDay);
+        const known = serverRows(DAY).filter(({ itemKey }) => knownFromTheStart(itemKey)).length;
+        expect(today).toHaveLength(WARES_CONFIG.scrollsPerDay - known);
         for (const row of today) {
             expect(scrollWareRecipe(row.itemKey)!.learn).toBe('scroll');
             expect(row.buyPrice).toBe(BALANCE.crafting.scrollPrice);
