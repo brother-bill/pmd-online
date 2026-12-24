@@ -129,9 +129,9 @@ const PAD_BACK = 1;
             }
             <div class="bar-room" #barRoom></div>
             <div class="float" #float [hidden]="!anchored()"><ng-content select="[roomViewFloat]" /></div>
-            <div class="corner">
+            <div class="corner" [class.high]="bare()">
                 <p class="status" [class.sr-only]="shown() || status().kind === 'loading'" role="status" data-testid="pack-room-status">{{ statusText() }}</p>
-                <p class="hint" [hidden]="!hintText()" role="status" data-testid="pack-room-use"><span aria-hidden="true">{{ hintText() }}</span><span class="sr-only">{{ hintSpoken() }}</span></p>
+                <p class="hint" [class.sr-only]="quiet() && hint() !== 'blocked'" [class.no]="bare() && hint() === 'blocked'" [hidden]="!hintText()" role="status" data-testid="pack-room-use"><span aria-hidden="true">{{ hintText() }}</span><span class="sr-only">{{ hintSpoken() }}</span></p>
             </div>
         </div>
         <div class="foot" [class.bare]="bare()">
@@ -173,7 +173,10 @@ const PAD_BACK = 1;
             /* As tall as the dialog's bar along the top, which nothing floats under. */
             .bar-room { position: absolute; visibility: hidden; width: 1px; height: calc(var(--ui-space-3) + max(var(--ui-target-min), 25px) + 10px); }
             .float { position: absolute; left: 0; top: 0; max-width: 100%; pointer-events: none; }
+            .hint.no { outline: 2px solid #ff3b30; }
             .corner { position: absolute; left: var(--ui-space-3); bottom: var(--ui-space-3); max-width: 60%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-2); pointer-events: none; }
+            /* Clear of what stands along the bottom edge. */
+            .corner.high { bottom: auto; top: var(--ui-space-3); }
             .foot { flex: none; display: flex; align-items: stretch; gap: var(--ui-space-3); padding: 4px; background: rgb(8 14 34 / 0.88); }
             /* Its button takes no space: it is the picture's own frame, which shows its ring when it has the focus. */
             .foot.bare { position: absolute; inset: 0; padding: 0; background: none; pointer-events: none; }
@@ -193,6 +196,8 @@ export class RoomViewComponent {
     readonly keysText = input.required<string>();
     /** On a phone the picture has nothing under it or in its way: whoever shows it has the camera's buttons elsewhere. */
     readonly bare = input(false);
+    /** Who knows what a press does is told only that a piece does not fit. */
+    readonly quiet = input(false);
     readonly kept = input.required<PackRoomStageDeps['kept']>();
     readonly decor = output<DecorState>();
     readonly pressed = output<RoomPress>();
