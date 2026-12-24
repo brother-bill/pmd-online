@@ -8800,6 +8800,12 @@
             "accepted": "{{name}} joined your team! It's waiting at Kangaskhan Storage.",
             "declined": "Declined for now. It will wait in the mailbox in the square, and you can accept it there any time.",
             "finalNote": "Accepting is final. A declined gift stays in the mailbox until you accept it.",
+            "answers": {
+                "ticket": "About your report #{{number}}",
+                "youWrote": "You wrote:",
+                "playerReport": "About the player report you sent on {{date}}",
+                "reasonStory": "A story they shared"
+            },
             "letter": {
                 "from": "A message from the developer",
                 "gotIt": "Got it",

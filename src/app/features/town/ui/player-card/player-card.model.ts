@@ -278,8 +278,11 @@ export interface ReportReasonOption {
  */
 export type CardReportReason = Exclude<PlayerReportReason, 'story'>;
 
-/** Each reason's label, in the contract's order (`PLAYER_REPORT_REASONS`). */
-const REPORT_REASON_KEYS: Readonly<Record<CardReportReason, string>> = {
+/**
+ * Each reason's label, in the contract's order (`PLAYER_REPORT_REASONS`). The
+ * mailbox reads it too, for the reply to a report (`gifts-dialog`).
+ */
+export const REPORT_REASON_KEYS: Readonly<Record<CardReportReason, string>> = {
     chat: 'story.player-card.report.reason.chat',
     name: 'story.player-card.report.reason.name',
     harassment: 'story.player-card.report.reason.harassment',

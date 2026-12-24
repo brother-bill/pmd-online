@@ -6,7 +6,7 @@ import { signal } from '@angular/core';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { esInstant } from '../../../../../../testing/es-pack';
-import { GIFT_LIMITS, type PlayerGift } from '@singularity/pmd-contracts';
+import { GIFT_LIMITS, PLAYER_REPORT_REASONS, type PlayerGift, type PlayerReportReason } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GiftService } from '../../../../../core/services/grant/gift.service';
 import type {
@@ -17,6 +17,7 @@ import type {
 } from '../../../../../core/services/grant/gift.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { GiftsDialogComponent, openGiftsDialog, type GiftsDialogData } from './gifts-dialog.component';
 
 /**
@@ -26,7 +27,8 @@ import { GiftsDialogComponent, openGiftsDialog, type GiftsDialogData } from './g
  * press takes no final action. A message-only gift (#3380) is a card from
  * the developer with "Got it", and one that asked for a reply grows a
  * labelled reply box once accepted. An item gift (doc 81 §5) lists its rows
- * and says where each went. What accept, decline and reply DO is
+ * and says where each went. A reply to a report (#7515) says which report it
+ * answers. What accept, decline and reply DO is
  * `gift.service.spec.ts`.
  */
 
@@ -554,6 +556,137 @@ describe('GiftsDialogComponent', () => {
             await press('button.accept');
             expect(root.querySelector('.result')?.textContent).toContain('story.gift.accepted {"name":"Eevee"}');
             expect(root.querySelector('textarea')).not.toBeNull();
+        });
+    });
+
+    describe('a reply to a report (`answers`, #7515)', () => {
+        const REPORTED_AT = '2026-12-20T12:00:00.000Z';
+        const ticket = (quote: string | null, overrides: Partial<PlayerGift> = {}): PlayerGift =>
+            note({
+                message: 'Fixed in the next build.',
+                replyMode: 'none',
+                answers: { type: 'ticket', ticketId: 7515, kind: 'bug', quote, reportedAt: REPORTED_AT },
+                ...overrides,
+            });
+        const playerReport = (reason: PlayerReportReason, overrides: Partial<PlayerGift> = {}): PlayerGift =>
+            note({
+                message: 'Thank you. We looked into it.',
+                replyMode: 'none',
+                answers: { type: 'player-report', reason, reportedAt: REPORTED_AT },
+                ...overrides,
+            });
+        const text = (root: HTMLElement, selector: string) => root.querySelector(selector)?.textContent?.trim();
+
+        it('a bug report: its number, the words the player wrote as a quotation, then the message', async () => {
+            const { root } = await setup({ mode: 'arrival', gifts: [ticket('The café door is stuck.')] });
+            const about = root.querySelector('h3.about')!;
+            expect(about.textContent!.trim()).toBe('story.gift.answers.ticket {"number":7515}');
+            expect(text(root, '.quote-label')).toBe('story.gift.answers.youWrote');
+            const quote = root.querySelector('blockquote')!;
+            expect(quote.textContent).toBe('The café door is stuck.');
+            const message = root.querySelector('.letter-body')!;
+            expect(message.textContent).toBe('Fixed in the next build.');
+            expect(about.compareDocumentPosition(quote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(quote.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        });
+
+        it('names the quote, the message and Got it by the report, so two replies read apart', async () => {
+            const { root, button } = await setup({ mode: 'arrival', gifts: [ticket('Stuck.')] });
+            const names = (element: Element, attribute: string) =>
+                element.getAttribute(attribute)!.split(' ').map(id => text(root, `[id="${id}"]`));
+            const about = 'story.gift.answers.ticket {"number":7515}';
+            expect(names(root.querySelector('.quote')!, 'aria-labelledby')).toEqual([about, 'story.gift.answers.youWrote']);
+            expect(names(root.querySelector('.letter-body')!, 'aria-labelledby')).toEqual(['story.gift.letter.from', about]);
+            expect(names(button('button.accept')!, 'aria-describedby')).toEqual([about]);
+        });
+
+        it.each([['null', null], ['empty', '']])('a bug report with a quote that is %s: the number and the message, no quotation', async (_, quote) => {
+            const { root } = await setup({ mode: 'arrival', gifts: [ticket(quote)] });
+            expect(text(root, 'h3.about')).toBe('story.gift.answers.ticket {"number":7515}');
+            expect(root.querySelector('blockquote')).toBeNull();
+            expect(root.textContent).not.toContain('story.gift.answers.youWrote');
+            expect(text(root, '.letter-body')).toBe('Fixed in the next build.');
+        });
+
+        it('a long quote is shown whole and wraps, scrolling in its own box with the buttons outside it', async () => {
+            const long = 'W'.repeat(GIFT_LIMITS.answerQuoteMax);
+            const { root, button } = await setup({ mode: 'arrival', gifts: [ticket(long)] });
+            const quote = root.querySelector<HTMLElement>('blockquote')!;
+            expect(quote.textContent).toBe(long);
+            expect(getComputedStyle(quote).overflowWrap).toBe('anywhere');
+            expect(getComputedStyle(quote).whiteSpace).toBe('pre-line');
+            const box = root.querySelector<HTMLElement>('.quote')!;
+            expect(getComputedStyle(box).overflowY).toBe('auto');
+            expect(box.contains(root.querySelector('.letter-body'))).toBe(false);
+            expect(box.contains(button('button.accept'))).toBe(false);
+        });
+
+        it('shows markup in the quote and the message as the text it is', async () => {
+            const markup = '<img src=x onerror="alert(1)"><b>bold</b>';
+            const { root } = await setup({ mode: 'arrival', gifts: [ticket(markup, { message: markup })] });
+            expect(text(root, 'blockquote')).toBe(markup);
+            expect(text(root, '.letter-body')).toBe(markup);
+            expect(root.querySelector('.gift img, .gift b')).toBeNull();
+        });
+
+        it('a player report: the day it was sent and its reason, with no quotation', async () => {
+            const { root } = await setup({ mode: 'arrival', gifts: [playerReport('chat')] });
+            const date = new Intl.DateTimeFormat(documentLocale(), { dateStyle: 'long' }).format(new Date(REPORTED_AT));
+            expect(date).toContain('2026');
+            expect(text(root, 'h3.about')).toBe(`story.gift.answers.playerReport ${JSON.stringify({ date })}`);
+            expect(text(root, '.about-reason')).toBe('story.player-card.report.reason.chat');
+            expect(root.querySelector('blockquote')).toBeNull();
+            expect(text(root, '.letter-body')).toBe('Thank you. We looked into it.');
+        });
+
+        it('every reason a player report can carry has words in the pack', async () => {
+            for (const reason of PLAYER_REPORT_REASONS) {
+                const { root } = await setup({ mode: 'arrival', gifts: [playerReport(reason)] }, { instant: esInstant });
+                const shown = text(root, '.about-reason')!;
+                expect(shown, reason).not.toBe('');
+                expect(shown, reason).not.toContain('story.');
+                TestBed.resetTestingModule();
+            }
+        });
+
+        it.each([
+            ['a bug report', () => ticket('Stuck.')],
+            ['a player report', () => playerReport('name')],
+        ])('%s: never says a gift or a note came with it, or that accepting is final', async (_, build) => {
+            const { root, button } = await setup({ mode: 'arrival', gifts: [build()] });
+            expect(text(root, 'h2')).toBe('story.gift.title.message');
+            for (const key of ['story.gift.note', 'story.gift.finalNote', 'story.gift.intro']) expect(root.textContent).not.toContain(key);
+            // Accept is the letter's Got it, and there is no Decline, as for any message.
+            expect(button('button.accept')!.textContent!.trim()).toBe('story.gift.letter.gotIt');
+            expect(button('button.decline')).toBeNull();
+        });
+
+        it('can be answered: Got it opens the reply box, and the report stays above it', async () => {
+            const asks = ticket('Stuck.', { replyMode: 'freeText' });
+            const { fixture, root, service, button, press } = await setup({ mode: 'arrival', gifts: [asks] });
+            service.accept.mockResolvedValue({ ok: true, entry: null, money: null, gift: { ...asks, status: 'accepted' } });
+            await press('button.accept');
+            expect(text(root, 'h3.about')).toBe('story.gift.answers.ticket {"number":7515}');
+            expect(text(root, 'blockquote')).toBe('Stuck.');
+
+            const replied: PlayerGift = { ...asks, status: 'accepted', reply: { text: 'It works now!', submittedAt: REPORTED_AT } };
+            service.reply.mockResolvedValue({ ok: true, gift: replied });
+            const box = root.querySelector('textarea')!;
+            box.value = 'It works now!';
+            box.dispatchEvent(new Event('input'));
+            button('button.submit-reply')!.click();
+            await settle();
+            fixture.detectChanges();
+            expect(service.reply).toHaveBeenCalledWith(asks.id, 'It works now!');
+            expect(text(root, '.reply-read .reply-text')).toBe('It works now!');
+        });
+
+        it.each([['absent', undefined], ['null', null]])('a message whose `answers` is %s is the card it always was', async (_, answers) => {
+            const { root, button } = await setup({ mode: 'arrival', gifts: [note({ answers })] });
+            expect(root.querySelector('.about, .about-reason, .quote-label, blockquote')).toBeNull();
+            expect(root.textContent).not.toContain('story.gift.answers');
+            expect(root.querySelector('.letter-body')!.getAttribute('aria-labelledby')).toBe(root.querySelector('.name')!.id);
+            expect(button('button.accept')!.hasAttribute('aria-describedby')).toBe(false);
         });
     });
 });
