@@ -295,6 +295,8 @@ sections under gem dividers:
   a full ring and "Max level". A level up starts a new ring rather than
   sweeping backward, and with reduced motion (OS or Settings) nothing moves.
   A dojo bout or a spar pays no EXP, so there is neither.
+  Pictures: `docs/design/previews/exp-ring/` (1 to 3 as built; 4 is a
+  mock-up of rings on two AI partners too, which is not built).
 - the teammates' rows (`app-party-sidebar part="team"`, only when there is a
   team): smaller faces, INDENTED so every HP bar in the panel starts at the
   same x (`$member-face-lead == $member-indent + $member-face` in
