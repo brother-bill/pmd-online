@@ -299,3 +299,129 @@ describe('PersianBankDialogComponent — the cabin deed\'s ground question', () 
         expect(load).toHaveBeenCalledOnce();
     });
 });
+
+describe('PersianBankDialogComponent — the amount', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    async function setup(money: number, bankMoney: number) {
+        const depositMoney = vi.fn(async () => true);
+        TestBed.configureTestingModule({
+            imports: [PersianBankDialogComponent],
+            providers: [
+                { provide: SaveService, useValue: { getProfile: async () => ({ money, bankMoney }), depositMoney } },
+                { provide: SyncService, useValue: { markDirty: () => undefined } },
+                { provide: HomeDeedsService, useValue: { offers: async () => [], purchaseLineKey: () => 'line' } },
+                { provide: HomeService, useValue: { markDirty: () => undefined } },
+                { provide: HomeYardPlotsService, useValue: { standing: async () => null } },
+                { provide: HomeTerrainService, useValue: {} },
+                { provide: DialogService, useValue: {} },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+                { provide: TranslationService, useValue: { instant } },
+            ],
+        });
+        const fixture = TestBed.createComponent(PersianBankDialogComponent);
+        await settle(fixture);
+        const root = fixture.nativeElement as HTMLElement;
+        const field = root.querySelector<HTMLInputElement>('#bank-amount')!;
+        return {
+            root,
+            field,
+            depositMoney,
+            type: (text: string) => {
+                field.value = text;
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+                fixture.detectChanges();
+            },
+            key: (key: string) => {
+                const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+                field.dispatchEvent(event);
+                fixture.detectChanges();
+                return event;
+            },
+            wheel: (deltaY: number) => {
+                const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+                field.dispatchEvent(event);
+                fixture.detectChanges();
+                return event;
+            },
+            press: (which: 'up' | 'down') => {
+                root.querySelector<HTMLButtonElement>(`.step-${which}`)!.click();
+                fixture.detectChanges();
+            },
+        };
+    }
+
+    it('steps by 100 on the arrow keys, in place of the browser\'s own step', async () => {
+        const { field, key } = await setup(5000, 0);
+        expect(field.value).toBe('100');
+        expect(key('ArrowUp').defaultPrevented).toBe(true);
+        expect(field.value).toBe('200');
+        key('ArrowUp');
+        expect(field.value).toBe('300');
+        expect(key('ArrowDown').defaultPrevented).toBe(true);
+        expect(field.value).toBe('200');
+        // The caret's keys and the digits stay the browser's.
+        expect(key('ArrowLeft').defaultPrevented).toBe(false);
+        expect(key('7').defaultPrevented).toBe(false);
+    });
+
+    it('steps the same on the − and + buttons, which a pad presses', async () => {
+        const { field, press } = await setup(5000, 0);
+        press('up');
+        expect(field.value).toBe('200');
+        press('down');
+        press('down');
+        expect(field.value).toBe('1');
+        press('up');
+        expect(field.value).toBe('100');
+    });
+
+    it('steps the same on the wheel over the focused field, and leaves it alone unfocused', async () => {
+        const { root, field, wheel } = await setup(5000, 0);
+        document.body.appendChild(root);
+        expect(wheel(-100).defaultPrevented).toBe(false);
+        expect(field.value).toBe('100');
+        field.focus();
+        expect(wheel(-100).defaultPrevented).toBe(true);
+        expect(field.value).toBe('200');
+        wheel(100);
+        expect(field.value).toBe('100');
+        root.remove();
+    });
+
+    it('goes from a typed 137 to the next round hundred', async () => {
+        const { field, type, key } = await setup(5000, 0);
+        type('137');
+        key('ArrowUp');
+        expect(field.value).toBe('200');
+        type('137');
+        key('ArrowDown');
+        expect(field.value).toBe('100');
+    });
+
+    it.each([
+        ['carried', 437, 20],
+        ['banked', 20, 437],
+    ])('stops at the most the player has (%s)', async (_, money, banked) => {
+        const { root, field, type, press } = await setup(money, banked);
+        type('400');
+        press('up');
+        expect(field.value).toBe('437');
+        expect(root.querySelector('.step-up')?.getAttribute('aria-disabled')).toBe('true');
+        press('up');
+        expect(field.value).toBe('437');
+        press('down');
+        expect(field.value).toBe('400');
+        expect(root.querySelector('.step-up')?.hasAttribute('aria-disabled')).toBe(false);
+    });
+
+    it('takes a typed 137 as valid and deposits exactly that', async () => {
+        const { root, field, type, depositMoney } = await setup(5000, 0);
+        type('137');
+        expect(field.checkValidity()).toBe(true);
+        const deposit = root.querySelector<HTMLButtonElement>('.actions button')!;
+        expect(deposit.disabled).toBe(false);
+        deposit.click();
+        expect(depositMoney).toHaveBeenCalledWith(137);
+    });
+});

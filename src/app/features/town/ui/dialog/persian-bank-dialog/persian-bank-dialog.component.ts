@@ -25,6 +25,8 @@ import { terrainFor } from '../../../../../shared/config/terrain-registry';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';
 import { DOCUMENT } from '@angular/common';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { clamp } from '../../../../../shared/lib/util/clamp';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
 /**
@@ -46,8 +48,12 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
             </p>
             <p class="hint">{{ t('story.bank.hint') }}</p>
 
-            <div class="amount-row">
-                <label class="amount-label" for="bank-amount">{{ t('story.bank.amount') }}</label>
+            <!-- The minus and plus come after the field, so the dialog still
+                 opens on it, and a pad reaches both on its focus walk. The
+                 browser's own spin arrows are hidden: they step by one, and
+                 step="100" would call a typed 137 invalid. -->
+            <div class="amount-row" role="group" aria-labelledby="bank-amount-label">
+                <label class="amount-label" id="bank-amount-label" for="bank-amount">{{ t('story.bank.amount') }}</label>
                 <input
                     id="bank-amount"
                     class="amount"
@@ -55,7 +61,27 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
                     inputmode="numeric"
                     min="1"
                     [value]="amount()"
-                    (input)="onAmountInput($event)" />
+                    (input)="onAmountInput($event)"
+                    (keydown)="onAmountKeydown($event)"
+                    (wheel)="onAmountWheel($event)" />
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="step step-down"
+                    aria-controls="bank-amount"
+                    [attr.aria-label]="t('story.wiki.calculator.decrease')"
+                    [attr.aria-disabled]="stepDown() === amount() ? 'true' : null"
+                    (click)="setAmount(stepDown())">
+                    <span aria-hidden="true">&minus;</span>
+                </button>
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="step step-up"
+                    aria-controls="bank-amount"
+                    [attr.aria-label]="t('story.wiki.calculator.increase')"
+                    [attr.aria-disabled]="stepUp() === amount() ? 'true' : null"
+                    (click)="setAmount(stepUp())">
+                    <span aria-hidden="true">+</span>
+                </button>
             </div>
 
             <div class="actions">
@@ -267,12 +293,27 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
             .amount {
                 flex: 1;
+                min-width: 0;
+                appearance: textfield;
                 background: rgba(255, 255, 255, 0.08);
                 border: 1px solid rgba(255, 255, 255, 0.35);
                 border-radius: 4px;
                 color: inherit;
                 font: inherit;
                 font-size: calc(13px * var(--ui-font-scale, 1));
+                padding: 6px 8px;
+            }
+
+            .amount::-webkit-inner-spin-button,
+            .amount::-webkit-outer-spin-button {
+                appearance: none;
+                margin: 0;
+            }
+
+            .step {
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                min-width: 2.25em;
                 padding: 6px 8px;
             }
 
@@ -512,6 +553,9 @@ export class PersianBankDialogComponent {
         const n = Math.floor(Number(this.amountRaw()));
         return Number.isFinite(n) && n > 0 ? n : 0;
     });
+    /** Where one step up or down lands: the next round hundred, see `steppedAmount`. */
+    protected readonly stepUp = computed(() => this.steppedAmount(1));
+    protected readonly stepDown = computed(() => this.steppedAmount(-1));
     protected readonly notice = signal('');
 
     constructor() {
@@ -520,6 +564,38 @@ export class PersianBankDialogComponent {
 
     protected onAmountInput(event: Event): void {
         this.amountRaw.set((event.target as HTMLInputElement).value);
+    }
+
+    protected setAmount(amount: number): void {
+        this.amountRaw.set(String(amount));
+    }
+
+    /** Up and Down step by the hundred, in place of the browser's own by one. */
+    protected onAmountKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        this.setAmount(event.key === 'ArrowUp' ? this.stepUp() : this.stepDown());
+    }
+
+    /** A browser that steps a focused number field on the wheel does it by one too. */
+    protected onAmountWheel(event: WheelEvent): void {
+        if (event.deltaY === 0 || event.target !== this.document.activeElement) return;
+        event.preventDefault();
+        this.setAmount(event.deltaY < 0 ? this.stepUp() : this.stepDown());
+    }
+
+    /**
+     * The next multiple of `BALANCE.bankAmountStep` in that direction (137
+     * goes up to 200 and down to 100), held to 1 and the most the player
+     * has. One field serves both moves, so that is the larger of the two
+     * balances; Deposit and Withdraw each still check their own.
+     */
+    private steppedAmount(direction: 1 | -1): number {
+        const step = BALANCE.bankAmountStep;
+        const steps = this.amount() / step;
+        const next = direction === 1 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1;
+        const most = Math.max(this.money(), this.banked());
+        return clamp(next * step, Math.min(1, most), most);
     }
 
     protected async deposit(amount: number): Promise<void> {
