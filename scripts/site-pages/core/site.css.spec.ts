@@ -160,3 +160,12 @@ test('a table scrolls inside its box, its first column pinned, and a wide screen
     assert.match(wide, /\.site-table\s*\{[^}]*overflow-x:\s*visible;[^}]*visibility:\s*hidden;/, 'a hidden box is no tab stop');
     assert.match(wide, /\.site-table > table\s*\{[^}]*visibility:\s*visible;/);
 });
+
+test('the move list is blocks on a phone: nothing to scroll, so its box is no tab stop', () => {
+    const phone = withoutComments.match(/@media \(max-width: 47\.99rem\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    assert.match(phone, /\.site-table:has\(> \.site-move-list\)\s*\{[^}]*overflow-x:\s*visible;[^}]*visibility:\s*hidden;/);
+    assert.match(phone, /\.site-table > \.site-move-list\s*\{[^}]*display:\s*block;[^}]*visibility:\s*visible;/);
+    assert.match(phone, /tbody tr\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
+    assert.match(phone, /td\[data-label\]::before\s*\{[^}]*content:\s*attr\(data-label\)/, 'each fact shows its own heading');
+    assert.ok(!/thead\s*\{[^}]*display:\s*none/.test(phone), 'the headings are out of sight, not gone');
+});
