@@ -84,6 +84,16 @@ export class PhoneLayoutService {
     /** On a floor of a computer whose text size leaves the HUD short of room (`hudBoxSnug`): its panels start folded. */
     readonly snug = computed(() => this.store.dungeonActive() && !this.phone() && hudBoxSnug(this.hudBox()));
 
+    private readonly itemWheelUp = signal(false);
+
+    /** The quick item wheel came up or went away. */
+    setItemWheelUp(up: boolean): void {
+        this.itemWheelUp.set(up);
+    }
+
+    /** The log is out of the item wheel's way: its eight cards need the width where the text is largest. */
+    readonly logAway = computed(() => this.snug() && this.itemWheelUp());
+
     /** A computer's HUD box smaller than any the normal text size has (`hudBoxTight`). */
     readonly tight = computed(() => !this.phone() && hudBoxTight(this.hudBox()));
 

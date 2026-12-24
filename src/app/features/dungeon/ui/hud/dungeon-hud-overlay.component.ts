@@ -197,6 +197,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             [class.portrait]="layout.phone() && layout.portrait()"
             [class.sideways]="layout.sideways()"
             [class.tight]="layout.tight()"
+            [class.requests-open]="requestsOpen()"
             [class.deck-corners]="corners()">
             <div class="hud-region party-region" [class.folded]="layout.hudFolded()">
                 <!-- The party panel (owner 2026-11-04: the team "should move
@@ -272,7 +273,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 <app-dungeon-mission-tracker data-hud-group="requests" />
             </div>
             <div class="hud-region bar-slot" [class.folded]="barFolded()"
-                [class.under-wheel]="layout.sideways() && store.moveWheelOpen()">
+                [class.under-wheel]="(layout.sideways() || layout.snug()) && store.moveWheelOpen()">
                 <!-- Face in place, with its key, on the bar's top edge, and
                      Skip tutorial beside it on a tutorial floor (R70). -->
                 <div class="bar-top">
@@ -634,6 +635,26 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 max-width: min(#{$requests-width}, calc(var(--dhud-map-room) + 14px));
             }
 
+            /* While a quick wheel is up at the largest text size, the bar is
+               out of its way, as on a phone on its side: the wheel shows the
+               same moves or slots, and takes the bar's room for its own text
+               (owner 2026-12-24: "the text and icons get too small").
+               visibility, which is what the wheel's fit reads. */
+            .hud-frame.tight .bar-slot.under-wheel {
+                visibility: hidden;
+            }
+
+            /* The requests opened there run down beside the Face strip, which
+               goes to the bar's left end: under the map alone there was no
+               room for one of them. */
+            .hud-frame.requests-open .requests-slot {
+                max-height: calc(100% + 56px);
+            }
+
+            .hud-frame.requests-open .toolbar-row {
+                align-items: flex-start;
+            }
+
             /* The strip over the bar: the team section on the left (its
                panel sits flush on the bar's top edge), Face on the right. */
             .bar-top {
@@ -935,6 +956,11 @@ export class DungeonHudOverlayComponent {
 
     /** How many quick slots fit beside the moves on the slim row (`slimSlotCount`). */
     protected readonly slimSlots = signal(0);
+
+    /** The requests are open in a HUD short of room, where they start folded. */
+    protected readonly requestsOpen = computed(
+        () => this.layout.snug() && this.ui.dungeonHudPrefs(false, true).requests === 'expanded',
+    );
 
     /** The width the bar's row has, design px (0 until measured). */
     private readonly barRoom = signal(0);

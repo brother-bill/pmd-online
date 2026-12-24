@@ -12,7 +12,7 @@
  * The third argument prefixes the pictures (taken at the normal and the
  * largest size). Every box also goes to `<out>/<prefix>-boxes.json`.
  * `PMD_PROBE_SIZES="1024x768 960x540"` swaps the windows, `PMD_PROBE_PREFS="1 2"`
- * the text sizes, `PMD_PROBE_LANG=es` the language, and `PMD_PROBE_OPEN=1`
+ * the text sizes, `PMD_PROBE_LANG=es` the HUD's words, and `PMD_PROBE_OPEN=1`
  * opens every panel a big text size starts folded. No assertions:
  * `e2e/tests/hud-text-size.spec.ts` holds the rule.
  */
@@ -91,7 +91,13 @@ function report(hud, width, height) {
     const context = await browser.newContext({ baseURL: BASE, viewport: { width: 1920, height: 1080 } });
     const page = await context.newPage();
     page.on('pageerror', error => console.warn('[pageerror]', error.message));
-    if (process.env.PMD_PROBE_LANG) await page.addInitScript(lang => localStorage.setItem('pmd:lang', lang), process.env.PMD_PROBE_LANG);
+    if (process.env.PMD_PROBE_LANG) {
+        // The HUD's words from the other pack; the menus on the way in stay English for the boot helper.
+        const pack = lang => JSON.parse(fs.readFileSync(path.join(__dirname, `../public/i18n/${lang}.json`), 'utf8'));
+        const [en, other] = [pack('en'), pack(process.env.PMD_PROBE_LANG)];
+        const { chat, party, dungeon } = other.story;
+        await page.route('**/i18n/en.json*', route => route.fulfill({ json: { ...en, dungeon: other.dungeon, story: { ...en.story, chat, party, dungeon } } }));
+    }
     await bootToHub(page, { beats: BEATS });
     await page.evaluate(async moves => {
         const api = window.__pmdTestApi;
@@ -122,7 +128,9 @@ function report(hud, width, height) {
             await page.evaluate(p => window.__pmdTestApi.uiScale(p), pref);
             await settled(page);
             if (process.env.PMD_PROBE_OPEN) {
-                for (const fold of await page.locator('.side-collapse[aria-expanded="false"], .tracker .fold[aria-expanded="false"], .chat-panel .log-fold[aria-expanded="false"]').all()) await fold.dispatchEvent('click');
+                await page.evaluate(() => {
+                    for (const fold of document.querySelectorAll('.side-collapse[aria-expanded="false"], .tracker .fold[aria-expanded="false"], .chat-panel .log-fold[aria-expanded="false"]')) fold.click();
+                });
                 await settled(page);
             }
             const hud = await read(page);

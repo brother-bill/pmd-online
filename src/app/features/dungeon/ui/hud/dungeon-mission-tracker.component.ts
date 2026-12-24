@@ -122,7 +122,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     (mousedown)="$event.preventDefault()"
                     (keydown)="onFoldKey($event)"
                     (click)="toggle()">
-                    @if (!layout.sideways()) {
+                    @if (!layout.sideways() && !(layout.snug() && scrolls())) {
                     <span class="key" aria-hidden="true">{{ foldKey() }}</span>
                     }
                     <span class="chevron" aria-hidden="true">{{ collapsed() ? '▴' : '▾' }}</span>
@@ -212,6 +212,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
 
             .count {
                 flex: 1 1 auto;
+                white-space: nowrap;
                 font-variant-numeric: tabular-nums;
             }
 

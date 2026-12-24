@@ -391,6 +391,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.resting]="!chat.panelOpen()"
             [class.in-dungeon]="store.dungeonActive()"
             [class.snug]="phoneLayout.snug()"
+            [class.under-wheel]="phoneLayout.logAway() && !chat.panelOpen()"
             [class.log-folded]="logFolded() && !resizeUnfolded()"
             [class.bar]="logPlacement() === 'left' && logFolded() && !resizeUnfolded()"
             [class.duo]="inDock && twoRows()"
@@ -1859,6 +1860,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                which is what lets the bar stand beside the log. */
             .chat-panel.dock-start.snug {
                 min-width: min(calc(140px + 4.5em), calc(100dvw - 24px));
+            }
+
+            .chat-panel.under-wheel {
+                visibility: hidden;
             }
 
             /* Resting only: composing keeps the base caps (48dvh, and the

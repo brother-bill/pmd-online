@@ -14,7 +14,7 @@
  * `<out>/<prefix>-boxes.json`. No assertions: `covers=` is what to read.
  * `PMD_PROBE_ITEMS=1` holds RT on an emulated pad instead (the item wheel;
  * run the two side by side). `PMD_PROBE_SIZES="1024x768 960x540"` swaps the
- * sizes.
+ * sizes, `PMD_PROBE_PREFS=2` the UI sizes.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -28,7 +28,7 @@ const PREFIX = process.argv[4] || 'after';
 const BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat-intro'];
 const SIZES = process.env.PMD_PROBE_SIZES ? process.env.PMD_PROBE_SIZES.split(' ').map(s => s.split('x').map(Number)) : [[1920, 1080], [1366, 768], [1280, 720], [2560, 1440], [3440, 1440]];
 /** The UI size setting: normal and largest. It is the text size too. */
-const PREFS = [1, 2];
+const PREFS = (process.env.PMD_PROBE_PREFS || '1 2').split(' ').map(Number);
 const MOVES = ['Thunderbolt', 'Double-Edge', 'Quick Attack', 'Thunder Wave'];
 const ITEMS = ['oran_berry', 'reviver_seed', 'max_elixir', 'sitrus_berry', 'pecha_berry', 'luminous_orb', 'iron_thorn', 'sleep_seed'];
 const NAMES = [/Oran Berry/, /Reviver Seed/, /Max Elixir/, /Sitrus Berry/, /Pecha Berry/, /Luminous Orb/, /Iron Thorn/, /Sleep Seed/];

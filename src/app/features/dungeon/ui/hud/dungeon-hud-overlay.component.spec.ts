@@ -7,7 +7,7 @@ import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { By } from '@angular/platform-browser';
 import { DungeonHudOverlayComponent, hudKeysLive } from './dungeon-hud-overlay.component';
-import { PORTRAIT_QUERY } from '../../services/phone-layout/phone-layout.service';
+import { PORTRAIT_QUERY, PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -1066,5 +1066,74 @@ describe('_dungeon-hud-chrome.scss', () => {
                 expect(value, `${selector} ${property}`).toMatch(/var\(--dhud-[a-z-]+\)/);
             }
         }
+    });
+});
+
+describe('a text size that leaves the HUD short of room (#7763)', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        localStorage.removeItem('pmd:ui-settings');
+    });
+
+    /** The overlay on a floor whose own box measures `width` x `height` design px. */
+    function at(width: number, height: number) {
+        TestBed.overrideComponent(Overlay, { set: { imports: [LibToolTipDirective], schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
+        TestBed.configureTestingModule({ providers: [new FakeMediaMatcher({}).provider(), TRANSLATE] });
+        const store = TestBed.inject(DungeonTurnStore);
+        const layout = TestBed.inject(PhoneLayoutService);
+        const fixture = TestBed.createComponent(Overlay);
+        const host = fixture.nativeElement as HTMLElement;
+        Object.defineProperties(host, { clientWidth: { value: width }, clientHeight: { value: height } });
+        store.startDungeon();
+        const render = () => fixture.detectChanges();
+        layout.setHudBox({ width, height });
+        render();
+        const classes = (selector: string) => Array.from(host.querySelector(selector)!.classList);
+        return { store, host, render, classes, ui: TestBed.inject(UiSettingsService) };
+    }
+
+    it('lays out as it always has at the normal text size', () => {
+        const { store, host, render, classes } = at(1920, 1080);
+        expect(classes('.hud-frame')).not.toContain('tight');
+        expect(host.classList).not.toContain('top-narrow');
+        expect(classes('.side-panel')).not.toContain('compact');
+        store.setMoveWheelOpen(true);
+        render();
+        expect(classes('.bar-slot')).not.toContain('under-wheel');
+    });
+
+    it('starts the party folded at the largest, and P opens it for that size only', () => {
+        const { host, render, classes, ui } = at(960, 540);
+        expect(classes('.hud-frame')).toContain('tight');
+        expect(host.classList).toContain('top-narrow');
+        expect(classes('.side-panel')).toContain('compact');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', code: 'KeyP', bubbles: true }));
+        render();
+        expect(classes('.side-panel')).not.toContain('compact');
+        expect(ui.dungeonHudChosen()).toEqual({});
+    });
+
+    it('takes the bar out of an open quick wheel’s way there', () => {
+        const { store, render, classes } = at(960, 540);
+        expect(classes('.bar-slot')).not.toContain('under-wheel');
+        store.setMoveWheelOpen(true);
+        render();
+        expect(classes('.bar-slot')).toContain('under-wheel');
+    });
+
+    it('gives opened requests the Face strip’s height', () => {
+        const { render, classes } = at(960, 540);
+        expect(classes('.hud-frame')).not.toContain('requests-open');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ', bubbles: true }));
+        render();
+        expect(classes('.hud-frame')).toContain('requests-open');
+    });
+
+    it('keeps the bar’s width out of the frame’s columns', () => {
+        at(960, 540);
+        const css = sheetsContaining('.hud-frame');
+        const rule = /\.hud-frame\.tight\[[^\]]+\]\s+\.bar-slot\[[^\]]+\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        expect(rule).toMatch(/contain:\s*inline-size/);
+        expect(rule).toMatch(/justify-self:\s*stretch/);
     });
 });
