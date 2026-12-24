@@ -3212,6 +3212,14 @@ export const BALANCE = {
      */
     bossDamageScalar: 0.8,
     /**
+     * On top of bossDamageScalar, a named attack kit's body whose hits are
+     * eased (`bossAttackKitDamageScale`, `BossDef.attackKit`), by species;
+     * anybody else is 1. Deoxys's Attack Forme at Meteor Cave (owner
+     * 2026-12-24): its Knock Off and Psyshock took 80% of a usual team
+     * member's HP a hit on average, and take about 55% with this (doc 03 §1).
+     */
+    attackKitDamageScale: { 'Deoxys-Attack': 0.69 } as Readonly<Record<string, number>>,
+    /**
      * Bosses read from their own BP cap (never below the mob tier cap):
      * the mob cap exists to stop lvl-8 Zubats spamming Sludge Bomb, but a
      * guardian using its 40-BP filler forever is why Articuno tickled.
@@ -11176,6 +11184,8 @@ export interface EnemyDamageTuningContext {
     range: PMDMoveRange;
     /** True when the attacker is a boss (uses bossDamageScalar instead). */
     isBoss?: boolean;
+    /** A boss body's own factor on top (`DungeonEntity.bossDamageScale`), 1 when absent. */
+    bossDamageScale?: number;
     /** True when the attacker is a weekly raid boss (its own, harder scalar). */
     isRaidBoss?: boolean;
     /** Attacker's current HP fraction — drives the raid enrage phase. */
@@ -11205,7 +11215,7 @@ export function applyEnemyDamageTuning(raw: number, ctx: EnemyDamageTuningContex
         (ctx.isRaidBoss
             ? BALANCE.raidBossDamageScalar
             : ctx.isBoss
-              ? BALANCE.bossDamageScalar
+              ? BALANCE.bossDamageScalar * (ctx.bossDamageScale ?? 1)
               : enemyDamageScalarFor(ctx.attackerLevel ?? 1));
     if (!boss && !isMeleeRange(ctx.range)) {
         damage *= BALANCE.enemyRangedPenalty;

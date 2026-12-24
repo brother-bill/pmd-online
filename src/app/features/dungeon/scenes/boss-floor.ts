@@ -20,7 +20,7 @@ import { bossWaveId, bossWaveOf, bossWavePlan, waveFall, type BossWavePlan } fro
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
-import { bossAttackKit, bossFixedKit, bossHearsPerishSong, bossUsesLevelKit, dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
+import { bossAttackKit, bossAttackKitDamageScale, bossFixedKit, bossHearsPerishSong, bossUsesLevelKit, dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { heldBonuses } from '../lib/turn-system/held-item-gate';
 import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
@@ -1372,14 +1372,16 @@ export class BossFloor {
         // or to a kit its registry row names in its place (`bossFixedKit`:
         // Western Cave's Mewtwo); other lone
         // guardians fight with their real moves, capped at the same tier the
-        // AI is allowed to select. A guardian that learns no attack fights
-        // with the ones its row names (`bossAttackKit`: Cosmog, Cosmoem).
+        // AI is allowed to select. A guardian with no attack of its own to use
+        // fights with the ones its row names (`bossAttackKit`: Cosmog,
+        // Cosmoem, Deoxys's formes), and the cap does not bind those.
         const bossBpCap = isRaid
             ? BALANCE.raidBossMoveBpCap
             : Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.host.run.dl()));
         const levelKit = bossUsesLevelKit(def.boss, { crew: !!crew, raid: isRaid, pit: this.host.run.isPit() });
+        const attackKitFor = (species: string) => bossAttackKit(def.boss, species, { pit: this.host.run.isPit() });
         const movesFor = async (species: string): Promise<string[]> => {
-            const attacks = bossAttackKit(def.boss, species);
+            const attacks = attackKitFor(species);
             if (attacks) return [...attacks];
             if (!levelKit) return getBossMoveset(species, level, 9, bossBpCap);
             const named = bossFixedKit(def.boss, species);
@@ -1457,6 +1459,8 @@ export class BossFloor {
                 hp: carried?.hp,
                 position: carried ? carried.position : changeTile ?? arena.bossSpawns[i],
                 hearsPerishSong: bossHearsPerishSong(def.boss, { crew: !!crew }),
+                ignoresPowerCap: !fixedKit(i) && !!attackKitFor(species),
+                damageScale: fixedKit(i) ? 1 : bossAttackKitDamageScale(def.boss, species, { pit: this.host.run.isPit() }),
                 alive: active,
             });
             if (!active()) { boss?.destroy(); return discard(); }
@@ -1522,6 +1526,10 @@ export class BossFloor {
         position: GridPosition;
         /** Perish Song reaches it (`bossHearsPerishSong`); bosses resist it otherwise. */
         hearsPerishSong: boolean;
+        /** Its moves are its row's `attackKit`, which the boss power cap does not bind. */
+        ignoresPowerCap?: boolean;
+        /** Its own factor on the boss damage scalar (`bossAttackKitDamageScale`). */
+        damageScale?: number;
         /** Still this visit? Asked once the sprite has loaded, before a body is built. */
         alive: () => boolean;
     }): Promise<EnemyEntity | null> {
@@ -1560,6 +1568,8 @@ export class BossFloor {
         boss.isRaidBoss = opts.isRaid;
         boss.isShiny = opts.shiny;
         boss.hearsPerishSong = opts.hearsPerishSong;
+        boss.ignoresPowerCap = opts.ignoresPowerCap ?? false;
+        boss.bossDamageScale = opts.damageScale ?? 1;
         boss.direction = 'down';
         // A guardian with no sprite on the CDN stands as the Substitute
         // doll: its name goes over it, so the player knows who they
@@ -1682,7 +1692,9 @@ export class BossFloor {
         const bossBpCap = isRaid
             ? BALANCE.raidBossMoveBpCap
             : Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.host.run.dl()));
-        const moves = await getBossMoveset(species, level, 9, bossBpCap);
+        const def = this.host.run.dungeon();
+        const attacks = def && bossAttackKit(def.boss, species, { pit: this.host.run.isPit() });
+        const moves = attacks ?? await getBossMoveset(species, level, 9, bossBpCap);
         if (!active()) return;
         const boss = await this.buildBossBody({
             id: bossFormeId(0, index),
@@ -1695,7 +1707,9 @@ export class BossFloor {
             position: tile,
             // Only a guardian fought as itself has formes (`bossFloorPhases`
             // never gives a crew any), so no crew is standing here.
-            hearsPerishSong: bossHearsPerishSong(this.host.run.dungeon()?.boss, { crew: false }),
+            hearsPerishSong: bossHearsPerishSong(def?.boss, { crew: false }),
+            ignoresPowerCap: !!attacks,
+            damageScale: def ? bossAttackKitDamageScale(def.boss, species, { pit: this.host.run.isPit() }) : 1,
             alive: active,
         });
         if (!boss) return;
