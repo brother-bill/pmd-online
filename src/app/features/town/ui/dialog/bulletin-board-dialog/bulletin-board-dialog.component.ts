@@ -36,7 +36,7 @@ import { noticeEgg } from '../../../lib/eggs/board-egg';
 import { EggService, type EggReceipt } from '../../../services/egg.service';
 import { DungeonSpawnTablesService } from '../../../../dungeon/services/dungeon-spawn-tables.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/database/database.service';
+import type { PmdMissionDoc, PmdRosterEntry, PmdRunState } from '../../../../../core/services/database/database.service';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { getRegion } from '../../../../../shared/config/regions/regions.config';
 import { scopeToRegion } from './region-board-scope';
