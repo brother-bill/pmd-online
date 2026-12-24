@@ -72,7 +72,7 @@ export function haulRolls(floorsCleared: number): number {
  * lands on but never desynchronises the rolls after it. Repeats of an id
  * are merged, in the order each was first rolled. Discovery spends two
  * draws on its own dungeon/run stream and picks at most one unknown scroll,
- * weighted by `scrollPickWeight`.
+ * each as likely as the next.
  */
 export function haulFor(
     themeTags: readonly ThemeTag[],
@@ -98,7 +98,7 @@ export function haulFor(
     const pick = scrollRng();
     const recipes = scrollRecipesFor(themeTags, known);
     const scroll = chance < BALANCE.crafting.haul.scrollChance && recipes.length > 0
-        ? recipes[weightedIndex(recipes.map(scrollPickWeight), () => pick)].id
+        ? recipes[Math.floor(pick * recipes.length)].id
         : undefined;
     return {
         materials: [...haul].map(([itemId, qty]) => ({ itemId, qty })),
@@ -107,19 +107,9 @@ export function haulFor(
 }
 
 /**
- * How often a clear's scroll lands on `recipe` against its other unknown
- * candidates: `basicRecipeWeight` for the refining basics everything else
- * is made from, 1 for the rest.
- */
-export function scrollPickWeight(recipe: CraftRecipeDef): number {
-    const { basicRecipes, basicRecipeWeight } = BALANCE.crafting.haul;
-    return basicRecipes.includes(recipe.id) ? basicRecipeWeight : 1;
-}
-
-/**
  * The recipes a clear of a dungeon with these `themeTags` can teach from a
  * scroll: every `scroll` recipe whose themes meet the dungeon's, less the
- * ones in `known`, sorted by id (the order `haulFor`'s weighted pick walks). With
+ * ones in `known`, sorted by id (the order `haulFor`'s pick counts in). With
  * nothing known it is everything the dungeon can ever teach, which is what
  * the wiki's table of recipe scrolls by dungeon lists.
  */

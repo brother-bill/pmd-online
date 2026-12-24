@@ -1330,7 +1330,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
      * on either page.
      */
     it('pages a new player\'s shelf of eight scrolls, and every scroll can be reached', async () => {
-        const scrollRows = WARES_CATALOG.filter(row => row.kind === 'scroll')
+        const scrollRows = WARES_CATALOG.filter(row => row.kind === 'scroll' && scrollWareRecipe(row.id))
             .slice(0, 8)
             .map(row => ({ itemKey: row.id, shelf: row.shelf, buyPrice: row.buyPrice, qty: 1, seasonal: false }));
         expect(scrollRows).toHaveLength(8);

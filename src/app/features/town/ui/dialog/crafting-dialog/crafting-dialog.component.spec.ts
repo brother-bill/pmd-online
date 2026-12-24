@@ -163,7 +163,7 @@ describe('CraftingDialogComponent', () => {
         it('lists known recipes first, then focusable locked rows that say a scroll teaches them', async () => {
             await open();
             // The first window is all starters, in table order…
-            expect(rowNames()).toEqual(['Plank', 'Nails x5', 'Hammer', 'Saw', 'Rustic Stool', 'Fiber Mat']);
+            expect(rowNames()).toEqual(['Plank', 'Nails x5', 'Hammer', 'Saw', 'Tongs', 'Axe']);
             expect(rows().some(row => row.classList.contains('locked'))).toBe(false);
             // …and locked rows follow, each one a row of the list like any other.
             rows()[0].focus();
@@ -248,10 +248,10 @@ describe('CraftingDialogComponent', () => {
             expect(detailName()).toBe('Hammer');
             tabs()[1].click();
             await settle();
-            // Nothing at the anvil is a starter: its first row is its first
-            // recipe, as a silhouette until a scroll teaches it.
-            expect(rowNames()[0]).toBe('Undiscovered material');
-            expect(detailName()).toBe('Undiscovered material');
+            // The ingot other recipes need is known; the next is a silhouette until it is learned.
+            expect(rowNames()[0]).toBe('Iron Ingot');
+            expect(rowNames()[1]).toMatch(/^Undiscovered /);
+            expect(detailName()).toBe('Iron Ingot');
         });
 
         it('drives the same path from the pad: d-pad moves, A picks, A crafts', async () => {
@@ -486,7 +486,8 @@ describe('CraftingDialogComponent', () => {
             expect(locked.length).toBeGreaterThan(0);
             for (const row of locked) expect(row.querySelector('.recipe-name')!.textContent).toMatch(/^\s*Undiscovered /);
             expect(rowNames()).not.toContain('Escape Orb');
-            locked[0].focus();
+            rows()[0].focus();
+            key(rows()[0], 'End');
             await settle();
             expect(document.querySelector('.thumb')!.classList.contains('silhouette')).toBe(true);
             expect(detailName()).toMatch(/^Undiscovered /);
@@ -529,7 +530,7 @@ describe('CraftingDialogComponent', () => {
             });
             await open({ station: 'anvil' });
             expect(learnTaught).toHaveBeenCalledTimes(1);
-            expect(rowNames()[0]).toBe('Bronze Trophy');
+            expect(rowNames().slice(0, 2)).toEqual(['Iron Ingot', 'Bronze Trophy']);
         });
 
         it('still opens the bench when that fails, and reports it', async () => {

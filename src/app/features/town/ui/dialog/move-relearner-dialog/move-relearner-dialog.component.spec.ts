@@ -740,14 +740,14 @@ describe('the TM page (crafted materials, 2026-12-10)', () => {
         await ui.pick('tm');
 
         // Read off CRAFT_RECIPES (`tmShortfall`): Nails lead to the Iron
-        // Ingot they are made from, and a scroll recipe says so.
+        // Ingot they are made from, known from the start like the rest.
         const expected =
             `${enText('story.relearner.hint.tm')} You still need: ` +
             'Plank (Woodwork with Saw, from 2 × Wood), ' +
             'Nails (Woodwork with Hammer, from 1 × Iron Ingot), ' +
-            'Iron Ingot (Metal with Tongs, from 3 × Iron Ore; recipe from a scroll), ' +
-            'Cloth (Weaving, from 4 × Plant Fiber; recipe from a scroll), ' +
-            "Glass (Clay and glass, from 3 × Sand; recipe from a scroll). " +
+            'Iron Ingot (Metal with Tongs, from 3 × Iron Ore), ' +
+            'Cloth (Weaving, from 4 × Plant Fiber), ' +
+            "Glass (Clay and glass, from 3 × Sand). " +
             'The Crafting Table and tools are on the Workshop shelf at Sudowoodo Wares.';
         expect(ui.component.hint()).toBe(expected);
         expect((ui.fixture.nativeElement as HTMLElement).querySelector('.hint')!.textContent!.trim()).toBe(expected);
@@ -769,7 +769,7 @@ describe('the TM page (crafted materials, 2026-12-10)', () => {
         // Charmander's stock reaches tier 3, which wants Glass too.
         expect(tier1.component.hint()).toBe(
             `${enText('story.relearner.hint.tm')} You still need: ` +
-                "Glass (Clay and glass, from 3 × Sand; recipe from a scroll). " +
+                "Glass (Clay and glass, from 3 × Sand). " +
                 'The Crafting Table and tools are on the Workshop shelf at Sudowoodo Wares.',
         );
         TestBed.resetTestingModule();
