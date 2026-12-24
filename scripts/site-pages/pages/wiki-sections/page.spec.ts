@@ -154,7 +154,8 @@ test('a section with a list has it first, after links to every topic, whose head
     // Old links end in these: a new part of the page may not take one, and a retitled topic breaks one.
     const kept = ['withheld-moves', 'range', 'move-ranks', 'pp-and-sealed-moves', 'recoil-weather-heals-and-growth'];
     assert.deepEqual([...main.querySelectorAll('h2')].map(h2 => h2.id), [...kept, 'discussion-and-patch-notes']);
-    assert.deepEqual([...main.querySelectorAll('[id]')].filter(node => node.localName !== 'h2'), [], 'nothing else on the page takes an id');
+    const others = [...main.querySelectorAll('[id]')].filter(node => node.localName !== 'h2');
+    assert.deepEqual(others.map(node => node.id), ['move-learner-names', 'move-filter-count'], 'nothing else on the page takes an id but the filters’ two');
     const links = [...main.querySelectorAll('.site-lede + p a')];
     assert.deepEqual(links.map(a => [a.getAttribute('href'), text(a)]), kept.map((id, i) => [`#${id}`, topics[i].title]));
     const follows = (a: Element, b: Element) => (a.compareDocumentPosition(b) & 4) !== 0;

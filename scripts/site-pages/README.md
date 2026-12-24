@@ -32,7 +32,7 @@ build's. The e2e and community builds do not run the generator.
 | `core/site.ts` | The site-wide facts: origin, footer notice, default share image, the game's linkable URLs |
 | `core/site.css` | The one stylesheet, written as `/static/site.<hash>.css` |
 | `pages/story-script/` | The Story script (#5818): every story line by act and scene, read-only; a line is suggested in the game's scene ledger (#6273) |
-| `pages/moves/` | `/wiki/moves/<type>/`, a page for each type, and `move-list.ts`: the list of every move that `pages/wiki-sections/` draws first on `/wiki/moves/`. On a phone its rows are short blocks (`.site-move-list` in `site.css`), not a table to scroll |
+| `pages/moves/` | `/wiki/moves/<type>/`, a page for each type, and `move-list.ts`: the list of every move that `pages/wiki-sections/` draws first on `/wiki/moves/`. `move-filters.ts` is that list's script (filters kept in the address, `?type=fire&learned-by=charmander&how=tm`), and `move-learners.ts` the file it fetches for "Learned by". On a phone its rows are short blocks (`.site-move-list` in `site.css`), not a table to scroll |
 | `pages/open-moves/` | `/wiki/open-moves/` (#7235): the moves and abilities still open, computed from the move and ability audit scripts on every build (never their committed docs); `openTopics()` lists its rows for discussion links |
 | `pages/search/` | `/wiki/search/`: every page listed, and with its script (`search.ts`) the search results |
 | `core/spec-fixtures.ts` | What the core's specs share (a valid page, a throwaway build) |
@@ -85,7 +85,12 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
      site's CSP (`script-src 'self'`, in the superproject's
      `deploy/pages/pmd-online/_headers`) runs it with no hash to keep in
      step; an inline script would need one. The search page has one.
-     The page must still read whole without it.
+     The page must still read whole without it. The move list's filters are
+     the other one (`pages/moves/move-filters.ts`).
+   - `data: { name, json }`: data the script fetches when it needs it. The
+     build writes `json()`'s answer once as `/static/<name>.<hash>.json` and
+     gives the page its path as `site.data` while it renders, for the page to
+     put in an attribute the script reads. A name is one page's alone.
 6. Data comes from the game's own modules: import them with a relative
    path and the `.ts` extension
    (`../../../../src/app/shared/config/dungeon-registry.ts`). They load in

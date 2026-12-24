@@ -315,6 +315,13 @@ English only today, and this plan does not change that.
   page, with a line of links to the headings below. A withheld move says why
   under its name. Ticket 8 points the names at the move pages, and gives the
   other moves without a page their reason)
-- none (tickets 7 and 11 follow ticket 5)
+- none (ticket 7 is built: `scripts/site-pages/pages/moves/move-filters.ts`
+  filters the list by name, type, category, power, range, who learns it and
+  how. The address holds the filters, such as
+  `/wiki/moves/?type=fire&learned-by=charmander&how=tm`; the words in it are
+  fixed now, because players share them. Who learns what is a file of 52 KB,
+  fetched when that filter is first used. "How it learns it" with no Pokémon
+  lists the moves any Pokémon learns that way)
+- none (ticket 11 follows ticket 5)
 - none (tickets 8 and 10 wait for Q2, ticket 9 for Q3, ticket 12 for Q4 and ticket 13 for Q5)
 - #7321 the Discuss links, which join the move pages of ticket 8

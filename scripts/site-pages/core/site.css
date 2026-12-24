@@ -1,7 +1,7 @@
 /*
- * The static site pages' one stylesheet (#5123). The only script is the
- * search page's, which only fills in its results: this file is the whole
- * look. The build writes it as /static/site.<hash>.css,
+ * The static site pages' one stylesheet (#5123). The only scripts are the
+ * search page's, which only fills in its results, and the move list's, which
+ * only hides rows: this file is the whole look. The build writes it as /static/site.<hash>.css,
  * since every .css is served immutable for a year.
  *
  * Colors: the game's own, every one a custom property below, each equal to
@@ -302,6 +302,11 @@ table {
     text-align: right;
 }
 
+/* A move the filters leave out, on a phone too, where a row is a flex box. */
+.site-table .site-move-list tr[hidden] {
+    display: none;
+}
+
 @media (max-width: 47.99rem) {
     .site-table:has(> .site-move-list) {
         overflow-x: visible;
@@ -355,6 +360,46 @@ table {
         content: attr(data-label) ' ' / '';
         opacity: 0.8;
     }
+}
+
+/* The move list's filters (pages/moves/move-list.ts): as many to a row as fit, one on the narrowest phone. */
+.site-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 0.75rem;
+    margin: 0 0 1rem;
+    padding: 1rem;
+    background: var(--site-panel);
+    color: var(--site-text);
+}
+
+.site-filters label {
+    min-width: 0;
+}
+
+/* Clear of the words above it, the focus ring included. */
+.site-filters :is(input, select) {
+    margin-top: 0.35rem;
+}
+
+@media (min-width: 48rem) {
+    .site-filters {
+        grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+    }
+}
+
+.site-filter-count {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin: 0 0 1rem;
+}
+
+.site-filter-count p {
+    flex: 1 1 16rem;
+    margin: 0;
 }
 
 caption {
@@ -520,12 +565,15 @@ summary {
 }
 
 button:focus,
-input:focus {
+input:focus,
+select:focus {
     outline: 3px solid var(--site-gold);
     outline-offset: 3px;
 }
 
-input[type='search'] {
+input[type='search'],
+.site-filters input,
+select {
     width: 100%;
     min-height: 44px;
     padding: 0.4em 0.6em;
