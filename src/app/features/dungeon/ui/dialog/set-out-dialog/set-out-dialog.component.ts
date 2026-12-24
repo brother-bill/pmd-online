@@ -89,6 +89,7 @@ import { StoryQuestService } from '../../../../story/services/story-quest.servic
 import { StoryDirectorService } from '../../../../story/services/story-director.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { SyncService } from '../../../../../core/services/sync/sync.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { RaidScheduleService } from '../../../services/raid-schedule.service';
 import { DungeonSpawnTablesService } from '../../../services/dungeon-spawn-tables.service';
@@ -131,6 +132,7 @@ import { actDetail, regionDetail, storyRunDetail } from './detail/route-detail';
 import type { WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import { gateWildlife, type GateWildlife } from './detail/wildlife';
 import { gateMaterials, type GateMaterials } from './detail/materials';
+import { placeKindLine } from './detail/place-kind';
 import {
     placeRequests,
     regionRequestCounts,
@@ -145,6 +147,7 @@ import {
     defaultStoryLine,
     eventItems,
     eventKindsPresent,
+    favoriteItems,
     freeItems,
     pickedCurrentAct,
     pickedStoryLine,
@@ -326,11 +329,19 @@ function specialRowIdOfNode(nodeId: string): string | null {
  * strip is one roving toolbar, so it is one Tab stop and one row of the
  * pad's walk: Left/Right along it, Down on to the list.
  *
+ * ## Favorites (owner 2026-12-24)
+ *
+ * Every dungeon's row has a star beside it, a toggle of its own: pressing it
+ * never selects for Enter! or opens a phone's detail page. The starred ones
+ * list on the Favorites tab, wherever they are. The stars are in the save
+ * (`favorite-dungeons.ts`), not on the device. A shut place has no star
+ * until it opens; one already starred keeps it, so it can be taken off.
+ *
  * ## Keyboard, pad, touch (doc 69 §6.2)
  *
  * Rail: Up/Down along it, Right on to the list. Region strip: Left/Right
  * along it, Home/End, Down on to the list. List: Up/Down, Home/End,
- * the triggers page it, Left back to the rail. LB/RB (Q/E) cycle the rail
+ * the triggers page it, Left back to the rail, Right to the row's star. LB/RB (Q/E) cycle the rail
  * from anywhere. X on a pad is Play Together, Start is Enter!. Every
  * control is a `libGameBtn` or a cursor row, so a finger reaches all of it.
  */
@@ -446,6 +457,7 @@ function specialRowIdOfNode(nodeId: string): string | null {
                     [tabs]="tabs()"
                     [selected]="tab()"
                     [orientation]="layout() === 'wide' ? 'vertical' : 'horizontal'"
+                    [overflow]="layout() === 'wide' ? 'scroll' : 'wrap'"
                     [ariaLabel]="t('set_out.rail_label')"
                     (selectedChange)="selectTab($event)" />
 
@@ -666,6 +678,26 @@ function specialRowIdOfNode(nodeId: string): string | null {
                                 </span>
                                 }
                             </button>
+                            @if (starOf(row); as star) {
+                            <!-- The favorite star: its own button beside the
+                                 row, one Right (or Tab) from it. Filled or
+                                 hollow, so the shape says it too (1.4.1); the
+                                 name never changes, aria-pressed does. -->
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="ghost"
+                                class="star"
+                                [attr.data-set-out-star]="star.id"
+                                [attr.aria-pressed]="star.on"
+                                [attr.aria-label]="star.label"
+                                [attr.aria-disabled]="favorites() ? null : 'true'"
+                                [attr.tabindex]="slot.active ? 0 : -1"
+                                (focus)="list.pointTo(slot.index)"
+                                (click)="toggleFavorite(star.id, slot.index)">
+                                <span aria-hidden="true">{{ star.on ? '★' : '☆' }}</span>
+                            </button>
+                            }
                             }
                         </li>
                         }
@@ -713,6 +745,7 @@ function specialRowIdOfNode(nodeId: string): string | null {
                             [eventPanel]="eventPanel()"
                             [wildlife]="wildlife()"
                             [materials]="materials()"
+                            [placeKind]="placeKind()"
                             [requests]="requests()"
                             [requestsShown]="requestsShown()"
                             [takenOverall]="requestsTaken()"
@@ -1133,9 +1166,15 @@ function specialRowIdOfNode(nodeId: string): string | null {
                with the 5px the inset focus ring needs on every side (the
                ring clearance, dialog-focus-indicator.spec.ts). The nesting
                indent is a margin, so the padding stays a plain floor. */
+            .place-list li {
+                display: flex;
+                gap: var(--ui-space-1);
+            }
+
             .place,
             .group {
-                width: calc(100% - var(--row-indent));
+                flex: 1 1 0;
+                min-width: 0;
                 margin-left: var(--row-indent);
                 height: 36px;
                 box-sizing: border-box;
@@ -1168,6 +1207,23 @@ function specialRowIdOfNode(nodeId: string): string | null {
                 --gate-thumb-h: var(--ui-icon-md);
                 --gate-thumb-icon-scale: 0.7;
                 --gate-thumb-glyph: 11px;
+            }
+
+            /* The favorite star: the row's height, so the finger's target is
+               as tall as the row's own. */
+            .star {
+                flex: none;
+                width: max(var(--ui-target-min), calc(28px * var(--ui-chrome, 1)));
+                height: 36px;
+                box-sizing: border-box;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                margin-bottom: var(--ui-space-1);
+                padding: calc(5px * var(--ui-chrome, 1));
+                font-size: 0.875rem;
+                line-height: 1;
+                color: var(--pmd-gold-bright);
             }
 
             /* The nesting, drawn: a guide line down the indent of every
@@ -1273,7 +1329,7 @@ function specialRowIdOfNode(nodeId: string): string | null {
                 white-space: nowrap;
             }
 
-            /* The story's ✦ and the ★ are gold; their shapes tell them apart. */
+            /* The story's ✦ and the ✓ are gold; their shapes tell them apart. */
             .badge.cleared,
             .badge.story {
                 color: var(--pmd-gold-bright);
@@ -1324,6 +1380,7 @@ export class SetOutDialogComponent {
     private readonly story = inject(StoryStateService);
     private readonly director = inject(StoryDirectorService);
     private readonly save = inject(SaveService);
+    private readonly sync = inject(SyncService);
     private readonly raidSchedule = inject(RaidScheduleService);
     protected readonly session = inject(PartySessionService);
     private readonly invites = inject(PartyInviteService);
@@ -1396,6 +1453,8 @@ export class SetOutDialogComponent {
     private readonly board = computed<readonly Mission[]>(() => generateDailyBoard(this.serverClock.gameDay()));
     /** The "Has requests" filter, remembered on this device. */
     protected readonly noticesOnly = signal(readGateNoticesOnly());
+    /** The dungeons starred in this save; null until it has been read (a star pressed before then does nothing). */
+    protected readonly favorites = signal<ReadonlySet<string> | null>(null);
     /** The story places this save has opened (Evensong after `epilogue.evensong`), read through `evaluateGate`. */
     private readonly openStoryPlaces = signal<ReadonlySet<string>>(new Set());
     /** Which route beats this save has played (act states, G5). */
@@ -1582,6 +1641,7 @@ export class SetOutDialogComponent {
         scopeRegion: this.scopeRegion(),
         openStoryPlaces: this.openStoryPlaces(),
         eventFilter: this.eventFilter(),
+        favorites: this.favorites() ?? new Set(),
     }));
 
     private readonly eventCount = computed(() => eventItems({ ...this.listContext(), eventFilter: 'all' }).length);
@@ -1591,6 +1651,7 @@ export class SetOutDialogComponent {
         return gateTabs(this.translate, {
             currentAct: current ? actLabel(this.translate, current) : null,
             events: this.eventCount(),
+            favorites: favoriteItems(this.listContext()).length > 0 || this.tabPick() === 'favorites',
         });
     });
 
@@ -1655,6 +1716,8 @@ export class SetOutDialogComponent {
                 return freeItems(ctx);
             case 'events':
                 return eventItems(ctx);
+            case 'favorites':
+                return favoriteItems(ctx);
         }
     });
 
@@ -2004,6 +2067,18 @@ export class SetOutDialogComponent {
             : this.t('set_out.row.story_floors', { story: depth.story, total: depth.total });
     }
 
+    /**
+     * A dungeon row's favorite star, or null where there is none: a shut place
+     * nobody starred, a group, a story run, and the Events tab's own runs.
+     */
+    protected starOf(row: SetOutRow): { id: string; on: boolean; label: string } | null {
+        if (row.kind !== 'dungeon') return null;
+        const on = this.favorites()?.has(row.def.id) ?? false;
+        if (!row.unlocked && !on) return null;
+        const place = this.isNamed(row) ? this.nameOf(row.def) : '???';
+        return { id: row.def.id, on, label: this.t('set_out.row.favorite', { place }) };
+    }
+
     /** A special row's line: its type word, then its blurb (once, when the blurb opens with it). */
     protected specialLine(item: SetOutItem): string {
         const row = item.row;
@@ -2150,20 +2225,31 @@ export class SetOutDialogComponent {
     });
 
     /**
+     * The theme tags of the selected place, or null where it has none of its
+     * own: the Pit and the seeded runs wear many dungeons' skins. A raid has
+     * its source dungeon's (`raidDungeonDef` keeps them). A shut place says
+     * nothing, as with Local wildlife.
+     */
+    private readonly themeTags = computed(() => {
+        const row = this.selected();
+        if (row?.kind === 'raid') return getDungeonById(this.raidWeek().raid.sourceDungeonId)?.themeTags ?? null;
+        return row?.kind === 'dungeon' && row.unlocked ? row.def.themeTags : null;
+    });
+
+    /**
      * The crafting materials a clear of the selected place can bring home, or
      * null where it brings none: the Pit and the seeded runs settle without a
-     * haul. A raid pays its source dungeon's (`raidDungeonDef` keeps the
-     * theme tags). A shut place says nothing, as with Local wildlife.
+     * haul.
      */
     protected readonly materials = computed<GateMaterials | null>(() => {
-        const row = this.selected();
-        const def =
-            row?.kind === 'raid'
-                ? getDungeonById(this.raidWeek().raid.sourceDungeonId)
-                : row?.kind === 'dungeon' && row.unlocked
-                  ? row.def
-                  : undefined;
-        return def ? gateMaterials(this.translate, this.trans.getCurrentLang(), def.themeTags) : null;
+        const tags = this.themeTags();
+        return tags ? gateMaterials(this.translate, this.trans.getCurrentLang(), tags) : null;
+    });
+
+    /** What kind of place it is ("Kind of place: ice, forest"), over its materials; '' where there is none. */
+    protected readonly placeKind = computed(() => {
+        const tags = this.themeTags();
+        return tags ? placeKindLine(this.translate, tags) : '';
     });
 
     /**
@@ -2370,6 +2456,10 @@ export class SetOutDialogComponent {
         void this.loadBagSummary();
         void this.loadJirachiWeek();
         void this.loadSeededRecord();
+        this.save
+            .getFavoriteDungeons()
+            .then(favorites => this.favorites.set(favorites))
+            .catch(this.crashReports.reportRejection('SetOutDialog.favorites'));
         this.save
             .getParty()
             .then(party => this.party.set(party))
@@ -2609,6 +2699,45 @@ export class SetOutDialogComponent {
         // reason, an event's panel). Only Enter stays off while there is
         // nothing to enter.
         if (this.layout() === 'narrow') this.openPage(item.id);
+    }
+
+    /**
+     * A row's star: star the dungeon, or take its star off. Drawn at once and
+     * written behind it; a write that fails puts the star back as it was.
+     */
+    protected toggleFavorite(dungeonId: string, index: number): void {
+        const favorites = this.favorites();
+        if (!favorites) return;
+        this.list()?.pointTo(index);
+        const on = !favorites.has(dungeonId);
+        this.showFavorite(dungeonId, on);
+        this.save
+            .setFavoriteDungeon(dungeonId, on)
+            .then(() => this.sync.markDirty())
+            .catch((error: unknown) => {
+                this.showFavorite(dungeonId, !on);
+                this.crashReports.reportRejection('SetOutDialog.toggleFavorite')(error);
+            });
+    }
+
+    private showFavorite(dungeonId: string, on: boolean): void {
+        const next = new Set(this.favorites());
+        if (on) next.add(dungeonId);
+        else next.delete(dungeonId);
+        this.favorites.set(next);
+        // Off the Favorites tab's list goes the row, and focus with it: on to
+        // the row that took its place, or to the tab once nothing is left.
+        if (on || this.tab() !== 'favorites') return;
+        afterNextRender(
+            {
+                write: () => {
+                    const list = this.list();
+                    if (list) list.focusCursor();
+                    else this.host.nativeElement.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+                },
+            },
+            { injector: this.injector },
+        );
     }
 
     /**

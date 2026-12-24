@@ -22034,13 +22034,17 @@
             "story": {
                 "detail_done": "La historia hasta ahora",
                 "name": "Historia"
+            },
+            "favorites": {
+                "name": "Favoritos"
             }
         },
         "empty": {
             "events": "Ahora mismo no hay nada en marcha. Aquí aparecen los eventos, la incursión semanal y la Sima de las 104 Pruebas.",
             "filtered": "Ningún lugar de aquí tiene encargos. Desactiva “Con encargos” para verlos todos.",
             "free": "Todavía no hay lugares abiertos.",
-            "story": "Todavía no hay ningún acto de la historia abierto."
+            "story": "Todavía no hay ningún acto de la historia abierto.",
+            "favorites": "Aún no hay favoritos. Pulsa la estrella junto a una mazmorra para tenerla aquí."
         },
         "detail": {
             "kicker": {
@@ -22093,7 +22097,8 @@
                 "requests_count_one": "1 encargo",
                 "requests_count_many": "{{count}} encargos",
                 "requests_taken": "{{taken}} de {{max}} aceptados en total"
-            }
+            },
+            "kind": "Tipo de lugar"
         },
         "regions": {
             "visit": "Visitar {{region}}",
@@ -22271,7 +22276,8 @@
             "story_floors_hidden": "Historia: {{story}} pisos",
             "taken": "{{count}} aceptado(s)",
             "requests_one": "1 encargo: {{parts}}",
-            "requests_many": "{{count}} encargos: {{parts}}"
+            "requests_many": "{{count}} encargos: {{parts}}",
+            "favorite": "Favorito: {{place}}"
         },
         "story": {
             "act": "Acto {{n}} · {{name}}",

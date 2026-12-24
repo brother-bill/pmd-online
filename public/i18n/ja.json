@@ -22034,13 +22034,17 @@
             "story": {
                 "detail_done": "これまでの物語",
                 "name": "ストーリー"
+            },
+            "favorites": {
+                "name": "お気に入り"
             }
         },
         "empty": {
             "events": "いまは何も開催されていません。イベント、週替わりレイド、104の試練の穴は ここに表示されます。",
             "filtered": "ここには依頼のある場所がありません。「依頼あり」をオフにすると、すべて表示されます。",
             "free": "開いている場所はまだありません。",
-            "story": "開いている物語の章はまだありません。"
+            "story": "開いている物語の章はまだありません。",
+            "favorites": "お気に入りは まだありません。ダンジョンの よこの 星を おすと、ここに 表示されます。"
         },
         "detail": {
             "kicker": {
@@ -22093,7 +22097,8 @@
                 "requests_count_one": "依頼1件",
                 "requests_count_many": "依頼{{count}}件",
                 "requests_taken": "全体で{{max}}件中 {{taken}}件 受けている"
-            }
+            },
+            "kind": "場所の タイプ"
         },
         "regions": {
             "visit": "{{region}}へ行く",
@@ -22271,7 +22276,8 @@
             "story_floors_hidden": "ストーリー：{{story}}フロア",
             "taken": "{{count}}件 受けている",
             "requests_one": "依頼1件：{{parts}}",
-            "requests_many": "依頼{{count}}件：{{parts}}"
+            "requests_many": "依頼{{count}}件：{{parts}}",
+            "favorite": "お気に入り：{{place}}"
         },
         "story": {
             "act": "第{{n}}章 ・ {{name}}",

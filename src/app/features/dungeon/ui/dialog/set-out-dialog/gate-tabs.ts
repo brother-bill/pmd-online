@@ -18,14 +18,18 @@ import type { GateTranslate } from '../dungeon-select-dialog/gate-rows';
  *   raid, the Pit of 104 Trials ("Trials"), the Daily Descent and the
  *   Weekly Trial ("Seeded", doc 87 §4.4), Jirachi's Week and dated
  *   `GATE_EVENTS`, with type chips (`EVENT_KINDS`) to narrow it.
+ * - **Favorites**: the dungeons the player starred (owner 2026-12-24), from
+ *   every region in one list. Last, so the other tabs keep their places.
  *
  * Featured is gone (it duplicated Story), and so are separate Raids. A tab
- * with nothing in it is hidden rather than shown empty.
+ * with nothing in it is hidden rather than shown empty; Favorites stays while
+ * it is the open tab, so taking the last star off does not take the tab away
+ * from under the player.
  */
-export type GateTab = 'story' | 'free' | 'events';
+export type GateTab = 'story' | 'free' | 'events' | 'favorites';
 
 /** Rail order. */
-export const GATE_TABS: readonly GateTab[] = ['story', 'free', 'events'];
+export const GATE_TABS: readonly GateTab[] = ['story', 'free', 'events', 'favorites'];
 
 /** The tabs the "Has requests" filter applies to. */
 export const FILTERED_GATE_TABS: ReadonlySet<GateTab> = new Set<GateTab>(['story', 'free']);
@@ -41,18 +45,21 @@ const GLYPH: Readonly<Record<GateTab, string>> = {
     story: '▤',
     free: '◎',
     events: '✦',
+    favorites: '★',
 };
 
 const NAME_KEY: Readonly<Record<GateTab, string>> = {
     story: 'set_out.tab.story.name',
     free: 'set_out.tab.free.name',
     events: 'set_out.tab.events.name',
+    favorites: 'set_out.tab.favorites.name',
 };
 
 const EMPTY_KEY: Readonly<Record<GateTab, string>> = {
     story: 'set_out.empty.story',
     free: 'set_out.empty.free',
     events: 'set_out.empty.events',
+    favorites: 'set_out.empty.favorites',
 };
 
 /** What the rail needs to say each tab's second line, and which tabs exist. */
@@ -61,19 +68,22 @@ export interface GateTabState {
     readonly currentAct: string | null;
     /** Entries on the Events tab (raid, Trials, events on now); 0 hides the tab. */
     readonly events: number;
+    /** Something is starred, or Favorites is the open tab; false hides the tab. */
+    readonly favorites: boolean;
 }
 
 /**
  * The rail's tabs: icon, name and, only where it carries status, a second
  * line (#6365 item 2): Story's current act, Events' "N on now". Free
- * Exploration has none (its old "All open places" said nothing). Empty tabs
- * are left out.
+ * Exploration has none (its old "All open places" said nothing), and neither
+ * has Favorites. Empty tabs are left out.
  */
 export function gateTabs(t: GateTranslate, state: GateTabState): PmdTab<GateTab>[] {
     const detail: Record<GateTab, string | undefined> = {
         story: state.currentAct ?? t('set_out.tab.story.detail_done'),
         free: undefined,
         events: t('set_out.tab.events.detail_on', { count: state.events }),
+        favorites: undefined,
     };
     return GATE_TABS.filter(key => gateTabShown(key, state)).map(key => {
         const line = detail[key];
@@ -81,9 +91,10 @@ export function gateTabs(t: GateTranslate, state: GateTabState): PmdTab<GateTab>
     });
 }
 
-/** Story and Free Exploration always have something (a locked act still says why); Events hides while empty. */
-export function gateTabShown(tab: GateTab, state: Pick<GateTabState, 'events'>): boolean {
-    return tab === 'events' ? state.events > 0 : true;
+/** Story and Free Exploration always have something (a locked act still says why); Events and Favorites hide while empty. */
+export function gateTabShown(tab: GateTab, state: Pick<GateTabState, 'events' | 'favorites'>): boolean {
+    if (tab === 'events') return state.events > 0;
+    return tab === 'favorites' ? state.favorites : true;
 }
 
 /**
