@@ -114,6 +114,8 @@ async function harness(job: { status: string } | null = null) {
         resume: (state: PmdRunState) => call(HubWorldScene.prototype, hub, 'launchFrozenRun', DUNGEON, state),
         follow: (runSeed: number) => call(HubWorldScene.prototype, hub, 'followPartyRun', { dungeonId: DUNGEON.id, runSeed, runId: 'party' }),
         cannotResume: (state: PmdRunState) => call(HubWorldScene.prototype, hub, 'returnUnresumableRun', state, 'unknown-dungeon'),
+        /** "Abandon run" at the defeat: the collapse's money half. */
+        abandonAtDefeat: () => call(DungeonScene.prototype, dungeon, 'applyCollapsePenalty'),
         entry: () => call(DungeonScene.prototype, dungeon, 'guardSavedRun'),
         /** A friend's all-clear, typed in (`RescueCodeService`, no board and no connection). */
         allClear: async () => {
@@ -187,6 +189,14 @@ describe('a run holding the wallet, through the square and the dungeon door (doc
         replaced.dungeon.run['runSeed'] = () => 1;
         await replaced.entry();
         expect(await replaced.poke()).toEqual([250, 700, 0]);
+    });
+
+    it('S15 a second faint abandoned on the spot takes what went back in, and not what was banked', async () => {
+        const h = await harness({ status: 'rescued' });
+        await h.resume(await h.row());
+        await vi.waitFor(() => expect(h.seen).toHaveLength(1));
+        expect(await h.abandonAtDefeat()).toBe(200);
+        expect(await h.poke()).toEqual([0, 750, 0]);
     });
 
     it('S18 rescued by a code and resumed, from the board or the gate', async () => {

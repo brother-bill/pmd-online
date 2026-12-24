@@ -26,7 +26,7 @@ const migration = (version: number) => Object.fromEntries(Array.from({ length: v
 const FIRST = 'tiny-woods';
 const SECOND = 'thunderwave-cave';
 const yes = () => true;
-type Home = { db: DatabaseService; save: SaveService };
+interface Home { db: DatabaseService; save: SaveService }
 
 async function harness(money = 200, bankMoney: number | null = 700) {
     const storage = getRxStorageMemory();
