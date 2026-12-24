@@ -666,6 +666,52 @@ lists drop anything under 0.3%, so a lookalike a place's wiki list names
 and its full list does not show is somewhere under that. Every Gaggle
 Specs, No-Slip Cap and Gravelyrock row is assumed.
 
+### The assumed odds, checked against the ROM (2026-12-23)
+
+**Proposal: `assumedTileOdds` 0.15 → 0.15, no change.** The lists we
+already have (#6021) settle it without a new extraction.
+
+**Method.** A list's odds are a category's share times an item's share in
+it, and both are ratios of small whole numbers. In the two full lists that
+show the seed lookalikes (Mt. Travail and World Abyss, lines 488 and 514),
+the same seven are there, each at weight 1: the Dropeye, Reviser, Slip, Via
+and Dough Seeds, the Mix Elixir and the Oren Berry. On another list, the
+weights of the seeds and berries it does show give the size of one unit,
+and the category's full share less their sum is what the 0.3% cut-off hid.
+
+- **Seven units are missing** (to within rounding) on each of the 15
+  lists of Steam Cave, Chasm Cave, Dark Hill, Hidden Land, Temporal Tower,
+  Mystifying Forest, Surrounded Sea, Miracle Sea, The Nightmare, Spacial
+  Rift, Dark Crater, Concealed Ruins (B1-27F) and Mystery Jungle. Sky Peak
+  Summit Pass fits seven too, less surely. So one unit is each seed
+  lookalike's odds there.
+- **None are missing** at Sealed Ruin, Dusk Forest, Deep Dusk Forest and
+  Treeshroud Forest, which no lookalike list names. That is the control.
+- The food category gives the Gravelyrock the same way: 0.12% to 0.27%
+  where it lies, and nothing at Sealed Ruin or Concealed Ruins.
+
+That the seven hidden units are those seven items is an inference from the
+two lists that name them, not a reading.
+
+**Result.** It solves 132 of our 143 assumed rows. Weighted by floors,
+their mean is **0.150%**: 0.152% for the seed lookalikes, 0.163% for the
+Gravelyrock, and five Wander Gummi rows at 0. One place differs from
+another, from 0.08% (Concealed Ruins) to 0.26% (The Nightmare).
+Without Sky Peak's 21 rows, the least sure, the mean is 0.132%; without
+the Aegis Caves' 15 zeros it is 0.156%. So 0.15 is right to about 0.02.
+
+**What it does not settle.** The Gaggle Specs, the No-Slip Cap, Sky Peak's
+Wander Gummi and Surrounded Sea's Gravelyrock (11 rows) hide among other
+unlisted items, so only "under 0.3%" is known of them.
+
+**Where our map is wrong.** The three Aegis Cave lists add up to 100%
+without a lookalike, so Explorers of Sky has none there and our 15 rows on
+`aegis-cave-rock`, `-ice` and `-steel` are the wiki's error. The Wander
+Gummi is not at Mt. Travail for the same reason, nor, by its usual weight,
+at Spacial Rift. Taking those rows out, or giving each place its own
+figure, moves floors and needs a `GENERATOR_VERSION` bump, so neither is
+proposed here.
+
 ### The draw
 
 On a floor whose `FloorLootKey` a row covers, `rollFloorItem` takes one
@@ -704,9 +750,12 @@ v19.
   #6021's ROM summary into `eos-signature-loot.generated.ts`.
 - #6643 done: **the lookalikes on their EoS dungeons' floors and the Y-Ray
   Specs on deep stalls** (§9), at generator v19.
-- #6643 The assumed 0.15% (`assumedTileOdds`) stands for every lookalike
-  #6021's full lists do not show; the ROM's lists below 0.3% would replace
-  it with measured figures.
+- #6643 done: the assumed 0.15% (`assumedTileOdds`) checked against #6021's
+  lists (§9, 2026-12-23): the mean of the rows it stands for is 0.150%, so
+  it stays.
+- #6643 The lookalike rows Explorers of Sky does not have (15 on the Aegis
+  Caves, the Wander Gummi at Mt. Travail and Spacial Rift) are still on our
+  floors; dropping them belongs with the next generator bump.
 
 ## Sources
 

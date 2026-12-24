@@ -5,7 +5,7 @@
  * Presence is replaceable state: only the latest record means anything. The
  * scenes push it every tick (50 ms in town, 100 ms on a floor), and every
  * push used to be a send, unchanged or not, into the party's ONE ordered,
- * reliable data channel per peer (Trystero 0.26 opens exactly one, and its
+ * reliable data channel per peer (Trystero 0.27 opens exactly one, and its
  * options cannot make it unordered). An intent or a snapshot sent after them
  * waited behind every one: a report with a 44 ms ICE round trip measured a
  * 385 ms game ping, and the peer's presences arrived eight at once together

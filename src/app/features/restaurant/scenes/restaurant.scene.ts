@@ -26,7 +26,7 @@ import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion'
 import { activeGamepad, padButtonPressed, padVector } from '../../../shared/lib/input/gamepad-poll';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { gridOf, kitchenHash } from '../lib/kitchen/kitchen-machine';
-import type { KitchenSetup, KitchenState } from '../lib/kitchen/kitchen-machine';
+import type { KitchenAssists, KitchenSetup, KitchenState } from '../lib/kitchen/kitchen-machine';
 import { chefCell } from '../lib/kitchen/kitchen-machine';
 import type { KitchenDir, KitchenHostInput, KitchenIntent } from '../lib/kitchen/kitchen-protocol';
 import type { KitchenRunSetup } from '../lib/kitchen/kitchen-machine';
@@ -45,7 +45,7 @@ import {
 import { checkpointOf } from '../lib/kitchen/kitchen-run';
 import type { CheckpointMeta } from '../lib/kitchen/kitchen-run';
 import type { RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
-import { bankTotal, cafeLevel, unlockedDishes } from '../lib/economy/restaurant-records';
+import { bankTotal, cafeLevel, unlockedDishes, weeklyBestOf, weeklyServiceKey } from '../lib/economy/restaurant-records';
 import type { RestaurantPayout } from '../lib/economy/restaurant-records';
 import type { PmdRestaurantRecord } from '../lib/economy/restaurant-records';
 import { cafeStyle } from '../lib/economy/restaurant-rewards';
@@ -76,6 +76,11 @@ import { RestaurantLobbyDialogComponent } from '../ui/restaurant-lobby/restauran
 import { SETTINGS_DIALOG } from '../../../core/dialogs/settings.dialog';
 import { RestaurantTitleComponent } from '../ui/title/restaurant-title.component';
 import { JuiceBarDialogComponent } from '../ui/dialog/juice-bar/juice-bar-dialog.component';
+import { WeeklyShiftDialogComponent } from '../ui/dialog/weekly-shift/weekly-shift-dialog.component';
+import type { WeeklyShiftDialogData } from '../ui/dialog/weekly-shift/weekly-shift-dialog.component';
+import { weeklyShiftFor } from '../config/weekly-shift.config';
+import { weeklyShiftSetup } from '../lib/kitchen/weekly-shift';
+import { nextGameWeekRollover } from '../../../shared/lib/time/game-week';
 import { titleDataOf } from '../ui/title/restaurant-title.model';
 import type {
     RestaurantTitleChoice,
@@ -208,11 +213,31 @@ export interface RestaurantSceneData {
     pendingStart?: KitchenSetup;
     /** `pendingStart` is Spinda's tutorial shift (§5.3), which runs on its own layout. */
     pendingTutorial?: boolean;
+    /** `pendingStart` is the Weekly Shift (doc 45 §20), on the week's own layout. */
+    pendingWeekly?: WeeklyShiftMode;
     /**
      * A party's service already running, to spectate once the room is
      * rebuilt in its layout (§1.2, §3.6) — the run id the chefs answered with.
      */
     pendingWatch?: string;
+}
+
+/** The Weekly Shift a service is, for as long as it runs: across a room rebuild and a restart. */
+export interface WeeklyShiftMode {
+    /** The game week it was dealt for. */
+    week: string;
+    /**
+     * The layout the room had before. The week's own is lent (a player may
+     * not have unlocked it), so the room goes back to this one afterwards:
+     * *New run* and the chef's table both start from the room on screen.
+     */
+    home: string;
+}
+
+/** What kind of one-day service `startService` starts; neither field: an ordinary one, or a run. */
+interface ServiceMode {
+    tutorial?: boolean;
+    weekly?: WeeklyShiftMode;
 }
 
 /** A room of one — this client the only chef — runs on the loopback (§3.6, §12). */
@@ -458,6 +483,8 @@ export class RestaurantScene extends DistrictScene {
     private pendingStart?: KitchenSetup;
     /** That service is Spinda's tutorial shift (`RestaurantSceneData.pendingTutorial`). */
     private pendingTutorial = false;
+    /** That service is the Weekly Shift (`RestaurantSceneData.pendingWeekly`). */
+    private pendingWeekly?: WeeklyShiftMode;
     /** A running service to spectate once the rebuilt room is ready (`RestaurantSceneData.pendingWatch`). */
     private pendingWatch?: string;
     /** The run whose snapshot this client is waiting on, to spectate it. */
@@ -491,6 +518,8 @@ export class RestaurantScene extends DistrictScene {
     /** `__pmdTestApi.restaurantBot(true)`: every service this visit is cooked by the crew bot. */
     private autopilot = false;
     private detachAutopilot?: () => void;
+    /** Stop recording `__pmdTestApi.restaurantChefTrail(true)`. */
+    private detachChefTrail?: () => void;
     /** What the crew bot did this visit — the probe's evidence that both clients cooked. */
     private autopilotTally = { states: 0, pressed: 0 };
     /** The crew bot riding this service, if any — its jobs are the probe's diagnosis of a stall. */
@@ -508,6 +537,8 @@ export class RestaurantScene extends DistrictScene {
     private serviceKey = '';
     /** The running service is Spinda's tutorial shift. */
     private tutorialShift = false;
+    /** The running service is the Weekly Shift. */
+    private weeklyShift?: WeeklyShiftMode;
     /** `__pmdTestApi.restaurantTutorialSeconds`: this visit's tutorial length, when a spec shortened it. */
     private debugTutorialSeconds?: number;
     /** The day already settled (a service key or `runId:day`), so a frozen `ended` settles once. */
@@ -532,9 +563,9 @@ export class RestaurantScene extends DistrictScene {
     /**
      * How to rebuild the day on screen (*Restart the day*, §12): the setup
      * the kitchen was built from — a planning checkpoint once one is saved —
-     * and whether the doors then open straight away.
+     * whether the doors then open straight away, and what kind of service it is.
      */
-    private restartFrom?: { setup: KitchenSetup; open: boolean };
+    private restartFrom?: { setup: KitchenSetup; open: boolean; mode: ServiceMode };
     /** The run day whose intro card has been shown (`runId:day`): a restart does not show it twice. */
     private dayCardKey?: string;
     /** The open day card — closed for the player when the countdown ends, solo or party (R20). */
@@ -576,6 +607,7 @@ export class RestaurantScene extends DistrictScene {
         this.palette = paletteFor(visit.paletteDungeon ?? DEFAULT_PALETTE_DUNGEON);
         this.pendingStart = visit.pendingStart;
         this.pendingTutorial = visit.pendingTutorial === true;
+        this.pendingWeekly = visit.pendingWeekly;
         this.pendingWatch = visit.pendingWatch;
     }
 
@@ -613,6 +645,7 @@ export class RestaurantScene extends DistrictScene {
         this.resetMoveFilter();
         this.serviceKey = '';
         this.tutorialShift = false;
+        this.weeklyShift = undefined;
         this.debugTutorialSeconds = undefined;
         this.settledKey = undefined;
         this.checkpointKey = undefined;
@@ -760,11 +793,13 @@ export class RestaurantScene extends DistrictScene {
         this.onFrame('update', tick);
         const pending = this.pendingStart;
         const tutorial = this.pendingTutorial;
+        const weekly = this.pendingWeekly;
         const watch = this.pendingWatch;
         this.pendingStart = undefined;
         this.pendingTutorial = false;
+        this.pendingWeekly = undefined;
         this.pendingWatch = undefined;
-        if (pending) await this.startService(pending, { tutorial });
+        if (pending) await this.startService(pending, { tutorial, weekly });
         else if (watch) await this.watchService(watch);
         else if (this.mapPreview.active()) {
             // A developer map preview (Dev tools → Maps → Map browser)
@@ -1179,7 +1214,7 @@ export class RestaurantScene extends DistrictScene {
 
     /**
      * What walking in shows: *Continue — Day N*, *New run*, *Cook together*,
-     * *Juice Bar*, *Records*, *Settings*. Closing it leaves the player in the café, where
+     * *Weekly Shift*, *Juice Bar*, *Records*, *Settings*. Closing it leaves the player in the café, where
      * the chef's table and Spinda are still a walk-up away.
      */
     private async openTitle(): Promise<void> {
@@ -1221,6 +1256,10 @@ export class RestaurantScene extends DistrictScene {
             case 'together':
                 await this.openChefTable();
                 return;
+            case 'weekly':
+                if (await this.offerTutorialFirst()) return;
+                await this.openWeeklyShift();
+                return;
             case 'juiceBar':
                 // Not cooking: the kitchen's tutorial does not gate it.
                 await this.openJuiceBar();
@@ -1235,6 +1274,50 @@ export class RestaurantScene extends DistrictScene {
                 await this.openTitle();
                 return;
         }
+    }
+
+    /**
+     * The Weekly Shift's card (doc 45 §20.3): what this week fixes, your best
+     * at it, and the assists to take in. *Start* deals it; anything else is
+     * the title card again. Its layout may be another room's, or one this
+     * café has not unlocked: `startService` rebuilds the room for it, and
+     * `WeeklyShiftMode.home` brings this one back.
+     */
+    private async openWeeklyShift(): Promise<void> {
+        const week = this.serverClock.gameWeek();
+        const shift = weeklyShiftFor(week);
+        if (!shift) return;
+        const record = await this.records.load().catch(() => this.records.record());
+        if (!this.scene.isActive() || this.inService || this.dialogBusy) return;
+        const now = this.serverClock.now();
+        this.dialogBusy = true;
+        const ref = this.dialogService.open<WeeklyShiftDialogComponent, WeeklyShiftDialogData, KitchenAssists>(WeeklyShiftDialogComponent, {
+            data: {
+                shift,
+                best: weeklyBestOf(record, week),
+                paid: record.weekly?.week === week && record.weekly.paid,
+                msLeft: nextGameWeekRollover(now).getTime() - now.getTime(),
+            },
+        });
+        const assists = await firstValueFrom(ref.closed);
+        this.dialogBusy = false;
+        if (!this.scene.isActive() || this.inService) return;
+        if (!assists) {
+            await this.openTitle();
+            return;
+        }
+        const chef = { peer: this.session.selfId, species: this.leaderDexId };
+        await this.startService(weeklyShiftSetup(shift, chef, assists), { weekly: { week, home: this.blueprintId } });
+    }
+
+    /** The Weekly Shift is over: the room it was started from, and the title card. */
+    private async leaveWeeklyRoom(weekly: WeeklyShiftMode): Promise<void> {
+        if (weekly.home === this.blueprintId) {
+            await this.openTitle();
+            return;
+        }
+        // The rebuilt room opens the title card itself (`onDistrictReady`).
+        this.restartVisit({ blueprintId: weekly.home, paletteDungeon: this.palette.dungeonId } satisfies RestaurantSceneData);
     }
 
     /** A fresh solo run of up to ten days (§13) on the room on screen. */
@@ -1294,7 +1377,7 @@ export class RestaurantScene extends DistrictScene {
         this.dialogBusy = true;
         const ref = this.dialogService.open<RestaurantRecordsBoardComponent, RecordsBoardView>(
             RestaurantRecordsBoardComponent,
-            { data: recordsBoardOf(record) },
+            { data: recordsBoardOf(record, this.serverClock.gameWeek()) },
         );
         await firstValueFrom(ref.closed);
         this.dialogBusy = false;
@@ -1656,7 +1739,7 @@ export class RestaurantScene extends DistrictScene {
     /** Start a service from a setup. Public for the lobby (R3) to call with its own. */
     async startService(
         setup: KitchenSetup = this.quickStartSetup(),
-        options: { tutorial?: boolean } = {},
+        options: ServiceMode = {},
     ): Promise<void> {
         if (this.inService || !this.player?.sprite) return;
         // A service runs in the room on screen, or not at all: the walker's
@@ -1672,16 +1755,18 @@ export class RestaurantScene extends DistrictScene {
                 paletteDungeon: this.palette.dungeonId,
                 pendingStart: setup,
                 pendingTutorial: options.tutorial === true,
+                ...(options.weekly ? { pendingWeekly: options.weekly } : {}),
             } satisfies RestaurantSceneData);
             return;
         }
-        // Spinda's shift is always a room of one, party or not.
-        const solo = options.tutorial === true || soloSetup(setup, this.session.selfId);
+        // Spinda's shift and the Weekly Shift are always a room of one, party or not.
+        const solo = options.tutorial === true || options.weekly !== undefined || soloSetup(setup, this.session.selfId);
         const kitchen = KitchenLink.start(this.kitchenSession, setup, solo);
-        this.restartFrom = { setup, open: setup.resume !== undefined };
+        this.restartFrom = { setup, open: setup.resume !== undefined, mode: options };
         if (setup.resume) this.savedCheckpoint = setup.resume;
         else if (setup.run) this.savedCheckpoint = undefined;
-        await this.enterService(kitchen, kitchenRunId(setup.seed), options.tutorial === true);
+        const serviceKey = options.weekly ? weeklyServiceKey(options.weekly.week) : kitchenRunId(setup.seed);
+        await this.enterService(kitchen, serviceKey, options.tutorial === true, options.weekly);
     }
 
     /**
@@ -1722,7 +1807,7 @@ export class RestaurantScene extends DistrictScene {
     }
 
     /** Service mode on a live link: the machine owns the room, drawn and published from its state. */
-    private async enterService(kitchen: KitchenLink, serviceKey: string, tutorial: boolean): Promise<void> {
+    private async enterService(kitchen: KitchenLink, serviceKey: string, tutorial: boolean, weekly?: WeeklyShiftMode): Promise<void> {
         // Before the link is the room's: the pick the café had between services.
         this.songs?.serviceStarting();
         this.kitchen = kitchen;
@@ -1730,6 +1815,7 @@ export class RestaurantScene extends DistrictScene {
         this.resetMoveFilter();
         this.serviceKey = serviceKey;
         this.tutorialShift = tutorial;
+        this.weeklyShift = weekly;
         this.settledKey = undefined;
         this.checkpointKey = undefined;
         this.leaveAtPlanning = false;
@@ -2013,9 +2099,14 @@ export class RestaurantScene extends DistrictScene {
             return;
         }
         const tutorial = this.tutorialShift;
+        const weekly = this.weeklyShift;
         let payout: RestaurantPayout;
         try {
-            payout = await this.records.settle(state, tutorial ? `tutorial:${this.serviceKey}` : this.serviceKey);
+            payout = await this.records.settle(
+                state,
+                tutorial ? `tutorial:${this.serviceKey}` : this.serviceKey,
+                weekly && { week: weekly.week, devTouched: this.kitchenSession.devTouched },
+            );
             if (tutorial) await this.records.completeTutorial();
         } catch (error) {
             // An unwritable save must not strand the player behind a closed
@@ -2043,7 +2134,7 @@ export class RestaurantScene extends DistrictScene {
             RestaurantResultsComponent,
             {
                 data: {
-                    mode: tutorial ? 'tutorial' : state.run ? 'run' : 'service',
+                    mode: tutorial ? 'tutorial' : weekly ? 'weekly' : state.run ? 'run' : 'service',
                     summary: resultsSummary(state, gridOf(state).blueprint.nameKey),
                     payout,
                     host: kitchen.isHost,
@@ -2092,6 +2183,10 @@ export class RestaurantScene extends DistrictScene {
             this.walkOut();
             return;
         }
+        if (weekly) {
+            await this.leaveWeeklyRoom(weekly);
+            return;
+        }
         // A run that is over goes back to the title card (§13.1), after the run summary above.
         if (run) await this.openTitle();
     }
@@ -2137,7 +2232,7 @@ export class RestaurantScene extends DistrictScene {
         const checkpoint = kitchen.self < 0 ? null : checkpointOf(kitchen.state, this.checkpointMeta());
         if (checkpoint) {
             this.savedCheckpoint = checkpoint;
-            if (this.restartFrom) this.restartFrom = { setup: { ...this.restartFrom.setup, resume: checkpoint }, open: true };
+            if (this.restartFrom) this.restartFrom = { ...this.restartFrom, setup: { ...this.restartFrom.setup, resume: checkpoint }, open: true };
             await this.records.saveCheckpoint(checkpoint).catch(this.crashReports.reportRejection('restaurant/save-checkpoint'));
         }
         if (this.leaveAtPlanning && this.kitchen === kitchen && this.scene.isActive()) {
@@ -2296,13 +2391,14 @@ export class RestaurantScene extends DistrictScene {
      * *Restart the day* (§12): rebuild the day from where it began — the run's
      * first setup on day 1, its planning checkpoint after — and open the
      * doors on it. The same RNG, so the same customers in the same order: a
-     * restart cannot reroll a bad day (§13.4).
+     * restart cannot reroll a bad day (§13.4). Spinda's shift and the Weekly
+     * Shift restart as themselves.
      */
     private async restartDay(): Promise<void> {
         const from = this.restartFrom;
         if (!from) return;
         this.endService();
-        await this.startService(from.setup);
+        await this.startService(from.setup, from.mode);
         const kitchen = this.kitchen;
         if (from.open && kitchen) {
             kitchen.host({ kind: 'open', roster: from.setup.chefs.map(chef => ({ ...chef })) });
@@ -2610,6 +2706,26 @@ export class RestaurantScene extends DistrictScene {
         };
     }
 
+    /**
+     * `__pmdTestApi.restaurantChefTrail(on)`: record the local chef on EVERY
+     * tick the machine applies, from now until `false` or the service's end.
+     * Returns the live list, which grows as ticks land, or null with no
+     * service (or when turned off). `restaurantState()` read once a frame
+     * misses ticks: a late frame applies up to `maxCatchUpTicks` at once.
+     */
+    debugRestaurantChefTrail(on: boolean): { tick: number; x: number; move: number; run: boolean }[] | null {
+        this.detachChefTrail?.();
+        this.detachChefTrail = undefined;
+        if (!on || !this.kitchen) return null;
+        const trail: { tick: number; x: number; move: number; run: boolean }[] = [];
+        const session = this.kitchenSession;
+        this.detachChefTrail = session.onEveryApplied(state => {
+            const chef = state.chefs[session.me];
+            if (chef) trail.push({ tick: state.tick, x: chef.x, move: chef.move, run: chef.run === 1 });
+        });
+        return trail;
+    }
+
     /** `__pmdTestApi.restaurantIntent()`: untrusted input, parsed like a wire payload. */
     debugRestaurantIntent(raw: unknown): boolean {
         const intent = parseKitchenIntent(raw);
@@ -2773,6 +2889,7 @@ export class RestaurantScene extends DistrictScene {
         const pilot = new KitchenAutopilot();
         this.pilot = pilot;
         const session = this.kitchenSession;
+        session.noteAutopilot();
         const tally = this.autopilotTally;
         this.detachAutopilot = session.onEveryApplied(state => {
             tally.states += 1;

@@ -10,11 +10,14 @@ import { getPMDMove } from '../../../shared/lib/pokemon-data';
 import type { ColosseumSide, ConsumableUse } from './colosseum-types';
 
 /**
- * Hop-in, solo (doc 64 §3.6): once the bell rings the player may take
- * control of any fighter on their army at any turn boundary, and the bout
- * waits for their order on each of its turns. They may switch to
- * another fighter or hand control back to the AI whenever they like, and
- * take it again later.
+ * Hop-in, solo (doc 64 §3.6): the player may take control of any fighter
+ * on their army at any turn boundary, and the bout waits for their order on
+ * each of its turns. They may switch to another fighter or hand control back
+ * to the AI whenever they like, and take it again later.
+ *
+ * The bell is what opens control. Since 2026-12-22 it rings before turn 1 of
+ * every bout (`hopInChance`, `hopInBellTurns`), so the player never hears of
+ * it; a save from before may still hold a later one (`hop.at`).
  *
  * ## What it does to the seed
  *
@@ -340,8 +343,13 @@ const refuseHop = <B extends HopBoutRecord>(reason: HopRefusal): HopStep<B> => (
 /**
  * The bell rang: open control on this bout record (nothing is spent until
  * the player takes a fighter). Keyed by the record's seed, once.
+ *
+ * Turns the record already holds as watched stay behind the watermark: a
+ * bout sealed when the bell rang later can be reopened with turns watched
+ * and no hop, and its orders for them would be refused one by one. The turn
+ * of the last use is not one of them: its order comes after the use.
  */
-export function openBoutHop<B extends HopBoutRecord>(
+export function openBoutHop<B extends InputBoutRecord>(
     record: B,
     ctx: HopRunContext,
     sealedSeed: number,
@@ -352,7 +360,9 @@ export function openBoutHop<B extends HopBoutRecord>(
     if (record.hop) return refuseHop('stale');
     const at = testBell !== undefined && ctx.hopIns < C.hopInPerRun ? testBell : boutHopOffer(record, ctx);
     if (at === null) return refuseHop('phase');
-    return { ok: true, record: { ...record, hop: { at, id: null, orders: [], seen: at - 1 } }, spent: false };
+    const lastUse = record.uses?.[record.uses.length - 1]?.turn ?? 0;
+    const seen = Math.max(at - 1, record.seen ?? 0, lastUse - 1);
+    return { ok: true, record: { ...record, hop: { at, id: null, orders: [], seen } }, spent: false };
 }
 
 /** The AI is about to play `turn`: saved on the record before it is shown. */

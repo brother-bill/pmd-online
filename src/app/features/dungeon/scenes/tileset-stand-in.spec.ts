@@ -10,8 +10,8 @@ import { TILESET_STAND_IN, type TilesetChoice } from '../lib/dungeon-renderer/du
  * timed-out request on a degraded link) threw "Tileset not found" out of
  * `buildDungeon`, at entry or after `advanceFloor` had torn the last floor
  * down, and the player sat on a black floor. The build now wears a
- * stand-in and says so once; only a floor nothing at all would dress still
- * throws.
+ * stand-in and says so once. A floor nothing at all would dress is
+ * `tileset-offline.spec.ts`.
  *
  * The scene is the prototype over a fake, as `story-run-tileset.spec.ts`
  * does. A dojo bout is the shortest build (`buildDojoFloor` straight after
@@ -69,13 +69,6 @@ describe('a floor whose tileset will not load still builds (iPhone audit F5)', (
 
         expect(buildDojoFloor).toHaveBeenCalledExactlyOnceWith('MtBlaze');
         expect(crashReports.captureDegradation).not.toHaveBeenCalled();
-    });
-
-    it('still throws when neither the tileset nor any stand-in loads', async () => {
-        const { build, buildDojoFloor } = fakeScene(undefined);
-
-        await expect(build('MtBlaze')).rejects.toThrow('Tileset not found: MtBlaze');
-        expect(buildDojoFloor).not.toHaveBeenCalled();
     });
 
     it('offers a cached tileset, then the last stand-in, to a run with none of its own', async () => {

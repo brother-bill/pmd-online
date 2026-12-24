@@ -1,5 +1,5 @@
 import { WORLD_FRIENDS_TOKEN_MAX_CHARS, WORLD_PROTOCOL_VERSION, WORLD_REGION_ROOMS, mulberry32, type WorldRoomKey } from '@singularity/pmd-contracts';
-import type { DataPayload } from 'trystero';
+import type { DataPayload } from './room-transport';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FakeWorldSocket as FakeSocket, fakeCafeState } from '../../../../testing/fake-world-socket';
 import { WorldRoom, WorldTicketRefusal, worldRoomKeyFor, type WorldRoomStatus } from './world-room';
@@ -1397,14 +1397,6 @@ describe('WorldRoom (doc 50 §7)', () => {
     });
 
     describe('the rest of the Room shape', () => {
-        it('throws on media and request actions', async () => {
-            const h = harness();
-            await h.openIn('hub');
-            expect(() => h.room.addStream()).toThrow(/no media/);
-            expect(() => h.room.addTrack()).toThrow(/no media/);
-            expect(() => h.room.makeAction('probe', { kind: 'request' })).toThrow(/request/);
-        });
-
         it('pings a peer in the room with the socket’s latest round trip', async () => {
             const h = harness();
             await vi.advanceTimersByTimeAsync(0);

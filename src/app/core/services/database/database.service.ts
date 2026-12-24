@@ -1138,8 +1138,25 @@ export class DatabaseService {
         return operation;
     }
 
+    /** Told, before anything is written, that the local save is about to be replaced (`onSaveReplaced`). */
+    private readonly replaceListeners = new Set<() => void>();
+
+    /**
+     * Hear every wholesale replacement of the local save (a restore, an
+     * import, a reset, a recreate), synchronously and before the first of its
+     * writes. For what must not take those writes for play: the roster rows'
+     * push, which would send an import's wipe as a release of every Pokémon
+     * (doc 96 §6.3). Returns the unsubscribe.
+     */
+    onSaveReplaced(listener: () => void): () => void {
+        this.replaceListeners.add(listener);
+        return () => { this.replaceListeners.delete(listener); };
+    }
+
     replaceSave<T>(replace: () => Promise<T>): Promise<T> {
         this.saveEpoch.set(this.saveGeneration + 1);
+        // (`?.`: the specs' constructor-less doubles have no field.)
+        this.replaceListeners?.forEach(listener => listener());
         const operation = (this.saveOperations ?? Promise.resolve()).then(replace);
         this.saveOperations = operation.then(() => undefined, () => undefined);
         return operation;
@@ -2099,6 +2116,7 @@ export class DatabaseService {
         }
         const database = this.database;
         if (database) {
+            this.replaceListeners.forEach(listener => listener());
             // Not open while it is removed: its closes are this tab's own.
             this.database = null;
             this.openCollections = null;

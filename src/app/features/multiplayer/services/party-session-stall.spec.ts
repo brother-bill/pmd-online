@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -13,7 +13,7 @@ import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
  * day 2026-12-02: "Error: Trystero: data channel stopped draining", from
  * `send < Promise.all < send` in the Trystero chunk).
  *
- * The fake room below sends the way Trystero 0.26's action wire does
+ * The fake room below sends the way Trystero 0.27's action wire does
  * (`@trystero-p2p/core`, `action-wire.mjs`): a broadcast is one `Promise.all`
  * over the active peers, and a frame for a peer whose channel stays over its
  * `bufferedAmountLowThreshold` waits `backpressureWaitTimeoutMs` (10 s) and
@@ -27,7 +27,7 @@ import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
  * later, named nobody, and the stalled peer stayed seated.
  */
 
-/** Trystero 0.26's `backpressureWaitTimeoutMs`. */
+/** Trystero 0.27's `backpressureWaitTimeoutMs`. */
 const TRYSTERO_DRAIN_WAIT_MS = 10_000;
 
 const ALICE = 'aliceAAAAAAAAAAAAAAA';

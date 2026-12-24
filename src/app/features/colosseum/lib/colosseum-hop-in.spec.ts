@@ -20,6 +20,7 @@ import {
     type HopBoutRecord,
     type HopRunContext,
     type HopStep,
+    type InputBoutRecord,
 } from './colosseum-hop-in';
 import { ColosseumSim } from './colosseum-sim';
 import type { ColosseumEvent, ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
@@ -39,7 +40,14 @@ function ok(held: Held, step: HopStep<HopBoutRecord>): Held {
     return { record: step.record, hopIns: held.hopIns + (step.spent ? 1 : 0) };
 }
 
-/** An open bout on ladder row `row` (the Finale's bell always rings), the army red. */
+/** `BALANCE` with other bell odds for one test (the shipped ones open control before turn 1 of every bout). */
+function bell(chance: number, turns: [number, number]): void {
+    const { hopInChance, hopInBellTurns } = C;
+    onTestFinished(() => void Object.assign(C, { hopInChance, hopInBellTurns }));
+    Object.assign(C, { hopInChance: hopInChance.map(() => chance), hopInBellTurns: turns });
+}
+
+/** An open bout on ladder row `row`, the army red. */
 const sealed = (seed = SEED): Held => ({ record: { seed }, hopIns: 0 });
 const ctx = (held: Held, row = FINALE, side: 'red' | 'blue' = 'red'): HopRunContext => ({ side, row, hopIns: held.hopIns });
 
@@ -72,7 +80,16 @@ beforeEach(() => {
 });
 
 describe('the hop-in bell', () => {
+    it('opens control before turn 1 of every bout, for as many bouts as a run has (owner, 2026-12-22)', () => {
+        for (let row = 0; row < C.hopInChance.length; row++) {
+            for (let seed = 1; seed < 60; seed++) expect(hopInBell(seed, row)).toBe(1);
+        }
+        expect(C.hopInChance).toHaveLength(C.ladder.length);
+        expect(C.hopInPerRun).toBe(C.bouts);
+    });
+
     it('is a function of the sealed seed and the bout, on its own stream', () => {
+        bell(0.35, [3, 8]);
         for (let seed = 1; seed < 40; seed++) {
             expect(hopInBell(seed, 3)).toBe(hopInBell(seed, 3));
         }
@@ -81,14 +98,13 @@ describe('the hop-in bell', () => {
         expect(rings.length).toBeLessThan(140);
     });
 
-    it('never rings where its chance is 0, always rings in the Finale, inside the configured turns', () => {
-        const [lo, hi] = C.hopInBellTurns;
-        for (let seed = 1; seed < 60; seed++) {
-            expect(hopInBell(seed, 0)).toBeNull();
-            const bell = hopInBell(seed, FINALE)!;
-            expect(bell).toBeGreaterThanOrEqual(lo);
-            expect(bell).toBeLessThanOrEqual(hi);
-        }
+    it('never rings where its chance is 0, always rings where it is 1, inside the configured turns', () => {
+        bell(1, [3, 8]);
+        const at = Array.from({ length: 60 }, (_, s) => hopInBell(s + 1, FINALE)!);
+        expect(Math.min(...at)).toBe(3);
+        expect(Math.max(...at)).toBe(8);
+        bell(0, [3, 8]);
+        for (let seed = 1; seed < 60; seed++) expect(hopInBell(seed, FINALE)).toBeNull();
     });
 
     it('is offered only while the run has a hop-in left, and replays once answered', () => {
@@ -121,7 +137,21 @@ describe('control from the bell on: take, switch, hand back, take again', () => 
         expect(hopPilot(open.record.hop)).toBeNull();
     });
 
+    it('keeps what an older save already watched behind the watermark, the turn of its last use left open', () => {
+        // Sealed when the bell rang later, and reopened with no hop on it.
+        const r = sealed();
+        const hopOf = (watched: Partial<InputBoutRecord>) =>
+            ok(r, openBoutHop({ ...r.record, ...watched }, ctx(r), SEED)).record.hop!;
+        expect(hopOf({ seen: 3 })).toEqual({ at: 1, id: null, orders: [], seen: 3 });
+        expect(hopOf({ uses: [{ turn: 0, item: 'blast_seed', target: 'b0' }] }).seen).toBe(0);
+        expect(hopOf({ seen: 2, uses: [{ turn: 4, item: 'blast_seed', target: 'b0' }] }).seen).toBe(3);
+        const open = { ...r, record: { ...r.record, seen: 3, hop: hopOf({ seen: 3 }) } };
+        expect(order(open, { turn: 3, id: 'r0', type: 'wait' })).toEqual({ ok: false, reason: 'stale' });
+        expect(order(open, { turn: 4, id: 'r0', type: 'wait' }).ok).toBe(true);
+    });
+
     it('rings a test bell on a bout whose seed would not, while hop-ins are left', () => {
+        bell(0, [1, 1]);
         const r = sealed();
         expect(boutHopOffer(r.record, ctx(r, 0))).toBeNull();
         expect(openBoutHop(r.record, ctx(r, 0), SEED)).toEqual({ ok: false, reason: 'phase' });

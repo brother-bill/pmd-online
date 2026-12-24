@@ -98,8 +98,11 @@ describe('tapReadsOn: which taps on the page read the story on', () => {
 
 describe('StoryTapAdvanceService', () => {
     let driving: (element: Element | null) => boolean;
+    /** The replies of a question are up in the box `open()` registers. */
+    let asking: boolean;
 
     beforeEach(() => {
+        asking = false;
         driving = () => true;
         TestBed.configureTestingModule({
             providers: [{ provide: DialogService, useValue: { drivesInput: (el: Element | null) => driving(el) } }],
@@ -120,7 +123,7 @@ describe('StoryTapAdvanceService', () => {
         const page = buildPage();
         const service = TestBed.inject(StoryTapAdvanceService);
         const advance = vi.fn();
-        const release = service.register({ element: page.box, advance });
+        const release = service.register({ element: page.box, advance, asking: () => asking });
         return { ...page, service, advance, release };
     }
 
@@ -137,11 +140,11 @@ describe('StoryTapAdvanceService', () => {
         const service = TestBed.inject(StoryTapAdvanceService);
         // The listeners are already up for an older box, so the press is seen…
         const older = vi.fn();
-        service.register({ element: add('<div></div>'), advance: older });
+        service.register({ element: add('<div></div>'), advance: older, asking: () => false });
         page.el('canvas').dispatchEvent(new Event('pointerdown', { bubbles: true }));
         // …the tap opens this box, and its click lands on the new backdrop.
         const advance = vi.fn();
-        service.register({ element: page.box, advance });
+        service.register({ element: page.box, advance, asking: () => asking });
         page.el('backdrop').dispatchEvent(new MouseEvent('click', { bubbles: true }));
         expect(advance).not.toHaveBeenCalled();
         expect(older).not.toHaveBeenCalled();
@@ -194,6 +197,22 @@ describe('StoryTapAdvanceService', () => {
         expect(advance).not.toHaveBeenCalled();
     });
 
+    it('says a question is up only for the newest box, and only while that box has the input', () => {
+        const { service, release } = open();
+        expect(service.asking()).toBe(false);
+        asking = true;
+        expect(service.asking()).toBe(true);
+        driving = () => false; // a prompt opened over it
+        expect(service.asking()).toBe(false);
+        driving = () => true;
+        const releaseNewer = service.register({ element: add('<div></div>'), advance: vi.fn(), asking: () => false });
+        expect(service.asking()).toBe(false);
+        releaseNewer();
+        expect(service.asking()).toBe(true);
+        release();
+        expect(service.asking()).toBe(false);
+    });
+
     it('stays quiet while another surface is on top of the box (a prompt, a claimed menu)', () => {
         const { el, advance } = open();
         driving = () => false;
@@ -207,7 +226,7 @@ describe('StoryTapAdvanceService', () => {
     it('speaks only to the newest of two stacked boxes, and to the older once it closes', () => {
         const { el, advance: older, service } = open();
         const newer = vi.fn();
-        const releaseNewer = service.register({ element: add('<div class="second-box"></div>'), advance: newer });
+        const releaseNewer = service.register({ element: add('<div class="second-box"></div>'), advance: newer, asking: () => false });
         tap(el('backdrop'));
         expect(newer).toHaveBeenCalledTimes(1);
         expect(older).not.toHaveBeenCalled();
@@ -221,7 +240,7 @@ describe('StoryTapAdvanceService', () => {
         const added = vi.spyOn(document, 'addEventListener');
         const removed = vi.spyOn(document, 'removeEventListener');
         const { el, advance, release, service } = open();
-        const second = service.register({ element: add('<div></div>'), advance: vi.fn() });
+        const second = service.register({ element: add('<div></div>'), advance: vi.fn(), asking: () => false });
         // One pair for both boxes.
         expect(added.mock.calls.filter(([type]) => type === 'click' || type === 'pointerdown')).toHaveLength(2);
         second();

@@ -20,8 +20,8 @@
  *    client runs a `KitchenBot` for its own chef only and submits through
  *    its own session, the way a key press does. The room counts the JSON
  *    each action carries, which is what Trystero puts in a data channel
- *    after its 36-byte chunk header (a 32-byte action id, nonce, tag,
- *    progress — `@trystero-p2p/core`'s `action-wire`) and before SCTP/DTLS's
+ *    after its 36-byte frame header (version, kind, a 32-byte action id, the
+ *    metadata's length — `@trystero-p2p/core`'s `action-wire`) and before SCTP/DTLS's
  *    own framing.
  *
  * `scripts/mp-restaurant.mjs` is the online twin of (2): two real browsers

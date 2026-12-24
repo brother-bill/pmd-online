@@ -25,13 +25,14 @@ the data, `quiz-sitting.ts` the rules, and the scene asks the questions.
 - **Result.** The nature with the highest total. A tie goes to one of the
   tied natures at random (owner, 2026-12-02; `leadingNature`), so a nature's
   place in the table gives it no advantage.
-- **Starter.** The nature offers both Pokémon of its pair and the player
-  picks which one they are, or opens the full list with "Neither, let me
-  choose".
+- **Starter.** The nature offers three Pokémon, both of its pair and then its
+  newcomer ("Generation 5 to 9 starters" below), and the player picks which one
+  they are, or opens the full list with "None of these, let me choose".
 - **Gender.** There is no gender question. It comes from the nature
-  (`starter-gender.ts`): the pair's first Pokémon is male, its second female.
-  A starter picked outside the pair takes the column it sits in most often
-  across the table, and on a tie one roll from the species' ratio.
+  (`starter-gender.ts`): the pair's first Pokémon is male, its second female,
+  and the newcomer what its row says. A starter picked outside the three takes
+  the gender most of its rows give it, and on a tie one roll from the species'
+  ratio.
 
 ## Against the original games
 
@@ -69,19 +70,20 @@ itself refused automated reads).
 ## Starters outside the table
 
 **A deviation from Explorers of Sky** (owner, 2026-12-06, on a players'
-request). "Neither, let me choose" opens the table's nineteen starters and
-Klefki, which no Explorers game offers as a starter. Klefki is an extra
+request). "None of these, let me choose" opens the table's nineteen starters,
+the fifteen newcomers and Klefki, which no Explorers game offers as a starter. Klefki is an extra
 there and nowhere else:
 
 - **Not in any nature's pair.** `nature_to_pokemon` is untouched, so no quiz
   result suggests Klefki, and the scoring, the balanced question draw and the
   fairness simulation (`QUIZ_HERO_SPECIES`) still cover the nineteen alone.
-- **The lists.** `QUIZ_STARTER_SPECIES` is still the table's nineteen.
+- **The lists.** `QUIZ_STARTER_SPECIES` is still the table's nineteen,
+  `NEWCOMER_STARTER_SPECIES` the fifteen newcomers.
   `EXTRA_STARTER_SPECIES` holds the extras (`['Klefki']`), and
-  `CHOOSABLE_STARTER_SPECIES` (both, A to Z) is what the grid shows and what
+  `CHOOSABLE_STARTER_SPECIES` (all 35, A to Z) is what the grid shows and what
   `isQuizStarter` accepts (`quiz-sitting.ts`).
 - **What an extra hero gets.** It carries no nature, like any pick outside
-  the verdict's pair, so the Guild Register files no quiz mint for it. Its
+  the verdict's three, so the Guild Register files no quiz mint for it. Its
   gender is rolled once from the species' ratio, because the table never
   names it (`starter-gender.ts`). Its home is the regular tent and house,
   as every hero's is in 2D; no starter needs home art (doc 56 §3).
@@ -158,9 +160,21 @@ player leans to.
 _Provenance: written by a fleet job (2026-12-23) from the owner's brief and
 the owner's note of 2026-12-22. Only what is under "Decided" is decided._
 
-Built so far: the contract and the client's data (steps 1 and 2 under "What
-the build has to cover"), and Chespin as a partner (Decided 4), on 2026-12-23.
-No player is offered a newcomer as a hero yet.
+Built on 2026-12-23: all four steps under "What the build has to cover". The
+third card and the longer list (step 3) wait on two things before they ship:
+
+- **The owner's yes to the pictures** (Decided 1), below.
+- **A backend deploy.** `pmd-online.com/api/version` said `e273296`
+  (2026-12-22) when this was checked on 2026-12-23. The `pmd-contracts` that
+  commit pins has no newcomer table, so that server answers a newcomer's
+  registration with a 400. Singularity's `main` pins one that has it. Deploy
+  api-time from there first, and read `/api/version` again before the client
+  ships.
+
+| | Three cards | The full list |
+|---|---|---|
+| Phone, upright | ![Three cards on a phone](personality-quiz-newcomers-cards-phone.png) | ![The full list on a phone](personality-quiz-newcomers-list-phone.png) |
+| Computer | ![Three cards on a computer](personality-quiz-newcomers-cards-computer.png) | ![The full list on a computer](personality-quiz-newcomers-list-computer.png) |
 
 The owner, 2026-12-22: "What about
 starters from the other generations too? gen 7 8 9? they are likely missing
@@ -335,12 +349,19 @@ What each part involves:
 - **Gender.** `starterGender` answers a nature's own newcomer with the
   table's gender. A newcomer picked from the full list takes the gender its
   rows lean to, and Grookey, with one of each, takes the roll. The nature's
-  own newcomer is `starterGender`'s last argument: the scene passes it, and the
-  dialog has to once it shows the third card, or a Naive Grookey's card would
-  show a roll.
+  own newcomer is `starterGender`'s last argument: the scene and the dialog
+  both pass it, or a Naive Grookey's card would show a roll.
 - **The dialog.** Three cards, the newcomer third and marked suggested in the
-  full list. The full list grows from 20 to 35. "The {{nature}} nature suits
-  these two" and "The two Pokémon..." change in en, es and ja.
+  full list, which grew from 20 to 35. The cards stand side by side, or one
+  under the other where the dialog is under 480px wide (an upright phone).
+  The list's tiles share out the box they are in: on a computer at least four
+  columns and three rows, three pages, from 1280x720 to 2560x1440 and at
+  1024x768. On an upright phone the names are the dialog title's size and the
+  types and "Suggested for you" the story box's, on the cards and in the list,
+  which is two columns and ten a page at 390x844.
+  "Suits these two" and "The two Pokémon..." became three in en, es and ja,
+  and "Neither, let me choose" became "None of these, let me choose" (en and
+  ja; the Spanish already fits three).
 - **The register.** `isStarterForNature` accepts the newcomer, still one row
   per nature (doc 28 §3). `REGISTER_SPECIES_DEX` has a row for each of
   the fifteen. `starter-mint.ts` asks `isStarterForNature`

@@ -138,6 +138,7 @@ import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
 import type { FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.config';
 import type { ZoneSceneData } from '../../../core/scenes/district-kit/zone-scene-data';
 import type { HomeVisitResult } from '../ui/dialog/home-visit-dialog/home-visit-dialog.component';
+import { visitedHome } from '../view-3d/rooms/pack-home-visit';
 import { residentLook, type HomeResidentSnap } from '../../../shared/lib/home-snapshot/home-snapshot';
 import type { AccessoryLook } from '../../../shared/config/accessories.config';
 import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
@@ -3851,17 +3852,21 @@ export class PlotScene extends DistrictScene {
      * put between the door opening and the press — which is how
      * `furniture-anchoring`'s sit case failed at `--workers=4` and passed
      * alone.
+     *
+     * A room still to be staged counts as one. When the editor closes on
+     * another room, `updateRoomWalker` picks the player's own again and the
+     * room watcher restages it a beat later; between the two, `homeInteract()`
+     * already names that room while the walker stands on the old one's
+     * floor, where the key finds no door (`base-terrain`, nightly 2026-12-21).
      */
     private get interactSwallowed(): boolean {
         // Seated, the ONLY thing any key does is stand up, and the keydown
         // handler asks that first — so the seat grace is the whole answer.
         if (this.sitting) return Date.now() - this.sitting.at < STAND_UP_GRACE_MS;
-        if (this.dialogBusy || this.departing || this.dialogService.hasOpenDialogs()) return true;
-        if (this.visitBusy) return true;
-        if (this.editor.open()) return true;
-        return (
-            this.interiorOpen && Date.now() - this.interiorEnteredAt <= INTERIOR_DOOR_GUARD_MS
-        );
+        if (this.dialogBusy || this.departing || this.visitBusy || this.isUiCaptured()) return true;
+        if (!this.interiorOpen) return false;
+        return !this.sameShape(this.viewRoom() ?? tentRoom()) ||
+            Date.now() - this.interiorEnteredAt <= INTERIOR_DOOR_GUARD_MS;
     }
 
     /**
@@ -4145,7 +4150,7 @@ export class PlotScene extends DistrictScene {
             case 'door':
                 // The house's own door: no slot's view rides along (`enterLot`).
                 this.friendPlots.lot.set(null);
-                void (this.livesInPacks() ? this.enterPackHome() : this.enterInterior());
+                void (this.livesInPacks() ? this.enterPackHome() : this.visitsInPacks() ? this.visitPackHome() : this.enterInterior());
                 return true;
             case 'sign':
                 void this.openSign();
@@ -5002,6 +5007,34 @@ export class PlotScene extends DistrictScene {
         return packsOn() && !this.view2d.camp() && !this.visits.readOnly();
     }
 
+    /** The same of a host's door, when they sent such a home and it can be drawn. */
+    private visitsInPacks(): boolean {
+        const pack = this.visits.snapshot()?.pack;
+        return !!pack && packsOn() && !this.view2d.camp() && visitedHome(pack) !== null;
+    }
+
+    /** A host's home of the packs' furniture, to look at. */
+    private async visitPackHome(): Promise<void> {
+        if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
+        this.dialogBusy = true;
+        try {
+            const visit = this.visits.operation();
+            const [{ PackVisitDialogComponent }, look] = await Promise.all([import('../ui/dialog/pack-visit-dialog/pack-visit-dialog.component'), this.packLook()]);
+            if (!look || !this.scene.isActive() || visit !== this.visits.operation()) return;
+            await firstValueFrom(this.dialogService.open(PackVisitDialogComponent, { data: { leader: look } }).closed, { defaultValue: undefined });
+        } catch (error) {
+            this.crashReports.reportRejection('PlotScene.visitPackHome')(error);
+        } finally {
+            this.dialogBusy = false;
+        }
+    }
+
+    /** The Pokémon that walks the packs' rooms. */
+    private async packLook(): Promise<RoomBody | null> {
+        const { look } = await this.save.getTownLook();
+        return look ? { species: look.species, variant: spriteVariantFor(look, 'held-stone') } : null;
+    }
+
     /** Sudowoodo's shop to walk into, or his counter where there is none. */
     private async openWares(): Promise<void> {
         this.dialogBusy = true;
@@ -5022,11 +5055,12 @@ export class PlotScene extends DistrictScene {
         try {
             const others = async (): Promise<RoomBody[]> => (await this.residentsService.residents()).map(entry => ({ species: entry.species, variant: spriteVariantFor(entry) }));
             const over = (ref: Pick<DialogRef<unknown>, 'closed'>): Promise<unknown> => firstValueFrom(ref.closed, { defaultValue: undefined });
-            const [{ PackRoomDialogComponent }, { look }, housemates] = await Promise.all([import('../ui/dialog/pack-room-dialog/pack-room-dialog.component'), this.save.getTownLook(), others()]);
-            if (!look || !this.scene.isActive()) return;
+            const [{ PackRoomDialogComponent }, leader, housemates] = await Promise.all([import('../ui/dialog/pack-room-dialog/pack-room-dialog.component'), this.packLook(), others()]);
+            if (!leader || !this.scene.isActive()) return;
             const stay: HomeStay = {
                 rooms: BALANCE.packHomeRoomsByTier[clampHomeTier(this.editor.tier())],
-                leader: { species: look.species, variant: spriteVariantFor(look, 'held-stone') },
+                key: this.visits.plotKey(),
+                leader,
                 others: housemates,
                 acts: [
                     { key: 'sleep', label: this.storyText('packRooms.stay.sleep'), icon: 'night' },

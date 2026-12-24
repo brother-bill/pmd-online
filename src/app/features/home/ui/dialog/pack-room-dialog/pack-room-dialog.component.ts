@@ -100,6 +100,8 @@ export interface HomeAct {
 export interface HomeStay {
     /** As many rooms as the house has deeds for. */
     readonly rooms: number;
+    /** What the party knows this home by (`HomeVisitStore.plotKey`). */
+    readonly key: string;
     readonly leader: RoomBody;
     readonly others: readonly RoomBody[];
     readonly acts: readonly HomeAct[];
@@ -862,7 +864,8 @@ export class PackRoomDialogComponent {
         this.selected.set(set);
         await this.view()?.show(set, stage => {
             if (this.stay) {
-                // Nobody else is in here: a party member at home is in a home of their own.
+                // Whoever of the party is visiting is seen in here.
+                this.leaving.onDestroy(this.together.attach(stage, this.stay.key));
                 stage.setBodies(this.stay.leader, this.stay.others);
                 stage.setFollow(this.follow());
             } else {

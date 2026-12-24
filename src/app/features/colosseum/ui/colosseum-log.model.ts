@@ -28,7 +28,6 @@ export const LOG_KINDS = [
     'kit',
     'item',
     'itemHit',
-    'hopBell',
     'hopClaim',
     'hopRelease',
     'endWin',

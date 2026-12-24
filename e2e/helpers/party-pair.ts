@@ -207,7 +207,7 @@ export function diagnose(readout: PartyReadout): Diagnosis {
 
 /** Party-room log entries about connectivity and the page lifecycle, details scrubbed of anything code-shaped. */
 export async function readLifecycleLog(page: Page, sinceT: number): Promise<{ t: number; kind: string; detail: string }[]> {
-    const kinds = ['page', 'relay-lock', 'rejoin', 'relay-sockets', 'turn-creds', 'ice-state', 'pc-state', 'ice-route', 'join', 'leave'];
+    const kinds = ['page', 'rejoin', 'relay-sockets', 'turn-creds', 'ice-state', 'pc-state', 'ice-route', 'join', 'leave'];
     const entries: { t: number; room: string; kind: string; detail?: string }[] = await page.evaluate(() =>
         (window as any).__pmdTestApi.mpLog(),
     );

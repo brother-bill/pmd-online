@@ -207,7 +207,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .line.kit .text {
                 color: #9be7b0;
             }
-            .line.hopBell .text,
             .line.hopClaim .text,
             .line.hopRelease .text {
                 color: var(--pmd-gold, #f8d030);

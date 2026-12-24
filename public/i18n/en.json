@@ -1676,14 +1676,14 @@
         },
         "choice": {
             "title": "Who are you?",
-            "prompt": "The {{nature}} nature suits these two. Which one are you?",
-            "candidates": "The two Pokémon the {{nature}} nature suits",
+            "prompt": "The {{nature}} nature suits these three. Which one are you?",
+            "candidates": "The three Pokémon the {{nature}} nature suits",
             "types": "Type: {{types}}",
             "hint": "Pick one, then confirm.",
             "confirm": "Start as {{name}}?",
             "yes": "Yes, that's me!",
             "back": "Choose again",
-            "neither": "Neither, let me choose",
+            "neither": "None of these, let me choose",
             "grid_prompt": "None of these feel like you? Choose for yourself.",
             "grid_candidates": "Every Pokémon you can start as",
             "suggested": "Suggested for you",
@@ -2211,12 +2211,15 @@
                 "right": "Facing right",
                 "up-right": "Facing back right",
                 "up": "Facing away",
-                "portrait": "Portrait (the game cannot draw this look here)"
+                "portrait": "Portrait (the game cannot draw this look here)",
+                "down-left": "Facing front left",
+                "left": "Facing left",
+                "up-left": "Facing back left",
+                "not_drawn": "Cannot be drawn"
             },
             "adjust": {
                 "slot": "Adjust which piece",
                 "nudge_group": "Nudge",
-                "nudge": "Nudge",
                 "up": "Nudge up one pixel",
                 "down": "Nudge down one pixel",
                 "left": "Nudge left one pixel",
@@ -2233,10 +2236,7 @@
                 "layer_behind": "always behind",
                 "join": "{{first}}, {{second}}",
                 "limit": "That is as far as it goes.",
-                "hint_touch": "Tap an arrow to move it one pixel.",
-                "hint_keys": "Press {{enter}} on Nudge, then use the arrow keys. {{escape}} stops.",
                 "hint_keys_on": "The arrow keys move it one pixel. {{escape}} or {{enter}} stops.",
-                "hint_pad": "Press {{confirm}} on Nudge, then use the d-pad. {{cancel}} stops.",
                 "hint_pad_on": "The d-pad moves it one pixel. {{cancel}} or {{confirm}} stops.",
                 "layer": "Layer",
                 "layer_option_auto": "Auto",
@@ -2246,7 +2246,31 @@
                 "rotate_left": "Rotate left",
                 "rotate_right": "Rotate right",
                 "reset": "Reset to default",
-                "none_worn": "Nothing is worn yet. Choose a piece on the Pieces tab, then adjust it here."
+                "none_worn": "Nothing is worn yet. Choose a piece on the Pieces tab, then adjust it here.",
+                "layer_front_here": "in front",
+                "layer_behind_here": "behind",
+                "direction": "Direction to adjust",
+                "all_directions": "All directions",
+                "facing": {
+                    "down": "Front",
+                    "down-right": "Front right",
+                    "right": "Right",
+                    "up-right": "Back right",
+                    "up": "Back",
+                    "up-left": "Back left",
+                    "left": "Left",
+                    "down-left": "Front left"
+                },
+                "follows_all": "{{fit}} (as in All directions)",
+                "own": "{{facing}}, has its own setting",
+                "own_kept": "Marked directions keep their own setting.",
+                "mirror": "Mirror left and right",
+                "move_piece": "Move on the picture: {{slot}}, {{facing}}",
+                "reset_direction": "Reset this direction",
+                "follows_already": "This direction has no setting of its own.",
+                "drag_touch": "Drag the picture to move it, or tap an arrow for one pixel.",
+                "drag_keys": "Drag the picture to move it, or press {{enter}} on it and use the arrow keys.",
+                "drag_pad": "Press {{confirm}} on the picture, then use the d-pad."
             }
         },
         "bazaar": {
@@ -5184,6 +5208,8 @@
                 "colors_alt": "Alternate colors",
                 "colors_alt_n": "Alternate colors {{n}}",
                 "colors_alt_hint": "Show it in its alternate colors in dungeons, in town and on its portrait. Only the look changes",
+                "colors_original": "Original colors",
+                "colors_original_hint": "Show it in its original colors in dungeons, in town and on its portrait. Only the look changes",
                 "colors_usual": "Usual colors",
                 "colors_usual_hint": "Show it in its usual colors again",
                 "iq": "IQ skills",
@@ -5381,6 +5407,7 @@
                 "town_look_off": "In town you look like your leader again.",
                 "forme": "{{name}} is in {{forme}} now and enters dungeons that way.",
                 "colors_alt": "{{name}} now shows its alternate colors. Only the look changes.",
+                "colors_original": "{{name}} now shows its original colors. Only the look changes.",
                 "colors_usual": "{{name}} shows its usual colors again.",
                 "iq_on": "{{name}}'s {{skill}} is on again.",
                 "iq_off": "{{name}}'s {{skill}} is off. It does nothing in dungeons until you switch it back on.",
@@ -7908,7 +7935,8 @@
                 "no-peer": "Nobody has answered on party {{code}}. Check the code with whoever shared it, and that their party is still open. This room stays open, so they can still join, or choose Leave party and try again.",
                 "no-signaling": "Can't reach the party service right now, so party {{code}} can't find other players yet. The room stays open and keeps trying. Check your internet connection, or try again.",
                 "no-route": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Choose Retry, or try another network. On the same Wi-Fi, one of you can switch to mobile data.",
-                "no-route-guest": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Sign in, then choose Retry: a signed-in player can connect through the game's relay server, which gets past most of these networks."
+                "no-route-guest": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Sign in, then choose Retry: a signed-in player can connect through the game's relay server, which gets past most of these networks.",
+                "older-page": "Someone on an older version of the game is trying to reach party {{code}}. Ask them to reload the page: the two versions can't play together."
             },
             "dialog": {
                 "label": "Play together",
@@ -8699,6 +8727,8 @@
             "title": {
                 "arrival": "A gift has arrived!",
                 "arrivalMany": "Gifts have arrived!",
+                "message": "A message has arrived!",
+                "messageMany": "Messages have arrived!",
                 "mailbox": "Mailbox"
             },
             "intro": {
@@ -8758,7 +8788,9 @@
             "close": "Close",
             "notice": {
                 "arrived": "A gift has arrived for your team! It's waiting in the mailbox in the square.",
-                "arrivedMany": "{{count}} gifts have arrived for your team! They're waiting in the mailbox in the square."
+                "arrivedMany": "{{count}} gifts have arrived for your team! They're waiting in the mailbox in the square.",
+                "message": "You have a new message! It's waiting in the mailbox in the square.",
+                "messageMany": "You have {{count}} new messages! They're waiting in the mailbox in the square."
             },
             "prompt": {
                 "gift": "You have a gift waiting",
@@ -10221,6 +10253,7 @@
                 "reveal": "Reveals {{what}} on the map.",
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
+                "throw-power": "Its throws do {{percent}}% more damage for each level above {{level}}.",
                 "none": "No passive effect while held.",
                 "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off.",
                 "klutz": "Does nothing: its {{ability}} keeps it from working.",
@@ -11726,6 +11759,23 @@
                         "stale": "{{name}}'s IQ changed meanwhile. Nothing was used. Try again."
                     }
                 }
+            },
+            "weekly": {
+                "title": "Weekly Shift",
+                "intro": "One service, the same for everyone this week. The room, dishes and upgrades are on loan. Cook it as often as you like.",
+                "daysLeft": "A new shift comes in {{days}} days.",
+                "lastDay": "A new shift comes within a day.",
+                "best": "Your best this week: {{takings}} takings, {{served}} served.",
+                "noBest": "You haven't finished this week's shift yet.",
+                "newBest": "A new best for this week!",
+                "firstPays": "Your first finished shift this week pays.",
+                "replay": "This week's shift has already paid. Another try can still raise your best.",
+                "notKept": "Dev tools touched this shift, so it wasn't kept.",
+                "resultsTitle": "Weekly Shift over: {{layout}}",
+                "special": "Special, pays extra",
+                "upgrades": "Upgrades on loan",
+                "start": "Start",
+                "back": "Back"
             }
         },
         "rescue_code": {
@@ -13302,7 +13352,6 @@
                 "kit": "Your kit is on {{side}}: {{n}} pieces.",
                 "hopClaim": "You took control of {{who}}.",
                 "hopRelease": "You handed {{who}} back to the AI.",
-                "hopBell": "The hop-in bell! You can take control of a fighter on your side.",
                 "endWin": "{{side}} wins the bout.",
                 "endDraw": "The bout ends in a draw.",
                 "endLimit": "The turn limit is reached: a draw.",
@@ -13327,7 +13376,7 @@
                 "backed": "Your army"
             },
             "hop": {
-                "bell": "Hop-in! Take control of a fighter on {{side}}.",
+                "pickTitle": "Take control of a fighter on {{side}}.",
                 "decline": "Back, keep watching",
                 "title": "Your move: {{name}}",
                 "turn": "Turn {{n}} · {{hp}}/{{max}} HP",
@@ -13354,7 +13403,7 @@
                 "arrows": "Arrow keys",
                 "dpad": "D-pad",
                 "switchTitle": "Switch to another fighter",
-                "pickLede": "Before turn {{n}}. The bout waits on each of its turns for your order. Hop-ins left this run: {{left}}.",
+                "pickLede": "Before turn {{n}}. The bout waits on each of its turns for your order.",
                 "keep": "Back, keep this fighter",
                 "release": "Hand back to the AI",
                 "switch": "Switch fighter",
@@ -13371,12 +13420,9 @@
             "control": {
                 "take": "Take control ({{key}})",
                 "release": "Hand back ({{key}})",
-                "open": "Hop-in open",
                 "taking": "Taking control next turn",
                 "releasing": "Handing {{name}} back next turn",
-                "pilot": "Controlling {{name}}",
-                "bell": "Hop-in at turn {{n}}",
-                "spent": "No hop-ins left"
+                "pilot": "Controlling {{name}}"
             },
             "panel": {
                 "scrollSides": "Both sides' fighters"
@@ -22068,6 +22114,9 @@
             "minecraftDroppedOne": "{{species}} went to Minecraft from another device, so it has left this roster.",
             "minecraftDroppedMany": "{{count}} Pokémon went to Minecraft from another device, so they have left this roster.",
             "tooLarge": "Your save has grown too big to back up to the cloud. Your progress is safe on this device, and the Guild has been told so it can make room.",
+            "rosterOverCap": "Your roster is over {{cap}} Pokémon, so your save can't be backed up to the cloud. Your progress is safe on this device. Set {{over}} Pokémon free at the team desk and it will back up again.",
+            "rowsFullOne": "{{count}} Pokémon isn't backed up: your cloud roster is full ({{cap}}). It is safe on this device. Set a Pokémon free at the team desk to make room.",
+            "rowsFullMany": "{{count}} Pokémon aren't backed up: your cloud roster is full ({{cap}}). They are safe on this device. Set some Pokémon free at the team desk to make room.",
             "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
             "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
             "unparked": "Welcome back! This device kept your save for you, and it is back now.",
@@ -22082,7 +22131,6 @@
             "signedOutNew": "Signed out. Your account's save is kept on this device for when you sign in again, and a new guest game starts here.",
             "signedOutNotMoved": "Signed out, but this device has no room to keep a copy of your account's save, so it stays here for now. Sign in again to back it up to the cloud.",
             "changedElsewhereReload": "The account changed in another tab, so the game restarted to open the save that goes with it.",
-            "rosterOverCap": "Your roster is over {{cap}} Pokémon, so your save can't be backed up to the cloud. Your progress is safe on this device. Set {{over}} Pokémon free at the team desk and it will back up again.",
             "registeredElsewhereOne": "1 Pokémon is registered to another account, so your cloud save leaves it out. Contact the Guild's support team and they can move it to this account.",
             "registeredElsewhereMany": "{{count}} Pokémon are registered to another account, so your cloud save leaves them out. Contact the Guild's support team and they can move them to this account."
         }
@@ -23512,6 +23560,10 @@
         "light": "Light: {{time}}",
         "tools": {
             "label": "Buttons for the picture"
+        },
+        "visit": {
+            "title": "{{team}}'s home",
+            "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter uses what is in front, Q and E turn the view, plus and minus zoom."
         }
     },
     "site_home": {
