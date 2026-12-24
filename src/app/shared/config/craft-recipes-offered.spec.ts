@@ -39,6 +39,7 @@ describe('the recipes there are for a player', () => {
     it('keep the materials, tools, clothes and garden beds, and leave every kind of dungeon something to teach', () => {
         for (const recipe of CRAFT_RECIPES.filter(({ output }) => output.kind !== 'furniture')) expect(gone(recipe.id), recipe.id).toBe(false);
         expect(gone('crop_bed_reviver')).toBe(false);
+        expect(scrollRecipesFor(TAGS).some(({ id }) => id === 'pack_barrel')).toBe(true);
         for (const tag of TAGS) expect(scrollRecipesFor([tag]), tag).not.toEqual([]);
     });
 });

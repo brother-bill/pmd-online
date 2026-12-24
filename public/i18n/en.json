@@ -2013,7 +2013,8 @@
                 "owed": "Crafted {{qty}} {{item}}. There is no room for it yet; it will be waiting when you are back in town.",
                 "declined": "Crafted {{qty}} {{item}}, and left it behind.",
                 "wardrobe": "Crafted {{item}}. It is in your wardrobe now.",
-                "upgraded": "The Crafting Table is now level {{level}}!"
+                "upgraded": "The Crafting Table is now level {{level}}!",
+                "home": "Crafted {{qty}} {{item}}. It is at your home now."
             },
             "refused": {
                 "owned": "You already own {{item}}.",
@@ -2100,6 +2101,44 @@
             "taught": {
                 "learned": "📜 Learned: {{names}}",
                 "dismiss": "OK"
+            },
+            "piece": {
+                "pack_low_stool": "Low stool",
+                "pack_barrel": "Barrel",
+                "pack_water_barrel": "Water barrel",
+                "pack_wooden_bucket": "Wooden bucket",
+                "pack_log": "Log",
+                "pack_log_with_a_branch": "Log with a branch",
+                "pack_garden_fence": "Garden fence",
+                "pack_low_fence": "Low fence",
+                "pack_garden_bench": "Garden bench",
+                "pack_step_ladder": "Step ladder",
+                "pack_round_table": "Round table",
+                "pack_carved_table": "Carved table",
+                "pack_open_shelf": "Open shelf",
+                "pack_wall_shelf": "Wall shelf",
+                "pack_bookcase": "Bookcase",
+                "pack_treasure_chest": "Treasure chest",
+                "pack_red_birdhouse": "Red birdhouse",
+                "pack_blue_birdhouse": "Blue birdhouse",
+                "pack_flower_box": "Flower box",
+                "pack_seedling_stand": "Seedling stand",
+                "pack_twig_basket": "Twig basket",
+                "pack_carrying_basket": "Carrying basket",
+                "pack_yellow_basket": "Yellow basket",
+                "pack_clay_pot": "Clay pot",
+                "pack_white_vase": "White vase",
+                "pack_orange_vase": "Orange vase",
+                "pack_blue_vase": "Blue vase",
+                "pack_garden_stone": "Garden stone",
+                "pack_flat_garden_stone": "Flat garden stone",
+                "pack_candle": "Candle",
+                "pack_three_candles": "Three candles",
+                "pack_plant_on_a_stand": "Plant on a stand",
+                "pack_wall_clock": "Wall clock",
+                "pack_red_lantern": "Red lantern",
+                "pack_striped_cushion": "Striped cushion",
+                "pack_soft_bed": "Soft bed"
             }
         },
         "wardrobe": {

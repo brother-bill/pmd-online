@@ -58,7 +58,7 @@ import type { HudStage } from './features/restaurant/ui/hud/restaurant-hud.model
 import { BOARD_NOTICES } from './features/town/config/board-notices';
 import { CAMP_CHATTER_LINES, CAMP_TALK_LINES } from './shared/lib/camp-housing/camps.config';
 import type { FriendAreasMode } from './core/dialogs/friend-areas.dialog';
-import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
+import { CRAFT_STATIONS, PACK_PIECE_RECIPES } from './shared/config/craft-recipes.config';
 import { CRAFT_CATEGORIES } from './shared/lib/craft-resolver/craft-catalog';
 import { BALANCE } from './shared/config/balance.config';
 import { KITCHEN_INGREDIENTS, RECIPES } from './shared/config/cafe/recipes.config';
@@ -566,6 +566,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
 
     // ── crafting ──
     'story.crafting.station.*': one(CRAFT_STATIONS),
+    'story.crafting.piece.*': one(PACK_PIECE_RECIPES.map(({ id }) => id)),
     'story.crafting.upgrade.opens.*': one(['2', '3']),
     // The crafting dialog's filter, its undiscovered rows and its source lines (doc 53 §15).
     'story.crafting.category.*': one(['all', ...CRAFT_CATEGORIES]),

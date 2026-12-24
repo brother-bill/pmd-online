@@ -1,5 +1,6 @@
-import { EnvironmentInjector, Injectable, inject, runInInjectionContext, type Type } from '@angular/core';
+import { EnvironmentInjector, Injectable, inject, runInInjectionContext, type Provider, type Type } from '@angular/core';
 
+import { PIECE_HOME, type PieceHome } from '../../../core/services/craft-bench/piece-home';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 
 /**
@@ -8,7 +9,7 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
  * over. The walls' own services load with the game, which needs neither.
  */
 @Injectable({ providedIn: 'root' })
-export class PrizeHomeLoader {
+export class PrizeHomeLoader implements PieceHome {
     private readonly injector = inject(EnvironmentInjector);
     private readonly crashes = inject(CrashReportService);
 
@@ -34,7 +35,18 @@ export class PrizeHomeLoader {
         }
     }
 
+    /** A crafted piece comes home (`PieceHome`). It throws what went wrong, so that nothing is spent on it. */
+    async addPieces(ware: string, count: number): Promise<boolean> {
+        const { PackHomeService } = await import('./pack-home.service');
+        return this.of(PackHomeService).add(ware, count);
+    }
+
     private of<T>(service: Type<T>): T {
         return runInInjectionContext(this.injector, () => inject(service));
     }
+}
+
+/** Crafted pieces of the art packs go to the packs' home (`PIECE_HOME`). */
+export function providePieceHome(): Provider {
+    return { provide: PIECE_HOME, useExisting: PrizeHomeLoader };
 }

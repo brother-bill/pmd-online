@@ -3,6 +3,7 @@ import { SaveService } from '../save/save.service';
 import { ItemGrantService, type GrantResult } from '../grant/item-grant.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { WardrobeOwnershipService } from '../wardrobe/wardrobe-ownership.service';
+import { PIECE_HOME } from './piece-home';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import type { PmdProfile, PmdTownRecords } from '../database/database.service';
 import {
@@ -34,8 +35,9 @@ import { isFurniturePlaced, ownedCopies } from '../../../shared/lib/save-repair/
  * - `owned`     — an accessory recipe whose piece is already in the wardrobe,
  *                 or a table upgrade already made.
  * - `level`     — the Crafting Table is not upgraded far enough.
+ * - `home-full` — the home keeps no more kinds of furniture, and this is a new one.
  */
-export type CraftRefusal = 'unknown' | 'not-known' | 'short' | 'owned' | 'level';
+export type CraftRefusal = 'unknown' | 'not-known' | 'short' | 'owned' | 'level' | 'home-full';
 
 /**
  * Where a crafted output went.
@@ -49,8 +51,9 @@ export type CraftRefusal = 'unknown' | 'not-known' | 'short' | 'owned' | 'level'
  * - `delivered` — the ledger says another caller (a drain) already placed it.
  * - `wardrobe`  — an accessory, now owned.
  * - `level`     — the Crafting Table is one level higher.
+ * - `home`      — a piece of the art packs, now at home.
  */
-export type CraftDelivery = 'bag' | 'storage' | 'owed' | 'declined' | 'delivered' | 'wardrobe' | 'level';
+export type CraftDelivery = 'bag' | 'storage' | 'owed' | 'declined' | 'delivered' | 'wardrobe' | 'level' | 'home';
 
 export type CraftResult =
     /** `count` crafts went through, so `count × output.qty` copies were made. */
@@ -78,8 +81,6 @@ export function craftGrantId(recipeId: string, nonce: string): string {
     return `craft:${recipeId}:${nonce}`;
 }
 
-const STARTER_IDS: readonly string[] = starterCraftRecipeIds();
-
 /**
  * Crafting (doc 53 §3): which recipes this player knows, and the craft
  * itself. Personal, like the bag it spends from — nothing a peer sends
@@ -93,10 +94,11 @@ const STARTER_IDS: readonly string[] = starterCraftRecipeIds();
  *    storage that re-checks the plan against its own read.
  * 3. **Deliver** — an item or furniture output through
  *    `ItemGrantService.grant` under `craft:<recipe>:<nonce>`; an accessory
- *    through `WardrobeOwnershipService.grant`.
+ *    through `WardrobeOwnershipService.grant`; a piece of the art packs
+ *    through `PIECE_HOME`.
  *
  * The output is owed BEFORE the inputs leave. The spend's `record` hook
- * writes the ledger row (or owns the accessory) after the re-check and
+ * writes the ledger row (or owns the accessory, or takes the piece home) after the re-check and
  * before the first removal, so a tab that dies anywhere past that point
  * still finds the output owed on the next drain. Doc 53 §3.4 first chose the
  * other order (a crash costs one craft's inputs); this ticket ruled that the
@@ -110,6 +112,7 @@ export class CraftingService {
     private readonly grants = inject(ItemGrantService);
     private readonly ledger = inject(PendingGrantStore);
     private readonly wardrobe = inject(WardrobeOwnershipService);
+    private readonly pieceHome = inject(PIECE_HOME);
     private readonly crashReports = inject(CrashReportService);
 
     /** `townRecords.crafting.known` as last read or written. */
@@ -120,7 +123,7 @@ export class CraftingService {
      * records. Ids from a newer build stay in it (the record keeps them);
      * whatever shows recipes filters through the table.
      */
-    readonly known = computed<ReadonlySet<string>>(() => new Set([...STARTER_IDS, ...this.stored()]));
+    readonly known = computed<ReadonlySet<string>>(() => new Set([...starterCraftRecipeIds(), ...this.stored()]));
 
     /** How far this player's Crafting Table is upgraded. One level, for every table they stand at. */
     readonly level = computed<CraftTableLevel>(() => craftTableLevelOf(this.known()));
@@ -196,6 +199,7 @@ export class CraftingService {
      */
     async craftRecipe(recipe: CraftRecipeDef, opts: CraftOptions = {}): Promise<CraftResult> {
         const accessory = recipe.output.kind === 'accessory';
+        const ware = recipe.output.kind === 'ware';
         const upgradesTo = upgradeLevelOf(recipe);
         if (accessory && !isEarnedPiece(recipe.output.id)) return { ok: false, reason: 'unknown', recipe };
         const count = accessory || upgradesTo ? 1 : Math.max(1, Math.floor(opts.count ?? 1));
@@ -223,6 +227,7 @@ export class CraftingService {
 
         const grantId = craftGrantId(recipe.id, globalThis.crypto.randomUUID());
         let ownedAlready = false;
+        let homeFull = false;
         const spent = await this.save.spendItems(plan, {
             record: upgradesTo
                 ? async () => {
@@ -237,6 +242,11 @@ export class CraftingService {
                       ownedAlready = (await this.wardrobe.grant([recipe.output.id])).length === 0;
                       return !ownedAlready;
                   }
+                : ware
+                ? async () => {
+                      homeFull = !(await this.pieceHome.addPieces(recipe.output.id, recipe.output.qty * count));
+                      return !homeFull;
+                  }
                 : async () =>
                       (await this.ledger.enqueue({
                           id: grantId,
@@ -247,12 +257,14 @@ export class CraftingService {
         });
         if (!spent) {
             if (ownedAlready) return { ok: false, reason: 'owned', recipe };
+            if (homeFull) return { ok: false, reason: 'home-full', recipe };
             // The stock moved between the read and the spend (a sale, a
             // deposit): report what is short now.
             return { ok: false, reason: 'short', recipe, craftability: await this.recheck(recipe, count) };
         }
         if (upgradesTo) return { ok: true, recipe, delivery: 'level', count };
         if (accessory) return { ok: true, recipe, delivery: 'wardrobe', count };
+        if (ware) return { ok: true, recipe, delivery: 'home', count };
         return { ok: true, recipe, delivery: await this.deliver(recipe, grantId, count, opts), count };
     }
 

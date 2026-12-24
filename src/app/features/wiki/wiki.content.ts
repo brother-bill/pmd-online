@@ -1588,7 +1588,7 @@ const RECIPES_OFFERED = offeredCraftRecipes();
 const recipeOutputName = (recipe: CraftRecipeDef): string =>
     recipe.output.kind === 'accessory'
         ? CRAFT_WEARABLE_NAMES[recipe.output.id] ?? recipe.output.id
-        : getItemDef(recipe.output.id)?.name ?? recipe.output.id;
+        : recipe.output.name ?? getItemDef(recipe.output.id)?.name ?? recipe.output.id;
 
 export const STARTER_RECIPES: readonly string[] = RECIPES_OFFERED
     .filter(recipe => recipe.learn === 'starter')

@@ -96,12 +96,20 @@ export class PackHomeService {
         if (takePrize(home, prize) !== home) await this.update(each => takePrize(each, prize));
     }
 
+    /** Take home some that were made; false, and nothing changed, without space for another kind. */
+    async add(ware: string, count: number): Promise<boolean> {
+        await this.load();
+        if (this.fullFor(ware)) return false;
+        await this.update(home => withMore(home, ware, count));
+        return true;
+    }
+
     /** Pay for one and take it home; false, and nothing changed, for a player who is short or has no space for another kind. */
     async buy(ware: string, price: number): Promise<boolean> {
         if (this.fullFor(ware)) return false;
         if (!(await this.save.spendMoney(price))) return false;
         try {
-            await this.update(home => ({ ...home, owned: { ...home.owned, [ware]: (home.owned[ware] ?? 0) + 1 } }));
+            await this.update(home => withMore(home, ware, 1));
         } catch (error) {
             // Not taken home, so not paid for.
             await this.save.earnMoney(price);
@@ -109,4 +117,8 @@ export class PackHomeService {
         }
         return true;
     }
+}
+
+function withMore(home: PackHome, ware: string, count: number): PackHome {
+    return { ...home, owned: { ...home.owned, [ware]: (home.owned[ware] ?? 0) + count } };
 }

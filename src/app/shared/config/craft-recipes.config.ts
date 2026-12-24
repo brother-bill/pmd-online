@@ -35,6 +35,7 @@
  */
 
 import { isConvertedFurniture } from './furniture-old.config';
+import { furnitureConverts } from './furniture-switch';
 import { BALANCE } from './balance.config';
 import type { ThemeTag } from './dungeon-registry';
 import type { Gate } from '../lib/progression-gate/gate';
@@ -78,10 +79,14 @@ export interface CraftIngredient {
 export interface CraftOutput {
     /**
      * `item` and `furniture` name an `ITEM_REGISTRY` row, `accessory` an
-     * `ACCESSORIES` one. `level` is a Crafting Table upgrade, never in `CRAFT_RECIPES`.
+     * `ACCESSORIES` one. `ware` is a piece of the art packs (`wareId`), which
+     * goes home. `level` is a Crafting Table upgrade. Neither is in
+     * `CRAFT_RECIPES`.
      */
-    kind: 'item' | 'furniture' | 'accessory' | 'level';
+    kind: 'item' | 'furniture' | 'accessory' | 'ware' | 'level';
     id: string;
+    /** What a `ware` is called in English; in the player's language, `craftOutputName`. */
+    name?: string;
     qty: number;
 }
 
@@ -852,6 +857,17 @@ function piece(
     };
 }
 
+/** A piece of the art packs. The recipe's id is a save key, never renamed; the ware is the shop's (`wareId`). */
+function packPiece(
+    id: string, name: string, ware: string, station: CraftStationId,
+    inputs: readonly CraftIngredient[], tools: readonly string[], learn: LearnSource = 'scroll',
+): CraftRecipeDef {
+    return {
+        id, station, inputs, ...(tools.length ? { tools } : {}), output: { kind: 'ware', id: ware, qty: 1, name },
+        ...learnedFrom(learn, inputs),
+    };
+}
+
 /**
  * The `earnedBy` of a wardrobe piece a recipe makes (doc 53 §3.1). No
  * milestone ever fires it: the craft is what owns the piece.
@@ -965,23 +981,68 @@ export function levelFromStations(ownedFurnitureIds: Iterable<string>): CraftTab
     return level;
 }
 
-const BY_ID: ReadonlyMap<string, CraftRecipeDef> = new Map(CRAFT_RECIPES.map(recipe => [recipe.id, recipe]));
+/**
+ * Furniture of the art packs that is made (owner's list, 2026-12-23). A table
+ * of its own, for its pieces are no items: they are in no registry, go home
+ * and are never sold. The shop sells every one of them too; none is a prize.
+ */
+export const PACK_PIECE_RECIPES: readonly CraftRecipeDef[] = [
+    packPiece('pack_low_stool', 'Low stool', '268/R268_Stool_1', 'table', [{ itemId: 'plank', qty: 10 }, { itemId: 'twigs', qty: 8 }], ['saw'], 'starter'),
+    packPiece('pack_barrel', 'Barrel', '216/R216_Barrel_1', 'table', [{ itemId: 'plank', qty: 6 }, { itemId: 'nails', qty: 4 }], ['saw', 'hammer']),
+    packPiece('pack_water_barrel', 'Water barrel', '417/R417_Barrel_2', 'table', [{ itemId: 'plank', qty: 6 }, { itemId: 'iron_ore', qty: 3 }], ['saw']),
+    packPiece('pack_wooden_bucket', 'Wooden bucket', '258/R258_Bucket_1', 'table', [{ itemId: 'plank', qty: 5 }, { itemId: 'iron_ore', qty: 2 }], ['saw'], 'starter'),
+    packPiece('pack_log', 'Log', '303/R303_Log_1', 'table', [{ itemId: 'wood', qty: 10 }], [], 'starter'),
+    packPiece('pack_log_with_a_branch', 'Log with a branch', '303/R303_Log_2', 'table', [{ itemId: 'wood', qty: 8 }, { itemId: 'twigs', qty: 4 }], [], 'starter'),
+    packPiece('pack_garden_fence', 'Garden fence', '267/R267_Fence_1', 'table', [{ itemId: 'plank', qty: 8 }, { itemId: 'twigs', qty: 14 }], ['saw', 'hammer'], 'starter'),
+    packPiece('pack_low_fence', 'Low fence', '417/R417_Fence_1', 'table', [{ itemId: 'twigs', qty: 30 }, { itemId: 'plank', qty: 8 }], ['saw', 'hammer']),
+    packPiece('pack_garden_bench', 'Garden bench', '117/R117_Bench_1', 'table', [{ itemId: 'plank', qty: 11 }, { itemId: 'nails', qty: 5 }, { itemId: 'twigs', qty: 12 }], ['saw', 'hammer']),
+    packPiece('pack_step_ladder', 'Step ladder', '264/R264_Ladder_1', 'table', [{ itemId: 'plank', qty: 14 }, { itemId: 'nails', qty: 5 }, { itemId: 'twigs', qty: 16 }], ['saw', 'hammer']),
+    packPiece('pack_round_table', 'Round table', '112/R112_Table_1', 'table', [{ itemId: 'plank', qty: 8 }, { itemId: 'nails', qty: 5 }], ['saw', 'hammer']),
+    packPiece('pack_carved_table', 'Carved table', '120/R120_Table_1', 'table', [{ itemId: 'plank', qty: 14 }, { itemId: 'nails', qty: 5 }, { itemId: 'stone', qty: 6 }], ['saw', 'hammer']),
+    packPiece('pack_open_shelf', 'Open shelf', '104/R104_Shelf_1', 'table', [{ itemId: 'plank', qty: 13 }, { itemId: 'nails', qty: 5 }], ['saw', 'hammer']),
+    packPiece('pack_wall_shelf', 'Wall shelf', '105/R105_Shelf_1', 'table', [{ itemId: 'plank', qty: 13 }, { itemId: 'nails', qty: 5 }], ['saw', 'hammer']),
+    packPiece('pack_bookcase', 'Bookcase', '151/R151_Bookcase_1', 'table', [{ itemId: 'plank', qty: 22 }, { itemId: 'nails', qty: 10 }, { itemId: 'stone', qty: 10 }], ['saw', 'hammer']),
+    packPiece('pack_treasure_chest', 'Treasure chest', '118/R118_Chest_1', 'table', [{ itemId: 'plank', qty: 12 }, { itemId: 'nails', qty: 5 }, { itemId: 'gold_nugget', qty: 2 }], ['saw', 'hammer']),
+    packPiece('pack_red_birdhouse', 'Red birdhouse', '469/R469_Birdhouse_2', 'table', [{ itemId: 'plank', qty: 4 }, { itemId: 'twigs', qty: 10 }, { itemId: 'feather', qty: 3 }], ['saw']),
+    packPiece('pack_blue_birdhouse', 'Blue birdhouse', '469/R469_Birdhouse_3', 'table', [{ itemId: 'plank', qty: 4 }, { itemId: 'twigs', qty: 10 }, { itemId: 'feather', qty: 3 }], ['saw']),
+    packPiece('pack_flower_box', 'Flower box', '267/R267_Box_With_Flowers_1', 'table', [{ itemId: 'plank', qty: 6 }, { itemId: 'twigs', qty: 10 }, { itemId: 'clay', qty: 10 }], ['saw']),
+    packPiece('pack_seedling_stand', 'Seedling stand', '469/R469_Stand_for_Seedlings_1', 'table', [{ itemId: 'plank', qty: 8 }, { itemId: 'twigs', qty: 12 }, { itemId: 'clay', qty: 10 }], ['saw']),
+    packPiece('pack_twig_basket', 'Twig basket', '268/R268_Basket_1', 'table', [{ itemId: 'twigs', qty: 16 }, { itemId: 'plant_fiber', qty: 4 }], [], 'starter'),
+    packPiece('pack_carrying_basket', 'Carrying basket', '218/R218_Basket_1', 'table', [{ itemId: 'twigs', qty: 12 }, { itemId: 'plant_fiber', qty: 8 }], []),
+    packPiece('pack_yellow_basket', 'Yellow basket', '104/R104_Basket_1', 'table', [{ itemId: 'twigs', qty: 10 }, { itemId: 'plant_fiber', qty: 8 }, { itemId: 'dye', qty: 1 }], []),
+    packPiece('pack_clay_pot', 'Clay pot', '114/R114_Pot_1', 'potter', [{ itemId: 'clay', qty: 10 }], []),
+    packPiece('pack_white_vase', 'White vase', '206/R206_Vase_1', 'potter', [{ itemId: 'clay', qty: 6 }, { itemId: 'sand', qty: 4 }], []),
+    packPiece('pack_orange_vase', 'Orange vase', '271/R271_Vase_3', 'potter', [{ itemId: 'clay', qty: 14 }, { itemId: 'dye', qty: 1 }], []),
+    packPiece('pack_blue_vase', 'Blue vase', '212/R212_Vase_1', 'potter', [{ itemId: 'clay', qty: 4 }, { itemId: 'glass', qty: 2 }], []),
+    packPiece('pack_garden_stone', 'Garden stone', '267/R267_Stone_1', 'potter', [{ itemId: 'stone', qty: 16 }], ['chisel']),
+    packPiece('pack_flat_garden_stone', 'Flat garden stone', '267/R267_Stone_3', 'potter', [{ itemId: 'stone', qty: 14 }], ['chisel']),
+    packPiece('pack_candle', 'Candle', '120/R120_Candle_1', 'potter', [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'clay', qty: 4 }, { itemId: 'string', qty: 1 }], []),
+    packPiece('pack_three_candles', 'Three candles', '251/R251_Candles_1', 'potter', [{ itemId: 'clay', qty: 8 }, { itemId: 'copper_ore', qty: 2 }, { itemId: 'string', qty: 2 }], []),
+    packPiece('pack_plant_on_a_stand', 'Plant on a stand', '108/R108_Plant_on_stand_1', 'potter', [{ itemId: 'plank', qty: 5 }, { itemId: 'clay', qty: 10 }, { itemId: 'plant_fiber', qty: 10 }], []),
+    packPiece('pack_wall_clock', 'Wall clock', '119/R119_Clock_1', 'anvil', [{ itemId: 'plank', qty: 3 }, { itemId: 'copper_ore', qty: 5 }, { itemId: 'glass', qty: 1 }], ['tongs']),
+    packPiece('pack_red_lantern', 'Red lantern', '418/R418_Lantern_1', 'loom', [{ itemId: 'twigs', qty: 10 }, { itemId: 'paper', qty: 2 }, { itemId: 'dye', qty: 1 }], ['scissors']),
+    packPiece('pack_striped_cushion', 'Striped cushion', '456/R456_Cushion_1', 'sewing', [{ itemId: 'cloth', qty: 2 }, { itemId: 'wool_tuft', qty: 5 }], ['needle']),
+    packPiece('pack_soft_bed', 'Soft bed', '319/R319_Pet_Bed_1', 'sewing', [{ itemId: 'cloth', qty: 3 }, { itemId: 'wool_tuft', qty: 8 }], ['needle']),
+];
+
+const BY_ID: ReadonlyMap<string, CraftRecipeDef> = new Map([...CRAFT_RECIPES, ...PACK_PIECE_RECIPES].map(recipe => [recipe.id, recipe]));
 
 export function getCraftRecipe(id: string): CraftRecipeDef | undefined {
     return BY_ID.get(id);
 }
 
-/** Whether a recipe is still taught, sold and made: not one for furniture the art packs' took the place of. */
+/** Whether a recipe is taught, sold and made: not one for furniture the art packs' took the place of, and one for theirs only once it did. */
 export function isCraftOffered({ output }: CraftRecipeDef): boolean {
+    if (output.kind === 'ware') return furnitureConverts();
     return !(output.kind === 'furniture' && isConvertedFurniture(output.id));
 }
 
 /** The recipes there are for a player, in table order. */
 export function offeredCraftRecipes(): readonly CraftRecipeDef[] {
-    return CRAFT_RECIPES.filter(isCraftOffered);
+    return [...CRAFT_RECIPES, ...PACK_PIECE_RECIPES].filter(isCraftOffered);
 }
 
 /** The starter set (doc 53 §3.2), in table order. */
 export function starterCraftRecipeIds(): string[] {
-    return CRAFT_RECIPES.filter(recipe => recipe.learn === 'starter').map(recipe => recipe.id);
+    return [...CRAFT_RECIPES, ...PACK_PIECE_RECIPES.filter(isCraftOffered)].filter(recipe => recipe.learn === 'starter').map(recipe => recipe.id);
 }

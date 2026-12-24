@@ -658,6 +658,10 @@
             "count": 1,
             "reason": "dev-only: the item manifest's hand-declared grant sites, shown only in the Dev tools asset map"
         },
+        "src/app/shared/config/craft-recipes.config.ts": {
+            "count": 32,
+            "reason": "data-known 32: keyed already: the game shows story.crafting.piece.* (craftOutputName); name is only the English wiki's, held equal by craft-pack-pieces.spec.ts"
+        },
         "src/app/shared/config/deposit-box.config.ts": {
             "count": 8,
             "reason": "data-known 8: item name (deposit boxes are items), the English source of item_names.id.* (#7288)"

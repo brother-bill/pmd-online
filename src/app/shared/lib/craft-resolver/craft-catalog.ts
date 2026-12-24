@@ -38,6 +38,7 @@ export function craftCategory(recipe: CraftRecipeDef): CraftCategory {
     const { kind, id } = recipe.output;
     if (kind === 'accessory') return 'cosmetic';
     if (kind === 'level') return 'tool';
+    if (kind === 'ware') return 'decor';
     if (kind === 'furniture') {
         const def = getFurnitureDef(id);
         if (def?.category === 'workshop') return 'tool';

@@ -36,6 +36,17 @@ describe('PackHomeService', () => {
         expect(markDirty).toHaveBeenCalledOnce();
     });
 
+    it('takes home what was made, and nothing when it keeps no more kinds', async () => {
+        const { save, homes } = setup();
+        expect(await homes.add('1/Chair', 3)).toBe(true);
+        expect(await homes.add('2/Sofa', 1)).toBe(true);
+        expect(save.state.placed[1]).toMatchObject({ owned: { '1/Chair': 5, '2/Sofa': 1 } });
+        await homes.update(home => ({ ...home, owned: Object.fromEntries(Array.from({ length: PACK_HOME_MOST.wares }, (_, i) => [`3/${i}`, 1])) }));
+        expect(await homes.add('2/Sofa', 1)).toBe(false);
+        expect(await homes.add('3/0', 1)).toBe(true);
+        expect(save.state.placed[1]).toMatchObject({ owned: { '3/0': 2 } });
+    });
+
     it('gives visitors the home anew once a change to it is in the save, and not for a design room', async () => {
         const { save, homes, published } = setup();
         published.mockImplementation(() => expect(save.state.placed[1]).toMatchObject({ rooms: { 'home-1': { pieces: [] } } }));

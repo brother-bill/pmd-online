@@ -41,7 +41,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { ITEM_REGISTRY, WATERING_CAN_ID } from '../../../../shared/config/item-registry';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
-import { CRAFT_RECIPES, CRAFT_TABLE_UPGRADES } from '../../../../shared/config/craft-recipes.config';
+import { CRAFT_RECIPES, CRAFT_TABLE_UPGRADES, offeredCraftRecipes } from '../../../../shared/config/craft-recipes.config';
 import { CraftingService } from '../../../../core/services/craft-bench/crafting.service';
 import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
 import { HOME_TIERS, PLOT_GRANT_BEAT } from '../../../../shared/config/home.config';
@@ -1982,7 +1982,7 @@ export class DebugMenuComponent {
             const need = upgrades.reduce((sum, { itemId, qty }) => (itemId === id ? sum + qty : sum), 0);
             if (!await this.save.storeGranted(id, need + CRAFTING_KIT_SPARE)) refused++;
         }
-        const learned = await this.crafting.learn(CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').map(({ id }) => id));
+        const learned = await this.crafting.learn(offeredCraftRecipes().filter(recipe => recipe.learn === 'scroll').map(({ id }) => id));
         return `${granted}; ${learned.length} recipes learned${refused ? `; ${refused} materials REFUSED (no room)` : ''}`;
     };
 

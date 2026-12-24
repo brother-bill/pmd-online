@@ -760,7 +760,8 @@
                 "owed": "{{item}}を {{qty}}こ つくった! いまは おく ばしょが ない。まちに もどったら うけとれる。",
                 "declined": "{{item}}を {{qty}}こ つくったが、おいていった。",
                 "wardrobe": "{{item}}を つくった! アクセサリーに くわわった。",
-                "upgraded": "さぎょうだいが レベル{{level}}に なった！"
+                "upgraded": "さぎょうだいが レベル{{level}}に なった！",
+                "home": "{{item}}を{{qty}}こ作った。家に届いているよ。"
             },
             "refused": {
                 "owned": "{{item}}は もう もっている。",
@@ -847,6 +848,44 @@
             "taught": {
                 "learned": "📜 覚えたレシピ：{{names}}",
                 "dismiss": "OK"
+            },
+            "piece": {
+                "pack_low_stool": "低いスツール",
+                "pack_barrel": "たる",
+                "pack_water_barrel": "水だる",
+                "pack_wooden_bucket": "木のバケツ",
+                "pack_log": "丸太",
+                "pack_log_with_a_branch": "枝つきの丸太",
+                "pack_garden_fence": "庭のさく",
+                "pack_low_fence": "低いさく",
+                "pack_garden_bench": "庭のベンチ",
+                "pack_step_ladder": "きゃたつ",
+                "pack_round_table": "丸いテーブル",
+                "pack_carved_table": "彫りもののテーブル",
+                "pack_open_shelf": "オープンだな",
+                "pack_wall_shelf": "かべのたな",
+                "pack_bookcase": "本だな",
+                "pack_treasure_chest": "宝箱",
+                "pack_red_birdhouse": "赤い巣箱",
+                "pack_blue_birdhouse": "青い巣箱",
+                "pack_flower_box": "花のプランター",
+                "pack_seedling_stand": "苗のスタンド",
+                "pack_twig_basket": "小枝のかご",
+                "pack_carrying_basket": "手さげかご",
+                "pack_yellow_basket": "黄色いかご",
+                "pack_clay_pot": "ねんどの植木ばち",
+                "pack_white_vase": "白い花びん",
+                "pack_orange_vase": "オレンジの花びん",
+                "pack_blue_vase": "青い花びん",
+                "pack_garden_stone": "庭石",
+                "pack_flat_garden_stone": "平たい庭石",
+                "pack_candle": "ろうそく",
+                "pack_three_candles": "三本のろうそく",
+                "pack_plant_on_a_stand": "スタンドつきの植物",
+                "pack_wall_clock": "かべかけ時計",
+                "pack_red_lantern": "赤いちょうちん",
+                "pack_striped_cushion": "しまもようのクッション",
+                "pack_soft_bed": "ふかふかのベッド"
             }
         },
         "wardrobe": {

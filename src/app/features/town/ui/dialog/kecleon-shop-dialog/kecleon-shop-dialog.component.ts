@@ -79,6 +79,7 @@ import { CraftingService } from '../../../../../core/services/craft-bench/crafti
 import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { craftOutputName } from '../../../../../shared/lib/craft-resolver/craft-output-name';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
@@ -2771,9 +2772,7 @@ export class KecleonShopDialogComponent {
         if (piece) return this.t(wardrobeKey(piece.id));
         const recipe = scrollWareRecipe(itemKey);
         if (recipe) {
-            const output = recipe.output.kind === 'accessory'
-                ? this.t(wardrobeKey(recipe.output.id))
-                : this.itemName(recipe.output.id);
+            const output = craftOutputName(recipe.id, (key, params) => this.t(key, params));
             return this.t('story.shop.workshop.scroll.name', { item: output });
         }
         const emote = getEmoteDef(itemKey);

@@ -4,7 +4,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { missionVariantOf, type Mission, type MissionVariant } from '@singularity/pmd-contracts';
 import { getCraftRecipe } from '../../../../../shared/config/craft-recipes.config';
-import { wardrobeKey } from '../../../../../shared/config/accessories.config';
+import { craftOutputName } from '../../../../../shared/lib/craft-resolver/craft-output-name';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { ItemMentionComponent } from '../../../../../shared/components/item-icon/item-mention.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -467,11 +467,7 @@ export class ExpeditionResultsDialogComponent {
     }
 
     protected recipeName(recipeId: string): string {
-        const recipe = getCraftRecipe(recipeId);
-        if (!recipe) return recipeId;
-        return recipe.output.kind === 'accessory'
-            ? this.t(wardrobeKey(recipe.output.id))
-            : this.itemName(recipe.output.id);
+        return craftOutputName(recipeId, (key, params) => this.t(key, params));
     }
 
     /** A one-item line, cut around the item so its icon sits beside its name. */

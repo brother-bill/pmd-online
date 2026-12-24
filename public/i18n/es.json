@@ -760,7 +760,8 @@
                 "owed": "Fabricaste {{qty}} {{item}}. Aún no hay sitio; te esperará cuando vuelvas al pueblo.",
                 "declined": "Fabricaste {{qty}} {{item}} y dejaste atrás lo fabricado.",
                 "wardrobe": "Fabricaste {{item}}. Ya está en tu vestuario.",
-                "upgraded": "¡La Mesa de trabajo ya es de nivel {{level}}!"
+                "upgraded": "¡La Mesa de trabajo ya es de nivel {{level}}!",
+                "home": "Has creado {{qty}} {{item}}. Ya está en tu casa."
             },
             "refused": {
                 "owned": "Ya tienes {{item}}.",
@@ -847,6 +848,44 @@
             "taught": {
                 "learned": "📜 Aprendido: {{names}}",
                 "dismiss": "Vale"
+            },
+            "piece": {
+                "pack_low_stool": "Taburete bajo",
+                "pack_barrel": "Barril",
+                "pack_water_barrel": "Barril de agua",
+                "pack_wooden_bucket": "Cubo de madera",
+                "pack_log": "Tronco",
+                "pack_log_with_a_branch": "Tronco con rama",
+                "pack_garden_fence": "Valla de jardín",
+                "pack_low_fence": "Valla baja",
+                "pack_garden_bench": "Banco de jardín",
+                "pack_step_ladder": "Escalera de tijera",
+                "pack_round_table": "Mesa redonda",
+                "pack_carved_table": "Mesa tallada",
+                "pack_open_shelf": "Estantería abierta",
+                "pack_wall_shelf": "Estante de pared",
+                "pack_bookcase": "Librería",
+                "pack_treasure_chest": "Cofre del tesoro",
+                "pack_red_birdhouse": "Pajarera roja",
+                "pack_blue_birdhouse": "Pajarera azul",
+                "pack_flower_box": "Jardinera",
+                "pack_seedling_stand": "Soporte para plantones",
+                "pack_twig_basket": "Cesta de ramitas",
+                "pack_carrying_basket": "Cesta de mano",
+                "pack_yellow_basket": "Cesta amarilla",
+                "pack_clay_pot": "Maceta de arcilla",
+                "pack_white_vase": "Jarrón blanco",
+                "pack_orange_vase": "Jarrón naranja",
+                "pack_blue_vase": "Jarrón azul",
+                "pack_garden_stone": "Piedra de jardín",
+                "pack_flat_garden_stone": "Piedra plana de jardín",
+                "pack_candle": "Vela",
+                "pack_three_candles": "Tres velas",
+                "pack_plant_on_a_stand": "Planta en soporte",
+                "pack_wall_clock": "Reloj de pared",
+                "pack_red_lantern": "Farolillo rojo",
+                "pack_striped_cushion": "Cojín a rayas",
+                "pack_soft_bed": "Cama mullida"
             }
         },
         "wardrobe": {

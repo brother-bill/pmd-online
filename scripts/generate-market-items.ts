@@ -49,7 +49,7 @@
  *     wardrobe   `waresAccessories()` minus `isCraftGated('accessory', id)`
  *                id = wardrobeWareId(def.id), shelf 'wardrobe', slot = def.slot,
  *                buyPrice = wardrobePrice(def), sellPrice 0, shopWeight 1
- *     scroll     CRAFT_RECIPES with learn 'scroll'
+ *     scroll     CRAFT_RECIPES and PACK_PIECE_RECIPES with learn 'scroll'
  *                id = scrollWareId(recipe.id), shelf 'workshop',
  *                buyPrice = BALANCE.crafting.scrollPrice, sellPrice 0,
  *                shopWeight 1
@@ -81,7 +81,7 @@ import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts'
 import { FURNITURE_SETS } from '../src/app/features/home/config/furniture-sets.config.ts';
 import { waresAccessories } from '../src/app/shared/config/accessories.config.ts';
 import { BALANCE } from '../src/app/shared/config/balance.config.ts';
-import { CRAFT_RECIPES } from '../src/app/shared/config/craft-recipes.config.ts';
+import { CRAFT_RECIPES, PACK_PIECE_RECIPES } from '../src/app/shared/config/craft-recipes.config.ts';
 import { isReplacedFurniture } from '../src/app/shared/config/furniture-old.config.ts';
 import {
     isCraftGated,
@@ -263,7 +263,7 @@ const waresWardrobe: WaresRow[] = waresAccessories()
         shopWeight: 1,
     }));
 // None for furniture the art packs' took the place of: its recipe is made nowhere any more.
-const waresScrolls: WaresRow[] = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll' && !(recipe.output.kind === 'furniture' && isReplacedFurniture(recipe.output.id))).map(recipe => ({
+const waresScrolls: WaresRow[] = [...CRAFT_RECIPES, ...PACK_PIECE_RECIPES].filter(recipe => recipe.learn === 'scroll' && !(recipe.output.kind === 'furniture' && isReplacedFurniture(recipe.output.id))).map(recipe => ({
     id: scrollWareId(recipe.id),
     kind: 'scroll',
     shelf: 'workshop',
@@ -407,7 +407,7 @@ export function isVaultEligible(itemId: string): boolean {
 //              id = 'wardrobe:' + accessory id, shelf 'wardrobe',
 //              slot = the accessory's slot, buyPrice = its tier's
 //              BALANCE.wardrobePrice, sellPrice 0, shopWeight 1.
-//   scroll     CRAFT_RECIPES with learn 'scroll'. id = 'scroll:' + recipe id,
+//   scroll     CRAFT_RECIPES and PACK_PIECE_RECIPES with learn 'scroll'. id = 'scroll:' + recipe id,
 //              shelf 'workshop', buyPrice = BALANCE.crafting.scrollPrice,
 //              sellPrice 0, shopWeight 1.
 //
