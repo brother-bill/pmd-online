@@ -135,9 +135,77 @@ describe('GhostTrack: a walker drawn between reports', () => {
     it('snaps across a warp instead of gliding over the map', () => {
         const track = new GhostTrack({ t: 0, x: 0, y: 0, mv: 1 });
         track.push({ t: 100, x: 10, y: 0, mv: 1 });
-        track.push({ t: 200, x: 10 + BALANCE.townGhostWarpPx + 1, y: 0, mv: 0 });
+        // Further than the 100 ms at a sprint, and the headroom, allow.
+        const far = 10 + BALANCE.townGhostWarpPx + BALANCE.walkerRunPxPerSecond * 0.1 + 1;
+        track.push({ t: 200, x: far, y: 0, mv: 0 });
         expect(track.length).toBe(1);
-        expect(track.sample(200).x).toBe(10 + BALANCE.townGhostWarpPx + 1);
+        expect(track.sample(200).x).toBe(far);
+    });
+
+    describe('a gap in a sprinter\'s reports (#7826)', () => {
+        const sprint = BALANCE.walkerRunPxPerSecond / 1000;
+
+        for (const gapMs of [700, 850, 1_000]) {
+            for (const everyMs of [100, 200]) {
+                it(`glides over a ${gapMs} ms gap between ${everyMs} ms reports, never jumping`, () => {
+                    // Two seconds of reports, the gap, and two seconds more.
+                    const before = Array.from({ length: 2_000 / everyMs + 1 }, (_, i) => i * everyMs);
+                    const arrivals = [...before, ...before.map(t => 2_000 + gapMs + t)];
+                    // The case itself: the old rule read this move as a warp.
+                    expect(gapMs * sprint).toBeGreaterThan(BALANCE.townGhostWarpPx);
+                    const xs = walk(arrivals, sprint, frameMs, 4_000 + gapMs);
+                    // At worst the whole gap's ground in the delay the body is
+                    // drawn behind by (two reports, or less a frame of it).
+                    const catchUp = (gapMs * sprint) / (2 * everyMs - frameMs);
+                    for (let i = 1; i < xs.length; i++) {
+                        const step = xs[i].x - xs[i - 1].x;
+                        expect(step).toBeGreaterThanOrEqual(0);
+                        expect(step).toBeLessThanOrEqual(catchUp * frameMs + 1e-6);
+                    }
+                    // And it is back at the walker's own pace after it.
+                    const [a, b] = xs.slice(-2);
+                    expect((b.x - a.x) / (b.t - a.t)).toBeCloseTo(sprint, 6);
+                });
+            }
+        }
+
+        it('still snaps when the move is further than a sprint in that gap', () => {
+            const far = sprint * 700 + BALANCE.townGhostWarpPx + 1;
+            const track = new GhostTrack({ t: 0, x: 0, y: 0, mv: 1 });
+            track.push({ t: 700, x: far, y: 0, mv: 1 });
+            expect(track.length).toBe(1);
+            expect(track.sample(700).x).toBe(far);
+        });
+
+        it('a long silence earns no more than maxGapMs of sprint, and a peer who only stood earns none', () => {
+            const walker = new GhostTrack({ t: 0, x: 0, y: 0, mv: 1 });
+            walker.push({ t: 60_000, x: sprint * tuning.maxGapMs + BALANCE.townGhostWarpPx + 1, y: 0, mv: 1 });
+            expect(walker.length).toBe(1);
+            const stander = new GhostTrack({ t: 0, x: 0, y: 0, mv: 0 });
+            stander.push({ t: 3_000, x: BALANCE.townGhostWarpPx + 1, y: 0, mv: 0 });
+            expect(stander.length).toBe(1);
+        });
+
+        it('times the gap on the wall clock when the track\'s own clock ran slow', () => {
+            // A second of sprint that a capped game clock counted as 200 ms.
+            const x = sprint * 1_000 + BALANCE.townGhostWarpPx - 1;
+            const track = new GhostTrack({ t: 0, seenAt: 50_000, x: 0, y: 0, mv: 1 });
+            track.sample(0);
+            track.push({ t: 200, seenAt: 51_000, x, y: 0, mv: 1 });
+            expect(track.length).toBeGreaterThan(1);
+            expect(track.sample(200).x).toBeLessThan(x);
+        });
+
+        it('snaps by the pace of the room: the club\'s sprint is scaled up', () => {
+            const x = 3 * sprint * 700;
+            const push = (pace?: number) => {
+                const track = new GhostTrack({ t: 0, x: 0, y: 0, mv: 1 }, tuning, BALANCE.townGhostWarpPx, pace);
+                track.push({ t: 700, x, y: 0, mv: 1 });
+                return track.length;
+            };
+            expect(push()).toBe(1);
+            expect(push(3 * BALANCE.walkerRunPxPerSecond)).toBe(2);
+        });
     });
 
     it('reports the facing and walk of the segment drawn, and its delta', () => {

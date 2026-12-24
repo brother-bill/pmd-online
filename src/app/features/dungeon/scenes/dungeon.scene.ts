@@ -1810,6 +1810,9 @@ export class DungeonScene extends BaseScene {
     /** `this.time.now` of the last refused-zoom line, for its cooldown. */
     private zoomRefusedAt = -Infinity;
 
+    /** `zoomUnlocked()`'s last answer from a leader's hand, for a floor being built. */
+    private zoomWasUnlocked = false;
+
     constructor() {
         super(Scenes.Dungeon);
     }
@@ -2145,6 +2148,7 @@ export class DungeonScene extends BaseScene {
         // camera back on the world-pixel grid, which is the walk judder).
         this.followLeader();
         this.cameras.main.setZoom(BALANCE.dungeonZoom.base);
+        this.zoomWasUnlocked = false;
 
         // Click or tap to walk, the right button held to face (#4540); bound
         // to each leader in `initTurnSystem`.
@@ -4045,8 +4049,8 @@ export class DungeonScene extends BaseScene {
         // Ground menu OR any open DOM dialog OR a focused chat input owns
         // input (doc 10 input worlds): typing never walks the player
         this.player.isUiCaptured = () => this.isDungeonInputCaptured();
-        // The HUD toolbar's Face-in-place toggle (doc 69 §3 [E]), or the
-        // right button held; and the click walk's hooks (#4540)
+        // The HUD toolbar's Face-in-place toggle (doc 69 §3 [E]); then the
+        // right button held and the click walk's hooks (#4540)
         this.player.isFaceToggled = () => this.dungeonTurnStore.faceInPlaceToggled();
         this.pointerWalk?.bind(this.player);
         // The Egg's walk (doc 91 §2.2): the leader's own landed steps, read
@@ -4701,7 +4705,7 @@ export class DungeonScene extends BaseScene {
         // first, then the 2026-07-21 sight union it was lifted out of. The
         // scene's job here is only to say what a wall is and where the rooms
         // are; that split is what made the rule assertable in a spec.
-        this.player.getVisibleEnemies = () => this.visibleEnemies().map(e => ({ x: e.position.x, y: e.position.y }));
+        this.player.getVisibleEnemies = () => this.visibleEnemies().map(e => ({ id: e.id, x: e.position.x, y: e.position.y }));
         // Wait held (Sprint + attack, `rest-hold.ts`): what the rest watches,
         // and the line when the game ends it rather than the player.
         this.player.restWatch = () => this.restWatch();
@@ -6643,9 +6647,15 @@ export class DungeonScene extends BaseScene {
      * switch), and `playerAdapter` does not exist at all until
      * `initTurnSystem` runs — which is after the camera is wired, so a cached
      * answer would also be wrong for the first frames of every floor.
+     *
+     * Between floors (and in a leader switch) there is no leader to ask: the
+     * last one's answer stands until the next is built. Read as an empty
+     * hand, that gap put the camera back to its resting zoom on every
+     * stairs, Specs or no Specs (Discord 2026-12-24).
      */
     private zoomUnlocked(): boolean {
-        return canZoomDungeon(this.playerAdapter ? workingHeldItem(this.playerAdapter) : null);
+        if (this.playerAdapter) this.zoomWasUnlocked = canZoomDungeon(workingHeldItem(this.playerAdapter));
+        return this.zoomWasUnlocked || canZoomDungeon(null);
     }
 
     /**
@@ -8561,7 +8571,6 @@ export class DungeonScene extends BaseScene {
                 knownTraps: this.dungeonTurnStore.minimapTraps().length,
                 bellyWarning: bellyWarningLevel(this.dungeonTurnStore.belly()),
             }),
-            faceToggled: () => this.dungeonTurnStore.faceInPlaceToggled(),
             levelUpDismissible: () => this.dungeonTurnStore.levelUpDismissible(),
         };
     }
