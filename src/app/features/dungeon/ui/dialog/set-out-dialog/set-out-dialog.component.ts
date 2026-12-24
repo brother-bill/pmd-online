@@ -80,6 +80,7 @@ import {
 import { StoryDevStateService } from '../../../../../core/services/dev-state/story-dev-state.service';
 import { JIRACHI_FESTIVAL_DAY, JIRACHI_WEEK_LENGTH, jirachiDayBeat, jirachiFestivalDue, type JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { availableStoryQuests, storyBeatIds, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
+import { noticesInReach, type NoticeProgress } from '../../../../story/lib/notice-reach';
 import { rankForRp } from '../../../lib/progression';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
@@ -1376,8 +1377,17 @@ export class SetOutDialogComponent {
     private readonly missionCounts = signal<Record<string, number>>({});
     /** The save's mission docs (G4: requests for a place, the board's "taken"). */
     private readonly missionDocs = signal<readonly PlaceMissionDoc[]>([]);
-    /** Today's board, seeded on the server game day (the board's own offline fallback). */
-    private readonly board = computed<readonly Mission[]>(() => generateDailyBoard(this.serverClock.gameDay()));
+    /** Where this save stands in the story; null until `loadStoryQuests` has read it. */
+    private readonly noticeProgress = signal<NoticeProgress | null>(null);
+    /**
+     * Today's board, seeded on the server game day (the board's own offline
+     * fallback), less the notices the board holds back from this team
+     * (`notice-reach.ts`): the gate counts only what the board shows.
+     */
+    private readonly board = computed<readonly Mission[]>(() => {
+        const progress = this.noticeProgress();
+        return progress ? noticesInReach(generateDailyBoard(this.serverClock.gameDay()), progress) : [];
+    });
     /** The "Has requests" filter, remembered on this device. */
     protected readonly noticesOnly = signal(readGateNoticesOnly());
     /** The story places this save has opened (Evensong after `epilogue.evensong`), read through `evaluateGate`. */
@@ -2986,6 +2996,8 @@ export class SetOutDialogComponent {
                 missions
                     .filter(mission => mission.id.startsWith('story-') && status(mission.status))
                     .map(mission => mission.id.replace(/^story-/, ''));
+            const beats = storyBeatIds(profile.story);
+            this.noticeProgress.set({ beats, clearedIds, unlockedIds });
             this.storyQuests.set(
                 availableStoryQuests({
                     tutorialSettled: tutorialSettled(profile.story),
@@ -2993,7 +3005,7 @@ export class SetOutDialogComponent {
                     clearedIds,
                     rankTier: rankForRp(profile.rankPoints).tier,
                     storyFlags: profile.storyFlags,
-                    beats: storyBeatIds(profile.story),
+                    beats,
                     claimedQuestIds: storyIds(status => status === 'claimed'),
                     acceptedQuestIds: storyIds(status => status !== 'claimed'),
                     // The gate offers what the square's board does: a quest

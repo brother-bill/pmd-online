@@ -314,6 +314,15 @@ test.describe('hub stations (doc 08)', () => {
     test('bulletin board: accepting a daily mission persists it, a finished job turns in on return to the square, and claiming one of two Mt. Thunder jobs leaves the other accepted', async ({ game }) => {
         const { page } = game;
 
+        // A new team is shown only the notices its story has come to, on most
+        // days none (`notice-reach.ts`). A cleared dungeon's notice is always
+        // shown, so clear the last one's: a deep place no early beat waits on.
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            await api.arrange(async () => {
+                await api.markCleared(api.todaysBoard().at(-1).dungeonId);
+            });
+        });
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('board'));
         const board = page.getByRole('dialog', { name: 'Bulletin board' });
         await expect(board).toBeVisible();
