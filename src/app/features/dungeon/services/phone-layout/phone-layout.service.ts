@@ -1,10 +1,11 @@
-import { DestroyRef, Injectable, computed, inject } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY } from '../../../../shared/config/ui-scale.config';
 import { trackMediaQuery } from '../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { DungeonTurnStore } from '../../lib/turn-system';
+import { hudBoxSnug, hudBoxTight, hudTopNarrow, type HudBox } from '../../ui/hud/hud-fit';
 
 /**
  * Is this screen a phone (`UI_PHONE_LAYOUT_QUERY`), and what folds away on
@@ -72,6 +73,22 @@ export class PhoneLayoutService {
      * upright, or a small desktop window.
      */
     readonly sideways = computed(() => this.phone() && !this.portrait() && this.touch.isTouchDevice());
+
+    private readonly hudBox = signal<HudBox | null>(null, { equal: (a, b) => a?.width === b?.width && a?.height === b?.height });
+
+    /** The dungeon HUD's design box, measured by the HUD itself. */
+    setHudBox(box: HudBox | null): void {
+        this.hudBox.set(box);
+    }
+
+    /** On a floor of a computer whose text size leaves the HUD short of room (`hudBoxSnug`): its panels start folded. */
+    readonly snug = computed(() => this.store.dungeonActive() && !this.phone() && hudBoxSnug(this.hudBox()));
+
+    /** A computer's HUD box smaller than any the normal text size has (`hudBoxTight`). */
+    readonly tight = computed(() => !this.phone() && hudBoxTight(this.hudBox()));
+
+    /** The same, too narrow for HP and Belly side by side (`hudTopNarrow`). */
+    readonly topNarrow = computed(() => !this.phone() && hudTopNarrow(this.hudBox()));
 
     /**
      * Where the chat log rests (`ChatLogPlacement`). The ONE answer: the chat

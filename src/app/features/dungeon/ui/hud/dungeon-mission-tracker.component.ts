@@ -328,7 +328,7 @@ export class DungeonMissionTrackerComponent {
 
     protected readonly counts = computed(() => requestCounts(this.store.missionObjectives()));
     protected readonly collapsed = computed(
-        () => this.ui.dungeonHudPrefs(this.layout.phone()).requests === 'collapsed',
+        () => this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.snug()).requests === 'collapsed',
     );
 
     protected t(key: string, params?: object): string {
@@ -342,7 +342,7 @@ export class DungeonMissionTrackerComponent {
     }
 
     toggle(): void {
-        this.ui.toggleDungeonHudFold('requests', this.layout.phone());
+        this.ui.toggleDungeonHudFold('requests', this.layout.phone(), this.layout.snug());
     }
 
     private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');

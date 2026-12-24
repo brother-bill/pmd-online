@@ -98,6 +98,15 @@ export function bellyAlertFor(level: number): HudMeterAlert | null {
                 --dhud-meter-track: 8px;
             }
 
+            /* A text size that leaves the top row short of room (hud-fit.ts):
+               HP over Belly, half as wide. */
+            :host-context(.top-narrow) .vitals {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 4px;
+                border-radius: chrome.$radius;
+            }
+
             :host-context(.phone) .vitals {
                 gap: 10px;
                 padding: 4px 10px;

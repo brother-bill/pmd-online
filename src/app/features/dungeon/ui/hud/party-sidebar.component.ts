@@ -1383,7 +1383,7 @@ export class PartySidebarComponent implements OnDestroy {
     );
 
     protected readonly cardsCollapsed = computed(
-        () => this.ui.dungeonHudPrefs(this.layout.phone()).partyCards === 'collapsed',
+        () => this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.snug()).partyCards === 'collapsed',
     );
 
     protected hpPercent(hp: number, max: number): number {

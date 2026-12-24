@@ -1,8 +1,8 @@
 /**
  * Whether the whole dungeon HUD is on the screen at every text size (#7763's
  * follow-up, owner 2026-12-24). Enters one pinned floor with a full HUD (an
- * ally, two staged teammates, four statuses, two accepted jobs, eight moves'
- * worth of cards, the log), then for each window and each step of the UI size
+ * ally, two staged teammates, four statuses, two accepted jobs, four moves,
+ * the log), then for each window and each step of the UI size
  * setting reads every panel's box and prints one line: what is past an edge
  * of the screen, what is cut by its own box, and what covers what.
  *
@@ -12,7 +12,8 @@
  * The third argument prefixes the pictures (taken at the normal and the
  * largest size). Every box also goes to `<out>/<prefix>-boxes.json`.
  * `PMD_PROBE_SIZES="1024x768 960x540"` swaps the windows, `PMD_PROBE_PREFS="1 2"`
- * the text sizes, and `PMD_PROBE_LANG=es` the language. No assertions:
+ * the text sizes, `PMD_PROBE_LANG=es` the language, and `PMD_PROBE_OPEN=1`
+ * opens every panel a big text size starts folded. No assertions:
  * `e2e/tests/hud-text-size.spec.ts` holds the rule.
  */
 const fs = require('node:fs');
@@ -113,11 +114,17 @@ function report(hud, width, height) {
     });
     await takeTurn(page, () => page.keyboard.press('Space')).catch(e => console.warn('[turn]', e.message));
     const all = [];
+    // Off every control, so no tooltip is in the pictures.
+    await page.mouse.move(700, 420);
     for (const [width, height] of SIZES) {
         await page.setViewportSize({ width, height });
         for (const pref of PREFS) {
             await page.evaluate(p => window.__pmdTestApi.uiScale(p), pref);
             await settled(page);
+            if (process.env.PMD_PROBE_OPEN) {
+                for (const fold of await page.locator('.side-collapse[aria-expanded="false"], .tracker .fold[aria-expanded="false"], .chat-panel .log-fold[aria-expanded="false"]').all()) await fold.dispatchEvent('click');
+                await settled(page);
+            }
             const hud = await read(page);
             const said = report(hud, width, height);
             const label = `${width}x${height}-${pref}x`;

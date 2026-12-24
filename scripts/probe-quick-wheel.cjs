@@ -150,6 +150,8 @@ const meet = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
     });
     await takeTurn(page, () => page.keyboard.press('Space')).catch(e => console.warn('[turn]', e.message));
     if (process.env.PMD_PROBE_ITEMS) await fillSlots(page);
+    // Off every control, so no tooltip is in the pictures.
+    await page.mouse.move(700, 420);
     const all = [];
     const wheels = process.env.PMD_PROBE_ITEMS ? ['items'] : ['moves'];
     for (const [width, height] of SIZES) {

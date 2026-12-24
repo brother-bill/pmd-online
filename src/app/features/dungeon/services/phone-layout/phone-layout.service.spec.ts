@@ -64,6 +64,21 @@ describe('PhoneLayoutService', () => {
         expect(layout.hudFolded()).toBe(false);
     });
 
+    it('is snug on a floor whose HUD box is small, never on a phone or off a floor (#7763)', () => {
+        const { media, store, layout } = setup(false);
+        layout.setHudBox({ width: 960, height: 540 });
+        expect(layout.snug(), 'off a floor').toBe(false);
+        store.startDungeon();
+        expect(layout.snug()).toBe(true);
+        expect(layout.topNarrow()).toBe(true);
+        media.set(UI_PHONE_LAYOUT_QUERY, true);
+        expect(layout.snug(), 'a phone').toBe(false);
+        expect(layout.topNarrow(), 'a phone').toBe(false);
+        media.set(UI_PHONE_LAYOUT_QUERY, false);
+        layout.setHudBox({ width: 1920, height: 1080 });
+        expect(layout.snug(), 'the normal text size').toBe(false);
+    });
+
     it('never folds it off a phone', () => {
         const { store, layout } = setup(false);
         store.startDungeon();
