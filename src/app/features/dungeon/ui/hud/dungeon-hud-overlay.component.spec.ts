@@ -921,6 +921,25 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         today.mockRestore();
     });
 
+    it('reads a folded row aloud once, and the next thing that happens as usual (doc 69 §5.3)', () => {
+        const { store, fixture } = setup();
+        TestBed.inject(UiSettingsService).setReadLogAloud('everything');
+        const announce = vi.spyOn(TestBed.inject(HudAnnouncerService), 'announce');
+        store.addMessage('dungeon.log.floor.passed');
+        fixture.detectChanges();
+        const tick = { key: 'dungeon.log.status.burn.hurt', params: { name: 'Zubat', amount: 3 }, tickOf: '1/enemy-0' };
+        for (let i = 0; i < 3; i++) {
+            store.addMessage(tick);
+            fixture.detectChanges();
+        }
+        const said = () => announce.mock.calls.map(([text]) => text);
+        expect(said()).toEqual(['dungeon.log.status.burn.hurt']);
+        store.addMessage('dungeon.log.combat.critical');
+        store.addMessage(tick);
+        fixture.detectChanges();
+        expect(said().slice(1)).toEqual(['dungeon.log.combat.critical', 'dungeon.log.status.burn.hurt']);
+    });
+
     it('keeps one polite status region mounted for the announcer', () => {
         const { host } = setup();
         const regions = host.querySelectorAll('[role="status"].hud-announcer');
