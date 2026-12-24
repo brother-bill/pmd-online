@@ -59,6 +59,7 @@ import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedEr
 import { SAVE_STORAGE_UNAVAILABLE_REPORT, saveStorageUnavailable, type SaveStorageUnavailable } from './save-storage-unavailable';
 import type { FoldOrphan, SaveFold } from './save-fold';
 import { storedDocOnConflict } from './stored-doc-on-conflict';
+import { repairDexNumbers, type DexNoRepair } from './dex-no-repair';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 import { RunStateEvents } from './run-state-events';
@@ -1274,10 +1275,18 @@ export class DatabaseService {
      */
     readonly levelCapRepair = this._levelCapRepair.asReadonly();
 
+    private readonly _dexNoRepair = signal<DexNoRepair | null>(null);
     /**
-     * Set while the open's level-cap repair runs: called when the save closes
-     * under the tab meanwhile (`saveConnectionClosed`), so `ready` stops
-     * waiting for a repair whose reads may never settle (`repairLevelCap`).
+     * The roster rows this boot's open gave their own dex number, or null
+     * before the open (or when the repair failed). `SyncService` reads it so
+     * the change is not taken for progress the player made.
+     */
+    readonly dexNoRepair = this._dexNoRepair.asReadonly();
+
+    /**
+     * Set while the open's repairs run: called when the save closes under
+     * the tab meanwhile (`saveConnectionClosed`), so `ready` stops waiting
+     * for repairs whose reads may never settle (`repairAtOpen`).
      */
     private repairInterrupted: (() => void) | null = null;
 
@@ -1344,8 +1353,9 @@ export class DatabaseService {
             watchSaveCollections(database.collections, (via, detail) => this.saveConnectionClosed(via, detail));
             // Before `ready`, so nothing reads the save first: a Pokémon
             // above level 100 fails the save contract and stops the whole
-            // save uploading (level-cap-repair.ts).
-            await this.repairLevelCap(database);
+            // save uploading (level-cap-repair.ts), and one saved with dex
+            // number 0 has the wrong IQ group (dex-no-repair.ts).
+            await this.repairAtOpen(database);
             this.logger.info('Database initialized successfully');
             this._openFailure.set(null);
             this.resolveReady();
@@ -1435,21 +1445,23 @@ export class DatabaseService {
     }
 
     /**
-     * Bring every Pokémon above `MAX_LEVEL` down to it (`level-cap-repair.ts`).
-     * A repair that fails is reported and the open goes on: a save that will
-     * not upload is still a save to play, and a `ready` that never came is not.
+     * Mend what older builds saved wrong: every Pokémon above `MAX_LEVEL`
+     * (`level-cap-repair.ts`), and every one with dex number 0
+     * (`dex-no-repair.ts`). A repair that fails is reported and the open goes
+     * on: a save that will not upload is still a save to play, and a `ready`
+     * that never came is not.
      *
-     * The same goes for a save that closes under the tab while the repair
-     * reads it: the open stops waiting for the repair then, and the closed
+     * The same goes for a save that closes under the tab while a repair
+     * reads it: the open stops waiting for the repairs then, and the closed
      * save takes over (the Reload prompt, or the reopen). Its reads may never
      * settle: with the site's data cleared just after the open, the roster's
      * query never answered, `ready` never came, and every read and write of
      * the boot waited on it (nightly 48027259741,
-     * `save-deleted-mid-open.spec.ts`'s `after` case). The repair goes on in
-     * the background and still records what it mended if it finishes.
+     * `save-deleted-mid-open.spec.ts`'s `after` case). The repairs go on
+     * in the background and still record what they mended if they finish.
      */
-    private async repairLevelCap(database: MyDatabase): Promise<void> {
-        const repair = repairLevelsOverCap(database.collections).then(
+    private async repairAtOpen(database: MyDatabase): Promise<void> {
+        const levels = repairLevelsOverCap(database.collections).then(
             done => {
                 this._levelCapRepair.set(done);
                 if (!repairedAny(done)) return;
@@ -1463,9 +1475,16 @@ export class DatabaseService {
             },
             (error: unknown) => this.crashReports.reportRejection('database/level-cap-repair')(error),
         );
+        const dexNumbers = repairDexNumbers(database.collections).then(
+            done => {
+                this._dexNoRepair.set(done);
+                if (done.rosterIds.length > 0) this.logger.info('Gave Pokémon saved with dex number 0 their own:', done);
+            },
+            (error: unknown) => this.crashReports.reportRejection('database/dex-no-repair')(error),
+        );
         const interrupted = new Promise<void>(resolve => (this.repairInterrupted = resolve));
         try {
-            await Promise.race([repair, interrupted]);
+            await Promise.race([Promise.all([levels, dexNumbers]), interrupted]);
         } finally {
             this.repairInterrupted = null;
         }

@@ -121,7 +121,7 @@ describe('SyncService: a signed-in player resets a save slot (ticket 5290)', () 
                 },
                 {
                     provide: DatabaseService,
-                    useValue: { getProgress: () => Promise.resolve(state.progress), recreated: () => false, recreate },
+                    useValue: { getProgress: () => Promise.resolve(state.progress), recreated: () => false, dexNoRepair: () => null, recreate },
                 },
                 {
                     provide: PmdAuthService,

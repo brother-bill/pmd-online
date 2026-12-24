@@ -76,7 +76,6 @@ import {
 } from '../../../shared/lib/minigames/yard-tickets';
 import {
     ALTCOLOR_LOOK_MAX,
-    getPMDSpriteInfo,
     getPMDSpecies,
     iqGainFor,
     speciesIqGain,
@@ -1479,7 +1478,9 @@ export class SaveService {
                 opts.id ??
                 `${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
             species,
-            dexNo: parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0,
+            // The species' own number, never its sprite's: that is '0000' for
+            // a species the CDN has no sprite of (`dex-no-repair.ts`).
+            dexNo: getPMDSpecies(species)?.num ?? 0,
             // Never above the cap, whoever computed the level: a recruit,
             // a trial prize or a grant over it (a level-105 Pit shiny,
             // Discord 2026-12-12) made a row the save contract refuses, and

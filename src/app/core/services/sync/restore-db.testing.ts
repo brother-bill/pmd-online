@@ -1,3 +1,4 @@
+import type { DexNoRepair } from '../database/dex-no-repair';
 import { signal } from '@angular/core';
 import { Subject, concat, defer, map, of } from 'rxjs';
 import { DatabaseService } from '../database/database.service';
@@ -140,6 +141,9 @@ export class FakeDatabaseService {
     /** What `adoptRunStates` notes a refused row on. */
     readonly logger = { warn: (): void => undefined };
     readonly ready = Promise.resolve();
+
+    /** What the open mended (`dex-no-repair.ts`): nothing, unless a spec says so. */
+    dexNoRepair: () => DexNoRepair | null = () => null;
     private thrownAway = false;
     /** What `SyncService` asks before deciding: has this database been thrown away (`recreate`)? */
     recreated(): boolean {
