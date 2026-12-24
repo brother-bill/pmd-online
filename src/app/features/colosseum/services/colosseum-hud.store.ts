@@ -214,6 +214,8 @@ export interface ColosseumHudActions {
      */
     setPaused(paused: boolean): void;
     leave(): void;
+    /** A press while the arena holds on the winners (`holding`): straight to the result. */
+    skipHold(): void;
     /** Hop-in: take (or switch to) fighter `id`, hand back, or back out. */
     hopPick(choice: HopPickChoice): void;
     /** Hop-in: the pilot's order for this turn. */
@@ -259,6 +261,7 @@ export class ColosseumHudStore {
     private readonly _panel = signal<ColosseumPanel | null>(null);
     private readonly _west = signal<ColosseumSide>('red');
     private readonly _paused = signal(false);
+    private readonly _holding = signal(false);
     private readonly _item = signal<ColosseumItemPrompt | null>(null);
     private readonly _items = signal<ColosseumItems | null>(null);
     private actions: ColosseumHudActions | null = null;
@@ -279,6 +282,12 @@ export class ColosseumHudStore {
     readonly panel = this._panel.asReadonly();
     /** The bout's playback is paused (the scene's word: it freezes the field). */
     readonly paused = this._paused.asReadonly();
+    /**
+     * The last blow has landed and the arena stays on the winners until the
+     * result shows. The stage is still `watching`; the next press only skips
+     * the hold (`ColosseumHudActions.skipHold`).
+     */
+    readonly holding = this._holding.asReadonly();
     /** The item panel's prompt while the bout waits on it (doc 64 §4.3 S5). */
     readonly item = this._item.asReadonly();
     /** Seeds and orbs during a run's bout (null outside one). */
@@ -313,6 +322,7 @@ export class ColosseumHudStore {
             this._panel.set(null);
             this._west.set('red');
             this._paused.set(false);
+            this._holding.set(false);
             this._item.set(null);
             this._items.set(null);
         };
@@ -367,6 +377,10 @@ export class ColosseumHudStore {
 
     setPaused(paused: boolean): void {
         this._paused.set(paused);
+    }
+
+    setHolding(holding: boolean): void {
+        this._holding.set(holding);
     }
 
     setStage(stage: ColosseumStage): void {

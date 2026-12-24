@@ -7134,6 +7134,12 @@ export const BALANCE = {
         soloSpeed: 3,
         /** Strikes with all-distinct fighters that play at once. */
         maxPerWave: 8,
+        /**
+         * How long the arena stays on the winners after a run's last blow,
+         * from their celebration to the result box (owner 2026-12-22, doc 64
+         * polish, finding 3). Any press skips it.
+         */
+        winnersHoldMs: 1500,
         /** Concurrent move emitters at High; Medium and Low halve it. */
         vfxMaxConcurrent: 8,
         vfxMediumConcurrent: 4,
