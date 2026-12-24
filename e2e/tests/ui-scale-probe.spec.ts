@@ -1971,6 +1971,7 @@ test.describe('portrait phone, 390x844', () => {
         // A seed in the pouch, so the bout opens on the item panel.
         expect(await page.evaluate(() => (window as any).__pmdTestApi.colosseumGrantItems('blast_seed', 2))).toBe(true);
         const next = await expectColosseumSheet(page, 'the next bout', 'colosseum-panel', ['colosseum-to-sand', 'colosseum-prize']);
+        await next.getByTestId('colosseum-scout-red-0').tap();
         await next.locator('button.move').first().tap();
         await expect(next.getByTestId('move-preview')).toBeVisible();
         expect(await cutOffParts(page, 'the next bout, a move\'s card', ['[data-testid="move-preview"]'], BAND_SHEET.root)).toEqual([]);
@@ -2070,7 +2071,7 @@ test.describe('portrait phone, 390x844', () => {
         // ── the Final's panel at six a side, and its placement with the bet ──
         await page.getByTestId('colosseum-spoils-pass').tap();
         await expect(panel).toHaveAttribute('data-phase', 'place');
-        await expectColosseumSheet(page, 'the Final', 'colosseum-panel', ['colosseum-to-sand', 'colosseum-cashout']);
+        await expectColosseumSheet(page, 'the Final', 'colosseum-panel', ['colosseum-to-sand', 'colosseum-cashout', 'colosseum-scout-red-0']);
         await page.getByTestId('colosseum-to-sand').tap();
         await expectColosseumSheet(page, 'the Final\'s placement', 'colosseum-placement', [...menu, 'colosseum-place-bet']);
     });

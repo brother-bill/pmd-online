@@ -269,7 +269,11 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         const m = await mount();
         await start(m);
         const red = q(m.root, 'colosseum-scout-red')!;
-        const moves = [...red.querySelectorAll<HTMLButtonElement>('[data-move-list] button.move')];
+        // Put away until their Pokémon is pressed.
+        expect(red.querySelector('button.move')).toBeNull();
+        q<HTMLButtonElement>(m.root, 'colosseum-scout-red-0')!.click();
+        await m.settle();
+        const moves = [...red.querySelectorAll<HTMLButtonElement>('button.move')];
         expect(moves.length).toBeGreaterThan(0);
         // The one preview card, drawn over the HUD, names every move button.
         const card = m.root.querySelector<HTMLElement>('app-move-preview')!;

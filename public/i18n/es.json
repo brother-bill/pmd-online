@@ -11382,7 +11382,7 @@
                 "blue": "Azul"
             },
             "scout": {
-                "group": "{{species}} ×{{count}} · Nv {{level}}",
+                "hint": "Pulsa un Pokémon para ver sus movimientos.",
                 "types": "Tipo: {{types}}",
                 "opponent": "Rival",
                 "army": "Tu ejército",
