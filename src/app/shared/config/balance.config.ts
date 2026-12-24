@@ -665,6 +665,10 @@ export const BALANCE = {
      * raise it with that in mind.
      */
     partyMaxPlayers: PARTY_MAX_PLAYERS,
+    /** The dungeon's party panel draws a teammate's full card up to this many teammates, small ones past it (`party-fit.ts`). */
+    partyFullCardsMax: 4,
+    /** The party panel's head gives up room while its list shows fewer teammates than this at once (`party-fit.ts`). */
+    partyListMinRows: 3,
     /**
      * The party cap (`partyMaxPlayers`, enforced in `party-session.service.ts`): how long a
      * joiner counts as ARRIVING after opening the room. An arrival honours a

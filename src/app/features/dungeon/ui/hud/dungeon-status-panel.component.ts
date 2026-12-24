@@ -38,7 +38,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
     standalone: true,
     imports: [LibGameButtonDirective, LibRovingToolbarItemDirective, DungeonHudNameRowComponent, DungeonHudPortraitComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { '[class.compact]': 'compact()' },
+    host: { '[class.compact]': 'compact() || line()', '[class.line]': 'line()' },
     template: `
         <section class="leader-block" [attr.aria-label]="t('dungeon.hud.leader.aria', { name: name() })">
             @if (player(); as leader) {
@@ -139,6 +139,12 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
                 height: chrome.$member-face-compact-lead;
             }
 
+            :host(.line) .face {
+                $face: max(#{chrome.$member-face-line}, var(--ui-target-min, 24px));
+                width: $face;
+                height: $face;
+            }
+
             :host(.compact) .facts {
                 position: absolute;
                 width: 1px;
@@ -156,6 +162,8 @@ export class DungeonStatusPanelComponent {
 
     /** The party panel is collapsed to its compact column. */
     readonly compact = input(false);
+    /** The panel's head is one line (`party-fit.ts`): the face alone, as small as a finger allows. */
+    readonly line = input(false);
     /**
      * The row was pressed (a click, a tap, or Enter / Space / Ⓐ in HUD
      * focus mode): the leader's id, for the ground menu's member page.

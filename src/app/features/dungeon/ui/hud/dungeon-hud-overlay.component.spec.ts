@@ -103,7 +103,9 @@ describe('DungeonHudOverlayComponent', () => {
         expect(piecesIn(host, '.party-region')).toEqual(['div']);
         expect(piecesIn(host, '.party-region .side-wrap')).toEqual(['section', 'button']);
         expect(host.querySelector('.side-wrap')!.getAttribute('data-hud-group')).toBe('party');
-        expect(piecesIn(host, '.side-panel')).toEqual([
+        // The rail and the leader are the head, which never scrolls.
+        expect(piecesIn(host, '.side-panel')).toEqual(['div']);
+        expect(piecesIn(host, '.side-panel .side-head')).toEqual([
             'app-party-sidebar',
             'app-hud-divider',
             'app-dungeon-status-panel',
@@ -210,6 +212,98 @@ describe('DungeonHudOverlayComponent', () => {
         expect(css).toMatch(
             /@media \(hover: ?none\) and \(pointer: ?coarse\) and \(orientation: ?landscape\)\s*\{[^@]*\.map-slot\[[^\]]+\]\s*\{[^}]*margin-top:\s*calc\(var\(--hud-dock-block-size/,
         );
+    });
+
+    describe('fits a big party to the room it has (party-fit.ts, owner 2026-12-24)', () => {
+        afterEach(() => vi.unstubAllGlobals());
+
+        /**
+         * The overlay with `team` allies and a list of 50px cards in `view`,
+         * jsdom having no layout: `room` is the region's height, and the
+         * list stands in for the stubbed sidebar's.
+         */
+        function party(team: number, view: number) {
+            const size = { room: 400, view };
+            let ring = () => {};
+            vi.stubGlobal('ResizeObserver', class {
+                constructor(callback: () => void) { ring = callback; }
+                observe() {}
+                unobserve() {}
+                disconnect() {}
+            });
+            const { store, host, render } = setup();
+            const member = (id: string, isPlayer: boolean) =>
+                ({ id, isPlayer, isAlly: !isPlayer, speciesName: 'Eevee', position: { x: 0, y: 0 }, statuses: [], stats: { hp: 9, maxHp: 9, level: 5 } }) as never;
+            const enter = (count: number) =>
+                store.syncEntities([member('me', true), ...Array.from({ length: count }, (_, i) => member(`ally-${i}`, false))]);
+            const measured = (el: Element, name: string, read: () => number) => Object.defineProperty(el, name, { configurable: true, get: read });
+            store.startDungeon();
+            enter(team);
+            render();
+            const list = document.createElement('div');
+            list.className = 'team-scroll';
+            const cards = document.createElement('div');
+            cards.className = 'cards';
+            list.append(cards);
+            const deal = (count: number) => {
+                cards.replaceChildren(...Array.from({ length: count }, (_, i) => {
+                    const card = document.createElement('div');
+                    measured(card, 'offsetTop', () => i * 50);
+                    measured(card, 'offsetHeight', () => 50);
+                    return card;
+                }));
+            };
+            deal(team);
+            measured(list, 'clientHeight', () => Math.min(size.view, cards.childElementCount * 50));
+            measured(list, 'scrollHeight', () => cards.childElementCount * 50);
+            host.querySelector('.team-slot')!.append(list);
+            measured(host.querySelector('.party-region')!, 'clientHeight', () => size.room);
+            const measure = () => {
+                ring();
+                for (let i = 0; i < 6; i++) render();
+            };
+            measure();
+            return {
+                size,
+                measure,
+                join: (count: number) => { deal(count); enter(count); measure(); },
+                fit: () => (host.querySelector('.team-slot') as HTMLElement & { fit: { cards: string; head: string } }).fit,
+                head: () => host.querySelector('.side-head app-party-sidebar') as HTMLElement & { fit: object },
+                panel: () => host.querySelector('.side-panel')!,
+            };
+        }
+
+        it('keeps the full cards while they fit, and small ones for more than four whatever the room', () => {
+            expect(party(3, 400).fit()).toEqual({ cards: 'full', head: 'full' });
+            TestBed.resetTestingModule();
+            expect(party(7, 400).fit()).toEqual({ cards: 'small', head: 'full' });
+        });
+
+        it('gives the head up for a list too short to use, and hands both halves the same answer', () => {
+            const view = party(7, 90);
+            expect(view.fit()).toEqual({ cards: 'small', head: 'line' });
+            expect(view.head().fit).toEqual(view.fit());
+            expect(view.panel().classList).toContain('head-line');
+        });
+
+        it('holds its step until the room or the team changes, then fits again from the start', () => {
+            const view = party(3, 100);
+            expect(view.fit().cards).toBe('small');
+            // The list alone has room again (a chip went): nothing flips back
+            view.size.view = 400;
+            view.measure();
+            expect(view.fit().cards).toBe('small');
+            // The window grew
+            view.size.room = 700;
+            view.measure();
+            expect(view.fit()).toEqual({ cards: 'full', head: 'full' });
+            view.size.view = 100;
+            view.measure();
+            expect(view.fit().cards).toBe('small');
+            // A teammate left, and two full cards fit
+            view.join(2);
+            expect(view.fit()).toEqual({ cards: 'full', head: 'full' });
+        });
     });
 
     it('passes the remembered minimap size to the map, and M cycles it', () => {
