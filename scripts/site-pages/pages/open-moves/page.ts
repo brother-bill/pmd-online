@@ -31,7 +31,7 @@
  * first of them in the page's order and lists every gap with its own
  * tracking; a move with any gap no category owns sits in section 2 rather
  * than section 1, again with all of its gaps. So the ids are unique without
- * a suffix: `move-<moveAnchor>` (`pages/moves/page.ts`, unique where the dex
+ * a suffix: `move-<moveAnchor>` (`features/wiki/lib/move-facts.ts`, unique where the dex
  * id is not: the Hidden Power types) and `ability-<id>` (@pkmn's `toID` of
  * the ability's name). A Pokémon row (a calculator collision, a species
  * with no working ability) is `pokemon-<speciesSlug>`; the two lists cannot
@@ -52,6 +52,7 @@
  * far under the ticket's 30s, so the page runs both audits whole and
  * computes no subset of its own.
  */
+import { moveAnchor, moveByName } from '../../../../src/app/features/wiki/lib/move-facts.ts';
 import { BLOCKED_MOVES, MOVE_SUPPORT } from '../../../../src/app/features/wiki/wiki.content.ts';
 import {
     bulbapediaUrl,
@@ -76,7 +77,7 @@ import {
 import { html, join, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage } from '../../core/page.ts';
 import { speciesPath, speciesSlug, WIKI_CONTENTS_PATH, WIKI_TITLE_SUFFIX } from '../dungeons/wiki-data.ts';
-import { moveAnchor, moveByName, moveHref } from '../moves/page.ts';
+import { moveHref } from '../moves/page.ts';
 
 export const OPEN_MOVES_PATH = '/wiki/open-moves/';
 

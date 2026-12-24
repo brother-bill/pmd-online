@@ -277,6 +277,39 @@ The choices made while building it:
   submenu pages (its actions, its quick slot, who gets it, who uses it)
   through `lib-game-menu`'s `activeDescribedBy`. The revive list keeps its
   info line and points at nothing.
+- **The bag lists what the team is holding, always first** (owner,
+  2026-12-24, from a player who could not find where a held item comes off:
+  "just include held items on the pokemon you have in your team, in the bag
+  menu so you can just unequip it as an option"; shown both orders, the
+  owner chose held items first). Before the bag's own stacks, the town Bag
+  and the dungeon's Items page list each member's held item, leader first,
+  with the holder's face and "Held by Pikachu" where the count would be
+  (`app-bag-holder`). Both take it through the call that was already there:
+  `HeldItemService.take` in town, the `takeItem` action (a turn) on a floor.
+- **Where the cursor opens** (owner, 2026-12-24): in town on the first row;
+  on a floor on the first of the player's OWN items, under the held ones, so
+  using a berry is as quick as before (a bag with nothing of its own opens
+  on the first held item).
+- **Quick slots go by the bag, never by the list** (owner, 2026-12-24): keys
+  1-8, the item wheel and the touch slots show and open the bag's own stacks
+  whatever the team holds. A row index is not a bag index any more, and
+  `rowOfStack` in the ground menu is the one way across.
+  `dungeon-quick-items-held.spec.ts` holds it with 0, 1 and 4 held items.
+- **Behavior (decided):** in town a press takes it at once and the menu
+  stays open, the cursor on the item in the bag, so the next press gives it
+  to somebody else. On a floor a press opens the item's own page with the
+  Take of the member's page, as a stack's press opens its actions, since it
+  costs a turn. A full bag refuses with Chansey's line in town (after the
+  make-room offer) and the log's line on a floor; a stuck item says so.
+- **Behavior (decided):** held rows are not bag slots: the counter leaves
+  them out, Sort leaves them first, Throw and choosing for a quick slot do
+  not list them, and a bag with nothing else in it still opens on them.
+
+| | Desktop | Phone |
+|---|---|---|
+| Town | ![The town Bag, desktop](previews/bag-held/town-bag-desktop.png) | ![The town Bag, phone](previews/bag-held/town-bag-phone.png) |
+| Dungeon | ![The dungeon's Items page, desktop](previews/bag-held/dungeon-bag-desktop.png) | ![The dungeon's Items page, phone](previews/bag-held/dungeon-bag-phone.png) |
+
 - The art's sizes are Q2's answer (§9): the dungeon Items and Throw rows
   draw the sprite in a fixed 16 design px box (`BAG_ROW_ART_PX` in
   `list-rows.config.ts`, `app-bag-row`'s `artPx`), and the town Bag at the

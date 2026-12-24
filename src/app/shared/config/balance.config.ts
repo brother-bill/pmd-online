@@ -2758,6 +2758,25 @@ export const BALANCE = {
     },
 
     /**
+     * On Auto, a touch on a control brings the touch buttons back once its
+     * click is over (`TouchDeckService`). A touch that ends with no click (a
+     * drag, a scroll) waits this long for one.
+     */
+    touchDeckTapSettleMs: 300,
+
+    /**
+     * The "Show buttons" button a tap offers while the touch buttons are
+     * hidden by their shortcut (`TouchButtonsShortcutComponent`, owner
+     * 2026-12-23). Its gaps are `screenNotice.marginPx`.
+     */
+    showTouchButtons: {
+        /** How long it stays after the last tap. Focus in it stops the count (WCAG 2.2.1). */
+        showMs: 5000,
+        /** How long it takes to fade after that; a tap or focus brings it back. */
+        fadeMs: 400,
+    },
+
+    /**
      * The player counter (#3524): the heartbeat that says "I am playing",
      * the "1,234 rescue teams · 37 playing now" counts on the title and
      * in the Zosma row, and the square's "37 playing now" badge

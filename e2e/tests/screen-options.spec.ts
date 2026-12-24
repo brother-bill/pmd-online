@@ -22,6 +22,10 @@ import { waitForSceneRevealed } from '../helpers/scene-reveal';
  *   (FullscreenService re-raises open dialogs in the top layer). In an
  *   install Android opened full screen there is no row.
  *
+ * - The touch buttons' shortcut (X): hidden, a tap no longer brings the deck
+ *   back but offers one small "Show buttons" button, clear of the HUD; taps
+ *   on the menu and the floor still land; and it survives a reload.
+ *
  * A refused request and its message, and the desktop having neither row,
  * are the dialog's unit spec. The manifest's `display_override` is a unit
  * fact (`home-screen-app.spec.ts`).
@@ -272,6 +276,89 @@ test.describe('screen options, landscape phone 844x390', () => {
         await showSettingsTab(settings, 'Interface');
         await expect(settings.getByRole('checkbox', { name: /always daytime/i })).toBeVisible();
         await expect(settings.getByRole('checkbox', { name: /full screen/i })).toHaveCount(0);
+    });
+});
+
+/**
+ * What is wrong with the small "Show buttons" button: not up, under a
+ * finger's 44px, or over a HUD piece (named by its class). Read in one go,
+ * because it fades by itself some seconds after the tap.
+ */
+function showButtonFaults(page: Page): Promise<string[]> {
+    return page.evaluate(() => {
+        const button = document.querySelector('[data-testid="show-touch-buttons"]');
+        if (!button || getComputedStyle(button).visibility === 'hidden') return ['not up'];
+        const b = button.getBoundingClientRect();
+        const small = Math.min(b.width, b.height) < 44 ? [`${b.width}x${b.height}`] : [];
+        const under = [...document.querySelectorAll<HTMLElement>('[data-hud-obstacle], [data-screen-notice-avoid]')]
+            .filter(el => el.dataset['testid'] !== 'show-touch-buttons' && getComputedStyle(el).visibility !== 'hidden')
+            .filter(el => {
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0 && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom;
+            })
+            .map(el => el.className);
+        return [...small, ...under];
+    });
+}
+
+test.describe('the touch buttons shortcut, tablet with a keyboard 1204x625', () => {
+    test.use({ viewport: { width: 1204, height: 625 }, isMobile: true, hasTouch: true });
+
+    test('X hides the deck through taps and a reload; the small button brings it back', async ({ page }, testInfo) => {
+        await openApp(page);
+        await atMainMenu(page);
+        await playFromMenu(page);
+        const deck = page.locator('app-touch-controls');
+        const show = page.getByRole('button', { name: 'Show buttons', exact: true });
+        await expect(deck).toHaveCount(1);
+        await waitForSceneRevealed(page, 'the square, controls on');
+
+        await page.keyboard.press('x');
+        await expect(deck).toHaveCount(0);
+        await testInfo.attach('1-hidden', { body: await page.screenshot(), contentType: 'image/png' });
+
+        // A tap on the floor still walks there, and offers the small button:
+        // a finger's size, off the HUD, and no deck.
+        const walkerY = () => page.evaluate(() => (window as any).__pmdTestApi.walkerBody().sprite.y as number);
+        const stood = await walkerY();
+        await tapCanvas(page);
+        await expect(show).toBeVisible();
+        await expect(deck).toHaveCount(0);
+        expect(await showButtonFaults(page)).toEqual([]);
+        await testInfo.attach('2-show-button', { body: await page.screenshot(), contentType: 'image/png' });
+        await expect
+            .poll(async () => stood - (await walkerY()), { message: 'the tap walks the leader up the map' })
+            .toBeGreaterThan(8);
+
+        // The town menu still answers a finger, and the button keeps off it.
+        const menu = await openHubMenu(page);
+        await menu.locator('.menu-title').tap({ position: { x: 8, y: 8 } });
+        await expect.poll(() => showButtonFaults(page)).toEqual([]);
+        await menu.getByRole('button', { name: /^settings$/i }).tap();
+        const settings = page.locator('app-settings-dialog');
+        await expect(settings).toBeVisible();
+        await expect(show).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(settings).toHaveCount(0);
+
+        // Remembered: the reload comes up with no deck, and a tap offers the button.
+        await openApp(page);
+        await atMainMenu(page);
+        await playFromMenu(page);
+        await waitForSceneRevealed(page, 'the square, after the reload');
+        await expect(deck).toHaveCount(0);
+        await tapCanvas(page);
+        await expect(deck).toHaveCount(0);
+        await show.tap();
+        await expect(deck.getByRole('button', { name: /^A button/ })).toBeVisible();
+        await expect(show).toHaveCount(0);
+        expect(await page.evaluate(() => localStorage.getItem('pmd:ui-settings'))).not.toContain('touchButtonsHidden');
+
+        // The key brings them back too, without a touch.
+        await page.keyboard.press('x');
+        await expect(deck).toHaveCount(0);
+        await page.keyboard.press('x');
+        await expect(deck).toHaveCount(1);
     });
 });
 

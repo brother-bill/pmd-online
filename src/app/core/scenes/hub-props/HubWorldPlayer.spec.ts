@@ -197,7 +197,7 @@ describe('HubWorldPlayer.ready', () => {
             prepare: fake => {
                 fake.failLoads('pokemon_0732_manifest');
                 fake.seedJson(`pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`,
-                    makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Substitute' }));
+                    makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Missingno_', variants: ['0000', '0001'] }));
             },
         });
         const faults = reportedFaults(f.fake);
@@ -212,7 +212,7 @@ describe('HubWorldPlayer.ready', () => {
 
         // The first idle finds the fault and loads the doll behind it.
         f.events.emit('update', 0, 16);
-        await vi.waitFor(() => expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0000_Idle_down`));
+        await vi.waitFor(() => expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0001_Idle_down`));
         expect(faults).toEqual([{ species: '0732', variant: '0000', reason: 'manifest-missing' }]);
         expect(logged).not.toHaveBeenCalled();
         f.player.destroy();
@@ -995,7 +995,7 @@ describe('owned player resource failures', () => {
         f.fake.coldManifest();
         f.fake.failLoads('pokemon_0732_manifest');
         f.fake.seedJson(`pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`,
-            makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Substitute' }));
+            makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Missingno_', variants: ['0000', '0001'] }));
 
         await f.player.switchPokemon('0732', undefined, { shiny: true });
 
@@ -1006,7 +1006,7 @@ describe('owned player resource failures', () => {
         expect(body.scene).toBe(f.fake.scene);
         expect(f.events.listenerCount('update')).toBe(1);
         f.events.emit('update', 0, 16);
-        await vi.waitFor(() => expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0000_Idle_down`));
+        await vi.waitFor(() => expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0001_Idle_down`));
         expect(faults).toEqual([{ species: '0732', variant: '0000', reason: 'manifest-missing' }]);
         f.player.destroy();
     });

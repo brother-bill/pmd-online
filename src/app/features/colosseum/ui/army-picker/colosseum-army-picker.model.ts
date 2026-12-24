@@ -1,5 +1,7 @@
 import { getPMDSpecies } from '../../../../shared/lib/pokemon-data';
-import type { ArmyMemberSource } from '../../lib/colosseum-army';
+import { portraitOf, type PortraitSubject } from '../../../../shared/lib/portraits/species-portrait';
+import { validNickname } from '../../../../shared/lib/team/pokemon-nickname';
+import type { ArmyMemberSource, OwnCopy } from '../../lib/colosseum-army';
 import type { ColosseumFighterSpec } from '../../lib/colosseum-types';
 
 /**
@@ -19,6 +21,23 @@ export interface ArmyPickerCard {
     /** Copies of it on that side (an opponent may field two of a kind); 1 when omitted, and only shown above 1. */
     count?: number;
     source: ArmyPickerSource;
+    /** The copy behind one of the player's own (`source: 'own'`): its nickname, and what its face is read from. */
+    own?: OwnCopy;
+}
+
+/**
+ * Bring your own (doc 64 §15.4), while the pick has a seat for one: the
+ * button under the offers, and the card of the one brought.
+ */
+export interface ArmyPickerOwn {
+    /** How many of the player's Pokémon can come at this pick; null until the roster is read. */
+    count: number | null;
+    /**
+     * The one chosen from the roster: one more card after the offers. A new
+     * object is a new choice and arrives picked, so keep the same one while
+     * the choice stands.
+     */
+    card: ArmyPickerCard | null;
 }
 
 /** Which screen the picker is: the starter before bout 1, or the recruit after a bout. */
@@ -72,6 +91,17 @@ export function armyPickerColumns(sheet: boolean, opponent: boolean): readonly A
 /** The dex name the card's art and types come from: a mega's own forme ("Charizard-Mega-X"). */
 export function cardDexName(fighter: ColosseumFighterSpec): string {
     return fighter.mega ? `${fighter.species}-${fighter.mega}` : fighter.species;
+}
+
+/** What the player calls one of their own, when it is not its species. */
+export function cardNickname(card: ArmyPickerCard): string | null {
+    const nickname = validNickname(card.own?.nickname);
+    return nickname === card.fighter.species ? null : nickname;
+}
+
+/** A fighter's own face: its dex species and its coat, and for the player's own the form, colors and spots it was copied with. */
+export function cardPortrait({ fighter, own }: ArmyPickerCard): PortraitSubject {
+    return portraitOf({ ...own, species: cardDexName(fighter), shiny: fighter.shiny });
 }
 
 /** The card's types as the dex names them, a mega's forme's own. */

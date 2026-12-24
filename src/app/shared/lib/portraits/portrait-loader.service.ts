@@ -4,6 +4,7 @@ import { pickPortraitFace } from './portrait-face';
 import type { PortraitCoat, PortraitFace } from './portrait-face';
 import type { PortraitManifest, PortraitVariant } from './portrait-manifest';
 import { portraitAssetPath } from './portrait-pick';
+import { substituteVariantOf } from '../sprites/substitute-doll';
 
 export type { PortraitManifest, PortraitVariant } from './portrait-manifest';
 
@@ -13,6 +14,9 @@ interface CachedImage {
     objectUrl?: string;
     loadState: 'pending' | 'loaded' | 'error';
 }
+
+/** A memo key: asking for no variant is not asking for `0000` (the Substitute's base is another one). */
+const traitsMemoKey = (id: string, variantId: string | undefined): string => `${id}:${variantId ?? ''}`;
 
 @Injectable({ providedIn: 'root' })
 export class PortraitLoaderService {
@@ -93,7 +97,7 @@ export class PortraitLoaderService {
         variantId?: string,
     ): Promise<{ variantId: string; variant: PortraitVariant | null }> {
         const id = this.pad4(pokemonId);
-        const memoKey = `${id}:${variantId || '0000'}`;
+        const memoKey = traitsMemoKey(id, variantId);
         const memoHit = this.traitsMemo.get(memoKey);
         if (memoHit) return memoHit;
 
@@ -104,7 +108,8 @@ export class PortraitLoaderService {
             return miss;
         }
 
-        let key = this.resolveVariantKey(manifest, variantId);
+        // The Substitute's base face is the doll's, not its `0000` (substitute-doll.ts).
+        let key = this.resolveVariantKey(manifest, variantId) ?? substituteVariantOf(manifest) ?? null;
         if (!key && manifest.variants['0000']) key = '0000';
         if (!key && manifest.default_variant) {
             const k = this.resolveVariantKey(manifest, manifest.default_variant);
@@ -139,7 +144,7 @@ export class PortraitLoaderService {
         variantId?: string,
     ): { variantId: string; variant: PortraitVariant | null } | null {
         const id = this.pad4(pokemonId);
-        return this.traitsMemo.get(`${id}:${variantId || '0000'}`) ?? null;
+        return this.traitsMemo.get(traitsMemoKey(id, variantId)) ?? null;
     }
 
     /**

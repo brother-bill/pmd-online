@@ -77,7 +77,7 @@ function faceKey(speaker: StorySpeaker): string {
 
 /** The portrait id a speaker's face is looked up by, or null for a faceless voice. */
 function portraitIdOf(speaker: StorySpeaker): string | null {
-    // Never 0000: that is SpriteCollab's placeholder Bulbasaur, not "no face".
+    // Never 0000: that is the Substitute doll's face, not "no face".
     if (speaker.dexNo === undefined || !(speaker.dexNo > 0)) return null;
     return String(speaker.dexNo).padStart(4, '0');
 }
