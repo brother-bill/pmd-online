@@ -2218,6 +2218,30 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(row.querySelector('.cap-meter')).toBeNull();
     });
 
+    it.each([
+        // Eevee (mon-0004) can be either, so the row says what the save holds.
+        { species: 'Eevee', gender: 'M', key: 'gender-male' },
+        { species: 'Eevee', gender: 'F', key: 'gender-female' },
+        // Saved before genders were kept: not the same as having none.
+        { species: 'Eevee', gender: undefined, key: 'gender-unrecorded' },
+        { species: 'Magnemite', gender: undefined, key: 'gender-none' },
+        // One possible gender: known even when the save does not hold it.
+        { species: 'Chansey', gender: undefined, key: 'gender-female' },
+        { species: 'Tauros', gender: undefined, key: 'gender-male' },
+        // A species the dex does not know: nothing to claim about it.
+        { species: 'Notamon', gender: undefined, key: 'gender-unrecorded' },
+    ] as const)('says the gender in words on Info: $species, saved as $gender, is $key', async ({ species, gender, key }) => {
+        const member = team.find(e => e.id === 'mon-0004')!;
+        member.species = species;
+        if (gender) member.gender = gender;
+        else delete member.gender;
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const word = enText(`story.register.detail.${key}`);
+        expect(pane().querySelector('.info-head [data-testid="panel-gender"]')!.textContent!.trim()).toBe(
+            enText('story.register.detail.gender').replace('{{gender}}', word),
+        );
+    });
+
     it("says an ability's text once on Info: the name in the facts, the sentence in the sheet", async () => {
         await chooseFromMenu(cell('mon-0004'), 'Info');
         const names = eosAbilities('Eevee');

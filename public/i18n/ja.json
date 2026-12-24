@@ -3558,7 +3558,12 @@
                 "footer-boss": "ボスから仲間入り",
                 "town_look": "町での すがた：町で 自分と ほかの プレイヤーに 見える すがた。ダンジョンには リーダーが 行く。",
                 "forme": "フォルム",
-                "copies": "おなじ ポケモン"
+                "copies": "おなじ ポケモン",
+                "gender": "せいべつ: {{gender}}",
+                "gender-male": "オス",
+                "gender-female": "メス",
+                "gender-none": "なし",
+                "gender-unrecorded": "きろく なし"
             },
             "rank": {
                 "card": "{{rank}}ランク",
