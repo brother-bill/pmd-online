@@ -601,6 +601,19 @@ just barely out-heals the weather. Specs: `world-phase-scope.spec.ts`,
     backoff; only three empty attempts clear the code and say nobody was reached.
     It then asks the party where they are and follows them into the run. Their
     own local save still has runState for a solo resume.
+  - **A party in the boss arena is joined in the arena** (player report
+    2026-12-24: a reload in a five-player Zapdos fight put the party on
+    ordinary floors with stairs, Zapdos hunting them through the maze). The
+    whereabouts answer says `arena` beside the floor number, because the
+    number alone built an ordinary floor under the party, and its stairs vote
+    then took everybody out of the fight. The arrival builds the arena itself
+    (`BossFloor.raiseArena`) and enters where the party is
+    (`BossFloor.joinFight`): with the intro while the host is still in it,
+    straight into a fight that is on, or out with a win already won. Stairs
+    votes are ignored in the arena, a generated floor always clears the boss
+    latch, and the stairs of any floor at or past the last lead to the arena,
+    so a party that got past it finds its way back. See
+    `boss-arena-rejoin.spec.ts`.
 - Host drop: migration (§2) — shipped (#224 and the `hostChanged` re-anchor
   in `floor-sync.service.ts`). ⚠ **FLAGGED, owner decision:** "worst case the
   floor resets to last snapshot — acceptable at launch, note in UI" — **no

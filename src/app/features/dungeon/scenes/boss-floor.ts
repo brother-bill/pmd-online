@@ -1225,7 +1225,34 @@ export class BossFloor {
         // Fixed arena replaces PIGO generation for this floor
         this.host.secretRoom = undefined;
         this.host.clearBazaarStalls();
-        this.host.bossArena = buildBossArena(def.boss.count ?? 1);
+        // The arena is the floor after the last regular one (advanceFloor is below)
+        const arena = await this.raiseArena(this.host.dungeonTurnStore.floorNumber() + 1);
+        if (!arena) return;
+
+        this.host.dungeonTurnStore.advanceFloor();
+        this.host.dungeonTurnStore.resetForNewFloor();
+
+        const arenaSpawn = arena.playerSpawn;
+        this.host.mpSeededSpawn = { ...arenaSpawn };
+        const spawn = this.host.resolveMpSpawn(arenaSpawn.x, arenaSpawn.y);
+        this.host.spawnLeader(spawn.x, spawn.y);
+        this.host.followLeader();
+
+        await this.host.initTurnSystem(spawn.x, spawn.y, false);
+    }
+
+    /**
+     * Build the run's boss arena as floor `arenaFloor`: the tiles, their
+     * painting and the floor state, with nobody on it yet. The stairs lead
+     * here (`enterBossFloor`), and so does a rejoin or a late join of a party
+     * already in it (`DungeonScene.buildDungeon`). Null when the visit ended
+     * during the art load.
+     */
+    async raiseArena(arenaFloor: number): Promise<BossArena | null> {
+        const def = this.host.run.dungeon();
+        if (!def) return null;
+        this.host.run.enterBossFloor();
+        const arena = this.host.bossArena = buildBossArena(def.boss.count ?? 1);
         const previousRoots = new Set(this.host.stage.children.list);
         if (this.host.dungeonRenderer) this.host.dungeonRenderer.destroy();
         this.host.dungeonRenderer = new SimpleDungeonRenderer(
@@ -1235,42 +1262,30 @@ export class BossFloor {
             this.host.currentMapName,
             this.host.dungeonLoader.atlasKey(this.host.currentMapName),
         );
-        this.host.dungeonRenderer.renderTiles(this.host.bossArena.tiles);
+        this.host.dungeonRenderer.renderTiles(arena.tiles);
         const backdrop = this.host.bossBackdrop = new BossArenaBackdrop(this.host.stage, { sheets: this.host.sheetLoader });
         this.host.testApi.registerBossArenaAmbienceReader(() => this.host.bossArenaAmbienceObservation());
         await backdrop.show(
             def.id,
-            this.host.bossArena,
+            arena,
             this.host.stage.children.list.filter(root => !previousRoots.has(root)),
             key => this.host.assetService.getAssetUrl(key),
             prefersReducedMotion,
         );
-        if (this.host.bossBackdrop !== backdrop) return; // the floor ended during the art load
-        // The arena is the floor after the last regular one (advanceFloor is
-        // below), so a pile here is worth that depth; the Pit counts none.
+        if (this.host.bossBackdrop !== backdrop) return null; // the floor ended during the art load
+        // A pile here is worth the arena's own depth; the Pit counts none.
         // Its loot pool is keyed as that floor too.
-        const arenaFloor = this.host.dungeonTurnStore.floorNumber() + 1;
         this.host.dungeonState.setMoneyLevel(
             this.host.run.isActive() ? this.host.run.dl() : 1,
             this.host.run.isPit() ? 1 : arenaFloor,
         );
         this.host.dungeonState.processGenerationResult(
-            this.host.bossArena.tiles,
+            arena.tiles,
             runFloorLootKey(this.host.run, arenaFloor),
         );
         this.host.itemManager?.clear();
         this.host.objectManager?.clear();
-
-        this.host.dungeonTurnStore.advanceFloor();
-        this.host.dungeonTurnStore.resetForNewFloor();
-
-        const arenaSpawn = this.host.bossArena.playerSpawn;
-        this.host.mpSeededSpawn = { ...arenaSpawn };
-        const spawn = this.host.resolveMpSpawn(arenaSpawn.x, arenaSpawn.y);
-        this.host.spawnLeader(spawn.x, spawn.y);
-        this.host.followLeader();
-
-        await this.host.initTurnSystem(spawn.x, spawn.y, false);
+        return arena;
     }
 
     /**
@@ -2979,13 +2994,10 @@ export class BossFloor {
         const ctx = await this.buildBossCutsceneCtx();
         const active = () => visitActive() && ctx?.isActive?.() !== false;
         if (!active()) return;
-        const discard = (bosses: EnemyEntity[]) => {
-            for (const boss of bosses) { grid?.remove(boss); boss.destroy(); }
-        };
         if (!ctx || !engine) {
             // Missing pieces (shouldn't happen) — fall back to the classic intro
             const bosses = await this.spawnBosses();
-            if (!active()) { discard(bosses); return; }
+            if (!active()) { this.discardBosses(bosses, grid); return; }
             this.host.enemies = bosses;
             engine?.setEnemies(bosses);
             this.host.seedFloorSyncEnemies();
@@ -3080,21 +3092,7 @@ export class BossFloor {
             // guest who got here late skips the ones the host's stream has
             // already seen fall, so both boards hold the same actors.
             const fallen = new Set(this.leadsScene() ? [] : this.host.floorSync.sharedEnemyRoster()?.defeated ?? []);
-            const spawned = await this.spawnBosses();
-            if (!active()) { discard(spawned); return; }
-            discard(spawned.filter(boss => fallen.has(boss.id)));
-            const bosses = spawned.filter(boss => !fallen.has(boss.id));
-            this.host.enemies = bosses;
-            engine.setEnemies(bosses);
-            this.host.seedFloorSyncEnemies();
-            this.armBossScript(enemyPool, spawnOptions);
-            // The host's swarm is on the board (and seeded, so a guest's
-            // snapshot carries it): the fight is on, for the whole party.
-            this.enterScenePhase('battle');
-            // A crew member fighting on its chain (Chime's, doc 70 §14 item
-            // 8) is bound before the white clears, so the chain the intro
-            // showed is still there when the fight is.
-            this.mountFightChain();
+            if (!await this.openBattle(fallen, active, enemyPool, spawnOptions)) return;
             await ctx.director.fadeFromWhite(700);
             if (!active()) return;
             // The white has cleared on the fight: an arena with a world of
@@ -3128,6 +3126,88 @@ export class BossFloor {
                 this.host.refreshLeaderSwitchLock();
             }
         }
+    }
+
+    private discardBosses(bosses: readonly EnemyEntity[], grid: EntityGrid | undefined): void {
+        for (const boss of bosses) { grid?.remove(boss); boss.destroy(); }
+    }
+
+    /**
+     * The registry's combatants on the board, less the `fallen` the party's
+     * stream has already seen go down, and the fight open. False when the
+     * visit ended while they loaded.
+     */
+    private async openBattle(
+        fallen: ReadonlySet<string>,
+        active: () => boolean,
+        enemyPool: PokemonConfig[],
+        spawnOptions?: SpawnOptions,
+    ): Promise<boolean> {
+        const grid = this.host.entityGrid;
+        const spawned = await this.spawnBosses();
+        if (!active()) { this.discardBosses(spawned, grid); return false; }
+        this.discardBosses(spawned.filter(boss => fallen.has(boss.id)), grid);
+        const bosses = spawned.filter(boss => !fallen.has(boss.id));
+        this.host.enemies = bosses;
+        this.host.turnEngine?.setEnemies(bosses);
+        this.host.seedFloorSyncEnemies();
+        this.armBossScript(enemyPool, spawnOptions);
+        // The host's swarm is on the board (and seeded, so a guest's
+        // snapshot carries it): the fight is on, for the whole party.
+        this.enterScenePhase('battle');
+        // A crew member fighting on its chain (Chime's, doc 70 §14 item
+        // 8) is bound before the white clears, so the chain the intro
+        // showed is still there when the fight is.
+        this.mountFightChain();
+        return true;
+    }
+
+    /**
+     * We joined a party already in this arena (a reload, a late join): stand
+     * in the fight as the party's stream has it. True when that settled how
+     * this client enters: straight into the fight, less the guardians already
+     * down (none left ends it for us as for the party, `recheckAnnihilation`),
+     * or out with a party that passed the boss by without one. False when the
+     * party is not at the fight yet, or nobody is left in the arena to say:
+     * the intro is ours to play, and the votes already settled in it are
+     * replayed to us (`PartyVoteService`).
+     *
+     * Reading the intro again over a fight that is on would hold every
+     * teammate's turn (`waitForBossReaders`).
+     */
+    async joinFight(enemyPool: PokemonConfig[], spawnOptions?: SpawnOptions): Promise<boolean> {
+        const engine = this.host.turnEngine;
+        const player = this.host.player;
+        const runId = this.host.run.runInstanceId();
+        const active = () => this.host.stage.scene.isActive() && this.host.turnEngine === engine &&
+            this.host.player === player && this.host.run.runInstanceId() === runId;
+        // The floor is asked for as it is built (`FloorSyncService.startFloor`)
+        const { floorSync, session } = this.host;
+        const started = Date.now();
+        while (
+            active() && session.isActive() && !this.sharedScene() && floorSync.isCatchingUp() &&
+            Date.now() - started < BALANCE.partySceneWait.legacyHostMs
+        ) {
+            await new Promise<void>(resolve => setTimeout(resolve, BALANCE.partySceneWait.pollMs));
+        }
+        if (!active()) return true;
+        const shared = this.sharedScene();
+        if (!shared || shared.sceneId !== this.sceneId() || scenePhaseRank(shared.phase) < scenePhaseRank('battle')) return false;
+        const roster = floorSync.sharedEnemyRoster();
+        const fallen = new Set(roster?.defeated ?? []);
+        const fought = [...Object.keys(roster?.enemies ?? {}), ...fallen].some(id => id.startsWith('boss-'));
+        if (shared.phase === 'done' && !fought) {
+            this.bossPassedWithoutFight = true;
+            this.enterScenePhase('done');
+            await this.commitBossPass(active);
+            return true;
+        }
+        mplog('host', `scene ${this.sceneId()}: joined in ${shared.phase} — ${fallen.size} already down`);
+        if (!await this.openBattle(fallen, active, enemyPool, spawnOptions)) return true;
+        const dungeonId = this.host.run.dungeon()?.id ?? '';
+        void this.host.musicService.play(bossFightTrack(dungeonId) ?? BOSS_CUTSCENE_BGM.fight, { crossfadeMs: 400 });
+        this.mountInvertedArena();
+        return true;
     }
 
     private bossVoteVoters(): readonly string[] {
