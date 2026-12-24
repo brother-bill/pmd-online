@@ -38,6 +38,7 @@ import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
 import { ColosseumPhasePanelComponent } from './colosseum-phase-panel.component';
 import { ColosseumViewToggleComponent } from './colosseum-view-toggle.component';
 import { ColosseumArmyPickerComponent } from './army-picker/colosseum-army-picker.component';
+import { PmdBandSheetDirective } from '../../../shared/directives/band-sheet.directive';
 import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
 import type { ArmyPickerCard, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
 import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
@@ -70,9 +71,7 @@ const PAD_HOLDER = 'colosseum-hud';
  *   column's place, for the starter before bout 1 (1 of the starter offers,
  *   §1.2 R1) and the new Pokémon after every bout: your army, the offers
  *   (and after a win the foes just beaten), and the next opponent (§1.3).
- *   Neither pick is skippable: the army grows by one a bout. On a phone
- *   held upright it is a sheet in the band under the canvas (`pickerSheet`),
- *   outside this overlay's box: the input claim and the focus go with it.
+ *   Neither pick is skippable: the army grows by one a bout.
  * - **Scoreboard** (bottom, while a bout plays): per side, fighters standing
  *   of the total, a total-HP bar with its percentage, and the knock-outs it
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
@@ -90,6 +89,14 @@ const PAD_HOLDER = 'colosseum-hud';
  *   the pad's LB, both named on it) asks for the item panel at the next
  *   turn boundary, and pressed again before then calls it off. The panel
  *   takes the hop-in's place above the scoreboard while the bout waits.
+ *
+ * **On a phone held upright** (`upright`, doc 64 polish, finding 1) the right
+ * column, the hop-in, the item panel and the picker are sheets in the band
+ * under the canvas (`colosseum-sheet.scss`), outside this overlay's box: the
+ * input claim and the focus go with them (`sheets`). One is up at a time: the
+ * kit or the log is in front of the others until it closes, and the hop-in or
+ * the item panel, which the bout waits on, closes them as it opens. The top
+ * bar, the pause card and the scoreboard stay over the picture.
  *
  * Input is the lib's (owner 2026-10-26: one focus fix for every screen):
  * every control is a lib button or range, the overlay claims the pad and the
@@ -112,15 +119,17 @@ const PAD_HOLDER = 'colosseum-hud';
         ColosseumItemPanelComponent,
         ColosseumArmyPickerComponent,
         MovePreviewComponent,
+        PmdBandSheetDirective,
         // The 2D/3D view toggle (its own component, in the top bar).
         ColosseumViewToggleComponent,
     ],
+    styleUrl: './colosseum-sheet.scss',
     host: {
         '(document:keydown)': 'onKeydown($event)',
     },
     template: `
         @if (store.active()) {
-            <div #root class="hud lib-game-focus-strong" data-testid="colosseum-hud" [class.side-open]="columnOpen()">
+            <div #root class="hud lib-game-focus-strong" data-testid="colosseum-hud" [class.side-open]="columnOpen() && !upright()">
                 <header class="topbar strip">
                     <!-- One line that scrolls when it runs out of room (a phone), with
                          an arrow at each end to page it; no arrows when it fits. -->
@@ -224,7 +233,14 @@ const PAD_HOLDER = 'colosseum-hud';
                 </header>
 
                 @if (columnOpen()) {
-                    <aside id="colosseum-column" class="column panel" [attr.data-panel]="store.panel() ?? store.stage()">
+                    <ng-template [appPmdBandSheet]="upright()">
+                    <aside #column id="colosseum-column" class="column panel"
+                        [class.colosseum-sheet]="upright()"
+                        [class.pmd-band-sheet]="upright()"
+                        [class.lib-game-focus-strong]="upright()"
+                        [attr.data-screen-notice-avoid]="upright() ? '' : null"
+                        [attr.data-hud-obstacle]="upright() ? '' : null"
+                        [attr.data-panel]="store.panel() ?? store.stage()">
                         <!-- The step and the result stay mounted under an open
                              panel, so a stake, a pick and the focus survive it. -->
                         @if (store.stage() === 'settled' && store.settled(); as s) {
@@ -245,7 +261,7 @@ const PAD_HOLDER = 'colosseum-hud';
                                 </button>
                             </section>
                         } @else if (store.stage() === 'ready' && !picker()) {
-                            <app-colosseum-phase-panel class="fill" [class.away]="store.panel() !== null" data-testid="colosseum-panel" [manualOpen]="manualOpen()" (howTo)="openHowTo($event)" />
+                            <app-colosseum-phase-panel class="fill" [class.away]="store.panel() !== null" data-testid="colosseum-panel" [sheet]="upright()" [manualOpen]="manualOpen()" (howTo)="openHowTo($event)" />
                         }
                         @switch (store.panel()) {
                             @case ('kit') {
@@ -261,6 +277,7 @@ const PAD_HOLDER = 'colosseum-hud';
                             }
                         }
                     </aside>
+                    </ng-template>
                 }
 
                 @if (picker(); as p) {
@@ -290,14 +307,22 @@ const PAD_HOLDER = 'colosseum-hud';
                     </section>
                 }
 
-                @if (store.stage() === 'watching' && store.hop()) {
-                    <div class="hop-wrap panel">
-                        <app-colosseum-hop-panel />
+                @if (prompt(); as asking) {
+                    <ng-template [appPmdBandSheet]="upright()">
+                    <div #promptBox class="hop-wrap panel"
+                        [class.colosseum-sheet]="upright()"
+                        [class.pmd-band-sheet]="upright()"
+                        [class.lib-game-focus-strong]="upright()"
+                        [class.away]="upright() && store.panel() !== null"
+                        [attr.data-screen-notice-avoid]="upright() ? '' : null"
+                        [attr.data-hud-obstacle]="upright() ? '' : null">
+                        @if (asking === 'hop') {
+                            <app-colosseum-hop-panel [sheet]="upright()" />
+                        } @else {
+                            <app-colosseum-item-panel [sheet]="upright()" />
+                        }
                     </div>
-                } @else if (store.stage() === 'watching' && store.item()) {
-                    <div class="hop-wrap panel">
-                        <app-colosseum-item-panel />
-                    </div>
+                    </ng-template>
                 }
 
                 @if (store.stage() === 'watching' && store.watch(); as w) {
@@ -353,8 +378,8 @@ const PAD_HOLDER = 'colosseum-hud';
                 }
                 <p class="sr-only" aria-live="polite">{{ announce() }}</p>
                 <!-- What a move does, beside whichever move list it was asked from.
-                     The picker's sheet mounts its own: one card at a time. -->
-                @if (!pickerSheet()) {
+                     A sheet with moves in it mounts its own: one card at a time. -->
+                @if (!upright()) {
                     <app-move-preview />
                 }
             </div>
@@ -488,8 +513,17 @@ const PAD_HOLDER = 'colosseum-hud';
                 display: flex;
                 flex-direction: column;
                 min-height: 0;
-                font-size: calc(13px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1)));
                 line-height: 1.25;
+            }
+            /* The sheet is the band's height: Continue stands at its foot, where
+               the steps' own buttons are. */
+            .column.colosseum-sheet .result {
+                flex: 1 1 auto;
+                align-items: stretch;
+            }
+            .column.colosseum-sheet .result .lib-game-btn {
+                margin-top: auto;
             }
             .column .away {
                 display: none;
@@ -768,6 +802,8 @@ export class ColosseumHudComponent {
     private readonly resumeButton = viewChild<ElementRef<HTMLElement>>('resume');
     private readonly howToButton = viewChild<ElementRef<HTMLElement>>('howTo');
     private readonly armyPicker = viewChild(ColosseumArmyPickerComponent);
+    private readonly column = viewChild<ElementRef<HTMLElement>>('column');
+    private readonly promptBox = viewChild<ElementRef<HTMLElement>>('promptBox');
 
     /** The manual (the wiki's Colosseum section) is open over the arena. */
     protected readonly manualOpen = signal(false);
@@ -817,20 +853,29 @@ export class ColosseumHudComponent {
     });
 
     /**
-     * The picker is up on a phone held upright, where the canvas is a strip
-     * too short to hold it: it is drawn in the band under the strip instead
-     * (doc 64 polish, finding 1).
+     * A phone held upright, where the canvas is a strip too short to hold a
+     * panel: each one is drawn in the band under it instead (doc 64 polish,
+     * finding 1).
      */
-    protected readonly pickerSheet = computed(() => this.touchDevice.isPortraitTouch() && this.picker() !== null);
+    protected readonly upright = this.touchDevice.isPortraitTouch;
 
-    /** The picker's sheet while it is out of this overlay's box, else null. */
-    private sheetPanel(): HTMLElement | null {
-        return this.pickerSheet() ? (this.armyPicker()?.panel()?.nativeElement ?? null) : null;
+    protected readonly pickerSheet = computed(() => this.upright() && this.picker() !== null);
+
+    /** What the bout waits on, when it waits: the hop-in, or a seed or an orb. */
+    protected readonly prompt = computed<'hop' | 'item' | null>(() => {
+        if (this.store.stage() !== 'watching') return null;
+        return this.store.hop() ? 'hop' : this.store.item() ? 'item' : null;
+    });
+
+    /** The sheets out of this overlay's box, the one in front first; none off a phone held upright. */
+    private sheets(): HTMLElement[] {
+        if (!this.upright()) return [];
+        return [this.column(), this.promptBox(), this.armyPicker()?.panel()].flatMap(box => (box ? [box.nativeElement] : []));
     }
 
-    /** Is this element the HUD's: in the overlay, or in the picker's sheet under it? */
+    /** Is this element the HUD's: in the overlay, or in a sheet under it? */
     private holds(el: HTMLElement): boolean {
-        return !!this.root()?.nativeElement.contains(el) || !!this.sheetPanel()?.contains(el);
+        return !!this.root()?.nativeElement.contains(el) || this.sheets().some(sheet => sheet.contains(el));
     }
 
     /** The army as it stands, one card a Pokémon, at the next bout's level. */
@@ -988,8 +1033,8 @@ export class ColosseumHudComponent {
             if (el && !releaseClaim) {
                 releaseClaim = this.dialogs.claimInput({
                     element: el,
-                    // The top bar in the strip, then the picker's sheet under it.
-                    also: () => untracked(() => this.sheetPanel()),
+                    // The top bar in the strip, then the sheet under it.
+                    also: () => untracked(() => this.sheets()[0] ?? null),
                     cancel: () => this.cancel(),
                     guardConfirm: guard !== null,
                 });
@@ -1058,17 +1103,53 @@ export class ColosseumHudComponent {
             el.focus({ preventScroll: true });
         });
 
+        // The hop-in and the item panel hold the bout until they are
+        // answered. In the band they would be behind an open Kit or Log, with
+        // nothing to say why the fight stopped, so they close it.
+        let lastPrompt: 'hop' | 'item' | null = null;
+        effect(() => {
+            const prompt = this.prompt();
+            if (prompt === lastPrompt) return;
+            lastPrompt = prompt;
+            untracked(() => {
+                if (prompt && this.upright()) this.store.togglePanel(null);
+            });
+        });
+
+        const closeButton = (panel: ColosseumPanel): HTMLElement | null =>
+            this.column()?.nativeElement.querySelector<HTMLElement>(`[data-testid="colosseum-${panel}-close"]`) ?? null;
+
+        // A phone turned draws the column anew in the other place, which
+        // drops the focus. The run's steps and the prompts take it back
+        // themselves; the result and an open Kit or Log are the HUD's.
+        let lastColumn: HTMLElement | null = null;
+        let lastUpright = false;
+        afterRenderEffect(() => {
+            const column = this.column()?.nativeElement ?? null;
+            const upright = this.upright();
+            if (column === lastColumn) return;
+            const turned = !!column && !!lastColumn && upright !== lastUpright;
+            lastColumn = column;
+            lastUpright = upright;
+            const active = this.documentRef.activeElement;
+            if (!turned || (active && active !== this.documentRef.body)) return;
+            const panel = untracked(this.store.panel);
+            (panel ? closeButton(panel) : this.continueButton()?.nativeElement)?.focus({ preventScroll: true });
+        });
+
         // A panel opening takes focus to its Close; closing hands it back.
         let lastPanel: ColosseumPanel | null = null;
         afterRenderEffect(() => {
             const panel = this.store.panel();
-            const root = this.root()?.nativeElement;
-            if (panel === lastPanel || !root) return;
+            const column = this.column()?.nativeElement;
+            if (panel === lastPanel || !this.root() || (panel && !column)) return;
             const was = lastPanel;
             lastPanel = panel;
             if (panel) {
-                root.querySelector<HTMLElement>(`[data-testid="colosseum-${panel}-close"]`)?.focus({ preventScroll: true });
+                closeButton(panel)?.focus({ preventScroll: true });
             } else if (was) {
+                // A prompt that closed the panel has the focus already.
+                if (untracked(this.prompt) && this.sheets().some(sheet => sheet.contains(this.documentRef.activeElement))) return;
                 const back = this.returnFocus?.isConnected ? this.returnFocus : (was === 'kit' ? this.kitToggle() : this.logToggle())?.nativeElement;
                 back?.focus({ preventScroll: true });
                 this.returnFocus = null;

@@ -144,9 +144,10 @@ a fragment the page lacks. `/about` is not `/about/`: link the page itself.
 ## The look
 
 The game's colors (`src/brand.config.json`'s `game` block and
-`ui-colours.config.ts`), headings in the game font with Pixel Operator for
-the glyphs it lacks, body text in the system face, and no scripts but a
-page's own (`script` above), which may add behavior and never the look.
+`ui-colours.config.ts`), one plain system face for everything, headings and
+the site's name included (owner, 2026-12-24), so a page downloads no font,
+and no scripts but a page's own (`script` above), which may add behavior and
+never the look.
 `core/site.css.spec.ts` holds every color to its source and every declared
 pair to WCAG AA. A new color is a `--site-*` property with a row in that
 spec, and a new text or ring color goes on a `contrast:` line in the

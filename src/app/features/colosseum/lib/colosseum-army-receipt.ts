@@ -1110,15 +1110,16 @@ export function grantArmyItems(r: ArmyReceipt, stacks: readonly ConsumableStack[
  * Final. It is the longest pick there is: three offers, up to five foes just
  * beaten, an army of five and an opponent of six. Refused on a Daily Card,
  * whose outcomes are kept, and unless the run is between bouts with its
- * starter taken.
+ * starter taken. `bout` stops at the recruit before an earlier one (0-based):
+ * Kecleon's stall, before bouts 3 and 5, is two picks on from there.
  */
-export function stageLastRecruit(from: ArmyReceipt, bank: ColosseumBank, day: ColosseumDay): ArmyStepResult {
+export function stageLastRecruit(from: ArmyReceipt, bank: ColosseumBank, day: ColosseumDay, bout = C.bouts - 1): ArmyStepResult {
     if (from.daily) return refuse('phase');
     let r = from;
     // Seal, settle, recruit, Spoils and stall: five steps a bout at most.
     for (let guard = 0; guard < C.bouts * 5; guard++) {
         const phase = armyPhase(r);
-        if (phase === 'recruit' && r.run.bout === C.bouts - 1) return stay(r, day);
+        if (phase === 'recruit' && r.run.bout === bout) return stay(r, day);
         const expect: ArmyExpect = { id: r.id, rev: r.rev };
         let step: ArmyStepResult;
         if (phase === 'place') step = sealArmyBout(r, expect, { seed: r.run.bout }, bank, day);
