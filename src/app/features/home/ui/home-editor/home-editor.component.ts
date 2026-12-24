@@ -208,7 +208,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             <button #decorateButton type="button" libGameBtn variant="secondary" class="dock-button decorate"
                 [attr.aria-disabled]="decorateBlock() ? 'true' : null"
                 [attr.aria-describedby]="decorateBlock() ? decorateReasonId : null"
-                (click)="decorate()">{{ inputDevice.boundPrompt(t('story.home.editor.action.decorate'), actions.HOME_EDITOR) }}</button>
+                (click)="releasePointerFocus($event); decorate()">{{ inputDevice.boundPrompt(t('story.home.editor.action.decorate'), actions.HOME_EDITOR) }}</button>
             @if (decorateBlock()) {
             <span class="sr-only" [id]="decorateReasonId">{{ decorateReason() }}</span>
             }
@@ -223,7 +223,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
              (owner 2026-11-30, View3dHudPanelService). -->
         @if (store.insideHouse() && !store.open() && !docked() && !store.plotTarget() && !hudPanel.holdsHud()) {
         <ng-template appHudDockItem [dockOrder]="21">
-            <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="openResidents()">{{ inputDevice.boundPrompt(t('story.home.residents.title'), actions.HOME_RESIDENTS) }}</button>
+            <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="releasePointerFocus($event); openResidents()">{{ inputDevice.boundPrompt(t('story.home.residents.title'), actions.HOME_RESIDENTS) }}</button>
         </ng-template>
         }
         @if (store.reconciliationNotice()) {
@@ -1920,6 +1920,18 @@ export class HomeEditorComponent {
     protected openControls(): void {
         this.controlsHint.dismiss();
         openControlsDialog(this.dialogService, this.docked() ? 'home3d' : 'homeEditor');
+    }
+
+    /**
+     * A dock button pressed with a mouse or a finger lets go of focus, so
+     * nothing hands it back once what it opened has closed. Focus left on
+     * Decorate takes Space from the room (`domOwnsKey`): the player at a
+     * bench or the door got the editor again instead (in-game report
+     * 2026-12-24). A keyboard's or a pad's click carries no `detail`, and
+     * keeps its focus return (WCAG 2.4.3).
+     */
+    protected releasePointerFocus(event: MouseEvent): void {
+        if (event.detail > 0) (event.currentTarget as HTMLElement | null)?.blur();
     }
 
     /**
