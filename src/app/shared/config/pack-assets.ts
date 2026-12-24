@@ -15,6 +15,7 @@ import { environment } from '../../../environments/environment';
  * switch as they are built. A unit spec that wants them calls `usePacks`.
  */
 let on = false;
+let yard = false;
 
 /** Where the packs' files are, with a slash at the end. */
 export const PACKS_URL: string = environment.packsUrl || 'http://localhost:8098/';
@@ -27,4 +28,18 @@ export function usePacks(use = true): void {
 /** Whether the game stands in the packs' art. */
 export function packsOn(): boolean {
     return on;
+}
+
+/**
+ * Switch the yard's pieces on or off for this page, as `usePacks` does the
+ * packs. They stay off for players until whoever visits a camp is shown them
+ * too (owner 2026-12-23, #7720); a developer has a switch.
+ */
+export function useYardPieces(use = true): void {
+    yard = use;
+}
+
+/** Whether the packs' pieces may stand outside. Never without the packs. */
+export function yardPiecesOn(): boolean {
+    return yard && on;
 }

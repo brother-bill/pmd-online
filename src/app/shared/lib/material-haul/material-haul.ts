@@ -28,7 +28,8 @@ export interface HaulEntry {
     qty: number;
 }
 
-type HaulBand = keyof typeof BALANCE.crafting.haul.weight;
+export type HaulBand = keyof typeof BALANCE.crafting.haul.weight;
+/** Most common first. */
 const BANDS: readonly HaulBand[] = ['common', 'uncommon', 'rare'];
 
 /**
@@ -57,6 +58,22 @@ export function haulPool(themeTags: readonly ThemeTag[]): { itemId: string; weig
     return [...best]
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
         .map(([itemId, w]) => ({ itemId, weight: w }));
+}
+
+/**
+ * A dungeon's pool as a player reads it: its materials by band, most common
+ * first, an empty band left out. Each material is in the one band whose
+ * weight `haulPool` gave it, so one that several of the place's tags pay is
+ * listed once, in its most common band. The weights have to differ for that,
+ * which `material-haul.spec.ts` checks.
+ */
+export function haulPoolByBand(themeTags: readonly ThemeTag[]): { band: HaulBand; itemIds: string[] }[] {
+    const { weight } = BALANCE.crafting.haul;
+    const pool = haulPool(themeTags);
+    return BANDS.map(band => ({
+        band,
+        itemIds: pool.filter(entry => entry.weight === weight[band]).map(entry => entry.itemId),
+    })).filter(({ itemIds }) => itemIds.length > 0);
 }
 
 /** Rolls for a clear of `floorsCleared` floors: one more per few floors, capped. */

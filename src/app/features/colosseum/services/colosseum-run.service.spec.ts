@@ -773,7 +773,7 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             expect(service.receipt()!.run.army).toEqual([
                 { species: 'Lechonk', from: 'own', own: { id: 'b', moves: ['Body Slam'], nickname: 'Truffle' } },
             ]);
-            expect(service.nextMatchup()!.red).toEqual([{ species: 'Lechonk', level: BALANCE.colosseum.armyLevel[0], moves: ['Body Slam'] }]);
+            expect(service.nextMatchup()!.red).toEqual([{ species: 'Lechonk', level: BALANCE.colosseum.armyLevel[0], moves: ['Body Slam'], looks: { id: 'b' } }]);
             expect(writes).toBe(saves + 1);
             expect(service.money()).toBe(AFTER_FEE);
             expect(roster).toEqual(before);

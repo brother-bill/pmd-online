@@ -10,7 +10,7 @@ import { mixSeed } from '../../../shared/lib/util/rng';
 import { pmdGenerations } from '../../../shared/lib/pokemon-data';
 import type { ColosseumBank } from './colosseum-bank';
 import { ladderRowFor, type ArmyOpponent } from './colosseum-opponents';
-import type { ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
+import type { ColosseumFighterSpec, ColosseumLooks, ColosseumMatchup } from './colosseum-types';
 
 /**
  * The v2 army (doc 64 v2 §1.2–§1.6, §7; the v2.1 rules, owner 2026-10-29):
@@ -150,17 +150,34 @@ export function armyMoves(bank: ColosseumBank, species: string, bout: number): s
     return [...pick.moves];
 }
 
+/** What the arena draws an own Pokémon's copy from, sharing nothing with the receipt. */
+function looksOf({ id, arrivedAs, look, spotSeed }: OwnCopy): ColosseumLooks {
+    return {
+        id,
+        ...(arrivedAs ? { arrivedAs: { ...arrivedAs } } : {}),
+        ...(look !== undefined ? { look } : {}),
+        ...(spotSeed !== undefined ? { spotSeed } : {}),
+    };
+}
+
 /**
  * The army as fighters for bout `bout`: every member at the bout's level,
  * with the bank's frozen moves, or its own copy's (so a species the bank
- * never fields can fight as the player's own).
+ * never fields can fight as the player's own). An own copy brings its looks.
  */
 export function armyFighters(bank: ColosseumBank, army: readonly ArmyMember[], bout: number): ColosseumFighterSpec[] {
     const level = armyLevelFor(bout);
     const out: ColosseumFighterSpec[] = [];
     for (const s of army) {
         const moves = s.own ? [...s.own.moves] : armyMoves(bank, s.species, bout);
-        if (moves) out.push({ species: s.species, level, moves, ...(s.shiny ? { shiny: true as const } : {}) });
+        if (!moves) continue;
+        out.push({
+            species: s.species,
+            level,
+            moves,
+            ...(s.shiny ? { shiny: true as const } : {}),
+            ...(s.own ? { looks: looksOf(s.own) } : {}),
+        });
     }
     return out;
 }
