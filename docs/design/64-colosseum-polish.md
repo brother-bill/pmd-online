@@ -50,7 +50,15 @@ the picker, because it is the one that blocks a player.
 
 *Built 2026-12-24: the picker, for the starter and the recruit. The choices come
 first, then the next opponent, then your army, and Confirm stays at the foot of
-the sheet. The other panels are still in the strip (`portrait-panels`).*
+the sheet.*
+
+*Built 2026-12-24, the rest: the start, the next bout, the Spoils, the stall,
+the result, the Kit and the Log, the placement, taking control and the items are
+sheets too (`ui/colosseum-sheet.scss`), and the arena has the strip's whole
+width. Rows are 44 px or more and text is 14 px or more. While a fighter is moved
+on the grid, the sheet is short, so the stick and A under it still work, and it
+has a Back of its own. The top bar, the pause card and the scoreboard are still
+in the strip.*
 
 ### 2. Phone sideways: the on-screen pad covers the buttons (small)
 
@@ -328,3 +336,6 @@ Small choices the owner's answer did not spell out:
 
 - none (filed as tickets by the run that recorded the owner's answer, under the
   names in the table above; their numbers did not exist when this was written)
+- none (finding 1, on an upright phone: the top bar, the pause card and the
+  scoreboard with its speed buttons are still drawn small in the strip. They
+  were not in the approved list; the `portrait-panels` run proposed a ticket)

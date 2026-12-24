@@ -83,6 +83,7 @@ let nextPickerId = 0;
     selector: 'app-colosseum-army-picker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    styleUrl: '../colosseum-sheet.scss',
     imports: [
         NgTemplateOutlet,
         TranslatePipe,
@@ -99,6 +100,7 @@ let nextPickerId = 0;
         <section #panel class="picker lib-game-focus-strong"
             data-testid="colosseum-army-picker"
             [class.sheet]="sheet()"
+            [class.colosseum-sheet]="sheet()"
             [class.pmd-band-sheet]="sheet()"
             [class.away]="away()"
             [attr.data-screen-notice-avoid]="sheet() ? '' : null"
@@ -411,29 +413,9 @@ let nextPickerId = 0;
             }
 
             /* The band under a portrait phone's canvas (the class docblock).
-               Out of the host, so the font, the color and the pointer are
-               restated; its scale and its text floor are .pmd-band-sheet's
-               (styles.scss). */
+               The box is colosseum-sheet.scss's, shared with the other panels. */
             .picker.sheet {
-                position: fixed;
-                top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
-                right: 0;
-                bottom: 0;
-                left: 0;
-                width: auto;
-                /* A tablet held upright: a 768px band needs no 768px sheet. */
-                max-width: 640px;
-                margin: 0 auto;
-                padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
                 gap: 8px;
-                /* Opaque: it stands over the deck's stick and face buttons. */
-                background: #101830;
-                pointer-events: auto;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                color: #fff;
-            }
-            .picker.sheet.away {
-                display: none;
             }
             .sheet > * {
                 flex: none;
