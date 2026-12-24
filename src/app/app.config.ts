@@ -30,6 +30,7 @@ import { BuildVersionService } from './core/services/build-version/build-version
 import { provideOfflineShell } from './core/services/app-update/worker-registration';
 import { staleChunkNavigationError } from './core/services/app-update/app-update.service';
 import { provideCrashReporting } from './core/services/crash-report/crash-reporting-error-handler';
+import { provideTabCrashMarker } from './core/services/crash-report/tab-crash-marker';
 import { CONNECTION_STATUS_URL } from './shared/config/connection.config';
 import { provideInputGlyphDevice } from './core/services/input/input-glyph-device';
 import { provideTouchMenuStick } from './core/services/input/touch-menu-stick';
@@ -91,6 +92,9 @@ export const appConfig: ApplicationConfig = {
         // Uncaught throws and unhandled rejections go to the tracker, each
         // distinct message once (CrashReportService.captureUnhandled).
         provideCrashReporting(),
+        // A tab the browser killed on screen is reported by the next page in it
+        // (Safari's "A problem repeatedly occurred", docs/ios-compat-audit.md, section 7).
+        provideTabCrashMarker(),
         provideZonelessChangeDetection(),
         provideCheckNoChangesConfig({
             interval: 2500, // run change detection every
