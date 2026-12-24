@@ -1059,3 +1059,33 @@ export function grantArmyItems(r: ArmyReceipt, stacks: readonly ConsumableStack[
     if (!items || !isPouch(items)) return refuse('item');
     return stay(bump(r, { run: { ...r.run, items } }), day);
 }
+
+/**
+ * Tests only (`__pmdTestApi.colosseumStageLastRecruit`): win every bout up to
+ * the Final without playing one, by the same steps a run takes, taking the
+ * first offer after each and nothing else, and stop at the recruit before the
+ * Final. It is the longest pick there is: three offers, up to five foes just
+ * beaten, an army of five and an opponent of six. Refused on a Daily Card,
+ * whose outcomes are kept, and unless the run is between bouts with its
+ * starter taken.
+ */
+export function stageLastRecruit(from: ArmyReceipt, bank: ColosseumBank, day: ColosseumDay): ArmyStepResult {
+    if (from.daily) return refuse('phase');
+    let r = from;
+    // Seal, settle, recruit, Spoils and stall: five steps a bout at most.
+    for (let guard = 0; guard < C.bouts * 5; guard++) {
+        const phase = armyPhase(r);
+        if (phase === 'recruit' && r.run.bout === C.bouts - 1) return stay(r, day);
+        const expect: ArmyExpect = { id: r.id, rev: r.rev };
+        let step: ArmyStepResult;
+        if (phase === 'place') step = sealArmyBout(r, expect, { seed: r.run.bout }, bank, day);
+        else if (phase === 'bout' && r !== from) step = settleArmyBout(r, r.boutRecord!.seed, 'red', bank, day);
+        else if (phase === 'recruit') step = recruitArmy(r, expect, { kind: 'offer', index: 0 }, bank, day);
+        else if (phase === 'spoils') step = takeArmySpoils(r, expect, -1, undefined, day);
+        else if (phase === 'stall') step = closeArmyStall(r, expect, day);
+        else return refuse('phase');
+        if (!step.ok) return step;
+        r = step.step.receipt;
+    }
+    return refuse('phase');
+}
