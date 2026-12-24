@@ -1823,6 +1823,29 @@ the transcript beside it is a scroller. That is the chooser/transcript
 split in one component, and it is written down here as policy so nobody
 "finishes the migration" by converting the combat log.
 
+### §8a The one chooser that scrolls: the crafting window
+
+The owner, 2026-12-23, on the crafting window: "the previews and right
+section can't be scrolled and things are overflowing." Its recipe list is a
+chooser of up to about 90 rows beside a recipe that is prose, and it now
+scrolls beside it, each side with a bar of its own.
+
+- `pageSize="all"` renders every row inside the consumer's own
+  `appPmdDialogScroll` region. The list still owns the cursor, the arrows and
+  the absolute positions; the region owns the wheel, the finger's drag and
+  the bar. The row under the cursor is always brought into that region's view,
+  and a page turn moves the cursor by the rows in view.
+- The list's scroll shell says `[barStop]="false"`: every row takes focus, so
+  the bar would only be one more stop.
+- The mouse chooses with a click, not by passing over a row. Rows that scroll
+  under a resting pointer would otherwise be chosen one after another.
+- Both shells are inside the panel, so the panel sets
+  `--pmd-scroll-shell-bleed: 0px`. Inherited, it puts the bar where
+  `scroll="none"` clips it.
+
+`dialog-scroll-ownership.spec.ts` names the window (`SCROLLING_CHOOSER`), so
+another one has to argue for itself. Every other chooser keeps its pages.
+
 ---
 
 ## §9 Tests

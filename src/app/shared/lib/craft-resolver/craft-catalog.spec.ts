@@ -21,6 +21,11 @@ describe('materialSources', () => {
         expect(materialSources('hammer')).toEqual([{ kind: 'craft', stations: ['table'] }, { kind: 'workshop' }]);
     });
 
+    it('names Sudowoodo Wares, not the everyday counter, for the watering cans', () => {
+        expect(materialSources('watering_can')).toEqual([{ kind: 'wares' }]);
+        expect(materialSources('watering_can_copper').map(source => source.kind)).toEqual(['craft', 'wares']);
+    });
+
     it('names the counter, and the floor when it is floor loot, for an everyday item a recipe spends', () => {
         const sources = materialSources('oran_berry').map(source => source.kind);
         expect(sources[0]).toBe('shop');
