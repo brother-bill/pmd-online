@@ -541,12 +541,12 @@ export class ColosseumRunService {
 
     /**
      * Tests only (`__pmdTestApi.colosseumStageLastRecruit`): win up to the
-     * Final unplayed, and wait on the recruit before it.
+     * Final (or 0-based `bout`) unplayed, and wait on the recruit before it.
      */
-    async stageTestLastRecruit(): Promise<boolean> {
+    async stageTestLastRecruit(bout?: number): Promise<boolean> {
         const bank = this._bank();
         if (!bank) return this.refuse('card');
-        return this.step((profile, day) => stageLastRecruit(this.mustRead(profile), bank, day));
+        return this.step((profile, day) => stageLastRecruit(this.mustRead(profile), bank, day, bout));
     }
 
     /** Hop-ins this run has left. */

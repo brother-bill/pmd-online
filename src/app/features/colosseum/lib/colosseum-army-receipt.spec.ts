@@ -1067,6 +1067,9 @@ describe('the Daily Card through the receipt (doc 64 §16.3)', () => {
         }
         // The longest pick the picker has to hold.
         expect(Math.max(...sizes)).toBe(8);
+        // An earlier stop: the recruit before bout 5, two picks from the stall.
+        const early = ok(stageLastRecruit(started(), bank, TODAY, 4)).receipt;
+        expect([armyPhase(early), early.run.bout, armyStallOpen(early.run)]).toEqual(['recruit', 4, true]);
         const sealed = ok(sealArmyBout(started(), expectOf(started()), { seed: 7 }, bank, TODAY)).receipt;
         expect(stageLastRecruit(sealed, bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
         expect(stageLastRecruit(entered(), bank, TODAY)).toEqual({ ok: false, reason: 'phase' });

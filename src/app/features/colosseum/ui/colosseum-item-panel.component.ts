@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, type ElementRef, afterRenderEffect, computed, effect, inject, untracked, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type ElementRef, afterRenderEffect, computed, effect, inject, input, untracked, viewChildren } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
 import { ColosseumHudStore, type ItemTargetView } from '../services/colosseum-hud.store';
@@ -33,6 +33,7 @@ import { colosseumT } from './colosseum-hud.model';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, ItemIconComponent],
+    host: { '[class.in-sheet]': 'sheet()' },
     template: `
         @if (store.item(); as prompt) {
             <section class="items" data-testid="colosseum-items" role="region" aria-labelledby="colosseum-items-title" [attr.data-phase]="prompt.phase">
@@ -132,7 +133,7 @@ import { colosseumT } from './colosseum-hud.model';
                     'body body';
                 column-gap: 18px;
                 row-gap: 8px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
             .title {
@@ -174,7 +175,7 @@ import { colosseumT } from './colosseum-hud.model';
             .keys {
                 grid-area: keys;
                 color: var(--pmd-info, #9fd3ff);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
@@ -208,11 +209,11 @@ import { colosseumT } from './colosseum-hud.model';
                 color: #10141f;
                 background: #f4f4f4;
                 border-radius: 3px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
             .name {
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -225,7 +226,7 @@ import { colosseumT } from './colosseum-hud.model';
                 color: var(--pmd-gold, #f8d030);
             }
             .sub {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 color: #c9d4e8;
                 white-space: normal;
@@ -252,10 +253,34 @@ import { colosseumT } from './colosseum-hud.model';
                 gap: 12px;
                 justify-content: flex-end;
             }
+            /* Under a portrait phone's canvas: one column, the choices scroll
+               and the always-there actions stay at the foot. */
+            :host(.in-sheet) .items {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: auto auto minmax(0, 1fr) auto;
+                grid-template-areas:
+                    'head'
+                    'keys'
+                    'body'
+                    'foot';
+            }
+            :host(.in-sheet) .keys {
+                white-space: normal;
+            }
+            :host(.in-sheet) .foot {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            :host(.in-sheet) .foot .lib-game-btn {
+                flex: 1 1 auto;
+            }
         `,
     ],
 })
 export class ColosseumItemPanelComponent {
+    /** Drawn in a sheet under a portrait phone's canvas (`colosseum-sheet.scss`), not in design space. */
+    readonly sheet = input(false);
+
     protected readonly store = inject(ColosseumHudStore);
     private readonly trans = inject(TranslationService);
     private readonly device = inject(InputDeviceService);
