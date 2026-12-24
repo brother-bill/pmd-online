@@ -7041,6 +7041,14 @@ export const BALANCE = {
          */
         opponentLevelGap: [1, 1, 3, 6, 11, 6],
         /**
+         * The opponents those levels were last checked on: the sim's
+         * fingerprint and a hash of the bank file. Never edit it by hand:
+         * `pnpm sim:colosseum runs --check` prints this line when every
+         * target passes, and `colosseum-levels-checked.spec.ts` fails while
+         * it names other opponents than the shipped ones (doc 64 §13.2).
+         */
+        opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'fded9ae3' },
+        /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
          */
