@@ -306,10 +306,13 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         const subject = {
             ...WALK_HELPERS,
             stagingGeneration: 1, sheetLoader: { initFromCache: vi.fn() },
+            placedArt: {} as unknown,
             cache: { json: { get: () => undefined } }, visits: { operation: () => 0 },
         };
         staging.resetVisitState.call(subject);
         expect(subject.stagingGeneration).toBe(2);
+        // With it goes the note of the pictures that did not come: this visit asks again.
+        expect(subject.placedArt).toBeUndefined();
     });
 
     it("a plot shut down after the room it walked into opened its door leaves that door open (owner 2026-11-20: no Decorate, no Residents, a dead F)", () => {
@@ -562,6 +565,19 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
         await vi.waitFor(() => expect((f.s['player'] as { inputLocked: boolean }).inputLocked).toBe(false));
         expect((f.s['roomAnnouncer'] as { announce: ReturnType<typeof vi.fn> }).announce).toHaveBeenCalledWith('story.home.room.ext', 'polite');
         expect((f.s['dialogService'] as { open: ReturnType<typeof vi.fn> }).open).not.toHaveBeenCalled();
+    });
+
+    it('fetches the pictures of the room ahead under the curtain, in 2D only', async () => {
+        for (const in3d of [false, true]) {
+            const f = subject({ shown: 'main', cell: { x: 9, y: 1 } });
+            const rooms = (f.s['editor'] as { rooms: () => RoomLayout[] }).rooms();
+            const ahead = rooms.findIndex(room => room.id === 'ext');
+            rooms[ahead] = { ...rooms[ahead], placed: [{ instanceId: 'b', furnitureId: 'bench', x: 0, y: 0, rot: 0, layer: 'object' }] };
+            (f.s['home3dWalk'] as { isOpen?: () => boolean }).isOpen = () => in3d;
+            f.s['loadPlacedArt'] = vi.fn(async (placed: readonly { furnitureId: string }[]) => { f.order.push(`art:${placed[0].furnitureId}`); return true; });
+            await f.call('walkThroughInnerDoor');
+            expect(f.order.slice(0, 5)).toEqual(in3d ? ['cover', 'covered', '3d-down', 'select:ext', 'stage:ext'] : ['cover', 'covered', 'art:bench', '3d-down', 'select:ext']);
+        }
     });
 
     it('keeps the walker on the door they came in by until the room is on screen (home-back-room e2e, 2026-11-22)', async () => {

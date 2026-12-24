@@ -37,6 +37,7 @@ import {
     clearLastSynced,
     noteUnconfirmed,
     readLastSynced,
+    restampProgress,
     stampForUser,
     takeUnconfirmed,
     writeLastSynced,
@@ -1033,6 +1034,40 @@ export class SyncService {
             const repair = this.db.levelCapRepair();
             if (repair && repairedAny(repair)) this.markDirty();
         });
+        void this.takeInDexNumbers();
+    }
+
+    /** `takeInDexNumbers`, once a page. */
+    private dexNumbersTakenIn: Promise<void> | null = null;
+
+    /**
+     * The dex numbers the open mended (`DatabaseService.dexNoRepair`) are no
+     * play: a save that held no unsent progress before them holds none after,
+     * so what the stamp calls synced progress takes them in. Otherwise a
+     * device nobody played on would tell the player it has progress the cloud
+     * never received (`unsentSince`) when another device's save is newer.
+     *
+     * The stamp's content hash is left alone, so the next reconcile still
+     * finds the save changed and sends the mended numbers. Before any
+     * reconcile decides, and at boot for a page that never reconciles (the
+     * next open has nothing left to mend, so could not tell).
+     */
+    private takeInDexNumbers(): Promise<void> {
+        return (this.dexNumbersTakenIn ??= (async () => {
+            await this.db.ready;
+            const mended = new Set(this.db.dexNoRepair()?.rosterIds);
+            const synced = readLastSynced()?.progressHash;
+            if (mended.size === 0 || !synced) return;
+            // One that cannot be built (over a size bound) is the push's to tell.
+            const local = await this.buildSaveBlob().catch(() => null);
+            if (!local) return;
+            const before = {
+                ...local,
+                roster: local.roster.map(entry => (mended.has(entry.id) ? { ...entry, dexNo: 0 } : entry)),
+            };
+            const progress = progressHash(local);
+            if (progress !== null && progressHash(before) === synced) restampProgress(progress);
+        })().catch((error: unknown) => this.crashReports.reportRejection('sync/dex-no-repair')(error)));
     }
 
     /**
@@ -2781,6 +2816,7 @@ export class SyncService {
         // anything from it (a push, from a pull that failed at boot) could
         // overwrite the cloud save being restored.
         if (this.db.recreated()) return { action: 'offline', done: true };
+        await this.takeInDexNumbers();
         if (session !== this.session) return null;
 
         // A restore into this database began and never finished (the tab
