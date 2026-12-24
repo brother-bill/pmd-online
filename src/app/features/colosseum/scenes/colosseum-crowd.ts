@@ -8,6 +8,8 @@ import { createSceneEmoteStage } from '../../multiplayer/lib/emote/scene-emote-s
 import type { ColosseumSide } from '../lib/colosseum-types';
 import type { Stand } from './colosseum-layout';
 import { CHEER_HOPS, cheerHop, crowdSheetKey, type CrowdBody, type CrowdPlan, type CrowdTraits } from './colosseum-crowd-plan';
+import type { ShadowSize } from '../../../shared/config/entity-shadow.config';
+import { ensureShadowTexture, SHADOW_TEXTURE, shadowFrameName } from '../../../shared/lib/pokemon-sprite/shadow-art';
 import { isCanvasRenderer } from '../../../shared/lib/rendering/canvas-renderer';
 import { SpriteCrowdLayer } from './colosseum-crowd-sprites';
 
@@ -75,6 +77,8 @@ export const FANS_OF: Record<ColosseumSide, Stand> = { red: 'north', blue: 'sout
 /** One loaded crowd sheet: its Idle atlas. */
 export interface CrowdSheet {
     atlas: string;
+    /** The shadow its bodies stand on (`shadowSizeOf`). */
+    shadow: ShadowSize;
 }
 
 /**
@@ -248,7 +252,7 @@ export class ColosseumCrowd {
      * `sheets` holds each loaded (species, coat) by `crowdSheetKey`; a body
      * whose sheet failed wears its species' normal coat, else a common's.
      */
-    seat(plan: CrowdPlan, sheets: ReadonlyMap<string, CrowdSheet>, facing: Record<Stand, number>, shrink: number, dim: number, shadowKey: string): void {
+    seat(plan: CrowdPlan, sheets: ReadonlyMap<string, CrowdSheet>, facing: Record<Stand, number>, shrink: number, dim: number): void {
         this.clear();
         const commons = plan.sheets.filter(n => !n.shiny).map(n => sheets.get(crowdSheetKey(n))).filter((s): s is CrowdSheet => !!s);
         if (commons.length === 0) return;
@@ -273,6 +277,7 @@ export class ColosseumCrowd {
         const planned: { b: CrowdBody; loop: string; glance: [string, string] }[] = [];
         for (const [stand, list] of byStand) {
             // The shadows, once per stand: they never move.
+            ensureShadowTexture(this.scene.textures);
             const x0 = Math.min(...list.map(b => b.x)) - 16;
             const y0 = Math.min(...list.map(b => b.y)) - 8;
             const x1 = Math.max(...list.map(b => b.x)) + 16;
@@ -281,7 +286,7 @@ export class ColosseumCrowd {
             rt.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
             for (const b of list) {
                 const scale = (1 - b.row * shrink) * (b.legend ? LEGEND_SIZE : 1);
-                rt.stamp(shadowKey, undefined, b.x - x0, b.y - y0, { alpha: 0.4, scale });
+                rt.stamp(SHADOW_TEXTURE, shadowFrameName(sheetOf(b).shadow), b.x - x0, b.y - y0, { alpha: 0.4, scale });
             }
             rt.render();
             rt.setDepth(this.opts.depth - 0.001);

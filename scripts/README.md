@@ -131,6 +131,7 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 | [`emit-sprite-frames.ts`](emit-sprite-frames.ts) | `emit:sprite-frames` | Every roster sprite's frame size, for the walker body |
 | [`emit-sprite-sets.ts`](emit-sprite-sets.ts) | `emit:sprite-sets` | Every sprite manifest's variants and missing core animations, for `sprite-sets.spec.ts` |
 | [`sync-sprite-coverage.ts`](sync-sprite-coverage.ts) | `sync:sprite-coverage` | `sprite-coverage.ts` from what the CDN actually serves |
+| [`sync-shadow-sizes.ts`](sync-shadow-sizes.ts) | `sync:shadow-sizes` (`--dry-run` writes nothing) | `shadow-sizes.generated.ts`: how big a shadow each species and form stands on, from the CDN's `AnimData.xml` |
 | [`author-zone-collision.ts`](author-zone-collision.ts) | `author:zone-collision <slug> …` | A zone map's collision from a walkable mask |
 | [`author-camp-heightmap.ts`](author-camp-heightmap.ts) | `author:camp-heightmap <camp>` (`--force` to overwrite, `--out <png>`) | The first pass of a camp's 3D ground, `public/maps/heightmaps/<camp>.png` (8-bit grayscale, one texel per 8 px): a bank under the edge trees, gentle slopes, the largest yard flat at the door. The PNG is hand-editable, so it is never overwritten without `--force` |
 | [`convert-wardrobe-art.ts`](convert-wardrobe-art.ts) | `convert:wardrobe-art` | Prints a wardrobe piece's pixel rows from its source icon |

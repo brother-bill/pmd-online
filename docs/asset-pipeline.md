@@ -217,6 +217,10 @@ Once new assets are on the CDN, from `apps/pmd-online/`:
 # Rewrites src/app/shared/config/sprite-coverage.ts from a live CDN audit
 pnpm sync:sprite-coverage
 
+# Rewrites src/app/shared/config/shadow-sizes.generated.ts (each sprite's
+# ShadowSize, and the very large ones)
+pnpm sync:shadow-sizes
+
 # Spawn pools exclude sprite-less species — regenerate whenever coverage changes.
 # It ends by laying the hand edits (dungeon-spawn-overrides.ts) back on top, and
 # names any that no longer fit (design doc 02 §5.1)
