@@ -440,7 +440,7 @@ describe('Camp3dScene — on the heightfield', () => {
     it('outlines the walk-up prompt\'s target (the house, a yard piece) as drawn, only while the prompt\'s chip shows', async () => {
         const stool = item(CARD.id, 4, 4);
         const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [stool] };
-        let prompt: PlotFrame['prompt'] = { text: '[E] Door', x: 144, y: 136, target: { kind: 'house' } };
+        let prompt: PlotFrame['prompt'] = { text: '[E] Door', x: 144, y: 136, lift: 0.25, target: { kind: 'house' } };
         let following = true;
         const { scene, three } = build({ yard, frame: () => ({ ...plotFrame(), prompt, camera: { x: 0, y: 0, following } }) });
         await run(scene, 2);
@@ -451,7 +451,7 @@ describe('Camp3dScene — on the heightfield', () => {
         // The yard's stool, walked up to: its own card, nothing of it changed.
         const card = three.getObjectByName(`home-3d-card:${stool.instanceId}`) as THREE.Mesh;
         const material = card.material;
-        prompt = { text: '[E] Sit', x: 0, y: 0, target: { kind: 'piece', instanceId: stool.instanceId } };
+        prompt = { text: '[E] Sit', x: 0, y: 0, lift: 0.25, target: { kind: 'piece', instanceId: stool.instanceId } };
         tick!(80);
         expect(scene.outlined().objects).toEqual([card]);
         expect(scene.outlined().meshes[0].parent).toBe(card);

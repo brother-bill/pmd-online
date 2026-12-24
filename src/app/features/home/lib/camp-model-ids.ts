@@ -3,6 +3,7 @@ import type { Home3dYardHouse } from '../services/home-3d-overlay.service';
 import { flatModelAsk } from '../../../shared/config/flat-furniture-3d.config';
 import { flowerSpeciesOf } from '../../../shared/config/flower-genetics';
 import { getFurnitureDef, type FurnitureDef } from '../../../shared/config/furniture-registry';
+import { packsOn } from '../../../shared/config/pack-switch';
 import type { HouseId } from '../../../shared/config/home/house-registry';
 import {
     cropModelId,
@@ -38,12 +39,15 @@ export type CampFurnitureLookup = (furnitureId: string) => FurnitureDef | undefi
  * 2. the structure the plot draws (`structure`): the plain house's or
  *    tent's model, and the only one for a hero on no starter line.
  *
+ * With the art packs on, everyone lives in the packs' tent and house (owner
+ * 2026-12-24), so only the second is asked for (`season-models.config.ts`).
+ *
  * Every slot a placeholder or a miss, the camp stands the drawn sheet on
  * its plane. Host and visitor read the same facts (a visitor's
  * `structure` is the host's snapshot), so they ask for the same house.
  */
 export function camp3dHouseModelIds(house: Pick<Home3dYardHouse, 'structure' | 'intended'>): string[] {
-    const ids = [house.intended, house.structure].filter((id): id is HouseId => id !== undefined).map(houseModelId);
+    const ids = [packsOn() ? undefined : house.intended, house.structure].filter((id): id is HouseId => id !== undefined).map(houseModelId);
     return [...new Set(ids)];
 }
 

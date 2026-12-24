@@ -655,6 +655,17 @@ describe('boundHomeSnapshot (doc 22 §6.1: the 12 KB party budget)', () => {
 });
 
 describe('the home of the furniture packs in the snapshot', () => {
+    it('takes the yard as the contract has it, beside a home or alone, and leaves a bad one out', () => {
+        const yard = { pieces: [{ f: 9999, n: 'BirchTree_1', x: 2, z: 1 }, { f: 1, n: 'R1_Chair_1', x: 0, z: 1, t: 90 }] };
+        const snapshot = sanitizeHomeSnapshot({ ...validSnapshot(), yard })!;
+        expect(snapshot.yard).toEqual(yard);
+        expect(boundHomeSnapshot(snapshot).yard).toEqual(yard);
+        expect(PmdHomeSchema.parse(publishableHomeSnapshot(snapshot))).toMatchObject({ yard });
+        for (const bad of [null, {}, { pieces: [] }, { pieces: [{ f: 1 }] }, { ...yard, owned: {} }]) {
+            expect(sanitizeHomeSnapshot({ ...validSnapshot(), yard: bad })).not.toHaveProperty('yard');
+        }
+    });
+
     const pack = {
         rooms: [{ id: 1, x: 0, z: 0, w: 6, d: 5, kind: 'livingRoom', floor: 164, looks: { left: 1, back: 1, right: 1, front: 1 } }],
         ways: {}, pieces: [{ f: 1, n: 'R1_Sofa_1', x: 1, z: 1 }],

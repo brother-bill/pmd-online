@@ -1167,7 +1167,7 @@ export class Camp3dViewComponent implements OnInit {
         const canvas = this.canvas().nativeElement;
         const width = canvas.clientWidth;
         const height = canvas.clientHeight;
-        const at = prompt ? scene.plotToCanvas(prompt.x, prompt.y, CAMP_3D.promptLiftWorld, width, height) : null;
+        const at = prompt && scene.plotToCanvas(prompt.x, prompt.y, prompt.lift, width, height);
         if (!prompt || !at) {
             this.promptChip.set(null);
         } else {

@@ -1,9 +1,10 @@
-import { HOME_LIMITS, HomePackSchema } from '@singularity/pmd-contracts';
+import { HOME_LIMITS, HomePackSchema, HomeYardSchema } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 
 import { HOME_PLAN_START } from './home-plan';
-import { packForVisitors, visitedHome } from './pack-home-visit';
+import { packForVisitors, visitedHome, visitedYard, yardForVisitors } from './pack-home-visit';
 import type { DecorPiece } from './pack-room-decor';
+import { NATURE_FILE } from './pack-yard';
 
 const piece = (over: Partial<DecorPiece> & { readonly id: string }): DecorPiece => ({ file: 1, name: over.id.split('+')[0], x: 0, y: 0, z: 0, turn: 0, on: null, ...over });
 const CUP = piece({ id: 'R1_Cup_1+2', x: 1.2345, y: 0.756, z: -2.001, turn: -90, on: 'R1_Table_1' });
@@ -32,6 +33,17 @@ describe('a pack home for visitors', () => {
         expect(pack.pieces.length).toBeLessThan(HOME_LIMITS.packPieces);
         expect(HomePackSchema.safeParse(pack).success).toBe(true);
         expect(pack.pieces.filter(({ o }) => o !== undefined).length).toBeGreaterThan(100);
+    });
+
+    it('brings its yard beside it: nothing for a bare one, and no more than may be sent', () => {
+        const tree = piece({ id: 'BirchTree_1', file: NATURE_FILE, x: 6, z: -3.004 });
+        const yard = yardForVisitors({ pieces: [CUP, TABLE, tree] })!;
+        expect(HomeYardSchema.parse(JSON.parse(JSON.stringify(yard)))).toEqual(yard);
+        expect(visitedYard(yard)).toEqual([{ ...TABLE, turn: 0 }, { ...CUP, x: 1.23, y: 0.76, z: -2, turn: 270 }, { ...tree, z: -3 }]);
+        for (const bare of [{}, { pieces: [] }]) expect(yardForVisitors(bare)).toBeNull();
+        const full = yardForVisitors({ pieces: Array.from({ length: 200 }, (_, i) => piece({ id: `R1_Chair_1+${i + 1}` })) })!;
+        expect(full.pieces).toHaveLength(HOME_LIMITS.yardPieces);
+        expect(visitedYard({ pieces: [yard.pieces[0], yard.pieces[0]] })).toEqual([]);
     });
 
     it('is refused when its rooms lie over each other or two pieces go by one name', () => {

@@ -120,6 +120,8 @@ export interface WalkPromptFrame {
     readonly x: number;
     readonly y: number;
     readonly target?: WalkPromptTarget;
+    /** How far over the ground a 3D view hangs it, world units; the camp's always says (`plotFrame`). */
+    readonly lift?: number;
 }
 
 /**

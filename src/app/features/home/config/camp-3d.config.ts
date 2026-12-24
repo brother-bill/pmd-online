@@ -1058,11 +1058,10 @@ export const CAMP_3D = {
     /**
      * The chips the view floats over the canvas, world units over the
      * ground: a chat line over a speaker's head (the room's
-     * `HOME_3D.chatHeadWorld`, 28 px of sprite), the walk-up prompt a
-     * little above the point it anchors to.
+     * `HOME_3D.chatHeadWorld`, 28 px of sprite). The walk-up prompt hangs
+     * where its frame says (`plotFrame`).
      */
     chatHeadWorld: 28 * (0.5 / 16),
-    promptLiftWorld: 0.25,
     /**
      * A way off the camp (`camp-3d-exits.ts`, owner playtest 2026-11-13: the
      * road home "in 3d and 2d" could not be found). Its trigger washed gold

@@ -16,8 +16,9 @@ import { HOME_WALL_THICK, boundsOf, nearestRoom, roomAt, stretches, type HomePla
 import { emissionReader, givesLight, lightKind, type LightKind } from './pack-room-bulb';
 import { cutAway, doorwayFrame, doorwayOf } from './pack-room-doorway';
 import { isShell } from './pack-room-decor';
-import { RoomLightGrid } from './pack-room-light';
+import { RoomLightGrid, sunThrough, type RoomWindow } from './pack-room-light';
 import { lightPack, packBackdrop, tonePack } from './pack-room-look';
+import { SunShafts, sunAt, type SunNow } from './pack-room-sun';
 import { packLayout, type DecorMark, type LoadedRoom } from './pack-room-pieces';
 import type { YardBox, YardScenery } from './pack-yard-plot';
 import { isLightSwitch, partKind, partMotion, seatKind, SeatTop, type PartMotion, type SeatKind, type SeatSpot } from './pack-room-parts';
@@ -36,6 +37,9 @@ const STEPPED_OVER = 0.25;
 const SAMPLE = 0.07;
 /** What a window shows of outside: the files have nothing behind the glass. */
 const OUTSIDE = { day: 0xbfe3f5, dusk: 0xf2a877, night: 0x1b2647 } as const;
+/** How far from a pane tells which side of it is in, and how far in the sky's light is taken to come from, meters. */
+const INSIDE = 0.6;
+const SKY_IN = 0.45;
 /** The pack paints its whites pure white: a little under, so a lit white wall still shows its shape. */
 const ALBEDO = 0.9;
 /** What a lit bulb shows of itself, and how much of its light the room takes, by day and by night. */
@@ -207,6 +211,15 @@ export class PackSet implements Home3dDressing {
     private readonly geometries = new Set<THREE.BufferGeometry>();
     private readonly materials = new Set<THREE.Material>();
     private readonly pane: THREE.MeshBasicMaterial;
+    private readonly outdoors: boolean;
+    /** The panes with the sky behind them, by the window each is of. */
+    private readonly panes = new Map<string, THREE.Box3>();
+    /** Of each such window, its sun's number in the grid and its sky's. */
+    private readonly windows: { readonly sun: number; readonly sky: number }[] = [];
+    private readonly shafts: SunShafts;
+    private sun: SunNow = sunAt({ nightStrength: 0, duskMix: 0 });
+    private sunHour = '';
+    private night = 0;
     private readonly lightMap: THREE.Data3DTexture;
     private readonly fromMap: THREE.Data3DTexture;
     private readonly uniforms: Readonly<Record<'uLampLight' | 'uLampFrom' | 'uLampMin' | 'uLampSize' | 'uLampLevel', THREE.IUniform>>;
@@ -230,6 +243,7 @@ export class PackSet implements Home3dDressing {
         this.depth = layout.depth;
         this.plotW = layout.plotW;
         this.plotD = layout.plotD;
+        this.outdoors = !!parts[0].part.yard;
         this.home = parts[0].part.home ?? null;
         this.bounds = this.home ? boundsOf(this.home) : null;
         this.grid = new RoomLightGrid({
@@ -282,9 +296,31 @@ export class PackSet implements Home3dDressing {
                 fixture.bulbs.push(light.add({ ...at.point, color: [color.r, color.g, color.b], power: power * at.share }));
             }
         }
+        const windows = this.skyWindows();
+        for (const window of windows) {
+            const [dx, dz] = window.axis === 'x' ? [window.inward * SKY_IN, 0] : [0, window.inward * SKY_IN];
+            this.windows.push({ sun: light.addSun(window), sky: light.add({ x: window.x + dx, y: window.y, z: window.z + dz, color: [1, 1, 1], power: 1 }) });
+        }
+        this.shafts = new SunShafts(windows);
+        this.group.add(this.shafts.mesh);
         this.floor = new PackRoomFloor(-this.width / 2, -this.depth / 2, this.width, this.depth, (x, z) => stood[spot(x, z)] === 1 || !this.isIndoors(x, z), BODY);
         this.relight();
         this.before = null;
+    }
+
+    /** The windows with a room on one side and nothing on the other. */
+    private skyWindows(): RoomWindow[] {
+        return [...this.panes.values()].flatMap((box): RoomWindow[] => {
+            const middle = box.getCenter(new THREE.Vector3());
+            const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+            const axis = half.x < half.z ? 'x' : 'z';
+            const inside = (way: number): boolean => (axis === 'x' ? this.isIndoors(middle.x + way, middle.z) : this.isIndoors(middle.x, middle.z + way));
+            // A room out of a file has its windows in its outer walls, its middle where the set's is.
+            const [after, before] = this.home ? [inside(INSIDE), inside(-INSIDE)] : [middle[axis] < 0, middle[axis] >= 0];
+            if (after === before) return [];
+            const inward = after ? 1 : -1;
+            return [{ x: middle.x, y: middle.y, z: middle.z, axis, inward, wide: axis === 'x' ? half.z : half.x, high: half.y, toward: sunThrough(axis, inward) }];
+        });
     }
 
     /** Such ground is not walked over either. */
@@ -316,16 +352,24 @@ export class PackSet implements Home3dDressing {
     /** The hour, on what the windows look out at and on how much the lamps add. */
     setHour(frame: LightingFrame): void {
         const { nightStrength: night, duskMix } = frame;
-        packBackdrop(frame, this.backdrop);
+        this.night = night;
+        packBackdrop(frame, this.outdoors, this.backdrop);
         this.pane.color.set(OUTSIDE.day).lerp(new THREE.Color(OUTSIDE.dusk), duskMix).lerp(new THREE.Color(OUTSIDE.night), night);
         const dark = Math.max(night, duskMix * 0.7);
         this.uniforms.uLampLevel.value = LAMPLIGHT.day + (LAMPLIGHT.night - LAMPLIGHT.day) * dark;
         this.glow = GLOW.day + (GLOW.night - GLOW.day) * night;
         this.showGlow();
+        // Laid again only when the hour has moved enough to see: the whole grid is.
+        const hour = `${Math.round(night * 24)} ${Math.round(duskMix * 24)}`;
+        if (!this.windows.length || hour === this.sunHour) return;
+        this.sunHour = hour;
+        this.sun = sunAt(frame);
+        this.shafts.show(this.sun);
+        this.relight();
     }
 
     light(lights: Home3dLights): void {
-        lightPack(lights);
+        lightPack(lights, this.outdoors ? 0 : this.night);
     }
 
     tone(renderer: THREE.WebGLRenderer): void {
@@ -739,6 +783,7 @@ export class PackSet implements Home3dDressing {
         this.lightMap.dispose();
         this.fromMap.dispose();
         this.pane.dispose();
+        this.shafts.dispose();
     }
 
     private glow: number = GLOW.day;
@@ -754,8 +799,15 @@ export class PackSet implements Home3dDressing {
 
     /** Lay the light of the lamps that are on. */
     private relight(): void {
-        const levels: number[] = [];
+        const levels: (number | [number, number, number])[] = [];
         for (const { bulbs, on } of this.fixtures) for (const bulb of bulbs) levels[bulb] = on ? 1 : 0;
+        // The lamps are turned down by day (`uLampLevel`); the sun is not.
+        const { color, patch, sky } = this.sun;
+        const of = (much: number): [number, number, number] => {
+            const share = much / (this.uniforms.uLampLevel.value as number);
+            return [color.r * share, color.g * share, color.b * share];
+        };
+        for (const window of this.windows) [levels[window.sun], levels[window.sky]] = [of(patch), of(sky)];
         this.grid.mix(levels);
         const { light, from, open } = this.grid;
         for (let i = 0; i < open.length; i++) light[i * 4 + 3] = open[i];
@@ -878,7 +930,10 @@ export class PackSet implements Home3dDressing {
             let material = dressed(source, isWall);
             // A window looks outside, unless its wall is shared with the room beyond.
             const between = (part.col > 0 && box.max.x < 0 && box.max.x - box.min.x < box.max.z - box.min.z) || (part.row > 0 && box.max.z < 0 && box.max.z - box.min.z < box.max.x - box.min.x);
-            if (/glass/i.test(material.name) && /window/i.test(node.name) && !between) material = this.pane;
+            if (/glass/i.test(material.name) && /window/i.test(node.name) && !between) {
+                material = this.pane;
+                this.panes.set(piece.uuid, (this.panes.get(piece.uuid) ?? new THREE.Box3()).union(at));
+            }
 
             if (!isFloor) this.fill(id, points);
             if (!isFloor && !glowing.has(piece.uuid) && !material.transparent) {

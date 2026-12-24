@@ -167,7 +167,7 @@ export interface PlotFrame {
     readonly leader: WalkLeaderFrame;
     readonly ghosts: readonly WalkKeyedActorFrame[];
     readonly residents: readonly WalkKeyedActorFrame[];
-    readonly prompt: WalkPromptFrame | null;
+    readonly prompt: (WalkPromptFrame & Required<Pick<WalkPromptFrame, 'lift'>>) | null;
     readonly chat: readonly WalkChatLine[];
     readonly pickups: readonly WalkPickupFrame[];
     readonly stageActors: readonly WalkStageActorFrame[];

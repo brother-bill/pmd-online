@@ -117,10 +117,10 @@ describe('plotFrame (ticket #3303, step 2)', () => {
 
     it('shows the prompt only when the 2D camp does, at its anchor in plot px', () => {
         const shown = { text: '[E] Sign', visible: true, anchor: { x: 556, y: 404 } };
-        expect(plotFrame(input({ prompt: shown })).prompt).toEqual({ text: '[E] Sign', x: 556, y: 404 });
+        expect(plotFrame(input({ prompt: shown })).prompt).toEqual({ text: '[E] Sign', x: 556, y: 404, lift: 0.25 });
         // No anchor: it rides on the leader (the yard's stool, standing up).
         expect(plotFrame(input({ prompt: { ...shown, anchor: null } })).prompt)
-            .toEqual({ text: '[E] Sign', x: 488, y: 336 });
+            .toEqual({ text: '[E] Sign', x: 488, y: 336, lift: 0.25 });
         // Hidden — a dialog has the input, or nothing is in reach.
         expect(plotFrame(input({ prompt: { ...shown, visible: false } })).prompt).toBeNull();
         expect(plotFrame(input({ prompt: { ...shown, text: '  ' } })).prompt).toBeNull();
@@ -130,9 +130,11 @@ describe('plotFrame (ticket #3303, step 2)', () => {
     it('carries what the prompt is about, for the 3D outline, and nothing for a prompt about no one object', () => {
         const shown = { text: '[E] Door', visible: true, anchor: { x: 556, y: 404 } };
         expect(plotFrame(input({ prompt: { ...shown, target: { kind: 'house' } } })).prompt)
-            .toEqual({ text: '[E] Door', x: 556, y: 404, target: { kind: 'house' } });
+            .toEqual({ text: '[E] Door', x: 556, y: 404, target: { kind: 'house' }, lift: 0.25 });
         expect(plotFrame(input({ prompt: { ...shown, target: { kind: 'lot', slot: 2 } } })).prompt?.target).toEqual({ kind: 'lot', slot: 2 });
         expect(plotFrame(input({ prompt: { ...shown, target: null } })).prompt).not.toHaveProperty('target');
+        // Over the stall's roof, where it hides nobody behind the counter.
+        expect(plotFrame(input({ prompt: { ...shown, target: { kind: 'wares' }, lift: 2 } })).prompt?.lift).toBe(2);
         // A hidden prompt outlines nothing either.
         expect(plotFrame(input({ prompt: { ...shown, visible: false, target: { kind: 'sign' } } })).prompt).toBeNull();
     });

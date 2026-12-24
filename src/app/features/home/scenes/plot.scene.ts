@@ -93,8 +93,8 @@ import { campDoor, campExitFacts, campPlotFacts, campStations, yardCampFacts } f
 import type { CampHouse } from './yard-camp-view';
 import type { LotCamp } from './lot-camp-view';
 import { campDressingItems } from '../config/camp-dressing.config';
+import { PlacedArtLoader } from './placed-art';
 import { drawPlacedItem } from './placed-props';
-import { flowerStripLoads } from '../lib/flower-strip';
 import { fitHouseModel, liesFlat, plotPropColliders, scaleHouseModel, type PlotHouse } from './plot-prop-colliders';
 import { yardCellsWalkable, type YardCell } from './yard-walkable';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
@@ -179,7 +179,7 @@ import {
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
-import { FURNITURE_REGISTRY, furnitureAnimation, getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { furnitureAnimation, getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     EXTERIOR_ID,
@@ -280,7 +280,7 @@ import type {
 import { makeWorldTextReadable } from '../../../shared/lib/canvas-text/screen-text-size';
 import { friendCardName } from '../../multiplayer/ui/dialog/friend-action/friend-action.component';
 import { FRIEND_PLOT_SLOTS, PLOT_SIGN_ART, friendLotRoom, showHouseFor } from '../config/friend-plots';
-import { WARES_KEEPER, WARES_STALL_ART, waresKeeper3dPoint, waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
+import { WARES_KEEPER, WARES_PROMPT_LIFT_WORLD, WARES_STALL_ART, waresKeeper3dPoint, waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
 import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
 import { pokemonName } from '../../../shared/lib/team/pokemon-nickname';
 
@@ -1143,7 +1143,16 @@ export class PlotScene extends DistrictScene {
         return !this.stagingSettled && this.stagingOwner !== this.visits.operation();
     }
 
-    /** The furniture this map loads (`onDistrictPreload`) counts against the texture budget. */
+    private placedArt?: PlacedArtLoader;
+
+    /** The still pictures of the pieces standing here; true when one came that was not here. */
+    private async loadPlacedArt(placed: readonly PlacedItem[]): Promise<boolean> {
+        if (!placed.length) return false;
+        this.placedArt ??= new PlacedArtLoader(this, path => this.assetService.getAssetUrl(path));
+        return this.placedArt.load(placed);
+    }
+
+    /** The furniture this map loads (`loadPlacedArt`) counts against the texture budget. */
     protected override extraTexturePrefixes(): readonly string[] {
         return ['furniture-'];
     }
@@ -1179,37 +1188,8 @@ export class PlotScene extends DistrictScene {
             }
         }
 
-        // Furniture props with real CDN art (doc 22 §8). Every other
-        // catalogue row is a labelled primitive and needs no load at all,
-        // which is exactly why placeholders are cheap to ship.
-        //
-        // Animated rows are NOT loaded here: their PNG is a strip of up to
-        // ten frames side by side, so `load.image` would paint the whole
-        // strip squashed into one cell. They come from the sheet atlas
-        // instead, lazily, once a room that actually uses one is opened.
-        // Turnaround strips load as images: the draw path cuts their named
-        // regions on demand. Only the supported 2/4/8-view strips replace a
-        // turned piece's legacy rotatedTexture (doc 56 §1.1).
-        for (const def of Object.values(FURNITURE_REGISTRY)) {
-            if (!def.baseTexture || def.animated) continue;
-            const sheets = [[propKey(def), def.baseTexture]];
-            if (def.turnaround && /^Turn[248]_/.test(def.turnaround.sheet)) {
-                sheets.push([propKey(def, 1), def.turnaround.sheet]);
-            } else if (def.rotatedTexture) {
-                sheets.push([propKey(def, 1), def.rotatedTexture]);
-            }
-            for (const [key, sheet] of sheets) {
-                if (this.textures.exists(key)) continue;
-                this.load.image(key, this.assetService.getAssetUrl(`objects/${sheet}.png`));
-            }
-        }
-        // Every species' stage strips (v2): a flower draws one frame of each,
-        // its stage's, so they load as plain images and `drawPlacedItem`
-        // cuts the frames. Two sheets a species, once each.
-        for (const { key, sheet } of flowerStripLoads()) {
-            if (this.textures.exists(key)) continue;
-            this.load.image(key, this.assetService.getAssetUrl(`objects/${sheet}.png`));
-        }
+        // The furniture's own pictures are fetched for what stands here, once
+        // the save says what does (`loadPlacedArt`).
     }
 
     protected override resetVisitState(): void {
@@ -3465,7 +3445,13 @@ export class PlotScene extends DistrictScene {
     private drawDressing(items: readonly PlacedItem[]): void {
         for (const object of this.dressingObjects) object.destroy();
         this.dressingObjects = [];
-        this.dressingStanding = [...items];
+        const standing = this.dressingStanding = [...items];
+        // Drawn with what is here now, and again with the pictures that come.
+        if (items.length) {
+            void this.loadPlacedArt(items).then(came => {
+                if (came && this.dressingStanding === standing) this.drawDressing(standing);
+            }).catch(this.crashReports.reportRejection('PlotScene.drawDressing'));
+        }
         for (const item of items) {
             this.dressingObjects.push(...drawPlacedItem(item, {
                 scene: this,
@@ -6480,8 +6466,9 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * Fetch the sheet atlas for every animated piece standing in this room
-     * (doc 30 §3.2, A6) and report whether any of them were NEW.
+     * Fetch the picture of every piece standing in this room, and the sheet
+     * atlas of every animated one (doc 30 §3.2, A6), and report whether any
+     * of them were NEW.
      *
      * Only what is placed: the catalogue has ten flower strips and a room
      * usually holds one or two, so loading the whole family on entry would
@@ -6497,7 +6484,7 @@ export class PlotScene extends DistrictScene {
                 .filter(def => def?.animated)
                 .map(def => def!.baseTexture),
         );
-        let loadedAny = false;
+        let loadedAny = room.placed.length > 0 && (await this.loadPlacedArt(room.placed));
         for (const key of keys) {
             if (this.sheetLoader.isLoaded('objects', key)) continue;
             // Same guard, and the same reason, as `loadSwatchAtlases`'s: a
@@ -7711,7 +7698,9 @@ export class PlotScene extends DistrictScene {
     /** The walk-up prompt as `updatePrompt` left it, for either frame builder. */
     private promptFrameInput() {
         const prompt = this.interactPrompt;
-        return prompt ? { text: prompt.text, visible: prompt.visible, anchor: this.promptAnchor, target: this.promptTarget } : null;
+        if (!prompt) return null;
+        const lift = packsOn() && this.promptTarget?.kind === 'wares' ? { lift: WARES_PROMPT_LIFT_WORLD } : {};
+        return { text: prompt.text, visible: prompt.visible, anchor: this.promptAnchor, target: this.promptTarget, ...lift };
     }
 
     /** The 2D scene's bubbles, so a 3D view hangs the same lines (doc 23 §2). */

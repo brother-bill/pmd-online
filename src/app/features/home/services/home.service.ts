@@ -43,7 +43,7 @@ import type { z } from 'zod';
 import type { PlayerCard, HomeDirectoryEntry as CanonicalHomeDirectoryEntry } from '@singularity/pmd-contracts';
 import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestResult } from '../../../shared/lib/http/pmd-request';
-import { packsOn } from '../../../shared/config/pack-assets';
+import { packsOn, yardPiecesOn } from '../../../shared/config/pack-assets';
 
 /**
  * Async home visiting — the account layer (design doc 22 §6.2, T2c).
@@ -222,7 +222,7 @@ export class HomeService {
 
         const rank = rankForRp(profile.rankPoints);
         // Fetched here: this service is part of start-up, and the rooms' planner is not.
-        const pack = packsOn() && (await import('../view-3d/rooms/pack-home-visit')).savedHomeForVisitors(home.placed, BALANCE.packHomeRoomsByTier[tier]);
+        const packs = packsOn() && (await import('../view-3d/rooms/pack-home-visit')).savedHomeForVisitors(home.placed, BALANCE.packHomeRoomsByTier[tier]);
         const draft: HomeSnapshot = {
             tier,
             // The ground and the structure ride the snapshot (doc 33 §3, W5a):
@@ -246,7 +246,8 @@ export class HomeService {
             rankTier: rank.tier,
             visibility: normalizeVisibility(home.visibility),
             updatedAt: home.updatedAt ?? '',
-            ...(pack && { pack }),
+            ...(packs && packs.pack && { pack: packs.pack }),
+            ...(packs && packs.yard && yardPiecesOn() && { yard: packs.yard }),
         };
         // Through the same gate a peer's payload goes through: one shape
         // check, one set of caps, and the send path stays a plain JSON write.

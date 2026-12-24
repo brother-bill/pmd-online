@@ -968,7 +968,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             leader: { species: 'Pikachu', variant: { shiny: true }, x: 488, y: 336, dir: 'up', moving: true, running: true, sitting: false },
             ghosts: [{ id: 'mate', species: 'Eevee', variant: {}, x: 340, y: 264, dir: 'left', moving: true }],
             residents: [],
-            prompt: { text: '[E] Sign', x: 300, y: 200 },
+            prompt: { text: '[E] Sign', x: 300, y: 200, lift: 0.25 },
             chat: [{ speaker: 'self', text: 'hello' }],
             pickups: [{ id: 'twig-pile', itemId: 'twigs', x: 160, y: 360 }],
             stageActors: [],

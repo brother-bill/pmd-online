@@ -5,6 +5,7 @@ import { yardPiecesOn } from '../../../shared/config/pack-assets';
 import type { CampStage } from '../view-3d/rooms/yard-camp-stage';
 import type * as YardDrawing from '../view-3d/camp/camp-yard';
 import type { DecorPiece } from '../view-3d/rooms/pack-room-decor';
+import { visitedYard } from '../view-3d/rooms/pack-home-visit';
 import { YARD_ID } from '../view-3d/rooms/pack-yard';
 import type { YardPiece, YardScenery } from '../view-3d/rooms/pack-yard-plot';
 import { Camp3dWalkService } from './camp-3d-walk.service';
@@ -20,10 +21,9 @@ export const CAMP_YARD_LOADER = new InjectionToken<() => Promise<Pick<typeof Yar
 const NONE: readonly DecorPiece[] = [];
 
 /**
- * What the player put in their yard from the packs, standing in their own
- * camp for as long as its 3D view is up, and again after every change of it.
- * A guest sees none of it yet: what is sent to them has no place for it
- * (`HomePackSchema`), and in someone else's camp the player's own stay home.
+ * What was put in a yard from the packs, standing in its camp for as long as
+ * the camp's 3D view is up, and again after every change of it: the player's
+ * own at home, and in someone else's camp what its host sent of theirs.
  */
 @Injectable({ providedIn: 'root' })
 export class YardPiecesService {
@@ -37,7 +37,12 @@ export class YardPiecesService {
     readonly walls = this._walls.asReadonly();
     /** Their list as one text, so that reading the same save again builds nothing. */
     private readonly wanted = computed(() => {
-        const pieces = this.visits.readOnly() ? NONE : this.homes.home().rooms[YARD_ID]?.pieces ?? NONE;
+        if (!this.visits.readOnly()) {
+            const pieces = this.homes.home().rooms[YARD_ID]?.pieces ?? NONE;
+            return { pieces, key: JSON.stringify(pieces) };
+        }
+        const yard = this.visits.snapshot()?.yard;
+        const pieces = yard ? visitedYard(yard) : NONE;
         return { pieces, key: JSON.stringify(pieces) };
     }, { equal: (a, b) => a.key === b.key });
     /** What stands in the camp on show, and in which camp. */

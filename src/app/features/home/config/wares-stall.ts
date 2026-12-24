@@ -147,6 +147,9 @@ export const WARES_STALL_MODEL_HALF_DEPTH = 6.5;
  */
 export const WARES_KEEPER_3D_OFFSET = { dx: 0, dy: -12 } as const;
 
+/** The counter's prompt hangs over the packs' stall in 3D, world units over the ground: lower, it covered Sudowoodo's face (owner 2026-12-24). */
+export const WARES_PROMPT_LIFT_WORLD = 2.1;
+
 /** Where a terrain's stall stands, or null: only a camp a base stands on carries one. */
 export function waresStallFor(terrain: TerrainId): MapPoint | null {
     // By the table itself, not the terrain registry: this module stays

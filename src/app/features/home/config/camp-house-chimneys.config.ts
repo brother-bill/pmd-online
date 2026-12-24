@@ -1,3 +1,5 @@
+import { packsOn } from '../../../shared/config/pack-switch';
+
 /**
  * Which camp house models have a chimney, and where its flue's top is (the
  * chimney smoke ticket, 2026-11-25). The camp stands the smoke column
@@ -39,8 +41,12 @@ export interface CampHouseChimney {
     readonly top: readonly [number, number, number];
 }
 
+/** The packs' house, which stands for all three of the plain ones (`season-models.config.ts`): its brick stack, off `tools/measure-glb.mjs`. */
+const PACK_HOUSE: CampHouseChimney = { top: [0.26, 0.45, -0.153] };
+
 /** A house model's chimney, or null for a model with none. */
 export function campHouseChimney(modelId: string): CampHouseChimney | null {
+    if (packsOn() && /^house_(house|hut|dome)$/.test(modelId)) return PACK_HOUSE;
     const rows: Readonly<Record<string, CampHouseChimney>> = CAMP_HOUSE_CHIMNEYS;
     return Object.prototype.hasOwnProperty.call(rows, modelId) ? rows[modelId] : null;
 }

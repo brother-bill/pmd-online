@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { EXTERIOR_ID, type PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { plantedFlower } from '../../../shared/lib/garden/garden';
 import { HERO_HOUSE_CODES } from '../../../shared/config/home/house-registry';
+import { usePacks } from '../../../shared/config/pack-switch';
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { decorOnHost } from '../../../../testing/decor-on-host';
@@ -72,6 +73,16 @@ describe('camp3dHouseModelIds', () => {
 
     it('a starter tent drawn as the plain tent asks its own model first too', () => {
         expect(camp3dHouseModelIds({ structure: 'tent', intended: 'tent_mudkip' })).toEqual(['house_tent_mudkip', 'house_tent']);
+    });
+
+    it('with the art packs on, everyone\'s tent and house are the packs\', whatever the hero', () => {
+        usePacks(true);
+        try {
+            expect(camp3dHouseModelIds({ structure: 'house', intended: 'h1s10' })).toEqual(['house_house']);
+            expect(camp3dHouseModelIds({ structure: 'tent', intended: 'tent_mudkip' })).toEqual(['house_tent']);
+        } finally {
+            usePacks(false);
+        }
     });
 
     it('prefetches only the house that will stand: the first shipped slot of its chain', () => {

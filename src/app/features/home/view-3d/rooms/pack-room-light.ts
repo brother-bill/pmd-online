@@ -9,8 +9,34 @@ export interface RoomBulb {
     readonly power: number;
 }
 
+/** A window with the sky behind it: its pane, the wall it is in, and which way the sun or the moon is from inside. */
+export interface RoomWindow {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    /** Which way the wall faces, and which way along it is in. */
+    readonly axis: 'x' | 'z';
+    readonly inward: 1 | -1;
+    /** Half as wide and half as high as the pane. */
+    readonly wide: number;
+    readonly high: number;
+    readonly toward: readonly [number, number, number];
+}
+
+/** Which way the light of a window slants: down into the room, and along the wall. */
+const SLANT = { in: 1, down: 0.85, along: 0.3 } as const;
+
+/** `RoomWindow.toward` for a wall that faces `axis`. */
+export function sunThrough(axis: 'x' | 'z', inward: 1 | -1): readonly [number, number, number] {
+    const long = Math.hypot(SLANT.in, SLANT.down, SLANT.along);
+    const [into, down, along] = [-inward * SLANT.in / long, SLANT.down / long, SLANT.along / long];
+    return axis === 'x' ? [into, down, along] : [along, down, into];
+}
+
 interface Reach {
+    /** Where it comes from; one that shines all one way says which instead. */
     readonly bulb: RoomBulb;
+    readonly toward?: readonly [number, number, number];
     readonly cells: Uint32Array;
     readonly amounts: Float32Array;
 }
@@ -23,6 +49,9 @@ const BALL = 0.3;
 const THROUGH = 0.22;
 /** What so little light reaches changes nothing by moving. */
 const FAINT = 0.02;
+/** How far a window's light fades out at its edges, and how far into the room its own wall and frame reach, meters. */
+const SOFT = 0.12;
+const FRAME = 0.3;
 /** The ways out of a cell that `shade` looks, and how many cells far. */
 const ROUND = [-1, 0, 1].flatMap(x => [-1, 0, 1].flatMap(y => [-1, 0, 1].map(z => [x, y, z] as const))).filter(way => way.some(Boolean));
 const SHADE_STEPS = 5;
@@ -104,6 +133,45 @@ export class RoomLightGrid {
         return this.reaches.length - 1;
     }
 
+    /** Add the sun or the moon through a window, after everything that stands is in: a patch on whatever it falls on. Answers its number for `mix`. */
+    addSun(window: RoomWindow): number {
+        const { CELL } = RoomLightGrid;
+        const { x, y, z, axis, inward, wide, high, toward } = window;
+        const [tx, ty, tz] = toward;
+        const [slant, plane, middle, sideways] = axis === 'x' ? [tx, x, z, tz] : [tz, z, x, tx];
+        // No light goes further in than from the pane's top to the floor.
+        const furthest = (y + high + SOFT) / ty;
+        const deepest = plane + inward * furthest * Math.abs(slant);
+        const aside = [middle - wide - SOFT, middle + wide + SOFT, middle - wide - SOFT - sideways * furthest, middle + wide + SOFT - sideways * furthest];
+        const span = (values: readonly number[], min: number, count: number): [number, number] =>
+            [Math.max(0, Math.floor((Math.min(...values) - min) / CELL)), Math.min(count - 1, Math.ceil((Math.max(...values) - min) / CELL))];
+        const [c0, c1] = span(axis === 'x' ? [plane, deepest] : aside, this.min.x, this.cols);
+        const [r0, r1] = span(axis === 'x' ? aside : [plane, deepest], this.min.z, this.rows);
+        const cells: number[] = [];
+        const amounts: number[] = [];
+        for (let row = r0; row <= r1; row++) {
+            for (let layer = 0; layer < this.layers; layer++) {
+                for (let col = c0; col <= c1; col++) {
+                    const ax = this.min.x + (col + 0.5) * CELL;
+                    const ay = this.min.y + (layer + 0.5) * CELL;
+                    const az = this.min.z + (row + 0.5) * CELL;
+                    const t = (((axis === 'x' ? ax : az) - plane) * inward) / Math.abs(slant);
+                    if (t <= 0) continue;
+                    const over = Math.max(Math.abs((axis === 'x' ? az : ax) + sideways * t - middle) - wide, Math.abs(ay + ty * t - y) - high);
+                    if (over >= SOFT / 2) continue;
+                    // Up to the wall the pane is in, which would stop it.
+                    const most = Math.max(0, t - FRAME / Math.abs(slant));
+                    const amount = Math.min(1, 0.5 - over / SOFT) * this.clear(ax, ay, az, { x: ax + tx * most, y: ay + ty * most, z: az + tz * most }, most);
+                    if (amount < 1e-3) continue;
+                    cells.push((row * this.layers + layer) * this.cols + col);
+                    amounts.push(amount);
+                }
+            }
+        }
+        this.reaches.push({ bulb: { x, y, z, color: [1, 1, 1], power: 0 }, toward, cells: Uint32Array.from(cells), amounts: Float32Array.from(amounts) });
+        return this.reaches.length - 1;
+    }
+
     /**
      * Work out `open`, after everything that stands is in. Below the floor
      * counts as solid. Given the grid of the same rooms before a small
@@ -162,7 +230,7 @@ export class RoomLightGrid {
         if (!this.before) return null;
         const { grid, changed } = this.before;
         const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-4;
-        const known = grid.reaches.find(({ bulb: its }) => same(its.x, bulb.x) && same(its.y, bulb.y) && same(its.z, bulb.z) && same(its.power, bulb.power));
+        const known = grid.reaches.find(({ bulb: its, toward }) => !toward && same(its.x, bulb.x) && same(its.y, bulb.y) && same(its.z, bulb.z) && same(its.power, bulb.power));
         if (!known) return null;
         for (const i of changed) {
             const { x, y, z } = this.middle(i);
@@ -181,24 +249,24 @@ export class RoomLightGrid {
         };
     }
 
-    /** Lay the light of every bulb at its level now: 0 off, 1 on. */
-    mix(levels: readonly number[]): void {
+    /** Lay the light of every bulb at its level now, 0 off and 1 on, or in the color given instead of its own. */
+    mix(levels: readonly (number | RoomBulb['color'])[]): void {
         const { CELL } = RoomLightGrid;
         this.light.fill(0);
         this.from.fill(0);
         const weights = new Float32Array(this.solid.length);
-        this.reaches.forEach(({ bulb, cells, amounts }, n) => {
-            const level = levels[n] ?? 0;
+        this.reaches.forEach(({ bulb, toward, cells, amounts }, n) => {
+            const given = levels[n] ?? 0;
+            const [level, color] = typeof given === 'number' ? [given, bulb.color] : [1, given];
             if (level <= 0) return;
-            const { color } = bulb;
             const luma = (color[0] + color[1] + color[2]) / 3;
             for (let k = 0; k < cells.length; k++) {
                 const i = cells[k];
                 const amount = amounts[k] * level;
                 for (let c = 0; c < 3; c++) this.light[i * 4 + c] += color[c] * amount;
-                const dx = bulb.x - (this.min.x + ((i % this.cols) + 0.5) * CELL);
-                const dy = bulb.y - (this.min.y + ((Math.floor(i / this.cols) % this.layers) + 0.5) * CELL);
-                const dz = bulb.z - (this.min.z + (Math.floor(i / (this.cols * this.layers)) + 0.5) * CELL);
+                const dx = toward ? toward[0] : bulb.x - (this.min.x + ((i % this.cols) + 0.5) * CELL);
+                const dy = toward ? toward[1] : bulb.y - (this.min.y + ((Math.floor(i / this.cols) % this.layers) + 0.5) * CELL);
+                const dz = toward ? toward[2] : bulb.z - (this.min.z + (Math.floor(i / (this.cols * this.layers)) + 0.5) * CELL);
                 const share = (amount * luma) / Math.max(0.05, Math.hypot(dx, dy, dz));
                 this.from[i * 4] += dx * share;
                 this.from[i * 4 + 1] += dy * share;
@@ -229,7 +297,7 @@ export class RoomLightGrid {
     }
 
     /** How much of a bulb's light gets through to a point, the cell it stands in and the lamp's own body left out. */
-    private clear(x: number, y: number, z: number, bulb: RoomBulb, far: number): number {
+    private clear(x: number, y: number, z: number, bulb: Pick<RoomBulb, 'x' | 'y' | 'z'>, far: number): number {
         const { CELL } = RoomLightGrid;
         let left = 1;
         for (let step = CELL * 1.2; step < far - 0.2 && left > 0.01; step += CELL) {

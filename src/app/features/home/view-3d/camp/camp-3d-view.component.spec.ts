@@ -179,7 +179,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
             rig.frame.set(campFrame({
-                prompt: { text: '[E] Craft', x: 150, y: 120 },
+                prompt: { text: '[E] Craft', x: 150, y: 120, lift: 0.25 },
                 chat: [{ speaker: 'self', text: 'hi' }, { speaker: 'friend', text: 'yo' }, { speaker: 'gone', text: 'lost' }],
             }));
             rig.draw();
@@ -187,7 +187,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(prompt.querySelector('.words')?.textContent).toBe('Craft');
             expect(prompt.querySelector('lib-game-glyph')?.textContent?.trim()).toBe('E');
             expect(prompt.getAttribute('aria-hidden')).toBe('true');
-            expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(150, 120, CAMP_3D.promptLiftWorld, expect.any(Number), expect.any(Number));
+            expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(150, 120, 0.25, expect.any(Number), expect.any(Number));
             expect(prompt.style.left).toBe('150px');
             // The point (95) is below the leader's head (136 - 87.5): the
             // chip's foot goes over the head instead, never on the walker.
@@ -262,7 +262,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
         it('floats no slot words over the camp: the road sign is its one signpost (owner 2026-11-24)', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
-            rig.frame.set(campFrame({ prompt: { text: '[E] The Road Sign', x: 100, y: 200 } }));
+            rig.frame.set(campFrame({ prompt: { text: '[E] The Road Sign', x: 100, y: 200, lift: 0.25 } }));
             rig.draw();
             expect(rig.el.querySelectorAll('.sign-chip')).toHaveLength(0);
             expect(rig.el.querySelector('.prompt-chip .words')?.textContent).toBe('The Road Sign');
@@ -271,10 +271,10 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
         it('keeps the prompt on its point when that is already above the walker\'s head', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
-            rig.frame.set(campFrame({ prompt: { text: '[E] Door', x: 120, y: 20 } }));
+            rig.frame.set(campFrame({ prompt: { text: '[E] Door', x: 120, y: 20, lift: 0.25 } }));
             rig.draw();
             const prompt = rig.el.querySelector<HTMLElement>('.prompt-chip')!;
-            expect(prompt.style.top).toBe(`${Math.round(20 - CAMP_3D.promptLiftWorld * 100)}px`);
+            expect(prompt.style.top).toBe(`${Math.round(20 - 0.25 * 100)}px`);
         });
 
         it('asks the town\'s clock for the time of day now and then, not every frame', async () => {
@@ -584,7 +584,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
         it('shows no prompt chip while the cast is on stage or the camera is away; the chat still floats', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
-            const prompt = { text: '[E] Craft', x: 150, y: 120 };
+            const prompt = { text: '[E] Craft', x: 150, y: 120, lift: 0.25 };
             const chat = [{ speaker: 'self', text: 'hi' }];
             rig.frame.set(campFrame({ prompt, chat, stageActors: [cast] }));
             rig.draw();

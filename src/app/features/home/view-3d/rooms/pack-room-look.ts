@@ -19,18 +19,22 @@ export const PACK_LOOK = {
     /** Against the room's own rows, whose hour they keep. */
     key: 0.95,
     fill: 0.6,
+    /** What the night takes of both, so that the lamps and the moon are seen. */
+    nightDim: 0.4,
     /** How far each leans from the room's warm light to white. */
     whiter: { key: 0.9, fill: 1 },
     shadow: { intensity: 0.9, radius: 2.5 },
-    backdrop: { day: 0x66adb8, dusk: 0x8a6a78, night: 0x141d33 },
+    /** Round a room it is dark, as round the first home's (owner 2026-12-24); round a yard it is the hour's. */
+    backdrop: { room: 0x0a0c14, day: 0x66adb8, dusk: 0x8a6a78, night: 0x141d33 },
 } as const;
 
 const WHITE = new THREE.Color(0xffffff);
 
-/** The room's lights for this instant, as a pack room takes them. */
-export function lightPack({ fill, key }: Home3dLights): void {
-    fill.intensity *= PACK_LOOK.fill;
-    key.intensity *= PACK_LOOK.key;
+/** The room's lights for this instant, as a pack room takes them; `dark` is how far it is night. */
+export function lightPack({ fill, key }: Home3dLights, dark = 0): void {
+    const left = 1 - dark * PACK_LOOK.nightDim;
+    fill.intensity *= PACK_LOOK.fill * left;
+    key.intensity *= PACK_LOOK.key * left;
     fill.color.lerp(WHITE, PACK_LOOK.whiter.fill);
     key.color.lerp(WHITE, PACK_LOOK.whiter.key);
     // The same way off as the room had it: its shadow box is a ball's, so any side will do.
@@ -46,8 +50,9 @@ export function tonePack(renderer: Pick<THREE.WebGLRenderer, 'toneMapping' | 'to
     renderer.toneMappingExposure = PACK_LOOK.exposure;
 }
 
-/** What stands behind the set, by the hour. */
-export function packBackdrop({ nightStrength, duskMix }: LightingFrame, out: THREE.Color): THREE.Color {
-    const { day, dusk, night } = PACK_LOOK.backdrop;
+/** What stands behind the set: the dark round a room, the hour round a yard. */
+export function packBackdrop({ nightStrength, duskMix }: LightingFrame, outdoors: boolean, out: THREE.Color): THREE.Color {
+    const { room, day, dusk, night } = PACK_LOOK.backdrop;
+    if (!outdoors) return out.set(room);
     return out.set(day).lerp(new THREE.Color(dusk), duskMix).lerp(new THREE.Color(night), nightStrength);
 }
