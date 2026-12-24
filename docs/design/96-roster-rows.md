@@ -1,7 +1,10 @@
 # 96. The roster as server rows: the change protocol, old clients and what the migration needs
 
-_Provenance: **a design, approved by the owner on 2026-12-21 with the
-conflict rule of §4.1 (§11); the contract (R-1), the client's push (R-6, §12) and its pull (R-7, §13) are built** (fleet job 10780,
+_Provenance: **built: a design approved by the owner on 2026-12-21 with the
+conflict rule of §4.1 (§11), and all of its §9 steps, the last on 2026-12-24
+(R-8, §14). The server's half (R-2 to R-5, R-9) is merged in api-time and was
+not deployed yet that day; until it is, the client sends whole saves by
+itself (§5.3)** (fleet job 10780,
 2026-12-20, ticket #7237: "Plan back to the owner before code").
 It builds doc 93 §6's option C, which the owner chose, on the production
 figures the owner ran on 2026-12-20 (the superproject's
@@ -771,16 +774,61 @@ something else:
 - **No new line for the player.** The title already waits on the pull
   ("Loading your save…"), and nothing changes on the device before it is done.
 
+## §14 The save without its roster as built (R-8, 2026-12-24)
+
+A save PUT whose rows are up to date goes out with `rosterRows: 'held'` and
+`roster: []`. At 1,000 typical Pokémon that is 438,108 bytes down to 511 for a
+save with nothing else in it, and the one Pokémon that changed is a row batch
+of 644 (`sync.roster-rows.spec.ts` measures it). Where the build says more
+than §5.3 and §9, or something else:
+
+- **`held` and "up to date" are one question.** §12's marker rule stands: the
+  rows are flushed first, and a PUT whose rows did not get through within
+  `putWaitMs` carries the roster, unmarked. So does a fork, and every PUT to a
+  server that does not advertise rows. Nothing has to be switched on: the
+  client follows the server's last answer.
+- **A server that stops keeping rows between two answers** (a rollback, a
+  deploy half out) takes one `held` PUT for a save with no team. Its answer
+  does not say `rosterRows`, and the client sends the save again at once, whole
+  (`SyncService.putWhole`).
+- **No answer to a `held` PUT is read as a save with a roster.** A 409 leaves
+  the roster out as the PUT did, so the save it offers is read again with its
+  rows. A save stored clamped (money, a bag row) is adopted with the roster on
+  this device, the Pokémon with no row included.
+- **The roster's own handling moved to the rows (decided).** `awayInBrobot`,
+  `awayInMinecraft` and `registeredToAnotherAccount` are read only from the
+  answer to a PUT that carried the roster. They were not removed: that PUT is
+  the fallback above, and without them it could leave one Pokémon in two games.
+  From the rows come the tombstone (§13), the values the server clamped in one
+  Pokémon, told by the same "some values were corrected" notice, and the line
+  for a Pokémon registered to another account.
+- **The size refusal does not count the roster.** A roster over its cap no
+  longer stops the save: the Pokémon over it have no row, and the banner says
+  how many (`rowsFullOne`, `rowsFullMany`). When the rest of the save is too
+  large, the banner says the Pokémon are still backed up (`tooLargeTeamKept`).
+- **The attestation is asked for again after a row push that changed a sealed
+  Pokémon** (`SavePushedEvents.listenMirror`), as after each PUT.
+- **A world ticket names the save by the server's hash.** `saveBlobHash` minds
+  the roster's order, and the server lists the rows by when they were made,
+  which the device does not know. The PUT's answer has the hash already: its
+  `verifiedBase` stamp is signed over the save as stored. So a ticket's PUT is
+  `held` as any other, and so is a Daily Descent's. Only a server that signs no
+  stamp is sent the roster once more, marked `push`, which it stores in the
+  device's order.
+
 ## Open items
 
-- #7237 R-1, the contract (§9 step 1).
-- #7237 R-2, server rows behind a flag (§9 step 2); a migration will be required and R-3 writes it.
-- #7237 R-3, the migration (§8.1); merged only with the owner's go-ahead.
-- #7237 R-4, the server adapter (§5, §4.3, §3.4).
-- #7237 R-5, the server readers and the stored blob without `roster` (§7.1).
+- #7237 done: R-1, the contract (§9 step 1).
+- #7237 done: R-2, the server's rows and their two routes (§9 step 2), merged in api-time; with no flag, a server that has them keeps them.
+- #7237 done: R-3, the migration (§8.1), merged in api-time.
+- #7237 Deploying api-time with R-2 to R-5, which runs the migration: the owner's. The client needs no release for it.
+- #7237 done: R-4, the server adapter (§5, §4.3, §3.4), merged in api-time.
+- #7237 done: R-5, the server readers (§7.1), merged in api-time.
+- #7237 The rest of R-5: the stored blob still carries a copy of `roster`, kept in step with the rows, until the agreement signal has been at zero for a week (§9 step 5).
 - #7237 done: R-6, the client's push (§6.1), as built in §12.
 - #7237 done: R-7, the client's pull and the restore without a replicated wipe (§6.3), as built in §13.
-- #7237 R-8, the client stops sending `roster` (§5.3).
-- #7237 R-9, the generation sweep (§8.3).
+- #7237 done: R-8, the client stops sending `roster` (§5.3), as built in §14.
+- #7237 `save-size.spec.ts` in pmd-contracts still measures the worst PUT with its roster, which the fallback of §14 can send; a second figure without it is the one a checkpoint sends.
+- #7237 done: R-9, the generation sweep (§8.3), merged in api-time.
 - #7237 The attestation, paged or naming a digest of the roster rows, so neither it nor a Dojo seal (`MAX_SEAL_ATTESTATION_B64`, pmd-online `src/app/features/multiplayer/lib/protocol.ts:300`) grows with the register. Proposed from this doc's pull request as an idea; its own id goes here once filed.
 - #7237 Raising the cap is a product decision for the owner, not part of this design: once §9 step 8 ships, `REGISTER_CONFIG.rosterCap` no longer bounds a size, but `MARKET_CONFIG.vaultPokemonRows` (`market.ts:78`) and `MAX_SEAL_ATTESTATION_B64` move with it and are decided in the same change.

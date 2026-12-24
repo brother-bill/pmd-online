@@ -17064,6 +17064,7 @@
         "transfer.sync.slotReset": ["13006bb5812bfd9c","13006bb5812bfd9c"],
         "transfer.sync.startedOver": ["07e37026295c78bd","07e37026295c78bd"],
         "transfer.sync.tooLarge": ["5cf5dd9047e7a9fa","5cf5dd9047e7a9fa"],
+        "transfer.sync.tooLargeTeamKept": ["a4431a3a394330b2","a4431a3a394330b2"],
         "transfer.sync.unparked": ["8024968d03375f61","8024968d03375f61"],
         "transfer.sync.unreadable": ["e1b2de0a4dd04a81","e1b2de0a4dd04a81"],
         "world_map.list": ["6581c12766172f8e","6581c12766172f8e"],

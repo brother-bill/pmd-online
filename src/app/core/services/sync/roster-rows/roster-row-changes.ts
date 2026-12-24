@@ -153,27 +153,27 @@ export type Settlement =
     /** The Pokémon left the slot elsewhere: the local entry goes too. */
     | { readonly kind: 'drop'; readonly row: RosterRow }
     /** It stays here with no row on the server. */
-    | { readonly kind: 'unbacked'; readonly full: boolean };
+    | { readonly kind: 'unbacked'; readonly why: 'full' | 'foreign' | 'no-row' };
 
 /**
  * Per Pokémon the server's row wins (doc 96 §4.1).
  *
  * One answer is not followed to the letter: `roster.foreign`, another
- * account's Pokémon (or another slot's), says to drop the entry. A PUT meets
- * the same Pokémon and leaves the roster alone, telling the player how to
- * reach support (owner, 2026-12-19, `SyncService.tellRegisteredElsewhere`),
- * and a push that runs beside it must not do otherwise. It stays, unbacked.
+ * account's Pokémon (or another slot's), says to drop the entry. A whole PUT
+ * that meets the same Pokémon leaves the roster alone and tells the player
+ * how to reach support (owner, 2026-12-19, `SyncService.tellRegisteredElsewhere`),
+ * and the rows do the same (`RosterRowsHost.foreign`). It stays, unbacked.
  */
 export function settle(result: RosterChangeResult): Settlement {
     if (result.outcome === 'applied' || result.outcome === 'unchanged') return { kind: 'held' };
     if (result.outcome === 'refused') {
-        if (result.code === ROSTER_ROW_ERRORS.cap) return { kind: 'unbacked', full: true };
-        if (result.code === ROSTER_ROW_ERRORS.foreign) return { kind: 'unbacked', full: false };
+        if (result.code === ROSTER_ROW_ERRORS.cap) return { kind: 'unbacked', why: 'full' };
+        if (result.code === ROSTER_ROW_ERRORS.foreign) return { kind: 'unbacked', why: 'foreign' };
     }
     const { row } = result;
-    if (!row) return { kind: 'unbacked', full: false };
+    if (!row) return { kind: 'unbacked', why: 'no-row' };
     if (row.entry) return { kind: 'adopt', doc: rosterEntryDoc(row.entry), server: row.entry };
-    return row.deletedReason === 'foreign' ? { kind: 'unbacked', full: false } : { kind: 'drop', row };
+    return row.deletedReason === 'foreign' ? { kind: 'unbacked', why: 'foreign' } : { kind: 'drop', row };
 }
 
 /** The hash of every entry of `server` this device holds exactly alike (`RosterBases.agreed`). */

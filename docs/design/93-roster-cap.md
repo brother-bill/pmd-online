@@ -532,4 +532,4 @@ raised. Whatever raises one decides the other in the same change.
 - none (proposed: a stable `code` on api-time's two Egg mint 409s, so the client stops reading the message; until then `isEggRosterFullRefusal` matches it)
 - none (§7 ticket 5, pruning the per-Pokémon records on release: proposed from this doc's pull request)
 - none (§7 ticket 6, the production distribution: proposed; it needs the read-only production database, which this job could not reach)
-- #7237 §6, option C: chosen by the owner; its design is [doc 96](96-roster-rows.md), approved by the owner on 2026-12-21 (server row wins, doc 96 §11), and its build tickets are #7237's children (doc 96 §10)
+- #7237 §6, option C: chosen by the owner; its design is [doc 96](96-roster-rows.md), approved by the owner on 2026-12-21 (server row wins, doc 96 §11), and it is built (doc 96 §12 to §14)

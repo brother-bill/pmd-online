@@ -16,11 +16,24 @@ import { SAVE_ERRORS, SAVE_LIMITS } from '@singularity/pmd-contracts';
  *    failed on size bounds alone (`isSaveSizeRefusal`);
  *  - `body`: the serialized PUT is over the ceiling, so it is not sent;
  *  - `server`: api-time (or a proxy in front of it) answered 413.
+ *
+ * The roster counts toward none of them while the server keeps it as rows
+ * (doc 96 §14): the PUT leaves it out, and a roster over its cap is told by
+ * the row push (`ROSTER_ROWS_FULL_NOTICES`), Pokémon by Pokémon. It counts
+ * again in a PUT that carries it: a server without rows, a fork, or rows that
+ * did not get through.
  */
 export type SaveTooLargeSource = 'schema' | 'body' | 'server';
 
 /** The banner line (`transfer.*`, the notice banner's namespace). */
 export const SAVE_TOO_LARGE_NOTICE = 'transfer.sync.tooLarge';
+
+/**
+ * The banner line when the refused PUT left the roster out, because the
+ * server holds it as rows (doc 96 §14): the rest of the save is what is not
+ * backed up, and the Pokémon still are.
+ */
+export const SAVE_TOO_LARGE_TEAM_KEPT_NOTICE = 'transfer.sync.tooLargeTeamKept';
 
 /**
  * The banner line when the refusal is the roster's own bound (doc 93 §5.3):

@@ -9,6 +9,7 @@ import {
     type RosterChangesRequest,
     type RosterRow,
     type RosterRowChange,
+    type SaveClamp,
 } from '@singularity/pmd-contracts';
 import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
@@ -40,6 +41,10 @@ export class FakeRosterServer {
     readonly refuse: (PmdApiAnswer | 'offline')[] = [];
     /** Holds each answer back until it resolves. */
     gate: Promise<unknown> | null = null;
+    /** How many of the next batches are taken with their answer lost on the way. */
+    loseAnswers = 0;
+    /** What the server does to an entry it takes (`clampRosterEntry`); nothing, unless a spec says. */
+    clamp: ((entry: Entry) => { entry: Entry; clamps: SaveClamp[] }) | null = null;
     /** The highest `seq` the slot holds. */
     seq = 0;
 
@@ -121,6 +126,10 @@ export class FakeRosterServer {
         if (request.generation !== this.generation) return { status: 409, body: { code: 'save.superseded', generation: this.generation } };
         const results: RosterChangeResult[] = [];
         for (const change of request.changes) results.push(await this.apply(change));
+        if (this.loseAnswers > 0) {
+            this.loseAnswers--;
+            return 'offline';
+        }
         return { body: { slot: request.slot, generation: this.generation, seq: this.seq, results } };
     }
 
@@ -146,6 +155,10 @@ export class FakeRosterServer {
         }
         if (!row && [...this.rows.values()].filter(other => other.entry).length >= this.cap) {
             return { id, outcome: 'refused', code: ROSTER_ROW_ERRORS.cap };
+        }
+        if (this.clamp) {
+            const { entry, clamps } = this.clamp(change.entry);
+            return { id, outcome: 'adjusted', row: this.put(entry), clamps };
         }
         return { id, outcome: 'applied', seq: this.put(change.entry).seq };
     }
