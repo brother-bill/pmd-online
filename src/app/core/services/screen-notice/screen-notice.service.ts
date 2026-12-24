@@ -9,12 +9,20 @@ export interface ScreenNoticeRequest {
     readonly dismissLabel: string;
     /** How long it stays up on its own; `BALANCE.screenNotice.showMs` by default. */
     readonly durationMs?: number;
+    /**
+     * Stays until the player or its caller takes it down. A passing notice
+     * stands in front of it for its own time and then this one is back, so
+     * neither costs the other its reading.
+     */
+    readonly stands?: boolean;
 }
 
 /** The notice on screen. */
 export interface ScreenNotice extends ScreenNoticeRequest {
     /** Grows with every `show`, so a view can tell its own notice from a later one. */
     readonly id: number;
+    /** A standing notice that is back after a passing one: it was already read out. */
+    readonly returned?: boolean;
 }
 
 /** The caller's handle on what it showed. */
@@ -35,7 +43,8 @@ export type ScreenNoticeHold = 'pointer' | 'focus' | 'dialog';
  * clear of the chat, the HUD dock, the touch deck and each view's HUD
  * (`screen-notice-placement.ts`).
  *
- * One at a time: a new notice replaces the one up. It goes by itself after
+ * One at a time: a new notice replaces the one up, except one that `stands`,
+ * which only waits behind it. A passing notice goes by itself after
  * `durationMs`, a count that stops while the pointer is over it, focus is in
  * it or a dialog (a story box) holds the screen, and starts again in full
  * once all have gone (WCAG 2.2.1). Not for anything a player must answer:
@@ -46,12 +55,13 @@ export class ScreenNoticeService {
     private nextId = 1;
     private timer: ReturnType<typeof setTimeout> | undefined;
     private readonly holds = new Set<ScreenNoticeHold>();
-    private readonly _current = signal<ScreenNotice | null>(null);
+    private readonly passing = signal<ScreenNotice | null>(null);
+    private readonly standing = signal<ScreenNotice | null>(null);
 
     /** The notice up, or null. */
-    readonly current = this._current.asReadonly();
-    /** True while a notice is up. */
-    readonly shown = computed(() => this._current() !== null);
+    readonly current = computed(() => this.passing() ?? this.standing());
+    /** True while a notice is up that a new one would cut short (a standing one only waits). */
+    readonly shown = computed(() => this.passing() !== null);
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.clearTimer());
@@ -59,21 +69,29 @@ export class ScreenNoticeService {
 
     show(request: ScreenNoticeRequest): ScreenNoticeRef {
         const id = this.nextId++;
-        this._current.set({ ...request, id });
-        this.holds.delete('pointer');
-        this.holds.delete('focus');
-        this.arm();
+        if (request.stands) {
+            this.standing.set({ ...request, id });
+        } else {
+            const covered = this.passing() ? null : this.standing();
+            if (covered) this.standing.set({ ...covered, returned: true });
+            this.passing.set({ ...request, id });
+            this.holds.delete('pointer');
+            this.holds.delete('focus');
+            this.arm();
+        }
         return { id, dismiss: () => this.dismiss(id) };
     }
 
     /** Takes the notice down: `id`'s only, or whichever is up with none. */
     dismiss(id?: number): void {
-        const current = this._current();
-        if (!current || (id !== undefined && current.id !== id)) return;
+        const gone = id ?? this.current()?.id;
+        if (gone === undefined) return;
+        if (this.standing()?.id === gone) this.standing.set(null);
+        if (this.passing()?.id !== gone) return;
         this.clearTimer();
         this.holds.delete('pointer');
         this.holds.delete('focus');
-        this._current.set(null);
+        this.passing.set(null);
     }
 
     /** Stops (`held` true) or restarts in full (false) the countdown, for one reason. */
@@ -86,7 +104,7 @@ export class ScreenNoticeService {
 
     private arm(): void {
         this.clearTimer();
-        const current = this._current();
+        const current = this.passing();
         if (!current || this.holds.size > 0) return;
         const ms = current.durationMs ?? BALANCE.screenNotice.showMs;
         if (ms <= 0) return;

@@ -1,5 +1,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
 import { Subject } from 'rxjs';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { HomeVisibility } from '../../../shared/lib/home-snapshot/home-snapshot';
@@ -7,11 +9,13 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { SAVE_SLOT_POINTER_KEY } from '../../../core/services/save-slots/save-slot-pointer';
 import { SaveService } from '../../../core/services/save/save.service';
+import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import { SavePushedEvents } from '../../../core/services/sync/save-pushed';
 import { clearSaveOwner, writeSaveOwner } from '../../../core/services/sync/save-owner';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import type { PlaySaveState } from '../../../core/services/sync/sync.service';
 import { StoryStateService } from '../../story/services/story-state.service';
+import { enInstant } from '../../../../testing/en-pack';
 import { answerPmdRequest, failPmdRequestOffline } from '../../../../testing/pmd-api-testing';
 import { readVisitorSetting } from '../lib/visitor-setting';
 import { HomeResidentsService } from './home-residents.service';
@@ -46,7 +50,10 @@ class Session {
     accountVersion = 0;
     restoring = false;
     readonly sessionStarted$ = new Subject<void>();
-    constructor(public account: number | null) {}
+    private readonly signedIn = signal<number | null>(null);
+    constructor(account: number | null) { this.account = account; }
+    get account() { return this.signedIn(); }
+    set account(account: number | null) { this.signedIn.set(account); }
     isSignedIn() { return this.account !== null; }
     resolving() { return this.restoring; }
     user() { return this.account === null ? null : { id: this.account, email: '' }; }
@@ -82,6 +89,7 @@ describe('the visitor setting, until the server has it', () => {
                 { provide: SyncService, useValue: { readyForPlay: () => reconcile.then(() => (session.isSignedIn() ? saveState : 'guest')) } },
                 { provide: HomeResidentsService, useValue: { residents: async () => [] } },
                 { provide: StoryStateService, useValue: { cast: async () => null } },
+                { provide: TranslationService, useValue: { instant: enInstant } },
                 { provide: CrashReportService, useValue: { reportRejection: () => (error: unknown) => { throw error; } } },
             ],
         });
@@ -205,7 +213,13 @@ describe('the visitor setting, until the server has it', () => {
         quiet();
         await tick(1);
         await offline('DELETE');
+        // Past the tries of its own that follow, so what is sent is the return's.
+        for (const wait of waitsMs) {
+            await tick(wait);
+            await offline('DELETE');
+        }
         await tick(onlineGapMs);
+        quiet();
         window.dispatchEvent(new Event('online'));
         await tick();
         await landed('DELETE');
@@ -277,6 +291,170 @@ describe('the visitor setting, until the server has it', () => {
         await tick();
         await landed('friends');
         expect(pending()).toBe(false);
+    });
+
+    describe('the warning that a change has not arrived', () => {
+        const WARNING = 'This change has not reached the server yet. Until it does, your home may still be open to the people it was open to before. We\'ll keep trying.';
+        const notices = () => TestBed.inject(ScreenNoticeService);
+        const warning = () => {
+            TestBed.tick();
+            return notices().current()?.text ?? null;
+        };
+        /** The tries still to come after a change's own, each with no answer. */
+        async function retriesFail(wire: 'DELETE' | HomeVisibility, waits: readonly number[] = waitsMs) {
+            for (const wait of waits) {
+                await tick(wait);
+                await offline(wire);
+            }
+        }
+        async function changeFails(setting: HomeVisibility) {
+            await change(setting);
+            const wire = setting === 'private' ? 'DELETE' : setting;
+            await offline(wire);
+            await retriesFail(wire);
+        }
+
+        it('comes within two minutes, however slowly the tries fail', () => {
+            const waits = waitsMs.reduce((sum, wait) => sum + wait, 0);
+            expect(waitsMs).toHaveLength(3);
+            expect(waits + (waitsMs.length + 1) * BALANCE.homeApiTimeoutMs).toBeLessThanOrEqual(120_000);
+        });
+
+        it('is shown when the third retry has failed too, not before, and stays', async () => {
+            await change('private');
+            await offline('DELETE');
+            await retriesFail('DELETE', waitsMs.slice(0, 2));
+            expect(warning()).toBeNull();
+            await retriesFail('DELETE', waitsMs.slice(2));
+            expect(warning()).toBe(WARNING);
+            await tick(60 * 60_000);
+            expect(warning()).toBe(WARNING);
+        });
+
+        it('goes by itself when a later try lands', async () => {
+            await changeFails('private');
+            window.dispatchEvent(new Event('online'));
+            await tick(onlineGapMs);
+            expect(warning()).toBe(WARNING);
+            await landed('DELETE');
+            expect(warning()).toBeNull();
+        });
+
+        it('is said once per change: dismissed, the tries go on without it, a reload in between or not', async () => {
+            await changeFails('private');
+            expect(warning()).toBe(WARNING);
+            notices().dismiss();
+            window.dispatchEvent(new Event('online'));
+            await tick(onlineGapMs);
+            await offline('DELETE');
+            await retriesFail('DELETE');
+            expect(warning()).toBeNull();
+            await boot();
+            await offline('DELETE');
+            await retriesFail('DELETE');
+            expect(warning()).toBeNull();
+            await boot();
+            await landed('DELETE');
+            expect(pending()).toBe(false);
+        });
+
+        it('is not said again for the same choice picked again, but is for another change', async () => {
+            await changeFails('friends');
+            notices().dismiss();
+            await changeFails('friends');
+            expect(warning()).toBeNull();
+            await changeFails('private');
+            expect(warning()).toBe(WARNING);
+        });
+
+        it.each([
+            ['private', 'friends'], ['private', 'public'], ['friends', 'public'],
+        ] as const)('says nothing when %s became %s, and sends it all the same', async (from, to) => {
+            save.home['visibility'] = from;
+            await changeFails(to);
+            expect(warning()).toBeNull();
+            window.dispatchEvent(new Event('online'));
+            await tick(onlineGapMs);
+            await landed(to);
+        });
+
+        it('says nothing when the door was never set, so nothing was ever open', async () => {
+            delete save.home['visibility'];
+            await changeFails('private');
+            expect(warning()).toBeNull();
+        });
+
+        it('counts from what the server may hold, not from the last thing picked', async () => {
+            // Open at the server; shut, then friends, neither of them answered.
+            await change('private');
+            await offline('DELETE');
+            await changeFails('friends');
+            expect(warning()).toBe(WARNING);
+        });
+
+        it('says nothing when the server has already closed the home', async () => {
+            await change('private');
+            await landed('DELETE');
+            await changeFails('friends');
+            expect(warning()).toBeNull();
+        });
+
+        it('goes when a newer change takes its place', async () => {
+            await changeFails('private');
+            expect(warning()).toBe(WARNING);
+            await change('public');
+            expect(warning()).toBeNull();
+            await landed('public');
+        });
+
+        it('goes when another tab gets the answer', async () => {
+            await changeFails('private');
+            const key = `pmd.home.visitorSetting.${A}`;
+            localStorage.setItem(key, JSON.stringify({ ...readVisitorSetting(A), pending: false }));
+            window.dispatchEvent(new StorageEvent('storage', { key }));
+            expect(warning()).toBeNull();
+        });
+
+        it.each([
+            ['signs out', () => session.signOut()],
+            ['switches', () => session.signIn(B)],
+        ])('goes when the account %s', async (_label, leave) => {
+            await changeFails('private');
+            expect(warning()).toBe(WARNING);
+            leave();
+            expect(warning()).toBeNull();
+            await tick();
+        });
+
+        it('comes for a game started while the server is down, whose save has no answer either', async () => {
+            await change('friends');
+            await offline('friends');
+            saveState = 'unanswered';
+            await boot();
+            for (const wait of waitsMs) {
+                expect(warning()).toBeNull();
+                await tick(wait);
+            }
+            expect(warning()).toBe(WARNING);
+            await tick(60 * 60_000);
+            quiet();
+            // The save's own answer, when it comes, sends the change.
+            saveState = 'ready';
+            TestBed.inject(SavePushedEvents).emit();
+            await tick();
+            await landed('friends');
+            expect(warning()).toBeNull();
+        });
+
+        it('goes once the server has taken the home down, though the save has yet to agree', async () => {
+            await changeFails('private');
+            writeSaveOwner(B);
+            window.dispatchEvent(new Event('online'));
+            await tick(onlineGapMs);
+            await landed('DELETE');
+            expect(pending()).toBe(true);
+            expect(warning()).toBeNull();
+        });
     });
 
     describe('accounts', () => {

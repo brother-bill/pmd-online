@@ -259,6 +259,8 @@ export class DialogService {
      * the beat that raised it is not an answer (`ConfirmGrace`).
      */
     private padConfirmHeld = false;
+    /** A direction key held since before `ignoreHeldDirections` was asked for: its repeats move nothing. */
+    private ignoresHeldKey = false;
 
     /** Full-screen surfaces that are not CDK panes — see `holdModal`. */
     private readonly modalHolds = signal(0);
@@ -1119,7 +1121,35 @@ export class DialogService {
         if (this.driving()) this.refusesConfirmKey(event);
     };
 
+    /**
+     * A direction already held moves nothing until it is let go: an arrow or
+     * W/A/S/D on the keyboard, the d-pad on a pad. For a dialog that opens
+     * with focus on a row it chose, under a player still walking: the
+     * walk's own repeats would step the cursor off that row.
+     */
+    ignoreHeldDirections(): void {
+        this.ignoresHeldKey = true;
+        this.gamepad.armConfirmGrace([PAD_ACTIONS.UP, PAD_ACTIONS.DOWN, PAD_ACTIONS.LEFT, PAD_ACTIONS.RIGHT], {
+            graceMs: 0,
+        });
+    }
+
+    /** True for a repeat of a direction key held from before; any fresh key ends the hold. */
+    private isHeldDirection(event: KeyboardEvent): boolean {
+        if (!this.ignoresHeldKey) return false;
+        if (!event.repeat) {
+            this.ignoresHeldKey = false;
+            return false;
+        }
+        return this.navKeyFor(event, event.target as HTMLElement | null) !== null;
+    }
+
     private readonly onKeydown = (event: KeyboardEvent): void => {
+        if (this.isHeldDirection(event)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         if (!this.driving() || this.selfDriven()) return;
         if (this.refusesConfirmKey(event)) return;
         if (this.pageKey(event)) return;
