@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { carry, familyOf, freshId, isShell, parseDecor, pieceLabel, putAway, readCatalog, type DecorPiece } from './pack-room-decor';
+import { carry, familyOf, freshId, isShell, parseDecor, pieceLabel, pieceName, putAway, readCatalog, type DecorPiece } from './pack-room-decor';
 
 const piece = (id: string, x: number, y: number, z: number, on: string | null = null): DecorPiece => ({ id, file: 1, name: `R1_${id}`, x, y, z, turn: 0, on });
 /** A cup on a tray on a table, and a chair by itself. */
@@ -58,6 +58,8 @@ describe('decorating: names', () => {
         expect(pieceLabel('R10_Coffee_Bag_2')).toBe('Coffee Bag');
         const listed = readCatalog({ pieces: [{ id: 'R1_Wall_1', room: 1 }, { id: 'R2_Chair_10', room: 2 }, { id: 'R2_Chair_2', room: 2 }, { id: 7 }] });
         expect(listed.map(({ label }) => label)).toEqual(['Chair 2', 'Chair 10']);
+        expect(readCatalog({ pieces: [{ id: 'R2_Painting_1', room: 2, hangs: true }, { id: 'R2_Table_1', room: 2 }] }).map(({ hangs }) => hangs)).toEqual([true, undefined]);
+        expect(pieceName({ label: 'Coffee Bag 2' })).toBe('Coffee Bag');
         expect(readCatalog(null)).toEqual([]);
     });
 });

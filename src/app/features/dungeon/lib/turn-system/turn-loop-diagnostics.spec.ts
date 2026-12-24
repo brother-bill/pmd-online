@@ -8,12 +8,13 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { pushLog } from '../../../../../testing/log-text';
 import type { EntityAction } from './entity-types';
+import { BALANCE } from '../../../../shared/config/balance.config';
 
 /**
  * `TurnEngine.loopDiagnostics` (e2e tutorial-skip, 2026-10-17). The leader's
@@ -47,6 +48,8 @@ function fixture() {
         phase: () => phase,
         addMessage: pushLog([]),
     };
+    let held = false;
+    Object.assign(store, { roundHeld: () => held, setRoundHeld: (next: boolean) => (held = next) });
     let promptOpen = false;
     const leader = {
         id: 'player',
@@ -74,7 +77,8 @@ function fixture() {
         tickIdleWait: () => false,
         lockInput: vi.fn(),
     };
-    /** The partner's turn: its decision never comes back. */
+    /** The partner's turn: its decision never comes back, until the test lets it. */
+    let letPartnerAct: (action: EntityAction) => void = () => undefined;
     const partner = {
         id: 'ally-pikachu',
         speciesName: 'Pikachu',
@@ -86,7 +90,7 @@ function fixture() {
         isPlayer: false,
         isAlly: true,
         statuses: [],
-        waitForAction: () => new Promise<EntityAction>(() => undefined),
+        waitForAction: () => new Promise<EntityAction>(resolve => (letPartnerAct = resolve)),
         executeAction: () => Promise.resolve(),
     };
     const grid = new EntityGrid();
@@ -105,7 +109,7 @@ function fixture() {
     );
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
     vi.spyOn(engine as unknown as { delayMs(ms: number): Promise<void> }, 'delayMs').mockResolvedValue();
-    return { engine };
+    return { engine, held: () => held, letPartnerAct: () => letPartnerAct({ type: 'wait' }) };
 }
 
 describe('TurnEngine.loopDiagnostics', () => {
@@ -151,5 +155,48 @@ describe('TurnEngine.loopDiagnostics', () => {
         await expect(tracked('damage-flash', failing)).rejects.toThrow('tween torn down');
         await Promise.resolve();
         expect(engine.loopDiagnostics().awaiting).toEqual([]);
+    });
+});
+
+/** A turn queue that never ended (Discord 2026-12-24) said nothing, and kept the menu shut. */
+describe('a round that is held up', () => {
+    afterEach(() => vi.useRealTimers());
+
+    async function heldRound() {
+        vi.useFakeTimers();
+        const made = fixture();
+        const reports: string[][] = [];
+        made.engine.onRoundHeld = () =>
+            reports.push(made.engine.loopDiagnostics().awaiting.map(entry => entry.label));
+        const run = made.engine.run();
+        await vi.advanceTimersByTimeAsync(BALANCE.roundHoldMenuMs - 1);
+        return { ...made, run, reports };
+    }
+
+    it('lets the menu open after a moment, and reports what holds it each ten seconds', async () => {
+        const { engine, held, reports } = await heldRound();
+        expect(held()).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(held()).toBe(true);
+        expect(reports).toEqual([]);
+
+        await vi.advanceTimersByTimeAsync(BALANCE.roundHoldReportMs - BALANCE.roundHoldMenuMs);
+        expect(reports).toEqual([['ally-turn:ally-pikachu']]);
+        await vi.advanceTimersByTimeAsync(BALANCE.roundHoldReportMs);
+        expect(reports).toHaveLength(2);
+
+        engine.halt();
+        expect(held()).toBe(false);
+        await vi.advanceTimersByTimeAsync(BALANCE.roundHoldReportMs * 2);
+        expect(reports).toHaveLength(2);
+    });
+
+    it('a round that ends in time reports nothing, and leaves no hold behind', async () => {
+        const { held, reports, run, letPartnerAct } = await heldRound();
+        letPartnerAct();
+        await run;
+        await vi.advanceTimersByTimeAsync(BALANCE.roundHoldReportMs * 2);
+        expect(held()).toBe(false);
+        expect(reports).toEqual([]);
     });
 });
