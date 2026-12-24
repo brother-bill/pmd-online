@@ -8011,7 +8011,7 @@ export const BALANCE = {
         doorGapPx: 20,
         pieceInsetPx: 3,
         reachStepPx: 4,
-        houseFitScales: [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6] as readonly number[],
+        houseFitScales: [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5] as readonly number[],
     },
     /**
      * Re-picking the ground your base stands on, at the Wares counter

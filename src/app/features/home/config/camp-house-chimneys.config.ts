@@ -1,4 +1,5 @@
 import { packsOn } from '../../../shared/config/pack-switch';
+import { PACK_HOUSES } from './pack-houses.config';
 
 /**
  * Which camp house models have a chimney, and where its flue's top is (the
@@ -47,6 +48,7 @@ const PACK_HOUSE: CampHouseChimney = { top: [0.26, 0.45, -0.153] };
 /** A house model's chimney, or null for a model with none. */
 export function campHouseChimney(modelId: string): CampHouseChimney | null {
     if (packsOn() && /^house_(house|hut|dome)$/.test(modelId)) return PACK_HOUSE;
+    if (Object.hasOwn(PACK_HOUSES, modelId)) return { top: PACK_HOUSES[modelId].flue };
     const rows: Readonly<Record<string, CampHouseChimney>> = CAMP_HOUSE_CHIMNEYS;
     return Object.prototype.hasOwnProperty.call(rows, modelId) ? rows[modelId] : null;
 }

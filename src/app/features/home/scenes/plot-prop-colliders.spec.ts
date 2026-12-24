@@ -38,6 +38,8 @@ import {
     withHouseModel,
 } from '../lib/house-model-footprint';
 import { camp3dHouseModelId } from '../lib/camp-model-ids';
+import { PACK_HOUSES } from '../config/pack-houses.config';
+import { waresStallCollider, waresStallFor } from '../config/wares-stall';
 import { HOUSE_MODEL_HALF_EXTENTS } from '../config/house-model-bounds.generated';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
 import { MODEL_REGISTRY, houseModelId } from '../../../shared/config/model-registry';
@@ -250,6 +252,26 @@ describe('the house model fits the camp it stands on (owner 2026-11-21)', () => 
             for (const house of HOUSES) {
                 expect(plotPropColliders(campInput(id, house, [], 1)).house, `${id} ${house.id}`).not.toEqual([]);
             }
+        }
+    });
+
+    it('stands every farmhouse of the packs solid on every camp, each wider than the last where the camp has the room', () => {
+        for (const id of CAMP_IDS) {
+            const stall = waresStallFor(id);
+            const widths = Object.keys(PACK_HOUSES).map(model => {
+                const bare = campInput(id, null, [], 4);
+                const house = { ...getHouse('house')!, model: houseModelFootprintPx(model) };
+                const input = {
+                    ...bare, house,
+                    map: { ...bare.map, colliders: [...bare.map.colliders, ...(stall ? [waresStallCollider(stall)] : [])] },
+                    stations: [...bare.stations, ...(stall ? [stall] : [])],
+                };
+                const fitted = scaleHouseModel(house, fitHouseModel(input));
+                expect(plotPropColliders({ ...input, house: fitted }).house.length, `${id} ${model}`).toBeGreaterThan(0);
+                return fitted.model!.halfW / 32;
+            });
+            // The Garden's one path runs past the house: there only the porch tells the level.
+            if (id !== 'garden') expect(widths, id).toEqual(Object.values(PACK_HOUSES).map(({ halfX }) => halfX));
         }
     });
 

@@ -1,5 +1,6 @@
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
 import { PACKS_URL } from '../../../shared/config/pack-assets';
+import { PACK_HOUSES } from './pack-houses.config';
 import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 
 /** The model that carries a season's trees, bushes, ferns and rocks, one named slot each. */
@@ -32,6 +33,7 @@ export function campRegistry(base: Readonly<Record<string, ModelRow>> = MODEL_RE
     return {
         ...base,
         ...Object.fromEntries(ALWAYS.map(id => [id, seasonRow('all', id, base[id])])),
+        ...Object.fromEntries(Object.entries(PACK_HOUSES).map(([id, { size, middle }]) => [id, { ...seasonRow('all', id, undefined), scale: size, yOffset: middle }])),
         ...Object.fromEntries(CAMP.map(id => [id, seasonRow('camp', id, base[id])])),
     };
 }

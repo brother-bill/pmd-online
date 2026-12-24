@@ -38,6 +38,8 @@ export interface CampHouse {
     readonly intended?: HouseDef;
     /** The size its 3D model stands at on this camp (`fitHouseModel`); absent, full size. */
     readonly modelScale?: number;
+    /** The home's level (`packHouseFor`). */
+    readonly level?: number;
 }
 
 /** What the camp's map says, in plot-world px: the painting, the door, the road sign and the ways off. */
@@ -80,7 +82,7 @@ export function campPlotFacts(ground: CampGround, yard: CampYard, house: CampHou
         yardOrigin: { ...yard.origin },
         yard: yard.room ?? (yard.dressing.length ? { id: EXTERIOR_ID, w: yard.size.w, h: yard.size.h, placed: [] } : null),
         dressing: yard.dressing.map(item => ({ ...item })),
-        house: house ? home3dYardHouse(house.def, ground.door, house.visual, house.intended, house.modelScale) : null,
+        house: house ? home3dYardHouse(house.def, ground.door, house.visual, house.intended, house.modelScale, house.level) : null,
         sign: ground.sign ? { ...ground.sign } : null,
         exits: ground.exits.map(exit => ({ dir: exit.dir, trigger: { ...exit.trigger }, path: { ...exit.path } })),
         ...(ground.stations ? { stations: ground.stations.map(point => ({ x: point.x, y: point.y })) } : {}),

@@ -74,6 +74,7 @@ import { drawableHouse, houseDoorX, houseForTier } from '../../../shared/config/
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { camp3dHouseModelId } from '../lib/camp-model-ids';
 import { houseModelFootprintPx } from '../lib/house-model-footprint';
+import { packHouseFor } from '../config/pack-houses.config';
 import {
     confirmHouseVisual, houseFrameName, houseSheetUsable, resolveHouseVisual,
 } from '../lib/house-visual';
@@ -1021,6 +1022,12 @@ export class PlotScene extends DistrictScene {
         return snapshot
             ? houseForTier(snapshot.house, snapshot.tier)
             : this.terrains.structureFor(this.editor.tier());
+    }
+
+    /** The level of the home that stands here, the host's while visiting: what the packs' house goes by. */
+    private homeLevel(): number {
+        if (!packsOn()) return 0;
+        return this.visits.snapshot()?.tier ?? this.editor.tier();
     }
 
     /**
@@ -3375,7 +3382,7 @@ export class PlotScene extends DistrictScene {
      */
     private fittedHouse(drawn: HouseDef): { readonly house: PlotHouse; readonly scale: number } {
         const intended = this.standingStructure();
-        const id = camp3dHouseModelId({ structure: drawn.id, ...(intended.id !== drawn.id ? { intended: intended.id } : {}) });
+        const id = camp3dHouseModelId({ structure: drawn.id, packModel: packHouseFor(this.homeLevel()), ...(intended.id !== drawn.id ? { intended: intended.id } : {}) });
         const door = this.doorPoint();
         const key = `${this.terrain.id}|${drawn.id}|${id}|${door.x},${door.y}`;
         if (this.houseFit?.key === key) return this.houseFit;
@@ -6636,7 +6643,7 @@ export class PlotScene extends DistrictScene {
             // `intended` as the camp's facts carry it: the 3D yard asks the camp's model chain (doc 77 §3.2, B1).
             house: this.sheetLoader.exists('objects', house.sheet)
                 ? home3dYardHouse(house, { x: camp.door.x - camp.origin.x, y: camp.door.y - camp.origin.y },
-                    this.loadedHouseVisual(house), this.standingStructure())
+                    this.loadedHouseVisual(house), this.standingStructure(), 1, this.homeLevel())
                 : null,
         };
     }
@@ -7566,7 +7573,7 @@ export class PlotScene extends DistrictScene {
     private campHouse(): CampHouse | null {
         const house = this.viewStructure();
         return this.sheetLoader.exists('objects', house.sheet)
-            ? { def: house, visual: this.loadedHouseVisual(house), intended: this.standingStructure(), modelScale: this.fittedHouse(house).scale }
+            ? { def: house, visual: this.loadedHouseVisual(house), intended: this.standingStructure(), modelScale: this.fittedHouse(house).scale, level: this.homeLevel() }
             : null;
     }
 
