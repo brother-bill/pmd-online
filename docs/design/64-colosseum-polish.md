@@ -276,6 +276,12 @@ summary. *Built 2026-12-24: the manual's summary, and the line on each choice. I
 reads types and moves only, names two foes at most (the most super effective
 first), and leaves out attacks whose damage reads no type, such as Night Shade.*
 
+![The picker at 1280 x 720: Dugtrio's card says Strong against Nosepass and Weak to Corphish](previews/colosseum-polish/11-matchup-words-1280x720.jpg)
+
+![The same picker on a phone held sideways, 844 x 390](previews/colosseum-polish/11-matchup-words-844x390.jpg)
+
+![The same picker on a phone held upright, 390 x 844](previews/colosseum-polish/11-matchup-words-390x844.jpg)
+
 ### 12. Scoreboard and header words that mislead (small)
 
 - Panels say "Your army" and "Opponent", but the scoreboard says "Red" and
