@@ -5,15 +5,14 @@ import type { Direction8 } from '../../types/grid';
  * Which row of which sheet draws a body facing `wanted`, when the sheet may
  * not have that row.
  *
- * Every sprite comes from SpriteCollab, and not every species there is drawn
- * in all eight directions for every animation (owner, 2026-12-19). The CDN's
- * manifest says which rows a sheet has (`available_directions`), and the
- * sprite manager registers an animation for those rows only. Farigiraf's
- * Idle, for one, has no `left` and no `right` row. The driver used to answer
- * a missing row with `down` (then `right`, `left`, `up`), so a Farigiraf that
- * stopped walking sideways turned to face the camera or the wall, never the
- * side (player report 2026-12-13, "Farigiraf seems to be unable to face to
- * the sides").
+ * Which rows a sheet has is `sheetDirections`' answer, read off its atlas.
+ * On 2026-12-24 no sheet on the CDN is short of one: each has all eight rows
+ * or exactly one. The manifest's list said otherwise for 391 of them, and
+ * this rule was drawing Farigiraf's side rests as diagonals because of it
+ * (player reports 2026-12-13 and 2026-12-24). It stays for a sheet that truly
+ * lacks a row. The driver used to answer one with `down` (then `right`,
+ * `left`, `up`), so a body that stopped walking sideways turned to face the
+ * camera or the wall.
  *
  * The rule, in order:
  *  1. the sheet's own row for `wanted`;
@@ -86,11 +85,10 @@ export function drawnDirection(
 }
 
 /**
- * The directions an animation's manifest entry lacks, for a sheet that is
- * directional at all: `available_directions` absent means all eight (the
- * sprite manager reads it the same way), and a one-row sheet lacks nothing.
+ * The directions a sheet lacks, given the ones it draws, for a sheet that is
+ * directional at all: a one-row sheet lacks nothing.
  */
-export function missingDirections(available: readonly string[] | undefined): Direction8[] {
-    if (!available || available.length <= 1) return [];
-    return PMD_DIRECTIONS.filter(direction => !available.includes(direction));
+export function missingDirections(drawn: readonly string[] | undefined): Direction8[] {
+    if (!drawn || drawn.length <= 1) return [];
+    return PMD_DIRECTIONS.filter(direction => !drawn.includes(direction));
 }
