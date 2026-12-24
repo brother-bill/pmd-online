@@ -3,10 +3,11 @@ import { interactableKey } from '../../../../core/scenes/district-kit/district-i
 import type { DistrictInteractable } from '../../../../core/scenes/district-kit/district-interactables';
 import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
+import { claimHudClearance } from '../../../../shared/lib/canvas-text/hud-clearance';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { CornerGuildmate } from '../../lib/guild-corner/guild-corner';
 import type { GuildCornerView } from '../../services/guild-roll/guild-corner.service';
-import { guildBannerCanvas, guildBannerKey } from '../../ui/guild-emblem/guild-banner';
+import { GUILD_BANNER_SIZE, guildBannerCanvas, guildBannerKey } from '../../ui/guild-emblem/guild-banner';
 import type { GuildEmblemSheetService } from '../../ui/guild-emblem/guild-emblem-sheet.service';
 import { GUILD_CORNER_BANNER, GUILD_CORNER_SPOTS, GUILD_HALL_DESCRIPTOR, type GuildHallStationKey } from './guild-hall-stations';
 
@@ -125,9 +126,13 @@ export class GuildCornerLayer<Body> {
             if (!canvas) return;
             this.scene.textures.addCanvas(key, canvas);
         }
-        this.banner.image = this.scene.add
-            .image(GUILD_CORNER_BANNER.corner.x, GUILD_CORNER_BANNER.corner.y, key)
+        const { x: left, y: top } = GUILD_CORNER_BANNER.corner;
+        const image = this.scene.add
+            .image(left, top, key)
             .setOrigin(0)
             .setDepth(DISTRICT_DEPTHS.prop);
+        this.banner.image = image;
+        // The town clock keeps off it (`HubClockComponent`), until it comes down or the visit ends.
+        image.once('destroy', claimHudClearance(this.scene, () => ({ left, top, ...GUILD_BANNER_SIZE }), 'sight'));
     }
 }

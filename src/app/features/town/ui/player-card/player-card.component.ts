@@ -538,6 +538,13 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 /* A tap target, not only a click one (WCAG 2.5.8); a coarse
                    pointer still gets the lib's 44px touch floor. */
                 --lib-game-btn-min-height: 24px;
+                /* The strong ring's two widths divide by --ui-scale, for a HUD
+                   drawn inside the scaled box. Nothing scales the card, so
+                   there its dark frame came out up to 13px thick and stood
+                   behind the button's words as a black box (owner
+                   2026-12-24): restated in real px, as every sheet does. */
+                --lib-game-ring-strong-width: 3px;
+                --lib-game-ring-strong-frame: 2px;
                 pointer-events: auto;
                 line-height: 1.2;
             }
@@ -559,8 +566,6 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 --lib-game-popover-radius: 0;
                 /* Rows of 44px or more in the band, whatever the pointer. */
                 --lib-game-btn-min-height: 44px;
-                --lib-game-ring-strong-width: 3px;
-                --lib-game-ring-strong-frame: 2px;
                 position: fixed;
                 top: auto;
                 min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-shoulder-h, 64px));
@@ -778,6 +783,10 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
 
             .friend {
                 margin-right: auto;
+                /* The ring's dark frame is measured from inside the button's
+                   border. This one's is 2px, a whole frame: counted off, or
+                   the frame is twice as thick on its inner side. */
+                --lib-game-ring-frame: 0px;
             }
 
             .close {

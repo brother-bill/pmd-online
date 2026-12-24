@@ -1689,6 +1689,16 @@ describe('PlayerCardComponent', () => {
             expect(document.querySelector('.pmd-band-sheet-pane lib-game-popover')).toBeNull();
         });
 
+        it('states the cursor ring in real px on the card itself, anchored or a sheet, and gives Add friend room for it', () => {
+            const source = readFileSync(join(APP_ROOT, 'src/app/features/town/ui/player-card/player-card.component.ts'), 'utf8');
+            const card = /\n\s*\.player-card\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
+            // Divided by --ui-scale, its dark frame stood behind the words as a black box.
+            expect(card).toContain('--lib-game-ring-strong-width: 3px;');
+            expect(card).toContain('--lib-game-ring-strong-frame: 2px;');
+            const friend = /\n\s*\.friend\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
+            expect(friend).toContain('--lib-game-ring-frame: 0px;');
+        });
+
         it('stands the sheet on the screen’s bottom edge, the band its least height and not its box', () => {
             // Its top was the canvas's bottom edge plus the deck's shoulder
             // row, which is below the screen once the deck hides and the
