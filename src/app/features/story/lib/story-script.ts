@@ -3,10 +3,13 @@ import type {
     StoryLine,
     StorySpeaker,
 } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
+import { portraitCoatKey, portraitCoatOf } from '../../../shared/lib/portraits/portrait-face';
 import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
+import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
+import type { StoryCastCoat } from './story-cast-coat';
 
 /** What the script needs to know about anyone who speaks. */
-export interface StorySpeakerInfo {
+export interface StorySpeakerInfo extends StoryCastCoat {
     species: string;
     dexNo: number;
     /** Display name (species.<slug> i18n resolution already applied). */
@@ -23,18 +26,20 @@ export interface StorySpeakerInfo {
 }
 
 /**
- * A cast member as the box's speaker: a shiny one speaks with the shiny
- * portrait, the same coat `spriteVariantFor` draws their body in. Exported
- * for a line whose words are not one of our keys (a player's own story,
- * doc 90 §1.3), which `StoryScript` never builds.
+ * A cast member as the box's speaker, in the face of the body
+ * `spriteVariantFor` draws: a shiny one speaks with the shiny portrait, an
+ * Alolan Marowak with the Alolan one (player report 2026-12-24). A fixed
+ * `variant` wins over what the species says. Exported for a line whose words
+ * are not one of our keys (a player's own story, doc 90 §1.3), which
+ * `StoryScript` never builds.
  */
 export function speakerOf(who: StorySpeakerInfo, emotion: string, castId?: string): StorySpeaker {
-    const coat: PortraitCoat = { ...who.variant, ...(who.shiny ? { shiny: true } : {}) };
+    const coat: PortraitCoat = { ...portraitCoatOf(spriteVariantFor(who)), ...who.variant, ...(who.shiny ? { shiny: true } : {}) };
     return {
         dexNo: who.dexNo,
         name: who.name,
         emotion,
-        ...(coat.shiny || coat.variantId ? { variant: coat } : {}),
+        ...(portraitCoatKey(coat) ? { variant: coat } : {}),
         species: who.species,
         ...(castId ? { who: castId } : {}),
     };
