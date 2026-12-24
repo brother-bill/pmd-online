@@ -515,6 +515,7 @@ import {
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import {
+    drawnSpriteId,
     getPMDSpriteInfo,
     getPMDMove,
     pmdGenerations,
@@ -763,6 +764,12 @@ export class DungeonScene extends BaseScene {
      * owns. Only ours are ours to destroy on the next visit.
      */
     private ownedManagers: PokemonSpriteManager[] = [];
+    /**
+     * The leader's padded DEX number: who it is, as an ally's `pokemonId` is.
+     * A leader switch, its coat and its portrait go by it. What it is drawn
+     * as is `drawnSpriteId` of it, asked at each load, because a species with
+     * no sprite (Tranquill) is drawn as the Substitute doll.
+     */
     private currentPokemonId = '0001'; // Bulbasaur
     /**
      * The manager the leader is DRAWN with — its own coat (shiny, mega).
@@ -2085,7 +2092,7 @@ export class DungeonScene extends BaseScene {
         // this run is loaded yet and everything still cached belongs to the
         // square — the leader excepted, which is about to be asked for
         // again and is the most expensive sprite of the handoff.
-        this.pokemonLoader.unloadAllExcept([this.currentPokemonId]);
+        this.pokemonLoader.unloadAllExcept([drawnSpriteId(this.currentPokemonId)]);
 
         // Create (or lazy-load) the initial Pokémon. A load that fails still builds the player: the driver draws a
         // fallback (sprite-fallback.ts), and input and turns never wait on
@@ -7880,7 +7887,8 @@ export class DungeonScene extends BaseScene {
         variant: SpriteVariant,
         baseCoat: boolean,
     ): Promise<PokemonSpriteManager | undefined> {
-        const prefetched = baseCoat ? this.pokemonManagers.get(this.currentPokemonId) : undefined;
+        const spriteId = drawnSpriteId(this.currentPokemonId);
+        const prefetched = baseCoat ? this.pokemonManagers.get(spriteId) : undefined;
         if (prefetched) {
             try {
                 await prefetched.initialize();
@@ -7897,11 +7905,11 @@ export class DungeonScene extends BaseScene {
             this.leaderEntry?.species ??
             availablePokemon.find(p => p.id === this.currentPokemonId)?.name ??
             'Bulbasaur';
-        const loaded = await this.pokemonLoader.loadPokemon(this, this.currentPokemonId, leaderName, {
+        const loaded = await this.pokemonLoader.loadPokemon(this, spriteId, leaderName, {
             ...variant,
             animations: this.leaderAnimations(),
         });
-        if (loaded && baseCoat) this.pokemonManagers.set(this.currentPokemonId, loaded);
+        if (loaded && baseCoat) this.pokemonManagers.set(spriteId, loaded);
         return loaded;
     }
 
@@ -8072,16 +8080,19 @@ export class DungeonScene extends BaseScene {
         const variant = this.leaderSpriteVariant(pokemonId);
         const baseCoat = spriteVariantKey(variant) === '';
 
+        // The caches and the load go by what it is drawn as, never by who it is.
+        const spriteId = drawnSpriteId(pokemonId);
+
         // 1) try scene cache
-        let newManager = baseCoat ? this.pokemonManagers.get(pokemonId) : undefined;
+        let newManager = baseCoat ? this.pokemonManagers.get(spriteId) : undefined;
 
         // 2) try loader cache (lazy-loaded by dialog)
         if (!newManager && baseCoat) {
-            const loaded = this.pokemonLoader.getLoadedPokemon(pokemonId);
+            const loaded = this.pokemonLoader.getLoadedPokemon(spriteId);
             if (loaded?.manager) {
                 newManager = loaded.manager;
                 if (newManager instanceof PokemonSpriteManager) {
-                    this.pokemonManagers.set(pokemonId, newManager);
+                    this.pokemonManagers.set(spriteId, newManager);
                 }
             }
         }
@@ -8096,11 +8107,11 @@ export class DungeonScene extends BaseScene {
             // coat names none, and a dex list's name for the number is not
             // the Pokémon the player has (Decidueye vs Decidueye-Hisui).
             const name = leaderSpeciesName(this.leaderEntry, pokemonId) ?? cfg.name;
-            newManager = await this.pokemonLoader.loadPokemon(this, cfg.id, name, {
+            newManager = await this.pokemonLoader.loadPokemon(this, spriteId, name, {
                 ...variant,
                 animations: this.leaderAnimations(),
             });
-            if (newManager && baseCoat) this.pokemonManagers.set(pokemonId, newManager);
+            if (newManager && baseCoat) this.pokemonManagers.set(spriteId, newManager);
         }
 
         if (newManager && !newManager.getCurrentVariant()) {
@@ -10812,7 +10823,11 @@ export class DungeonScene extends BaseScene {
         // Read again after the loads below, as in `spawnPartyAllies`.
         const grid = this.entityGrid;
         if (!grid) return false;
-        const spriteId = String(entry.dexNo).padStart(4, '0');
+        // Who it is; `drawnSpriteId` below is what it is drawn as. A partner
+        // with no sprite of its own (Tranquill) walks in as the Substitute
+        // doll: asked for under its own number, the load found no manifest
+        // and it never joined the run (player report 2026-12-24).
+        const pokemonId = String(entry.dexNo).padStart(4, '0');
         const carry = this.allyCarry.get(entry.id);
         // Only the LEADER Mega Evolves, but a Mega stays on its member for the
         // expedition (owner, 2026-12-20): an ally that Mega Evolved while it
@@ -10836,7 +10851,7 @@ export class DungeonScene extends BaseScene {
         // town, its stats built in it below.
         const forme = carry ? carriedForme(entry, carry) : townEntryForme(entry);
         const mega = carry ? carriedMega(entry, carry) : undefined;
-        const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species, {
+        const manager = await this.pokemonLoader.loadPokemon(this, drawnSpriteId(pokemonId), entry.species, {
             ...spriteVariantFor(inBodyForme(entry, forme)),
             ...(mega ? { mega: mega.forme } : {}),
             animations: animationsForMoves(moves),
@@ -10866,12 +10881,14 @@ export class DungeonScene extends BaseScene {
             spot = free;
         }
 
-        const driver = new PMDAnimationDriver(this, manager);
+        // Its number rides along, as the leader's does (`leaderDriver`): a
+        // doll's emote bubble still shows the partner's own face.
+        const driver = new PMDAnimationDriver(this, manager, pokemonId);
         driver.setAccessories(look.ids, look.fit);
         const ally = new EnemyEntity(
             entry.id,
             entry.species,
-            spriteId,
+            pokemonId,
             { ...spot },
             this,
             driver,
@@ -14200,7 +14217,7 @@ export class DungeonScene extends BaseScene {
         const source = entry ?? { species: ally.speciesName, shiny: ally.isShiny === true };
         let manager: PokemonSpriteManager | undefined;
         try {
-            manager = await this.pokemonLoader.loadPokemon(this, ally.pokemonId, ally.speciesName, {
+            manager = await this.pokemonLoader.loadPokemon(this, drawnSpriteId(ally.pokemonId), ally.speciesName, {
                 ...spriteVariantFor(inBodyForme(source, forme)),
                 ...(mega ? { mega } : {}),
                 animations: animationsForMoves(ally.moves),
@@ -14372,7 +14389,7 @@ export class DungeonScene extends BaseScene {
         try {
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
-                this.currentPokemonId,
+                drawnSpriteId(this.currentPokemonId),
                 adapter.speciesName,
                 { ...coat, animations: this.leaderAnimations() },
             );
@@ -14504,7 +14521,7 @@ export class DungeonScene extends BaseScene {
         const wanted = spriteVariantKey(coat);
         let manager: PokemonSpriteManager | undefined;
         try {
-            manager = await this.pokemonLoader.loadPokemon(this, this.currentPokemonId, adapter.speciesName, {
+            manager = await this.pokemonLoader.loadPokemon(this, drawnSpriteId(this.currentPokemonId), adapter.speciesName, {
                 ...coat,
                 animations: this.leaderAnimations(),
             });
