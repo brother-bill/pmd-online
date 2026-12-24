@@ -6,6 +6,7 @@ import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-an
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import { stockAtlasKey } from '../../../../shared/lib/pokemon-sprite/spotted-atlas';
+import { spriteVariantFor, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { addWorldText } from '../../../../shared/lib/canvas-text/canvas-text';
@@ -140,7 +141,7 @@ const LETTERS = [
 ] as const;
 
 export interface CampResidentsDeps {
-    load(spriteId: string, species: string, opts: { shiny: boolean; animations: readonly string[] }): Promise<PokemonSpriteManager | undefined>;
+    load(spriteId: string, species: string, opts: SpriteVariant & { animations: readonly string[] }): Promise<PokemonSpriteManager | undefined>;
     current(): boolean;
     reducedMotion(): boolean;
     zoom(): number;
@@ -255,7 +256,7 @@ export class CampResidents {
         const loaded = await Promise.all(shown.map(async (entry, index) => {
             try {
                 const manager = await deps.load(getPMDSpriteInfo(entry.species).spriteId, entry.species, {
-                    shiny: entry.shiny === true,
+                    ...spriteVariantFor(entry),
                     animations: CAMP_RESIDENT_ANIMATIONS,
                 });
                 if (!manager) return null;

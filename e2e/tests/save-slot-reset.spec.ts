@@ -171,7 +171,15 @@ test('a guest uses both slots without the story, resets slot 1 from Settings, an
         expect(await saveState(page)).toMatchObject({ quizCompleted: true, team: SLOT_ONE_TEAM });
         await field.fill(SLOT_ONE_TEAM);
         await page.screenshot({ path: testInfo.outputPath('reset-confirm-desktop.png') });
-        await reloadsInto(page, () => field.press('Enter'));
+        // The prompt takes no Enter in the first moments after it opens
+        // (`ConfirmGrace`, `BALANCE.confirmGraceMs`), and this page types the
+        // name faster than that, so a press it refused is pressed again.
+        await reloadsInto(page, () =>
+            expect(async () => {
+                if (await confirm.count()) await field.press('Enter', { timeout: 1_000 });
+                await expect(confirm).toHaveCount(0, { timeout: 500 });
+            }).toPass({ timeout: 10_000 }),
+        );
 
         // A fresh save in slot 1, said so, whose Play is the personality quiz.
         await expect(page.locator('app-transfer-notice-banner')).toContainText('This save slot was reset');

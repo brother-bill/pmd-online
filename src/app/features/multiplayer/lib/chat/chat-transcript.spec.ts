@@ -38,6 +38,20 @@ describe('shared chat/combat transcript', () => {
         expect(log.update([], [])).toEqual([]);
     });
 
+    it('counts a foe’s repeated ticks on one row, which keeps its place and identity', () => {
+        const log = new ChatTranscript();
+        const tick = (turn: number) => ({ key: 'dungeon.log.status.burn.hurt', params: { name: 'Zubat', amount: 3 }, tickOf: '1/enemy-0', turn });
+        const ticks = Array.from({ length: BALANCE.chatLogCap + 5 }, (_, turn) => tick(turn));
+        const critical = { key: 'dungeon.log.combat.critical', turn: 0 };
+        const [, row] = log.update([], [critical, ticks[0]]);
+        expect(row).toMatchObject({ kind: 'dungeon', times: 1 });
+        const lines = log.update([chat(1)], [critical, ...ticks]);
+        // What came before a flood of ticks is still there to read
+        expect(lines.map(line => line.kind)).toEqual(['dungeon', 'dungeon', 'chat']);
+        expect(lines[0]).toMatchObject({ message: critical, times: 1 });
+        expect(lines[1]).toEqual({ ...row, times: ticks.length });
+    });
+
     it('bounds history without replaying evicted entries on the next update', () => {
         const log = new ChatTranscript();
         const messages = Array.from({ length: BALANCE.chatLogCap + 1 }, (_, turn) => ({

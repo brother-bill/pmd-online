@@ -3637,6 +3637,8 @@ export class SyncService {
             // report 2026-12-09). Any other restore brings the cloud copy's.
             keepSuspendedRuns: sameAccount,
             acceptedRuns: sameAccount ? acceptedRunKeys(stampForUser(readLastSynced(), userId)) : new Set(),
+            // The cloud copy never held the team's move links or IQ switches.
+            ...(sameAccount ? { rosterLocal: 'device' as const } : {}),
         });
         // The server's stamp, which `withAnswerStamp` put in the blob.
         this.adoptStampOf(blob);

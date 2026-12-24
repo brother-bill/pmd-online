@@ -12,6 +12,7 @@ import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import { recordMirrorExclusiveGrant, type RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { placeRefusal, placeRefusalLogLine, placeSlotIndex } from './place-item';
+import { foeTickLine } from './foe-tick-lines';
 import { waterBeside } from './fishable-water';
 import { abilityTheftRefusal, heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
@@ -77,6 +78,7 @@ import {
     hasStatus,
     countsAsAsleep,
     isAsleep,
+    sleepsUntilRoused,
     isBlinded,
     hasDropeye,
     isHealBlocked,
@@ -207,7 +209,7 @@ import { EnemyAI } from './enemy-ai';
 import { shieldedBlast } from './explosion-blast';
 import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
-import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
+import { entityRef, logLine, toLogLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
@@ -4056,11 +4058,18 @@ export class TurnEngine implements TurnEngineContext {
         } else {
             for (const enemy of [...this.enemies]) {
                 if (enemy.stats.hp <= 0) continue;
+                // Logged once the damage is known: a tick that knocks the foe
+                // out never folds into its earlier ones (`foeTickLine`).
+                const lines: LogLine[] = [];
                 const enemyTick = this.statusEngine.tick(
                     enemy,
-                    (key, params) => this.addMessage(key, params),
+                    (key, params) => void lines.push(toLogLine(key, params)),
                     this,
                 );
+                const knockedOut = enemyTick.damage >= enemy.stats.hp;
+                for (const line of lines) {
+                    this.addMessage(foeTickLine(line, enemy, this.store.floorNumber(), knockedOut));
+                }
                 if (enemyTick.damage > 0) {
                     enemy.stats.hp -= enemyTick.damage;
                     if (enemy.stats.hp <= 0) {
@@ -6511,6 +6520,8 @@ export class TurnEngine implements TurnEngineContext {
             ),
             isPlayer: true,
             isAlly: false,
+            isShiny: this.playerAdapter.isShiny === true,
+            ...(this.playerAdapter.looks ? { looks: this.playerAdapter.looks } : {}),
             megaForme: this.playerAdapter.megaForme,
             ...(this.playerAdapter.formeSpecies ? { formeSpecies: this.playerAdapter.formeSpecies } : {}),
             statuses: player.statuses.map(s => ({ ...s })),
@@ -6560,6 +6571,7 @@ export class TurnEngine implements TurnEngineContext {
                 isPlayer: false,
                 isAlly: true,
                 isShiny: ally.isShiny === true,
+                ...(ally.looks ? { looks: ally.looks } : {}),
                 megaForme: ally.megaForme,
                 ...(ally.formeSpecies ? { formeSpecies: ally.formeSpecies } : {}),
                 statuses: shown.statuses.map(s => ({ ...s })),
@@ -9678,6 +9690,7 @@ export class TurnEngine implements TurnEngineContext {
     applyReplicatedEnemyMove(enemyId: string, to: GridPosition, direction: Direction8): void {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
+        this.rouseEnemy(enemy);
         const voltSwitched = this.voltSwitchers.delete(enemyId);
         const oldPos = { ...enemy.position };
         const isKeeper = enemyId === KECLEON_SHOPKEEPER_ID;
@@ -9946,6 +9959,7 @@ export class TurnEngine implements TurnEngineContext {
         // from. Let the step land first — same order the host used (its
         // mover batch is awaited before any attacker swings).
         await this.awaitAnimation(this.replicatedMoveAnims.get(enemyId), 'puppet-enemy-walk');
+        this.rouseEnemy(enemy);
         const action: EntityAction = { type: 'attack', direction, moveName };
         const animDone = enemy.executeAction(action, this);
         const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
@@ -10675,6 +10689,7 @@ export class TurnEngine implements TurnEngineContext {
         // never what was left of the target.
         const delta = label ?? enemy.stats.hp - clamped;
         enemy.stats.hp = clamped;
+        if (clamped > 0 && clamped < enemy.stats.maxHp) this.rouseEnemy(enemy);
         if (delta > 0) {
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                 entityId: enemyId,
@@ -11637,6 +11652,34 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The wild Pokémon asleep since the floor began (`wild-sleep.ts`): one
+     * wakes when a team member stands on any of the eight tiles around it,
+     * or when anything has taken HP off it (they are laid at full HP, so
+     * sand, a trap and a Leech Seed all count, as they do in Explorers of
+     * Sky). Asked as the foes decide, so one that wakes acts this turn. The
+     * whole party counts, teammates' mirrors included. Draws nothing.
+     */
+    private rouseWildSleepers(): void {
+        const sleepers = this.enemies.filter(enemy => enemy.stats.hp > 0 && sleepsUntilRoused(enemy));
+        if (sleepers.length === 0) return;
+        const team = [this.playerAdapter, ...this.entityGrid.getAllAllies()].filter(body => body.stats.hp > 0);
+        for (const enemy of sleepers) {
+            if (enemy.stats.hp < enemy.stats.maxHp || team.some(body => chebyshev(body.position, enemy.position) <= 1)) {
+                this.rouseEnemy(enemy);
+            }
+        }
+    }
+
+    /**
+     * Wake one, with its line. A follower calls it too, for a sleeper the
+     * host has just moved, swung or hurt: a client that built this floor
+     * late laid it asleep long after the host's woke.
+     */
+    private rouseEnemy(enemy: DungeonEntity): void {
+        this.statusEngine.rouse(enemy, (key, params) => this.addMessage(key, params));
+    }
+
+    /**
      * `standing`: bodies that keep their tiles while `enemies` decide (a
      * speed sub-round's slower foes). Their tiles are claimed like the
      * deciders' own; the normal round passes none, so nothing changes there.
@@ -11645,6 +11688,7 @@ export class TurnEngine implements TurnEngineContext {
         enemies: DungeonEntity[],
         standing: readonly DungeonEntity[] = [],
     ): Promise<{ enemy: DungeonEntity; action: EntityAction; oldPos: GridPosition }[]> {
+        this.rouseWildSleepers();
         const claimed = new Set<string>();
 
         // Pre-claim all current enemy positions
@@ -11665,7 +11709,11 @@ export class TurnEngine implements TurnEngineContext {
             // Pass context with claimed positions
             const claimedContext = this.withClaimedPositions(claimed);
             let action: EntityAction;
-            if (!this.statusEngine.canAct(enemy, (key, params) => this.addMessage(key, params))) {
+            if (sleepsUntilRoused(enemy)) {
+                // Nobody has come near it: no line a turn for a Pokémon that
+                // may be on the other side of the floor.
+                action = { type: 'wait' };
+            } else if (!this.statusEngine.canAct(enemy, (key, params) => this.addMessage(key, params))) {
                 action = { type: 'wait' };
             } else {
                 try {
