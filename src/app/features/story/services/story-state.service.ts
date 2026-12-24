@@ -17,11 +17,17 @@ import {
     stampCampaignMilestones,
 } from '../lib/story-record';
 import { storyClockChoiceId, storyClockClearChoiceId } from '../lib/campaign';
+import type { StoryCastCoat } from '../lib/story-cast-coat';
 import { NIB_NAME_RETURNED_BEAT, NIB_NICKNAME_CHOICE_ID, nibName } from '../lib/nib-name';
+import { spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
 import { validNickname } from '../../../shared/lib/team/pokemon-nickname';
 
-/** A story-cast member resolved to live roster data (evolution-safe). */
-export interface StoryCastMember {
+/**
+ * A story-cast member resolved to live roster data (evolution-safe). Hand it
+ * to `spriteVariantFor` for its body: it carries every field a coat is read
+ * from (`StoryCastCoat`), each absent when the roster entry has none.
+ */
+export interface StoryCastMember extends StoryCastCoat {
     rosterId: string;
     species: string;
     dexNo: number;
@@ -643,12 +649,18 @@ export class StoryStateService {
     }
 
     private member(entry: PmdRosterEntry): StoryCastMember {
+        // A Spinda saved before seeds derives its spots from its roster id, which a cast member does not carry as `id`.
+        const spotSeed = spotSeedOf(entry);
         return {
             rosterId: entry.id,
             species: entry.species,
             dexNo: entry.dexNo,
             name: this.memberName(entry),
             shiny: entry.shiny === true,
+            ...(entry.arrivedAs ? { arrivedAs: entry.arrivedAs } : {}),
+            ...(entry.forme ? { forme: entry.forme, moves: entry.moves } : {}),
+            ...(entry.look ? { look: entry.look } : {}),
+            ...(spotSeed !== null ? { spotSeed } : {}),
         };
     }
 }
