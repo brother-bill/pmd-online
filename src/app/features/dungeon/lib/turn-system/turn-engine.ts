@@ -4269,9 +4269,18 @@ export class TurnEngine implements TurnEngineContext {
         };
     }
 
-    /** Register a late-spawned enemy (reinforcements, bossScript add-waves). */
-    /** Returns false when the tile was taken between pick and placement. */
+    /**
+     * Register a late-spawned enemy (reinforcements, bossScript add-waves).
+     * Returns false, and destroys the body, when the tile was taken between
+     * pick and placement, or when the floor ended while its sprite loaded: a
+     * halted engine's board has already been torn down, so a body put on it
+     * would stand on every later floor.
+     */
     addEnemy(enemy: DungeonEntity): boolean {
+        if (this.halted) {
+            enemy.destroy();
+            return false;
+        }
         // `claim`: a replicated reinforcement lands on the tile the HOST
         // named, so a teammate mirror sampled onto it must not delete the
         // spawn on this client alone.

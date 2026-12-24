@@ -3033,6 +3033,11 @@ export class DungeonScene extends BaseScene {
             const current = this.floorSync.escortStates()[live.escortId];
             if (!current) return;
             if (current.defeated || current.hp <= 0) return;
+            // A real body on its tile keeps it, and the next tick asks again.
+            // Checked before the body is built: one the grid refuses is on no
+            // list, so its sprite would stand there until the run ends.
+            const occupant = grid.getAt(current.pos);
+            if (occupant && !occupant.isRemotePeer) return;
             const stats = createEntityStats(live.species, live.level);
             stats.maxHp = current.maxHp;
             stats.hp = Math.max(1, Math.min(current.maxHp, current.hp));
@@ -3048,7 +3053,7 @@ export class DungeonScene extends BaseScene {
             );
             escort.isAlly = true;
             escort.direction = current.dir as Direction8;
-            grid.add(escort);
+            if (!grid.claim(escort)) escort.destroy();
         })();
         gridLoads.set(live.escortId, pending);
         try {
@@ -6372,7 +6377,15 @@ export class DungeonScene extends BaseScene {
         // and gets reassigned on kills, so this.enemies is a stale spawn-time
         // snapshot — destroying only it leaks late-spawned sprites into the
         // next floor (idle ghosts stuck inside the new layout's walls)
-        const liveEnemies = new Set([...(this.turnEngine?.getAllEnemies() ?? []), ...this.enemies]);
+        // Both lists hide a body at 0 HP, whose defeat may never come now, so
+        // the board's own bodies go too, and the ones already off it that
+        // wait for the strike that felled them (`removeReplicatedEnemy`).
+        const liveEnemies = new Set([
+            ...(this.turnEngine?.getAllEnemies() ?? []),
+            ...this.enemies,
+            ...(this.entityGrid?.getAllEnemies() ?? []),
+            ...(this.faintingEnemies?.values() ?? []),
+        ]);
         // halt, not stop: floor advances must keep the store's dungeonActive
         // true or the next engine's run() loop exits before unlocking input
         this.turnEngine?.halt();
@@ -6393,6 +6406,7 @@ export class DungeonScene extends BaseScene {
             decoy.destroy();
         }
         this.enemies = [];
+        this.faintingEnemies?.clear();
         this.shopkeeper = undefined;
         this.shopHostilityApplied = false;
         if (!sameFloor) {
@@ -10139,8 +10153,9 @@ export class DungeonScene extends BaseScene {
      */
     private async spawnShopkeeper(): Promise<void> {
         if (this.shopkeeper) return;
-        if (!this.entityGrid || !this.turnEngine) return;
-        const carried = this.turnEngine.getAllEnemies().find(e => e.id === KECLEON_SHOPKEEPER_ID);
+        const engine = this.turnEngine;
+        if (!this.entityGrid || !engine) return;
+        const carried = engine.getAllEnemies().find(e => e.id === KECLEON_SHOPKEEPER_ID);
         if (carried) {
             this.shopkeeper = carried as EnemyEntity;
             this.shopHostilityApplied = this.dungeonTurnStore.shopHostile();
@@ -10162,7 +10177,8 @@ export class DungeonScene extends BaseScene {
                 KECLEON_SPECIES,
                 { shiny: this.shopIsPurple, animations: animationsForMoves(moves) },
             );
-            if (!manager) return;
+            // The floor can go while his sprite loads
+            if (!manager || this.turnEngine !== engine) return;
             const driver = new PMDAnimationDriver(this, manager);
             const shopkeeper = new EnemyEntity(
                 KECLEON_SHOPKEEPER_ID,
@@ -10178,9 +10194,9 @@ export class DungeonScene extends BaseScene {
             shopkeeper.isPassive = !this.dungeonTurnStore.shopHostile();
             // Where he goes back to after a walk past him (owner 2026-10-05)
             shopkeeper.shopPost = { ...door };
-            if (!this.turnEngine.addEnemy(shopkeeper)) return;
+            if (!engine.addEnemy(shopkeeper)) return;
             this.shopkeeper = shopkeeper;
-            this.enemies = this.turnEngine.getAllEnemies() as EnemyEntity[];
+            this.enemies = engine.getAllEnemies() as EnemyEntity[];
         } catch {
             /* sprite hiccup — the carpet and its prices still work */
         }
@@ -10310,7 +10326,8 @@ export class DungeonScene extends BaseScene {
             KECLEON_SPECIES,
             { shiny: this.shopIsPurple, animations: animationsForMoves(moves) },
         );
-        if (!manager) return;
+        // The floor can go while their sprite loads
+        if (!manager || this.turnEngine !== engine) return;
 
         for (let i = 0; i < count; i++) {
             const at = this.findFreeMissionTile();
@@ -13368,9 +13385,9 @@ export class DungeonScene extends BaseScene {
             ) {
                 return null;
             }
-            const previous = engine.getAllEnemies().find(e => e.id === spawn.enemyId) as
-                | EnemyEntity
-                | undefined;
+            // At any HP: a 0-HP body under this id is replaced too, never
+            // left standing beside the new one.
+            const previous = engine.findEnemyBody(spawn.enemyId) as EnemyEntity | undefined;
             // An unknown shared tile (-1) re-species a body where it stands.
             const at = spawn.at.x >= 0 ? { ...spawn.at } : previous ? { ...previous.position } : null;
             if (!at) return null;
@@ -15296,7 +15313,8 @@ export class DungeonScene extends BaseScene {
      * floor's outlaws were staged so far, and takes this one's tile.
      */
     private async spawnOutlaw(mission: Mission, outlawTiles: Set<string>): Promise<boolean> {
-        if (!this.entityGrid || !mission.target) return false;
+        const grid = this.entityGrid;
+        if (!grid || !mission.target) return false;
         const drawn = this.findFreeMissionTile();
         if (!drawn) return false;
         const room = this.armOutlawRoom(mission, drawn, outlawTiles);
@@ -15316,7 +15334,8 @@ export class DungeonScene extends BaseScene {
             guise ? guise.species : mission.target,
             { animations: animationsForMoves(moves) },
         );
-        if (!manager) return false;
+        // The floor can go while its sprite loads
+        if (!manager || this.entityGrid !== grid) return false;
 
         const driver = new PMDAnimationDriver(this, manager);
         const outlaw = new EnemyEntity(
@@ -15329,7 +15348,11 @@ export class DungeonScene extends BaseScene {
             stats,
             moves,
         );
-        this.entityGrid.add(outlaw);
+        // Refused, it would be a figure nobody could hit
+        if (!grid.claim(outlaw)) {
+            outlaw.destroy();
+            return false;
+        }
         this.enemies.push(outlaw);
         this.turnEngine?.setEnemies(this.enemies);
         if (missionVariantOf(mission) === 'bodyguard') {
@@ -15518,7 +15541,13 @@ export class DungeonScene extends BaseScene {
             escort.isAlly = true;
             if (sharedCarry?.dir) escort.direction = sharedCarry.dir as Direction8;
             if (localCarry?.board) this.restoreBoardState(escort, localCarry.board);
-            grid.add(escort);
+            // The tile was free before the load above; a body it is refused
+            // now would be on no list, and nothing would ever take it down.
+            if (!grid.claim(escort)) {
+                escort.destroy();
+                unplaced();
+                continue;
+            }
             if (floor === 1 && !carried && !guarding) {
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-start', {
                     name: mission.client,
