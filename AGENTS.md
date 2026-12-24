@@ -526,7 +526,7 @@ From `apps/pmd-online/`:
 ```bash
 pnpm exec eslint <changed files>          # the files you changed; whole-app `pnpm run lint` only for lint config,
                                           # eslint-rules/ or a renamed/removed export (the bump gate lints everything)
-pnpm run typecheck                        # tsc --noEmit, all five projects (incremental): ~33s warm
+pnpm run typecheck                        # tsc --noEmit, all five projects (incremental); the specs in parts
 pnpm run test:dir <dir>                   # the specs under each folder you changed, seconds not minutes
 NODE_OPTIONS=--max-old-space-size=6144 pnpm exec ng test --watch=false --include='<dir>/**/*.spec.ts'
                                           # ONLY when you changed a template: AOT template check for that folder
@@ -556,10 +556,20 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
     A repeat warm run over the same error exits 1 rather than 2, which is
     still a failure.
   - The script exports a 6 GiB heap for its tsc runs, the same as `lint`
-    and `test`. A COLD spec project peaked at ~2.8 GiB on 2026-10-17 and
-    needs ~4.15 GB now (2026-11-23: singularity bump run 45068204399 died at
-    ~4075 MB under the old 4 GiB), and Node's default heap on the fleet box is
-    2 GiB, so without it a fresh worktree's first typecheck dies with exit 134.
+    and `test`: Node's default heap on the fleet box is 2 GiB, and a cold app
+    or editor project peaks at 2.5 to 2.8 GiB.
+  - **The spec project is checked in parts** (2026-12-24,
+    `scripts/typecheck-specs.mjs`), because a cold `tsc -p
+    tsconfig.spec.json` had reached 6.0 GiB and no longer fitted an 8 GiB
+    container. Measured cold, same box: 257s at 6.00 GiB before, 145s at 3.52
+    GiB after; with nothing changed, 15 to 19s before, about 22s after. The
+    parts check the files of `tsconfig.spec.json` only. The app files the
+    specs import are the editor project's to check, so an error in one is
+    reported there (and by the app project), not again by the specs. A new
+    spec needs nothing: the last part takes what no other part names, and
+    `typecheck-specs.test.mjs` (in `pnpm run lint`) proves every spec is in
+    exactly one. The heap limit is 4 GiB; when a run dies on it, rebalance
+    `PARTS`. `node scripts/typecheck-specs.mjs <part>` runs one part.
   - **The eslint cache can hide a real failure.** It keys each file on that
     file's own content and the config, so two things go stale in silence:
     a typed rule's verdict on an IMPORTER when only the imported types
@@ -677,6 +687,17 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
     `__pmdTestApi.arrange(async () => { ... })`, which sleeps that loop for
     the writes and wakes it after: `board-wrongness` spent 12–16s a test on
     five such writes on the live square.
+  - **`openApp` is the library's, bounded and reported** (#7315,
+    2026-12-20): `helpers/boot.ts` re-exports `helpers/boot-stall.ts`'s
+    wrapper. A boot that has not reached `__pmdTestApi` in
+    `OPEN_APP_DEADLINE_MS` (60s) throws `BootStallError` while the page is
+    still open, and the test gets a `boot-stall` text attachment (a few KB,
+    printed under the failure in the job log): the requests still pending,
+    the JS and CSS that arrived with status and time, failed requests,
+    console errors and the boot notice's words. A boot stuck on
+    "Downloading the game" is read there first, not from a trace. The
+    report's pure half is `boot-stall-core.ts`, unit-tested in
+    `src/testing/boot-stall.spec.ts`.
   - A boss encounter's dialogue is read with `advanceReadyLine(page,
     { encounter })` (`{ step }` or `'outcome'`): the end is checked in the
     same in-page wait as the line, not by a poll between lines.
@@ -1198,7 +1219,9 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   `dialogKey<Data, Result>('name')`) types the data and the result; the
   component names it (`static readonly dialogKey`) and its feature
   registers it (`provideXDialog()` beside the component, called in
-  `app.config.ts`). A dialog opened only inside its own feature keeps the
+  `app.config.ts`). That import is on the start-up path, so a dialog only a
+  scene opens goes in `shell/world-dialogs.ts` instead (`registerDialog`):
+  the scene chunks bring it. A dialog opened only inside its own feature keeps the
   direct `dialogs.open(Component)`.
 - A service that needs timers, listeners or a request to do its job arms
   them in `start()`, which its provider or the game host calls at boot
@@ -1420,6 +1443,12 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   migration); a failed open is `DatabaseService.openFailure`, which the
   recovery dialog shows — never a bare `logger.error` behind a `ready` that
   never resolves.
+  **At most 13 collections** (rxdb 17's free tier; doc 74,
+  `save-collection-cap.spec.ts`): a new local-only record is a new
+  `pmdLocal` kind (a sub-schema, a `pmdLocal` bump, read and written only
+  through `localRows(pmdLocal, kind)`), never a new collection, and a name in
+  `RETIRED_SAVE_COLLECTIONS` is retired for good (the fold would take a
+  collection by that name for a pre-merge one).
 - Canvas text a player READS (a walk-up prompt, a nameplate, a signpost,
   the title screen's lines, a damage number): `addReadableWorldText` /
   `makeWorldTextReadable` (`shared/lib/canvas-text/screen-text-size.ts`),
@@ -1633,7 +1662,12 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   `overflow: hidden`), so the directive renders the template in place, or
   into a CDK overlay pane where it docks itself (`position: fixed`, top =
   `100vw / --pmd-game-aspect` + `--pmd-touch-shoulder-h`, so L / START / R
-  stay usable). It is not a dialog: no focus trap and nothing counted by
+  stay usable). The hub's Tab menu instead stands on the screen's bottom
+  edge with that band as its least height (2026-12-23): in a portrait-fill
+  scene the band is shorter than the menu, and is below the screen once the
+  deck hides. Its Bag page, and the dungeon menu's bag pages, have a box of
+  their own around the L / START / R row (`.bag-sheet`, doc 85 §4), because a
+  windowed list needs a definite height. It is not a dialog: no focus trap and nothing counted by
   `hasOpenDialogs()`. Out there is screen space, so the sheet sets
   `--ui-font-scale: max(1, var(--ui-magnification))`, and any token written
   as `x / var(--ui-scale)` for design space (the strong focus ring's two)
@@ -1695,7 +1729,11 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   asserts every key has a row in all three packs;
   `validate:story-keys` scans `dungeon.log.*` alongside `story.*`.
   Still English inside those sentences, by design for now: the PARAM
-  values — species, move, item and trap names come from the registries.
+  values — species, move and trap names come from the registries. An ITEM's
+  name is written, and sent to the party, in English too, and `log-line.ts`
+  translates it as the line is drawn. It goes by the param's NAME
+  (`ITEM_PARAMS`: `item`, `held`, `dropped`, ...), never by the value, so a
+  new param that carries an item's name is added there.
 - **A key with no English row fails `src/app/i18n-keys.spec.ts`** — the
   unit suite's gate (CI never runs `validate:story-keys`). It reads every
   en.json namespace, not just `story.*`. A key BUILT by a template literal
@@ -1820,13 +1858,24 @@ bug, because it hand-rolled its buttons and focus CSS. So:
   ticket** (#6319, 2026-12-12). Any doc under `docs/audit/` or
   `docs/design/` that leaves work undone has that section, and every bullet
   there starts with a ticket id (`#1234`, or `api-time#620`) or with
-  `none (<reason>)`, and may add `done` or `superseded by #id` after the id.
+  `none (<reason>)`, and may add `done`, `frozen` or `superseded by #id`
+  after the id. Every `docs/design/<name>.md` has the section (its README
+  and subfolders excepted), even one that leaves nothing undone:
+  `- none (nothing left undone: <why>)` (2026-12-20: the 2026-12-19
+  missed-work audit found most lost work in docs without one).
   A generated audit emits a `## Needs a decision` section (one bullet per
   candidate, its name first) and an Open items bullet naming each candidate.
   `pnpm run lint:doc-followups` (`scripts/doc-followups/check.mjs`, right
   after the spelling guard in `pnpm run lint`) holds it:
-  - It fails on an Open items bullet with neither, and on a generated
-    audit's candidate that no Open items bullet names.
+  - It fails on an Open items bullet with neither, on a generated
+    audit's candidate that no Open items bullet names, and on a design doc
+    with no Open items section (or one with no bullet). No doc is exempt.
+  - `pnpm run doc-followups:sweep -- --tickets <board.json> --now <date>`
+    (`sweep.mjs`, offline, against a saved fleet board) flags a bullet
+    whose ticket has been `done` or `merged` for over seven days while the
+    bullet is still open or `frozen`: a ticket closed with part of its work
+    unbuilt says `#id done: <what was built>`, and the rest gets its own
+    bullet.
   - It fails on a block anywhere else (a paragraph, list item, table row or
     heading, read whole) holding `phase 2`, `deferred`, `follow-up`, `TODO`,
     `not yet checked` or `open question` with no ticket id in that block.
