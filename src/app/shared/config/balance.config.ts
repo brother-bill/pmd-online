@@ -7385,6 +7385,15 @@ export const BALANCE = {
      */
     touchStickNotchEngage: 0.3,
     /**
+     * The on-screen D-pad (Settings, Touch controls). `armMinPx`: the least
+     * an arm's touch cell measures each way, CSS px (the touch-target
+     * floor); where the drawn pad is smaller, its touch box reaches past it.
+     * `center` and `holdSlack` are fractions of half that box: how close to
+     * the middle presses nothing, and how far a sliding thumb goes into the
+     * next cell before it lets go of the one it holds.
+     */
+    touchDpad: { armMinPx: 44, center: 0.12, holdSlack: 0.06 },
+    /**
      * How long a fine pointer must rest on a cell before the hover detail
      * pops out (`appPmdHoverDetail`). Only the FIRST cell pays it — moving
      * on while the popout is up re-anchors immediately, so sweeping a row

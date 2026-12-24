@@ -8185,7 +8185,8 @@
                         "label": "Move",
                         "keyboard": "Arrow keys / WASD",
                         "gamepad": "Left stick / d-pad",
-                        "touch": "On-screen stick"
+                        "touch": "On-screen stick",
+                        "touchDpad": "On-screen D-pad"
                     },
                     "attack": {
                         "label": "Attack",
@@ -8258,6 +8259,12 @@
                     "hint": "Auto hides the touch buttons while you play with a controller or a keyboard, and brings them back as soon as you touch the screen. Always keeps them up.",
                     "auto": "Auto",
                     "always": "Always"
+                },
+                "touchPad": {
+                    "label": "Touch controls",
+                    "hint": "The stick moves to wherever your thumb lands. The D-pad stays in one place: tap an arrow for one step, or hold it to keep going.",
+                    "stick": "Stick",
+                    "dpad": "D-pad"
                 },
                 "faceLayout": {
                     "label": "Touch button layout",

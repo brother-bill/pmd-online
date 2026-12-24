@@ -6284,7 +6284,8 @@
                         "gamepad": "Stick izquierdo / cruceta",
                         "keyboard": "Flechas / WASD",
                         "label": "Moverse",
-                        "touch": "Stick en pantalla"
+                        "touch": "Stick en pantalla",
+                        "touchDpad": "Cruceta en pantalla"
                     },
                     "quickMoves": {
                         "gamepad": "Mantén LT → stick / cruceta / Ⓐ Ⓑ Ⓧ Ⓨ",
@@ -6323,6 +6324,12 @@
                     "hint": "Automático oculta los botones táctiles mientras juegas con un mando o un teclado, y los vuelve a mostrar en cuanto tocas la pantalla. Siempre los mantiene visibles.",
                     "auto": "Automático",
                     "always": "Siempre"
+                },
+                "touchPad": {
+                    "label": "Control táctil",
+                    "hint": "El stick aparece donde apoyas el pulgar. La cruceta se queda fija: toca una flecha para dar un paso, o mantenla pulsada para seguir.",
+                    "stick": "Stick",
+                    "dpad": "Cruceta"
                 },
                 "faceLayout": {
                     "label": "Disposición de los botones táctiles",
