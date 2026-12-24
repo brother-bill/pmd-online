@@ -2974,6 +2974,33 @@ export const BALANCE = {
          * millisecond rather than on the event's cadence.
          */
         armMs: 1_000,
+        /**
+         * A track that loops inside its file (`loopPoint`, 270-odd of them,
+         * measured by `pnpm run measure:music-loops`): the next pass plays
+         * from the top of the file, muted, until it reaches the joining point
+         * just as the playing pass reaches the leaving point, and the two
+         * trade places. Muted from the top and never sought: the library's
+         * MP3s have no seek table, so a seek lands off by up to a frame.
+         */
+        points: {
+            /** The least music played muted before a join, where the file has it: time to start and line up. */
+            leadMs: 2_000,
+            /** The two passes trade places over this long. They are the same music, so nothing dips. */
+            crossfadeMs: 120,
+            /**
+             * The muted pass is corrected when it is further off than this.
+             * Not less: recorded in Chromium (2026-12-24), a pass left alone
+             * lands 1-8 ms off, `currentTime` itself is only good to about
+             * 10 ms, and correcting smaller errors made them larger.
+             */
+            toleranceMs: 12,
+            /** One correction: the muted pass runs fast or slow for this long, then at 1 again. */
+            alignMs: 400,
+            /** Further off than this (the tab slept, the network stalled), it is sought into place instead. */
+            alignMaxMs: 300,
+            /** A piece with an ending starts over under its tail when the ending holds at least this much quiet. */
+            tailMinMs: 350,
+        },
     },
 
     /**

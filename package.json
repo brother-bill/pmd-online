@@ -94,6 +94,7 @@
         "probe:signaling": "node docs/audit/probe-signaling-relays.mjs",
         "convert:wardrobe-art": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/convert-wardrobe-art.ts",
         "encode:mp3": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audio/encode-mp3.ts",
+        "measure:music-loops": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audio/measure-music-loops.ts",
         "generate:story-sound": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audio/generate-story-sound.ts",
         "gate:thumbs": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/gate-thumbs.ts",
         "survey:home-surfaces": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/survey-home-surfaces.ts",
