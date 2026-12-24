@@ -7086,12 +7086,12 @@ export const BALANCE = {
          * is much higher levels in the beginning … it feels too easy").
          * Tuned with `pnpm sim:colosseum curve` and `runs` so the reference
          * army's win share falls at every bout from the opener to the Final:
-         * 70, 63, 61, 60, 57 and 47% of the bouts `steady` plays (doc 64 v2
-         * §9.7, re-tuned 2026-12-23 on the `c6614ebc` bank; §9.6 had −2, +2,
-         * +5, +2, +9, +2 on `c756b77b`). Uneven because the bank's rows are:
+         * 70, 68, 63, 57, 55 and 45% of the bouts `steady` plays (doc 64 v2
+         * §9.8, re-tuned 2026-12-24 on the bank rebuilt for the 40 chosen
+         * move ranges; §9.7 had +1, +1, +3, +6, +11, +6 on the bank before). Uneven because the bank's rows are:
          * bout 5's are hordes of basic forms against an army with its giants.
          */
-        opponentLevelGap: [1, 1, 3, 6, 11, 6],
+        opponentLevelGap: [1, 0, 2, 6, 10, 4],
         /**
          * The opponents those levels were last checked on: the sim's
          * fingerprint and a hash of the bank file. Never edit it by hand:
@@ -7099,7 +7099,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'fded9ae3' },
+        opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'a3d31e2f' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
