@@ -13,17 +13,16 @@ describe('hudRoom', () => {
         expect(room({ stage: 'watching', hop: true })).toEqual({ x: 0, y: 72, w: 1920, h: 506 });
     });
 
-    it('gives the whole width back on a phone held upright, under the top bar and over the scoreboard', () => {
-        for (const stage of ['ready', 'placing'] as const) {
-            expect(room({ stage, panel: true, upright: true }), stage).toEqual({ x: 0, y: 72, w: 1920, h: 992 });
+    it('gives the whole picture back on a phone held upright, where everything is under it', () => {
+        for (const stage of ['ready', 'placing', 'watching'] as const) {
+            expect(room({ stage, panel: true, hop: true, upright: true }), stage).toEqual({ x: 0, y: 16, w: 1920, h: 1048 });
         }
-        expect(room({ stage: 'watching', panel: true, hop: true, upright: true })).toEqual({ x: 0, y: 72, w: 1920, h: 876 });
     });
 
     it('keeps the gong over the Champion screen, and all of the strip when that is a sheet', () => {
         expect(room({ stage: 'champion' })).toEqual({ x: 0, y: 72, w: 1920, h: 438 });
         expect(room({ stage: 'champion', sideways: true })).toEqual({ x: 0, y: 72, w: 1920, h: 308 });
-        expect(room({ stage: 'champion', upright: true })).toEqual({ x: 0, y: 72, w: 1920, h: 992 });
+        expect(room({ stage: 'champion', upright: true })).toEqual({ x: 0, y: 16, w: 1920, h: 1048 });
         // Under an open Kit or Log it is the result's room.
         expect(room({ stage: 'champion', panel: true })).toEqual(room({ stage: 'ready', panel: true }));
     });

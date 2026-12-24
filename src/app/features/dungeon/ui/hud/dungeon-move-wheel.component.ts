@@ -1,3 +1,5 @@
+import type {
+    ElementRef} from '@angular/core';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -7,6 +9,7 @@ import {
     inject,
     signal,
     untracked,
+    viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DOCUMENT } from '@angular/common';
@@ -25,6 +28,8 @@ import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { moveRankAria, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
+import { keepQuickWheelInHud } from './quick-wheel-fit';
+import { moveWheelShapes } from './quick-wheel-layout';
 import { castMoveSlot, MOVE_LOCK_REASON_KEYS, MOVE_LOCK_WORD_KEYS, moveCastRefusal } from './move-cast';
 
 /** Screen positions for the four move slots (up / right / down / left). */
@@ -73,9 +78,13 @@ const PAD = {
  * owner 2026-12-19), only where the slot carries the team's rank points and
  * the move ranks, and in words in the spoke's name.
  *
- * It fills the whole game screen and magnifies its text from
- * `--ui-magnification` (2026-09-21) — see the note on `.wheel` below and
- * `shared/config/ui-scale.config.ts` before changing any length here. A
+ * On a computer the cards stand together in the room between the HUD's
+ * panels and cover none of them (owner 2026-12-24, `keepQuickWheelInHud`);
+ * on a phone, or with no such room, on the edges of the game screen. The
+ * text is magnified from `--ui-magnification` (2026-09-21) and shrinks from
+ * there only when the room needs it: see the note on `.wheel`
+ * (quick-wheel.scss) and `shared/config/ui-scale.config.ts` before changing
+ * any length here. A
  * chooser held open under time pressure is only as good as the speed it can
  * be read at, so its size is a feature, not a finish.
  */
@@ -99,8 +108,8 @@ const PAD = {
             (pointerdown)="onBackdrop($event)"
             (touchstart)="$event.preventDefault()">
             <div
+                #wheel
                 class="wheel"
-                data-hud-obstacle
                 role="dialog"
                 [attr.aria-label]="t('dungeon.hud.wheel.aria')">
                 @for (spoke of spokes(); track spoke.dir) {
@@ -109,6 +118,7 @@ const PAD = {
                     libGameBtn
                     variant="card"
                     class="spoke {{ spoke.dir }}"
+                    data-hud-obstacle
                     [class.empty]="!spoke.slot"
                     [attr.aria-label]="spoke.slot ? spokeAriaLabel(spoke.slot) : t('dungeon.hud.wheel.empty')"
                     [disabled]="!spoke.slot"
@@ -146,7 +156,7 @@ const PAD = {
     styles: [
         `
             .move {
-                font-size: 1em;
+                font-size: max(14px, 1em);
                 line-height: 1.15;
                 /* Long names wrap rather than widening the spoke. */
                 overflow-wrap: anywhere;
@@ -162,7 +172,7 @@ const PAD = {
             /* Room-wide moves hit teammates too (canon) — say so up front,
                and light it up when someone is actually in the blast. */
             .ally-warn {
-                font-size: 0.7em;
+                font-size: max(14px, 0.7em);
                 color: var(--pmd-warn);
                 line-height: 1.15;
             }
@@ -178,10 +188,13 @@ const PAD = {
                 flex-wrap: wrap;
                 gap: 0 0.5em;
             }
+            .facts app-move-rank-meter {
+                font-size: max(14px, 0.8em);
+            }
             .pp {
                 /* "12/20" is game-font text, but the slash sits next to the
                    fallback-drawn key line above, so it states a box too. */
-                font-size: 0.75em;
+                font-size: max(14px, 0.75em);
                 line-height: 1.2;
                 opacity: 0.7;
             }
@@ -204,6 +217,7 @@ export class DungeonMoveWheelComponent {
     private readonly trans = inject(TranslationService);
 
     protected readonly open = signal(false);
+    private readonly wheel = viewChild<ElementRef<HTMLElement>>('wheel');
     /** Blocks a re-cast until the hold is released (one move per hold). */
     protected readonly casted = signal(false);
     /**
@@ -332,6 +346,15 @@ export class DungeonMoveWheelComponent {
 
 
     constructor() {
+        keepQuickWheelInHud(this.wheel, this.spokes, measure =>
+            moveWheelShapes({
+                hint: measure.hint,
+                cards: (width, compact) => {
+                    const [up, right, down, left] = measure.cards(width, compact);
+                    return { up, right, down, left };
+                },
+            }),
+        );
         // The HUD's ask to open (DungeonTurnStore.requestMoveWheel)
         let seenRequests = this.store.moveWheelRequests();
         effect(() => {

@@ -325,9 +325,11 @@ import {
     assignArenaSlots,
     assignSpawnTiles,
     escortSpawnTile,
+    nearestStandableTile,
     reservedSpawnTiles,
 } from '../../multiplayer/lib/mp-spawn';
 import { isGroundAt, spawnRingWalkable, standableNear } from '../lib/party-tiles';
+import { heldBackCopy, heldBackVitals, waitingCarry, type HeldBackAlly } from '../lib/held-back';
 import { spawnRankIds } from '../../multiplayer/lib/run-entrants';
 import type { EscortLiveState, FloorSimState } from '../../multiplayer/lib/floor-state';
 import { participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
@@ -515,6 +517,7 @@ import {
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import {
+    drawnSpriteId,
     getPMDSpriteInfo,
     getPMDMove,
     pmdGenerations,
@@ -763,6 +766,12 @@ export class DungeonScene extends BaseScene {
      * owns. Only ours are ours to destroy on the next visit.
      */
     private ownedManagers: PokemonSpriteManager[] = [];
+    /**
+     * The leader's padded DEX number: who it is, as an ally's `pokemonId` is.
+     * A leader switch, its coat and its portrait go by it. What it is drawn
+     * as is `drawnSpriteId` of it, asked at each load, because a species with
+     * no sprite (Tranquill) is drawn as the Substitute doll.
+     */
     private currentPokemonId = '0001'; // Bulbasaur
     /**
      * The manager the leader is DRAWN with — its own coat (shiny, mega).
@@ -1199,6 +1208,15 @@ export class DungeonScene extends BaseScene {
     private retryEntryKind?: DungeonEntryKind;
     /** Ally stats carried across floor rebuilds (fainted allies drop out). */
     private allyCarry = new Map<string, PartyCarry>();
+    /** Allies on the run with no body on this floor, by entity id (`holdBack`). */
+    private heldBack?: Map<string, HeldBackAlly>;
+    /**
+     * A party floor's escort clients whose sprite would not load here. The
+     * shared ledger still lists them (`floorEscortSnapshots`), so nobody's
+     * client loses one: a guest's copy is built again off the host's state,
+     * and all of them walk on to the next floor.
+     */
+    private bodilessEscorts?: EscortLiveState[];
 
     /** The HUD bar's cover while it was last open (`hudBarFramingCover`). */
     private hudBarOpenCover = 0;
@@ -2085,7 +2103,7 @@ export class DungeonScene extends BaseScene {
         // this run is loaded yet and everything still cached belongs to the
         // square — the leader excepted, which is about to be asked for
         // again and is the most expensive sprite of the handoff.
-        this.pokemonLoader.unloadAllExcept([this.currentPokemonId]);
+        this.pokemonLoader.unloadAllExcept([drawnSpriteId(this.currentPokemonId)]);
 
         // Create (or lazy-load) the initial Pokémon. A load that fails still builds the player: the driver draws a
         // fallback (sprite-fallback.ts), and input and turns never wait on
@@ -3669,6 +3687,11 @@ export class DungeonScene extends BaseScene {
                 ),
             },
         );
+        // A guest builds the missing body off the host's state in a moment
+        // (`reconcileReplicatedEscorts`); the host has no such second try.
+        if (this.floorSync.isHosting()) {
+            for (const escort of this.bodilessEscorts ?? []) this.sayFellBehind(escort.species);
+        }
         this.floorSync.seedFloorShop(
             this.dungeonState.getShopTiles().flatMap(at => {
                 const item = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
@@ -3734,7 +3757,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private floorEscortSnapshots(): EscortLiveState[] {
-        return (this.entityGrid?.getAllAllies() ?? [])
+        const standing = (this.entityGrid?.getAllAllies() ?? [])
             .filter(ally => ally.id.startsWith('escort-') && ally.stats.hp > 0)
             .map(ally => ({
                 escortId: ally.id,
@@ -3746,6 +3769,7 @@ export class DungeonScene extends BaseScene {
                 hp: ally.stats.hp,
                 maxHp: ally.stats.maxHp,
             }));
+        return [...standing, ...(this.bodilessEscorts ?? [])];
     }
 
     private leaveSparArena(): void {
@@ -3960,6 +3984,7 @@ export class DungeonScene extends BaseScene {
             this.pendingVitalsRestore = null;
             this.turnsOnFloorCarry = undefined;
             this.allyCarry.clear();
+            this.heldBack?.clear();
             this.storyGuestHealed.clear();
             // Mega is a per-run battle state — a fresh/resumed run starts
             // un-evolved (the leader re-megas in battle). Floor advances
@@ -4114,6 +4139,7 @@ export class DungeonScene extends BaseScene {
 
         // Create entity grid and register player
         this.entityGrid = new EntityGrid();
+        this.bodilessEscorts = [];
         const pokemonCfg = availablePokemon.find(p => p.id === this.currentPokemonId);
         const leaderMegaForme = this.resolveLeaderMega();
         const leaderForme = this.resolveLeaderForme();
@@ -4222,7 +4248,7 @@ export class DungeonScene extends BaseScene {
         this.entityGrid.add(adapter);
 
         // The leader's party, up to two more (doc 03 §4)
-        await this.spawnPartyAllies(freshEntry);
+        await this.spawnPartyAllies(freshEntry, continuesFloor);
 
         // Tiles: boss floors use the fixed arena, dojo bouts the symmetric
         // mat, the hidden-stairs detour its treasure room, everything else
@@ -5736,6 +5762,10 @@ export class DungeonScene extends BaseScene {
                 ...parkedBerryGuards(ally.statuses),
             });
         }
+        for (const held of this.heldBack?.values() ?? []) {
+            const vitals = heldBackVitals(held);
+            if (vitals) party.push(vitals);
+        }
         return party;
     }
 
@@ -5746,11 +5776,15 @@ export class DungeonScene extends BaseScene {
      * park writers with need none of it.
      */
     private static storyGuestAtPark(scene: DungeonScene, dungeonId: string): PmdRunStoryGuest | null {
+        // A guest held back from this floor (`holdBack`) is still with the team.
+        const waiting = [...(scene.heldBack ?? [])].flatMap(([id, held]) =>
+            held.carry ? [{ id, stats: held.carry.stats, moves: held.carry.moves }] : []);
+        const waitingCarryOf = (id: string) => scene.heldBack?.get(id)?.carry;
         return parkedStoryGuest(
             dungeonId,
-            scene.entityGrid?.getAllAllies() ?? [],
-            id => scene.turnEngine?.getPpSnapshot(id),
-            id => scene.turnEngine?.getMoveLinks(id),
+            [...(scene.entityGrid?.getAllAllies() ?? []), ...waiting],
+            id => waitingCarryOf(id)?.pp ?? scene.turnEngine?.getPpSnapshot(id),
+            id => waitingCarryOf(id)?.moveLinks ?? scene.turnEngine?.getMoveLinks(id),
         );
     }
 
@@ -7880,7 +7914,8 @@ export class DungeonScene extends BaseScene {
         variant: SpriteVariant,
         baseCoat: boolean,
     ): Promise<PokemonSpriteManager | undefined> {
-        const prefetched = baseCoat ? this.pokemonManagers.get(this.currentPokemonId) : undefined;
+        const spriteId = drawnSpriteId(this.currentPokemonId);
+        const prefetched = baseCoat ? this.pokemonManagers.get(spriteId) : undefined;
         if (prefetched) {
             try {
                 await prefetched.initialize();
@@ -7897,11 +7932,11 @@ export class DungeonScene extends BaseScene {
             this.leaderEntry?.species ??
             availablePokemon.find(p => p.id === this.currentPokemonId)?.name ??
             'Bulbasaur';
-        const loaded = await this.pokemonLoader.loadPokemon(this, this.currentPokemonId, leaderName, {
+        const loaded = await this.pokemonLoader.loadPokemon(this, spriteId, leaderName, {
             ...variant,
             animations: this.leaderAnimations(),
         });
-        if (loaded && baseCoat) this.pokemonManagers.set(this.currentPokemonId, loaded);
+        if (loaded && baseCoat) this.pokemonManagers.set(spriteId, loaded);
         return loaded;
     }
 
@@ -8072,16 +8107,19 @@ export class DungeonScene extends BaseScene {
         const variant = this.leaderSpriteVariant(pokemonId);
         const baseCoat = spriteVariantKey(variant) === '';
 
+        // The caches and the load go by what it is drawn as, never by who it is.
+        const spriteId = drawnSpriteId(pokemonId);
+
         // 1) try scene cache
-        let newManager = baseCoat ? this.pokemonManagers.get(pokemonId) : undefined;
+        let newManager = baseCoat ? this.pokemonManagers.get(spriteId) : undefined;
 
         // 2) try loader cache (lazy-loaded by dialog)
         if (!newManager && baseCoat) {
-            const loaded = this.pokemonLoader.getLoadedPokemon(pokemonId);
+            const loaded = this.pokemonLoader.getLoadedPokemon(spriteId);
             if (loaded?.manager) {
                 newManager = loaded.manager;
                 if (newManager instanceof PokemonSpriteManager) {
-                    this.pokemonManagers.set(pokemonId, newManager);
+                    this.pokemonManagers.set(spriteId, newManager);
                 }
             }
         }
@@ -8096,11 +8134,11 @@ export class DungeonScene extends BaseScene {
             // coat names none, and a dex list's name for the number is not
             // the Pokémon the player has (Decidueye vs Decidueye-Hisui).
             const name = leaderSpeciesName(this.leaderEntry, pokemonId) ?? cfg.name;
-            newManager = await this.pokemonLoader.loadPokemon(this, cfg.id, name, {
+            newManager = await this.pokemonLoader.loadPokemon(this, spriteId, name, {
                 ...variant,
                 animations: this.leaderAnimations(),
             });
-            if (newManager && baseCoat) this.pokemonManagers.set(pokemonId, newManager);
+            if (newManager && baseCoat) this.pokemonManagers.set(spriteId, newManager);
         }
 
         if (newManager && !newManager.getCurrentVariant()) {
@@ -10410,7 +10448,11 @@ export class DungeonScene extends BaseScene {
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             // Multiplayer escorts carry through FloorSync's shared ledger;
             // copying them into the solo carry map would let local state win.
-            if (this.session.isActive() && ally.id.startsWith('escort-')) continue;
+            // One the ledger never listed (the party was opened on this very
+            // floor, after it was built) has no other carry than this one.
+            if (this.session.isActive() && ally.id.startsWith('escort-') && this.floorSync.escortStates()[ally.id]) {
+                continue;
+            }
             // Fainted allies sit out the rest of the run (PMD rule)
             if (ally.stats.hp > 0) {
                 this.allyCarry.set(ally.id, {
@@ -10429,10 +10471,51 @@ export class DungeonScene extends BaseScene {
                 });
             }
         }
+        // Whoever had no body on this floor is still on the run.
+        for (const [id, held] of this.heldBack ?? []) {
+            if (held.carry && !this.allyCarry.has(id)) this.allyCarry.set(id, held.carry);
+        }
+    }
+
+    /**
+     * An ally that could not be put on this floor waits for the next one
+     * instead of leaving the run (player report 2026-12-24), and the log
+     * says so: once a floor, so not again when a leader switch rebuilds it.
+     */
+    private holdBack(id: string, ally: HeldBackAlly, sameFloor: boolean): void {
+        this.heldBack ??= new Map();
+        const said = sameFloor && this.heldBack.has(id);
+        this.heldBack.set(id, { ...ally, carry: waitingCarry(ally.carry) });
+        if (!said) this.sayFellBehind(ally.name);
+    }
+
+    private sayFellBehind(name: string): void {
+        this.dungeonTurnStore.addMessage('dungeon.log.party.fell-behind', { name });
+    }
+
+    /**
+     * A party formed while this player was out with partners: from the next
+     * floor on the run is leader-only (`mayFieldLocalAllies`), and the log
+     * says where they went. `lastFloor` is the roster entries that stood on
+     * the floor just left.
+     */
+    private sayPartnersWentHome(lastFloor: ReadonlyMap<string, PmdRosterEntry>): void {
+        if (this.mayFieldLocalAllies()) return;
+        for (const id of new Set([...this.allyCarry.keys(), ...(this.heldBack?.keys() ?? [])])) {
+            const entry = lastFloor.get(id) ?? this.heldBack?.get(id)?.entry;
+            if (!entry) continue;
+            this.allyCarry.delete(id);
+            this.heldBack?.delete(id);
+            this.sayWentHome(entry.nickname ?? entry.species);
+        }
+    }
+
+    private sayWentHome(name: string): void {
+        this.dungeonTurnStore.addMessage('dungeon.log.party.went-home', { name });
     }
 
     /** Spawn the saved party (slots 1-2) around the leader. */
-    private async spawnPartyAllies(freshEntry: boolean): Promise<void> {
+    private async spawnPartyAllies(freshEntry: boolean, sameFloor = false): Promise<void> {
         // This floor's grid. Every await below can hand the scene to a
         // teardown (`cleanupTurnSystem` sets `entityGrid` to undefined: the
         // stairs, a run ending, a leader switch) or a newer build with its
@@ -10441,7 +10524,9 @@ export class DungeonScene extends BaseScene {
         // undefined; the same race as PMD-ONLINE-2Z's `playerAdapter`).
         const grid = this.entityGrid;
         if (!grid || !this.playerAdapter) return;
+        const lastFloor = new Map(this.allyRoster);
         this.allyRoster.clear();
+        if (!freshEntry) this.sayPartnersWentHome(lastFloor);
         // Party runs are leader-only (doc 10 §1): each player brings just
         // their leader; personal partners/recruits stay home. Also the
         // precondition for host-authoritative enemy sync — local-only ally
@@ -10484,8 +10569,9 @@ export class DungeonScene extends BaseScene {
             // rest of the run (PMD rule) and revive on the next fresh entry.
             // (Gate on freshEntry, NOT on carryOver/allyCarry contents: with
             // every ally fainted allyCarry is empty, which used to slip dead
-            // allies back in at full HP.)
-            if (!freshEntry && !this.allyCarry.has(member.id)) {
+            // allies back in at full HP.) One held back from the last floor
+            // never fainted, and may have no carry yet (`holdBack`).
+            if (!freshEntry && !this.allyCarry.has(member.id) && !this.heldBack?.has(member.id)) {
                 continue;
             }
             if (this.entityGrid !== grid || !this.playerAdapter) return;
@@ -10495,8 +10581,18 @@ export class DungeonScene extends BaseScene {
             const pos = stood && !grid.getAt(stood)
                 ? { ...stood }
                 : this.allySpawnTile(this.playerAdapter.position);
-            if (!pos) continue;
-            await this.spawnAllyEntity(member, pos);
+            const spawned = pos !== null && await this.spawnAllyEntity(member, pos);
+            // Torn down meanwhile: this build has nobody to place any more.
+            if (this.entityGrid !== grid) return;
+            if (spawned) {
+                this.heldBack?.delete(member.id);
+            } else {
+                this.holdBack(member.id, {
+                    name: member.nickname ?? member.species,
+                    entry: member,
+                    carry: this.allyCarry.get(member.id),
+                }, sameFloor);
+            }
         }
     }
 
@@ -10505,11 +10601,12 @@ export class DungeonScene extends BaseScene {
      * while it is free (one behind the leader, who faces the child), else
      * the first free neighbour. That neighbour is the tile below the
      * leader, where a sprite taller than its tile overlaps the leader's.
+     * With no free neighbour, the closest tile past them (`freeTileNear`).
      */
     private allySpawnTile(leader: GridPosition): GridPosition | null {
         const behind = this.tutorialMemoryLayout?.partnerAt;
         if (behind && !this.entityGrid?.getAt(behind)) return { ...behind };
-        return this.findAdjacentFreeTile(leader);
+        return this.freeTileNear(leader);
     }
 
     /**
@@ -10812,7 +10909,11 @@ export class DungeonScene extends BaseScene {
         // Read again after the loads below, as in `spawnPartyAllies`.
         const grid = this.entityGrid;
         if (!grid) return false;
-        const spriteId = String(entry.dexNo).padStart(4, '0');
+        // Who it is; `drawnSpriteId` below is what it is drawn as. A partner
+        // with no sprite of its own (Tranquill) walks in as the Substitute
+        // doll: asked for under its own number, the load found no manifest
+        // and it never joined the run (player report 2026-12-24).
+        const pokemonId = String(entry.dexNo).padStart(4, '0');
         const carry = this.allyCarry.get(entry.id);
         // Only the LEADER Mega Evolves, but a Mega stays on its member for the
         // expedition (owner, 2026-12-20): an ally that Mega Evolved while it
@@ -10836,7 +10937,7 @@ export class DungeonScene extends BaseScene {
         // town, its stats built in it below.
         const forme = carry ? carriedForme(entry, carry) : townEntryForme(entry);
         const mega = carry ? carriedMega(entry, carry) : undefined;
-        const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species, {
+        const manager = await this.pokemonLoader.loadPokemon(this, drawnSpriteId(pokemonId), entry.species, {
             ...spriteVariantFor(inBodyForme(entry, forme)),
             ...(mega ? { mega: mega.forme } : {}),
             animations: animationsForMoves(moves),
@@ -10861,17 +10962,19 @@ export class DungeonScene extends BaseScene {
         // before the placement, so the ally never lands on an occupied tile.
         let spot = position;
         if (grid.getAt(spot)) {
-            const free = this.findAdjacentFreeTile(this.playerAdapter?.position ?? spot);
+            const free = this.freeTileNear(this.playerAdapter?.position ?? spot);
             if (!free) return false;
             spot = free;
         }
 
-        const driver = new PMDAnimationDriver(this, manager);
+        // Its number rides along, as the leader's does (`leaderDriver`): a
+        // doll's emote bubble still shows the partner's own face.
+        const driver = new PMDAnimationDriver(this, manager, pokemonId);
         driver.setAccessories(look.ids, look.fit);
         const ally = new EnemyEntity(
             entry.id,
             entry.species,
-            spriteId,
+            pokemonId,
             { ...spot },
             this,
             driver,
@@ -11076,6 +11179,19 @@ export class DungeonScene extends BaseScene {
             }
         }
         return null;
+    }
+
+    /**
+     * Where an ally walks in beside `center`: a free neighbour, else the
+     * closest free ground a walker reaches from there (`escortSpawnTile`'s
+     * search). A corridor or a stairs tile at the water's edge has too few
+     * neighbours for a whole team (player report 2026-12-24). Null when all
+     * the ground joined to `center` is taken.
+     */
+    private freeTileNear(center: GridPosition): GridPosition | null {
+        const grid = this.entityGrid;
+        return this.findAdjacentFreeTile(center)
+            ?? escortSpawnTile(center, [], this.ringWalkable(), (x, y) => !grid?.getAt({ x, y }));
     }
 
     /** A teammate's KO was ordered first — mirror the removal (doc 10 §2). */
@@ -13806,6 +13922,10 @@ export class DungeonScene extends BaseScene {
                 heldItem: ally.heldItem ?? null,
             });
         }
+        for (const held of this.heldBack?.values() ?? []) {
+            const copy = heldBackCopy(held);
+            if (copy) members.push(copy);
+        }
         return members;
     }
 
@@ -14200,7 +14320,7 @@ export class DungeonScene extends BaseScene {
         const source = entry ?? { species: ally.speciesName, shiny: ally.isShiny === true };
         let manager: PokemonSpriteManager | undefined;
         try {
-            manager = await this.pokemonLoader.loadPokemon(this, ally.pokemonId, ally.speciesName, {
+            manager = await this.pokemonLoader.loadPokemon(this, drawnSpriteId(ally.pokemonId), ally.speciesName, {
                 ...spriteVariantFor(inBodyForme(source, forme)),
                 ...(mega ? { mega } : {}),
                 animations: animationsForMoves(ally.moves),
@@ -14372,7 +14492,7 @@ export class DungeonScene extends BaseScene {
         try {
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
-                this.currentPokemonId,
+                drawnSpriteId(this.currentPokemonId),
                 adapter.speciesName,
                 { ...coat, animations: this.leaderAnimations() },
             );
@@ -14504,7 +14624,7 @@ export class DungeonScene extends BaseScene {
         const wanted = spriteVariantKey(coat);
         let manager: PokemonSpriteManager | undefined;
         try {
-            manager = await this.pokemonLoader.loadPokemon(this, this.currentPokemonId, adapter.speciesName, {
+            manager = await this.pokemonLoader.loadPokemon(this, drawnSpriteId(this.currentPokemonId), adapter.speciesName, {
                 ...coat,
                 animations: this.leaderAnimations(),
             });
@@ -15432,9 +15552,21 @@ export class DungeonScene extends BaseScene {
             const escortId = `escort-${mission.id}`;
 
             // Fainted mid-run (not in carry-over) → this attempt failed
-            const localCarry = multiplayer ? undefined : this.allyCarry.get(escortId);
             const sharedCarry = multiplayer ? this.floorSync.carriedEscort(escortId) : null;
-            const carried = localCarry ?? sharedCarry;
+            // Our own carry is a solo floor's. In a party of one it still
+            // counts where the ledger has none: the party was opened after
+            // the last floor was built (`captureCarryOver`).
+            const ownCarry = !multiplayer || (!sharedCarry && this.session.peers().length === 0);
+            const localCarry = ownCarry ? this.allyCarry.get(escortId) : undefined;
+            // Held back from the last floor, it is carried like any other,
+            // with or without a carry of its own yet (`holdBack`).
+            const carried = localCarry ?? sharedCarry ?? (ownCarry ? this.heldBack?.get(escortId) : undefined);
+            // Teammates came in on a floor the ledger never covered: this
+            // client's own copy would be a body on one screen only.
+            if (multiplayer && !carried && this.allyCarry.delete(escortId)) {
+                this.sayWentHome(mission.client);
+                continue;
+            }
             // Off floor 1, or on any floor across a leader switch, only a
             // carried escort walks on: one that fainted stays down (floor 1
             // stood it up again, fresh, on every switch)
@@ -15450,13 +15582,19 @@ export class DungeonScene extends BaseScene {
                 if (floor > 1 && carried) {
                     if (!guard) this.arriveWithEscort(mission.id);
                     this.allyCarry.delete(escortId);
+                    this.heldBack?.delete(escortId);
                 }
                 continue;
             }
             // A guarded client that cannot be stood on its floor has arrived
             // all the same. Not on a rebuild: the attacker is already there.
+            // Any other waits for the next floor (`holdBack`).
             const unplaced = () => {
-                if (guarding && carried && !opts.sameFloor) this.arriveWithEscort(mission.id);
+                if (guarding && carried && !opts.sameFloor) {
+                    this.arriveWithEscort(mission.id);
+                    return;
+                }
+                this.holdBack(escortId, { name: mission.client, carry: localCarry }, opts.sameFloor === true);
             };
 
             if (this.entityGrid !== grid || !this.playerAdapter) return;
@@ -15466,7 +15604,7 @@ export class DungeonScene extends BaseScene {
                 ? { ...stood }
                 : multiplayer
                   ? this.partyEscortTile(reserved)
-                  : this.findAdjacentFreeTile(this.playerAdapter.position);
+                  : this.freeTileNear(this.playerAdapter.position);
             if (!pos) {
                 unplaced();
                 continue;
@@ -15490,7 +15628,7 @@ export class DungeonScene extends BaseScene {
                 { animations: animationsForMoves(moves) },
             );
             if (this.entityGrid !== grid) return;
-            if (!manager) {
+            if (!manager && (!multiplayer || (guarding && carried))) {
                 unplaced();
                 continue;
             }
@@ -15502,6 +15640,20 @@ export class DungeonScene extends BaseScene {
             if (sharedCarry) {
                 stats.maxHp = sharedCarry.maxHp;
                 stats.hp = Math.max(1, Math.min(sharedCarry.maxHp, sharedCarry.hp));
+            }
+            if (!manager) {
+                // The party's shared state keeps it (`bodilessEscorts`).
+                (this.bodilessEscorts ??= []).push({
+                    escortId,
+                    missionId: mission.id,
+                    species: mission.client,
+                    level,
+                    pos: { ...pos },
+                    dir: sharedCarry?.dir ?? 'down',
+                    hp: stats.hp,
+                    maxHp: stats.maxHp,
+                });
+                continue;
             }
 
             const driver = new PMDAnimationDriver(this, manager);
@@ -15519,7 +15671,8 @@ export class DungeonScene extends BaseScene {
             if (sharedCarry?.dir) escort.direction = sharedCarry.dir as Direction8;
             if (localCarry?.board) this.restoreBoardState(escort, localCarry.board);
             grid.add(escort);
-            if (floor === 1 && !carried && !guarding) {
+            this.heldBack?.delete(escortId);
+            if (!localCarry && !sharedCarry && !guarding) {
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-start', {
                     name: mission.client,
                     floor: this.missionFloor(mission),
@@ -15531,20 +15684,25 @@ export class DungeonScene extends BaseScene {
     /**
      * A party escort's tile on this floor: beside the party's seeded spawn,
      * off every party member's spawn tile (`escortSpawnTile`), the same tile
-     * on every client. A floor built without a seeded spawn (none today)
-     * falls back to the solo rule, beside our own leader.
+     * on every client. With all the ground joined to the spawn taken, it is
+     * the closest free ground anywhere on the floor, by a fixed scan, so
+     * still the same tile on every client: a party has no way to agree that
+     * its escort waits outside. A floor built without a seeded spawn (none
+     * today) falls back to the solo rule, beside our own leader.
      */
     private partyEscortTile(taken: ReadonlySet<string>): GridPosition | null {
         const seed = this.mpSeededSpawn;
         const grid = this.entityGrid;
         if (!seed || !grid) {
-            return this.playerAdapter ? this.findAdjacentFreeTile(this.playerAdapter.position) : null;
+            return this.playerAdapter ? this.freeTileNear(this.playerAdapter.position) : null;
         }
-        return escortSpawnTile(
+        const party = [...this.mpSpawnAssignments(seed.x, seed.y).values()];
+        const ground = this.ringWalkable();
+        const free = (x: number, y: number) => !taken.has(`${x},${y}`) && !grid.getAt({ x, y });
+        return escortSpawnTile(seed, party, ground, free) ?? nearestStandableTile(
             seed,
-            this.mpSpawnAssignments(seed.x, seed.y).values(),
-            this.ringWalkable(),
-            (x, y) => !taken.has(`${x},${y}`) && !grid.getAt({ x, y }),
+            (x, y) => ground(x, y) && free(x, y) && !party.some(at => at.x === x && at.y === y),
+            Math.max(DungeonConfig.TILE.PATCHED.FLOOR_MAX_X, DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y),
         );
     }
 
@@ -15592,22 +15750,38 @@ export class DungeonScene extends BaseScene {
         for (const guest of STORY_GUESTS) {
             if (guest.dungeonId === dungeonId && (await this.storyDirector.dueBeat(guest.beat))) due.add(guest.beat);
         }
+        const solo = !this.session.isActive() && this.mayFieldLocalAllies();
         const pick = storyGuestFor({
             dungeonId,
             floor,
             bossFloor: opts.bossFloor,
-            solo: !this.session.isActive() && this.mayFieldLocalAllies(),
+            solo,
             beatDue: beat => due.has(beat),
-            carried: id => this.allyCarry.has(id),
+            carried: id => this.allyCarry.has(id) || this.heldBack?.has(id) === true,
         });
+        if (!solo) {
+            // A party opened with a guest along: it walks solo runs only.
+            for (const guest of STORY_GUESTS) {
+                const came = this.allyCarry.delete(guest.id);
+                const waited = this.heldBack?.delete(guest.id) === true;
+                if (came || waited) this.sayWentHome(guest.species);
+            }
+        }
         if (!pick || !this.entityGrid || !this.playerAdapter) return;
         const { guest } = pick;
+        const grid = this.entityGrid;
         const carry = this.allyCarry.get(guest.id);
+        // Held back since the floor it was to join on, it joins now.
+        const joins = pick.mode === 'join' || !carry;
+        const holdBack = () => this.holdBack(guest.id, { name: guest.species, carry }, opts.sameFloor === true);
         const stood = carry?.board?.position;
         const pos = stood && !this.entityGrid.getAt(stood)
             ? { ...stood }
-            : this.findAdjacentFreeTile(this.playerAdapter.position);
-        if (!pos) return;
+            : this.freeTileNear(this.playerAdapter.position);
+        if (!pos) {
+            holdBack();
+            return;
+        }
         const spriteInfo = getPMDSpriteInfo(guest.species);
         const level =
             carry?.stats.level ??
@@ -15617,7 +15791,11 @@ export class DungeonScene extends BaseScene {
         const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, guest.species, {
             animations: storyGuestLoadAnimations(guest, moves),
         });
-        if (!manager || !this.entityGrid) return;
+        if (this.entityGrid !== grid) return;
+        if (!manager) {
+            holdBack();
+            return;
+        }
         const stats = carry ? statsAfterRebuild(carry) : createEntityStats(guest.species, level);
         const entity = new EnemyEntity(
             guest.id,
@@ -15631,17 +15809,18 @@ export class DungeonScene extends BaseScene {
         );
         entity.isAlly = true;
         if (carry?.board) this.restoreBoardState(entity, carry.board);
-        this.entityGrid.add(entity);
+        grid.add(entity);
+        this.heldBack?.delete(guest.id);
         // Its own move links (doc 30 §1.6), across the stairs or a park.
         if (carry?.moveLinks) this.turnEngine?.setMoveLinks(entity.id, normalizeMoveLinks(moves, carry.moveLinks));
         // Its heal is a floor's, and a switch is no new floor: it healed the
         // whole party again on every one.
         if (opts.sameFloor) return;
-        if (pick.mode === 'carry' && guest.support?.kind === 'heal-per-floor') {
+        if (!joins && guest.support?.kind === 'heal-per-floor') {
             await this.storyGuestHeal(guest);
             return;
         }
-        if (pick.mode !== 'join') return;
+        if (!joins) return;
         await this.saveService.setStoryFlag(guest.flag);
         // The join lines wait for the floor to finish building (never
         // stall a floor build on a dialog the player has to advance).

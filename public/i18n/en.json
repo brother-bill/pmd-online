@@ -9035,7 +9035,8 @@
             },
             "row": {
                 "town": "Usable",
-                "town_aria": "usable in town"
+                "town_aria": "usable in town",
+                "held_by": "Held by {{name}}"
             }
         },
         "shop": {
@@ -11191,13 +11192,11 @@
                 "tips": "Tips",
                 "takings": "Takings",
                 "alreadyPaid": "This day was already paid.",
-                "banked": "Spinda holds {{share}} Poké for you until the run ends. It is not in your wallet yet.",
                 "paid": "You earned {{money}} Poké.",
                 "capped": "{{capped}} Poké went to Spinda's daily limit. Half pay above it.",
                 "split": "Takings split between {{chefs}} chefs, with a party bonus.",
-                "bank": "Spinda holds {{bank}} Poké for you this run.",
-                "runPaid": "The run pays {{money}} Poké ({{banked}} banked × {{mult}}).",
-                "stale": "Your bank from an earlier run paid {{money}} Poké.",
+                "runPaid": "The whole run paid {{money}} Poké.",
+                "stale": "Spinda also paid {{money}} Poké she still owed you from an earlier run.",
                 "starItem": "Three stars! Spinda hands you a {{item}}.",
                 "levelUp": "The café reached level {{level}}!",
                 "newBest": "A new best day on this layout!",
@@ -11208,8 +11207,11 @@
                 "saveLeave": "Save & leave",
                 "leave": "Leave the café",
                 "unlocked": "New at this level: {{list}}.",
-                "whenPaid": "A run pays when you lose a day, finish day 10, or pick Close the café while planning. Save & leave keeps the run, and its pay waits with it.",
-                "lastShare": "Today's {{share}} Poké goes into the run's pay."
+                "whenPaid": "Each day pays when it closes. Save & leave keeps the run, and you keep the pay. Finishing day 10 adds a bonus.",
+                "paidRun": "{{money}} Poké went into your wallet.",
+                "rate": "Today's share is {{share}} Poké. After day {{day}}, a run pays ×{{mult}} of every share so far, minus what it already paid.",
+                "runSoFar": "This run has paid you {{money}} Poké so far.",
+                "late": "Your save could not take {{money}} Poké just now. Spinda pays it the next time you walk in."
             },
             "tutorial": {
                 "resultsTitle": "Your first shift",
@@ -11285,12 +11287,13 @@
                 "bestCombo": "Best combo",
                 "mult": "Survival bonus",
                 "pay": "Your pay: {{money}} Poké",
-                "payWhy": "{{banked}} Poké banked × {{mult}}",
-                "nothingBanked": "Nothing was banked on this run.",
+                "payWhy": "{{earned}} Poké earned × {{mult}}, paid as each day closed",
                 "quests": "Quests completed",
                 "claimAtBoard": "(claim it at Spinda's board)",
                 "milestones": "Milestones",
-                "continue": "Continue"
+                "continue": "Continue",
+                "nothingOwed": "Nothing more to pay for this run.",
+                "payDaily": "{{earned}} Poké earned, paid as each day closed"
             },
             "reward": {
                 "boardTitle": "Spinda's Board",
@@ -11360,8 +11363,8 @@
                 "lookAround": "Look around",
                 "badCheckpoint": "That saved run couldn't be read, so it was set aside. Start a new run instead!",
                 "juiceBar": "Juice Bar",
-                "held": "Spinda holds {{money}} Poké for it",
-                "walkedAwayPaid": "Spinda hands you {{money}} Poké she was holding from a run you left."
+                "paidSoFar": "Paid so far: {{money}} Poké",
+                "owedPaid": "Spinda hands you {{money}} Poké she still owed you."
             },
             "daycard": {
                 "hint": "Press any key or tap to start.",
@@ -11420,7 +11423,7 @@
                 "walk": "Walk the room",
                 "retire": "Close the café",
                 "retireTitle": "Close the café?",
-                "retireBody": "The run ends here and pays for the days you served. Losing a day never pays less than closing before it.",
+                "retireBody": "The run ends here. The days you served are already paid. Losing a day never pays less than closing before it.",
                 "retireYes": "Close for good",
                 "retireNo": "Keep going",
                 "ready": "Ready",
@@ -11805,6 +11808,23 @@
                 "upgrades": "Upgrades on loan",
                 "start": "Start",
                 "back": "Back"
+            },
+            "recipes": {
+                "title": "Recipes",
+                "intro": "Take each ingredient from its crate and follow the steps. Then serve the dish at the table that ordered it.",
+                "today": "On today's menu",
+                "savedRun": "On your saved run's menu",
+                "others": "The café's other dishes",
+                "open": "Dishes you can cook",
+                "locked": "Dishes a higher café level opens",
+                "pay": "{{money}} Poké",
+                "seconds": "{{seconds}} s",
+                "timed": "Take it off at the doneness on the order ticket.",
+                "step": {
+                    "board": "Chop on the chopping board",
+                    "stove": "Cook on a stove",
+                    "plate": "Put on a clean plate"
+                }
             }
         },
         "rescue_code": {
@@ -19003,6 +19023,7 @@
             "use": "Use…",
             "use-aria": "Use the {{item}} on a Pokémon",
             "menu_hint": "Tap, Enter or Ⓐ to use it on a Pokémon.",
+            "menu_hint_take": "Tap, Enter or Ⓐ to take it back into the bag.",
             "in-party": "(party)",
             "no-roster": "No Pokémon on your team yet.",
             "left": {
@@ -21157,6 +21178,8 @@
                 "stranded": "Nobody on your team is left standing in the dungeon. Your team was sent back...",
                 "awaiting-return": "{{name}} lost connection. Your run waits up to {{minutes}} minutes for your team to come back...",
                 "caught-up": "You caught up with your team!",
+                "fell-behind": "{{name}} fell behind, and will catch up with you on the next floor.",
+                "went-home": "{{name}} went back to town. In a party, each player brings only their leader.",
                 "peer-defeated": "A teammate defeated {{name}}!",
                 "strike-lost": "{{name}}'s move didn't go through!",
                 "throw-lost": "{{name}}'s {{item}} throw didn't go through!",

@@ -4,7 +4,7 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { ENTITY_SHADOW_TINT } from '../../../shared/config/entity-shadow.config';
+import { TEAM_CIRCLE } from '../../../shared/config/entity-shadow.config';
 import { SPARKLE_GOLD } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import {
     MEGA_CYAN,
@@ -73,7 +73,7 @@ describe('the Mega look (owner 2026-12-21)', () => {
     });
 
     it('is told apart from the team shadow and the shiny sparkle by hue AND lightness', () => {
-        const golds = [ENTITY_SHADOW_TINT.team, Number.parseInt(SPARKLE_GOLD.color.slice(1), 16)];
+        const golds = [TEAM_CIRCLE.outer, Number.parseInt(SPARKLE_GOLD.color.slice(1), 16)];
         const violet = hueAndLuminance(MEGA_VIOLET);
         for (const gold of golds.map(hueAndLuminance)) {
             expect(hueGap(violet.hue, gold.hue)).toBeGreaterThan(90);
@@ -81,7 +81,7 @@ describe('the Mega look (owner 2026-12-21)', () => {
             const [hi, lo] = [Math.max(violet.luminance, gold.luminance), Math.min(violet.luminance, gold.luminance)];
             expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(3);
         }
-        expect(hueGap(hueAndLuminance(MEGA_CYAN).hue, hueAndLuminance(ENTITY_SHADOW_TINT.team).hue)).toBeGreaterThan(90);
+        expect(hueGap(hueAndLuminance(MEGA_CYAN).hue, hueAndLuminance(TEAM_CIRCLE.outer).hue)).toBeGreaterThan(90);
     });
 
     it('the glow breathes slowly between its bounds, and holds still under reduced motion', () => {

@@ -22,6 +22,7 @@ import {
     type SaveClosedVia,
 } from '../database/save-database-closed';
 import { SaveDatabaseDeletedService, isBareTransactionAbort, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
+import { SaveOpenPutAwayService } from '../database/save-open-put-away';
 import { SaveDatabaseOpenError } from '../database/open-save-database';
 import { SAVE_DISK_REPORT, SAVE_QUOTA_REPORT, isQuotaExceededError, isStorageDiskError } from '../database/save-storage-unavailable';
 import {
@@ -300,6 +301,9 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    not only for `reportRejection` and what reached the window
  *    (PMD-ONLINE-45: a closed save's `SaveNotWrittenError`, sent as an error
  *    by the tutorial skip's recovery and the road out).
+ *  - The page put away while the save was opening, and kept by the browser
+ *    (`save-open-put-away.ts`): the IndexedDB errors that leaves are not
+ *    sent, since the page reloads when it comes back.
  *  - The browser refusing to start media before a gesture
  *    (`isMediaStartRefusal`, PMD-ONLINE-10) is not sent either. Every
  *    `play()` the app makes catches its own refusal; this is the backstop
@@ -368,6 +372,7 @@ export function saveClosedTags(
 export class CrashReportService extends SharedCrashReportService {
     private readonly closedSave = inject(SaveDatabaseClosedService);
     private readonly deletedSave = inject(SaveDatabaseDeletedService);
+    private readonly openPutAway = inject(SaveOpenPutAwayService);
     private readonly appUpdate = inject(AppUpdateService);
     private readonly build = inject(BuildVersionService);
     private readonly foreignTally = new ForeignReportTally(tallyStorage, {
@@ -711,6 +716,10 @@ export class CrashReportService extends SharedCrashReportService {
      * it would have been sent, for a hold that lets it go.
      */
     private absorbSaveFailure(error: unknown, where: string, release: () => void): boolean {
+        if (this.openPutAway.absorbs(error)) {
+            console.info('[crash-report] (page put away while the save was opening, not reported: it reloads)', { where }, error);
+            return true;
+        }
         if (this.deletedSave.absorbs(error)) {
             // The browser deleted the save while it was opening
             // (PMD-ONLINE-14): the open reports that once, as a degradation.

@@ -113,6 +113,7 @@
         "emit:icon-manifest": "node --experimental-strip-types scripts/emit-sheet-manifest.ts icon",
         "sync:sprite-coverage": "node --experimental-strip-types scripts/sync-sprite-coverage.ts",
         "sync:sprite-joints": "node --experimental-strip-types scripts/sync-sprite-joints.ts",
+        "sync:shadow-sizes": "node --experimental-strip-types scripts/sync-shadow-sizes.ts",
         "generate:portrait-forms": "node --experimental-strip-types scripts/generate-portrait-forms.ts",
         "generate:portrait-own-faces": "node --experimental-strip-types scripts/generate-portrait-own-faces.ts",
         "audit:items": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-item-assets.ts",

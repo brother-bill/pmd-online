@@ -103,6 +103,7 @@ function standIn(options: StandInOptions = {}) {
         }),
         closeGateUi: vi.fn(),
         bankLootToStorage: vi.fn(async () => undefined),
+        signalCarriedRescues: vi.fn(),
         changeScene: vi.fn(async () => undefined),
     }) as Record<string, unknown>;
     const join = (dungeonId: string | null): Promise<unknown> =>

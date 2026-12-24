@@ -32,9 +32,9 @@ export interface HudRoomState {
     /** The bout waits on the hop-in. */
     readonly hop: boolean;
     /**
-     * A phone held upright, where the panels are sheets under the canvas
-     * (`colosseum-sheet.scss`): only the top bar and the scoreboard are left
-     * over the picture.
+     * A phone held upright, where the top bar, the scoreboard and the panels
+     * are all under the canvas (`colosseum-sheet.scss`): nothing is left over
+     * the picture, so the fight has all of it.
      */
     readonly upright: boolean;
     /** A phone held on its side. */
@@ -42,14 +42,13 @@ export interface HudRoomState {
 }
 
 export function hudRoom(state: HudRoomState, canvas: { w: number; h: number }): { x: number; y: number; w: number; h: number } {
+    if (state.upright) return { x: 0, y: HUD_FOOT_PX, w: canvas.w, h: canvas.h - 2 * HUD_FOOT_PX };
     const watching = state.stage === 'watching';
     let side = 0;
     let bottom = watching ? HUD_SCOREBOARD_PX : HUD_FOOT_PX;
-    if (!state.upright) {
-        if (state.stage === 'champion' && !state.panel) bottom = state.sideways ? CHAMPION_SIDEWAYS_PX : CHAMPION_PX;
-        else if (state.stage === 'placing') side = PLACEMENT_PANEL_PX;
-        else if (!watching || state.panel) side = HUD_SIDE_PANEL_PX;
-        if (watching && state.hop) bottom += HUD_HOP_PANEL_PX;
-    }
+    if (state.stage === 'champion' && !state.panel) bottom = state.sideways ? CHAMPION_SIDEWAYS_PX : CHAMPION_PX;
+    else if (state.stage === 'placing') side = PLACEMENT_PANEL_PX;
+    else if (!watching || state.panel) side = HUD_SIDE_PANEL_PX;
+    if (watching && state.hop) bottom += HUD_HOP_PANEL_PX;
     return { x: 0, y: HUD_TOP_PX, w: canvas.w - side, h: canvas.h - HUD_TOP_PX - bottom };
 }

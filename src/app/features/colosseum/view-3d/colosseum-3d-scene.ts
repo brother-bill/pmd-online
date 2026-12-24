@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { BALANCE } from '../../../shared/config/balance.config';
+import { SHADOW_WIDTH_PX, shadowSizeOf } from '../../../shared/config/entity-shadow.config';
 import { COLOSSEUM_3D } from '../config/colosseum-3d.config';
 import { drawnBoxAboutCentre, drawnFrameBoxes, type MeasurableTexture } from '../../multiplayer/lib/chat/bubble-anchor';
 import { PMD_DIRECTIONS } from '../../../shared/lib/grid/grid-util';
@@ -31,7 +32,7 @@ import { buildArena, flamePoints, groundPoint, heightGrid, propPoint, sunVisibil
 import { frameRect, placeCamera, settle, standingBox, type CameraGoal, type GroundRect, type ViewRect } from './colosseum-3d-camera';
 import { CrowdBatch, DecalBatch, MirrorTextures, SpriteCard, canvasTexture, type CardFrame, type CrowdBody, type CrowdWave } from './colosseum-3d-cards';
 import type { PmdAnimationSheet, PmdSpriteSheet } from '../../../shared/lib/three/pmd-sprite-sheets';
-import { ownerOf, readMirror, type MirrorFrameLike, type MirrorObject } from './colosseum-3d-mirror';
+import { ownerOf, readMirror, shadowCenter, type MirrorFrameLike, type MirrorObject } from './colosseum-3d-mirror';
 import { Colosseum3dStands } from './colosseum-3d-stands';
 
 /**
@@ -595,7 +596,8 @@ export class Colosseum3dScene {
         const contacts: { anchor: THREE.Vector3; w: number; shade: number }[] = [];
         for (const b of plan.bodies) {
             const k = sheetOf(b);
-            const anim = loaded.get(k)!.animations.get('Idle')!;
+            const sheet = loaded.get(k)!;
+            const anim = sheet.animations.get('Idle')!;
             const row = Math.max(0, PMD_DIRECTIONS.indexOf(STAND_FACING[b.stand]));
             const rect = sheetFrameRect(anim, row, 0);
             if (!rect) continue;
@@ -606,7 +608,7 @@ export class Colosseum3dScene {
             const list = perSheet.get(k) ?? [];
             const anchor = new THREE.Vector3(b.x / TILE, tierTop(b.row), b.y / TILE);
             const tall = (rect.h * shrink) / TILE;
-            contacts.push({ anchor, w: THREE.MathUtils.clamp(rect.w * shrink * CONTACT.widthPerTexel, 0.4, 0.9), shade: 1 - b.row * P.crowdRowDim });
+            contacts.push({ anchor, w: (SHADOW_WIDTH_PX[shadowSizeOf(sheet.dexId, sheet.variantId)] * shrink) / TILE, shade: 1 - b.row * P.crowdRowDim });
             list.push({
                 anchor,
                 quad: [-(rect.w / 2) * shrink, -anim.feetTexels * shrink, rect.w * shrink, rect.h * shrink],
@@ -697,13 +699,11 @@ export class Colosseum3dScene {
                 this.lines.add(o.x / TILE, o.y / TILE + h / 2, w, h, tint, o.alpha);
             }
         }
-        for (const s of mirror.sprites) {
-            if (s.role !== 'fighter' && s.role !== 'host') continue;
-            const o = s.obj;
-            // Wide as the frame's drawing, so the blob reaches past the feet either side.
-            const w = THREE.MathUtils.clamp((o.frame?.realWidth ?? 24) * CONTACT.widthPerTexel, CONTACT.minTiles, CONTACT.maxTiles);
-            const base = s.role === 'host' ? (this.hostBase.get(o) ?? o.y) : o.y;
-            this.shadows.add(o.x / TILE, (base + FEET_PX) / TILE, w, (w * 0.5) / SIN_PITCH, 0x000000, CONTACT.fighter * o.alpha);
+        // Each fighter's and host's own 2D shadow, where and as wide as the 2D scene draws it.
+        for (const o of mirror.shadows) {
+            const w = (o.displayWidth ?? 0) / TILE;
+            const at = shadowCenter(o);
+            this.shadows.add(at.x / TILE, at.y / TILE, w, (w * 0.5) / SIN_PITCH, 0x000000, CONTACT.fighter * o.alpha);
         }
         for (const p of layout.props) {
             if (p.role === 'flag' || p.role === 'banner') continue;
