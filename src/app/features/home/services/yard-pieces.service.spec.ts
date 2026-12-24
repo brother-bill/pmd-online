@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { usePacks } from '../../../shared/config/pack-assets';
+import { usePacks, useYardPieces } from '../../../shared/config/pack-assets';
 import { emptyPackHome, type PackHome } from '../view-3d/rooms/pack-home';
 import type { DecorPiece } from '../view-3d/rooms/pack-room-decor';
 import { YARD_ID } from '../view-3d/rooms/pack-yard';
@@ -49,8 +49,12 @@ describe('YardPiecesService', () => {
     beforeEach(() => {
         yards.length = 0;
         usePacks(true);
+        useYardPieces();
     });
-    afterEach(() => usePacks(false));
+    afterEach(() => {
+        usePacks(false);
+        useYardPieces(false);
+    });
 
     it('stands what is saved in the camp on show, again after a change, and takes it along when the camp goes', async () => {
         const { service, stage, home, settle } = setup();
@@ -89,8 +93,8 @@ describe('YardPiecesService', () => {
         expect(service.walls()).toEqual([]);
     });
 
-    it('does nothing at all without the packs', async () => {
-        usePacks(false);
+    it.each([['without the packs', () => usePacks(false)], ['while the yard is not open to pieces', () => useYardPieces(false)]])('does nothing at all %s', async (_, close) => {
+        close();
         const { service, stage, home, load, settle } = setup();
         service.load();
         home.set(homeOf(piece('a')));
@@ -98,5 +102,6 @@ describe('YardPiecesService', () => {
         await settle();
         expect(load).not.toHaveBeenCalled();
         expect(yards).toEqual([]);
+        expect(await service.surroundings()).toBeNull();
     });
 });

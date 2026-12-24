@@ -22807,6 +22807,8 @@
             "colliderMarkersHint": "Outlines every collider (physics bodies, map placeholders) and logs map clicks. Applies on the next map entry.",
             "netcodeLog": "Netcode log",
             "netcodeLogHint": "Prints the [MPSync] lines to the console. window.__mpDebug in the console overrides it.",
+            "yardPieces": "Yard decorating",
+            "yardPiecesHint": "Furnish the yard with the art packs' pieces. Visitors do not see them yet. Reload the page to see it.",
             "classicCamp": "Old art",
             "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it."
         },

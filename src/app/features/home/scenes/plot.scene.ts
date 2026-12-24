@@ -122,7 +122,7 @@ import { takenGround } from '../view-3d/rooms/pack-yard';
 import type { YardPlot } from '../view-3d/rooms/pack-yard-plot';
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
-import { packsOn } from '../../../shared/config/pack-assets';
+import { packsOn, yardPiecesOn } from '../../../shared/config/pack-assets';
 import { WARES_SHOP } from '../../../core/dialogs/wares-shop';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
@@ -2013,7 +2013,7 @@ export class PlotScene extends DistrictScene {
         if (this.roomScene || this.dialogBusy || this.departing || this.visitBusy || this.isUiCaptured()) return;
         if (!this.player?.sprite || this.player.inputLocked) return;
         this.friendPlots.lot.set(null);
-        if (this.livesInPacks() && this.camp3dWalk.stage()) await this.enterPackHome('yard');
+        if (this.livesInPacks() && yardPiecesOn() && this.camp3dWalk.stage()) await this.enterPackHome('yard');
         else await this.decorateGarden();
     }
 

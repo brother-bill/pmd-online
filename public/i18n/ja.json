@@ -22664,6 +22664,8 @@
             "generatorKeyHint": "オンのときは、フロアでEscを押すとグラウンドメニューの代わりにダンジョンジェネレーターが開きます。",
             "netcodeLog": "ネットコードログ",
             "netcodeLogHint": "[MPSync] の行をコンソールに出力します。コンソールの window.__mpDebug がこれより優先されます。",
+            "yardPieces": "庭の飾りつけ",
+            "yardPiecesHint": "アートパックの家具を庭に置けます。訪問者にはまだ見えません。ページを再読み込みすると反映されます。",
             "classicCamp": "以前のアート",
             "classicCampHint": "アートパックをオフにして、以前のキャンプ、花、家、店に戻します。ページを再読み込みすると反映されます。",
             "offsetOverlay": "オフセット点",

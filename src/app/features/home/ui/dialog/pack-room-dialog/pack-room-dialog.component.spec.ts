@@ -1,3 +1,4 @@
+import { MediaMatcher } from '@angular/cdk/layout';
 import { ApplicationRef, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
@@ -24,6 +25,7 @@ import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { HomeService } from '../../../services/home.service';
 import { PackHomeService } from '../../../services/pack-home.service';
 import { RoomSyncService } from '../../../services/room-sync.service';
+import { UI_PHONE_LAYOUT_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { usePacks } from '../../../../../shared/config/pack-assets';
 // Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
 import '../../../../../shared/config/model-registry';
@@ -37,6 +39,7 @@ afterEach(() => {
     localStorage.clear();
     usePacks(false);
     listed = CATALOG;
+    onPhone = false;
 });
 
 const CATALOG = [
@@ -49,6 +52,7 @@ const CATALOG = [
 const PAINTING = { name: 'R2_Painting_1', file: 2, label: 'Painting 1', kind: 'painting', size: [0.6, 0.05, 0.8], picture: 'R2_Painting_1', repeat: false, hangs: true };
 /** What the pack's list has in this test. */
 let listed: readonly unknown[] = CATALOG;
+let onPhone = false;
 const FENCE = { name: 'fence-1', file: NATURE_FILE, label: 'Fence 1', kind: 'fence', size: [1, 0.2, 0.8] as const, picture: 'fence-1', repeat: false };
 const LAMP: DecorState = {
     ...DECOR_IDLE, chosen: 'Lamp', piece: { id: 'R2_Lamp_1', file: 2, name: 'R2_Lamp_1' }, fits: true, canUndo: true, changed: true, unsaved: true,
@@ -78,6 +82,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
             { provide: NATURE_CATALOG_LOADER, useValue: async () => [FENCE] },
             { provide: HOME_LOOKS_LOADER, useValue: async () => ({ ...NO_LOOKS, walls: [{ file: 4, kind: 'paint' }, { file: 9, kind: 'paint' }] }) },
             { provide: SaveService, useValue: save },
+            { provide: MediaMatcher, useValue: { matchMedia: (media: string) => ({ media, matches: onPhone && media === UI_PHONE_LAYOUT_QUERY, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }) } },
             { provide: DIALOG_DATA, useValue: stay },
             { provide: SyncService, useValue: { markDirty: vi.fn() } },
             { provide: HomeService, useValue: { markDirty: vi.fn() } },
@@ -475,6 +480,38 @@ describe('the player\'s own home', () => {
         await tab('Garden');
         await click('[data-stay="garden"]');
         expect(close).toHaveBeenCalledWith('garden');
+    });
+
+    it('on a phone, keeps Save, Undo and Discard over the yard as named icons, and only while something is changed', async () => {
+        onPhone = true;
+        const { root, stage, create, settle, click } = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [] } }), saved());
+        const acts = () => [...root.querySelectorAll('[data-act="save"], [data-act="undo"], [data-act="discard"]')];
+        const note = () => root.querySelector('[data-testid="pack-room-unsaved"]');
+        expect(acts()).toEqual([]);
+        // Said to a screen reader all the same.
+        expect(note()?.textContent).toBe('Everything is saved');
+        expect(note()?.classList).toContain('sr-only');
+        const say = async (state: Partial<DecorState>) => {
+            create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, ...state });
+            await settle();
+        };
+        await say({ unsaved: true, canUndo: true });
+        expect(acts().map(each => [each.getAttribute('aria-label'), each.textContent?.trim()])).toEqual([['Save', ''], ['Undo', ''], ['Discard', '']]);
+        expect(root.querySelector('[data-testid="pack-room-pending"]')?.contains(acts()[0])).toBe(true);
+        root.querySelector<HTMLElement>('[data-act="save"]')!.focus();
+        await click('[data-act="save"]');
+        expect(stage.decorate).toHaveBeenLastCalledWith('save');
+        await say({});
+        expect(acts()).toEqual([]);
+        // The pressed icon is gone, and the focus is on a button all the same.
+        expect(document.activeElement).toBe(root.querySelector('[data-testid="pack-room-walk"]'));
+    });
+
+    it('on a phone, leaves the rooms their row of buttons', async () => {
+        onPhone = true;
+        const { root } = await mount(true, SHOWN, stay(), saved());
+        expect(root.querySelector('[data-testid="pack-room-pending"]')).toBeNull();
+        expect(root.querySelector('.top [data-act="save"]')).not.toBeNull();
     });
 
     it('lists what hangs on a wall at home, and not in the yard', async () => {

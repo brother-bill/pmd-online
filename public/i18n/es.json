@@ -22664,6 +22664,8 @@
             "generatorKeyHint": "Activado, Esc en un piso abre el generador de mazmorras en lugar del menú.",
             "netcodeLog": "Registro de red",
             "netcodeLogHint": "Imprime las líneas [MPSync] en la consola. window.__mpDebug en la consola lo anula.",
+            "yardPieces": "Decorar el patio",
+            "yardPiecesHint": "Amuebla el patio con las piezas de los packs de arte. Las visitas aún no las ven. Recarga la página para verlo.",
             "classicCamp": "Arte antiguo",
             "classicCampHint": "Desactiva los packs de arte: vuelven el campamento, las flores, la casa y la tienda de antes. Recarga la página para verlo.",
             "offsetOverlay": "Puntos de desplazamiento",

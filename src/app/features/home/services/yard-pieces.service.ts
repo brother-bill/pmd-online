@@ -1,7 +1,7 @@
 import { Injectable, InjectionToken, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { packsOn } from '../../../shared/config/pack-assets';
+import { yardPiecesOn } from '../../../shared/config/pack-assets';
 import type { CampStage } from '../view-3d/rooms/yard-camp-stage';
 import type * as YardDrawing from '../view-3d/camp/camp-yard';
 import type { DecorPiece } from '../view-3d/rooms/pack-room-decor';
@@ -47,18 +47,19 @@ export class YardPiecesService {
         effect(() => {
             const stage = this.walk.stage();
             const { pieces } = this.wanted();
-            if (!packsOn()) return;
+            if (!yardPiecesOn()) return;
             untracked(() => void this.stand(stage, pieces).catch(this.crashes.reportRejection('YardPieces.stand')));
         });
     }
 
     /** Read what the save has: on every arrival at the camp. */
     load(): void {
-        if (packsOn()) this.homes.load().catch(this.crashes.reportRejection('YardPieces.load'));
+        if (yardPiecesOn()) this.homes.load().catch(this.crashes.reportRejection('YardPieces.load'));
     }
 
-    /** The camp as it looks now, to stand round the yard while it is furnished; null where it is not drawn in 3D. */
+    /** The camp as it looks now, to stand round the yard while it is furnished; null where it is not drawn in 3D, or nothing may stand there. */
     async surroundings(): Promise<(() => YardScenery | null) | null> {
+        if (!yardPiecesOn()) return null;
         const { campAround } = await this.drawing();
         const stage = untracked(this.walk.stage);
         return stage && (() => campAround(stage));

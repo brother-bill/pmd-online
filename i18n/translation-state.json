@@ -452,6 +452,8 @@
         "devTools.toggle.offsetOverlayHint": ["427b2480fe4380f9","427b2480fe4380f9"],
         "devTools.toggle.tileGrid": ["33c8667296da35ba","33c8667296da35ba"],
         "devTools.toggle.tileGridHint": ["ea823a4ecbd135c8","ea823a4ecbd135c8"],
+        "devTools.toggle.yardPieces": ["85f48811f1a6dab9","85f48811f1a6dab9"],
+        "devTools.toggle.yardPiecesHint": ["35a432c44b06fa3e","35a432c44b06fa3e"],
         "devTools.width.label": ["87b3fefd5e618466","87b3fefd5e618466"],
         "devTools.width.narrow": ["ba227109ba7edbb4","ba227109ba7edbb4"],
         "devTools.width.wide": ["147170e793c6e58f","147170e793c6e58f"],

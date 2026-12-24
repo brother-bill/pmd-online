@@ -1,5 +1,5 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, type ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import {
     LibGameButtonDirective,
     LibGameCheckboxDirective,
@@ -17,6 +17,7 @@ import { CrashReportService } from '../../../../../core/services/crash-report/cr
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { HudIconComponent, type HudIconName } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
@@ -133,6 +134,8 @@ function doing(set: PackSet): string {
 }
 
 /** What is done to the room, beside it; the chosen piece's own buttons float over the piece. */
+/** What is done with changes, in the order of the panel's buttons. */
+const CHANGE_ACTS = ['save', 'undo', 'discard'] as const satisfies readonly (PackRoomDecorAct & RoomIconName)[];
 const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDecorAct[];
 
 /**
@@ -238,7 +241,16 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 </div>
                             }
                         </app-room-view>
-                        <app-room-switcher [rooms]="rooms" [selected]="selected()" (picked)="onPick($event)" />
+                        <app-room-switcher [rooms]="rooms" [selected]="selected()" [aside]="compact()" (picked)="onPick($event)" />
+                        @if (pending()) {
+                            <div #pendingActs class="acts pending" libRovingToolbar [attr.aria-label]="t('packRooms.decor.unsaved')" data-testid="pack-room-pending">
+                                @for (act of changeActs; track act) {
+                                    <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-act]="act" [attr.aria-label]="t(actKey(act))" [libTooltip]="t(actKey(act))" libTooltipPosition="below" [attr.aria-disabled]="(act === 'undo' && !canUndo()) || null" (click)="change(act)">
+                                        <app-room-icon [name]="act" />
+                                    </button>
+                                }
+                            </div>
+                        }
                         @if (decor().trying) {
                             <div class="idea" role="group" [attr.aria-label]="t('packRooms.idea.label')" data-testid="room-idea">
                                 <span role="status">{{ t('packRooms.idea.label') }}</span>
@@ -250,6 +262,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                     </div>
 
                         <div splitPanel class="panel">
+                            @if (!compact()) {
                             <div class="top">
                                 @if (!outside()) {
                                 <button type="button" libGameBtn class="wide" data-testid="pack-room-shuffle" [attr.aria-disabled]="shuffling() || null" (click)="shuffle()">
@@ -260,7 +273,8 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 <button type="button" libGameBtn variant="secondary" data-act="undo" [attr.aria-disabled]="!canUndo() || null" (click)="undo()"><app-room-icon name="undo" />{{ t(actKey('undo')) }}</button>
                                 <button type="button" libGameBtn variant="secondary" data-act="discard" [attr.aria-disabled]="!unsaved() || null" (click)="discard()"><app-room-icon name="discard" />{{ t(actKey('discard')) }}</button>
                             </div>
-                            <p class="note" [class.changed]="unsaved()" role="status" data-testid="pack-room-unsaved">{{ t(unsaved() ? 'packRooms.decor.unsaved' : 'packRooms.decor.allSaved') }}</p>
+                            }
+                            <p class="note" [class.changed]="unsaved()" [class.sr-only]="compact()" role="status" data-testid="pack-room-unsaved">{{ t(unsaved() ? 'packRooms.decor.unsaved' : 'packRooms.decor.allSaved') }}</p>
                             <p class="note" [class.sr-only]="!trouble()" role="status" data-testid="pack-room-chosen">{{ chosenText() }}</p>
                             <app-piece-card [piece]="entry() ?? null" [name]="chosenName()" [price]="chosenPrice()" [details]="chosenDetails()" [hint]="t(outside() ? 'packRooms.yard.choose' : 'packRooms.decor.choose')" />
                             <app-pmd-tab-strip [tabs]="tabs()" [selected]="tab()" [ariaLabel]="t('packRooms.panel.label')" (selectedChange)="open($event)" />
@@ -373,6 +387,8 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .float { display: flex; flex-direction: column; align-items: center; gap: 3px; }
             .acts { box-sizing: border-box; padding: 3px; border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); pointer-events: auto; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); }
             /* Four buttons and the arrows; the rest scroll. */
+            /* Beside the rooms' own bar, along the top: nothing of a piece's floats there. */
+            .pending { position: absolute; top: var(--ui-space-3); right: var(--ui-space-3); z-index: 3; display: flex; gap: 3px; --room-icon-size: var(--ui-icon-md); }
             .few { width: calc(4 * (var(--ui-icon-md) + 10px) + 3 * 3px + 2 * 14px + 12px); --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; --lib-game-scroll-strip-arrow-gap: 2px; }
             .named { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; }
             .named.blocked { outline: 2px solid #ff3b30; }
@@ -409,6 +425,7 @@ export class PackRoomDialogComponent {
     /** Whoever of the party is in the same room is seen here, with what they open, light and turn. */
     private readonly together = inject(RoomSyncService);
     private readonly leaving = inject(DestroyRef);
+    private readonly media = inject(PmdPointerMediaService);
 
     /** The gate, read once: a closed one renders the notice and builds nothing. */
     protected readonly allowed = packsOn();
@@ -577,6 +594,10 @@ export class PackRoomDialogComponent {
     private destroyed = false;
 
     constructor() {
+        // The icons go with the last change: whoever pressed one there is given the view's button.
+        effect(() => {
+            if (!this.pending() && untracked(this.pendingActs)?.nativeElement.contains(document.activeElement)) this.view()?.focusKeys();
+        });
         inject(DestroyRef).onDestroy(() => { this.destroyed = true; });
         if (!this.allowed) return;
         afterNextRender(() => void this.arrive());
@@ -701,6 +722,18 @@ export class PackRoomDialogComponent {
         if (!before || !stage || plan === before) return;
         const pieces = stage.pieces();
         this.reshape(plan, undefined, () => this.steps.update(steps => [...steps.slice(-59), { plan: before, pieces, after: JSON.stringify(stage.pieces()) }]));
+    }
+
+    /** The yard on a phone (owner 2026-12-23): what is done with changes stands over the view as icons, and only while there are any. */
+    protected readonly compact = computed(() => this.outside() && this.media.phone());
+    protected readonly pending = computed(() => this.compact() && this.unsaved() && !this.decor().trying);
+    protected readonly changeActs = CHANGE_ACTS;
+    private readonly pendingActs = viewChild<ElementRef<HTMLElement>>('pendingActs');
+
+    protected change(act: (typeof CHANGE_ACTS)[number]): void {
+        if (act === 'undo') this.undo();
+        else if (act === 'discard') void this.discard();
+        else this.perform(act);
     }
 
     protected readonly canUndo = computed(() => this.decor().canUndo || this.steps().length > 0);
