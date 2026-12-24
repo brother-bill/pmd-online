@@ -44,7 +44,7 @@ const PANELS = {
 interface Reading {
     /** What is missing, past an edge of the window, or over another panel, in words. Empty is the pass. */
     wrong: string[];
-    /** Whether any panel starts folded, and how many of the bar's own controls are cut off by it. */
+    /** How many of the three panels that fold are folded. */
     folded: number;
 }
 

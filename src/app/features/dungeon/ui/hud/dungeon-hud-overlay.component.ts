@@ -613,10 +613,10 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             }
 
             /* A big text size (hud-fit.ts, PhoneLayoutService.tight): the slot
-               is the whole row right of the log, and the bar stands at its right end, as wide as it needs. Contained,
-               because this slot spans all three of the frame's columns: at a
-               big text size the bar's width counted toward them, and the
-               frame grew past the screen's right edge with the map and the
+               is the whole row right of the log, and the bar stands at its
+               right end, as wide as it needs. Contained, because this slot
+               spans all three of the frame's columns: at a big text size the
+               bar's width counted toward them, and the frame grew past the screen's right edge with the map and the
                requests on it (#7763). Its width is also what hudBarStep
                reads, so nothing the bar draws can change it. */
             .hud-frame.tight .bar-slot {
