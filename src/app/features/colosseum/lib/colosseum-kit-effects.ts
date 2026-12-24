@@ -50,7 +50,7 @@ export function tutoredMoves(moves: readonly string[], move: string): string[] {
 }
 
 /** A fighter's base stat total, in the forme it fights as (a mega's own). 0 for a species the dex lacks. */
-function baseStatTotal(spec: ColosseumFighterSpec): number {
+export function baseStatTotal(spec: Pick<ColosseumFighterSpec, 'species' | 'mega'>): number {
     const stats = getPMDSpecies(spec.mega ? `${spec.species}-${spec.mega}` : spec.species)?.baseStats;
     return stats ? stats.hp + stats.atk + stats.def + stats.spa + stats.spd + stats.spe : 0;
 }
