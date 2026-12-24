@@ -5571,13 +5571,13 @@ export class DungeonScene extends BaseScene {
         // A shiny whose question was still open when the run was parked asks
         // again, once the floor is up. Alone, before the first turn; in a
         // party the round goes on around the question, as it does for a kill.
-        const asksAgain = freshEntry && (this.run.recruitAsks?.().length ?? 0) > 0;
-        const alone = this.mayFieldLocalAllies();
-        if (asksAgain && alone) {
-            await this.askOpenRecruits();
-            if (superseded()) return;
-        }
         const engine = this.turnEngine;
+        if (freshEntry && (this.run.recruitAsks?.().length ?? 0) > 0) {
+            engine.onFloorReady = async () => {
+                const answered = this.askOpenRecruits();
+                if (this.mayFieldLocalAllies()) await answered;
+            };
+        }
         engine.onRoundHeld = () => this.reportHeldRound(engine);
         engine.run().catch(error => {
             this.crashReports.reportRejection('dungeon/turn-loop')(error);
@@ -5586,7 +5586,6 @@ export class DungeonScene extends BaseScene {
                 this.offerDesyncRejoin();
             }
         });
-        if (asksAgain && !alone) void this.askOpenRecruits();
         // A guest who reached the fight after the host's stream had already
         // seen every guardian fall stands on an empty board: nothing would
         // ever remove an enemy to run the check, so it runs now (and holds

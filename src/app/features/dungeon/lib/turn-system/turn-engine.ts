@@ -729,6 +729,13 @@ export class TurnEngine implements TurnEngineContext {
         coat?: ShinyCoat;
     }) => Promise<'party' | 'storage' | null>;
 
+    /**
+     * The floor stands and the HUD shows it, and nobody has acted: asked
+     * once a floor build, and the first turn waits for it. Unset, nothing is
+     * awaited.
+     */
+    onFloorReady?: () => Promise<void>;
+
     /** A shiny fell and nobody will be asked about it: not the leader's own kill after all. */
     onRecruitPassed?: (coat: ShinyCoat) => void;
 
@@ -2181,6 +2188,8 @@ export class TurnEngine implements TurnEngineContext {
         this.store.setOnShopCarpet?.(this.dungeonState.isShopTileAt?.(at.x, at.y) === true);
 
         this.store.syncEntities(this.snapshotEntities());
+
+        if (this.onFloorReady) await this.tracked('floor-ready', this.onFloorReady());
 
         while (this.running && this.store.dungeonActive()) {
             // The bag hook (doc 88 §3): whatever the last round did to the
