@@ -24,7 +24,7 @@
  */
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE, getEnemyBpCap } from '../../app/shared/config/balance.config';
-import type { SpawnEntry } from '../../app/shared/config/dungeon-registry';
+import { bossAttackKit, type SpawnEntry } from '../../app/shared/config/dungeon-registry';
 import {
     PIT_ENTRY_LEVEL,
     isPitBossFloor,
@@ -240,9 +240,9 @@ export class PitRunSim extends OpeningRunSim {
         const level = pitBossLevel(this.floor);
         const isSwarm = count > 1;
         const scale = bossHpMultiplier({ extraMembers: this.teamBodies().length - 1, isSwarm, isRaid: false });
-        const moves = isSwarm
+        const moves = bossAttackKit(this.def.boss, species) ?? (isSwarm
             ? await getDefaultMoveset(species, level)
-            : await getBossMoveset(species, level, 9, Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.dl)));
+            : await getBossMoveset(species, level, 9, Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.dl))));
         const out: DungeonEntity[] = [];
         for (let i = 0; i < count; i++) {
             const boss = await makeBody(`boss-${this.floor}-${i}`, species, level, 'wild', false);
