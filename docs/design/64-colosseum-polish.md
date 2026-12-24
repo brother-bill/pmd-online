@@ -59,7 +59,8 @@ width. Rows are 44 px or more and text is 14 px or more. While a fighter is move
 on the grid, the sheet is short, so the stick and A under it still work, and it
 has a Back of its own.*
 
-*Built 2026-12-24, the last of it: nothing is drawn over the picture any more.
+*Built 2026-12-24, the last of it: only a move's card is drawn over the picture
+now, and only when a finger asks for it. It stops above the top bar.
 The top bar is a row of its own between L / START / R and the sheets, its buttons
 first and its readouts (the bout, hearts, purse) after them in the scroll. While
 a bout plays, the scoreboard with its speed buttons is a sheet too, with the

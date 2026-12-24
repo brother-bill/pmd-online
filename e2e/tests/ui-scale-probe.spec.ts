@@ -2016,9 +2016,10 @@ test.describe('portrait phone, 390x844', () => {
         await order.locator('button.move:not([aria-disabled="true"])').first().tap();
         const card = page.locator(BAND_SHEET.root).getByTestId('move-preview');
         await expect(card).toBeVisible();
-        const [cardBox, orderBox] = [(await card.boundingBox())!, (await order.boundingBox())!];
+        // Over the bar as well, so Pause under it still takes a finger (below).
+        const [cardBox, barBox] = [(await card.boundingBox())!, (await page.locator('.colosseum-bar').boundingBox())!];
         expect(cardBox.y).toBeGreaterThanOrEqual(0);
-        expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(orderBox.y);
+        expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(barBox.y);
 
         // ── the scoreboard with the pause card under it, off the stick and A ──
         await page.getByTestId('colosseum-pause-toggle').tap();
@@ -2029,6 +2030,11 @@ test.describe('portrait phone, 390x844', () => {
         for (const control of ['.stick-base', '.diamond']) {
             expect((await page.locator(control).boundingBox())!.y, `${control} is clear of the scoreboard`).toBeGreaterThanOrEqual(boardBox.y + boardBox.height);
         }
+        // The smallest phone, where it takes the band: the same floors, nothing cut off.
+        await page.setViewportSize({ width: 360, height: 640 });
+        await expect.poll(async () => (await page.locator('#game-container canvas').boundingBox())!.height, { message: 'the strip is refitted, 16:9 at this size' }).toBeCloseTo((360 * 9) / 16, 0);
+        await expectColosseumSheet(page, 'the paused scoreboard at 360x640', 'colosseum-scoreboard', board);
+        await page.setViewportSize(VIEWPORT);
 
         // ── the bout plays out, and its result ──
         await page.getByTestId('colosseum-speed-3').tap();
