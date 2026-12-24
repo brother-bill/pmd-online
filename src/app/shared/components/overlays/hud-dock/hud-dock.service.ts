@@ -203,6 +203,16 @@ export function hudBarInlineStart(
 }
 
 /**
+ * How far in from the screen's left edge the start lane reaches while it
+ * hangs from the TOP left (a touch screen on its side with its touch buttons
+ * up, owner 2026-12-23), px, safe area included; on `:root`, and unset
+ * everywhere else. What else belongs in that corner stands right of it: the
+ * gathering line, the scene replay banner, the 3D views' camera row and the
+ * café's ticket. On `:root` because the banners are not in the canvas box.
+ */
+export const HUD_DOCK_TOP_START_VAR = '--hud-dock-top-start';
+
+/**
  * The bottom-right HUD dock's registry (#3112).
  *
  * The chat pill, the house's Decorate/Residents buttons and the walk's
@@ -213,7 +223,7 @@ export function hudBarInlineStart(
  * in `phaser-game.component.html` lays them out.
  *
  * Orders in use, so a new item picks a free slot rather than guessing:
- * 0 the chat's resting form (the corner), 10 the "3D view" button a room
+ * 0 the chat (the start lane, or the row under an upright canvas), 10 the "3D view" button a room
  * (`Home3dWalkHostComponent`) or a camp (`Camp3dWalkHostComponent`) shows
  * while its 3D view is down after a failure; a room and its camp are never
  * up at once — 11 the camp's "[F6] On-screen
@@ -253,8 +263,8 @@ export class HudDockService {
 
     /**
      * The start lane's client rect, null while nothing is docked there. On a
-     * touch screen on its side it holds the floor's log along the top-left,
-     * and the deck caps the log at the room under it (`dockRoom` with this
+     * touch screen on its side, its buttons up, it holds the chat along the
+     * top-left, and the deck caps the chat at the room under it (`dockRoom` with this
      * rect, touch-deck-band.ts): the end row's own room stops at R, which is
      * on the other side of the screen.
      */

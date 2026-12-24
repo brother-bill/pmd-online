@@ -985,6 +985,13 @@ bands satisfy it, and so does the can, whose `buyPrice` is 400 and
 
 ## §8 UI: the crafting dialog
 
+**Since 2026-12-23** the recipe list and the recipe each scroll on their own,
+with the amount and Craft under the recipe (doc 29 §8a), so `pageSize="auto"`
+and the pager below are history. The component's own doc says what the layout
+rests on. On a phone held sideways the filter stands over the list alone, the
+piece is one line and the refusal is said beside Craft, so at least two
+materials show in full.
+
 `features/town/ui/dialog/crafting-dialog/crafting-dialog.component.ts`
 is opened by `PlotScene`'s verb dispatcher (`plot.scene.ts:1900-1946`) with
 `DialogService.open<CraftingDialogComponent, CraftingDialogData, void>`. Its
@@ -1403,7 +1410,11 @@ above still hold except where it says so._
   is made once.
 - **Say where a short ingredient comes from.** Under a short input or a
   missing tool: the station that makes it, the haul biomes, the pond, the
-  workshop shelf, Kecleon's counter, dungeon floors (`materialSources`).
+  Workshop shelf at Sudowoodo Wares, Sudowoodo Wares itself for a watering
+  can, Kecleon's counter, dungeon floors (`materialSources`).
+  The haul is said as kinds of place, never as dungeon names (owner
+  2026-12-23). Since then "craft it under ..." is a button that goes to that
+  recipe.
 - **Undiscovered recipes are silhouettes.** The row says only what kind of
   thing it makes ("Undiscovered statue"), the art is a dark shape, and the
   detail names the shelf and the biomes whose clears can teach the scroll.
