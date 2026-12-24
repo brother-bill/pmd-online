@@ -649,8 +649,8 @@ export const BALANCE = {
      * `inverted-arena.ts`; the HP shares that turn it are its config row).
      * `quarterTurnMs`: one 90° turn of the view, eased at a steady speed,
      * so the 90° to 180° step and the turn back from 180° on the last hit
-     * take one and two of these. `invertMs`: the colors going negative as
-     * the fight opens, and coming back as it ends. `swayPeriodMs` and
+     * take one and two of these. `invertMs`: the arena's own colors coming
+     * in as the fight opens, and going as it ends. `swayPeriodMs` and
      * `swayDegrees`: one swing of a hanging prop, there and back, and how
      * far it swings each way.
      */

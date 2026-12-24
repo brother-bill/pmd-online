@@ -49,6 +49,15 @@ function sprite(
 }
 
 describe('chatBubbleAnchor — the tail just over the drawn head', () => {
+    it('goes up the way the body stands when the view is turned, and says the turn', () => {
+        const straight = chatBubbleAnchor(sprite(null, 40, { x: 100, y: 200 }));
+        expect(straight).not.toHaveProperty('rotation');
+        const half = chatBubbleAnchor({ ...sprite(null, 40, { x: 100, y: 200 }), rotation: -Math.PI });
+        expect(half.x).toBeCloseTo(100, 9);
+        expect(half.y - 200).toBeCloseTo(200 - straight.y, 9);
+        expect(half.rotation).toBe(-Math.PI);
+    });
+
     it('sits within a few px over a small species (Pikachu, Idle 40x56)', () => {
         // Drawn top 20 px above the centre of a 56 px frame: row 8.
         const { texture, readAlpha } = atlas('Idle_Anim_0025_0000', 40, 56, [8, 9, 8, 10]);

@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { chatBubbleAnchor, type BubbleAnchorSprite } from './bubble-anchor';
+import { chatBubbleAnchor, raisedPoint, type BubbleAnchorSprite, type OverheadPoint } from './bubble-anchor';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 
 /** One entity's visible items, in arrival order. Coordinates are bottom anchors. */
@@ -8,7 +8,7 @@ export class OverheadStack {
     private lastTime: number;
 
     constructor(
-        private readonly anchor: () => { x: number; y: number },
+        private readonly anchor: () => OverheadPoint,
         private readonly reducedMotion = prefersReducedMotion(),
         private readonly clock: () => number = () => performance.now(),
     ) {
@@ -38,10 +38,9 @@ export class OverheadStack {
         this.slots.delete(key);
     }
 
-    position(key: object): { x: number; y: number } {
+    position(key: object): OverheadPoint {
         this.advance();
-        const anchor = this.anchor();
-        return { x: anchor.x, y: anchor.y - Math.round(this.slots.get(key)?.rise ?? 0) };
+        return raisedPoint(this.anchor(), Math.round(this.slots.get(key)?.rise ?? 0));
     }
 
     private advance(): void {

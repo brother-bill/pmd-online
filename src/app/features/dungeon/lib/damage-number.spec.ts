@@ -150,6 +150,26 @@ describe('the damage number', () => {
         expect(done).toBe(true);
     });
 
+    it('stands upright over the body it is about while the view is turned, and goes back with it', () => {
+        const { label, scene, at } = harness();
+        const turnable = Object.assign(label, {
+            x: 50, rotation: 0,
+            setPosition: (x: number, y: number) => Object.assign(label, { x, y }),
+            setRotation: (rotation: number) => Object.assign(label, { rotation }),
+        });
+        let rotation = -Math.PI;
+        const stand = { pivot: { x: 50, y: 114 }, rotation: () => rotation };
+        floatDamageNumber(scene, turnable as unknown as Phaser.GameObjects.Text, 100, 0, () => {}, { stand });
+        // 14 over the pivot on the screen is 14 under it on the board.
+        expect(turnable.y).toBeCloseTo(128, 6);
+        expect(turnable.rotation).toBe(-Math.PI);
+        at(1);
+        expect(turnable.y).toBeCloseTo(128 + DAMAGE_NUMBER.risePx, 6);
+        rotation = 0;
+        at(0);
+        expect(turnable).toMatchObject({ x: 50, y: 100, rotation: 0 });
+    });
+
     it('under reduced motion, holds still and only fades', () => {
         const { label, scene, at } = harness();
         floatDamageNumber(scene, label as unknown as Phaser.GameObjects.Text, 100, 0, () => {}, { reducedMotion: true });

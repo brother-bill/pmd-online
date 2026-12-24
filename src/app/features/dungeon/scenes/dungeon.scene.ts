@@ -71,6 +71,7 @@ import { DungeonStateManager } from '../lib/dungeon-state';
 import { runFloorLootKey } from '../lib/run-loot-key';
 import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 import { enableDungeonYSort } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
+import { viewTurnOf } from '../../../shared/lib/pokemon-sprite/view-turn';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../story/services/story-say.service';
 import { HANDBOOK } from '../../../core/services/handbook/handbook';
@@ -460,7 +461,7 @@ import type { PmdPitPartyMember } from '../../../core/services/database/database
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { createDamageNumber, floatDamageNumber } from '../lib/damage-number';
 import { ChatBubbleManager } from '../../multiplayer/lib/chat/chat-bubbles';
-import { chatBubbleAnchor } from '../../multiplayer/lib/chat/bubble-anchor';
+import { chatBubbleAnchor, raisedPoint, type OverheadPoint } from '../../multiplayer/lib/chat/bubble-anchor';
 import { TurnClockLayer, visibleTurnClocks } from '../../multiplayer/lib/turn-clock';
 import { getEmoteDef } from '../../../shared/config/emotes/emote-registry';
 import type { EmoteStage } from '../../multiplayer/lib/chat/emote-stage';
@@ -474,7 +475,7 @@ import { keyName } from '../../../shared/lib/controls-labels/controls-labels';
 import { WalkUpPrompt } from '../../../shared/lib/walk-up-prompt/walk-up-prompt';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { LibGamepadButton } from '@singularity/ngx-ui';
-import { deltaToDir, dirToDelta } from '../../../shared/lib/grid/grid-util';
+import { deltaToDir, dirToDelta, rotateStepQuarterTurns } from '../../../shared/lib/grid/grid-util';
 import { dungeonTalkReach, facedTarget, isStairsSpot, stairsSpot, talkMove, talkSpot } from './dungeon-talk-prompt';
 import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
@@ -2287,7 +2288,7 @@ export class DungeonScene extends BaseScene {
         );
         // Just over the speaker's own drawn head (bubble-anchor.ts), which
         // also keeps it still when Idle's taller frame swaps in for Walk's.
-        const bubbleAnchor = (key: string): { x: number; y: number } | null => {
+        const bubbleAnchor = (key: string): OverheadPoint | null => {
             const sprite = key === 'self' ? this.player?.sprite : this.partyPresence.ghosts.get(key)?.sprite;
             return sprite?.visible ? chatBubbleAnchor(sprite) : null;
         };
@@ -4029,7 +4030,7 @@ export class DungeonScene extends BaseScene {
      * empty in solo and with one player standing, so this draws nothing
      * there.
      */
-    private updateTurnClocks(head: (key: string) => { x: number; y: number } | null): void {
+    private updateTurnClocks(head: (key: string) => OverheadPoint | null): void {
         if (!this.turnClocks) return;
         const views =
             this.floorSync.isSyncing() && this.dungeonTurnStore.dungeonActive()
@@ -4045,7 +4046,7 @@ export class DungeonScene extends BaseScene {
                 if (!at) return null;
                 // Above a chat bubble the speaker already has up, not over it
                 const chat = this.chatBubbles?.extentOf(key);
-                return chat ? { x: at.x, y: at.y - chat.height - 1 } : at;
+                return chat ? raisedPoint(at, chat.height + 1) : at;
             },
         );
     }
@@ -6053,7 +6054,10 @@ export class DungeonScene extends BaseScene {
                 if (left <= 0) this.activeDamageLabels.delete(entityId);
                 else this.activeDamageLabels.set(entityId, left);
             },
-            { reducedMotion: prefersReducedMotion() },
+            {
+                reducedMotion: prefersReducedMotion(),
+                stand: { pivot: { x, y: baseY + 2 + tile / 2 }, rotation: () => -viewTurnOf(this).radians || 0 },
+            },
         );
     }
 
@@ -6740,13 +6744,12 @@ export class DungeonScene extends BaseScene {
         const sprite = this.player?.sprite;
         const camera = this.cameras.main;
         if (!sprite?.active || !camera) return null;
-        const offsetY = hudBarFollowOffsetY(this.hudBarFramingCover(), camera.height, zoom ?? camera.zoom);
         return followRestCenter(
             {
                 scrollX: camera.scrollX, scrollY: camera.scrollY,
                 width: camera.width, height: camera.height,
                 originX: camera.originX, originY: camera.originY,
-                followOffset: { x: camera.followOffset.x, y: offsetY },
+                followOffset: this.hudBarOffset(zoom ?? camera.zoom),
                 useBounds: bounds && camera.useBounds,
                 clampX: x => camera.clampX(x),
                 clampY: y => camera.clampY(y),
@@ -6759,12 +6762,24 @@ export class DungeonScene extends BaseScene {
      * Follow the leader above the HUD's bottom bar (doc 69 §12 risk 1): the
      * camera's vertical offset is half the height the bar covers, so the
      * leader stands in the middle of what is left. Framing only.
+     *
+     * Phaser keeps the offset in board directions, so under a turned view
+     * (`view-turn.ts`) it is turned back with it: left as it was, the half
+     * turn of Giratina's arena held the leader down behind the bar.
      */
     private frameHudBar(): void {
         const camera = this.cameras.main;
         if (!camera?.followOffset) return;
-        const y = hudBarFollowOffsetY(this.hudBarFramingCover(), camera.height, camera.zoom);
+        const { x, y } = this.hudBarOffset(camera.zoom);
+        if (camera.followOffset.x !== x) camera.followOffset.x = x;
         if (camera.followOffset.y !== y) camera.followOffset.y = y;
+    }
+
+    /** The follow's offset for the HUD bar at `zoom`, in the board's directions. */
+    private hudBarOffset(zoom: number): { x: number; y: number } {
+        const up = hudBarFollowOffsetY(this.hudBarFramingCover(), this.cameras.main.height, zoom);
+        const { dx, dy } = rotateStepQuarterTurns(0, up, -viewTurnOf(this).quarters);
+        return { x: dx, y: dy };
     }
 
     /**
