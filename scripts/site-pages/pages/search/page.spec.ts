@@ -159,6 +159,17 @@ test('a row is also found by its name and its page’s, but never by its page’
     assert.deepEqual(hrefs('bug moves'), ['/wiki/moves/bug/']);
 });
 
+test('spaces and hyphens in a row’s name do not count', () => {
+    for (const query of ['uturn', 'u turn', 'U-Turn', 'uturn move', 'bug uturn']) assert.deepEqual(hrefs(query), ['/wiki/moves/bug/#uturn'], query);
+    for (const query of ['flame thrower', 'flame-thrower', 'flame thrower move', 'fire flame thrower', 'flame thr']) {
+        assert.deepEqual(hrefs(query), ['/wiki/moves/fire/#flamethrower'], query);
+    }
+    assert.deepEqual(hrefs('firefang'), ['/wiki/moves/fire/#firefang']);
+    assert.deepEqual(hrefs('psychicf'), ['/wiki/moves/psychic/#psychicfangs'], 'the start of a name is enough');
+    assert.deepEqual(hrefs('turnu'), [], 'the words keep their order');
+    assert.deepEqual(hrefs('lamethrower'), [], 'and start where a word does');
+});
+
 test('the status line counts the results, says what was searched, and says when the list is cut', () => {
     assert.equal(statusLine(12, ' friend   area '), '12 results for friend area');
     assert.equal(statusLine(1, 'pond'), '1 result for pond');

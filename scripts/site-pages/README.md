@@ -128,8 +128,9 @@ output, so a new page is searchable the day it lands.
   then one heading (the result links to `#<id>`), the description, the
   body. A named row is a result too: it is listed by its name, opens the page
   at that row, and says which page it is on. A name typed in full comes
-  first, then pages, then the other rows. One polite status line counts
-  them ("12 results for friend area").
+  first, then pages, then the other rows, and spaces and hyphens in it do not
+  count (`uturn` finds U-turn, `flame thrower` Flamethrower). One polite
+  status line counts them ("12 results for friend area").
 - **lastmod:** the form is in the header, outside what `lastmod.ts` hashes
   (title, description, `<main>`), so it moves no page's date.
 

@@ -82,12 +82,15 @@ test('the real pages build into a fixture build and pass the check, leaving the 
     assert.ok(!indexed.includes(SEARCH_PATH), 'the search page is not in its own index');
     assert.deepEqual(new Set(indexed), new Set(result.pages.map(page => page.path).filter(path => isIndexedPath(path, SEARCH_PATH))));
     // Every move's name, typed into the search, lists that move first, by its
-    // name, and opens its row on its type's page (doc 101 §8 ticket 1).
-    const lost = moveFacts().filter(move => {
-        const [best] = search(indexPages, move.name);
-        return best?.href !== moveHref(move) || best.row !== move.name;
-    });
-    assert.deepEqual(lost.map(move => move.name), [], 'moves the search does not find by name');
+    // name, and opens its row on its type's page (doc 101 §8 ticket 1). So
+    // does the name with its spaces and hyphens left out.
+    for (const typed of [(name: string) => name, (name: string) => name.replace(/[\s-]+/g, '')]) {
+        const lost = moveFacts().filter(move => {
+            const [best] = search(indexPages, typed(move.name));
+            return best?.href !== moveHref(move) || best.row !== move.name;
+        });
+        assert.deepEqual(lost.map(move => typed(move.name)), [], 'moves the search does not find by name');
+    }
     assert.equal(moveFacts().length, 892, 'every move of the game was searched for');
 });
 

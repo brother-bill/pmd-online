@@ -26,6 +26,9 @@
  * when its name has every term, or when its name has one and its page's h1
  * has the rest (`flamethrower fire`, `tackle move`). A result named exactly
  * what was typed comes first of all; otherwise a page comes before a row.
+ * Spaces and hyphens in a row's name do not count: `uturn` and
+ * `flame thrower` are exactly U-turn and Flamethrower. The start of a name
+ * typed that way (`firepu` for Fire Punch) is a match too, listed last.
  */
 
 /** One page of the index (`SearchEntry` in `core/search-index.ts`). */
@@ -67,9 +70,16 @@ export function fold(text: string): string {
         .toLowerCase();
 }
 
+/** A text's words, folded. */
+function words(text: string): string[] {
+    return fold(text)
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean);
+}
+
 /** The query's terms, folded, each once. */
 export function queryTerms(query: string): string[] {
-    return [...new Set(fold(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean))];
+    return [...new Set(words(query))];
 }
 
 const WORD = /[\p{L}\p{N}]/u;
@@ -89,7 +99,13 @@ interface Folded {
     headings: string[];
     description: string;
     text: string;
-    rows: string[];
+    rows: FoldedRow[];
+}
+
+/** A row's name, and the name run together from each of its words on (`Fire Punch`: `firepunch`, `punch`). */
+interface FoldedRow {
+    name: string;
+    joined: string[];
 }
 
 const folded = new WeakMap<SearchPage, Folded>();
@@ -104,11 +120,33 @@ function foldPage(page: SearchPage): Folded {
             headings: page.headings.map(([, text]) => fold(text)),
             description: fold(page.description),
             text: fold(page.text),
-            rows: (page.rows ?? []).map(([, name]) => fold(name)),
+            rows: (page.rows ?? []).map(([, name]) => ({
+                name: fold(name),
+                joined: words(name).map((_, i, all) => all.slice(i).join('')),
+            })),
         };
         folded.set(page, entry);
     }
     return entry;
+}
+
+/**
+ * How a row answers the query, or null when it does not: whether its name
+ * is what was typed, spaces and hyphens aside, and its rank (0 the name has
+ * it all, 1 the name and its page's h1 do, 4 only the start of the name run
+ * together does).
+ */
+function matchRow(row: FoldedRow, h1: string, typed: string[]): { rank: number; exact: boolean; inName: number } | null {
+    const [whole] = row.joined;
+    const terms = [...new Set(typed)];
+    const inName = terms.filter(term => hasTerm(row.name, term)).length;
+    if (whole === typed.join('')) return { rank: 0, exact: true, inName };
+    if (inName === terms.length) return { rank: 0, exact: false, inName };
+    // The words the page's h1 does not already account for: `uturn` of `uturn move`.
+    const own = typed.filter(term => !hasTerm(h1, term)).join('');
+    if (whole === own || (inName > 0 && terms.every(term => hasTerm(row.name, term) || hasTerm(h1, term)))) return { rank: 1, exact: false, inName };
+    const starts = (text: string) => text !== '' && row.joined.some(joined => joined.startsWith(text));
+    return starts(typed.join('')) || starts(own) ? { rank: 4, exact: false, inName } : null;
 }
 
 /** What a result sorts by within its rank, beside its name. */
@@ -121,6 +159,7 @@ interface Ranked extends SearchResult {
 
 /** The pages and the rows that have every term of the query, best first. No terms, no results. */
 export function search(pages: readonly SearchPage[], query: string): SearchResult[] {
+    const typedWords = words(query);
     const terms = queryTerms(query);
     if (terms.length === 0) return [];
     const all = (text: string) => terms.every(term => hasTerm(text, term));
@@ -129,21 +168,20 @@ export function search(pages: readonly SearchPage[], query: string): SearchResul
     const results: Ranked[] = [];
     for (const page of pages) {
         const f = foldPage(page);
-        f.rows.forEach((name, i) => {
-            const inName = terms.filter(term => hasTerm(name, term));
-            if (inName.length === 0 || !terms.every(term => inName.includes(term) || hasTerm(f.h1, term))) return;
+        f.rows.forEach((row, i) => {
+            const match = matchRow(row, f.h1, typedWords);
+            if (!match) return;
             const [id, text] = page.rows![i];
-            const whole = inName.length === terms.length;
             results.push({
                 page,
                 href: `${page.path}#${id}`,
                 heading: null,
                 row: text,
-                rank: whole ? 0 : 1,
+                rank: match.rank,
                 name: text,
-                exact: whole && isExact(name),
-                inH1: whole,
-                inTitle: inName.length,
+                exact: match.exact,
+                inH1: match.rank === 0,
+                inTitle: match.inName,
             });
         });
         let rank: number;
