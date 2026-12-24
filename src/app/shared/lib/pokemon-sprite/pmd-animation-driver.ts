@@ -9,7 +9,7 @@ import { PokemonAccessoryRig, sameAccessoryFit, wornAccessoryFit } from './pokem
 import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type { AccessoryDefinition, OffsetData } from '../sprites/accessory-pose';
 import { hasLiveAnimationFrames, hasLiveTextureFrame } from './animation-lifetime';
-import { PMD_DIRECTIONS, pmdDirIndex } from '../grid/grid-util';
+import { PMD_DIRECTIONS } from '../grid/grid-util';
 import {
     ANIMATION_FALLBACKS,
     DECOY_ANIMATIONS,
@@ -26,6 +26,7 @@ import type { SpriteFaultReason } from './sprite-fallback';
 import { dungeonActorDepth, isDungeonYSorted } from './dungeon-depth';
 import { drawnDirection } from './drawn-direction';
 import type { DrawnDirection } from './drawn-direction';
+import { atlasDraws, loadedAtlasFrames } from './sheet-directions';
 import type { Direction8 } from '../../types/grid';
 import { portraitCoatOf } from '../portraits/portrait-face';
 import { drawsMegaArt } from '../sprites/sprite-variant';
@@ -622,9 +623,9 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const animName = this.resolveLoadedAnim(manager, 'Idle', direction);
         const hasIdle = animName === 'Idle';
 
-        // A rest the sheet does not draw this way (Farigiraf's Idle has no
-        // `left` or `right`, 2026-12-13) stands still on Walk's first frame
-        // in it, when no row 45° off is drawn either (`drawnDirection`).
+        // A rest the sheet does not draw this way stands still on Walk's
+        // first frame in it, when no row 45° off is drawn either
+        // (`drawnDirection`).
         const drawn = this.resolveDrawn(manager, animName, direction, animName !== 'Walk');
         this.currentDirection = this.facingAfter(drawn, direction);
         if (drawn.kind === 'walk-still' && this.holdWalkStill(manager, drawn.direction)) return;
@@ -1202,19 +1203,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
     getAvailableDirections(animName: string): Direction8[] {
         const manager = this.live();
-        if (!manager) return [];
-        const atlas = manager._getAnimAtlasKey(animName);
-        if (!atlas || !this.scene.textures.exists(atlas)) return [];
-
-        const available: Direction8[] = [];
-        for (const dir of PMD_DIRECTIONS) {
-            const idx = this.pad3(pmdDirIndex(dir));
-            const fname = `${animName}-Anim_${idx}_000.png`;
-            if (this.hasFrame(this.scene, atlas, fname)) {
-                available.push(dir);
-            }
-        }
-        return available;
+        if (!manager || !this.scene.textures.exists(manager._getAnimAtlasKey(animName))) return [];
+        return manager.getAvailableDirections(animName);
     }
 
     private spritesAlive(): boolean {
@@ -1452,14 +1442,6 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         for (const owned of this.ownedManagers.splice(0)) owned.destroy();
     }
 
-    private hasFrame(scene: Phaser.Scene, atlas: string, frame: string): boolean {
-        return !!scene.textures.getFrame(atlas, frame);
-    }
-
-    private pad3(n: number): string {
-        return n.toString().padStart(3, '0');
-    }
-
     /**
      * Resolve an animation NAME the same way `resolvePlayableDirection`
      * resolves a direction: if the requested one was never loaded (a role's
@@ -1593,7 +1575,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * The row a sheet draws for `direction` (or the row that stands in for
      * it): `drawnDirection`'s rule over what this sprite really has, a row
      * being playable when its frame is in the atlas AND its animation was
-     * registered (the manager registers only `available_directions`).
+     * registered (the manager registers the rows the atlas has).
      */
     private resolvePlayableDirection(
         manager: PokemonSpriteManager,
@@ -1625,11 +1607,9 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
     /** Is `animName`'s row for `d` in its atlas and registered as an animation? */
     private rowPlayable(manager: PokemonSpriteManager, animName: string, d: Direction8): boolean {
-        const atlas = manager._getAnimAtlasKey(animName);
-        if (!atlas || !this.scene.textures.exists(atlas)) return false;
-        const fname = `${animName}-Anim_${this.pad3(pmdDirIndex(d))}_000.png`;
-        if (!this.hasFrame(this.scene, atlas, fname)) return false;
-        return this.scene.anims.exists(manager.getAnimationKey(animName, d));
+        const frames = loadedAtlasFrames(this.scene.textures, manager._getAnimAtlasKey(animName));
+        return !!frames && atlasDraws(`${animName}-Anim`, frames, d) &&
+            this.scene.anims.exists(manager.getAnimationKey(animName, d));
     }
 
     /** The sheet row to play for a resolution (`direction` itself when there is none). */
