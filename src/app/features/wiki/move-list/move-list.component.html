@@ -1,0 +1,136 @@
+@let current = filters();
+<div class="filters">
+    <label class="field">
+        <span>{{ t('story.wiki.moveList.filter.name') }}</span>
+        <input #nameField type="search" autocomplete="off" spellcheck="false" data-filter="name"
+            [value]="current.name" (input)="setFilter('name', $event)">
+    </label>
+    <label class="field">
+        <span>{{ t('story.moveDetails.label.type') }}</span>
+        <select data-filter="type" (change)="setFilter('type', $event)">
+            <option value="" [selected]="current.type === ''">{{ t('story.wiki.moveList.filter.any-type') }}</option>
+            @for (option of typeOptions(); track option.value) {
+                <option [value]="option.value" [selected]="current.type === option.value">{{ option.label }}</option>
+            }
+        </select>
+    </label>
+    <label class="field">
+        <span>{{ t('story.moveDetails.label.range') }}</span>
+        <select data-filter="range" (change)="setFilter('range', $event)">
+            <option value="" [selected]="current.range === ''">{{ t('story.wiki.moveList.filter.any-range') }}</option>
+            @for (option of rangeOptions(); track option.value) {
+                <option [value]="option.value" [selected]="current.range === option.value">{{ option.label }}</option>
+            }
+        </select>
+    </label>
+    <label class="field">
+        <span>{{ t('story.moveDetails.label.category') }}</span>
+        <select data-filter="category" (change)="setFilter('category', $event)">
+            <option value="" [selected]="current.category === ''">{{ t('story.wiki.moveList.filter.any-category') }}</option>
+            @for (option of categoryOptions(); track option.value) {
+                <option [value]="option.value" [selected]="current.category === option.value">{{ option.label }}</option>
+            }
+        </select>
+    </label>
+    <label class="field">
+        <span>{{ t('story.wiki.moveList.filter.learned-by') }}</span>
+        <select data-filter="learned-by" (change)="setFilter('learnedBy', $event)">
+            <option value="" [selected]="current.learnedBy === ''">{{ t('story.wiki.moveList.filter.any-pokemon') }}</option>
+            @for (name of species(); track name) {
+                <option lang="en" [value]="name" [selected]="current.learnedBy === name">{{ name }}</option>
+            }
+        </select>
+    </label>
+    <label class="field">
+        <span>{{ t('story.wiki.moveList.filter.how') }}</span>
+        <select data-filter="how" (change)="setFilter('how', $event)">
+            <option value="" [selected]="current.how === ''">{{ t('story.wiki.moveList.filter.any-way') }}</option>
+            @for (option of howOptions(); track option.value) {
+                <option [value]="option.value" [selected]="current.how === option.value">{{ option.label }}</option>
+            }
+        </select>
+    </label>
+</div>
+
+<div class="status-row">
+    <p class="status" role="status">{{ status() }}</p>
+    @if (learnersFailed()) {
+        <button type="button" libGameBtn variant="secondary" (click)="retry()">{{ t('story.wiki.patchNotes.retry') }}</button>
+    }
+    @if (filtered()) {
+        <button type="button" libGameBtn variant="secondary" data-action="clear" (click)="clear()">{{ t('story.wiki.moveList.clear') }}</button>
+    }
+</div>
+
+@if (shown().length > 0) {
+    <!-- The roles say what a table's tags say already: a block row on a narrow page would lose them. -->
+    <table role="table">
+        <caption>{{ t('story.wiki.moveList.caption') }}</caption>
+        <thead role="rowgroup"><tr role="row">
+            <th scope="col" role="columnheader">{{ t('story.wiki.calculator.move') }}</th>
+            <th scope="col" role="columnheader">{{ t('story.moveDetails.label.type') }}</th>
+            <th scope="col" role="columnheader">{{ t('story.moveDetails.label.category') }}</th>
+            <th scope="col" role="columnheader" class="number">{{ t('story.moveDetails.label.power') }}</th>
+            <th scope="col" role="columnheader">{{ t('story.moveDetails.label.accuracy') }}</th>
+            <th scope="col" role="columnheader" class="number">{{ t('story.moveDetails.label.pp') }}</th>
+            <th scope="col" role="columnheader">{{ t('story.moveDetails.label.range') }}</th>
+        </tr></thead>
+        <tbody role="rowgroup">
+            @for (move of shown(); track move.id) {
+                <tr role="row" class="move" [class.open]="isOpen(move)">
+                    <th scope="row" role="rowheader">
+                        <button type="button" libGameBtn variant="ghost" class="name" [id]="buttonId(move)"
+                            [attr.aria-expanded]="isOpen(move)" [attr.aria-controls]="isOpen(move) ? buttonId(move) + '-more' : null"
+                            (click)="toggle(move)"><span class="mark" aria-hidden="true">{{ isOpen(move) ? '▾' : '▸' }}</span><span lang="en">{{ move.name }}</span></button>
+                        @if (!move.implemented) { <span class="withheld">{{ t('story.wiki.moveList.withheld') }}</span> }
+                    </th>
+                    <td role="cell"><span class="label" aria-hidden="true">{{ t('story.moveDetails.label.type') }}</span> {{ typeText(move) }}</td>
+                    <td role="cell"><span class="label" aria-hidden="true">{{ t('story.moveDetails.label.category') }}</span> {{ categoryText(move) }}</td>
+                    <td role="cell" class="number"><span class="label" aria-hidden="true">{{ t('story.moveDetails.label.power') }}</span> {{ powerText(move) }}</td>
+                    <td role="cell"><span class="label" aria-hidden="true">{{ t('story.moveDetails.label.accuracy') }}</span> {{ accuracyText(move) }}</td>
+                    <td role="cell" class="number"><span class="label" aria-hidden="true">{{ t('story.moveDetails.label.pp') }}</span> {{ move.pp }}</td>
+                    <td role="cell"><span class="label" aria-hidden="true">{{ t('story.moveDetails.label.range') }}</span> {{ rangeText(move) }}</td>
+                </tr>
+                @if (isOpen(move)) {
+                    <tr role="row" class="more" [id]="buttonId(move) + '-more'">
+                        <td role="cell" colspan="7">
+                            <p class="effect" lang="en">{{ effectText(move) }}</p>
+                            @if (!move.implemented) { <p lang="en"><strong>{{ withheldText(move) }}</strong></p> }
+                            <p><strong>{{ t('story.moveDetails.label.range') }}:</strong> {{ rangeInWords(move) }}</p>
+                            <p><strong>{{ t('story.moveDetails.label.target') }}:</strong> {{ targetText(move) }}</p>
+                            @if (move.implemented) {
+                                <p class="how"><strong>{{ t('story.wiki.moveList.learners.title') }}</strong></p>
+                                @if (learnersOf(move); as groups) {
+                                    @for (group of groups; track group.way) {
+                                        @if (group.folds) {
+                                            <button type="button" libGameBtn variant="secondary" class="fold" [attr.data-way]="group.way"
+                                                [attr.aria-expanded]="isUnfolded(move, group.way)" (click)="toggleLearners(move, group.way)"><span class="mark" aria-hidden="true">{{ isUnfolded(move, group.way) ? '▾' : '▸' }}</span>{{ group.title }}</button>
+                                        } @else {
+                                            <p>{{ group.title }}</p>
+                                        }
+                                        @if (!group.folds || isUnfolded(move, group.way)) {
+                                            <ul class="learners">
+                                                @for (line of group.lines; track line.label) {
+                                                    <li>@if (line.label) { <strong>{{ line.label }}:</strong>&ngsp; }<span lang="en">{{ line.names }}</span></li>
+                                                }
+                                            </ul>
+                                        }
+                                    } @empty {
+                                        <p>{{ t('story.wiki.moveList.learners.none') }}</p>
+                                    }
+                                } @else {
+                                    <p>{{ t(learnersFailed() ? 'story.wiki.moveList.learners.failed' : 'story.wiki.moveList.learners.loading') }}</p>
+                                }
+                            }
+                            <a class="share" [href]="shareHref(move)" [attr.target]="embedded() ? '_blank' : null"
+                                [attr.rel]="embedded() ? 'noopener noreferrer' : null">{{ t('story.wiki.moveList.link') }}</a>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+}
+@if (hasMore()) {
+    <button type="button" libGameBtn variant="secondary" class="show-more" data-action="more" (click)="showMore()">{{ t('story.wiki.moveList.more') }}</button>
+}

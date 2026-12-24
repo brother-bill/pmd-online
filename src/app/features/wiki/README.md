@@ -297,6 +297,25 @@ travels in the fragment, `/wiki#damage-calculator?a=pikachu&al=5&…`;
 `scrollTo` reads the part before the `?` as the section. The static
 /wiki/damage-calculator/ page links to the reader, where the form runs.
 
+## The move list
+
+The `moves` section's `tool: 'move-list'` draws every move above its topics
+(`move-list/`, doc 101 §8 ticket 11): the facts of `lib/move-facts.ts`, the
+filters of `lib/move-filter.ts`, and a move that opens in place on what it
+does, its range in words and who learns it. The reader loads it with
+`@defer`, as it does the calculator. The public /wiki/moves/ page does not
+draw a section's `tool`.
+
+A move's address is `/wiki#moves?move=flamethrower` (`move-list/move-link.ts`,
+which imports nothing). `scrollTo` lands on the section and hands the move to
+the list, which shows it opened; the Journal opens on one the same way
+(`openJournal('moves?move=flamethrower')`).
+
+Who learns each move is `moveLearners` over the finder's Pokémon, read in
+batches the first time a move is opened or a filter asks
+(`move-list/move-learners.service.ts`). The list's words are
+`story.wiki.moveList.*` and the move details panel's `story.moveDetails.*`.
+
 ## Checks that keep it honest
 
 `wiki.content.spec.ts` recomputes the worked damage example from the

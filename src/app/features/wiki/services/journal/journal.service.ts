@@ -27,7 +27,7 @@ export class JournalService {
     private readonly load = inject(JOURNAL_DIALOG_LOADER);
     private opening?: JournalOpening;
 
-    /** Canonical wiki section ID, e.g. multiplayer, battle, floors or recruitment. */
+    /** Canonical wiki section ID, e.g. multiplayer, battle, floors or recruitment, or a move's address, `moves?move=flamethrower`. */
     openJournal(section = 'wiki-title'): Promise<void> {
         if (this.opening?.promise && !this.opening.retired) return this.opening.promise;
         const opening: JournalOpening = { retired: false };

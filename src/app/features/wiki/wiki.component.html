@@ -81,6 +81,16 @@
                             </ul>
                         </div>
                     }
+                    @if (section.tool === 'move-list') {
+                        <!-- Its own chunk, as the damage calculator below. -->
+                        @defer (on viewport; prefetch on idle) {
+                            <app-wiki-move-list [embedded]="embedded()" [link]="moveLink()" (linkShown)="showLinkedMove($event)" />
+                        } @placeholder {
+                            <p [attr.lang]="journalLanguage()">{{ t('story.wiki.moveList.loading') }}</p>
+                        } @error {
+                            <p role="status" [attr.lang]="journalLanguage()">{{ t('story.wiki.moveList.load-failed') }}</p>
+                        }
+                    }
                     @for (topic of section.topics; track topic.title) {
                         <h3 [attr.lang]="embedded() && topic.title === 'Co-op turns' ? journalLanguage() : null">{{ embedded() && topic.title === 'Co-op turns' ? t('story.journal.coop_title') : topic.title }}</h3>
                         @if (embedded() && topic.title === 'Co-op turns') {

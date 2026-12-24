@@ -10691,6 +10691,52 @@
                     "many": "{{count}} topics match.",
                     "more": "{{count}} topics match. Showing the first {{shown}}: add a word to narrow it."
                 }
+            },
+            "moveList": {
+                "loading": "Loading the move list…",
+                "load-failed": "The move list could not load. Check your connection and reload the page.",
+                "caption": "Moves, by name",
+                "filter": {
+                    "name": "Name",
+                    "any-type": "Any type",
+                    "any-range": "Any range",
+                    "any-category": "Any category",
+                    "learned-by": "Learned by",
+                    "any-pokemon": "Any Pokémon",
+                    "how": "How it learns it",
+                    "any-way": "Any way"
+                },
+                "how": {
+                    "level": "By level",
+                    "tm": "TM",
+                    "egg": "Egg move"
+                },
+                "status": {
+                    "all": "{{count}} moves.",
+                    "some": "Moves that match: {{count}} of {{total}}.",
+                    "shown": "Showing the first {{shown}}.",
+                    "none": "No moves match."
+                },
+                "clear": "Clear the filters",
+                "more": "Show more moves",
+                "withheld": "Withheld",
+                "power": {
+                    "varies": "Varies",
+                    "fixed": "Fixed",
+                    "ko": "KO"
+                },
+                "learners": {
+                    "title": "How to get it",
+                    "loading": "Checking who learns what…",
+                    "failed": "The list of who learns what could not load.",
+                    "none": "No Pokémon learns it here.",
+                    "level": "By level: {{count}} Pokémon",
+                    "tm": "By TM: {{count}} Pokémon",
+                    "egg": "As an egg move: {{count}} Pokémon",
+                    "at-level": "Level {{level}}",
+                    "on-evolving": "On evolving"
+                },
+                "link": "Link to this move"
             }
         },
         "restaurant": {

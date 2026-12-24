@@ -190,6 +190,13 @@ On a phone each move is a short block, so nothing scrolls sideways:
 
 ![The move list on a phone](101-wiki-structure/2-moves-phone.png)
 
+As built in the game's wiki (ticket 11), with a move open, on a computer and
+on a phone:
+
+![The game's wiki, a move open in the list](101-wiki-structure/11-built-computer.png)
+
+![The same on a phone](101-wiki-structure/11-built-phone.png)
+
 ### One move
 
 ![Flamethrower's page](101-wiki-structure/3-one-move.png)
@@ -310,6 +317,12 @@ English only today, and this plan does not change that.
   every form in the data learns 757. Ticket 8 counts its pages from it, not
   from the 759 above)
 - none (tickets 3 and 4 wait for the owner's answer to Q1)
-- none (tickets 6, 7 and 11 follow ticket 5)
+- none (ticket 11 is built: `src/app/features/wiki/move-list/` draws every move
+  in the Moves section of the game's wiki, with the filters of ticket 7's list
+  except My team, which is ticket 12's. A move opens in place, also from
+  `/wiki#moves?move=flamethrower`. It shows 25 moves at first and more on
+  request, so the text below it stays near)
+- none (tickets 6 and 7, the same list on the public page, follow ticket 5;
+  `lib/move-filter.ts` has the filters for them to use)
 - none (tickets 8 and 10 wait for Q2, ticket 9 for Q3, ticket 12 for Q4 and ticket 13 for Q5)
 - #7321 the Discuss links, which join the move pages of ticket 8

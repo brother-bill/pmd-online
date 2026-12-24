@@ -8838,6 +8838,52 @@
                     "many": "{{count}} temas coinciden.",
                     "more": "{{count}} temas coinciden. Se muestran los primeros {{shown}}: añade una palabra para afinar."
                 }
+            },
+            "moveList": {
+                "loading": "Cargando la lista de movimientos…",
+                "load-failed": "No se pudo cargar la lista de movimientos. Comprueba tu conexión y vuelve a cargar la página.",
+                "caption": "Movimientos, por nombre",
+                "filter": {
+                    "name": "Nombre",
+                    "any-type": "Cualquier tipo",
+                    "any-range": "Cualquier alcance",
+                    "any-category": "Cualquier categoría",
+                    "learned-by": "Lo aprende",
+                    "any-pokemon": "Cualquier Pokémon",
+                    "how": "Cómo lo aprende",
+                    "any-way": "De cualquier forma"
+                },
+                "how": {
+                    "level": "Por nivel",
+                    "tm": "MT",
+                    "egg": "Movimiento huevo"
+                },
+                "status": {
+                    "all": "{{count}} movimientos.",
+                    "some": "Movimientos que coinciden: {{count}} de {{total}}.",
+                    "shown": "Se muestran los primeros {{shown}}.",
+                    "none": "Ningún movimiento coincide."
+                },
+                "clear": "Quitar los filtros",
+                "more": "Mostrar más movimientos",
+                "withheld": "No disponible",
+                "power": {
+                    "varies": "Varía",
+                    "fixed": "Fija",
+                    "ko": "KO"
+                },
+                "learners": {
+                    "title": "Cómo conseguirlo",
+                    "loading": "Comprobando quién aprende qué…",
+                    "failed": "No se pudo cargar la lista de quién aprende qué.",
+                    "none": "Ningún Pokémon lo aprende aquí.",
+                    "level": "Por nivel: {{count}} Pokémon",
+                    "tm": "Con MT: {{count}} Pokémon",
+                    "egg": "Como movimiento huevo: {{count}} Pokémon",
+                    "at-level": "Nivel {{level}}",
+                    "on-evolving": "Al evolucionar"
+                },
+                "link": "Enlace a este movimiento"
             }
         },
         "restaurant": {
