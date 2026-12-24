@@ -26,6 +26,7 @@ import { PmdDialogScrollDirective } from '../../../shared/components/dialog/pmd-
 import { ColosseumDailyCardComponent } from './colosseum-daily-card.component';
 import { ColosseumPieceComponent } from './colosseum-piece.component';
 import { TypeChipComponent } from '../../../shared/components/type-chip/type-chip.component';
+import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
 import { MovePreviewDirective } from '../../../shared/components/move-details/move-preview.directive';
 import { affixLines, colosseumT, kitHitsCap, kitLineParams, kitTotalLines, pct, reinforceNote, scoutSide } from './colosseum-hud.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -49,13 +50,15 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * sits in the footer, outside the scroll, where it is always reachable, and
  * a refusal is said right above it.
  * Each scouted species' moves are `libGameBtn`s with `appMovePreview`, so
- * pointing, focus or a tap shows what a move does (`app-move-preview`).
+ * pointing, focus or a tap shows what a move does (`app-move-preview`). In a
+ * sheet under a portrait phone's canvas (`sheet`) that card is this panel's
+ * own, held to the scrolling body: it never lies over the footer's buttons.
  */
 @Component({
     selector: 'app-colosseum-phase-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { '[attr.data-phase]': 'phaseKey()' },
+    host: { '[attr.data-phase]': 'phaseKey()', '[class.in-sheet]': 'sheet()' },
     imports: [
         NgTemplateOutlet,
         TypeChipComponent,
@@ -65,6 +68,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         ColosseumPieceComponent,
         ColosseumDailyCardComponent,
         ItemIconComponent,
+        MovePreviewComponent,
         MovePreviewDirective,
     ],
     template: `
@@ -212,6 +216,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     }
                 }
             </div>
+            @if (sheet()) {
+                <app-move-preview />
+            }
         </app-pmd-scroll-shell>
 
         <ng-template #sideTpl let-title="title" let-groups="groups" let-count="count" let-side="side">
@@ -374,12 +381,22 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 flex-direction: column;
                 gap: 12px;
                 min-height: 0;
-                font-size: calc(13px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1)));
                 line-height: 1.25;
             }
             .body-shell {
                 flex: 1 1 auto;
                 min-height: 0;
+            }
+            :host(.in-sheet) .body-shell {
+                position: relative;
+            }
+            /* The card's 440 design px are wider than a phone. */
+            :host(.in-sheet) app-move-preview {
+                width: min(440px, 100%);
+            }
+            :host(.in-sheet) .actions .lib-game-btn {
+                flex: 1 1 auto;
             }
             .body {
                 overflow-y: auto;
@@ -442,7 +459,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 align-items: center;
                 gap: 12px;
                 font-weight: normal;
-                font-size: calc(13px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1)));
                 line-height: 1.25;
             }
             .badge {
@@ -458,14 +475,14 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .count {
                 flex: 1;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: #c9d4e8;
             }
             .group {
                 display: flex;
                 flex-direction: column;
                 gap: 2px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
             }
             .types {
                 display: flex;
@@ -483,7 +500,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .move {
                 padding: 3px 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
             .price {
@@ -513,11 +530,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 height: 24px;
             }
             .stack-text {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: #c9d4e8;
             }
             .pouch-line {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
             .foot {
                 flex: none;
@@ -531,7 +548,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 display: none;
             }
             .kit-line {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
             .cap,
             .note.short {
@@ -543,6 +560,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 export class ColosseumPhasePanelComponent {
     /** The manual is up (the HUD opens it): this step's own How does this work? reads as expanded. */
     readonly manualOpen = input(false);
+    /** Drawn in a sheet under a portrait phone's canvas (`colosseum-sheet.scss`), not in design space. */
+    readonly sheet = input(false);
     /** Marowak's How does this work?, with the button focus returns to when the manual closes. */
     readonly howTo = output<HTMLElement>();
 
