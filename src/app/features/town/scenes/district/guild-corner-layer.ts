@@ -49,7 +49,7 @@ export class GuildCornerLayer<Body> {
 
     constructor(
         private readonly scene: Phaser.Scene,
-        private readonly sheet: Pick<GuildEmblemSheetService, 'partCanvas' | 'ready'>,
+        private readonly sheet: Pick<GuildEmblemSheetService, 'cell' | 'ready'>,
         private readonly host: GuildCornerHost<Body>,
     ) {}
 
@@ -126,7 +126,8 @@ export class GuildCornerLayer<Body> {
             this.scene.textures.addCanvas(key, canvas);
         }
         this.banner.image = this.scene.add
-            .image(GUILD_CORNER_BANNER.at.x, GUILD_CORNER_BANNER.at.y, key)
+            .image(GUILD_CORNER_BANNER.corner.x, GUILD_CORNER_BANNER.corner.y, key)
+            .setOrigin(0)
             .setDepth(DISTRICT_DEPTHS.prop);
     }
 }
