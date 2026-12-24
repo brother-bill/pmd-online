@@ -11742,6 +11742,22 @@
                     "opponent": "Rival"
                 }
             },
+            "own": {
+                "title": "Trae uno tuyo",
+                "count": "Pueden venir ahora: {{count}}",
+                "hint": "Uno por campaña. Lucha una copia, al nivel de tu ejército y con sus propios movimientos; tu Pokémon no arriesga nada.",
+                "nobody": "Ninguno de tus Pokémon puede venir en esta elección.",
+                "failed": "No se pudieron leer tus Pokémon. Cierra esto e inténtalo de nuevo.",
+                "refusal": {
+                    "spent": "Esta campaña ya tiene uno tuyo",
+                    "legend": "Los Pokémon legendarios y singulares no pueden venir",
+                    "size": "Demasiado grande para esta elección; los más grandes pueden venir más adelante",
+                    "army": "Ya hay uno igual en tu ejército",
+                    "card": "Ya hay uno igual en este cartel",
+                    "sprite": "Aún no tiene sprites para luchar",
+                    "moves": "No conoce ningún ataque que usaría aquí"
+                }
+            },
             "hearts": "Corazones: {{n}} de {{max}}",
             "cashoutAmount": "Cobrar {{amount}} P",
             "cashoutConfirm": {

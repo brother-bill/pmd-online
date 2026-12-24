@@ -3026,7 +3026,8 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 _Planned 2026-12-22 for #6470 by fleet job 11242, after the owner unfroze it
 that day ("unfrozen, go ahead. Plan it"). The owner answered §15.2 the same
 day, every question as recommended, which is what the rest is written to. The
-core is built and switched off (§15.7); players see none of it yet._
+core and the screen are built and switched off (§15.7, §15.8); players see
+none of it yet._
 
 **Owner** (v1's brief): *"a battle mode that uses or fights the Pokémon
 you've gathered on adventures, e.g. a final-battle level that unlocks at 20+
@@ -3166,7 +3167,7 @@ fine (your 2026-10-27 brief). If the farm check misses, the size limits
 | Ticket | What | Waits on |
 |---|---|---|
 | 1. Core (built, §15.7) | the rules, the receipt and the run service, switched off | the answers to §15.2 |
-| 2. Screen | Bring your own in the picker, and the roster dialog | 1 |
+| 2. Screen (built, §15.8) | Bring your own in the picker, and the roster dialog | 1 |
 | 3. Looks | its form, alternate colors and spots in the arena, 2D and 3D | 1 |
 | 4. Measure | the two bots, and the size limits if they need it | 1 |
 | 5. Launch | the switch, the start panel's words and the manual | 2, 3, 4 |
@@ -3191,8 +3192,33 @@ Tickets 2, 3 and 4 share no file, so they can run side by side.
 - The copy leaves out a move the dex does not know or one listed twice, which
   only an edited save holds. A Pokémon kept in a forme (Meloetta-Pirouette)
   fights in its base one: the copy has no field for it.
-- For the screen: `armyFighter(species, …)` still reads the bank's moves, so a
-  card for an own member has to show `own.moves`, as `armyFighters` does.
+- `armyFighter` reads the bank's moves unless it is handed the copy, whose own
+  moves it then shows, as `armyFighters` does.
+
+### §15.8 As built: the screen (2026-12-24)
+
+- `ColosseumRunService.ownSeat()` says whether the pick has a seat for one:
+  the switch on, no Daily Card, and `ownPerRun` not reached. The button shows
+  by it, and only then is the roster read, for the count on the button. A
+  roster that cannot be read leaves the count off, and the dialog says so.
+- In place, the offers scroll above the button, so it stays in sight on a
+  recruit pick with many beaten foes. In the phone's sheet it scrolls with
+  the rest.
+- `OwnPokemonDialogComponent` reads `ownChoices()` itself and closes with the
+  roster entry. The reasons' words are `OWN_REFUSAL_KEYS`, beside `OwnRefusal`.
+  The list keeps its order and opens with the cursor on the first that can
+  come; the cursor still reaches the others, so their reasons are read out.
+- A Pokémon that has not been on a dungeon floor yet, a new starter included,
+  is saved with no moves. The run service gives it its species' default moves
+  at its own level, as the dungeon does, for the list and for the copy;
+  otherwise the list called every one of them unable to attack.
+- The fourth card is the picker's `own` input, apart from the offers: a new
+  one arrives picked and takes the focus, and choosing another of yours
+  replaces it. A card shows the nickname, with the species as a tag.
+- Confirm goes through the HUD's `own(rosterId)` action to `chooseOwn`. When
+  that is refused because the Pokémon can no longer come, its card goes.
+- The card's face has its form, colors and spots; the fighter in the arena
+  gets them with ticket 3.
 
 ---
 
@@ -3824,8 +3850,8 @@ Checked against the code on 2026-12-12. The #3120 children are built
   owner approved its three questions as recommended on 2026-12-22.
 - #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
   designed 2026-12-22; the owner approved every recommended answer in §15.2
-  that day. The core is built, switched off (§15.7); the screen, the looks,
-  the measuring and the launch are left (§15.6).
+  that day. The core and the screen are built, switched off (§15.7, §15.8);
+  the looks, the measuring and the launch are left (§15.6).
 - #6471 **Renown**, cosmetics only, never power (§14 call 5, v1
   §1.5). Unfrozen by the owner and designed 2026-12-22 (§17); the
   owner approved every recommended answer in §17.2 that day.
