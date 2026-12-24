@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, output, viewChild } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { HUD_HOP_PANEL_PX, HUD_SCOREBOARD_PX, HUD_SIDE_PANEL_PX, HUD_TOP_PX, PLACEMENT_PANEL_PX } from '../scenes/colosseum.scene';
+import { HUD_CHAMPION_PX, HUD_HOP_PANEL_PX, HUD_SCOREBOARD_PX, HUD_SIDE_PANEL_PX, HUD_TOP_PX, PLACEMENT_PANEL_PX } from '../scenes/colosseum.scene';
 import { AssetService } from '../../../core/services/asset.service';
 import { ColosseumHudStore } from '../services/colosseum-hud.store';
 import { ColosseumPlacementStore } from '../services/colosseum-placement.store';
 import { Colosseum3dViewService } from '../services/colosseum-3d-view.service';
+import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { PhaserLoopPark } from '../../../shared/lib/three/phaser-park';
@@ -60,6 +61,7 @@ export class Colosseum3dViewComponent {
 
     private readonly view = inject(Colosseum3dViewService);
     private readonly hud = inject(ColosseumHudStore);
+    private readonly portraitTouch = inject(TouchDeviceService).isPortraitTouch;
     private readonly placement = inject(ColosseumPlacementStore);
     private readonly assets = inject(AssetService);
     private readonly crashReports = inject(CrashReportService);
@@ -111,6 +113,7 @@ export class Colosseum3dViewComponent {
             this.scene = new Colosseum3dScene(this.canvas().nativeElement, this.overlay().nativeElement, {
                 source,
                 stage: () => this.stage(),
+                champion: () => this.championShot(),
                 view: () => this.viewRect(),
                 placement: () => this.placement.edit(),
                 resolveUrl: rel => this.assets.getAssetUrl(rel),
@@ -165,6 +168,11 @@ export class Colosseum3dViewComponent {
         return stage === 'watching' || stage === 'ready' || stage === 'settled' || stage === 'loading' ? stage : 'ready';
     }
 
+    /** The camera is on the gong, as the 2D one is (`ColosseumScene.championShot`). */
+    private championShot(): boolean {
+        return this.hud.champion() && this.hud.panel() === null;
+    }
+
     /**
      * The room the HUD leaves the picture, as the 2D camera reads it
      * (`ColosseumScene.view`), in fractions of the canvas. The HUD's design
@@ -178,8 +186,11 @@ export class Colosseum3dViewComponent {
             rect = { x: 0, y: HUD_TOP_PX, w: DESIGN_W - PLACEMENT_PANEL_PX, h: DESIGN_H - HUD_TOP_PX - 16 };
         } else {
             const watching = stage === 'watching';
-            const side = !watching || this.hud.panel() !== null ? HUD_SIDE_PANEL_PX : 0;
-            const bottom = watching ? HUD_SCOREBOARD_PX + (this.hud.hop() ? HUD_HOP_PANEL_PX : 0) : 16;
+            const champion = this.championShot();
+            const side = (!watching && !champion) || this.hud.panel() !== null ? HUD_SIDE_PANEL_PX : 0;
+            const bottom = watching
+                ? HUD_SCOREBOARD_PX + (this.hud.hop() ? HUD_HOP_PANEL_PX : 0)
+                : champion && !this.portraitTouch() ? HUD_CHAMPION_PX : 16;
             rect = { x: 0, y: HUD_TOP_PX, w: DESIGN_W - side, h: DESIGN_H - HUD_TOP_PX - bottom };
         }
         const el = this.host.nativeElement;

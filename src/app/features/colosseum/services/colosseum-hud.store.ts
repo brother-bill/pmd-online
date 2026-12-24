@@ -6,6 +6,7 @@ import type { Direction8 } from '../../../shared/types/grid';
 import type { ColosseumLogLine } from '../ui/colosseum-log.model';
 import type { StrengthSample } from '../ui/colosseum-hud.model';
 import type { TopDamage } from '../ui/colosseum-top-damage';
+import { FINAL_BOUT } from '../lib/colosseum-opponents';
 
 /**
  * The seam between `ColosseumScene` and its DOM overlay (the café's
@@ -274,6 +275,15 @@ export class ColosseumHudStore {
     readonly settled = this._settled.asReadonly();
     /** Who on the army did the most damage in the settled bout; null when nobody did any. */
     readonly topDamage = this._topDamage.asReadonly();
+    /**
+     * The Final is won and its ending is up (doc 64 polish, finding 3): the
+     * Champion screen in the result box's place, and the arena framed on the
+     * gong and the crowd over it.
+     */
+    readonly champion = computed(() => {
+        const s = this._settled();
+        return this._stage() === 'settled' && s?.bout === FINAL_BOUT && s.outcome === 'win';
+    });
     readonly busy = this._busy.asReadonly();
     /** The current (or last) bout's battle log, oldest first. */
     readonly log = this._log.asReadonly();

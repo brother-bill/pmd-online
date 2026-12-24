@@ -12,7 +12,7 @@ import { cardLight, cardLightOf, cardNormal } from '../../../shared/lib/three/ca
 import type { ThreeQuality } from '../../../shared/lib/three/three-quality.service';
 import { layoutBars, type BarBox, type BarRequest, type BarSpot } from '../scenes/colosseum-bar-layout';
 import { ARENA_DARK } from '../scenes/colosseum-arena-paint';
-import { APRON, STAND_FACING, STAND_FROM, TILE, type ArenaLayout } from '../scenes/colosseum-layout';
+import { APRON, STAND_FACING, STAND_FROM, TILE, championFrame, type ArenaLayout } from '../scenes/colosseum-layout';
 import { SIDE_COLOURS } from '../scenes/colosseum-presenter';
 import {
     CHEER_MIN_AMP,
@@ -63,6 +63,8 @@ export interface Colosseum3dSceneDeps {
     readonly source: Colosseum3dSource;
     /** The HUD's state, for the camera's room and the bars. */
     readonly stage: () => Colosseum3dStage;
+    /** The Champion screen is up: the camera frames the gong (`championFrame`). */
+    readonly champion: () => boolean;
     /** The part of the canvas the HUD leaves the picture (fractions, y down). */
     readonly view: () => ViewRect;
     readonly placement: () => FormationEdit | null;
@@ -788,6 +790,9 @@ export class Colosseum3dScene {
             }
             const base = this.pitGoal(layout, 'watching', view, canvasPx);
             goal = frameRect(rect, view, canvasPx, { maxScale: P.actionMaxZoom * dpr, minScale: base.scale });
+        } else if (this.deps.champion()) {
+            const f = championFrame(layout);
+            goal = frameRect({ x0: f.x, z0: f.y, x1: f.x + f.w, z1: f.y + f.h, top: head }, view, canvasPx, { maxScale: P.actionMaxZoom * dpr });
         } else {
             goal = this.pitGoal(layout, stage === 'placing' ? 'placing' : 'ready', view, canvasPx);
         }

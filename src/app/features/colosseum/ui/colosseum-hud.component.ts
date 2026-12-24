@@ -37,6 +37,8 @@ import { ColosseumKitPanelComponent } from './colosseum-kit-panel.component';
 import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
 import { ColosseumPhasePanelComponent } from './colosseum-phase-panel.component';
 import { ColosseumViewToggleComponent } from './colosseum-view-toggle.component';
+import { ColosseumChampionComponent } from './champion/colosseum-champion.component';
+import { championView } from './champion/colosseum-champion.model';
 import { ColosseumArmyPickerComponent } from './army-picker/colosseum-army-picker.component';
 import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
 import type { ArmyPickerCard, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
@@ -70,6 +72,9 @@ const PAD_HOLDER = 'colosseum-hud';
  *   §1.2 R1) and the new Pokémon after every bout: your army, the offers
  *   (and after a win the foes just beaten), and the next opponent (§1.3).
  *   Neither pick is skippable: the army grows by one a bout.
+ * - **The Champion screen** (`ColosseumChampionComponent`), in the result's
+ *   place when the Final is won: the team and the payout, over the foot of
+ *   the arena, or in the band under an upright phone's canvas.
  * - **Scoreboard** (bottom, while a bout plays): per side, fighters standing
  *   of the total, a total-HP bar with its percentage, and the knock-outs it
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
@@ -107,6 +112,7 @@ const PAD_HOLDER = 'colosseum-hud';
         ColosseumHopPanelComponent,
         ColosseumItemPanelComponent,
         ColosseumArmyPickerComponent,
+        ColosseumChampionComponent,
         MovePreviewComponent,
         // The 2D/3D view toggle (its own component, in the top bar).
         ColosseumViewToggleComponent,
@@ -223,7 +229,7 @@ const PAD_HOLDER = 'colosseum-hud';
                     <aside id="colosseum-column" class="column panel" [attr.data-panel]="store.panel() ?? store.stage()">
                         <!-- The step and the result stay mounted under an open
                              panel, so a stake, a pick and the focus survive it. -->
-                        @if (store.stage() === 'settled' && store.settled(); as s) {
+                        @if (store.stage() === 'settled' && !champion() && store.settled(); as s) {
                             <section class="result" [class.away]="store.panel() !== null" data-testid="colosseum-result" [attr.aria-label]="t('story.colosseum.result.label')">
                                 <h2 class="result-title">{{ resultHeading(s) }}</h2>
                                 <p data-testid="colosseum-result-line">{{ resultLine(s) }}</p>
@@ -271,6 +277,10 @@ const PAD_HOLDER = 'colosseum-hud';
                             <p class="refusal strip" data-testid="colosseum-refusal">{{ refusal }}</p>
                         }
                     </div>
+                }
+
+                @if (champion(); as c) {
+                    <app-colosseum-champion [class.away]="store.panel() !== null" [view]="c" (continued)="continueOn()" />
                 }
 
                 @if (store.stage() === 'watching' && store.paused()) {
@@ -448,6 +458,10 @@ const PAD_HOLDER = 'colosseum-hud';
                 pointer-events: auto;
             }
             .picker-wrap.away {
+                display: none;
+            }
+            /* Under an open Kit or Log. In the band it is not in this box, and stays. */
+            app-colosseum-champion.away {
                 display: none;
             }
             .picker-wrap .refusal {
@@ -762,7 +776,25 @@ export class ColosseumHudComponent {
 
     protected readonly columnOpen = computed(() => {
         const stage = this.store.stage();
-        return this.store.panel() !== null || (stage === 'ready' && !this.picker()) || stage === 'settled';
+        return this.store.panel() !== null || (stage === 'ready' && !this.picker()) || (stage === 'settled' && !this.champion());
+    });
+
+    /** The Champion screen, once the Final is won; null keeps the result box (a lost or drawn Final, and every other bout). */
+    protected readonly champion = computed(() => {
+        const run = this.receipt()?.run;
+        return this.store.champion() && run ? championView(run, !!this.store.settled()?.bet) : null;
+    });
+    private readonly championScreen = viewChild(ColosseumChampionComponent);
+
+    /**
+     * What the pad and the arrow keys walk: the HUD, or the Champion screen
+     * while it is a sheet, which is not in the HUD's own DOM. The Kit or the
+     * Log opened over it is the HUD's again.
+     */
+    private readonly surface = computed<HTMLElement | null>(() => {
+        const root = this.root()?.nativeElement ?? null;
+        const screen = this.championScreen();
+        return (root && this.store.panel() === null && screen?.sheet() ? screen.element()?.nativeElement : null) ?? root;
     });
 
     /**
@@ -877,6 +909,7 @@ export class ColosseumHudComponent {
 
     protected readonly announce = computed(() => {
         const s = this.store.settled();
+        if (this.champion()) return this.endLine();
         if (this.store.stage() === 'settled' && s) return this.resultHeading(s);
         // Between bouts, why the last press did nothing.
         if (this.store.stage() === 'ready' && this.refusalText()) return this.refusalText();
@@ -946,16 +979,18 @@ export class ColosseumHudComponent {
         // the hold does not run on into it. Not taken again under an open
         // dialog, which would lose the pad to it.
         let guarded = false;
+        let claimed: HTMLElement | null = null;
         afterRenderEffect(() => {
-            const el = this.root()?.nativeElement ?? null;
+            const el = this.surface();
             const guard = this.store.stage() === 'settled';
-            if (releaseClaim && (!el || (guard !== guarded && !this.dialogs.hasOpenDialogs()))) {
+            if (releaseClaim && (!el || ((guard !== guarded || el !== claimed) && !this.dialogs.hasOpenDialogs()))) {
                 releaseClaim();
                 releaseClaim = null;
             }
             if (el && !releaseClaim) {
                 releaseClaim = this.dialogs.claimInput({ element: el, cancel: () => this.cancel(), guardConfirm: guard });
                 guarded = guard;
+                claimed = el;
             }
         });
 
@@ -1087,7 +1122,7 @@ export class ColosseumHudComponent {
     protected toggle(panel: ColosseumPanel): void {
         if (this.store.panel() === null) {
             const active = this.root()?.nativeElement.ownerDocument.activeElement as HTMLElement | null;
-            this.returnFocus = active && this.root()?.nativeElement.contains(active) ? active : null;
+            this.returnFocus = active && this.surface()?.contains(active) ? active : null;
         }
         this.store.togglePanel(panel);
     }

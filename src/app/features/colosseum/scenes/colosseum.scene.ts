@@ -13,6 +13,7 @@ import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-lo
 import { provideBadgeSheets } from '../../dungeon/lib/badges/badge-sheets';
 import { ParticleLoaderService } from '../../dungeon/lib/particle/particle-loader.service';
 import { playParticleEvent } from '../../dungeon/lib/particle/play-particle-event';
+import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { ColosseumSim, colosseumTurnLimit, frontColumn } from '../lib/colosseum-sim';
 import { openFormation, type FormationEdit } from '../lib/colosseum-formation';
@@ -76,6 +77,7 @@ import {
     STAND_FACING,
     TILE,
     arenaLayout,
+    championFrame,
     fitCamera,
     type ArenaLayout,
     type PropPlacement,
@@ -148,6 +150,11 @@ export const HUD_SCOREBOARD_PX = 132;
 export const HUD_SIDE_PANEL_PX = 656;
 /** The hop-in's order panel, over the scoreboard, while the bout waits on it. */
 export const HUD_HOP_PANEL_PX = 370;
+/** The Champion screen along the foot of the arena (none on an upright phone, where it is in the band under it). */
+export const HUD_CHAMPION_PX = 560;
+
+/** The gong's sound: the dungeon's own Heal Bell, the one bell in the game's sounds. */
+const GONG_SFX = 'DUN_Heal_Bell';
 
 /** The scoreboard's fastest redraw while hits land (ms). */
 const SCORE_FLUSH_MS = 80;
@@ -189,6 +196,8 @@ export class ColosseumScene extends BaseScene {
     private readonly music = inject(MusicService);
     private readonly trans = inject(TranslationService);
     private readonly battleSfx = inject(BattleSfxService);
+    /** An upright phone: the canvas is a strip, and the Champion screen is under it. */
+    private readonly portraitTouch = inject(TouchDeviceService).isPortraitTouch;
     /** colo3d lane: the 3D view mirrors this scene while it is up. */
     private readonly view3d = inject(Colosseum3dViewService);
     private detach3d: (() => void) | null = null;
@@ -198,6 +207,7 @@ export class ColosseumScene extends BaseScene {
     private reducedMotion = false;
     private layout: ArenaLayout | null = null;
     private propObjects: Phaser.GameObjects.GameObject[] = [];
+    private gong: Phaser.GameObjects.Image | null = null;
     private paint: Phaser.GameObjects.Image | null = null;
     private startLines: Phaser.GameObjects.Image[] = [];
     /** Every crowd sheet loaded this visit, by `crowdSheetKey` (a species in a coat). */
@@ -524,6 +534,7 @@ export class ColosseumScene extends BaseScene {
     private placeProps(props: readonly PropPlacement[]): void {
         for (const o of this.propObjects) o.destroy();
         this.propObjects = [];
+        this.gong = null;
         let phase = 0;
         for (const p of props) {
             if (!this.textures.exists(p.key)) continue;
@@ -531,6 +542,7 @@ export class ColosseumScene extends BaseScene {
             if (p.tint) img.setTint(p.tint);
             if (p.flipX) img.setFlipX(true);
             this.propObjects.push(img);
+            if (p.role === 'gong') this.gong = img;
             phase += 0.37;
             if (this.reducedMotion) continue;
             if (p.role === 'flag' || p.role === 'banner') {
@@ -820,14 +832,24 @@ export class ColosseumScene extends BaseScene {
      * The screen the camera may use, in canvas px: under the top bar, above
      * the scoreboard while a bout plays (and above the hop-in's order panel
      * while the bout waits on it), and left of the right-hand panel whenever
-     * one is up (the phase panel between bouts, the kit or the log).
+     * one is up (the phase panel between bouts, the kit or the log). Over the
+     * Champion screen, or the whole strip when that is in the band under it.
      */
     private view(stage: 'ready' | 'watching'): { x: number; y: number; w: number; h: number } {
         const watching = stage === 'watching';
+        if (this.championShot()) {
+            const { w, h } = this.canvasSize();
+            return { x: 0, y: HUD_TOP_PX, w, h: h - HUD_TOP_PX - (this.portraitTouch() ? 16 : HUD_CHAMPION_PX) };
+        }
         const side = !watching || this.hud.panel() !== null ? HUD_SIDE_PANEL_PX : 0;
         const bottom = watching ? HUD_SCOREBOARD_PX + (this.hud.hop() ? HUD_HOP_PANEL_PX : 0) : 16;
         const canvas = this.canvasSize();
         return { x: 0, y: HUD_TOP_PX, w: canvas.w - side, h: canvas.h - HUD_TOP_PX - bottom };
+    }
+
+    /** The camera is on the gong: the Champion screen is up, with no Kit or Log open over it. */
+    private championShot(): boolean {
+        return this.hud.champion() && this.hud.panel() === null;
     }
 
     /** A world point shows on screen, in the room the HUD leaves (canvas px as fractions of the canvas). */
@@ -848,7 +870,7 @@ export class ColosseumScene extends BaseScene {
     /** The camera's room changed (a panel opened or closed): re-fit. */
     private viewKey = '';
     private refitOnViewChange(): void {
-        const key = `${this.hud.stage()}:${this.hud.panel()}:${this.hud.hop() ? 1 : 0}`;
+        const key = `${this.hud.stage()}:${this.hud.panel()}:${this.hud.hop() ? 1 : 0}:${this.hud.champion() && this.portraitTouch() ? 1 : 0}`;
         if (key === this.viewKey) return;
         const first = this.viewKey === '';
         this.viewKey = key;
@@ -870,12 +892,10 @@ export class ColosseumScene extends BaseScene {
         // subject). Between bouts a tile more, for the line-up at the gates;
         // while placing, the pit itself, beside the placement panel.
         const margin = stage === 'ready' ? APRON + 1 : APRON;
-        const world = {
-            x: (layout.pit.x - margin) * TILE,
-            y: (layout.pit.y - margin) * TILE,
-            w: (layout.pit.w + margin * 2) * TILE,
-            h: (layout.pit.h + margin * 2) * TILE,
-        };
+        const ground = this.championShot()
+            ? championFrame(layout)
+            : { x: layout.pit.x - margin, y: layout.pit.y - margin, w: layout.pit.w + margin * 2, h: layout.pit.h + margin * 2 };
+        const world = { x: ground.x * TILE, y: ground.y * TILE, w: ground.w * TILE, h: ground.h * TILE };
         const canvas = this.canvasSize();
         const view =
             stage === 'placing'
@@ -1228,6 +1248,7 @@ export class ColosseumScene extends BaseScene {
             const last = this.runService.receipt()?.last ?? null;
             this.hud.setSettled(last, fought && topDamage(fought, ARMY));
             this.hud.setStage('settled');
+            if (this.hud.champion()) this.championNight();
         } else {
             this.hud.setStage('ready');
         }
@@ -1268,6 +1289,35 @@ export class ColosseumScene extends BaseScene {
     private celebrate(winner: ColosseumSide | null): void {
         this.presenter?.celebrate(winner);
         this.cheer(0.9);
+    }
+
+    /**
+     * The Final is won (doc 64 polish, finding 3): Marowak strikes the gong
+     * over the Champion screen, and the whole house cheers, again and again
+     * until Continue. Under reduced motion the gong sounds, a few of the
+     * crowd show their emotes once, and nothing moves.
+     */
+    private championNight(): void {
+        const { cheerEveryMs, gongVolume } = BALANCE.colosseumPresenter.champion;
+        void this.battleSfx.play(GONG_SFX, { volume: gongVolume });
+        const roar = () => {
+            this.cheer(1);
+            this.crowd?.emote(CROWD_EMOTES.comeback, this.gong?.x ?? this.cameras.main.midPoint.x);
+        };
+        roar();
+        if (this.reducedMotion) return;
+        if (this.gong) {
+            // A shiver of its width, never a turn: a rotated pixel-art quad tears.
+            this.tweens.add({ targets: this.gong, scaleX: { from: 1, to: 0.86 }, duration: 70, yoyo: true, repeat: 5, ease: 'Sine.easeInOut' });
+        }
+        const again = this.time.addEvent({
+            delay: cheerEveryMs,
+            loop: true,
+            callback: () => {
+                if (this.hud.champion()) roar();
+                else again.remove();
+            },
+        });
     }
 
     /**
