@@ -16,7 +16,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 - **759** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **563** are in an enemy, boss or dojo kit; **110** reach a starter or partner by level 20.
-- **226** carry a risk flag: 79 can chain-disable, 128 can one-shot, 34 reach past walls.
+- **224** carry a risk flag: 79 can chain-disable, 128 can one-shot, 32 reach past walls.
 - **619** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **0** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket owns, and **0** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
@@ -70,7 +70,7 @@ None today.
 | Amnesia | ✓ | stat-stages | accuracy eos, stages eos, range eos | L73 E55 TM | Barboach, Bibarel, Bidoof +35; boss: Mew |   |   | same |
 | Anchor Shot |  | trapping | trap rule | L1 | Dhelmise |   | chain immobilized | same |
 | Ancient Power | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L105 E48 | Amaura, Anorith, Archen +23; boss: Celebi, Groudon +11 |   |   | same |
-| Apple Acid |  | stat-stages | side stages rule | L2 |   |   |   |   |
+| Apple Acid |  | stat-stages | range override, side stages rule | L2 |   |   |   |   |
 | Aqua Cutter |  |   |   | L6 | Quaxwell |   |   | same |
 | Aqua Jet | ✓ | range | range eos | L48 E12 | Carvanha, Clauncher, Dewott +7; boss: Keldeo |   |   | same |
 | Aqua Ring | ✓ | status-chance | accuracy eos, range eos | L35 E23 | Chinchou, Corsola, Dewpider +15 |   |   | same |
@@ -95,7 +95,7 @@ None today.
 | Axe Kick |  | status-chance, recoil-drain | crash rule | L5 | Hitmonlee, Lokix, Medicham |   | KO 53% HP | same |
 | Baby-Doll Eyes |  | stat-stages | stages rule | L47 E4 | Buneary, Espeon, Fidough +11 | Eevee |   | same |
 | Baneful Bunker |  | protection | guard rule | L1 |   |   |   |   |
-| Barb Barrage |  | status-chance |   | L2 |   |   |   |   |
+| Barb Barrage |  | status-chance | range override | L2 |   |   |   |   |
 | Barrier | ✓ | stat-stages | accuracy eos, stages eos, range eos | E31 | boss: Mewtwo |   |   | same |
 | Beak Blast |  |   |   | L1 |   |   |   |   |
 | Beat Up | ✓ | range, counter | accuracy eos, range eos, damage rule override | L18 E29 | Maushold, Nickit, Sneasel +2; boss: Fezandipiti |   |   | same |
@@ -105,7 +105,7 @@ None today.
 | Bind | ✓ | trapping | range eos, trap eos | L33 | Clobbopus, Klink, Omanyte +2; dojo: Kecleon |   | chain immobilized | same |
 | Bite | ✓ | flinch | range eos, cringe chance eos | L257 E28 | Arctibax, Arrokuda, Buizel +53; boss: Entei, Okidogi +2; dojo: Tyranitar | Axew, Chespin, Meowth +4 | chain cringe | same |
 | Bitter Blade |  | recoil-drain |   | L1 | Ceruledge |   |   | same |
-| Bitter Malice |  | stat-stages | side stages rule | L2 |   |   |   |   |
+| Bitter Malice |  | stat-stages | range override, side stages rule | L2 |   |   |   |   |
 | Blast Burn | ✓ | deferred | range eos | TM |   |   | KO 67% HP | same |
 | Blaze Kick | ✓ | status-chance | range eos, burn chance eos | L4 E5 | Combusken |   |   | same |
 | Bleakwind Storm |  | stat-stages | side stages rule | L2 |   |   |   |   |
@@ -159,7 +159,7 @@ None today.
 | Collision Course |  |   |   | L1 |   |   |   |   |
 | Comet Punch | ✓ | multi-hit | hits eos, range eos | L2 E3 |   |   | KO 56% HP | same |
 | Comeuppance |  | counter | damage rule override | L5 | Honchkrow, Houndoom, Houndour |   | KO reflected | same |
-| Confide |  | stat-stages, range | stages rule, range rule | L5 TM | Impidimp |   | wall room | same |
+| Confide |  | stat-stages | stages rule, range override | L5 TM | Impidimp |   |   | same |
 | Confuse Ray | ✓ | status-chance | accuracy eos, range eos | L82 E38 TM | Ampharos, Crobat, Duskull +20; dojo: Sableye | Vulpix |   | same |
 | Confusion | ✓ | status-chance | range eos, confusion chance eos | L119 E8 | Baltoy, Celebi, Chingling +21; boss: Calyrex, Celebi +8; dojo: Alakazam | Psyduck |   | same |
 | Constrict | ✓ | stat-stages | range eos, stages chance eos, side stages eos | E2 |   |   |   |   |
@@ -182,7 +182,7 @@ None today.
 | Dark Void | ✓ | status-chance, range | accuracy eos, range eos | L1 | Darkrai |   | chain sleep, wall room | same |
 | Darkest Lariat |  |   |   | L1 |   |   |   |   |
 | Dazzling Gleam |  |   | range eos | L30 TM | Alcremie, Ampharos, Cutiefly +10; boss: Enamorus |   |   | same |
-| Decorate |  | stat-stages | stages rule | L2 |   |   |   |   |
+| Decorate |  | stat-stages | stages rule, range override | L2 |   |   |   |   |
 | Defend Order | ✓ | stat-stages | accuracy eos, stages eos, range eos | L1 | Vespiquen |   |   | same |
 | Defense Curl | ✓ | stat-stages | accuracy eos, stages eos, range eos | L75 E33 | Buneary, Cyndaquil, Geodude +9; boss: Bidoof; dojo: Bidoof | Munchlax, Phanpy, Tepig |   | same |
 | Defog | ✓ | range | range eos | L18 E25 TM | Braviary, Ducklett, Hoothoot +4 |   |   | same |
@@ -209,7 +209,7 @@ None today.
 | Dragon Breath | ✓ | status-chance | range eos, paralysis chance eos | L69 E18 | Archen, Arctibax, Bagon +20; boss: Latias, Latios | Charmander | chain paralysis | same |
 | Dragon Claw | ✓ |   | range eos | L40 E3 TM | Archaludon, Archen, Archeops +12; boss: Dialga, Giratina +2 | Axew |   | same |
 | Dragon Dance | ✓ | stat-stages | accuracy eos, stages eos, range eos | L28 E20 TM | Dragapult, Dragonair, Dragonite +9 |   |   | same |
-| Dragon Darts |  | multi-hit |   | L1 |   |   | KO 102% HP | same |
+| Dragon Darts |  | multi-hit | range override | L1 |   |   | KO 102% HP | same |
 | Dragon Energy |  | fixed-damage | damage rule override | L1 | boss: Regidrago |   | KO 67% HP | same |
 | Dragon Hammer |  |   |   | L2 |   |   |   |   |
 | Dragon Pulse | ✓ |   | range eos | L62 E5 TM | Appletun, Cyclizar, Dipplin +17; boss: Latias, Naganadel +2 |   |   | same |
@@ -233,7 +233,7 @@ None today.
 | Eerie Spell |  |   |   | L1 |   |   |   |   |
 | Electric Terrain |  | range | range eos | L28 E2 TM | Bellibolt, Boltund, Klinklang +3 |   |   | same |
 | Electro Ball |  | fixed-damage | range eos, damage rule override | L43 TM | Ampharos, Electrode, Flaaffy +3 | Pikachu |   | same |
-| Electro Drift |  |   |   | L1 |   |   |   |   |
+| Electro Drift |  |   | range override | L1 |   |   |   |   |
 | Electro Shot |  | deferred |   | L1 |   |   | KO 84% HP | same |
 | Electroweb |  | stat-stages | range eos, side stages rule | L3 E3 TM | Joltik |   |   | same |
 | Embargo | ✓ | status-chance | accuracy eos, range eos | TM |   |   |   |   |
@@ -243,9 +243,9 @@ None today.
 | Endure | ✓ | status-chance, protection | range eos, guard eos | L51 E76 TM | Bastiodon, Corsola, Cubchoo +13 | Phanpy, Riolu, Tepig |   | same |
 | Energy Ball | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L40 E2 TM | Appletun, Cacnea, Cacturne +17; boss: Calyrex, Zarude |   |   | same |
 | Eruption | ✓ | fixed-damage | range eos, damage rule override | L10 E1 | Cyndaquil, Groudon, Quilava +1; boss: Entei |   | KO 67% HP | same |
-| Esper Wing |  | stat-stages | side stages rule | L1 |   |   |   |   |
+| Esper Wing |  | stat-stages | range override, side stages rule | L1 |   |   |   |   |
 | Eternabeam |  | deferred |   |   | boss: Eternatus |   | KO 69% HP | same |
-| Expanding Force |  |   |   | L4 TM | Armarouge; boss: Azelf, Mesprit |   |   | same |
+| Expanding Force |  |   | range override | L4 TM | Armarouge; boss: Azelf, Mesprit |   |   | same |
 | Explosion | ✓ | fixed-damage, range, self-ko | accuracy eos, range eos, damage rule override, explosion eos | L69 E15 TM | Azelf, Baltoy, Boldore +29; boss: Regice, Regidrago +2 |   | KO self | same |
 | Extrasensory | ✓ | flinch | range eos, cringe chance eos | L38 E20 | Bronzong, Bronzor, Chimecho +8; boss: Azelf, Chimecho +7 |   | chain cringe | same |
 | Extreme Speed | ✓ | range | range eos | L34 | Deoxys-Attack, Deoxys-Defense, Deoxys-Speed +1; boss: Arceus, Deoxys |   |   | same |
@@ -261,14 +261,14 @@ None today.
 | Feint Attack | ✓ |   | accuracy eos, range eos | L9 E52 | Glameow, Skitty; boss: Darkrai; dojo: Kecleon, Sableye |   |   | same |
 | Fell Stinger |  | stat-stages | stage rider rule | L22 E3 | Beedrill, Qwilfish, Skorupi +1; boss: Poipole |   |   | same |
 | Fickle Beam |  |   |   | L1 |   |   |   |   |
-| Fiery Dance |  | stat-stages | side stages rule | L2 |   |   |   |   |
+| Fiery Dance |  | stat-stages | range override, side stages rule | L2 |   |   |   |   |
 | Fiery Wrath |  | flinch |   | L1 |   |   | chain cringe | same |
 | Fillet Away |  | stat-stages, self-ko | stages rule, HP cost rule | L1 |   |   |   |   |
 | Final Gambit |  | fixed-damage, self-ko | damage rule override, HP cost rule | L18 E4 | Accelgor, Annihilape, Basculin +8 |   | KO fixed | same |
 | Fire Blast | ✓ | status-chance | range eos, burn chance eos | L26 TM | Braixen, Castform, Crocalor +13; boss: Blacephalon, Entei |   |   | same |
 | Fire Fang | ✓ | flinch, status-chance | range eos, burn chance eos, cringe chance eos | L62 E35 TM | Charizard, Charmeleon, Flareon +3; boss: Heatran, Reshiram | Charmander | chain cringe | same |
 | Fire Lash |  | stat-stages | side stages rule | L5 | Centiskorch, Sizzlipede |   |   | same |
-| Fire Pledge |  |   |   | TM |   |   |   |   |
+| Fire Pledge |  |   | range override | TM |   |   |   |   |
 | Fire Punch | ✓ | status-chance | range eos, burn chance eos | L17 E25 TM | Magmortar; boss: Regigigas |   |   | same |
 | Fire Spin | ✓ | trapping | range eos, trap eos | L32 E9 TM | Braixen, Centiskorch, Charcadet +13; boss: Entei | Fennekin | chain immobilized | same |
 | First Impression |  | range | range rule | L6 E4 | Lokix, Nymble |   |   | same |
@@ -288,7 +288,7 @@ None today.
 | Flip Turn |  |   | teammate swap rule | L3 TM |   |   |   |   |
 | Floral Healing |  |   | range override | L1 |   |   |   |   |
 | Flower Shield |  | range | range eos | L2 |   |   |   |   |
-| Flower Trick |  |   |   | L1 |   |   |   |   |
+| Flower Trick |  |   | range override | L1 |   |   |   |   |
 | Fly | ✓ | deferred | range eos | L16 TM | Drampa, Flapple, Fletchinder +3; boss: Rayquaza |   |   | same |
 | Flying Press |  |   |   | L1 | Hawlucha |   |   | same |
 | Focus Blast | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L1 TM | boss: Yveltal |   | KO 53% HP | same |
@@ -300,7 +300,7 @@ None today.
 | Forest's Curse |  |   | range eos | L2 | Phantump, Trevenant |   |   | same |
 | Foul Play |  |   |   | L30 E8 TM | Grimmsnarl, Honchkrow, Houndoom +16; boss: Wo-Chien |   |   | same |
 | Freeze Shock |  | status-chance, deferred | range eos | L1 |   |   | chain paralysis, KO 60% HP | same |
-| Freeze-Dry |  | status-chance |   | L20 E2 | Glaceon, Vulpix-Alola; boss: Articuno, Kyurem |   |   | same |
+| Freeze-Dry |  | status-chance | range override | L20 E2 | Glaceon, Vulpix-Alola; boss: Articuno, Kyurem |   |   | same |
 | Freezing Glare |  | status-chance |   | L1 |   |   |   |   |
 | Frenzy Plant | ✓ | deferred | range eos | TM |   |   | KO 67% HP | same |
 | Frost Breath |  |   | range eos | L6 TM | Froslass, Glalie, Snorunt |   |   | same |
@@ -323,7 +323,7 @@ None today.
 | Glaive Rush |  | status-chance |   | L1 |   |   | KO 53% HP | same |
 | Glare | ✓ | status-chance | accuracy eos, range eos | L13 E6 | Dunsparce, Ekans |   | chain paralysis | same |
 | Grass Knot | ✓ | fixed-damage | range eos, damage rule override | L5 TM | Pansage |   |   | same |
-| Grass Pledge |  |   |   | TM |   |   |   |   |
+| Grass Pledge |  |   | range override | TM |   |   |   |   |
 | Grass Whistle | ✓ | status-chance | accuracy eos, range eos | E28 |   |   | chain sleep | same |
 | Grassy Glide |  |   |   | TM |   |   |   |   |
 | Grassy Terrain |  | range | range eos | L27 E9 TM | Comfey, Flabébé, Floette +6 |   |   | same |
@@ -364,7 +364,7 @@ None today.
 | Horn Drill | ✓ | fixed-damage | accuracy override, range eos, damage rule override | L8 E5 | Goldeen, Rhydon, Rhyhorn +4 |   | KO one-hit | same |
 | Horn Leech |  | recoil-drain |   | L15 | Gogoat, Skiddo; boss: Xerneas |   |   | same |
 | Howl | ✓ | stat-stages | accuracy eos, stages eos, range eos | L31 E22 | Braixen, Electrike, Fennekin +3 | Fennekin |   | same |
-| Hurricane |  | status-chance |   | L41 E1 TM | Castform, Ducklett, Dudunsparce +12; boss: Articuno, Moltres +2 |   |   | same |
+| Hurricane |  | status-chance | range override | L41 E1 TM | Castform, Ducklett, Dudunsparce +12; boss: Articuno, Moltres +2 |   |   | same |
 | Hydro Cannon | ✓ | deferred | range eos | TM |   |   | KO 67% HP | same |
 | Hydro Pump | ✓ |   | range eos | L104 E21 TM | Alomomola, Azumarill, Blastoise +68; boss: Kyogre, Lugia +2 |   |   | same |
 | Hydro Steam |  |   |   | L1 |   |   |   |   |
@@ -389,7 +389,7 @@ None today.
 | Imprison | ✓ |   | range override | L58 E22 TM | Azelf, Baltoy, Bronzor +14 |   |   | same |
 | Incinerate |  |   | range eos | L37 TM | Charcadet, Crocalor, Darumaka +8; boss: Victini | Vulpix |   | same |
 | Infernal Parade |  | status-chance |   | L1 |   |   |   |   |
-| Inferno |  | status-chance |   | L26 | Charizard, Charmander, Charmeleon +12; boss: Chi-Yu |   |   | same |
+| Inferno |  | status-chance | range override | L26 | Charizard, Charmander, Charmeleon +12; boss: Chi-Yu |   |   | same |
 | Infestation |  | trapping | trap rule | L15 E8 TM | Drakloak, Dreepy, Illumise +2 |   | chain immobilized | same |
 | Ingrain | ✓ | status-chance | accuracy eos, range eos | L30 E22 | Abomasnow, Fomantis, Lileep +7 |   |   | same |
 | Ion Deluge |  | range | range eos | E1 |   |   |   |   |
@@ -430,7 +430,7 @@ None today.
 | Low Kick | ✓ | fixed-damage | range eos, damage rule override | L28 E14 TM | Bonsly, Croagunk, Electabuzz +11 | Machop |   | same |
 | Low Sweep |  | stat-stages | side stages rule | L19 TM | Machop, Quaxwell | Machop |   | same |
 | Lucky Chant | ✓ | range | accuracy eos, range eos | L1 E14 |   |   |   |   |
-| Lumina Crash |  | stat-stages | side stages rule | L1 |   |   |   |   |
+| Lumina Crash |  | stat-stages | range override, side stages rule | L1 |   |   |   |   |
 | Lunar Blessing |  | range | range override | L1 |   |   |   |   |
 | Lunge |  | stat-stages | side stages rule | L14 E2 TM | Araquanid, Centiskorch, Dewpider +3 |   |   | same |
 | Luster Purge | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L2 |   |   |   |   |
@@ -472,7 +472,7 @@ None today.
 | Mist Ball | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L2 | boss: Latias |   |   | same |
 | Misty Explosion |  | fixed-damage, self-ko | damage rule override, explosion rule | TM |   |   | KO self | same |
 | Misty Terrain |  | range | range eos | L23 E2 TM | Alcremie, Audino, Brionne +8 |   |   | same |
-| Moonblast |  | stat-stages | side stages rule | L51 E4 | Altaria, Aromatisse, Bellossom +21; boss: Diancie, Enamorus +6 |   |   | same |
+| Moonblast |  | stat-stages | range override, side stages rule | L51 E4 | Altaria, Aromatisse, Bellossom +21; boss: Diancie, Enamorus +6 |   |   | same |
 | Moongeist Beam |  |   |   | L1 | boss: Lunala |   |   | same |
 | Moonlight | ✓ | range | accuracy eos, range eos | L23 E4 | Clefairy, Gloom, Munna +2 |   |   | same |
 | Morning Sun | ✓ | range | range eos | L14 E7 | Espeon |   |   | same |
@@ -484,8 +484,8 @@ None today.
 | Mud-Slap | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L60 E30 TM | Baltoy, Barboach, Binacle +17 | Cubone |   | same |
 | Muddy Water | ✓ | stat-stages, range | range eos, stages chance eos, side stages eos | L28 E5 TM | Barboach, Clauncher, Clawitzer +16; boss: Kyogre, Tapu Fini |   | wall room | same |
 | Multi-Attack |  |   |   | L18 |   |   | KO 53% HP | same |
-| Mystical Fire |  | stat-stages | side stages rule | L9 | Mismagius; boss: Blacephalon, Enamorus |   |   | same |
-| Mystical Power |  | stat-stages | side stages rule | L3 | Azelf, Mesprit, Uxie; boss: Azelf |   |   | same |
+| Mystical Fire |  | stat-stages | range override, side stages rule | L9 | Mismagius; boss: Blacephalon, Enamorus |   |   | same |
+| Mystical Power |  | stat-stages | range override, side stages rule | L3 | Azelf, Mesprit, Uxie; boss: Azelf |   |   | same |
 | Nasty Plot | ✓ | stat-stages | accuracy eos, stages eos, range eos | L88 E30 TM | Aipom, Ambipom, Chimchar +38; boss: Munkidori | Pikachu |   | same |
 | Natural Gift | ✓ | fixed-damage | range eos, damage rule override | L3 E14 TM | Panpour, Pansage, Pansear |   |   | same |
 | Nature's Madness |  | fixed-damage | damage rule override | L4 |   |   |   |   |
@@ -494,7 +494,7 @@ None today.
 | Night Slash | ✓ |   | range eos | L59 E50 | Absol, Bisharp, Doublade +16; boss: Necrozma, Xerneas |   |   | same |
 | Nightmare | ✓ | status-chance | range eos | E3 |   |   |   |   |
 | No Retreat |  | stat-stages | stages rule | L1 |   |   |   |   |
-| Noble Roar |  | stat-stages, range | stages rule, range rule | L25 | Hakamo-o, Jangmo-o |   | wall room | same |
+| Noble Roar |  | stat-stages | stages rule, range override | L25 | Hakamo-o, Jangmo-o |   |   | same |
 | Nuzzle |  | status-chance | paralysis chance rule | L36 E3 | Pachirisu, Pawmi, Pichu +2 | Pikachu | chain paralysis | same |
 | Oblivion Wing |  | recoil-drain | drain rule, range eos | L1 |   |   |   |   |
 | Obstruct |  | protection | guard rule | L1 |   |   |   |   |
@@ -553,13 +553,13 @@ None today.
 | Psycho Cut | ✓ |   | range eos | L27 E8 | Alakazam, Ceruledge, Gallade +4; boss: Cresselia, Mewtwo |   |   | same |
 | Psycho Shift | ✓ |   | accuracy eos, range eos | L2 E7 | Xatu |   |   | same |
 | Psyshield Bash |  | stat-stages | side stages rule | L1 |   |   |   |   |
-| Psyshock |  |   |   | L34 TM | Alakazam, Braixen, Deoxys-Attack +13; boss: Calyrex, Deoxys +4 |   |   | same |
-| Psystrike |  |   |   | L3 |   |   |   |   |
+| Psyshock |  |   | range override | L34 TM | Alakazam, Braixen, Deoxys-Attack +13; boss: Calyrex, Deoxys +4 |   |   | same |
+| Psystrike |  |   | range override | L3 |   |   |   |   |
 | Psywave | ✓ | fixed-damage | range eos, damage rule override | E6 |   |   | KO fixed | same |
 | Punishment | ✓ | fixed-damage | range eos, damage rule override | E13 |   |   |   |   |
-| Purify |  |   |   | L1 |   |   |   |   |
+| Purify |  |   | range override | L1 |   |   |   |   |
 | Pursuit | ✓ |   | accuracy eos, range eos | L10 E79 | Raticate-Alola, Rattata-Alola |   |   | same |
-| Pyro Ball |  | status-chance |   | L2 |   |   | KO 53% HP | same |
+| Pyro Ball |  | status-chance | range override | L2 |   |   | KO 53% HP | same |
 | Quash |  | flinch |   | L7 E6 TM | Murkrow, Sableye |   | chain cringe | same |
 | Quick Attack | ✓ | range | range eos | L182 E32 | Archen, Buizel, Buneary +28; boss: Cobalion, Fezandipiti +4 | Cyndaquil, Eevee, Froakie +5 |   | same |
 | Quick Guard |  | range, protection | range eos, guard rule | L42 E17 | Archen, Crobat, Gallade +6 | Treecko |   | same |
@@ -581,10 +581,10 @@ None today.
 | Rest | ✓ |   | accuracy eos, range eos | L61 TM | Barboach, Beartic, Cetoddle +21 |   |   | same |
 | Retaliate |  |   |   | L38 TM | Arcanine, Bisharp, Cubone +8; boss: Cobalion, Keldeo +2 | Cubone |   | same |
 | Return | ✓ | fixed-damage | range eos, damage rule override | TM |   |   |   |   |
-| Revelation Dance |  | fixed-damage | damage rule override | L4 | Oricorio |   |   | same |
+| Revelation Dance |  | fixed-damage | range override, damage rule override | L4 | Oricorio |   |   | same |
 | Revenge | ✓ | counter | range eos, damage rule override | L8 E22 | Machop; dojo: Croagunk | Machop | KO reflected | same |
 | Reversal | ✓ | fixed-damage | range eos, damage rule override | L49 E43 TM | Arcanine, Blaziken, Clobbopus +22 |   |   | same |
-| Rising Voltage |  |   |   | L1 |   |   |   |   |
+| Rising Voltage |  |   | range override | L1 |   |   |   |   |
 | Roar | ✓ |   | range eos | L63 E5 TM | Aerodactyl, Aron, Crocalor +29 | Shinx |   | same |
 | Roar of Time | ✓ | range, deferred | range eos | L2 | Dialga; boss: Dialga |   | KO 67% HP, wall room | same |
 | Rock Blast | ✓ | multi-hit | hits eos, range eos | L36 E8 TM | Anorith, Armaldo, Boldore +13 |   | KO 78% HP | same |
@@ -599,7 +599,7 @@ None today.
 | Rollout | ✓ |   | range eos | L64 E40 | Cufant, Cyndaquil, Dunsparce +14; boss: Pecharunt; dojo: Bidoof | Chespin, Phanpy |   | same |
 | Roost | ✓ | status-chance | accuracy eos, range eos | L50 E9 TM | Chatot, Dudunsparce, Dunsparce +19 |   |   | same |
 | Rototiller |  | range | range eos | L2 E2 |   |   |   |   |
-| Round |  |   |   | L25 TM | Amaura, Chatot, Froakie +7; boss: Mesprit, Uxie |   |   | same |
+| Round |  |   | range override | L25 TM | Amaura, Chatot, Froakie +7; boss: Mesprit, Uxie |   |   | same |
 | Ruination |  | fixed-damage | damage rule override | L4 |   |   |   |   |
 | Sacred Fire | ✓ | status-chance, range | range eos, burn chance eos | L2 | boss: Entei |   | wall room | same |
 | Sacred Sword |  |   |   | L18 E4 | Aegislash, Doublade, Honedge; boss: Chien-Pao, Cobalion +3 |   |   | same |
@@ -610,14 +610,14 @@ None today.
 | Sandsear Storm |  | status-chance |   | L2 |   |   |   |   |
 | Sandstorm | ✓ | range | accuracy eos, range eos | L50 TM | Baltoy, Boldore, Cacnea +28 |   |   | same |
 | Scald |  | status-chance | range eos | L3 TM | Panpour |   |   | same |
-| Scale Shot |  | multi-hit |   | L1 TM |   |   | KO 78% HP | same |
+| Scale Shot |  | multi-hit | range override | L1 TM |   |   | KO 78% HP | same |
 | Scary Face | ✓ | stat-stages | stages eos, range eos | L180 E18 TM | Axew, Bagon, Bisharp +48 | Machop, Totodile |   | same |
-| Scorching Sands |  | status-chance |   | TM |   |   |   |   |
+| Scorching Sands |  | status-chance | range override | TM |   |   |   |   |
 | Scratch | ✓ |   | range eos | L118 | Binacle, Bisharp, Braixen +24; dojo: Kecleon | Axew, Charmander, Chimchar +5 |   | same |
 | Screech | ✓ | stat-stages | range eos | L138 E66 | Annihilape, Bruxish, Carvanha +59; dojo: Kecleon, Tyranitar |   |   | same |
 | Searing Shot |  | status-chance | range eos | L1 |   |   |   |   |
 | Secret Power | ✓ | status-chance | range eos, paralysis chance eos | E7 TM |   |   | chain paralysis | same |
-| Secret Sword |  |   |   | L2 |   |   |   |   |
+| Secret Sword |  |   | range override | L2 |   |   |   |   |
 | Seed Bomb | ✓ |   | range eos | L37 E12 TM | Breloom, Capsakid, Chesnaught +11 | Bulbasaur |   | same |
 | Seed Flare | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L2 |   |   | KO 53% HP | same |
 | Seismic Toss | ✓ | fixed-damage | range eos, damage rule override | L31 E9 | Machamp, Machoke, Machop +2 |   | KO fixed | same |
@@ -677,7 +677,7 @@ None today.
 | Spiky Shield |  | protection | range eos, guard rule | L14 E2 | Togedemaru |   |   | same |
 | Spin Out |  | stat-stages | self stages rule | L2 | Revavroom, Varoom |   |   | same |
 | Spirit Break |  | stat-stages | side stages rule | L3 |   |   |   |   |
-| Spirit Shackle |  | trapping | trap rule | L1 |   |   | chain immobilized | same |
+| Spirit Shackle |  | trapping | range override, trap rule | L1 |   |   | chain immobilized | same |
 | Spit Up | ✓ | fixed-damage | range eos, damage rule override | L26 E8 | Arbok, Carnivine, Cradily +8 |   |   | same |
 | Spite | ✓ |   | range eos | L26 E33 TM | Gastly, Haunter, Shedinja +2; boss: Shuppet | Vulpix |   | same |
 | Spore | ✓ | status-chance, range | accuracy eos, range eos | L11 | Foongus, Morelull, Shroomish |   | chain sleep, wall room | same |
@@ -693,7 +693,7 @@ None today.
 | Stone Edge | ✓ |   | range eos | L56 TM | Aerodactyl, Barbaracle, Boldore +32; boss: Diancie, Heatran |   |   | same |
 | Stored Power |  | fixed-damage | damage rule override | L20 E2 TM | Chimecho, Clefable, Munna +2; boss: Chimecho, Latias +1 |   |   | same |
 | Storm Throw |  |   |   | L3 E2 | Pinsir |   |   | same |
-| Strange Steam |  | status-chance |   | L1 |   |   |   |   |
+| Strange Steam |  | status-chance | range override | L1 |   |   |   |   |
 | Strength | ✓ |   | range eos | L13 E3 TM | Machoke, Mudbray, Pinsir +1 |   |   | same |
 | Strength Sap |  |   |   | L9 E2 | Sinistcha |   |   | same |
 | String Shot | ✓ | stat-stages | stages eos, range eos | L23 E2 | Caterpie, Grubbin, Joltik +8 |   |   | same |
@@ -727,7 +727,7 @@ None today.
 | Tailwind | ✓ | range | accuracy eos, range eos | L43 E12 TM | Archen, Archeops, Butterfree +22 |   |   | same |
 | Take Down | ✓ | recoil-drain | recoil eos, range eos | L192 E43 TM | Aerodactyl, Aggron, Altaria +74; boss: Cobalion, Glastrier +3 |   |   | same |
 | Take Heart |  |   |   | L2 |   |   |   |   |
-| Tar Shot |  | stat-stages | stages rule | L2 |   |   |   |   |
+| Tar Shot |  | stat-stages | stages rule, range override | L2 |   |   |   |   |
 | Taunt | ✓ | status-chance | range eos | L96 TM | Absol, Axew, Clobbopus +29; boss: Deoxys-Attack, Deoxys-Defense +1 | Axew, Chimchar, Meowth |   | same |
 | Tearful Look |  | stat-stages | stages rule | L15 E6 | Drizzile, Wishiwashi |   |   | same |
 | Techno Blast |  |   | range eos | L5 |   |   | KO 53% HP | same |
@@ -736,14 +736,14 @@ None today.
 | Temper Flare |  | fixed-damage | damage rule override | TM |   |   |   |   |
 | Tera Blast |  |   |   | TM |   |   |   |   |
 | Tera Starstorm |  |   |   | L3 | boss: Terapagos |   | KO 53% HP | same |
-| Terrain Pulse |  |   |   | L3 | Arboliva, Dolliv, Smoliv |   |   | same |
+| Terrain Pulse |  |   | range override | L3 | Arboliva, Dolliv, Smoliv |   |   | same |
 | Thief | ✓ |   | range eos | L4 E1 TM |   |   |   |   |
 | Thousand Arrows |  | status-chance |   | L3 |   |   |   |   |
 | Thousand Waves |  |   |   | L3 |   |   |   |   |
 | Thrash | ✓ | multi-hit | hits eos, self-confusion eos, range eos | L91 E42 | Archen, Archeops, Basculegion +43; boss: Glastrier, Guzzlord +6; dojo: Marowak |   | KO 60% HP | same |
 | Throat Chop |  | status-chance |   | L25 TM | Slaking, Slakoth, Spidops +4; boss: Chien-Pao, Ting-Lu |   |   | same |
 | Thunder | ✓ | status-chance | range eos, paralysis chance eos | L42 TM | Ampharos, Dedenne, Electabuzz +16; boss: Miraidon, Thundurus +1 |   | chain paralysis | same |
-| Thunder Cage |  | trapping | trap rule | L1 |   |   | chain immobilized | same |
+| Thunder Cage |  | trapping | range override, trap rule | L1 |   |   | chain immobilized | same |
 | Thunder Fang | ✓ | flinch, status-chance | range eos, paralysis chance eos, cringe chance eos | L41 E33 TM | Electrike, Exploud, Jolteon +1 |   | chain cringe, chain paralysis | same |
 | Thunder Punch | ✓ | status-chance | range eos, paralysis chance eos | L21 E29 TM | Electabuzz, Electivire, Elekid |   | chain paralysis | same |
 | Thunder Shock | ✓ | status-chance | range eos, paralysis chance eos | L86 | Elekid, Emolga, Heliolisk +11; boss: Raikou, Zapdos; dojo: Magnemite | Pikachu, Shinx | chain paralysis | same |
@@ -756,7 +756,7 @@ None today.
 | Torch Song |  | stat-stages | side stages rule | L1 |   |   |   |   |
 | Torment | ✓ | status-chance | range eos | L42 E5 TM | Bisharp, Chimchar, Grimmsnarl +13 |   |   | same |
 | Toxic | ✓ | status-chance | accuracy eos, range eos | L67 E7 TM | Accelgor, Clodsire, Croagunk +30; boss: Pecharunt |   |   | same |
-| Toxic Thread |  | status-chance, stat-stages | stages rule | L2 | Ariados, Spinarak |   |   | same |
+| Toxic Thread |  | status-chance, stat-stages | stages rule, range override | L2 | Ariados, Spinarak |   |   | same |
 | Trailblaze |  | stat-stages | side stages rule | TM |   |   |   |   |
 | Tri Attack | ✓ | status-chance | range eos, paralysis or burn or freeze chance eos | L38 E2 | Porygon, Porygon-Z, Porygon2 +1; boss: Azelf, Genesect +1 |   | chain paralysis | same |
 | Trick Room | ✓ | range | accuracy eos, range eos | L5 TM |   |   |   |   |
@@ -767,7 +767,7 @@ None today.
 | Triple Kick | ✓ | multi-hit | hits eos, range eos | L2 |   |   |   |   |
 | Trop Kick |  | stat-stages | side stages rule | L1 |   |   |   |   |
 | Trump Card | ✓ | fixed-damage | accuracy eos, range eos, damage rule override | E7 |   |   |   |   |
-| Twin Beam |  | multi-hit |   | L2 | Farigiraf, Girafarig |   | KO 80% HP | same |
+| Twin Beam |  | multi-hit | range override | L2 | Farigiraf, Girafarig |   | KO 80% HP | same |
 | Twineedle | ✓ | multi-hit, status-chance | hits eos, range eos, poison chance eos | L2 E4 |   |   | KO 62% HP | same |
 | Twister | ✓ | flinch | range eos, cringe chance eos | L23 E15 | Dratini, Horsea, Kingdra +4; boss: Rayquaza |   | chain cringe | same |
 | U-turn | ✓ |   | range eos | L34 TM | Accelgor, Archen, Dragapult +13; boss: Meloetta |   |   | same |
@@ -780,11 +780,11 @@ None today.
 | Vine Whip | ✓ |   | range eos | L34 E3 | Bellsprout, Chespin, Flabébé +2 | Bulbasaur, Chespin, Snivy |   | same |
 | Vise Grip | ✓ |   | range eos | L15 | Clauncher, Crabrawler, Grubbin +1 |   |   | same |
 | Vital Throw | ✓ |   | accuracy eos | L10 E3 | Machoke, Pancham, Pangoro |   |   | same |
-| Volt Switch |  |   | teammate swap rule | L13 TM | Emolga, Heliolisk, Kilowattrel +3; boss: Thundurus |   |   | same |
+| Volt Switch |  |   | range override, teammate swap rule | L13 TM | Emolga, Heliolisk, Kilowattrel +3; boss: Thundurus |   |   | same |
 | Volt Tackle | ✓ | status-chance, recoil-drain | recoil eos, range eos, paralysis chance eos | E4 |   |   | KO 53% HP | same |
 | Wake-Up Slap | ✓ |   | range eos | L1 E10 | Skitty; boss: Meloetta |   |   | same |
 | Water Gun | ✓ |   | range eos | L162 E3 | Anorith, Barboach, Binacle +50; boss: Suicune | Froakie, Mudkip, Oshawott +4 |   | same |
-| Water Pledge |  |   |   | TM |   |   |   |   |
+| Water Pledge |  |   | range override | TM |   |   |   |   |
 | Water Pulse | ✓ | status-chance | range eos, confusion chance eos | L91 E10 TM | Barboach, Clawitzer, Dewott +25; boss: Kyogre, Manaphy +2 | Froakie, Mudkip, Psyduck +1 |   | same |
 | Water Shuriken |  | multi-hit, range | range eos | L4 |   |   |   |   |
 | Water Sport | ✓ | range | accuracy eos, range eos | L2 E20 | Panpour |   |   | same |
