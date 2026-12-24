@@ -97,6 +97,9 @@ function harness(options: { maxRetries?: number; imageLoadType?: string; timeout
     const textureManager = {
         exists: (key: string) => textures.has(key),
         getFrame: (key: string, name: string) => textures.has(key) ? { name } : undefined,
+        get: (key: string) => ({
+            has: (name: string) => name in ((textures.get(key) as { data?: { frames?: object } } | undefined)?.data?.frames ?? {}),
+        }),
         addAtlas: vi.fn((key: string, image: unknown, data: unknown) => { textures.set(key, { image, data }); }),
         addImage: vi.fn((key: string, image: unknown) => { textures.set(key, image); }),
         remove: (key: string) => textures.delete(key),
