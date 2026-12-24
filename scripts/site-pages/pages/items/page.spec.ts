@@ -16,6 +16,7 @@ import { APP_ROOT, PAGES_DIR, spaLinkTargets } from '../../core/site.ts';
 import { fixtureBuild } from '../../core/spec-fixtures.ts';
 import { pages as aboutPages } from '../about/page.ts';
 import { pages as contentsPages } from '../contents/page.ts';
+import { pages as movePages } from '../moves/page.ts';
 import { pages as sectionPages, sectionPath } from '../wiki-sections/page.ts';
 import {
     ASSET_BASE,
@@ -32,7 +33,7 @@ import {
 } from './page.ts';
 
 const spa = await spaLinkTargets();
-const all = [...aboutPages(), ...contentsPages(), ...sectionPages(), ...pages()];
+const all = [...aboutPages(), ...contentsPages(), ...sectionPages(), ...movePages(), ...pages()];
 const site = createSiteContext(all, spa);
 const docs = new Map(pages().map(page => [page.path, parseHtml(renderPage(page, site, { stylesheet: '/s.css' }))]));
 const text = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -119,6 +120,25 @@ test('each row is anchored by the item id and shows its name and describeItem, w
         assert.equal(text(name), item.name);
         assert.equal(text(row.children[2]), describeItem(item.id).replace(/\s+/g, ' ').trim(), item.id);
     }
+});
+
+test('each TM links its move, once, to the row of that move on its type’s page; no other item has a move link', () => {
+    const typeDocs = new Map(movePages().map(page => [page.path, parseHtml(renderPage(page, site, { stylesheet: '/s.css' }))]));
+    let tms = 0;
+    for (const item of nonFurniture) {
+        const links = [...rowOf(item.id).querySelectorAll('a[href^="/wiki/moves/"]')];
+        if (item.effect.kind !== 'teach-move') {
+            assert.equal(links.length, 0, item.id);
+            continue;
+        }
+        tms++;
+        assert.equal(links.length, 1, item.id);
+        assert.equal(text(links[0]), item.effect.move);
+        const [path, id] = links[0].getAttribute('href')!.split('#');
+        assert.equal(text(typeDocs.get(path)?.getElementById(id)?.querySelector('th')), item.effect.move, item.id);
+    }
+    assert.equal(tms, items.filter(item => item.category === 'tm').length);
+    assert.ok(tms > 100, `${tms} TMs`);
 });
 
 test('rows are in name order on each page', () => {

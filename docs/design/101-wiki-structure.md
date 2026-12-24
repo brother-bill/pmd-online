@@ -301,7 +301,9 @@ English only today, and this plan does not change that.
 - none (ticket 1 of §8 is built: `searchRows` on the type pages puts every
   move's name in the search index, 97 KB of its 160 KB; ticket 8 points those
   results at the move pages)
-- none (ticket 2 of §8 needs no answer from the owner)
+- none (ticket 2 of §8 is built: `MOVE_TYPE_LINKS` in `wiki.content.ts` is the
+  row of 18 types both wikis draw at the top of Moves, and each TM's move on
+  `/wiki/items/tm/` opens its row)
 - none (ticket 5 is built: `src/app/features/wiki/lib/move-facts.ts` has every
   move's facts and, from `speciesMoves` and `moveLearners`, who learns it by
   level, TM or egg and on which page of Electivire's counter. Measured there on

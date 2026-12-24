@@ -81,6 +81,16 @@
                             </ul>
                         </div>
                     }
+                    @if (section.keyedLinks; as keyed) {
+                        <div class="keyed-links" [attr.lang]="journalLanguage()">
+                            <p><strong>{{ words(keyed.title) }}</strong></p>
+                            <ul [attr.aria-label]="words(keyed.title)">
+                                @for (link of keyed.links; track link.href) {
+                                    <li><a [href]="link.href" [attr.target]="embedded() ? '_blank' : null" [attr.rel]="embedded() ? 'noopener noreferrer' : null">{{ words(link.label) }}</a></li>
+                                }
+                            </ul>
+                        </div>
+                    }
                     @for (topic of section.topics; track topic.title) {
                         <h3 [attr.lang]="embedded() && topic.title === 'Co-op turns' ? journalLanguage() : null">{{ embedded() && topic.title === 'Co-op turns' ? t('story.journal.coop_title') : topic.title }}</h3>
                         @if (embedded() && topic.title === 'Co-op turns') {

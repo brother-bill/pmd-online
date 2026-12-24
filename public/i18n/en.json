@@ -10606,6 +10606,9 @@
                 "wide-open": "The defender is Wide Open (it used Glaive Rush)",
                 "grounded": "The defender is grounded (Smack Down hit it)"
             },
+            "moveTypes": {
+                "title": "Moves by type"
+            },
             "boardDepth": {
                 "reach": "A daily job can point at any floor of its dungeon from {{first}} down to the last one before the boss. About {{percent}}% of them point into the deeper half.",
                 "unlock": "Dungeons grow longer along the main quest, so the more of them you have opened, the deeper the jobs you can finish. The deepest go down to {{deepest}}. Your team rank does not change the board: every player sees the same jobs.",

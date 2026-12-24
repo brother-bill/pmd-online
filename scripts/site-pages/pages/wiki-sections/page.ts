@@ -28,6 +28,8 @@
  * - a section with a list of its own (`SECTION_LISTS`: every move, on
  *   `/wiki/moves/`) has it first, under the summary, after a line of links to
  *   the topics that follow it.
+ * - a section's `keyedLinks` (the 18 move types, on `/wiki/moves/`) are a
+ *   row of links before its list and its topics.
  * The reader's "Code sources" disclosure is left out. Every page ends
  * with where to talk about the game (the Discord #feedback forum, which
  * replaced the wiki's comments on 2026-12-09) and a link to the patch notes.
@@ -49,7 +51,7 @@ import {
 import { PATCH_NOTES_PATH } from '../patch-notes/page.ts';
 import { WIKI_MEDIA, WIKI_MEDIA_MOTION_QUERY, wikiMediaLoop, wikiMediaStill } from '../../../../src/app/features/wiki/wiki-media.ts';
 import type {
-    WikiArt, WikiDiagram, WikiFigure, WikiGalleryFigure, WikiLink, WikiMore, WikiSection, WikiTable, WikiTimelapseFigure, WikiTopic,
+    WikiArt, WikiDiagram, WikiFigure, WikiGalleryFigure, WikiKeyedLinks, WikiLink, WikiMore, WikiSection, WikiTable, WikiTimelapseFigure, WikiTopic,
 } from '../../../../src/app/features/wiki/wiki.models.ts';
 import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
 import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
@@ -453,6 +455,23 @@ function renderTopicLinks(topics: readonly WikiTopic[], ids: readonly string[]):
 `;
 }
 
+/** A section's row of links, in English; a page of this site is linked by its path. */
+export function renderKeyedLinks(keyed: WikiKeyedLinks, site: SiteContext): Html {
+    const title = englishWords(keyed.title);
+    return html`<nav class="site-keyed-links" aria-label="${title}">
+<p><strong>${title}</strong></p>
+<ul>
+${keyed.links.map(link => {
+        const label = englishWords(link.label);
+        return html`<li>${link.href.startsWith(`${site.origin}/`)
+            ? site.link(link.href.slice(site.origin.length), label)
+            : renderLink({ label, href: link.href }, site)}</li>
+`;
+    })}</ul>
+</nav>
+`;
+}
+
 function body(section: WikiSection, index: number, site: SiteContext): Html {
     const ids = topicIds(section.topics);
     const previous = WIKI_SECTIONS[index - 1];
@@ -465,7 +484,7 @@ ${section.inShort && html`<div class="site-in-short">
 ${section.inShort.map(line => html`<li>${line}</li>
 `)}</ul>
 </div>
-`}${list && html`${renderTopicLinks(section.topics, ids)}${list(site)}`}${section.topics.map((topic, i) => renderTopic(topic, ids[i], site, section.id))}${renderDiscussion(section, site)}${(previous || next) && html`<nav aria-label="Wiki sections">
+`}${list && renderTopicLinks(section.topics, ids)}${section.keyedLinks && renderKeyedLinks(section.keyedLinks, site)}${list && list(site)}${section.topics.map((topic, i) => renderTopic(topic, ids[i], site, section.id))}${renderDiscussion(section, site)}${(previous || next) && html`<nav aria-label="Wiki sections">
 <ul>
 ${previous && html`<li>Previous: ${site.link(sectionPath(previous.id), previous.title)}</li>
 `}${next && html`<li>Next: ${site.link(sectionPath(next.id), next.title)}</li>

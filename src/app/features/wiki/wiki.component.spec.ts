@@ -4,7 +4,7 @@ import { onTestFinished } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SEARCH_LIMIT, WikiComponent } from './wiki.component';
-import { WIKI_SECTIONS } from './wiki.content';
+import { MOVE_TYPE_LINKS, WIKI_SECTIONS } from './wiki.content';
 import { DUNGEON_MYSTERY_URL, FLOOR_GENERATION_ROWS, FLOOR_GENERATION_SECTION_ID, floorGenerationBands } from './lib/floor-generation';
 import { boardDepthLines } from './lib/board-depth';
 import { WIKI_MEDIA } from './wiki-media';
@@ -386,6 +386,17 @@ describe('WikiComponent', () => {
         // An echoed key is followed by its params.
         expect([...lists[0].children].map(li => li.textContent?.split(' ')[0])).toEqual(boardDepthLines().map(line => line.key));
     }, RENDER_TIMEOUT_MS);
+    it('leads the Moves section with a named row of links to the 18 type pages, in the player\'s language', () => {
+        const row = page.querySelector<HTMLElement>('main > section[aria-labelledby="moves"] > .summary + .keyed-links')!;
+        expect(row.getAttribute('lang')).toBe('en');
+        expect(row.querySelector('p')?.textContent).toBe('story.wiki.moveTypes.title');
+        expect(row.querySelector('ul')?.getAttribute('aria-label')).toBe('story.wiki.moveTypes.title');
+        const links = [...row.querySelectorAll('a')];
+        // The key-echo translation: each label is the key it was read from.
+        expect(links.map(a => [a.textContent, a.getAttribute('href')])).toEqual(MOVE_TYPE_LINKS.links.map(link => [link.label.key, link.href]));
+        expect(links.every(a => a.getAttribute('target') === null)).toBe(true);
+        expect(page.querySelectorAll('.keyed-links')).toHaveLength(1);
+    }, RENDER_TIMEOUT_MS);
     it('owns same-page hash scrolling through its own hash listener', async () => {
         const originalUrl = location.href;
         history.replaceState(null, '', '/wiki');
@@ -536,6 +547,23 @@ describe('embedded Journal wiki', () => {
         expect([...root.querySelectorAll('h3')].find(heading => heading.textContent?.includes('story.journal.coop_title'))?.getAttribute('lang')).toBe('en');
         fixture.destroy();
     }, 30_000);
+
+    it('opens a type\'s page beside the game, never over it', () => {
+        TestBed.configureTestingModule({ imports: [WikiComponent], providers: [
+            { provide: TranslationService, useValue: keyEchoTranslation() },
+        ] });
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.componentRef.setInput('embedded', true);
+        drawOnly(fixture, 'moves');
+        fixture.detectChanges();
+        const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.keyed-links a')];
+        expect(links).toHaveLength(18);
+        for (const link of links) {
+            expect(link.getAttribute('target')).toBe('_blank');
+            expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+        }
+        fixture.destroy();
+    });
 
     it('offers the planting guide under the time-lapse, in the Journal only (#4607)', async () => {
         const guide = { show: vi.fn() };
