@@ -47,8 +47,8 @@ import { InjectableService } from '../../core/services/injectable/injectable.ser
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../core/services/asset.service';
 import { AudioSettingsService } from '../../core/services/audio-settings/audio-settings.service';
-import { touchDeckShown, UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
-import { InputDeviceService } from '../../core/services/input/input-device.service';
+import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
+import { TouchDeckService } from '../../core/services/touch-device/touch-deck.service';
 import { TouchDeviceService } from '../../core/services/touch-device/touch-device.service';
 import {
     GAME_HEIGHT,
@@ -198,7 +198,6 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly assetService = inject(AssetService);
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly uiSettings = inject(UiSettingsService);
-    private readonly inputDevice = inject(InputDeviceService);
     private readonly titleVideo = inject(TitleVideoService);
     private readonly crashReports = inject(CrashReportService);
     private readonly inputBindings = inject(InputBindingsService);
@@ -257,15 +256,8 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
      * window's (`NARROW_PORTRAIT_QUERY`), so a desktop window wider than a
      * phone and a phone on its side never notice it.
      */
-    /**
-     * The touch deck is up: a touch screen, and Settings → Controls says so
-     * (`touchDeckShown`: Always, or Auto while the last input was a touch,
-     * and neither while the player has hidden it with the shortcut).
-     */
-    protected readonly touchDeck = computed(() =>
-        this.touchDevice.isTouchDevice()
-        && touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch(), this.uiSettings.touchButtonsHidden()),
-    );
+    /** The touch deck is up (`TouchDeckService.shown`, which everything that makes room for it reads too). */
+    protected readonly touchDeck = inject(TouchDeckService).shown;
 
     protected readonly portraitFill = computed(() =>
         PORTRAIT_FILL_SCENES.has(this.sceneService.currentScene()?.scene.key ?? ''),
@@ -339,6 +331,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
 
     constructor() {
         inject(SparArenaEntryService).start();
+        inject(TouchDeckService).start();
         // Started here, not by whoever asks first: its OTHER job is
         // answering a teammate's "where is the party?", and that question can
         // land at any moment — including before this client has ever opened

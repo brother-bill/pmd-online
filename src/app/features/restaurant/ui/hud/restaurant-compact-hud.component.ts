@@ -423,9 +423,10 @@ export const COMPACT_HUD_BAR_PX = 56;
             .facing {
                 position: absolute;
                 top: 60px;
-                left: calc(6px + env(safe-area-inset-left));
+                /* Beside the chat's icon where that has this corner (HUD_DOCK_TOP_START_VAR). */
+                left: calc(6px + max(env(safe-area-inset-left), var(--hud-dock-top-start, 0px)));
                 box-sizing: border-box;
-                max-width: calc(100% - 12px);
+                max-width: calc(100% - 12px - var(--hud-dock-top-start, 0px));
                 display: flex;
                 flex-wrap: wrap;
                 align-items: baseline;
@@ -443,9 +444,9 @@ export const COMPACT_HUD_BAR_PX = 56;
             .ticket {
                 position: absolute;
                 top: 60px;
-                left: calc(6px + env(safe-area-inset-left));
+                left: calc(6px + max(env(safe-area-inset-left), var(--hud-dock-top-start, 0px)));
                 box-sizing: border-box;
-                width: min(22em, calc(100% - 12px));
+                width: min(22em, calc(100% - 12px - var(--hud-dock-top-start, 0px)));
                 max-height: calc(100% - 64px);
                 overflow-y: auto;
                 display: grid;

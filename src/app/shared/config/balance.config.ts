@@ -2758,6 +2758,13 @@ export const BALANCE = {
     },
 
     /**
+     * On Auto, a touch on a control brings the touch buttons back once its
+     * click is over (`TouchDeckService`). A touch that ends with no click (a
+     * drag, a scroll) waits this long for one.
+     */
+    touchDeckTapSettleMs: 300,
+
+    /**
      * The "Show buttons" button a tap offers while the touch buttons are
      * hidden by their shortcut (`TouchButtonsShortcutComponent`, owner
      * 2026-12-23). Its gaps are `screenNotice.marginPx`.

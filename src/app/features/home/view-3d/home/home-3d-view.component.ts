@@ -317,7 +317,8 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
         .stage-tools { position: relative; flex: 0 0 auto; align-self: flex-start; z-index: 3; max-width: calc(100% - var(--home3d-dock-inset, 0px)); margin: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); font-size: calc(max(12px, calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333)); --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.walk-view) .stage-tools { position: absolute; top: var(--view3d-safe-top, 0px); left: var(--view3d-safe-left, 0px); margin: 0.65em; max-width: 45%; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); --view3d-tool-min: 44px; }
         .stage-tools.touch-panel { max-width: calc(100% - var(--home3d-dock-inset, 0px) - calc(16px * var(--ui-dialog-zoom-inv, 0.3333))); --view3d-px: calc(1px * var(--ui-dialog-zoom-inv, 0.3333)); }
-        :host(.walk-view) .stage-tools.touch-panel { max-width: calc(100% - 1.3em - var(--view3d-safe-left, 0px) - var(--view3d-safe-right, 0px)); --view3d-px: 1px; }
+        /* Beside the chat where that has this corner (HUD_DOCK_TOP_START_VAR). */
+        :host(.walk-view) .stage-tools.touch-panel { left: max(var(--view3d-safe-left, 0px), var(--hud-dock-top-start, 0px)); max-width: calc(100% - 1.3em - max(var(--view3d-safe-left, 0px), var(--hud-dock-top-start, 0px)) - var(--view3d-safe-right, 0px)); --view3d-px: 1px; }
         /* The prompt, the slot sign and the name are app-view-3d-label: it
            sizes itself as a canvas sibling, or through the editor's zoom
            (inPane), and draws its own panel. */
