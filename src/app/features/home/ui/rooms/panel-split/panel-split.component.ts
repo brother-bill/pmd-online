@@ -7,7 +7,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 /** The panel's usual part of the space, beside the picture and under it. Its style has the same two. */
 const USUAL = { beside: 0.36, under: 0.66 } as const;
 /** What a press goes on to, round and round: the usual, wider, all of it, none of it. */
-const STOPS = { beside: [USUAL.beside, 0.55, 1, 0], under: [USUAL.under, 1, 0] } as const;
+const STOPS = { beside: [USUAL.beside, 0.55, 1, 0] } as const;
 /** A drag keeps both sides big enough to use. */
 const LEAST = 0.24;
 const MOST = 0.76;
@@ -31,7 +31,7 @@ const LARGE_STEP = 0.1;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective],
     template: `
-        <div #box class="split" [class.alone]="share() === 0" [class.covered]="share() === 1" [style.--panel-share]="css()">
+        <div #box class="split" [class.alone]="share() === 0" [class.covered]="share() === 1" [style.--panel-share]="css()" [style.--panel-under]="under()">
             <div class="stage" [attr.inert]="share() === 1 ? '' : null"><ng-content select="[splitStage]" /></div>
             <button
                 type="button"
@@ -80,10 +80,10 @@ const LARGE_STEP = 0.1;
             .covered .stage { flex: 0 0 0; visibility: hidden; overflow: hidden; }
             .covered .panel { flex: 1 1 0; }
             /* A phone held sideways: the panel is one scroll, wider. */
-            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .panel { flex-basis: calc(var(--panel-share, 0.48) * 100%); overflow-y: auto; } }
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .panel { flex-basis: calc(var(--panel-share, 0.48) * 100%); overflow-y: auto; scroll-padding-block-start: var(--panel-pinned, 0px); } }
             @media (max-aspect-ratio: 1/1) {
                 .split { flex-direction: column; }
-                .panel { flex-basis: calc(var(--panel-share, 0.66) * 100%); }
+                .panel { flex-basis: calc(var(--panel-share, var(--panel-under, 0.66)) * 100%); }
                 .line { width: auto; height: 14px; cursor: row-resize; }
                 .line::before { inset: calc(50% - 0.5px) 0; }
                 .line::after { inset: calc(50% - 7px) 0; }
@@ -96,6 +96,9 @@ const LARGE_STEP = 0.1;
 export class PanelSplitComponent {
     /** Which screen's split this is: each keeps its own. */
     readonly place = input.required<string>();
+
+    /** The panel's usual part of the space where it is under the picture: a picture with nothing else around it may have more. */
+    readonly under = input<number>(USUAL.under);
 
     private readonly dialogs = inject(DialogService);
     private readonly storage = inject(LIB_STORAGE);
@@ -116,7 +119,7 @@ export class PanelSplitComponent {
     protected readonly css = computed(() => this.share()?.toFixed(4) ?? null);
     protected readonly upright = signal(false);
     protected readonly percent = computed(() => Math.round((this.share() ?? this.usual()) * 100));
-    private readonly usual = computed(() => (this.upright() ? USUAL.under : USUAL.beside));
+    private readonly usual = computed(() => (this.upright() ? this.under() : USUAL.beside));
     /** The line is pointed at or has the focus. */
     protected readonly lit = signal(false);
     /** The drag at hand: where it began, and what it found. */
@@ -168,7 +171,7 @@ export class PanelSplitComponent {
         }
         if (detail >= 2) return this.set(null);
         const { share } = this.measure();
-        const stops: readonly number[] = this.upright() ? STOPS.under : STOPS.beside;
+        const stops: readonly number[] = this.upright() ? [this.under(), 1, 0] : STOPS.beside;
         const next = share === 0 ? stops[0] : stops.find(stop => stop > share + 0.02) ?? 0;
         this.set(next === this.usual() ? null : next);
     }

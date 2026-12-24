@@ -14,6 +14,7 @@ import {
     haulFor,
     haulGrantId,
     haulPool,
+    haulPoolByBand,
     haulRolls,
     scrollPickWeight,
     scrollRecipesFor,
@@ -85,6 +86,31 @@ describe('material haul (doc 53 §2.1)', () => {
                 expect(new Set(haul.map(entry => entry.itemId)).size).toBe(haul.length);
             }
         }
+    });
+
+    it('by band: the whole pool once each, most common first, a shared material in its commonest band', () => {
+        // The band is read back off the weight, so no two may be equal.
+        expect(HAUL.weight.common).toBeGreaterThan(HAUL.weight.uncommon);
+        expect(HAUL.weight.uncommon).toBeGreaterThan(HAUL.weight.rare);
+        for (const def of DUNGEON_REGISTRY) {
+            const listed = haulPoolByBand(def.themeTags).flatMap(({ band, itemIds }) =>
+                itemIds.map(itemId => ({ itemId, weight: HAUL.weight[band] })),
+            );
+            expect(listed.map(entry => entry.weight), def.id).toEqual(
+                listed.map(entry => entry.weight).sort((a, b) => b - a),
+            );
+            expect(
+                listed.sort((a, b) => (a.itemId < b.itemId ? -1 : 1)),
+                def.id,
+            ).toEqual(haulPool(def.themeTags));
+        }
+        // Stone is common in a cave and less common in a ruin.
+        const both = haulPoolByBand(['ruin', 'cave']);
+        expect(both.find(({ band }) => band === 'common')!.itemIds).toContain('stone');
+        expect(both.find(({ band }) => band === 'uncommon')!.itemIds).not.toContain('stone');
+        // A band nothing is in is left out, and no tags is no bands.
+        expect(haulPoolByBand(['spooky']).map(({ band }) => band)).toEqual(['common']);
+        expect(haulPoolByBand([])).toEqual([]);
     });
 
     it('adds a roll every few floors, capped', () => {
