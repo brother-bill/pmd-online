@@ -45,7 +45,9 @@ combat starts on the same turn engine.
   bosses (Sky Peak 7th Pass, Spacial Cliffs, and the Pit's floor 300 for
   Cosmog) they fight with `COSMOG_LINE_BOSS_KIT`: Psychic, Moonblast, Shadow
   Ball and Night Daze, all on Lunala's level-up list (`BossDef.attackKit`,
-  read through `bossAttackKit`). Their levels and stats are unchanged, and
+  read through `bossAttackKit`). Only Shadow Ball reaches across a room:
+  Moonblast is the tile in front since 2026-12-24 (doc 83, the owner's 40
+  ranges). Their levels and stats are unchanged, and
   one that joins the team keeps its own moves. `boss-level-kit.spec.ts` holds
   every story boss and Pit trial to an attack its AI uses, bar the one listed
   under Open items.
