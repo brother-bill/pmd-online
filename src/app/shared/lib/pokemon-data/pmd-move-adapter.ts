@@ -6,6 +6,7 @@ import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_DESCRIPTIONS } from './pmd-move-descriptions';
 import { getCanonMoveRange } from './pmd-canon-ranges';
+import { getChosenMoveRange } from './pmd-chosen-ranges';
 import { moveRangeShortKey } from './move-range-tiles';
 import { ruleReach } from './move-rules/range';
 import { eosStatusMoveAccuracy } from './move-rules/status-chance';
@@ -194,7 +195,9 @@ function inferParticleKey(move: Move): string {
  *   1. PMD_MOVE_OVERRIDES — this game's explicit tuning
  *   2. CANON_MOVE_RANGES — the mainline PMD games' data (wiki transcription),
  *      which holds every Explorers of Sky move
- *   3. classifyMove — doc 83's range rules (move-rules/range.ts), then
+ *   3. CHOSEN_MOVE_RANGES — the owner's hand choices for moves the rules got
+ *      wrong (pmd-chosen-ranges.ts)
+ *   4. classifyMove — doc 83's range rules (move-rules/range.ts), then
  *      dex-signal heuristics, for moves PMD never shipped
  */
 function adaptMove(move: Move): PMDMove {
@@ -202,7 +205,7 @@ function adaptMove(move: Move): PMDMove {
     // layer; a hand-authored override for the same move always wins.
     const override = { ...PMD_MOVE_DATA[move.id], ...PMD_MOVE_OVERRIDES[move.id] };
     const canon = getCanonMoveRange(move.id);
-    const inferred = canon ?? classifyMove(move);
+    const inferred = canon ?? getChosenMoveRange(move.id) ?? classifyMove(move);
 
     const range = override?.range ?? inferred.range;
     const target = override?.target ?? inferred.target;
