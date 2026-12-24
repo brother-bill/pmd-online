@@ -1,19 +1,19 @@
 import type { GameObjects, Scene } from 'phaser';
 
+/** The Substitute doll's sprite id on the CDN (`DecoyEntity.SPRITE_ID`); its variant is picked with it. */
+export { SUBSTITUTE_SPRITE_ID } from '../sprites/substitute-doll';
+
 /**
  * What a Pokémon sprite falls back to when its own art cannot be drawn —
  * the half of the owner's "never softlock on a sprite" rule (2026-09-30)
  * that is not `PMDAnimationDriver`'s guard itself.
  *
  * The chain, in order: the base coat of the same species, then the
- * Substitute doll (sprite `0000` on the CDN, the same doll a Substitute
- * decoy stands in), then a small placeholder minted in memory so it can
+ * Substitute doll (substitute-doll.ts, the same doll a Substitute decoy
+ * stands in), then a small placeholder minted in memory so it can
  * never 404. A sprite that reaches the end of the chain is still a sprite:
  * input and turns never wait on its art.
  */
-
-/** The Substitute doll's sprite id on the CDN (`DecoyEntity.SPRITE_ID`). */
-export const SUBSTITUTE_SPRITE_ID = '0000';
 
 /** The in-memory last resort, minted once per texture registry. */
 export const SPRITE_PLACEHOLDER_TEXTURE = '__pmd_sprite_placeholder';
