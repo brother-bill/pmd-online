@@ -12,6 +12,7 @@ import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import { recordMirrorExclusiveGrant, type RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { placeRefusal, placeRefusalLogLine, placeSlotIndex } from './place-item';
+import { foeTickLine } from './foe-tick-lines';
 import { waterBeside } from './fishable-water';
 import { abilityTheftRefusal, heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
@@ -208,7 +209,7 @@ import { EnemyAI } from './enemy-ai';
 import { shieldedBlast } from './explosion-blast';
 import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
-import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
+import { entityRef, logLine, toLogLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
@@ -4057,11 +4058,18 @@ export class TurnEngine implements TurnEngineContext {
         } else {
             for (const enemy of [...this.enemies]) {
                 if (enemy.stats.hp <= 0) continue;
+                // Logged once the damage is known: a tick that knocks the foe
+                // out never folds into its earlier ones (`foeTickLine`).
+                const lines: LogLine[] = [];
                 const enemyTick = this.statusEngine.tick(
                     enemy,
-                    (key, params) => this.addMessage(key, params),
+                    (key, params) => void lines.push(toLogLine(key, params)),
                     this,
                 );
+                const knockedOut = enemyTick.damage >= enemy.stats.hp;
+                for (const line of lines) {
+                    this.addMessage(foeTickLine(line, enemy, this.store.floorNumber(), knockedOut));
+                }
                 if (enemyTick.damage > 0) {
                     enemy.stats.hp -= enemyTick.damage;
                     if (enemy.stats.hp <= 0) {
