@@ -205,7 +205,9 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import {
     peerSpriteIdentity,
     peerSpriteVariant,
+    spriteVariantFor,
 } from '../../../../shared/lib/sprites/sprite-variant';
+import { portraitCoatKey, portraitCoatOf } from '../../../../shared/lib/portraits/portrait-face';
 import { getPMDSpriteInfo, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
@@ -405,7 +407,7 @@ import { peerFacing, townPose } from '../../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { followRunIn, TownRunFollow } from '../district/town-run-follow';
 import { setOutIn } from './set-out-handoff';
-import { carriedRescues, startCarriedRescues, unstartedClaims } from './carried-rescue-start';
+import { carriedClaims, carriedRescues, startCarriedRescues, unstartedClaims } from './carried-rescue-start';
 import { mountNoticeBoard, preloadNoticeBoard } from '../../../../core/scenes/district-kit/notice-board-prop';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { GateStepInLatch, gateStepInZone } from './gate-step-in';
@@ -3107,7 +3109,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 }
                 // One snapshot per presence report: lastSeen is the receive
                 // time over a party link, the relay tick's over the world.
-                // A jump wider than a walk is a warp (station exit, scene
+                // A move no sprint explains is a warp (station exit, scene
                 // staging) and the track snaps instead of gliding.
                 const fresh = peer.lastSeen !== existing.lastSeen;
                 if (fresh) {
@@ -3872,11 +3874,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             const habitat = habitatOf(recruit.species);
             const camp = String(this.trans.instant(friendAreaNameKey(habitat)));
             const leader = await this.save.getLeader();
+            // Its own face: its coat, and its form's portrait.
+            const coat = portraitCoatOf(spriteVariantFor(recruit));
             const speaker = {
                 dexNo: recruit.dexNo,
                 name: this.storyState.speciesName(recruit.species),
                 emotion: 'Worried',
-                ...(recruit.shiny ? { variant: { shiny: true } } : {}),
+                ...(portraitCoatKey(coat) ? { variant: coat } : {}),
             };
             const params = {
                 name: recruit.species,
@@ -6401,8 +6405,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // claimer as it reopens the job), but the job is usually still on the
         // board, and its seed is the fallen run's all the same. Reaching the
         // marker then offers the claim again (`offerRescueReclaim`).
-        const claimed = mine.find(j => j.status === 'claimed' && j.dungeonId === dungeonId);
-        const job = claimed ?? (await this.gatheringLine.during(this.rescue.listOpen())).find(j => carried.has(j.id));
+        // With several carried, the first `mine` answers is the one played.
+        const job = carriedClaims(mine, carried)[0] ?? (await this.gatheringLine.during(this.rescue.listOpen())).find(j => carried.has(j.id));
         if (!job) return null;
         const seed = Number(job.seed);
         if (!Number.isFinite(seed)) return null;

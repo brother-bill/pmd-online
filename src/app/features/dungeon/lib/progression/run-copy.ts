@@ -1,5 +1,6 @@
 import type { PmdPitPartyMember, PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { PIT_ENTRY_LEVEL } from '../../../../shared/config/pit-config';
+import { ownDexNo } from '../../../../shared/lib/roster/roster-dex-no';
 import { MAX_MOVES } from '../../../../shared/types/pokemon';
 import { normalizeMoveLinks } from './move-links';
 import { readPitMovePick } from './pit-move-picks';
@@ -141,7 +142,7 @@ export async function pitCopyOf(
         return {
             ...entry,
             species: parked.species,
-            dexNo: parked.dexNo,
+            dexNo: ownDexNo(parked),
             level: parked.level,
             xp: parked.xp,
             pp: undefined,
@@ -189,7 +190,7 @@ export function pausedPitTeam(
         return {
             id: member.rosterId,
             species: member.species,
-            dexNo: member.dexNo,
+            dexNo: ownDexNo(member),
             level: member.level,
             xp: member.xp,
             moves: [...member.moves],

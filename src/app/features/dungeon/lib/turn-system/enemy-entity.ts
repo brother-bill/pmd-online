@@ -67,6 +67,9 @@ export class EnemyEntity implements DungeonEntity {
     /** Ids it never attacks (`DungeonEntity.spares`): a story crew member's tell. */
     spares?: ReadonlySet<string>;
     isShiny = false;
+    isRosterMember?: boolean;
+    /** A party ally's arrived form, look and spots (`DungeonEntity.looks`); wilds never set it. */
+    looks?: DungeonEntity['looks'];
     /** A wild Spinda's spot seed (`DungeonEntity.spotSeed`). */
     spotSeed?: number;
     /**
@@ -799,6 +802,8 @@ export class EnemyEntity implements DungeonEntity {
      * it. The body plays its spin and fade out behind the next action.
      */
     async playFaint(): Promise<void> {
+        // A floor torn down first took the body with it (`cleanupTurnSystem`).
+        if (this.destroyed) return;
         if (!this.isCameraVisible(this.sprite.x, this.sprite.y)) {
             this.sprite.setAlpha(0);
             this.shadow.setAlpha(0);

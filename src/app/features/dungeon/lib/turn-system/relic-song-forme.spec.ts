@@ -139,6 +139,16 @@ describe('Relic Song switches a party Meloetta between Aria and Pirouette', () =
         expect(store.syncEntities).toHaveBeenCalled();
     });
 
+    it("the HUD snapshot carries each party body's coat and looks", () => {
+        const looks = { arrivedAs: { name: 'Unown-B' } };
+        const leader = Object.assign(meloettaLeader(), { isShiny: true, looks });
+        const { context, store } = makeEngine(leader, [rattata()]);
+        relicSong(leader, context);
+        const calls = store.syncEntities.mock.calls;
+        const snapshots = calls[calls.length - 1][0] as DungeonEntitySnapshot[];
+        expect(snapshots.find(snapshot => snapshot.id === 'player')).toMatchObject({ isShiny: true, looks });
+    });
+
     // Owner playtest 2026-12-10: the body switched and the HUD's face did
     // not. The HUD draws from the store's snapshot, so the forme rides on it.
     it('the HUD snapshot carries the forme, and drops it back in Aria', () => {
@@ -216,7 +226,9 @@ describe('Relic Song switches a party Meloetta between Aria and Pirouette', () =
     it('an ally Meloetta switches too', () => {
         const leader = body({ id: 'player', speciesName: 'Pikachu', isPlayer: true, position: { x: 0, y: 0 } });
         const ally = body({ id: 'ally', speciesName: 'Meloetta', isAlly: true, position: { x: 2, y: 2 } });
-        const { context, changed, store } = makeEngine(leader, [ally, rattata()]);
+        const escort = body({ id: 'escort-1', speciesName: 'Pidgey', isAlly: true, position: { x: 0, y: 4 } });
+        ally.isRosterMember = true;
+        const { context, changed, store } = makeEngine(leader, [ally, escort, rattata()]);
 
         relicSong(ally, context);
 
@@ -226,6 +238,8 @@ describe('Relic Song switches a party Meloetta between Aria and Pirouette', () =
         const calls = store.syncEntities.mock.calls;
         const snapshots = calls[calls.length - 1][0] as DungeonEntitySnapshot[];
         expect(snapshots.find(snapshot => snapshot.id === 'ally')?.formeSpecies).toBe('Meloetta-Pirouette');
+        // The HUD hears which allies are the player's own: it rings only their EXP.
+        expect(snapshots.filter(snapshot => snapshot.isRosterMember).map(snapshot => snapshot.id)).toEqual(['ally']);
     });
 
     it('a Pokémon that is not Meloetta sings Relic Song and stays as it is', () => {

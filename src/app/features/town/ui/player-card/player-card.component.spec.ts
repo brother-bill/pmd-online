@@ -198,7 +198,7 @@ async function setup(options: Setup = {}) {
     const sendToWorldPeer = vi.fn(async (): Promise<FriendsActionResult> => ({ code: 'success', key: 'story.friends.outcome.success' }));
     const portraits = {
         getManifest: vi.fn(async () =>
-            options.portrait ? { variants: new Proxy({}, { get: () => ({ traits: ['Normal'] }) }) } : null),
+            options.portrait ? { variants: new Proxy({}, { get: (_, key) => ({ traits: ['Normal'], path: String(key) }) }) } : null),
         preloadTraits: vi.fn(async () => undefined),
         buildImageUrl: vi.fn(() => 'https://cdn.test/portrait.png'),
     };
@@ -785,6 +785,19 @@ describe('PlayerCardComponent', () => {
             expect(img.style.width).toBe('90px');
             await h.open(target({ figure: 'data:image/png;base64,CCCC' }));
             expect(h.popover()!.querySelector('.figure img')!.classList).not.toContain('sized');
+        });
+
+        it('that portrait is their own: the arrived form, the alternate colors, the female forme', async () => {
+            const drawn = async (presence: Partial<PlayerCardTarget['presence']>) => {
+                TestBed.resetTestingModule();
+                const h = await setup({ portrait: true });
+                await h.open(target({}, presence));
+                const [dexId, variant] = h.portraits.preloadTraits.mock.calls.at(-1) as unknown as [string, { path: string }];
+                return `${dexId}/${variant.path}`;
+            };
+            expect(await drawn({ species: 'Unown', looks: { arrivedAs: { name: 'Unown-B' } } })).toBe('0201/0001');
+            expect(await drawn({ species: 'Bulbasaur', looks: { look: 1 } })).toBe('0001/0001');
+            expect(await drawn({ species: 'Meowstic-F' })).toBe('0678/0000/0000/0002');
         });
 
         it('is the species portrait while there is no snapshot', async () => {

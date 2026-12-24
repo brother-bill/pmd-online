@@ -89,6 +89,7 @@ import type { RewardSceneHost } from '../../../story/services/reward-scene.servi
 import type { MapStageHold, MapStageHost } from './map-stage-host';
 import type { CutsceneDirectorSfx } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import type { CutsceneAnimationDecl, StageActorFrame } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { leaderStandIn } from '../../../story/lib/leader-stand-in';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryMoment } from '../../../story/lib/campaign';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
@@ -186,6 +187,7 @@ import { PlayerCardService, type PlayerCardOpenedBy, type PlayerCardOpenOptions 
 import { ownCardTargetOf, playerCardTargetOf, type PlayerCardTarget } from '../../services/player-card/player-card-target';
 import { snapshotFigure } from '../../../../shared/lib/pokemon-sprite/figure-snapshot';
 import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import { portraitLooksOf } from '../../../../shared/lib/portraits/species-portrait';
 import { formatAccessoryLook } from '../../../../shared/config/accessories.config';
 import { roomBoxToClient } from '../../../home/lib/piece-toolbar-anchor-2d';
 import { townGhostLabel, visibleTownPeers } from './town-peers';
@@ -2951,6 +2953,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private depart(exit: DistrictExit): void {
         this.departing = true;
         this.player.inputLocked = true;
+        // Stopped ON the trigger, so walking on is the retry when the road is
+        // given back. A slow frame's leftover steps carried the walker over
+        // the forest camp's 8px strip onto the open bank its 3D view has
+        // behind it, where no step outward crosses the strip again.
+        this.player.halt();
         this.onDepartureStart();
         // A road out reads as a portal (doc 30 §3.3, A5) — a white column on
         // the leader, under the fade out.
@@ -3529,6 +3536,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             nickname: leader.nickname,
             species: leader.species,
             shiny: leader.shiny === true,
+            looks: portraitLooksOf(leader),
             origin: leader.origin,
         });
         const variant = spriteVariantFor(leader, 'held-stone');
@@ -3987,13 +3995,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected async buildLeaderStandInScript(): Promise<StoryScript | null> {
         const leader = await this.save.getLeader();
         if (!leader) return null;
-        const stand = {
-            rosterId: leader.id,
-            species: leader.species,
-            dexNo: leader.dexNo,
-            name: this.storyState.memberName(leader),
-            shiny: leader.shiny === true,
-        };
+        const stand = leaderStandIn(leader, this.storyState.memberName(leader));
         return new StoryScript(this.trans, { hero: stand, partner: stand }, await this.storyState.storyParams());
     }
 

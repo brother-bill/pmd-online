@@ -237,3 +237,64 @@ describe('completed multiplayer rounds', () => {
         }
     });
 });
+
+/**
+ * A party forms while a solo floor is being played
+ * (`DungeonScene.handEscortToParty`): the round hooks arrive at the leader's
+ * open prompt, on a loop that has been running its own world rounds.
+ */
+describe('a solo loop that becomes a party\'s at the prompt', () => {
+    it('leaves the action already prompted for to the party\'s round, and ticks once for it', async () => {
+        const { engine, store, player, release } = fixture(3);
+        release();
+        engine.mpRoundMode = undefined;
+        engine.puppetEnemyPhase = undefined;
+        let prompt: ReturnType<typeof deferred<EntityAction>> | undefined;
+        Object.defineProperty(player, 'promptOpen', { get: () => prompt !== undefined });
+        player.waitForAction = () => (prompt = deferred<EntityAction>()).promise;
+        const act = (action: EntityAction) => {
+            const open = prompt!;
+            prompt = undefined;
+            open.resolve(action);
+        };
+        player.tickIdleWait = () => {
+            if (!prompt) return false;
+            act({ type: 'wait', synthetic: true });
+            return true;
+        };
+        const committed = vi.fn();
+        engine.onPlayerActionCommitted = committed;
+
+        expect(engine.atTurnPrompt()).toBe(false);
+        const run = engine.run();
+        await vi.waitFor(() => expect(engine.atTurnPrompt()).toBe(true));
+        act({ type: 'wait' });
+        await vi.waitFor(() => expect(store.turnNumber()).toBe(1));
+        await vi.waitFor(() => expect(engine.atTurnPrompt()).toBe(true));
+
+        engine.mpRoundMode = () => true;
+        engine.puppetEnemyPhase = () => false;
+        engine.rebaseExternalRound(0);
+        committed.mockClear();
+        act({ type: 'wait' });
+        await vi.waitFor(() => expect(engine.atTurnPrompt()).toBe(true));
+        expect(committed).toHaveBeenCalledOnce();
+        expect(store.turnNumber()).toBe(1);
+
+        await engine.requestExternalTick(1);
+        expect(store.turnNumber()).toBe(2);
+        await engine.requestExternalTick(2);
+        await run;
+        expect(store.turnNumber()).toBe(3);
+    });
+
+    it('is no turn prompt while a doubled-speed sub-round is open', async () => {
+        const { engine, player } = fixture(1);
+        Object.defineProperty(player, 'promptOpen', { get: () => true });
+        const state = engine as unknown as { running: boolean; playerSpeedSlot: number | null };
+        state.running = true;
+        expect(engine.atTurnPrompt()).toBe(true);
+        state.playerSpeedSlot = 2;
+        expect(engine.atTurnPrompt()).toBe(false);
+    });
+});

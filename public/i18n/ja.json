@@ -11934,6 +11934,17 @@
                 "bellOffer": "ゴングと　同時に　どうぐを　使う",
                 "bellDrop": "ゴングでは　どうぐを　使わない",
                 "bellTaken": "ゴングと　同時に　どうぐの　パネルが　開く。"
+            },
+            "champion": {
+                "title": "チャンピオン！",
+                "lede": "ガラガラが　銅鑼を　鳴らし、観客は　総立ちだ。",
+                "team": "優勝した　軍団",
+                "purse": "財布",
+                "bet": "倍か　ゼロか",
+                "prize": "ファイナルの　賞金",
+                "total": "受け取った　合計",
+                "amount": "{{amount}} P",
+                "plus": "+{{amount}} P"
             }
         },
         "loading": {
@@ -20831,6 +20842,12 @@
         },
         "hud": {
             "level": "Lv {{level}}",
+            "exp": {
+                "to_next": "Lv {{level}}まで あと{{remaining}}",
+                "aria": "けいけんち：Lv {{level}}まで あと{{remaining}}",
+                "max": "さいだいレベル",
+                "max_aria": "けいけんち：さいだいレベル"
+            },
             "mega": "メガ",
             "hp": "HP",
             "belly": "おなか",

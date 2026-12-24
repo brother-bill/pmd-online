@@ -408,6 +408,91 @@ The overrides hold the 18 Alolan forms, the swaps, raised weights and new
 homes of [the spawn variety audit](../audit/spawn-variety.md), and the two
 legendary Pokémon taken out.
 
+### §5.2 Sleeping wild Pokémon
+
+**Status (2026-12-24): built, and off until floor generator 22.** A player
+asked for it on Discord ("Chance for Dungeon Pokemon to be asleep (They only
+wake up if you are right next to them)"). The owner approved the plan the same
+day: "Walking next to a sleeping pokemon would wake them I believe in the
+original games".
+
+**The owner is right.** In Explorers of Sky a wild Pokémon that was asleep
+when the floor began wakes, every time, when a team member stands on any of
+the eight tiles around it.
+
+| | Explorers of Sky | Here |
+|---|---|---|
+| Chance | Each species has its own: 8% for 518 of its 600 entries, 0 to 100% for the rest, 8.6% on average [1] [2] | By dungeon level: 12% to DL 5, 10% to DL 14, 8% from DL 15 (`BALANCE.wildSleepByDL`) |
+| Who never sleeps | 26 of its 27 species with Insomnia, Vital Spirit or Early Bird are at 0% [1] | Any Pokémon that cannot be put to sleep, and Early Bird (`layWildSleep`) |
+| How long | A sleep of 127 turns, which the game never counts down [2] [3] | Sleep with no timer (`turnsLeft: -1`) |
+| Wakes when | A team member is within one tile, diagonals included, with no roll [4]; or it takes damage [5] | The same (`TurnEngine.rouseWildSleepers`, `StatusEngine.onDamaged`) |
+| Monster House, trap summons | Always awake [6] | The same, and nobody sleeps on a house's own tiles |
+| Bosses, mission targets | Only an ordinary wild Pokémon can be asleep [3] | The same |
+| Reinforcements | Can arrive asleep [7] | Awake: the log says "Something is stirring..." as one arrives |
+| IQ skills | Nothing in the roll or the waking reads one, Nonsleeper included [3] [4]. Two held items do: a Sneak Scarf's holder wakes nobody, a Racket Band's wakes the room [4] | No IQ skill either. This game has neither item |
+
+A move's Sleep (3 to 6 turns, half the hits wake it) is a different state and
+did not change. Standing next to one of those wakes nobody.
+
+**How it is drawn.** One draw a body on its own stream, off the floor's layout
+seed and the body's id (`wild-sleep.ts`), as its moves and its guise are. So a
+party's clients lay the same sleepers with nothing on the wire, a rescue walks
+the same floor, and no species, level, item or gameplay roll moved. The floor
+host decides who wakes. A follower's copy wakes on the host's word, or as soon
+as the host moves it, swings it or hurts it.
+
+**When it starts.** Who is asleep is part of the floor a seed promises, so it
+can only change with `GENERATOR_VERSION`, and the Daily Descent and the Weekly
+Trial play a new version from the date its row in pmd-contracts'
+`SEEDED_GENERATOR_PINS` names (doc 87 §4.3). `WILD_SLEEP_GENERATOR` is 22: the
+bump that takes in the Monster House chances (#6899) and the late floor loot
+(#7680) turns this on with them, on one date.
+
+**What the bot runs say** (`pnpm sim:wild-sleep`, 2026-12-24): it is flavor,
+not difficulty. The same teams played the same seeds with nobody asleep and
+with the bands; the change is paired run by run, with its 95% margin.
+
+| | Runs a row | Nobody asleep | The bands | 25% everywhere (what-if) | Met asleep, the bands |
+|---|---|---|---|---|---|
+| Tiny Woods (DL 3), cleared | 228 | 99.6% | +0.0 ± 0.0 | +0.4 ± 0.9 | 10.3% |
+| Frosty Forest (DL 4) | 228 | 46.1% | +0.0 ± 4.4 | +0.4 ± 5.8 | 9.4% |
+| Mt. Thunder (DL 5) | 228 | 32.5% | -2.2 ± 4.1 | -1.3 ± 5.5 | 10.4% |
+| Lightning Field (DL 9) | 228 | 10.5% | +0.4 ± 3.3 | -0.9 ± 4.4 | 8.8% |
+| Aegis Cave: Rock (DL 14) | 228 | 25.4% | -0.4 ± 3.3 | -0.4 ± 4.1 | 9.2% |
+| Magma Cavern (DL 20) | 228 | 28.5% | -6.1 ± 5.5 | -5.3 ± 6.0 | 7.4% |
+| Magma Cavern, again on fresh seeds | 684 | 26.6% | +3.7 ± 3.2 | +4.1 ± 3.5 | 7.5% |
+| The Nightmare (DL 32) | 228 | 6.1% | +2.6 ± 3.4 | +0.4 ± 3.7 | 6.6% |
+| The Pit, mean floor | 152 | 15.4 | -0.1 ± 0.3 | +0.1 ± 0.3 | 9.9% |
+
+Magma Cavern's first row looked like a loss, so it was asked again on three
+times the runs, and came out the other way: read it as noise of a few points.
+The bots always go for a sleeper, which gives them the free hits at range and
+nothing else, because it wakes and acts on the turn they reach it. The bots
+cannot show what a player gains by walking around one.
+
+**Sources**, read 2026-12-24. Each repository is named with the commit that
+was read.
+
+- [1] The species data in pret/pmd-sky at `0952645`,
+  `files/BALANCE/monster.md`, the byte pmdsky-debug (`f26d483`) names
+  `spawn_asleep_chance`: "The percent chance that a Pokemon will spawn
+  asleep. Most of the 0x8" (`headers/types/common/common.h`).
+- [2] `SpawnMonster` (NA `0x22FD084`), pret/pmd-sky
+  `asm/overlay_29_022FC9C0.s`: `GetChanceAsleep` against a roll of 0 to 99,
+  then `InflictSleepStatusSingle` with `0x7F` turns. pmdsky-debug: a counter
+  at `0x7F` "will not be decreased" (`symbols/overlay29.yml`).
+- [3] The same function: the roll is skipped for any behavior but an ordinary
+  wild Pokémon's, or when the caller forbids it, and `InflictSleepStatusSingle`
+  (`asm/overlay_29_02311088.s`) checks no immunity and no IQ skill.
+- [4] `ov29_02307DD0`, pret/pmd-sky `asm/overlay_29_023068C4.s`. pret/pmd-red
+  (`b75098a`) has the same routine from Red Rescue Team in C, by name:
+  `TryWakeSleepingWildPokemon`, `src/dungeon_monster_house.c`.
+- [5] pret/pmd-sky `src/overlay_29_02308FBC.c`, line 642.
+- [6] pret/pmd-sky `src/overlay_29_02307EF8.c` (the house sets
+  `cannot_be_asleep`); `asm/overlay_29_022EE36C.s` (summons pass it).
+- [7] `TrySpawnMonsterAndTickSpawnCounter`, pret/pmd-sky
+  `asm/overlay_29_0230E5A8.s`, clears that flag and passes 0.
+
 ## §5.5 Type-based terrain traversal (2026-07-11)
 
 PMD rules, implemented in `turn-system/terrain-traversal.ts` (pure,
@@ -504,6 +589,9 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 
 ## Open items
 
+- none (waits on the generator 22 bump, whose branch #6899 already has) §5.2's
+  sleeping wild Pokémon turn on when `GENERATOR_VERSION` reaches 22. That
+  bump's History entry names them.
 - none (proposed as a fleet ticket by job 10667) The Sableye/Froslass wall
   exceptions §5.5 lists beside the shipped Ghost wall-phasing rule: neither
   is modeled in `terrain-traversal.ts`.
