@@ -3373,8 +3373,18 @@ export const BALANCE = {
      * costs its own slot. Both halves are what makes the rank bag cap mean
      * anything — before this the bag held one slot per item id and a stack of
      * 300 Oran Berries was free.
+     *
+     * Storage, party messages, trades, crafting, gifts and parcels always use
+     * this number. The bag stops using it once `bagLimits` is on.
      */
     itemStackCap: 99,
+    /**
+     * The bag's own limit for each item (doc 103 §8). Off, the bag stacks 99 to
+     * a slot. On, all loose copies of an item share one slot and the bag takes
+     * no more of it than `bagLimitFor` says (`bag-limits.config.ts`, the one
+     * table of numbers). Off until the last ticket of doc 103 §10.
+     */
+    bagLimits: { enabled: false as boolean },
     /**
      * How far one PageUp/PageDown or trigger press moves Kangaskhan's
      * quantity picker (owner playtest 2026-09-27, "a lot of button presses

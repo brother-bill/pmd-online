@@ -1,5 +1,5 @@
 import type { BagRow } from '../../../core/services/save/save.service';
-import { splitIntoStacks } from '../../../shared/lib/items/item-stacking';
+import { bagLimitRoom, gatherPiles, splitIntoStacks, type ItemStack } from '../../../shared/lib/items/item-stacking';
 
 /** The two save calls the carry makes — `SaveService` satisfies it. */
 export interface CarrySave {
@@ -7,8 +7,9 @@ export interface CarrySave {
     removeFromBag(itemId: string, qty: number, opts: { includeSticky?: boolean }): Promise<boolean>;
 }
 
-/** The one run-bag call the carry makes — `DungeonTurnStore` satisfies it. */
+/** The run bag as the carry uses it — `DungeonTurnStore` satisfies it. */
 export interface CarryRunBag {
+    inventory(): readonly ParkedBagRow[];
     addInventoryStack(itemKey: string, count: number, sticky?: boolean): boolean;
 }
 
@@ -21,6 +22,16 @@ export interface CarriedRow {
     itemId: string;
     qty: number;
     stickyQty: number;
+}
+
+/**
+ * The stacks of a row that may go into the run bag: all of it, or with bag
+ * limits on (doc 103) as much as the item's limit still admits beside what the
+ * run bag holds. `addInventoryStack` takes a stack whole or not at all, so
+ * without this a home pile over its limit would stay home to the last copy.
+ */
+function stacksToCarry(runBag: CarryRunBag, itemId: string, qty: number, stickyQty: number): ItemStack[] {
+    return splitIntoStacks(itemId, Math.min(qty, bagLimitRoom(runBag.inventory(), itemId)), stickyQty);
 }
 
 /**
@@ -50,7 +61,7 @@ export async function carryBagIntoRun(
     for (const entry of await save.getBag()) {
         let taken = 0;
         let stuck = 0;
-        for (const stack of splitIntoStacks(entry.itemId, entry.qty, entry.stickyQty)) {
+        for (const stack of stacksToCarry(runBag, entry.itemId, entry.qty, entry.stickyQty)) {
             if (!runBag.addInventoryStack(stack.itemKey, stack.count, stack.sticky)) break;
             taken += stack.count;
             if (stack.sticky) stuck += stack.count;
@@ -88,13 +99,16 @@ export interface ParkedBagRow {
  * stack per row in the order they were written. `sticky: false` is dropped
  * rather than kept, because the flag is absent-or-true by contract and a
  * `false` would stop a clean stack merging with the next pickup.
+ *
+ * With bag limits on, a limited item's rows come back as one pile
+ * (`gatherPiles`): every copy, over the limit or not (doc 103 §7).
  */
 export function restoredRunBag(rows: readonly ParkedBagRow[]): ParkedBagRow[] {
-    return rows.map(row => ({
+    return gatherPiles(rows.map(row => ({
         itemKey: row.itemKey,
         count: row.count,
         ...(row.sticky ? { sticky: true as const } : {}),
-    }));
+    })));
 }
 
 /**
@@ -162,7 +176,6 @@ export function carryCustodyFor(run: CarryRun): CarryCustody {
 
 /** The run store as the entry save needs it — `DungeonTurnStore` satisfies it. */
 export interface EntryRunBag extends RunBagStore {
-    inventory(): readonly ParkedBagRow[];
     /** Put the run bag back to `stacks` (a carry the save could not hold). */
     restoreInventory(stacks: ParkedBagRow[]): void;
 }
@@ -306,7 +319,7 @@ export class CarriedBag {
  */
 export function stockSeededKit(runBag: CarryRunBag, kit: readonly { itemId: string; qty: number }[]): void {
     for (const item of kit) {
-        for (const stack of splitIntoStacks(item.itemId, item.qty, 0)) {
+        for (const stack of stacksToCarry(runBag, item.itemId, item.qty, 0)) {
             if (!runBag.addInventoryStack(stack.itemKey, stack.count, stack.sticky)) return;
         }
     }
@@ -346,7 +359,7 @@ export async function stockDojoBag(
     }
     try {
         for (const entry of await save.getBag()) {
-            for (const stack of splitIntoStacks(entry.itemId, entry.qty, entry.stickyQty)) {
+            for (const stack of stacksToCarry(runBag, entry.itemId, entry.qty, entry.stickyQty)) {
                 runBag.addInventoryStack(stack.itemKey, stack.count, stack.sticky);
             }
         }

@@ -40,6 +40,7 @@ import { getItemDef, isExclusiveItem } from '../../../shared/config/item-registr
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import { logLine, type LogLine } from '../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
+import { bagLimitRoom } from '../../../shared/lib/items/item-stacking';
 import { staysInBag } from '../../../shared/lib/items/stays-in-bag';
 
 /**
@@ -373,7 +374,10 @@ export function applyBazaarOffer(
         // The swap. The return is decided BEFORE the item leaves, so a trade
         // that has nothing to give back is refused with the bag untouched.
         const back = bazaarTradeReturn(floorSeed, slot.itemKey, 1);
-        if (!back) return { ok: false, messages: [logLine('dungeon.log.bazaar.no-swap')] };
+        // At its bag limit (doc 103) it could not be taken back either.
+        if (!back || bagLimitRoom(store.inventory(), back) < 1) {
+            return { ok: false, messages: [logLine('dungeon.log.bazaar.no-swap')] };
+        }
         if (store.removeInventorySlot(index, 1) === null) {
             return { ok: false, messages: [GONE] };
         }

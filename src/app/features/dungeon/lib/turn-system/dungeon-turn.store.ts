@@ -14,10 +14,12 @@ import type { FloorConditionType } from './floor-condition-type';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
 import {
     addStacked,
+    bagLimitRoom,
+    bagSlotDepth,
+    gatherPiles,
     mergeLooseStacks,
     slotsUsed,
     spendStacks,
-    stackCapFor,
 } from '../../../../shared/lib/items/item-stacking';
 import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
 import { isHeldForClient } from '../../../../shared/lib/items/stays-in-bag';
@@ -49,7 +51,9 @@ export const NO_EXCLUSIVE_TEAM: ExclusiveTeamView = { set: [], members: [] };
  * One bag SLOT, not one item id (doc 30 §1.4). The same `itemKey` may hold
  * several entries: a stackable overflows into a new stack past
  * `BALANCE.itemStackCap`, a non-stackable takes a slot per copy, and a
- * sticky pile never merges with a clean one. Address a slot by INDEX —
+ * sticky pile never merges with a clean one. With bag limits on (doc 103) a
+ * stackable has one slot for its loose copies and one for its stuck ones,
+ * and may hold more than its limit. Address a slot by INDEX —
  * `find(i => i.itemKey === k)` now means "the first pile of", which is
  * usually not what a UI meant.
  */
@@ -962,26 +966,38 @@ export const DungeonTurnStore = signalStore(
          * All-or-nothing on purpose: a half-taken pile would leave the tile
          * holding a count nobody re-rendered, and the swap prompt has no way
          * to say "you already got 40 of these".
+         *
+         * With bag limits on (doc 103), an item at its limit is refused the
+         * same way. `returned` is for copies that left this bag and are
+         * coming back (a throw the host refused, a swap that fell through):
+         * the limit does not apply to them, or an item the player never
+         * spent would be lost. The slot cap still does.
          */
-        addToInventory(itemKey: string, count = 1): boolean {
-            const result = addStacked(store.inventory(), itemKey, count, store.bagCap());
+        addToInventory(itemKey: string, count = 1, opts: { returned?: boolean } = {}): boolean {
+            const result = addStacked(store.inventory(), itemKey, count, store.bagCap(), {
+                pastLimit: opts.returned,
+            });
             if (result.added < count) return false;
             patchState(store, { inventory: result.stacks });
             return true;
         },
         /**
-         * Would `addToInventory(itemKey, count)` succeed? The same stacking
+         * Would `addToInventory(itemKey, count, opts)` succeed? The same stacking
          * rules, run on a copy, so the bag is never touched: a stackable item
          * can still top up a partial stack in a full bag. Take (ticket #3111)
          * asks this before it lifts a held item, so a refusal costs nothing.
          */
-        hasRoomFor(itemKey: string, count = 1): boolean {
-            return addStacked(store.inventory(), itemKey, count, store.bagCap()).added >= count;
+        hasRoomFor(itemKey: string, count = 1, opts: { returned?: boolean } = {}): boolean {
+            const result = addStacked(store.inventory(), itemKey, count, store.bagCap(), {
+                pastLimit: opts.returned,
+            });
+            return result.added >= count;
         },
         /**
          * Receive the one physical copy of a teammate-found mission item.
          * The picker already made room for it; transfer must not destroy it
-         * merely because the owner's bag filled meanwhile. Any excess slot
+         * merely because the owner's bag filled meanwhile, nor because the
+         * item is at its limit (doc 103 §3). Any excess slot
          * is resolved by the ordinary run-end bag/storage/grant split.
          */
         receiveMissionItem(itemKey: string, count = 1): void {
@@ -990,6 +1006,7 @@ export const DungeonTurnStore = signalStore(
                 itemKey,
                 count,
                 Number.MAX_SAFE_INTEGER,
+                { pastLimit: true },
             );
             patchState(store, { inventory: result.stacks });
         },
@@ -1011,8 +1028,9 @@ export const DungeonTurnStore = signalStore(
          * Put a PREPARED stack in the bag — the home bag being carried into
          * a run, where the sticky flag is already decided (doc 30 §1.4). A
          * clean stack merges like a pickup; a sticky one always takes its
-         * own slot, because merging it would glue a loose pile down.
-         * False when the slot cap left no room.
+         * own slot, because merging it would glue a loose pile down (with bag
+         * limits on, it joins the item's other stuck copies). False when the
+         * slot cap or the item's limit left no room.
          */
         addInventoryStack(itemKey: string, count: number, sticky = false): boolean {
             if (count <= 0) return true;
@@ -1022,10 +1040,11 @@ export const DungeonTurnStore = signalStore(
                 patchState(store, { inventory: result.stacks });
                 return true;
             }
-            if (slotsUsed(store.inventory()) + 1 > store.bagCap()) return false;
-            patchState(store, s => ({
-                inventory: [...s.inventory, { itemKey, count, sticky: true }],
-            }));
+            const before = store.inventory();
+            if (count > bagLimitRoom(before, itemKey)) return false;
+            const inventory = gatherPiles([...before, { itemKey, count, sticky: true }]);
+            if (slotsUsed(before) + inventory.length - before.length > store.bagCap()) return false;
+            patchState(store, { inventory });
             return true;
         },
         /**
@@ -1074,13 +1093,15 @@ export const DungeonTurnStore = signalStore(
          * Remove from ONE slot by index — the bag UI's own verb, since an
          * itemKey no longer names a single pile. Sticky slots are refused
          * here too; `count` defaults to the whole stack (the full-bag swap
-         * trades a stack, not an item). What is left of the item's split
+         * trades a stack, not an item), and never more than 99 of a deeper
+         * pile: it is laid on one tile, and a party message about a tile
+         * carries no more (`parse.ts`), so the rest stays in the bag. What is left of the item's split
          * stacks merges after (`mergeLooseStacks`).
          */
         removeInventorySlot(index: number, count?: number): InventoryItem | null {
             const slot = store.inventory()[index];
             if (!slot || slot.sticky) return null;
-            const take = Math.min(slot.count, count ?? slot.count);
+            const take = Math.min(slot.count, count ?? BALANCE.itemStackCap);
             patchState(store, s => ({
                 inventory: mergeLooseStacks(
                     s.inventory
@@ -1144,8 +1165,8 @@ export const DungeonTurnStore = signalStore(
             const slot = store.inventory()[index];
             if (!slot || slot.sticky || slot.count <= 0) return null;
             patchState(store, s => ({
-                inventory: s.inventory.map((i, idx) =>
-                    idx === index ? { ...i, sticky: true } : i,
+                inventory: gatherPiles(
+                    s.inventory.map((i, idx) => (idx === index ? { ...i, sticky: true } : i)),
                 ),
             }));
             return slot.itemKey;
@@ -1167,8 +1188,8 @@ export const DungeonTurnStore = signalStore(
             if (slots.length === 0) return null;
             const index = slots[randInt(slots.length)];
             patchState(store, s => ({
-                inventory: s.inventory.map((i, idx) =>
-                    idx === index ? { ...i, sticky: true } : i,
+                inventory: gatherPiles(
+                    s.inventory.map((i, idx) => (idx === index ? { ...i, sticky: true } : i)),
                 ),
             }));
             return inventory[index].itemKey;
@@ -1176,7 +1197,8 @@ export const DungeonTurnStore = signalStore(
         /**
          * Cleanse Orb: unstick the whole bag and re-merge what the split
          * left behind, so a cleansed 40+50 Oran pile is one stack of 90
-         * again rather than two slots (40+60 is 100, so 99 and 1). Returns how many piles came
+         * again rather than two slots (40+60 is 100, so 99 and 1; with bag
+         * limits on it is one pile of 100, over its limit and uncut). Returns how many piles came
          * unstuck (0 = the orb was wasted).
          */
         cleanseStickyItems(): number {
@@ -1185,7 +1207,7 @@ export const DungeonTurnStore = signalStore(
             patchState(store, s => {
                 const merged: InventoryItem[] = [];
                 for (const slot of s.inventory) {
-                    const cap = stackCapFor(slot.itemKey);
+                    const cap = bagSlotDepth(slot.itemKey);
                     let left = slot.count;
                     for (const target of merged) {
                         if (left <= 0) break;
@@ -1362,8 +1384,9 @@ export const DungeonTurnStore = signalStore(
                 // Merge into a pile of matching stickiness with room, else
                 // open a new one. Slot-cap-exempt: a trap's consequence must
                 // not be voided by a full bag, and at worst this is +1 slot.
+                // Limit-exempt for the same reason (doc 103 §7).
                 const sticky = victim.slot.sticky === true;
-                const cap = stackCapFor(toItemKey);
+                const cap = bagSlotDepth(toItemKey);
                 const target = updated.find(
                     i => i.itemKey === toItemKey && i.sticky === true === sticky && i.count < cap,
                 );

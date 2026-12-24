@@ -1505,7 +1505,7 @@ export class TurnEngine implements TurnEngineContext {
         // into a bag one slot short) — put the stack back and leave it,
         // rather than pocketing part of a pile the tile no longer has.
         if (!this.store.addToInventory(itemKey, count)) {
-            this.store.addToInventory(slot.itemKey, slot.count);
+            this.store.addToInventory(slot.itemKey, slot.count, { returned: true });
             this.sayLeftForFullBag(itemName, source);
             return;
         }
@@ -1627,7 +1627,7 @@ export class TurnEngine implements TurnEngineContext {
         for (const { item, from } of displaced) {
             if (this.scatterItem(item.itemKey, from, false, item.count)) continue;
             if (this.scatterItem(item.itemKey, at, false, item.count)) continue;
-            this.store.addToInventory(item.itemKey, item.count);
+            this.store.addToInventory(item.itemKey, item.count, { returned: true });
         }
         return returned;
     }
