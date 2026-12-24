@@ -38,7 +38,7 @@ describe('real rescue marker acknowledgment boundary', () => {
             pendingRescueCompletions: new Map(),
             missionClientTiles: new Map([[mission.id, { x: 2, y: 3 }]]), missionClientSprites: new Map(),
             dungeonState: { clearMissionClient }, dungeonTurnStore: store,
-            run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null },
+            run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null, hasUnaskedRecruits: () => false },
             // The marker asks through the confirmer (`RescueConfirmService`),
             // which retries a too-soon in the background; its own spec covers that.
             rescue: { lapsedClaimState, claimOutcome }, rescueConfirm: { confirm: complete }, saveService: { completeMission, abandonMission },
