@@ -579,6 +579,16 @@
             "trials": "Trials",
             "seeded": "Seeded"
         },
+        "materials": {
+            "heading": "Materials",
+            "count_one": "1 material",
+            "count_many": "{{count}} materials",
+            "band": {
+                "common": "Common",
+                "uncommon": "Less common",
+                "rare": "Rare"
+            }
+        },
         "wildlife": {
             "heading": "Local wildlife",
             "tier": {
