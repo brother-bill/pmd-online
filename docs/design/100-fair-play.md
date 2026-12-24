@@ -37,4 +37,4 @@ Each player's own game applies these:
 
 ## Open items
 
-- none
+- none (nothing left undone here: the maintainers' record holds the plan and its tickets)
