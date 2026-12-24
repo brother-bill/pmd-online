@@ -19,6 +19,7 @@ import type { InventoryItem } from '../../lib/turn-system';
 import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { getItemDef, isThrowOnlyItem, ITEM_REGISTRY } from '../../../../shared/config/item-registry';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { DUNGEON_ITEM_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -544,6 +545,13 @@ describe('the slim row of a touch phone on its side (doc 69 §7, owner 2026-12-2
         view.fixture.componentRef.setInput('slimSlots', 1);
         view.flush();
         const mark = () => view.host.querySelector('.more-slots');
+        expect(mark()?.textContent).toBe('R +2');
+        // The touch buttons hidden by their shortcut, through a touch: there is no R to point at
+        TestBed.inject(UiSettingsService).setTouchButtonsHidden(true);
+        view.flush();
+        expect(mark()?.textContent).toBe('RT +2');
+        TestBed.inject(UiSettingsService).setTouchButtonsHidden(false);
+        view.flush();
         expect(mark()?.textContent).toBe('R +2');
         expect(mark()?.closest('button')).toBeNull();
         expect(view.host.querySelectorAll('.strip button')).toHaveLength(1);

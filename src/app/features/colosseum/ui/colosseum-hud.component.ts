@@ -16,7 +16,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadService } from '@singularity/ngx-ui';
-import { ColosseumRunService } from '../services/colosseum-run.service';
+import { ColosseumRunService, type ColosseumOwnChoice } from '../services/colosseum-run.service';
 import { ColosseumHudStore, type ColosseumPanel } from '../services/colosseum-hud.store';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { HANDBOOK } from '../../../core/services/handbook/handbook';
@@ -28,7 +28,8 @@ import { COLOSSEUM_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../sha
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FINAL_BOUT } from '../lib/colosseum-opponents';
-import type { ArmyOffer } from '../lib/colosseum-army';
+import type { ArmyMember } from '../lib/colosseum-army';
+import { ownOffer } from '../lib/colosseum-own';
 import type { ArmyRecruitChoice, ArmySettled } from '../lib/colosseum-army-receipt';
 import type { ColosseumFighterSpec, ColosseumSide } from '../lib/colosseum-types';
 import { keyName, padButtonName } from '../../../shared/lib/controls-labels/controls-labels';
@@ -41,13 +42,15 @@ import { ColosseumViewToggleComponent } from './colosseum-view-toggle.component'
 import { ColosseumArmyPickerComponent } from './army-picker/colosseum-army-picker.component';
 import { PmdBandSheetDirective } from '../../../shared/directives/band-sheet.directive';
 import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
-import type { ArmyPickerCard, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
+import type { ArmyPickerCard, ArmyPickerOwn, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
+import { openOwnPokemon } from './dialog/own-pokemon-dialog/own-pokemon-dialog.component';
 import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
 import { listenForAnyPress } from './colosseum-any-press';
 
-/** The picker's card id for a starter or recruit offer, and a defeated foe. */
+/** The picker's card id for a starter or recruit offer, a defeated foe, and one of the player's own. */
 const OFFER_ID = 'o';
 const DEFEATED_ID = 'f:';
+const OWN_ID = 'own:';
 /** The HUD's name on the touch deck's holds (`TouchDeckYieldService`). */
 const PAD_HOLDER = 'colosseum-hud';
 
@@ -73,6 +76,9 @@ const PAD_HOLDER = 'colosseum-hud';
  *   §1.2 R1) and the new Pokémon after every bout: your army, the offers
  *   (and after a win the foes just beaten), and the next opponent (§1.3).
  *   Neither pick is skippable: the army grows by one a bout.
+ *   While the pick has a seat for one, Bring your own opens the player's
+ *   roster (`OwnPokemonDialogComponent`, doc 64 §15.4), and the one chosen
+ *   joins the offers, already picked and with the focus on it.
  * - **Scoreboard** (bottom, while a bout plays): per side, fighters standing
  *   of the total, a total-HP bar with its percentage, and the knock-outs it
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
@@ -299,10 +305,12 @@ const PAD_HOLDER = 'colosseum-hud';
                             [view]="p.view"
                             [army]="pickerArmy()"
                             [picks]="p.picks"
+                            [own]="pickerOwn()"
                             [busy]="store.busy()"
                             [sheet]="pickerSheet()"
                             [away]="store.panel() !== null"
                             [refusal]="refusalText()"
+                            (ownRequested)="openOwn()"
                             (chosen)="choose($event)" />
                         @if (!pickerSheet() && refusalText(); as refusal) {
                             <p class="refusal strip" data-testid="colosseum-refusal">{{ refusal }}</p>
@@ -959,13 +967,13 @@ export class ColosseumHudComponent {
         const bout = r.run.bout;
         const opponent = this.opponentCards();
         if (phase === 'starter') {
-            const cards = this.run.starterOffer().map((o, i) => this.offerCard(`${OFFER_ID}${i}`, o, bout));
+            const cards = this.run.starterOffer().map((o, i) => this.memberCard(`${OFFER_ID}${i}`, o, bout));
             return { view: { mode: 'starter', offers: cards, ...(opponent ? { opponent } : {}) }, picks: 1 };
         }
         const { offers, defeated } = this.run.recruitOffer();
         const cards = [
-            ...offers.map((o, i) => this.offerCard(`${OFFER_ID}${i}`, o, bout)),
-            ...defeated.map(o => this.offerCard(`${DEFEATED_ID}${o.species}`, o, bout)),
+            ...offers.map((o, i) => this.memberCard(`${OFFER_ID}${i}`, o, bout)),
+            ...defeated.map(o => this.memberCard(`${DEFEATED_ID}${o.species}`, o, bout)),
         ];
         return { view: { mode: 'recruit', offers: cards, ...(opponent ? { opponent } : {}) }, picks: 1 };
     });
@@ -1000,12 +1008,59 @@ export class ColosseumHudComponent {
     protected readonly pickerArmy = computed<readonly ArmyPickerCard[]>(() => {
         const r = this.receipt();
         if (!r) return [];
-        return r.run.army.map(s => ({
-            id: `army:${s.species}`,
-            fighter: this.run.armyFighter(s.species, r.run.bout, !!s.shiny),
-            source: s.from,
-        }));
+        return r.run.army.map(s => this.memberCard(`army:${s.species}`, s, r.run.bout));
     });
+
+    // ─── Bring your own (doc 64 §15.4) ─────────────────────────────────────
+
+    /** The pick on screen, while it has a seat for one of the player's own: what was read or chosen for another pick is not for this one. */
+    private readonly ownPick = computed(() => {
+        const r = this.receipt();
+        return r && this.picker() && this.run.ownSeat() ? `${r.id}:${r.rev}` : '';
+    });
+    private readonly ownCount = signal<{ pick: string; count: number } | null>(null);
+    private readonly ownCard = signal<{ pick: string; card: ArmyPickerCard } | null>(null);
+
+    protected readonly pickerOwn = computed<ArmyPickerOwn | null>(() => {
+        const pick = this.ownPick();
+        if (!pick) return null;
+        const count = this.ownCount();
+        const own = this.ownCard();
+        return { count: count?.pick === pick ? count.count : null, card: own?.pick === pick ? own.card : null };
+    });
+
+    /**
+     * Read who can come at this pick, for the count on the button. A roster
+     * that cannot be read leaves the count off; the dialog is what says so.
+     */
+    private async readOwn(pick: string): Promise<readonly ColosseumOwnChoice[] | null> {
+        try {
+            const choices = await this.run.ownChoices();
+            if (pick === this.ownPick()) this.ownCount.set({ pick, count: choices.filter(c => c.refusal === null).length });
+            return choices;
+        } catch {
+            return null;
+        }
+    }
+
+    /** The player's roster over the picker. The one chosen joins the offers; only Confirm takes it. */
+    protected openOwn(): void {
+        const pick = this.ownPick();
+        const bout = this.receipt()?.run.bout;
+        if (!pick || bout === undefined || this.store.busy()) return;
+        openOwnPokemon(this.dialogs).closed.subscribe(entry => {
+            if (!entry || pick !== this.ownPick()) return;
+            this.ownCard.set({ pick, card: this.memberCard(`${OWN_ID}${entry.id}`, ownOffer(entry), bout) });
+        });
+    }
+
+    /** Confirm on the player's own. When the run will not take it any more, its card goes too. */
+    private async takeOwn(rosterId: string): Promise<void> {
+        const pick = this.ownPick();
+        if ((await this.store.run(a => a.own(rosterId))) !== false) return;
+        const choices = await this.readOwn(pick);
+        if (choices && !choices.some(c => c.entry.id === rosterId && c.refusal === null)) this.ownCard.set(null);
+    }
 
     /** The next opponent, one card a species (its first fighter speaks for its coat). */
     private readonly opponentCards = computed<readonly ArmyPickerCard[] | null>(() => {
@@ -1025,14 +1080,19 @@ export class ColosseumHudComponent {
         }));
     });
 
-    private offerCard(id: string, offer: ArmyOffer, bout: number): ArmyPickerCard {
-        return { id, fighter: this.run.armyFighter(offer.species, bout, !!offer.shiny), source: offer.from };
+    /** A member, or the member an offer would join as: one of the player's own with its own moves and face. */
+    private memberCard(id: string, { species, shiny, from, own }: ArmyMember, bout: number): ArmyPickerCard {
+        return { id, fighter: this.run.armyFighter(species, bout, !!shiny, own), source: from, ...(own ? { own } : {}) };
     }
 
     protected async choose(cards: readonly ArmyPickerCard[]): Promise<void> {
         const card = cards[0];
         const mode = this.picker()?.view.mode;
         if (!mode || !card) return;
+        if (card.id.startsWith(OWN_ID)) {
+            await this.takeOwn(card.id.slice(OWN_ID.length));
+            return;
+        }
         if (mode === 'starter') {
             await this.store.run(a => a.starter(Number(card.id.slice(OFFER_ID.length))));
             return;
@@ -1329,10 +1389,19 @@ export class ColosseumHudComponent {
             }
         });
 
+        // How many of the player's own can come, read as each pick with a seat for one opens.
+        effect(() => {
+            const pick = this.ownPick();
+            if (pick) untracked(() => void this.readOwn(pick));
+        });
+
         // A new starter pick or recruit puts focus on its first offer (keyboard and pad
         // players land on what the picker is asking for). A phone turned with
         // the picker up draws it anew in the other place, which drops the
-        // focus: it goes back to the pick made, or the first offer.
+        // focus: it goes back to the pick made, or the first offer. One just
+        // brought from the roster arrives picked and takes the focus from the
+        // button that asked for it; one taken away leaves it to the first offer.
+        let lastOwn: ArmyPickerCard | null = null;
         let lastPick = '';
         let lastPanelEl: HTMLElement | null = null;
         afterRenderEffect(() => {
@@ -1341,15 +1410,20 @@ export class ColosseumHudComponent {
             const key = p && box ? `${p.view.mode}:${this.receipt()?.rev ?? -1}` : '';
             const fresh = key !== lastPick;
             const moved = box !== lastPanelEl;
+            const own = this.pickerOwn()?.card ?? null;
+            const ownChanged = own !== lastOwn;
+            const brought = ownChanged && own !== null;
             lastPick = key;
             lastPanelEl = box;
-            if (!box || !(fresh || moved)) return;
+            lastOwn = own;
+            if (!box || !(fresh || moved || ownChanged)) return;
             const active = box.ownerDocument.activeElement;
-            if (!fresh && active && active !== box.ownerDocument.body) return;
+            if (!fresh && !brought && active && active !== box.ownerDocument.body) return;
             const offer = '[data-testid^="army-picker-offer-"]';
             const target = box.querySelector<HTMLElement>(`${offer}[aria-pressed="true"]`) ?? box.querySelector<HTMLElement>(offer);
-            // The sheet scrolls in its own box, so bringing the card into view moves nothing else.
-            target?.focus({ preventScroll: !this.pickerSheet() });
+            // The sheet scrolls in its own box, so bringing the card into view
+            // moves nothing else; so do the offers once one is brought.
+            target?.focus({ preventScroll: !this.pickerSheet() && !brought });
         });
 
         destroyRef.onDestroy(() => {

@@ -105,7 +105,7 @@ export function renderCoverageFile(missing: readonly number[], today: string): s
  * Used by the spawn-table generator (sprite-less species stay out of wild
  * pools so floors don't fill with "?" mobs), by content validation, and by
  * getPMDSpriteInfo. DECIDED 2026-07-04: species in this list render as the
- * Substitute "?" Pokémon (0000) with their real stats/moves/abilities —
+ * Substitute doll (substitute-doll.ts) with their real stats/moves/abilities —
  * \`pnpm validate:content\` warns which main-quest bosses are affected.
  */
 export const MISSING_SPRITE_DEX_NOS: ReadonlySet<number> = new Set([
