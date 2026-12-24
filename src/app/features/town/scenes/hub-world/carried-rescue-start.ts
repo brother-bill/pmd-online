@@ -19,11 +19,13 @@ export function carriedRescues(
 
 /**
  * The claims in `mine` to signal set-out for: every carried job whose claim
- * is live and has not started. The server settles lapsed claims before it
+ * is live, in the mission's dungeon and not started. The server settles lapsed claims before it
  * answers `mine`, so `claimed` there IS live; the device's clock is not asked.
  */
 export function unstartedClaims(mine: readonly RescueJob[], carried: ReadonlyMap<number, Mission>): number[] {
-    return mine.filter(job => job.status === 'claimed' && !job.startedAt && carried.has(job.id)).map(job => job.id);
+    return mine.filter(job => (
+        job.status === 'claimed' && !job.startedAt && carried.get(job.id)?.dungeonId === job.dungeonId
+    )).map(job => job.id);
 }
 
 /**
