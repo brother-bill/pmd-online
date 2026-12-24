@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { milestoneKey } from '../summary/restaurant-summary.model';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { WeeklyBoardDialogComponent } from '../dialog/weekly-board/weekly-board-dialog.component';
 import type { RecordsBoardView } from './restaurant-records-board.model';
 
 /**
@@ -13,18 +16,18 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
  * each layout, runs completed, and the milestones as a trophy grid. It reports what
  * `recordsBoardOf` read off the save and computes nothing.
  *
- * A CDK dialog in the `PmdDialogFrame` chrome (screen space). It has no
- * control of its own: B, Escape and the frame's X end it (#3392). Focus
- * opens parked on the title (`cdkFocusInitial`, no ring), because the X is
- * the only other stop and a board opened to be read should not open with
- * its dismissal under the cursor. Stars are drawn AND counted in words
+ * A CDK dialog in the `PmdDialogFrame` chrome (screen space). Its one
+ * control opens the Weekly Shift's friends board (§20.3) on top; B, Escape
+ * and the frame's X end it (#3392). Focus opens parked on the title
+ * (`cdkFocusInitial`, no ring): a board opened to be read should not open
+ * with a button under the cursor. Stars are drawn AND counted in words
  * (1.4.1), like the results dialog's.
  */
 @Component({
     selector: 'app-restaurant-records-board',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.records.title')">
             <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
@@ -56,6 +59,9 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
                     } @else {
                         <p class="none">{{ t('story.restaurant.weekly.noBest') }}</p>
                     }
+                    <button type="button" libGameBtn variant="secondary" class="board" (click)="openBoard()">
+                        {{ t('story.restaurant.weekly.board.title') }}
+                    </button>
                 </section>
 
                 <section aria-labelledby="records-days">
@@ -137,6 +143,9 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
             p {
                 margin: 0;
             }
+            .board {
+                margin-top: 6px;
+            }
             .next {
                 display: block;
                 opacity: 0.85;
@@ -192,9 +201,15 @@ export class RestaurantRecordsBoardComponent {
     protected readonly v = inject<RecordsBoardView>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
     private readonly records = inject(RestaurantRecordsService);
+    private readonly dialogs = inject(DialogService);
     /** The café's name (R18): the run's sign — the host's in a party — else this save's own. */
     protected cafeName(): string {
         return this.records.cafeName() ?? this.t(CAFE_NAME_DEFAULT_KEY);
+    }
+
+    /** The Weekly Shift's friends board, over this one. */
+    protected openBoard(): void {
+        this.dialogs.open(WeeklyBoardDialogComponent);
     }
 
     protected stars(count: number): string {

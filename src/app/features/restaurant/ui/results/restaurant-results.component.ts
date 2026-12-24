@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { CafeWeeklyService, type CafeWeeklyStanding } from '../../services/cafe-weekly.service';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -8,6 +10,7 @@ import { levelUnlocks } from '../../lib/economy/restaurant-records';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
+import { WeeklyBoardDialogComponent } from '../dialog/weekly-board/weekly-board-dialog.component';
 import type { RestaurantResultsChoice, RestaurantResultsData } from './restaurant-results.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -18,6 +21,14 @@ interface PayLine {
     /** The line names an amount of Poké: it carries the shops' coin. */
     readonly poke?: true;
 }
+
+/** Where the Weekly Shift's best stands with the friends board, in words. */
+const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
+    sent: 'story.restaurant.weekly.board.standing.sent',
+    waiting: 'story.restaurant.weekly.board.standing.waiting',
+    guest: 'story.restaurant.weekly.board.standing.guest',
+    closed: 'story.restaurant.weekly.board.standing.closed',
+};
 
 /**
  * The café's results (doc 45 §1.4; a DAY result in a run, §13.2) — a CDK
@@ -30,6 +41,10 @@ interface PayLine {
  * paid — a capped share is shown capped, a reload's second look is shown as
  * already paid, and a run day says what went into the wallet and, on the
  * day that adds the run's bonus, why that is more than its share.
+ *
+ * The Weekly Shift's also say where its best stands with the friends board
+ * (§20.3), which changes in place when a send is answered, and open that
+ * board on top.
  *
  * Closes with `'continue'` (the lobby; in a run, planning — or back to the
  * lobby once the run is over) or `'leave'` (out of the door; in a run the
@@ -91,6 +106,10 @@ interface PayLine {
                     }
                 </div>
 
+                @if (data.mode === 'weekly') {
+                    <p class="standing" role="status">{{ standing() }}</p>
+                }
+
                 @if (s.run?.tomorrow; as tomorrow) {
                     <p class="tomorrow">
                         {{ t('story.restaurant.day.tomorrow', { day: tomorrow.day, title: t(tomorrow.titleKey) }) }}
@@ -101,6 +120,11 @@ interface PayLine {
                 <button type="button" libGameBtn variant="secondary" cdkFocusInitial (click)="close('continue')">
                     {{ continueLabel() }}
                 </button>
+                @if (data.mode === 'weekly') {
+                    <button type="button" libGameBtn variant="secondary" class="board" (click)="openBoard()">
+                        {{ t('story.restaurant.weekly.board.title') }}
+                    </button>
+                }
                 @if (data.mode !== 'tutorial') {
                     <button type="button" libGameBtn variant="secondary" (click)="close('leave')">
                         {{ t(leaveKey()) }}
@@ -201,6 +225,7 @@ interface PayLine {
             }
             .actions {
                 display: flex;
+                flex-wrap: wrap;
                 gap: 8px;
                 justify-content: flex-end;
             }
@@ -212,6 +237,8 @@ export class RestaurantResultsComponent {
     protected readonly data = inject<RestaurantResultsData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
     private readonly records = inject(RestaurantRecordsService);
+    private readonly dialogs = inject(DialogService);
+    private readonly cafeWeekly = inject(CafeWeeklyService);
     /** The café's name (R18): the run's sign — the host's in a party — else this save's own. */
     protected cafeName(): string {
         return this.records.cafeName() ?? this.t(CAFE_NAME_DEFAULT_KEY);
@@ -299,6 +326,16 @@ export class RestaurantResultsComponent {
     protected readonly leaveKey = computed(() =>
         this.s.run?.status === 'on' ? 'story.restaurant.results.saveLeave' : 'story.restaurant.results.leave',
     );
+
+    /** Nothing for a shift that kept no best: Dev tools touched it, or the save could not be written. */
+    protected standing(): string {
+        const standing = this.data.payout.weekly?.kept ? this.cafeWeekly.standing() : null;
+        return standing ? this.t(STANDING_KEYS[standing]) : '';
+    }
+
+    protected openBoard(): void {
+        this.dialogs.open(WeeklyBoardDialogComponent);
+    }
 
     protected close(choice: RestaurantResultsChoice): void {
         this.dialogRef.close(choice);

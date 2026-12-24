@@ -159,6 +159,8 @@ function weeklyOf(raw: unknown): RestaurantWeekly | undefined {
         takings: count(raw['takings']),
         served: count(raw['served']),
         paid: raw['paid'] === true,
+        ...(Number.isSafeInteger(raw['account']) ? { account: raw['account'] as number } : {}),
+        ...(raw['board'] === 'sent' || raw['board'] === 'closed' ? { board: raw['board'] } : {}),
     };
 }
 
@@ -461,25 +463,62 @@ export function weeklyBestOf(record: PmdRestaurantRecord, week: string): Restaur
  * forgets a key after `paidKeysKept` services. A mark for a week AHEAD of
  * this one was written by a clock since wound back, and counts as this
  * week's, as `healGameDayStamp` reads a day stamp from the future.
+ *
+ * `account` is the account the save belongs to, null for a guest's. A best
+ * another account set (its save was carried over to this one) is not this
+ * player's to beat: their own try replaces it, whatever it took.
  */
 export function settleWeekly(
     current: PmdRestaurantRecord,
-    outcome: Omit<RestaurantDayOutcome, 'key'> & { week: string; served: number },
+    outcome: Omit<RestaurantDayOutcome, 'key'> & { week: string; served: number; account: number | null },
     dayKey: string,
 ): RestaurantDaySettle & { best: RestaurantWeeklyBest; newWeeklyBest: boolean } {
-    const { week, takings, served } = outcome;
+    const { week, takings, served, account } = outcome;
     const paid = current.weekly?.paid === true && current.weekly.week >= week;
     const day = paid ? alreadySettled(current) : settleDay(current, { ...outcome, key: weeklyServiceKey(week) }, dayKey);
-    const was = weeklyBestOf(current, week);
+    const held = current.weekly?.week === week ? current.weekly : null;
+    const was = held && (account === null || isBestOf(held, account)) ? held : null;
     const newWeeklyBest = was === null || takings > was.takings;
-    const best = newWeeklyBest ? { takings, served } : was;
+    const weekly: RestaurantWeekly = newWeeklyBest
+        ? { week, takings, served, paid: true, ...(account === null ? {} : { account }) }
+        : { ...was, paid: true };
     return {
         ...day,
-        record: { ...day.record, best: current.best, weekly: { week, ...best, paid: true } },
+        record: { ...day.record, best: current.best, weekly },
         newBest: false,
-        best,
+        best: { takings: weekly.takings, served: weekly.served },
         newWeeklyBest,
     };
+}
+
+/** Whether `account` may call this best its own: it set it, or a guest did on the save it has now. */
+function isBestOf(weekly: RestaurantWeekly, account: number): boolean {
+    return weekly.account === undefined || weekly.account === account;
+}
+
+/** The best `account` still owes the friends board of `week`, the week being played; null when there is none. */
+export function weeklyBestToSend(record: PmdRestaurantRecord, week: string, account: number): RestaurantWeeklyBest | null {
+    const weekly = record.weekly;
+    if (!weekly || weekly.board !== undefined || !isBestOf(weekly, account)) return null;
+    return weeklyBestOf(record, week);
+}
+
+/**
+ * api-time answered for `best`, sent as `account`'s: it is on the board, or
+ * its week is closed. Nothing changes when a better try has replaced it
+ * since: that one is still to be sent.
+ */
+export function answerWeeklyBest(
+    record: PmdRestaurantRecord,
+    week: string,
+    best: RestaurantWeeklyBest,
+    account: number,
+    board: NonNullable<RestaurantWeekly['board']>,
+): PmdRestaurantRecord {
+    const weekly = record.weekly;
+    if (!weekly || weekly.week !== week || !isBestOf(weekly, account)) return record;
+    if (weekly.takings !== best.takings || weekly.served !== best.served) return record;
+    return { ...record, weekly: { ...weekly, account, board } };
 }
 
 // ─── a run's pay, day by day (§16.4) ───
