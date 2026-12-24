@@ -272,7 +272,7 @@ describe('the leader block never clips', () => {
         { type: 'lightScreen', turnsLeft: 5 },
     ];
 
-    it('cuts nothing it shows but a name too long for its row', () => {
+    it('cuts nothing it shows but a name or an EXP line too long for its row', () => {
         const hud = render(FOUR, { weather: 'hail' });
         const cut = [...hud.host.querySelectorAll<HTMLElement>('*')].filter(el => {
             const style = getComputedStyle(el);
@@ -281,7 +281,8 @@ describe('the leader block never clips', () => {
                 !el.matches('.track, .status-icon, app-dungeon-hud-portrait')
             );
         });
-        expect(cut.map(el => `${el.tagName.toLowerCase()}.${el.className}`)).toEqual(['span.name']);
+        expect(cut.map(el => `${el.tagName.toLowerCase()}.${el.className}`)).toEqual(['span.name', 'span.exp']);
+        // The EXP line stays one line (the ring's name has the whole of it).
         // The name gives way with an ellipsis; the level after it is always
         // whole (on a phone "Charmander Lv 25" read "Lv 2", 2026-12-24).
         const [name, level] = ['.name', '.level'].map(part => getComputedStyle(hud.names()[0].querySelector(part)!));
