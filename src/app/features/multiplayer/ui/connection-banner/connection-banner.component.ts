@@ -67,6 +67,9 @@ const PAD_SCENES: ReadonlySet<string> = new Set([Scenes.Title, Scenes.MainMenu, 
  *   servers are down because the notice said they would be, and its line
  *   already says so. Offline and slow still show: those are not the
  *   restart's to explain.
+ * - A screen notice stands clear of it (`data-screen-notice-avoid`, on the
+ *   lib's element, which is the positioned box): the warnings about a server
+ *   that does not answer come while this is up, and upright it covered them.
  * - Stacking: `--pmd-z-connection`, over every scene and full view, under
  *   the dev tools and CDK's dialogs. The lib's own default is over
  *   everything, which put the notice over a modal's buttons (the parked
@@ -87,6 +90,7 @@ const PAD_SCENES: ReadonlySet<string> = new Set([Scenes.Title, Scenes.MainMenu, 
     // the attribute on a div, not on a custom element, hence the wrapper,
     // which display: contents keeps out of the layout.
     template: `@if (!yieldsToServerNotice()) {<div class="nosnippet" data-nosnippet><lib-connection-health-banner
+        data-screen-notice-avoid
         look="game"
         dismissible
         dismissLabel="connection_health.dismiss"

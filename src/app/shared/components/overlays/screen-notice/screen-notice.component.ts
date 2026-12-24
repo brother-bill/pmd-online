@@ -60,9 +60,11 @@ export const SCREEN_NOTICE_PAD_BUTTON = LibGamepadButton.START;
  *   notice stands over it.
  * - **Said**: a polite status region that is always in the DOM, so it is
  *   announced as the line arrives. The visible line is its twin, hidden from
- *   assistive tech, and the button is described by the region.
+ *   assistive tech, and the button is described by the region. A standing
+ *   notice that is back after a passing one is not said again: the region
+ *   stays empty and the visible line is the one to read.
  * - **Gone**: by itself after `BALANCE.screenNotice.showMs` (held while the
- *   pointer or focus is in it); its button (click, tap, Enter, Space);
+ *   pointer or focus is in it, never for one that `stands`); its button (click, tap, Enter, Space);
  *   Escape, heard first on the window (outside a text field), which is
  *   the keyboard's way to it inside a full view's Tab trap; the pad's START (`SCREEN_NOTICE_PAD_BUTTON`),
  *   whose glyph the button shows while a pad is in hand. The button is a
@@ -86,7 +88,7 @@ export const SCREEN_NOTICE_PAD_BUTTON = LibGamepadButton.START;
         '(focusout)': 'onFocus(false, $event)',
     },
     template: `
-        <p class="sr-only" role="status" [id]="textId">{{ notice()?.text ?? '' }}</p>
+        <p class="sr-only" role="status" [id]="textId">{{ spoken() }}</p>
         <div #insetProbe class="inset-probe" aria-hidden="true"></div>
         @if (visible(); as notice) {
         <div
@@ -96,13 +98,13 @@ export const SCREEN_NOTICE_PAD_BUTTON = LibGamepadButton.START;
             [class.placed]="placement() !== null"
             [style.left.px]="placement()?.left ?? 0"
             [style.top.px]="placement()?.top ?? 0">
-            <p class="text" aria-hidden="true">{{ notice.text }}</p>
+            <p class="text" [id]="lineId" [attr.aria-hidden]="notice.returned ? null : 'true'">{{ notice.text }}</p>
             <button
                 type="button"
                 libGameBtn
                 variant="secondary"
                 class="dismiss pmd-hud-btn"
-                [attr.aria-describedby]="textId"
+                [attr.aria-describedby]="notice.returned ? lineId : textId"
                 (click)="dismiss()">
                 @if (padGlyph(); as glyph) {<span class="glyph" aria-hidden="true">{{ glyph }}</span>}
                 {{ notice.dismissLabel }}
@@ -178,7 +180,13 @@ export class ScreenNoticeComponent {
     private readonly insetProbe = viewChild.required<ElementRef<HTMLElement>>('insetProbe');
 
     protected readonly textId = 'pmd-screen-notice-text';
+    protected readonly lineId = 'pmd-screen-notice-line';
     protected readonly notice = this.notices.current;
+    /** What the status region says: a standing notice that is back was said when it first came. */
+    protected readonly spoken = computed(() => {
+        const notice = this.notice();
+        return notice && !notice.returned ? notice.text : '';
+    });
     /** The notice, while no dialog pane (a prompt, the story box) holds the screen. */
     protected readonly visible = computed(() => (this.dialogs.hasOpenPanes() ? null : this.notice()));
     /** Where it stands; null until the first frame has measured it. */

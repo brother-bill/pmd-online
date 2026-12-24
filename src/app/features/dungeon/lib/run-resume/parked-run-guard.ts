@@ -1,4 +1,5 @@
 import type { PmdRunState } from '../../../../core/services/database/database.service';
+import { parkedRunPoke } from '../../../../core/services/save/sos-wallet';
 
 /**
  * A parked run is never dropped in silence (Discord report 2026-12-09: "I got
@@ -95,8 +96,9 @@ export interface ParkedReturnPort {
 
 /**
  * Hand a parked run's goods back and retire its row: the bag to the home bag
- * (stuck copies freed, as on every way out of a dungeon), its run-locked Poké
- * to the wallet, and only then the row cleared, so a failure in between
+ * (stuck copies freed, as on every way out of a dungeon), its run-locked Poké,
+ * and the wallet it still holds from an SOS (`save/sos-wallet.ts`), to the
+ * wallet, and only then the row cleared, so a failure in between
  * leaves the run where it was rather than its bag nowhere. Both leave a
  * receipt, so the retry after a failure pays nothing again. What came back,
  * for the message that says so: on a retry too, whose first pass threw before
@@ -107,7 +109,7 @@ export async function returnParkedGoods(
     port: ParkedReturnPort,
 ): Promise<{ items: number; money: number }> {
     const items = parkedItemCount(state);
-    const money = Math.max(0, state.money ?? 0);
+    const money = parkedRunPoke(state);
     if (items > 0) await port.returnParkedItems(state);
     if (money > 0) await port.creditParkedRunMoney(state);
     await port.clearRunState(state.dungeonId);

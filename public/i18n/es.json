@@ -4839,6 +4839,10 @@
                         "private": "Tu puerta está cerrada. Nadie encontrará tu casa en el registro.",
                         "friends": "Tu puerta está abierta a tus amigos.",
                         "public": "Tu puerta está abierta. Cualquiera que pase por el camino puede entrar."
+                    },
+                    "unsent": {
+                        "text": "Este cambio aún no ha llegado al servidor. Hasta que llegue, puede que tu casa siga abierta para quienes ya podían entrar antes. Seguiremos intentándolo.",
+                        "dismiss": "Aceptar"
                     }
                 },
                 "door": "Puerta de {{team}}",

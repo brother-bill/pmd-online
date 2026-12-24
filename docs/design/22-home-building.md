@@ -762,7 +762,8 @@ unconfirmed one again:
 - The note is in localStorage, one key per account, not in the save: it is
   about the account's copy on the server, and a save can be restored, reset
   or swapped for another account's while the note has to stay. It holds the
-  setting, an id per change, the save slot and whether it is still owed.
+  setting, an id per change, the save slot, whether it is still owed, the
+  widest setting the server may still hold and whether the player was warned.
 - Writes to the server's copy go one at a time, so a publish still out
   cannot land after the take-down that followed it.
 - A removal needs only the account's session. A home is published only from
@@ -772,6 +773,14 @@ unconfirmed one again:
   note and in the save.
 - An account with no note yet whose save says private sends one take-down,
   and its confirmed note keeps later starts quiet.
+- When the third of those tries has failed too, about two minutes after the
+  change, a standing screen notice says it has not arrived and that the home
+  may still be open to the people it was open to before (owner 2026-12-23).
+  Only for a change that closes the home to somebody the server may still let
+  in: one that opens it, or that the server's copy already matches, is
+  retried without a word. Once per change, across tabs and reloads.
+  Dismissing it stops no try. It goes by itself when the server has the
+  change, a newer change takes its place or the account signs out.
 
 Client: the road sign's **Directory** tab (sign-in gated for the *friends*
 filter, public browse open to guests) lists homes; picking one loads the
