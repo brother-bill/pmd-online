@@ -58,7 +58,7 @@ import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { itemSources } from '../../shared/lib/items/treasure-rates';
 import { JUICE_BERRY_IDS, berryJuiceIq } from '../restaurant/lib/berry-juice/berry-juice';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
-import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
+import { dishStations, dishVessels, groupIngredients } from '../restaurant/lib/kitchen/kitchen-recipes';
 import {
     RECIPES, dishSteps, ingredientName, isCookedStep, isTimedDish, type DishDef, type IngredientStep,
 } from '../../shared/config/cafe/recipes.config';
@@ -2074,12 +2074,10 @@ const dishName = (id: string): string => CAFE_DISH_NAMES[id] ?? id;
 
 /** `Oran Berry ×2 and chopped Apple`: a vessel's contents, repeats counted. */
 function ingredientList(steps: readonly IngredientStep[]): string {
-    const counts = new Map<string, number>();
-    for (const step of steps) {
+    return listAnd(groupIngredients(steps).map(({ step, count }) => {
         const words = `${step.via.includes('chop') ? 'chopped ' : ''}${ingredientName(step.item)}`;
-        counts.set(words, (counts.get(words) ?? 0) + 1);
-    }
-    return listAnd([...counts].map(([words, n]) => (n > 1 ? `${words} ×${n}` : words)));
+        return count > 1 ? `${words} ×${count}` : words;
+    }));
 }
 
 /** A timed dish's bands as a cook meets them: `rare at 6 s, medium at 12 s, well done at 18 s, burnt at 26 s`. */
@@ -3652,6 +3650,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Spinda’s Café stands on the Guild Grounds, with Spinda at the door. It opens after ${townFeatureOpens('restaurant')}.`,
                 `Walking in shows the café’s card. New run starts a run of ${CAFE.run.days} days on your own. Continue picks a saved run up at its next day. Cook together seats you at the chef’s table.`,
                 `The first time, New run is Help Spinda out instead: a ${CAFE.tutorial.seconds}-second solo shift cooking ${listAnd(CAFE.tutorial.menu.map(dishName))}${CAFE_ASSIST.patience[CAFE.tutorial.patienceAssist] === 0 ? ', where nobody walks out' : ''}.`,
+                'Recipes, on the café’s card and on the pause menu of a day you cook alone, shows how every dish is made. The dishes on your menu come first.',
                 `At the chef’s table one player picks a layout, a menu of ${BALANCE.restaurantLobby.menuMin} to ${BALANCE.restaurantLobby.menuMax} dishes, where the customers come from, and the settings. Each chef readies or vetoes the picks. Up to ${CAFE.maxChefs} chefs from your party cook; anyone else in the party can watch.`,
             ] },
             { title: 'The kitchen', paragraphs: [

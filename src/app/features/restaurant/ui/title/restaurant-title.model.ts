@@ -7,7 +7,7 @@ import type { RestaurantCheckpoint } from '../../lib/kitchen/kitchen-run';
  * exactly the run the scene would load.
  */
 
-export type RestaurantTitleChoice = 'new' | 'continue' | 'together' | 'weekly' | 'juiceBar' | 'records' | 'settings';
+export type RestaurantTitleChoice = 'new' | 'continue' | 'together' | 'weekly' | 'recipes' | 'juiceBar' | 'records' | 'settings';
 
 export interface RestaurantTitleData {
     /** The newest checkpoint's day to play next, or null with nothing to continue. */
@@ -55,7 +55,8 @@ export function titleDataOf(
  * #6030, option B) sits above Records: it is not cooking, so it is never
  * the lead row and the kitchen's first-visit tutorial does not gate it.
  * The Weekly Shift (doc 45 §20) is cooking, so it is there only once
- * Spinda's tutorial shift has been worked.
+ * Spinda's tutorial shift has been worked. Recipes (Discord 2026-12-24)
+ * closes the cooking rows, and is there from the first visit.
  */
 export function titleOptions(data: RestaurantTitleData): RestaurantTitleOption[] {
     const rows: RestaurantTitleOption[] = [];
@@ -74,6 +75,7 @@ export function titleOptions(data: RestaurantTitleData): RestaurantTitleOption[]
         { choice: 'new', labelKey: data.firstVisit ? 'story.restaurant.title.firstShift' : 'story.restaurant.title.newRun' },
         { choice: 'together', labelKey: 'story.restaurant.title.together' },
         ...(data.firstVisit ? [] : [{ choice: 'weekly' as const, labelKey: 'story.restaurant.weekly.title' }]),
+        { choice: 'recipes', labelKey: 'story.restaurant.recipes.title' },
         { choice: 'juiceBar', labelKey: 'story.restaurant.title.juiceBar' },
         { choice: 'records', labelKey: 'story.restaurant.title.records' },
         { choice: 'settings', labelKey: 'story.restaurant.title.settings' },

@@ -2202,15 +2202,16 @@ not Poké. So the addendum mints no faster than §7.2 + D2.
 
 | Surface | What it shows | Built on |
 |---|---|---|
-| **Café title card** | the Spinda's Café logotype (crisp DOM text over the room), *New run* / *Continue — Day N* / *Cook together* / *Records* / *Settings*; entered by walking in | `app-pmd-dialog-frame`, `pmd-cursor-list`, the Stadium marquee's type treatment (`club-marquee.ts`) for the logo lettering |
+| **Café title card** | the Spinda's Café logotype (crisp DOM text over the room), *New run* / *Continue — Day N* / *Cook together* / *Recipes* / *Records* / *Settings*; entered by walking in | `app-pmd-dialog-frame`, `pmd-cursor-list`, the Stadium marquee's type treatment (`club-marquee.ts`) for the logo lettering |
 | **Lobby** | §1.2 + a *Continue* tab (§13.4) and the Solo button | R3's `app-pmd-tab-strip` dialog |
 | **Day intro card** | "Day N — name", the rule, icon, the upgrade tip | design-space overlay card, HUD tokens (`--hud-panel-*`, `--pmd-gold`), `prefers-reduced-motion` static |
-| **HUD badge** | the day's modifier icon by the clock; focus/hover/tap opens the rule; lost count vs limit | R7's HUD |
+| **HUD badge** | the day's modifier icon by the clock; focus/hover/tap opens the day's name and rule; lost count vs limit on the ribbon at the clock's other side. One row, inside `HUD_BANDS.top`: until 2026-12-24 both hung under it, over the counters | R7's HUD |
+| **Recipes** (2026-12-24) | a card per dish: its picture, pay and numbered steps, each a station's picture with its ingredients, and a timed dish's seconds by this kitchen's assist. Today's menu first from the pause, the saved run's first from the title card, then the café's other dishes, then the ones a higher level opens | `app-pmd-dialog-frame`; `recipeSections` over `RECIPES`, the wiki's dish table's own source (`restaurant-recipes.model.ts`) |
 | **Planning screen** | Ledger / Tomorrow / Upgrades / Layout / Menu / Radio | `app-pmd-tab-strip` (`owner: 'dialog'`), the home editor's cursor + docked palette pattern (§15.2) |
 | **Day results** | §1.4 + the ledger row and "tomorrow" line | R7's results dialog |
 | **Run summary** | days survived as a strip of ten day tiles (★ per day, the lost day marked), total takings, best combo, the survival multiplier, **your pay**, quests completed, milestones unlocked with their items | `app-pmd-dialog-frame`, `DialogService` |
 | **Records board** | a walk-up station in the café: best run (days, takings), best day per layout, milestones as a trophy grid, runs completed | `app-pmd-dialog-frame`, `pmd-cursor-list` |
-| **Pause** (solo) | Resume / Settings / Restart the day / Save & leave | `DialogService.confirm()` for the two destructive ones |
+| **Pause** (solo) | Resume / Recipes / Settings / Restart the day / Save & leave | `DialogService.confirm()` for the two destructive ones |
 
 Every one is keyboard, pad and touch (§6), claims input with
 `DialogService.claimInput`, and uses the dialog chrome — none hand-draws a
@@ -2815,7 +2816,7 @@ what the compact bar leaves; the bar's **Glance** shows the whole room while
 it is on. World text re-rasters at every zoom (`setWorldTextZoom`).
 
 **The HUD** (`restaurant-hud.component.ts`, design space): the mockup's
-wood-framed name panel with the emblem, clock with the day ribbon, score
+wood-framed name panel with the emblem, clock with the day ribbon beside it, score
 with coin / tip-jar / flame, the coffee-cup menu button (the solo pause,
 as Esc and START are), cream tickets (dish picture and name, doneness word
 and shaped icon, ingredient pictures ticked, the station chain with the next

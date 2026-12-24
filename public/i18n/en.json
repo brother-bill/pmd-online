@@ -11806,6 +11806,23 @@
                 "upgrades": "Upgrades on loan",
                 "start": "Start",
                 "back": "Back"
+            },
+            "recipes": {
+                "title": "Recipes",
+                "intro": "Take each ingredient from its crate and follow the steps. Then serve the dish at the table that ordered it.",
+                "today": "On today's menu",
+                "savedRun": "On your saved run's menu",
+                "others": "The café's other dishes",
+                "open": "Dishes you can cook",
+                "locked": "Dishes a higher café level opens",
+                "pay": "{{money}} Poké",
+                "seconds": "{{seconds}} s",
+                "timed": "Take it off at the doneness on the order ticket.",
+                "step": {
+                    "board": "Chop on the chopping board",
+                    "stove": "Cook on a stove",
+                    "plate": "Put on a clean plate"
+                }
             }
         },
         "rescue_code": {
