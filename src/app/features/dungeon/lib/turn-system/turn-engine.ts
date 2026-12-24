@@ -5553,6 +5553,13 @@ export class TurnEngine implements TurnEngineContext {
         this.recordFatalDamage(attacker, { source: DEFEAT_SOURCE.recoil, move: 'Struggle', damage: STRUGGLE_POWER });
         attacker.stats.hp -= STRUGGLE_POWER;
         this.addMessage('dungeon.log.combat.recoil', { name: who(attacker) });
+        // It can take the last HP, and it is reported as any move's recoil is
+        // (`CombatResolver`): `settleFaints` only takes the body off a party's
+        // board, so with no report a guest kept its copy and the shared roster
+        // held the foe at 0 HP until the floor ended.
+        if (attacker.stats.hp <= 0) {
+            EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: attacker.id, defeatedBy: attacker.id });
+        }
 
         return [
             {

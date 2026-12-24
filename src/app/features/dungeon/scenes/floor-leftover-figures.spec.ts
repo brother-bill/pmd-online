@@ -142,9 +142,9 @@ describe('a foe at 0 HP whose defeat has not been ordered yet', () => {
         });
     });
 
-    // A foe its own recoil fells leaves the host's board with no ordered
-    // defeat (`TurnEngine.settleFaints`), so the shared roster holds it at
-    // 0 HP until the floor ends.
+    // The shared roster can hold a foe at 0 HP with no defeat ordered behind
+    // it: Struggle's recoil did, to the end of the floor, until the host
+    // reported it (`coop-world-faint.spec.ts`).
     it('never comes back while the shared roster still holds it at 0 HP', async () => {
         const g = guest();
         const body = g.wild(0);

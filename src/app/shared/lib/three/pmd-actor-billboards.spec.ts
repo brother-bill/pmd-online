@@ -215,7 +215,7 @@ describe('PmdActorBillboards — contact shadows (opt-in)', () => {
         expect(registry.shadowGroup!.parent).toBeNull();
     });
 
-    it('never lays a blob narrower than the floor, and has no shadows unless asked', async () => {
+    it('lays a small actor its small blob, and has no shadows unless asked', async () => {
         const registry = new PmdActorBillboards<Stander>(undefined, {
             contactShadows: { name: 'spec-actor-shadows', feet: actor => actor.anchor, ground: () => 0, lift: 0 },
         });
@@ -226,7 +226,7 @@ describe('PmdActorBillboards — contact shadows (opt-in)', () => {
         const matrix = new THREE.Matrix4();
         registry.shadowMesh!.getMatrixAt(0, matrix);
         matrix.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale);
-        expect(scale.x).toBeCloseTo(HOME_3D.contactShadow.actor.minWidth, 6);
+        expect(scale.x).toBeCloseTo(0.01, 6);
         registry.dispose();
         const plain = new PmdActorBillboards<Walker>();
         expect([plain.shadowGroup, plain.shadowMesh]).toEqual([null, null]);

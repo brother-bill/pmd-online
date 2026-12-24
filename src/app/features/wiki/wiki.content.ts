@@ -58,7 +58,7 @@ import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { itemSources } from '../../shared/lib/items/treasure-rates';
 import { JUICE_BERRY_IDS, berryJuiceIq } from '../restaurant/lib/berry-juice/berry-juice';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
-import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
+import { dishStations, dishVessels, groupIngredients } from '../restaurant/lib/kitchen/kitchen-recipes';
 import {
     RECIPES, dishSteps, ingredientName, isCookedStep, isTimedDish, type DishDef, type IngredientStep,
 } from '../../shared/config/cafe/recipes.config';
@@ -75,6 +75,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { boardDepthLines } from './lib/board-depth';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
+import { blockedReason } from './lib/move-facts';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
 import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
@@ -211,27 +212,7 @@ export const MIDDLE_COST_WORDS =
 
 // ─── Moves ───
 
-/**
- * Why a move is withheld. The gate is `isMoveImplemented`; these buckets only
- * explain its answer, from the dex entry.
- */
-function blockedReason(move: {
-    sideCondition?: unknown;
-    terrain?: unknown;
-    pseudoWeather?: unknown;
-    slotCondition?: unknown;
-    selfSwitch?: unknown;
-    forceSwitch?: unknown;
-    volatileStatus?: unknown;
-}): string {
-    if (move.sideCondition) return 'Team-wide field effect';
-    if (move.terrain || move.pseudoWeather) return 'Battlefield rule';
-    if (move.slotCondition) return 'Delayed wish';
-    if (move.selfSwitch || move.forceSwitch) return 'Switching a Pokémon out';
-    if (move.volatileStatus) return 'A condition the engine has no state for';
-    return 'Something else the engine does not model';
-}
-
+/** `blockedReason`'s buckets, in the order the table lists them. */
 const BLOCKED_REASON_ORDER: readonly string[] = [
     'Team-wide field effect',
     'Battlefield rule',
@@ -2093,12 +2074,10 @@ const dishName = (id: string): string => CAFE_DISH_NAMES[id] ?? id;
 
 /** `Oran Berry ×2 and chopped Apple`: a vessel's contents, repeats counted. */
 function ingredientList(steps: readonly IngredientStep[]): string {
-    const counts = new Map<string, number>();
-    for (const step of steps) {
+    return listAnd(groupIngredients(steps).map(({ step, count }) => {
         const words = `${step.via.includes('chop') ? 'chopped ' : ''}${ingredientName(step.item)}`;
-        counts.set(words, (counts.get(words) ?? 0) + 1);
-    }
-    return listAnd([...counts].map(([words, n]) => (n > 1 ? `${words} ×${n}` : words)));
+        return count > 1 ? `${words} ×${count}` : words;
+    }));
 }
 
 /** A timed dish's bands as a cook meets them: `rare at 6 s, medium at 12 s, well done at 18 s, burnt at 26 s`. */
@@ -2196,9 +2175,6 @@ const CAFE_TIMED_DISHES = RECIPES.filter(dish => isTimedDish(dish)).map(dish => 
 
 /** A share of a dish's pay: `half`, `nothing`, or a percentage. */
 const payShare = (share: number): string => (share === 0 ? 'nothing' : share === 0.5 ? 'half' : percent(share));
-
-/** The first day whose survival multiplier reaches ×1. */
-const CAFE_FULL_BANK_DAY = CAFE.run.survivalMult.byDay.findIndex(mult => mult >= 1) + 1;
 
 // ─── Fishing ───
 
@@ -3671,6 +3647,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Spinda’s Café stands on the Guild Grounds, with Spinda at the door. It opens after ${townFeatureOpens('restaurant')}.`,
                 `Walking in shows the café’s card. New run starts a run of ${CAFE.run.days} days on your own. Continue picks a saved run up at its next day. Cook together seats you at the chef’s table.`,
                 `The first time, New run is Help Spinda out instead: a ${CAFE.tutorial.seconds}-second solo shift cooking ${listAnd(CAFE.tutorial.menu.map(dishName))}${CAFE_ASSIST.patience[CAFE.tutorial.patienceAssist] === 0 ? ', where nobody walks out' : ''}.`,
+                'Recipes, on the café’s card and on the pause menu of a day you cook alone, shows how every dish is made. The dishes on your menu come first.',
                 `At the chef’s table one player picks a layout, a menu of ${BALANCE.restaurantLobby.menuMin} to ${BALANCE.restaurantLobby.menuMax} dishes, where the customers come from, and the settings. Each chef readies or vetoes the picks. Up to ${CAFE.maxChefs} chefs from your party cook; anyone else in the party can watch.`,
             ] },
             { title: 'The kitchen', paragraphs: [
@@ -3692,9 +3669,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A day’s takings earn up to 3 stars against goals the layout sets. A team’s goals grow with its size: alone they are ${percent(cafeStarTeamShare(1))} of a full kitchen’s. The settings lift them, so three stars mean the same on any setting. With relaxed patience the goals count dishes served instead.`,
                 `A day with no stars is lost. A three-star day gives you one ${listOr(CAFE.starGrantPool.map(id => getItemDef(id)?.name ?? id))}.`,
                 `Every star counts toward the café’s level. Levels ${listAnd(CAFE.levelStars.slice(1).map((_, i) => String(i + 1)))} need ${listAnd(CAFE.levelStars.slice(1).map(String))} stars in all, and each opens new dishes, layouts or upgrades.`,
-                `A run banks each day’s pay with Spinda, not in your wallet, and pays it when the run ends (a lost day, day ${CAFE.run.days}, or Close the café while planning; Save & leave keeps the run and its bank): ×${CAFE.run.survivalMult.byDay[0]} if it ends on day 1, rising to ×1 by day ${CAFE_FULL_BANK_DAY}, and ×${CAFE.run.survivalMult.complete} for surviving all ${CAFE.run.days} days.`,
+                `Each day of a run pays its whole share into the Poké you carry when the day closes, win or lose. Surviving all ${CAFE.run.days} days adds a bonus that brings the run to ×${CAFE.run.completeMult} of everything its days paid.`,
                 `Cooking together splits the takings between the chefs, with a party bonus: ${CAFE.partyBonus.slice(1).map((bonus, i) => `×${bonus} for ${i + 2} chefs`).join(', ')}.`,
-                `Pay is full until your café earnings reach ${commas(CAFE.run.fullPayPokePerDay)} Poké in a game day, and half above. A run you walked away from pays its bank at ×1 after your first day in another run, or when you next walk into the café ${CAFE.run.staleBankDays} or more game days later.`,
+                `Pay is full until your café earnings reach ${commas(CAFE.run.fullPayPokePerDay)} Poké in a game day, and half above. A run you leave early has nothing more to pay, because its days are paid already.`,
             ] },
             { title: 'Lobby settings', paragraphs: [
                 'The settings help a kitchen that wants more time. They change the star goals, never the pay.',

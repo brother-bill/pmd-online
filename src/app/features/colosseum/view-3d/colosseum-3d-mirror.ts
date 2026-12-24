@@ -18,6 +18,7 @@
  *
  *  - fighters: the sprites named `colosseum-<id>` (frame, pose, alpha:
  *    the hit blink and the faint's fade come with it);
+ *  - the shadows under the fighters and the hosts (`SHADOW_TEXTURE`);
  *  - the side rings and their pooled light: images of `colosseum-ring` /
  *    `colosseum-underglow` (tint, alpha, scale; the pilot's gold ring too);
  *  - the hop-in reticles and the pilot's chevron;
@@ -32,6 +33,8 @@
  * what the scene reports (`Colosseum3dSource`: each fighter's shown HP and
  * whether its bar is up, the aim tile, each stand's cheer).
  */
+
+import { SHADOW_TEXTURE } from '../../../shared/lib/pokemon-sprite/shadow-art';
 
 /** The slice of a Phaser `TextureSource`. */
 export interface MirrorSource {
@@ -124,6 +127,8 @@ export interface MirrorDecal {
 export interface MirrorFrame {
     readonly sprites: MirrorSprite[];
     readonly decals: MirrorDecal[];
+    /** The shadows under the fighters and the hosts (`SHADOW_TEXTURE`). */
+    readonly shadows: MirrorObject[];
     readonly reticles: MirrorObject[];
     readonly chevron: MirrorObject | null;
     readonly numbers: MirrorObject[];
@@ -135,7 +140,7 @@ const within = (d: number, band: readonly [number, number]) => d >= band[0] && d
 
 /** One pass over the display list: what the 3D view draws from it this frame. */
 export function readMirror(children: readonly MirrorObject[]): MirrorFrame {
-    const out: MirrorFrame = { sprites: [], decals: [], reticles: [], chevron: null, numbers: [], markNumbers: [] };
+    const out: MirrorFrame = { sprites: [], decals: [], shadows: [], reticles: [], chevron: null, numbers: [], markNumbers: [] };
     let chevron: MirrorObject | null = null;
     for (const obj of children) {
         if (!obj.visible || obj.alpha <= 0.01) continue;
@@ -146,7 +151,9 @@ export function readMirror(children: readonly MirrorObject[]): MirrorFrame {
             continue;
         }
         if (obj.type !== 'Sprite' && obj.type !== 'Image') continue;
-        if (key === TEXTURE_KEYS.ring) out.decals.push({ obj, kind: 'ring' });
+        if (key === SHADOW_TEXTURE) {
+            if (within(obj.depth, BANDS.fighter) || within(obj.depth, BANDS.host)) out.shadows.push(obj);
+        } else if (key === TEXTURE_KEYS.ring) out.decals.push({ obj, kind: 'ring' });
         else if (key === TEXTURE_KEYS.glow) out.decals.push({ obj, kind: 'glow' });
         else if (key === TEXTURE_KEYS.startLine) out.decals.push({ obj, kind: 'line' });
         else if (key === TEXTURE_KEYS.reticle) out.reticles.push(obj);
@@ -155,14 +162,18 @@ export function readMirror(children: readonly MirrorObject[]): MirrorFrame {
             out.sprites.push({ obj, role: 'fighter', id: obj.name.slice(FIGHTER_NAME_PREFIX.length) });
         } else if (within(obj.depth, BANDS.particle)) out.sprites.push({ obj, role: 'particle' });
         else if (within(obj.depth, BANDS.prop)) out.sprites.push({ obj, role: 'prop' });
-        else if (obj.type === 'Sprite' && within(obj.depth, BANDS.host) && !isShadow(obj)) out.sprites.push({ obj, role: 'host' });
+        else if (obj.type === 'Sprite' && within(obj.depth, BANDS.host)) out.sprites.push({ obj, role: 'host' });
     }
     return { ...out, chevron };
 }
 
-/** A driver's shadow sprite: same depth band as its body, its texture a `Shadow` sheet. */
-function isShadow(obj: MirrorObject): boolean {
-    return /shadow/i.test(obj.texture?.key ?? '');
+/** The middle of a shadow as the 2D scene draws it: its origin is its body's, not its own middle (`drawShadowFrame`). */
+export function shadowCenter(obj: MirrorObject): { x: number; y: number } {
+    const { width = 0, height = 0, scaleX = 1, scaleY = 1 } = obj;
+    return {
+        x: obj.x + (width / 2 - (obj.displayOriginX ?? width / 2)) * scaleX,
+        y: obj.y + (height / 2 - (obj.displayOriginY ?? height / 2)) * scaleY,
+    };
 }
 
 /** The sprite a label, a reticle or a chevron belongs to: the nearest fighter under it on screen. */

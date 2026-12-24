@@ -156,7 +156,9 @@ async function harness(opts: { party?: boolean; beatDue?: boolean; flagSet?: boo
         descent: () => null,
         enemyLevelFor,
     };
-    const loadPokemon = vi.fn(async () => inert);
+    // A real sprite id, so the body's shadow has a size to look up; never a thenable.
+    const manager = partly({ getPokemonId: () => '0001', getCurrentVariantId: () => '0000', then: undefined });
+    const loadPokemon = vi.fn(async () => manager);
     const setMoveLinks = vi.fn();
     const allyCarry = new Map<string, PartyCarry>();
     const scene = standIn({
@@ -169,6 +171,7 @@ async function harness(opts: { party?: boolean; beatDue?: boolean; flagSet?: boo
         session: partly({ isActive: () => opts.party === true }),
         mayFieldLocalAllies: () => opts.party !== true,
         allyCarry,
+        heldBack: new Map(),
         storyGuestHealed: new Set<string>(),
         player: { destroy: vi.fn() },
         leaderEntry: undefined,

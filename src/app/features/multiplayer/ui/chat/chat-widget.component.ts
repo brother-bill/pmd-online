@@ -428,7 +428,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  one roving toolbar: the two handles take the arrows
                  themselves, to move and size the panel. -->
             <div class="log-head">
-                <span class="log-title" aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
+                <span class="log-title" data-wheel-avoid aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
                 @if (chat.channelChoice() && !logOnly() && !compactRest()) {
                 <!-- Team / Town / Friends (doc 84 §3, §4.3): only the ones
                      there are, and only with two or more. A radio group:
@@ -439,6 +439,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                      2026-12-09: the whole HUD can be tabbed through). -->
                 <lib-button-toggle-group
                     class="channel-group"
+                    data-wheel-avoid
                     variant="game"
                     [aria-label]="t('story.chat.channel.label')"
                     [value]="chat.channel()"
@@ -461,7 +462,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 <button
                     #moveHandle
                     type="button"
-                    libGameBtn variant="secondary" class="log-handle chat-move"
+                    libGameBtn variant="secondary" class="log-handle chat-move" data-wheel-avoid
                     libGameDragHandle mode="move"
                     [step]="floatStep"
                     [largeStep]="floatLargeStep"
@@ -479,7 +480,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 }
                 <button
                     type="button"
-                    libGameBtn variant="secondary" class="log-fold"
+                    libGameBtn variant="secondary" class="log-fold" data-wheel-avoid
                     [attr.aria-expanded]="cornerExpanded()"
                     [attr.aria-label]="cornerLabel()"
                     [libTooltip]="cornerHint()" libTooltipPosition="above" libTooltipPassEscape
@@ -494,7 +495,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 <button
                     #resizeHandle
                     type="button"
-                    libGameBtn variant="secondary" class="log-handle chat-resize"
+                    libGameBtn variant="secondary" class="log-handle chat-resize" data-wheel-avoid
                     libGameDragHandle mode="resize"
                     [step]="floatStep"
                     [largeStep]="floatLargeStep"

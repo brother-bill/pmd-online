@@ -50,6 +50,14 @@ export interface SitePage {
      * page must still read whole without it. See `../README.md`.
      */
     script?: string;
+    /**
+     * True for a page whose table rows are things a player looks up by name
+     * (the moves of a type): each `<tr id>` that starts with a
+     * `<th scope="row">` is a search result of its own, which opens the page
+     * at that row (`search-index.ts`). Every row weighs on
+     * `SEARCH_INDEX_BUDGET`.
+     */
+    searchRows?: boolean;
 }
 
 /** A page module: `pages/<name>/page.ts`. */

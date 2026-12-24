@@ -57,7 +57,7 @@ export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 export { eosMoveAiWeight, PMD_MOVE_AI_WEIGHT } from './pmd-move-ai-weight';
 
 // Species adapter
-export { eosAbilities, getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
+export { drawnSpriteId, eosAbilities, getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
 export { isLegendarySpecies, LEGENDARY_TAGS } from './legendary';
 
 // Portraits: the forme's SpriteCollab variant, by dex number

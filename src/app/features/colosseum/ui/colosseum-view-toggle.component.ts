@@ -111,7 +111,7 @@ export class ColosseumViewToggleComponent {
         if (!this.store.active() || !this.view.capable() || event.defaultPrevented || event.repeat) return;
         if (event.ctrlKey || event.metaKey || event.altKey || acceptsTypedText(event.target as HTMLElement | null)) return;
         // The HUD's rule: a dialog over the arena keeps its keys, unless the key came from the HUD itself.
-        const inHud = (event.target as Element | null)?.closest?.('[data-testid="colosseum-hud"]');
+        const inHud = (event.target as Element | null)?.closest?.('[data-testid="colosseum-hud"], .colosseum-bar');
         if (this.dialogs.hasOpenDialogs() && !inHud) return;
         if (this.bindings.actionFor(event, COLOSSEUM_VIEW_ACTIONS) !== this.action) return;
         event.preventDefault();

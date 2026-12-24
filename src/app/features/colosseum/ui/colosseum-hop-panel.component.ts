@@ -468,14 +468,15 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                 min-height: auto;
                 overflow: visible;
             }
-            /* The picture and the deck's row over the sheet: the box the move
-               card is held to, so it never covers a target. */
+            /* The picture and the deck's row over the top bar: the box the move
+               card is held to, so it never covers a target, nor Pause, the Kit
+               and the Log. */
             .preview-room {
                 position: fixed;
                 top: 0;
                 right: 0;
                 left: 0;
-                height: var(--colosseum-sheet-top);
+                height: var(--colosseum-bar-top);
                 pointer-events: none;
             }
             .preview-room app-move-preview {

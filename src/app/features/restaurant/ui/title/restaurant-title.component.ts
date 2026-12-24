@@ -13,8 +13,8 @@ import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
 /**
  * Spinda's Café's title card (doc 45 §13.1, §16.5) — what walking in shows:
  * the logotype, then *Continue — Day N* (when there is a run to continue),
- * *New run*, *Cook together*, *Weekly Shift*, *Juice Bar*, *Records* and
- * *Settings*.
+ * *New run*, *Cook together*, *Weekly Shift*, *Recipes*, *Juice Bar*,
+ * *Records* and *Settings*.
  *
  * A CDK dialog in the `PmdDialogFrame` chrome (screen space): a column of
  * `.lib-game-btn`s, so the pad's d-pad walks them through `DialogService`'s
@@ -63,6 +63,7 @@ import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
                         type="button"
                         libGameBtn variant="secondary" class="row"
                         [class.lead]="first"
+                        [attr.data-choice]="row.choice"
                         [attr.cdkFocusInitial]="first ? '' : null"
                         (click)="pick(row.choice)"
                     >
@@ -71,7 +72,7 @@ import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
                             <span class="detail">{{ t(row.detailKey) }}</span>
                         }
                         @if (row.noteKey) {
-                            <span class="detail">{{ t(row.noteKey, row.noteParams) }}</span>
+                            <span class="detail"><span class="coin" aria-hidden="true">💰</span>{{ t(row.noteKey, row.noteParams) }}</span>
                         }
                     </button>
                 }
@@ -150,6 +151,10 @@ import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
             .detail {
                 font-size: 12px;
                 opacity: 0.8;
+            }
+            /* The shops' Poké icon, beside the word it stands for. */
+            .coin {
+                margin-right: 4px;
             }
             .actions {
                 display: flex;

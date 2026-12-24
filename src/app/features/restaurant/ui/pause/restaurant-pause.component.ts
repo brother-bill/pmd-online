@@ -7,8 +7,8 @@ import type { RestaurantPauseChoice, RestaurantPauseData } from './restaurant-pa
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
- * The café's solo pause menu (doc 45 §12, §16.5): *Resume*, *Settings*,
- * *Restart the day* and *Save & leave*. The kitchen's runner is stopped
+ * The café's solo pause menu (doc 45 §12, §16.5): *Resume*, *Recipes*,
+ * *Settings*, *Restart the day* and *Save & leave*. The kitchen's runner is stopped
  * while it is open, so no tick passes behind it.
  *
  * A CDK dialog in the `PmdDialogFrame` chrome; the pad's d-pad walks the
@@ -35,6 +35,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="row"
+                        [attr.data-choice]="row.choice"
                         [attr.cdkFocusInitial]="first ? '' : null"
                         (click)="pick(row.choice)"
                     >
@@ -64,10 +65,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .menu {
                 display: grid;
-                gap: 8px;
+                gap: 6px;
             }
+            /* Five rows and the header fit a 16:9 desktop; a finger keeps its 44px (--ui-target-min). */
             .row {
-                min-height: 44px;
+                min-height: max(38px, var(--ui-target-min, 44px));
                 font-size: 15px;
                 line-height: 1.25;
             }
