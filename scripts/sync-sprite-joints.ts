@@ -24,6 +24,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assetBase } from './assets/asset-base.ts';
+import { substituteVariantOf } from '../src/app/shared/lib/sprites/substitute-doll.ts';
 import { MISSING_SPRITE_DEX_NOS } from '../src/app/shared/config/sprite-coverage.ts';
 
 const MAX_DEX = 1025;
@@ -94,8 +95,8 @@ export async function tallySpecies(dexNo: number, deps: Deps): Promise<JointTall
     if (!manifest?.variants) return null;
     // A manifest's `default_variant` is not always one of its keys (Pyroar's
     // and Oricorio's are '0000' over '0000/0000/0002' and '0001'): the first
-    // variant then, as the game's own pick falls back.
-    const variantId = manifest.default_variant && manifest.variants[manifest.default_variant] ? manifest.default_variant : Object.keys(manifest.variants)[0];
+    // variant then, as the game's own pick falls back. The Substitute's is the doll.
+    const variantId = substituteVariantOf({ id, variants: manifest.variants }) ?? (manifest.default_variant && manifest.variants[manifest.default_variant] ? manifest.default_variant : Object.keys(manifest.variants)[0]);
     const variant = manifest.variants[variantId];
     if (!variant) return null;
     const path = variant.metadata?.path ?? variantId;

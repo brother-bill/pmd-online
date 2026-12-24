@@ -107,7 +107,7 @@ import {
     type PanelFrame,
 } from './chat-panel-geometry';
 import { HUD_OBSTACLE_ATTR, readHudObstacles } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
-import { NO_INSETS, type NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
+import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -391,14 +391,17 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.resting]="!chat.panelOpen()"
             [class.in-dungeon]="store.dungeonActive()"
             [class.log-folded]="logFolded() && !resizeUnfolded()"
-            [class.side-panel]="sidePanel() && !inDock"
-            [class.dock-start]="inDock && logPlacement() === 'corner'"
-            [class.dock-left]="inDock && logPlacement() === 'left'"
+            [class.bar]="logPlacement() === 'left' && logFolded() && !resizeUnfolded()"
+            [class.duo]="inDock && twoRows()"
+            [class.deck-corners]="logPlacement() === 'left'"
+            [class.dock-start]="inDock && cornerPanel()"
+            [class.dock-left]="inDock && (logPlacement() === 'left' || compactRest())"
             [class.idle]="logIdle() && logFolded() && !store.dungeonActive()"
             [class.log-only]="logOnly()"
             [class.compact-log]="compactRest()"
+            [class.tall]="tallContent()"
             [class.floating]="!inDock && floating()"
-            [class.tabbed]="inDock ? logPlacement() === 'corner' : floating()"
+            [class.tabbed]="inDock ? cornerPanel() : floating()"
             [class.with-handles]="movable()"
             [class.layout-dragging]="layoutDragging()"
             [style]="inDock ? null : floatStyle()"
@@ -864,6 +867,11 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
              * restate the same floor, so none of them drops back under it.
              */
             :host {
+                /* Read back by panelFrame: the moved panel keeps inside them. */
+                --chat-safe-top: env(safe-area-inset-top, 0px);
+                --chat-safe-right: env(safe-area-inset-right, 0px);
+                --chat-safe-bottom: env(safe-area-inset-bottom, 0px);
+                --chat-safe-left: env(safe-area-inset-left, 0px);
                 pointer-events: none;
                 font-size: max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3)));
                 /* Explicit, unitless, and NOT UI_FONT_LINE_HEIGHT (0.625):
@@ -1492,9 +1500,14 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                /* Top-right corner: the virtual stick owns the bottom-left
-                   and the diamond + R shoulder the bottom-right. */
-                .chat-panel {
+                /* With the touch buttons up (.deck-corners,
+                   TouchDeckService.corners): a floor's composer, along the
+                   top, since the virtual stick owns the bottom-left and the
+                   diamond + R shoulder the bottom-right. Without them the
+                   panel stands as on a desktop, so every rule for this
+                   layout is under that class, in ':where()' to weigh
+                   nothing. */
+                .chat-panel:where(.deck-corners) {
                     top: calc(12px + env(safe-area-inset-top));
                     bottom: auto;
                     left: calc(12px + env(safe-area-inset-left));
@@ -1505,32 +1518,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                        from the safe area it is measured against above. */
                     width: auto;
                     max-height: 50dvh;
-                }
-
-                /* A phone on its side, off a floor (sidePanel): the composer
-                   is a side panel, the screen's full height inside its safe
-                   area, so the transcript has room on a screen as short as
-                   844x300 (owner 2026-11-30: "the chat bar takes up no
-                   height"). On the dock's side, the right, where the chat
-                   icon rests, and over the deck's face buttons while the
-                   player talks (--pmd-z-side-panel): the corner arrow, Escape
-                   and the pad's B put it away. The transcript takes what the
-                   footer leaves and scrolls. */
-                .chat-panel.side-panel,
-                .chat-panel.side-panel.with-keyboard {
-                    top: calc(8px + env(safe-area-inset-top));
-                    bottom: calc(8px + env(safe-area-inset-bottom));
-                    left: auto;
-                    right: calc(8px + env(safe-area-inset-right));
-                    width: min(30em, 42vw);
-                    max-height: none;
-                    z-index: var(--pmd-z-side-panel);
-                }
-
-                .chat-panel.side-panel .chat-log {
-                    flex: 1 1 auto;
-                    min-height: 0;
-                    max-height: none;
                 }
 
                 /*
@@ -1549,24 +1536,24 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  * tab order with it, which is what the arrow's
                  * aria-expanded="false" says.
                  */
-                .chat-panel.log-folded {
+                .bar.bar {
                     flex-direction: row;
                     align-items: center;
                 }
 
-                .chat-panel.log-folded .chat-log,
-                .chat-panel.log-folded .log-title {
+                .bar.bar .chat-log,
+                .bar.bar .log-title {
                     display: none;
                 }
 
-                .chat-panel.log-folded .input-row {
+                .bar.bar .input-row {
                     flex: 1 1 auto;
                     min-width: 0;
                     padding-top: 0;
                     border-top-color: transparent;
                 }
 
-                .chat-panel.log-folded .log-head {
+                .bar.bar .log-head {
                     order: 1;
                     flex: none;
                     min-height: 0;
@@ -1590,15 +1577,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                    canvas box) rather than the viewport's. */
                 width: min(30em, 100%);
                 max-width: 100%;
-            }
-
-            /* A phone held sideways docks it top-right, where the full
-               measure ran over the floor pill: there it takes the right
-               ~40% of the screen. */
-            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                .chat-panel.in-dock {
-                    width: min(30em, 42vw);
-                }
             }
 
             /*
@@ -1630,35 +1608,90 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 }
             }
 
-            /* On its side the transcript has no cap of its own: it takes the
-               whole room the deck publishes (owner 2026-12-06: "taller when
-               the screen has room"), not the 14em / 36dvh a phone held
-               upright keeps, and the panel still stops at that room. */
-            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                .chat-panel.in-dock .chat-log {
-                    max-height: none;
-                }
-            }
-
             /*
-             * ── On its side, on a floor: the left (owner 2026-12-09) ──────
+             * ── On its side: the left (owner 2026-12-09, 2026-12-23) ──────
              *
              * Top-right, the log sat over the minimap and pushed it down,
-             * which read as a broken screen. On a floor a touch screen on its
-             * side docks it in the dock's start lane instead, which the dock
-             * places top-left: right of the party column, left of HP and
-             * Belly, and held above L and the stick (hud-dock.component.ts).
+             * which read as a broken screen, and off a floor it pushed the
+             * town clock out of its corner. A touch screen on its side, its
+             * buttons up, docks it in the dock's start lane instead, which
+             * the dock places top-left, held above L and the stick, and on a
+             * floor right of the party column and left of HP and Belly
+             * (hud-dock.component.ts).
              * The panel takes the lane's whole width, however squeezed, and
              * stops at the room the deck publishes under the LANE
              * (--pmd-touch-start-room, touch-deck-band.ts), not the end
              * row's, whose first control is R. Placement is
              * PhoneLayoutService.chatLogPlacement's.
              */
+            /* The transcript has no cap of its own there: it takes the whole
+               room the deck publishes (owner 2026-12-06: "taller when the
+               screen has room"), not the 14em / 36dvh a phone held upright
+               keeps, and the panel still stops at that room. */
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                .chat-panel:where(.deck-corners).in-dock .chat-log {
+                    max-height: none;
+                }
+
                 .chat-panel.in-dock.dock-left {
                     width: 100%;
                     min-width: 0;
                     max-height: min(var(--pmd-touch-start-room, 48dvh), 60dvh);
+                }
+            }
+
+            /* A phone's composer off a floor: the room its lane has, over L
+               or beside it (hud-dock.component.ts, --lane-room). Two rows,
+               not three, so the transcript gets the height: the lines, then
+               the footer with the corner arrow (and the channels) at its
+               end. The head comes first in the document and so in the Tab
+               order; the dense flow puts it after the footer in its row.
+               An open panel is .dock-left only on a touch screen on its side
+               with its buttons up, so the height is all there is to ask.
+               .duo is the two-row panel (twoRows), written four times to
+               weigh what .chat-panel.in-dock.dock-left and its state did,
+               and .bar above twice: the sheet has a hard size limit. */
+            @media (max-height: 500px) {
+                .chat-panel.in-dock.dock-left:not(.resting, .in-dungeon) {
+                    max-height: var(--lane-room, 48dvh);
+                }
+
+                .duo.duo.duo.duo {
+                    display: grid;
+                    grid-template-columns: minmax(0, 1fr) auto;
+                    grid-template-rows: minmax(0, 1fr);
+                    grid-auto-flow: row dense;
+                    align-items: center;
+                    padding: 6px;
+                    gap: 6px;
+                }
+
+                .duo.duo.duo.duo > * {
+                    grid-column: 1 / -1;
+                }
+
+                .duo.duo.duo.duo > .chat-log {
+                    grid-row: 1;
+                    align-self: stretch;
+                    min-height: 0;
+                }
+
+                .duo.duo.duo.duo > .log-head {
+                    grid-column: 2;
+                    order: 1;
+                    min-height: 0;
+                }
+
+                .duo.duo.duo.duo > .input-row {
+                    grid-column: 1;
+                    order: 1;
+                    min-width: 0;
+                    padding-top: 0;
+                    border-top: 0;
+                }
+
+                .duo.duo.duo.duo .log-title {
+                    display: none;
                 }
             }
 
@@ -1837,6 +1870,11 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             /* The desktop panel's head and body, docked in the corner
                (.dock-start) or moved by the player (.floating, below): both
                wear .tabbed, so these are written once for the two. */
+            .chat-panel.tabbed {
+                /* One button of the strip. The em is the reader's own. */
+                --chat-strip-btn: max(24px, 1.1em);
+            }
+
             .chat-panel.tabbed .log-head {
                 position: absolute;
                 inset: 0 0 auto 0;
@@ -1876,7 +1914,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 /* Half its own height up (its min-height, above), by 'top'
                    rather than a transform: the button's press offset is a
                    transform, which would replace this one mid-click. */
-                top: calc(max(24px, 1.1em) / -2);
+                top: calc(var(--chat-strip-btn) / -2);
                 pointer-events: auto;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
             }
@@ -1886,7 +1924,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             .chat-panel.tabbed .channel-group {
-                right: calc(#{design-em(14px)} + max(24px, 1.1em) + #{design-em(6px)});
+                right: calc(#{design-em(14px)} + var(--chat-strip-btn) + #{design-em(6px)});
                 margin-left: 0;
             }
 
@@ -1950,8 +1988,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             /*
              * The strip with the handles: from the corner in, the Resize
              * grip, the fold arrow and Move, each one button wide, then the
-             * channel switch, a gap apart. Only on a desktop, so only in the dock's
-             * corner or floating (.tabbed).
+             * channel switch, a gap apart. Only where the panel may be moved, so only
+             * in the dock's bottom-left corner or floating (.tabbed).
              */
             .chat-panel .chat-move {
                 cursor: move;
@@ -1963,15 +2001,30 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             .chat-panel.with-handles .log-fold {
-                right: calc(max(24px, 1.1em) + #{design-em(6px)});
+                right: calc(var(--chat-strip-btn) + #{design-em(6px)});
             }
 
             .chat-panel.with-handles .chat-move {
-                right: calc(2 * max(24px, 1.1em) + #{design-em(12px)});
+                right: calc(2 * var(--chat-strip-btn) + #{design-em(12px)});
             }
 
             .chat-panel.with-handles .channel-group {
-                right: calc(3 * max(24px, 1.1em) + #{design-em(18px)});
+                right: calc(3 * var(--chat-strip-btn) + #{design-em(18px)});
+            }
+
+            /* The strip on a touch screen (a tablet with its touch buttons
+               hidden): its buttons are a finger's 44px, so the spacing above
+               counts in those, and the transcript starts under the half of
+               them that hangs into the panel. */
+            @media (hover: none) and (pointer: coarse) {
+                .chat-panel.tabbed {
+                    --chat-strip-btn: 44px;
+                    padding-top: 26px;
+                }
+
+                .chat-panel.tabbed .log-handle.lib-game-btn {
+                    min-width: 44px;
+                }
             }
 
             @media (prefers-reduced-motion: no-preference) {
@@ -2155,12 +2208,34 @@ export class ChatWidgetComponent {
 
     /**
      * The floor's log at rest on a phone on its side: an icon while folded,
-     * the log and nothing round it while open (owner 2026-12-22). Composing
-     * is the whole composer, as before.
+     * the log and nothing round it while open (owner 2026-12-22), wherever
+     * it rests. Composing is the whole composer, as before.
      */
     protected readonly compactRest = computed(
-        () => this.phoneLayout.phone() && this.logPlacement() === 'left' && !this.chat.panelOpen(),
+        () => this.phoneLayout.sideways() && this.store.dungeonActive() && !this.chat.panelOpen(),
     );
+
+    /**
+     * The panel holds more than its lines and its footer: Quick Chat, a
+     * line's actions, the on-screen keyboard, or a friend's conversation
+     * with its picker. On a phone on its side that does not fit over L, and
+     * the open panel stands beside it (`.tall`, hud-dock.component.ts).
+     */
+    protected readonly tallContent = computed(
+        () => this.quickOpen() || this.actionsFor() !== null || this.keyboardOpen() || this.friendsChannel(),
+    );
+
+    /** Open top left, off a floor, with nothing taller than its lines: on a phone, two rows (`.duo`). */
+    protected readonly twoRows = computed(
+        () =>
+            this.logPlacement() === 'left' &&
+            this.chat.panelOpen() &&
+            !this.store.dungeonActive() &&
+            !this.tallContent(),
+    );
+
+    /** The docked panel is the bottom-left corner's own, with its tab and strip (`.dock-start`). */
+    protected readonly cornerPanel = computed(() => this.logPlacement() === 'corner' && !this.compactRest());
 
     /** The panel is the dungeon log and nothing to write with: chat locked, or `soloLog`. */
     protected readonly logOnly = computed(() => this.chatLocked() || this.soloLog());
@@ -2171,12 +2246,17 @@ export class ChatWidgetComponent {
      * bottom-left lane, in any scene (owner 2026-11-03 for the floor,
      * 2026-11-06 for everywhere: "Placement stays bottom-left, the same in
      * every scene"), so opening it grows its footer into the composer where
-     * it stands. A touch screen's composer is the one exception: it opens in
-     * screen space where the deck leaves it room (the touch queries).
+     * it stands. Off a floor the top-left does the same (owner 2026-12-23):
+     * the lane there is the chat's own, clear of L, the stick and the town
+     * clock. The two exceptions compose in screen space, where the deck
+     * leaves room (the touch queries): a touch screen held upright, and a
+     * floor's top-left, whose lane is only as wide as the HUD leaves it.
      */
-    protected readonly docked = computed(
-        () => !this.floating() && (this.logPlacement() === 'corner' || !this.chat.panelOpen()),
-    );
+    protected readonly docked = computed(() => {
+        if (this.floating()) return false;
+        if (!this.chat.panelOpen() || this.logPlacement() === 'corner') return true;
+        return this.logPlacement() === 'left' && !this.store.dungeonActive();
+    });
 
     /**
      * Resting as its icon alone: the café on a touch screen. Its rooms fill
@@ -2191,7 +2271,7 @@ export class ChatWidgetComponent {
      * under its shoulder row. Lines still float over their speakers, and a
      * tap on the icon opens the log with the composer. On its side, off a
      * floor, every scene rests as the icon too (`shortRest`): the screen has
-     * no height for a resting log, and the icon opens the side panel.
+     * no height for a resting log.
      */
     protected readonly iconOnly = computed(() => {
         if (!this.touch.isTouchDevice() || this.chat.panelOpen()) return false;
@@ -2769,6 +2849,17 @@ export class ChatWidgetComponent {
                 if (open || !folded) this.logIdle.set(false);
                 this.armIdleFade();
             });
+        });
+
+        // The composer drawn somewhere else while the player is in it: the
+        // touch buttons came up or went away, and the panel with its field
+        // is a new one. Focus goes into it, as it does on opening.
+        let wasDocked: boolean | null = null;
+        afterRenderEffect(() => {
+            const docked = this.docked();
+            const moved = wasDocked !== null && wasDocked !== docked;
+            wasDocked = docked;
+            if (moved) untracked(() => this.focusTalkInput());
         });
 
         // The exact gate the SELECT handler above applies, mirrored for the
@@ -3420,18 +3511,19 @@ export class ChatWidgetComponent {
     /**
      * Where the log rests (`ChatLogPlacement`), which `PhoneLayoutService`
      * owns: bottom-left on a desktop, in every scene, beside the HUD's bottom
-     * bar on a floor (doc 69 §3 [F], owner 2026-11-06); under the canvas on
-     * a touch screen held upright; and on a touch screen on its side, the
-     * top-left on a floor (owner 2026-12-09: top-right it sat over the
-     * minimap) and the dock's top-right corner off one.
+     * bar on a floor (doc 69 §3 [F], owner 2026-11-06), and on a touch screen
+     * on its side while its touch buttons are hidden; under the canvas on a
+     * touch screen held upright; and top-left while the buttons are up on a
+     * touch screen on its side (owner 2026-12-23), whose stick has the
+     * bottom-left.
      */
     protected readonly logPlacement = this.phoneLayout.chatLogPlacement;
 
     /**
      * The dock lane the log takes: the start lane for the desktop's corner
-     * and the floor's left side on a touch screen on its side (the dock's
-     * stylesheet places that lane top-left under the touch landscape query),
-     * the end row everywhere else.
+     * and the top-left on a touch screen on its side (the dock's stylesheet
+     * places that lane up there while the touch buttons are up), the end row
+     * under an upright canvas.
      */
     protected readonly dockSide = computed((): HudDockSide => {
         const placement = this.logPlacement();
@@ -3449,33 +3541,26 @@ export class ChatWidgetComponent {
             this.uiSettings.dungeonHudPrefs(this.phoneLayout.phone()).log === 'collapsed',
     );
 
-    // ─── a phone on its side (the landscape pass, owner 2026-11-30) ───
-
     /**
      * Off a floor on a touch screen as short as a phone held sideways
      * (`UI_SHORT_SCREEN_QUERY`). An 844x390 phone, and about 844x300 with
-     * Safari's tab bar, has no height for a log across the top of the camp:
-     * the operator's one row (2026-11-23) left the composer "no height" at
-     * all (owner 2026-11-30, an iPhone 13 Pro: "the chat bar takes up no
-     * height"). So there the chat rests as its icon (`iconOnly`), and opens
-     * as a SIDE panel (`sidePanel`): the screen's full height inside its
-     * safe area, on the side the dock rests on, over the deck's face buttons
-     * while the player talks. A floor keeps its log beside the bar.
+     * Safari's tab bar, has no height for a resting log (owner 2026-11-30,
+     * an iPhone 13 Pro), so there the chat rests as its icon (`iconOnly`),
+     * and opens where the icon stood.
      */
     protected readonly shortRest = computed(
         () => this.touch.isTouchDevice() && this.phoneLayout.short() && !this.store.dungeonActive(),
     );
 
-    /** Composing on a phone on its side: the full-height side panel (`.chat-panel.side-panel`). */
-    protected readonly sidePanel = computed(() => this.shortRest() && this.chat.panelOpen());
-
     // ─── moved and resized by the player (#6128 items 1, 2 and 4) ───
 
     /**
-     * The handles render, and a saved layout is read, on a desktop only
-     * (`PhoneLayoutService.chatLogMovable`: the dock's corner, never a phone
-     * layout). A touch layout keeps its own placement and ignores the saved
-     * one, which is a separate ticket's.
+     * The handles render, and a saved layout is read, only where the panel
+     * rests bottom-left (`PhoneLayoutService.chatLogMovable`: a desktop, and
+     * a tablet while its touch buttons are hidden; never a phone layout).
+     * Everywhere else the placement is the layout's and the saved one waits:
+     * it is stored as fractions and solved against the screen each time it
+     * is drawn, so it comes back on screen whatever the screen is by then.
      */
     protected readonly movable = this.phoneLayout.chatLogMovable;
 
@@ -3553,7 +3638,10 @@ export class ChatWidgetComponent {
     /** The screen and the widget's `em`, as the geometry wants them. */
     private panelFrame(panel: HTMLElement | null): PanelFrame {
         const view = this.host.ownerDocument.defaultView;
-        const emPx = Number.parseFloat(view?.getComputedStyle(this.host).fontSize ?? '') || 12;
+        const own = view?.getComputedStyle(this.host);
+        const emPx = Number.parseFloat(own?.fontSize ?? '') || 12;
+        // The screen's safe area, 0 on a desktop (the host's --chat-safe-*).
+        const safe = (edge: string) => Number.parseFloat(own?.getPropertyValue(`--chat-safe-${edge}`) ?? '') || 0;
         // The head rides half a button above the panel's box: the top inset
         // keeps it on screen.
         let headroom = 0;
@@ -3565,9 +3653,13 @@ export class ChatWidgetComponent {
             }
         }
         return {
-            // A desktop has no safe-area insets (the handles are desktop-only).
             viewport: { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 },
-            insets: { ...NO_INSETS, top: Math.ceil(headroom) },
+            insets: {
+                top: safe('top') + Math.ceil(headroom),
+                right: safe('right'),
+                bottom: safe('bottom'),
+                left: safe('left'),
+            },
             emPx,
             minSize: { width: BALANCE.chatFloat.minWidthEm * emPx, height: BALANCE.chatFloat.minHeightEm * emPx },
         };

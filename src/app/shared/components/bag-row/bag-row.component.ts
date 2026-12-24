@@ -7,6 +7,7 @@ import { itemNameLang } from '../../lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
 import { TypeIconComponent } from '../type-icon/type-icon.component';
+import { BagHolderComponent, type BagHolder } from './bag-holder.component';
 import { BagMarkIconComponent } from './bag-mark-icon.component';
 import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
 
@@ -18,6 +19,11 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
  * badge, the markers, each a glyph AND a word (Sticky; works from the bag,
  * for an exclusive item, doc 88 §6; Usable, in town only), the host's own
  * marks (the dungeon's quick-slot chip), then the count.
+ *
+ * An item a Pokémon on the team is HOLDING is a row of the same list
+ * (`holder`, owner 2026-12-24): who holds it, face and words
+ * (`app-bag-holder`), stands where the count would, since a Pokémon holds
+ * one item.
  *
  * ## The host pattern
  *
@@ -70,7 +76,7 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
     selector: 'app-bag-row',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent, TypeIconComponent, BagMarkIconComponent],
+    imports: [ItemIconComponent, TypeIconComponent, BagMarkIconComponent, BagHolderComponent],
     host: {
         class: 'bag-row',
         '[attr.data-item]': 'itemId()',
@@ -96,7 +102,11 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
         <span class="mark town column" [attr.data-column]="columnSize()"><app-bag-mark-icon mark="town" />{{ t(keys.town) }}</span>
         }
         <span class="marks"><ng-content /></span>
+        @if (holder(); as holder) {
+        <app-bag-holder [portrait]="holder.portrait" [name]="holder.name" />
+        } @else {
         <span class="count">×{{ count() }}</span>
+        }
     `,
     styles: [
         `
@@ -251,6 +261,8 @@ export class BagRowComponent {
     /** The item's name in the player's language (`itemNameText`). */
     readonly name = input.required<string>();
     readonly count = input.required<number>();
+    /** The Pokémon on the team holding it; null for a stack in the bag. */
+    readonly holder = input<BagHolder | null>(null);
     /** The pile is stuck to the bag (doc 30 §1.4): the lock and its word. */
     readonly sticky = input(false);
     /** The item can be used or given in town, which only a town host knows. */

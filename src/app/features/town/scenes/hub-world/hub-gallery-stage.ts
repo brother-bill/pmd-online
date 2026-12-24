@@ -5,6 +5,7 @@ import { tileToWorld, worldToTile } from '../../../../shared/config/dungeon-grid
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { SUBSTITUTE_SPRITE_ID } from '../../../../shared/lib/sprites/substitute-doll';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { EFFECT_DEPTH_OVER } from '../../../dungeon/lib/particle/particle-loader.service';
 import type { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
@@ -71,7 +72,7 @@ export const GALLERY_STAGE = {
 } as const;
 
 /** The Substitute doll — the game's own stand-in, and already a hub preload. */
-const DUMMY_DEX = '0000';
+const DUMMY_DEX = SUBSTITUTE_SPRITE_ID;
 
 /** Source and target tiles of the stage, given where the leader stands. */
 export function galleryStageTiles(

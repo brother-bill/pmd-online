@@ -312,6 +312,11 @@ orbs matter in MP).
   full. See `MAX_PEERS` in `party-session.service.ts`.
   Each player brings their own party leader only in MP (personal party allies
   remain solo-only — "party runs are leader-only" in `dungeon.scene.ts`).
+  A solo run whose player opens a party keeps its partners until a teammate
+  is present; the next floor is then leader-only, and the log says who went
+  back to town (`dungeon.log.party.went-home`). An escort client whose sprite
+  fails on one screen stays in the shared floor state
+  (`floorEscortSnapshots`), so it is never lost to the party.
   Mission escorts are shared floor entities: the host orders their movement,
   HP, defeat and floor-transition carry state separately from peer danger.
   Personal parties remain excluded because 8 players × 3 pokémon × enemies is

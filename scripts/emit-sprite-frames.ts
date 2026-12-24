@@ -29,6 +29,7 @@ import { join } from 'node:path';
 import { allPokemonList } from '../src/app/shared/config/pokemon.config.ts';
 import type { SpriteFrameSizes } from '../src/testing/sprite-frames.ts';
 import { assetBase } from './assets/asset-base.ts';
+import { substituteVariantOf } from '../src/app/shared/lib/sprites/substitute-doll.ts';
 
 const ASSET_BASE = assetBase();
 const CONCURRENCY = 25;
@@ -61,7 +62,7 @@ async function measure(id: string): Promise<{
     if (!res.ok) return null;
     const manifest = (await res.json()) as Manifest;
     const variant =
-        manifest.variants[manifest.default_variant ?? '0000'] ??
+        manifest.variants[substituteVariantOf({ id, variants: manifest.variants }) ?? manifest.default_variant ?? '0000'] ??
         Object.values(manifest.variants)[0];
     const anims = Object.values(variant?.animations ?? {});
     if (!anims.length) return null;

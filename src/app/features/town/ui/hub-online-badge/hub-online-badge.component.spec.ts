@@ -6,6 +6,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { PopulationService } from '../../../multiplayer/services/population.service';
 import { SceneLoadingService } from '../../../../core/services/scene/scene-loading.service';
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -36,6 +37,7 @@ function mount(opts: { scene?: string; population?: Population | null; curtain?:
         imports: [HubOnlineBadgeComponent],
         providers: [
             { provide: SceneService, useValue: { currentScene: scene } },
+            { provide: TouchDeckService, useValue: { corners: signal(false) } },
             { provide: SceneLoadingService, useValue: { curtain } },
             { provide: PopulationService, useValue: { population, watch } },
             { provide: DialogService, useValue: { hasOpenDialogs: dialogOpen } },

@@ -153,13 +153,14 @@ interface Neighbour {
             .banner {
                 position: fixed;
                 top: max(8px, 0.4em);
-                left: max(8px, 0.4em);
+                /* Beside the chat where that has this corner (HUD_DOCK_TOP_START_VAR). */
+                left: max(8px, 0.4em, calc(var(--hud-dock-top-start, 0px) + 8px));
                 z-index: var(--pmd-z-banner);
                 display: flex;
                 flex-direction: column;
                 align-items: stretch;
                 gap: 0.5em;
-                max-width: min(40em, calc(100vw - 16px));
+                max-width: min(40em, calc(100vw - 16px - var(--hud-dock-top-start, 0px)));
                 padding: 0.5em 0.85em;
                 border: max(1px, 0.08em) solid var(--pmd-warn);
                 border-radius: 0.5em;

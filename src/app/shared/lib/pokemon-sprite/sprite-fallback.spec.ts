@@ -41,7 +41,7 @@ function sceneWith(opts: { variants?: string[] } = {}): Scene {
     );
     fake.seedJson(
         `pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`,
-        makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Substitute' }),
+        makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Missingno_', variants: ['0000', '0001'] }),
     );
     const scene = fake.scene as unknown as Record<string, unknown> & {
         add: Record<string, unknown>;
@@ -136,7 +136,7 @@ describe('the fallback chain', () => {
         driver.setIdle('down');
 
         await settle();
-        expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0000_Idle_down`);
+        expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0001_Idle_down`);
         expect(shadow.visible).toBe(true);
         expect(faults).toEqual([{ species: '0025', variant: 'none', reason: 'no-manager' }]);
     });
@@ -148,7 +148,7 @@ describe('the fallback chain', () => {
         expect(body.texture).toBe(SPRITE_PLACEHOLDER_TEXTURE);
         driver.setIdle('down');
         await settle();
-        expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0000_Idle_down`);
+        expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0001_Idle_down`);
         expect(fake.loads.filter(load => load.key.includes('0025'))).toEqual([]);
         // Still the species, for the portrait and the breadcrumb.
         expect(driver.spriteId).toBe('0025');

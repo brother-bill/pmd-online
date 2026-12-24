@@ -158,7 +158,8 @@ describe('paintSpottedAtlas: the painted copy is repacked to its frames\' opaque
                 expect([frame.cutWidth, frame.cutHeight], frame.name).toEqual(blank ? [1, 1] : [SPINDA_BOX.w, SPINDA_BOX.h]);
             }
             expect(copy.width * copy.height).toBeLessThan(atlas.width * atlas.height);
-        });
+        // Every pixel of a whole atlas, twice: about 4 seconds on a free machine.
+        }, 20_000);
     }
 
     it('keeps what the accessory rig and a sprite read: frame names, source size, pivot and where the drawing sits', () => {

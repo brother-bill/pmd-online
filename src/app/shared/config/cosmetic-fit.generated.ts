@@ -3,7 +3,8 @@
 // (`cosmetic-fit.ts` reads them; doc 45 §16.7).
 // The type is spelled here, not imported: `cosmetic-fit.ts` imports this file (lazily).
 export const COSMETIC_FIT: Readonly<Record<string, string>> = {
-    '0000': 'gcdcZedcgXjdmejdgegeaedegZjfmege',
+    '0000': 'gZeYddeegfiekciYhdZeegeigjiijgoe',
+    '0000:0000': 'gcdcZedcgXjdmejdgegeaedegZjfmege',
     '0000:0004': 'gcgbgbgbgbgbgbgb................',
     '0000:0005': 'gZbZWabegfleqalZhc..bfbhgilhmf..',
     '0000:0007': 'gaeXcZeZgciZkZiXgfhdefeeghiejffd',

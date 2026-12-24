@@ -191,7 +191,7 @@ export class EmotePreviewArtService implements OnDestroy {
      * Found by DEX NUMBER and coat (`portraitVariantsFor`, the lookup
      * `loadSpeciesPortraitUrl` uses), never through the sprite id: that is
      * '0000' for a species with no overworld sprites, and portrait 0000 is
-     * SpriteCollab's placeholder Bulbasaur. A shiny leader previews its
+     * the Substitute doll's (substitute-doll.ts). A shiny leader previews its
      * shiny face, an arrival its arrived form. The face is
      * `emotePortraitTrait`'s, the one `loadEmotePortrait` puts in the bubble.
      */

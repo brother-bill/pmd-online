@@ -108,7 +108,7 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
     random change. Pay for each floor walked falls with depth (44 RP a floor
     at B5F, 19 at B98F), so a deep job is never the quicker way to rank up.
     Player rescues read the same bonus. The vault Post credit is a quarter of
-    the Poké, so it grows too: doc 100 §1.9 has what one account can claim.
+    the Poké, so it grows too.
 - Completion: client marks done → syncs `POST /api/pmd/board/complete`
   (idempotent, one completion per mission per user per day).
 - **Claim window** (api-time #549, 2026-11-10): the server accepts a

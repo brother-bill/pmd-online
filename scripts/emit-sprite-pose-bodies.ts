@@ -27,6 +27,7 @@ import { inflateSync } from 'node:zlib';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 import type { PoseBody, SpritePoseBodies } from '../src/testing/sprite-pose-bodies.ts';
 import { assetBase } from './assets/asset-base.ts';
+import { substituteVariantOf } from '../src/app/shared/lib/sprites/substitute-doll.ts';
 
 const ASSET_BASE = assetBase();
 const OUT = join(import.meta.dirname, '..', 'src/testing/fixtures', 'sprite-pose-bodies.json');
@@ -76,7 +77,7 @@ async function measure(id: string): Promise<SpritePoseBodies['sprites'][string] 
     const res = await fetch(`${ASSET_BASE}/sprites/${id}/manifest.json`);
     if (!res.ok) return null;
     const manifest = (await res.json()) as Manifest;
-    const variant = manifest.default_variant ?? '0000';
+    const variant = substituteVariantOf({ id, variants: manifest.variants }) ?? manifest.default_variant ?? '0000';
     const anims = manifest.variants[variant]?.animations ?? {};
     const walk = await measurePose(id, variant, anims['Walk'], 'Walk');
     // A species with no Idle stands in Walk (`ANIMATION_FALLBACKS`).

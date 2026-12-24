@@ -107,6 +107,10 @@ import {
             [class.start-yielded]="deckYield.startYielded()"
             (contextmenu)="$event.preventDefault()"
             (touchstart)="$event.preventDefault()">
+            <!-- As wide and as tall as the safe area's insets: the one box
+                 whose size changes when the phone is turned end for end
+                 (the notch swaps sides, the window keeps its size). -->
+            <span #insetProbe class="inset-probe" aria-hidden="true"></span>
             <div class="top-row">
             <button
                 type="button"
@@ -288,6 +292,16 @@ import {
 
             .deck {
                 height: 100%;
+            }
+
+            .inset-probe {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: calc(1px + env(safe-area-inset-left, 0px));
+                height: calc(1px + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
+                visibility: hidden;
+                pointer-events: none;
             }
 
             button,
@@ -874,6 +888,7 @@ export class TouchControlsComponent {
     private readonly stickZone = viewChild.required<ElementRef<HTMLElement>>('stickZone');
     private readonly stickBase = viewChild.required<ElementRef<HTMLElement>>('stickBase');
     private readonly deck = viewChild.required<ElementRef<HTMLElement>>('deck');
+    private readonly insetProbe = viewChild.required<ElementRef<HTMLElement>>('insetProbe');
     private readonly diamond = viewChild.required<ElementRef<HTMLElement>>('diamond');
 
     private readonly documentRef = inject(DOCUMENT);
@@ -950,8 +965,8 @@ export class TouchControlsComponent {
 
     /**
      * Measure the controls whenever the deck's layout can have moved: its
-     * own size (the canvas strip above it changing aspect, a rotation) and
-     * the window's. The band follows from those and the HUD dock's rect, and
+     * own size (the canvas strip above it changing aspect, a rotation), the
+     * safe area's insets (the notch swapping sides) and the window's. The band follows from those and the HUD dock's rect, and
      * goes onto `:root` for the story box's wrapper (styles.scss).
      */
     private watchLayout(): void {
@@ -964,6 +979,7 @@ export class TouchControlsComponent {
             const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
             observer?.observe(this.deck().nativeElement);
             observer?.observe(this.diamond().nativeElement);
+            observer?.observe(this.insetProbe().nativeElement);
             view?.addEventListener('resize', measure);
             measure();
             this.destroyRef.onDestroy(() => {

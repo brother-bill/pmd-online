@@ -594,6 +594,10 @@
             "count": 1,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/lib/move-facts.ts": {
+            "count": 14,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/lib/region-names.ts": {
             "count": 10,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
@@ -647,7 +651,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1578,
+            "count": 1572,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -675,8 +679,8 @@
             "reason": "data-known 16: move name: moves stay English"
         },
         "src/app/shared/config/dungeon-registry.ts": {
-            "count": 102,
-            "reason": "internal 102: English source of dungeon.name.<id> (already translated en/es/ja); displayName is the no-pack fallback, rea…"
+            "count": 104,
+            "reason": "internal 104: 2 move names (move names stay English); English source of dungeon.name.<id> (already translated en/es/ja); displayName is the no-pack fallback, rea…"
         },
         "src/app/shared/config/exclusive-item-art.config.ts": {
             "count": 4,

@@ -2665,8 +2665,11 @@ export class StatusEngine {
                 // status (ends sooner). The holder's own beneficial states are
                 // left alone, as Natural Cure leaves them in `apply`: a Self-Curer
                 // that halved its owner's Aqua Ring cut 9-16 turns to 5-8, one
-                // heal or two (Discord #bugs, 2026-12-09).
-                const extra = isAffliction(status.type) ? iqStatusDurationBonus(entity) : 0;
+                // heal or two (Discord #bugs, 2026-12-09). Perish Song keeps its
+                // full count too: its end is the faint, so a shorter one is no
+                // cure, and in EoS no IQ skill changes it.
+                const shortened = isAffliction(status.type) && status.type !== 'perishSong';
+                const extra = shortened ? iqStatusDurationBonus(entity) : 0;
                 status.turnsLeft = Math.max(0, status.turnsLeft - 1 - extra);
                 if (status.turnsLeft === 0) {
                     expired.push(status.type);

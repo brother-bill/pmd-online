@@ -606,7 +606,9 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                         <h2 class="title controls-title">{{ t('story.settings.controls.title') }}</h2>
                         <!-- When the touch deck shows (UiSettingsService.onScreenControls):
                              native radios like Read battle log aloud. Only a touch screen
-                             has a deck, so only a touch screen is offered the row. -->
+                             has a deck, so only a touch screen is offered the row.
+                             Hidden with the shortcut, neither choice is in force, so
+                             neither is checked, and picking one shows the deck again. -->
                         @if (touchDevice.isTouchDevice()) {
                             <div class="choice-group on-screen-controls-row">
                                 <span id="on-screen-controls-label" class="group-label">{{ t('story.settings.controls.onScreen.label') }}</span>
@@ -622,7 +624,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                                 libGameRadio
                                                 name="pmd-on-screen-controls"
                                                 [value]="choice.value"
-                                                [checked]="choice.value === uiSettings.onScreenControls()"
+                                                [checked]="!uiSettings.touchButtonsHidden() && choice.value === uiSettings.onScreenControls()"
                                                 (change)="onOnScreenControls(choice.value)" />
                                             {{ t(choice.key) }}
                                         </label>

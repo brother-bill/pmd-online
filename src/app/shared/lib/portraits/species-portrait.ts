@@ -157,7 +157,7 @@ export function speciesArtKey(status: SpeciesArtStatus): string {
  * placeholder Bulbasaur, 2026-10-20). Best-effort: an unknown species, no
  * manifest, neither the forme's nor the base variant, or a failed fetch is
  * `null`, and the caller keeps its "?" placeholder. Never the Substitute's
- * own portrait (0000), which is a Bulbasaur labelled NORMAL. The loader
+ * own portrait (0000): the doll's face says nothing about who it is. The loader
  * caches and dedupes, so asking twice is cheap.
  *
  * A Spinda with a spot seed gets its own spots (doc 94 §8): the stock face,

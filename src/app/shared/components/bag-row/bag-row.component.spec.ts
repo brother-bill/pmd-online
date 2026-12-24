@@ -9,6 +9,9 @@ import { getItemDef, tmItemId } from '../../config/item-registry';
 import { BAG_ROW_ART_PX } from '../../config/list-rows.config';
 import { APP_ROOT } from '../../../../testing/ui-font-metrics';
 import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
+import { PortraitLoaderService } from '../../lib/portraits/portrait-loader.service';
+import { portraitOf } from '../../lib/portraits/species-portrait';
+import type { BagHolder } from './bag-holder.component';
 import { BagRowComponent } from './bag-row.component';
 
 /** The row in a host button, as the bag lists draw it: a quick-slot chip projected in. */
@@ -17,7 +20,7 @@ import { BagRowComponent } from './bag-row.component';
     imports: [BagRowComponent],
     template: `
         <button type="button" [attr.aria-disabled]="sticky() ? 'true' : null">
-            <app-bag-row [itemId]="itemId()" [name]="name()" [count]="count()" [sticky]="sticky()" [townUse]="townUse()" [artPx]="artPx()">
+            <app-bag-row [itemId]="itemId()" [name]="name()" [count]="count()" [sticky]="sticky()" [townUse]="townUse()" [artPx]="artPx()" [holder]="holder()">
                 <span class="host-mark">Slot 2</span>
             </app-bag-row>
         </button>
@@ -30,6 +33,7 @@ class HostComponent {
     readonly sticky = signal(false);
     readonly townUse = signal(false);
     readonly artPx = signal<number | null>(null);
+    readonly holder = signal<BagHolder | null>(null);
 }
 
 const WORDS: Record<string, string> = {
@@ -225,5 +229,41 @@ describe('BagRowComponent (doc 85 §4)', () => {
         fixture.componentInstance.itemId.set('pecha_berry');
         fixture.detectChanges();
         expect(row.querySelector('.art img')?.getAttribute('src')).toBe(`https://cdn.test/item/${getItemDef('pecha_berry')!.texture}.png`);
+    });
+
+    describe('an item a team member holds (owner 2026-12-24)', () => {
+        const holder = (name: string, shiny = false): BagHolder => ({ name, portrait: portraitOf({ species: 'Charmander', shiny }) });
+        const portraits = () => ({
+            getManifest: vi.fn(async () => null),
+            preloadTraits: vi.fn(async () => undefined),
+            buildImageUrl: () => '',
+        });
+
+        it('says who holds it, in words beside the face, where the count would be', () => {
+            const instant = (key: string, params?: Record<string, unknown>) =>
+                key === 'story.bag.row.held_by' ? `Held by ${String(params?.['name'])}` : (WORDS[key] ?? key);
+            const { row } = render(host => host.holder.set(holder('Ember')), [
+                { provide: TranslationService, useValue: { instant } },
+                { provide: PortraitLoaderService, useValue: portraits() },
+            ]);
+            expect(row.querySelector('app-bag-holder .words')!.textContent).toBe('Held by Ember');
+            expect(row.querySelector('app-bag-holder .face')!.getAttribute('aria-hidden')).toBe('true');
+            expect(row.querySelector('.count')).toBeNull();
+        });
+
+        it('asks for the face again only when it is another face', async () => {
+            const loader = portraits();
+            const { fixture } = render(host => host.holder.set(holder('Ember')), [
+                { provide: PortraitLoaderService, useValue: loader },
+            ]);
+            await vi.waitFor(() => expect(loader.getManifest).toHaveBeenCalledTimes(1));
+            fixture.componentInstance.holder.set(holder('Ember'));
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(loader.getManifest).toHaveBeenCalledTimes(1);
+            fixture.componentInstance.holder.set(holder('Ember', true));
+            fixture.detectChanges();
+            await vi.waitFor(() => expect(loader.getManifest).toHaveBeenCalledTimes(2));
+        });
     });
 });

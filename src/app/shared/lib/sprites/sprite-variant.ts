@@ -12,6 +12,7 @@ import {
 import type { ArrivedFormName, MegaForme } from '../pokemon-data';
 import type { PokemonManifest, PokemonVariant } from '../../types/sprite-manifest';
 import { hasSpotPattern, isSpotSeed, spotSeedOf } from './spot-seed';
+import { substituteVariantOf } from './substitute-doll';
 
 /**
  * Which coat a sprite wears (owner report 2026-09-30: a shiny Brobot
@@ -419,7 +420,7 @@ function formWordsOf(variant: Pick<PokemonVariant, 'name'>): string[] {
 }
 
 /** The manifest fields the variant rules below read. */
-export type SpriteVariantManifest = Pick<PokemonManifest, 'default_variant' | 'variants'>;
+export type SpriteVariantManifest = Pick<PokemonManifest, 'default_variant' | 'variants'> & Partial<Pick<PokemonManifest, 'id'>>;
 
 /** A manifest's variants as `pickSpriteVariant` reads them, `id` being the manifest KEY. */
 export function manifestVariants(manifest: SpriteVariantManifest): PokemonVariant[] {
@@ -438,9 +439,14 @@ export function manifestVariants(manifest: SpriteVariantManifest): PokemonVarian
  * (#6011). Drawing the missing id was a
  * `missing-variant` fallback to the Substitute doll for a species whose
  * other form was right there (player report 2026-12-03, Gimmighoul).
+ *
+ * The Substitute's manifest (0000) names a default it does carry, and that
+ * one is a test drawing: its base is the doll (`substituteVariantOf`).
  * Undefined only for a manifest with no variants at all.
  */
 export function baseVariantId(manifest: SpriteVariantManifest): string | undefined {
+    const doll = substituteVariantOf(manifest);
+    if (doll) return doll;
     return manifest.variants[manifest.default_variant]
         ? manifest.default_variant
         : Object.keys(manifest.variants)[0];
@@ -457,12 +463,20 @@ export function baseVariantId(manifest: SpriteVariantManifest): string | undefin
  * looked for on THAT form: a shiny Gimmighoul is `0001/0001`, Roaming_Shiny,
  * which `pickSpriteVariant` alone would skip as "another form" and draw the
  * plain coat.
+ *
+ * The Substitute doll has one coat. The shiny, the Mega, the form or the look
+ * a sprite-less species would wear says nothing about it: 0000's own shiny is
+ * the test drawing's, and its forms are other drawings (0004 is an egg). Only
+ * a variant named outright (`variantId`, the sprite viewer) is drawn instead.
  */
 export function drawnVariantId(
     manifest: SpriteVariantManifest,
     want?: SpriteVariant,
 ): string | undefined {
     const base = baseVariantId(manifest);
+    if (substituteVariantOf(manifest)) {
+        return want?.variantId && manifest.variants[want.variantId] ? want.variantId : base;
+    }
     const standIn = base !== undefined && base !== manifest.default_variant && !want?.form;
     const asked = standIn ? { ...want, form: base.split('/')[0] } : want;
     return pickSpriteVariant(manifestVariants(manifest), asked)?.id ?? base;

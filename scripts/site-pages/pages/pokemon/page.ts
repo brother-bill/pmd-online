@@ -10,7 +10,7 @@
  * floors it is found on, which dungeon it is the boss of, and how it joins:
  * the engine's own recruit rules (`recruitment.ts` over `PMD_RECRUIT_DATA`),
  * called the way the turn engine calls them. "Moves it learns" is its
- * level-up list (`learnedMoves` in `pages/moves/`: `levelUpLearnset`, the
+ * level-up list (`learnedMoves` in `features/wiki/lib/move-facts.ts`: `levelUpLearnset`, the
  * list of the newest main-series game the species appears in, #6785),
  * each move linked to its row on its type's move page. Its "Friend Area" is
  * where it lives once recruited and what that home costs
@@ -37,7 +37,7 @@ import {
     type SpeciesFacts,
     type WildRecruit,
 } from '../dungeons/wiki-data.ts';
-import { learnedMoves, moveHref, type Learnset } from '../moves/page.ts';
+import { moveHref } from '../moves/page.ts';
 import { WHERE_POKEMON_LIVE_PATH, howCommon } from '../dungeons/page.ts';
 
 /** The wiki's "Shiny Pokémon" section page. */
@@ -45,6 +45,7 @@ export const SHINY_PATH = '/wiki/shiny/';
 /** The wiki's "Evolution & evolution items" section page. */
 export const EVOLUTION_PATH = '/wiki/evolution/';
 import { evolutionLine, type EvolutionLine } from '../../../../src/app/features/wiki/lib/evolution-line.ts';
+import { learnedMoves, type Learnset } from '../../../../src/app/features/wiki/lib/move-facts.ts';
 import { friendAreaHome } from '../../../../src/app/features/wiki/lib/friend-area-home.ts';
 import {
     FRIEND_AREAS_PAGE_PATH,

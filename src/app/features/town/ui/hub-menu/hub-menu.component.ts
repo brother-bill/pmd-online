@@ -73,7 +73,7 @@ import {
     type MoveRowFacts,
     type MoveRowPp,
 } from '../../../../shared/components/move-row/move-row-label';
-import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
+import { BAG_ROW_KEYS, bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
 import { learnerNamesOf, tmLearners, type TmLearners } from '../../lib/tm-learners';
 import { chainGlyph, normalizeMoveLinks, rankForRp } from '../../../dungeon/lib/progression';
 import { rowSlotsUsed, type SlotRow } from '../../../../shared/lib/items/item-stacking';
@@ -81,6 +81,7 @@ import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort'
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { BAG_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { RestingPointer } from '../../../../shared/lib/input/resting-pointer';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
@@ -95,6 +96,9 @@ import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { PORTRAIT_FILL_SCENES } from '../../../../core/components/phaser-game/game-aspect';
 import { sceneEscOpensMenu, sceneHasHubMenu } from '../../../../shared/config/scene-registry';
+import { portraitOf } from '../../../../shared/lib/portraits/species-portrait';
+import type { BagHolder } from '../../../../shared/components/bag-row/bag-holder.component';
+import { HeldItemService, type HeldItemOutcome } from '../../../dungeon/services/held-item/held-item.service';
 import { DEFAULT_TEAM_NAME } from '../../../../shared/lib/team/team-name';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 
@@ -110,7 +114,12 @@ interface HubMoveRow extends MoveRowFacts {
 
 /** One browsable entry — a bag item or a leader move (doc 29 §7b). */
 interface MenuEntry {
+    /** The row's own id: a move, a bag stack's item id, or `held:` and the holder's roster id. */
     key: string;
+    /** The Bag's rows: the item, whoever has it. */
+    itemId?: string;
+    /** An item a party member holds (owner 2026-12-24): whose, and how the row draws them. */
+    held?: { member: PmdRosterEntry; holder: BagHolder; stuck: boolean };
     label: string;
     /** A move's row; none for an item. */
     move?: HubMoveRow;
@@ -356,6 +365,20 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * expressed as a share of `--ui-box-h` — never `dvh`, which is what the old
  * `.menu-scroll` cap reached for.
  *
+ * ## The Bag lists what the team is holding too (owner 2026-12-24)
+ *
+ * A player could not find where a held item comes off ("It seems there isn't
+ * UI for removing a held item"): it was Chansey's desk alone. So the Bag
+ * lists each party member's held item, always before the bag's own stacks,
+ * with the holder's face and name (`app-bag-holder`). Pressing one takes it off, into
+ * the bag, through `HeldItemService.take`, Chansey's own call: the bag's cap
+ * and its make-room offer, a stuck item, and the leader's presence are all
+ * its. The menu stays open with the cursor on the item where it now is, so
+ * the next press gives it to somebody else, and what happened, or why not,
+ * is in the item box and the page's live region. The rows are not bag slots:
+ * the counter leaves them out, Sort leaves them first, and a bag with nothing
+ * else in it still opens on them.
+ *
  * ## On a phone held upright, a sheet under the canvas
  *
  * There the canvas is a 16:9 strip about 200px tall, and the centered panel
@@ -451,7 +474,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 [class.selected]="selectedIndex() === row('bag')"
                 (mouseenter)="selectIndex(row('bag'))"
                 (click)="openItems()"
-                [disabled]="bag().length === 0">
+                [disabled]="bagRowCount() === 0">
                 {{ t('story.hub_menu.bag') }}
             </button>
             <!-- The party, their moves, the team's records and the rename: a
@@ -699,6 +722,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                         <button type="button" libGameBtn variant="ghost"
                             class="menu-item item-entry"
                             [class.selected]="slot.active"
+                            [attr.aria-disabled]="entry.held?.stuck ? 'true' : null"
                             [attr.aria-current]="slot.active ? 'true' : null"
                             [attr.tabindex]="slot.active ? 0 : -1"
                             [attr.aria-label]="menuState() === 'items' ? bagRowLabel(entry) : moveRowLabel(entry)"
@@ -711,11 +735,15 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                                  works-from-the-bag marker (doc 88 §6), Usable
                                  (a star AND the word) where town can use it,
                                  and the count, each word in the row's
-                                 aria-label too. -->
+                                 aria-label too. An item a party member
+                                 holds says who, with their face, where the
+                                 count would be. -->
                             <app-bag-row
-                                [itemId]="entry.key"
+                                [itemId]="entry.itemId ?? entry.key"
                                 [name]="entry.label"
                                 [count]="entry.count ?? 0"
+                                [holder]="entry.held?.holder ?? null"
+                                [sticky]="!!entry.held?.stuck"
                                 [townUse]="!!entry.townUse" />
                             } @else if (entry.move; as move) {
                             <!-- The move row (doc 85 §3), as the dungeon's
@@ -764,7 +792,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 [description]="describeItem(key)"
                 [helps]="boxHelps()"
                 [learners]="boxLearners()"
-                [townHint]="boxTownHint()" />
+                [townHint]="boxTownHint()"
+                [notice]="boxNotice()" />
             } @else if (boxMove(); as move) {
             <!-- The move box (doc 85 §3) in the info line's place on Moves:
                  fixed height, following the cursor, the cursor row's
@@ -1196,7 +1225,31 @@ export class HubMenuComponent {
     protected readonly shownBag = computed(() =>
         this.bagSorted() ? sortBagRows(this.bag(), row => row.itemId) : this.bag(),
     );
-    /** What the last Sort said, for the page's polite live region. */
+    /** Each party member's held item, leader first: the Bag's first rows. */
+    private readonly heldEntries = computed<MenuEntry[]>(() =>
+        this.party().flatMap(member => {
+            const itemId = member.heldItem;
+            if (!itemId) return [];
+            return [{
+                key: `held:${member.id}`,
+                itemId,
+                label: this.getItemName(itemId),
+                held: {
+                    member,
+                    holder: { portrait: portraitOf(member), name: this.nameOf(member) },
+                    stuck: this.heldItems.isStuck(member),
+                },
+            }];
+        }),
+    );
+    /** The Bag's rows, stacks and held items: none leaves its main row disabled. */
+    protected readonly bagRowCount = computed(() => this.bag().length + this.heldEntries().length);
+    private readonly heldItems = inject(HeldItemService);
+    /** A take is being saved, or the make-room panel is up for it: no second press, no Back under it. */
+    private taking = false;
+    /** What the last take did, on the row it left the cursor on; gone when the cursor moves off it. */
+    private readonly takeNotice = signal<{ key: string; text: string } | null>(null);
+    /** What the last Sort or take said, for the page's polite live region. */
     protected readonly sortStatus = signal('');
     private readonly bindings = inject(InputBindingsService);
     /** The rank's slot cap, read with the bag on open. */
@@ -1323,13 +1376,15 @@ export class HubMenuComponent {
     /** Bag or moves, in the one row shape the windowed list renders. */
     protected readonly entries = computed<MenuEntry[]>(() => {
         if (this.menuState() === 'items') {
-            return this.shownBag().map(item => ({
+            const stacks = this.shownBag().map(item => ({
                 key: item.itemId,
+                itemId: item.itemId,
                 label: this.getItemName(item.itemId),
                 count: item.qty,
                 townUse: isTownUsable(item.itemId),
                 exclusive: isExclusiveItem(item.itemId),
             }));
+            return [...this.heldEntries(), ...stacks];
         }
         if (this.menuState() === 'moves') {
             const points = this.rankPoints();
@@ -1408,12 +1463,24 @@ export class HubMenuComponent {
     protected readonly itemBoxId = `hub-item-box-${nextItemBoxId++}`;
     protected readonly describeItem = describeItem;
 
-    /** The item the Bag's item box shows: the stack under the cursor, or null off the Bag. */
-    protected readonly boxItemKey = computed<string | null>(() => {
+    /** The Bag's row under the cursor, or null off the Bag. */
+    private readonly boxEntry = computed<MenuEntry | null>(() => {
         if (this.menuState() !== 'items') return null;
         const entries = this.entries();
         if (entries.length === 0) return null;
-        return entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)].key;
+        return entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
+    });
+
+    /** The item the Bag's item box shows: the one on the cursor's row, or null off the Bag. */
+    protected readonly boxItemKey = computed<string | null>(() => this.boxEntry()?.itemId ?? null);
+
+    /** The box's notice: what the last take did, else why this held item will not come off, else ''. */
+    protected readonly boxNotice = computed(() => {
+        const entry = this.boxEntry();
+        if (!entry) return '';
+        const notice = this.takeNotice();
+        if (notice?.key === entry.key) return notice.text;
+        return entry.held?.stuck ? this.stuckLine(entry.held.member) : '';
     });
 
     /**
@@ -1421,6 +1488,8 @@ export class HubMenuComponent {
      * press does with an item town can use or give, and '' for one it cannot.
      */
     protected readonly boxTownHint = computed(() => {
+        const held = this.boxEntry()?.held;
+        if (held) return held.stuck ? '' : this.t('story.town_use.menu_hint_take');
         const key = this.boxItemKey();
         if (!key || !isTownUsable(key)) return '';
         return this.t(isTownGiveable(key) ? 'story.town_use.menu_hint_give' : 'story.town_use.menu_hint');
@@ -1463,6 +1532,11 @@ export class HubMenuComponent {
      * for an exclusive item (doc 88 §6), a TM's type, then "usable in town".
      */
     protected bagRowLabel(entry: MenuEntry): string {
+        if (entry.held) {
+            const { holder, stuck } = entry.held;
+            const heldBy = `${entry.label}, ${this.t(BAG_ROW_KEYS.heldBy, { name: holder.name })}`;
+            return stuck ? `${heldBy}, ${this.t(BAG_ROW_KEYS.sticky)}` : heldBy;
+        }
         const base = `${entry.label}, ${entry.count ?? 0}`;
         return bagRowAriaLabel(
             entry.exclusive ? `${base}, ${this.t(this.exclusiveMarkKey)}` : base,
@@ -1512,6 +1586,14 @@ export class HubMenuComponent {
             if (move) untracked(() => this.loadBoxLearners(move));
         });
 
+        // A take's line belongs to the row it left the cursor on.
+        afterRenderEffect(() => {
+            const key = this.boxEntry()?.key;
+            untracked(() => {
+                if (this.takeNotice()?.key !== key) this.takeNotice.set(null);
+            });
+        });
+
         // The sheet scrolls where the centered panel never had to: a page can
         // be taller than a small phone's screen (the player's text size, a
         // short browser window). A pad or keyboard cursor
@@ -1552,7 +1634,7 @@ export class HubMenuComponent {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(event => {
                 if (event.type !== 'down') return;
-                if (this.dialogService.hasOpenDialogs()) return;
+                if (this.dialogService.hasOpenDialogs() || this.taking) return;
                 if (event.action === PAD_ACTIONS.TOGGLE) {
                     this.toggleMenu();
                     return;
@@ -1579,6 +1661,7 @@ export class HubMenuComponent {
 
         this.destroyRef.onDestroy(() => {
             unpage();
+            this.restingPointer.release();
             this.menuState.set('closed');
             this.hubMenu.setOpen(false);
             this.hubMenu.setFriendRequests(0);
@@ -1624,7 +1707,7 @@ export class HubMenuComponent {
         const under = this.entries()[list?.cursor() ?? 0]?.key;
         this.bagSorted.set(true);
         if (!already && list && under !== undefined) {
-            const at = this.shownBag().findIndex(row => row.itemId === under);
+            const at = this.entries().findIndex(entry => entry.key === under);
             if (at >= 0) list.moveTo(at);
         }
         this.playSound(already ? 'menuSelect' : 'menuConfirm');
@@ -1642,6 +1725,10 @@ export class HubMenuComponent {
         ) {
             return;
         }
+        // The press that closed the make-room panel is that panel's. Its
+        // Escape is marked answered, and may arrive with the take already
+        // settled: the browser runs promises between two listeners.
+        if (this.taking || (event.key === 'Escape' && event.defaultPrevented)) return;
         // Tab is never ours: it moves focus as the browser moves it, here
         // as everywhere in the game (owner 2026-12-01). The menu's key is
         // Escape, and START on a pad.
@@ -1802,8 +1889,9 @@ export class HubMenuComponent {
     }
 
     protected openItems(): void {
-        if (this.bag().length === 0) return;
+        if (this.bagRowCount() === 0) return;
         this.sortStatus.set('');
+        this.takeNotice.set(null);
         this.menuState.set('items');
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
@@ -2059,19 +2147,67 @@ export class HubMenuComponent {
         index: number,
     ): void {
         if (event.pointerType !== 'mouse') return;
+        if (this.restingPointer.isResting(event)) return;
         list.pointTo(index);
     }
+
+    /** A take rebuilds the list, and the Bag opens, under a mouse that has not moved. */
+    private readonly restingPointer = new RestingPointer(this.doc);
 
     /**
      * A row press: moves are usable, and so are a Gummi, a TM and a vitamin, on any
      * Pokémon on the roster, and a held item is given to one to hold
-     * (`TownItemUseDialogComponent`). Every other bag
+     * (`TownItemUseDialogComponent`). An item a party member holds comes
+     * off, into the bag (`takeHeld`). Every other bag
      * entry stays view-only (doc 08): it is about a run, and the info line
      * already describes it.
      */
     protected activate(entry: MenuEntry): void {
         if (this.menuState() === 'moves') this.useMove(entry.key);
+        else if (entry.held) void this.takeHeld(entry.held.member).catch(this.crashReports.reportRejection('hub-menu: take held item'));
         else if (this.menuState() === 'items' && isTownUsable(entry.key)) this.useItem(entry.key);
+    }
+
+    /**
+     * Take `member`'s held item off, into the bag (`HeldItemService.take`).
+     * The menu stays: the cursor goes with the item to its stack, and the
+     * item box and the live region say what happened, or why it did not.
+     */
+    private async takeHeld(member: PmdRosterEntry): Promise<void> {
+        if (this.taking) return;
+        this.taking = true;
+        try {
+            const outcome = await this.heldItems.take(member.id);
+            await this.refreshData();
+            if (this.menuState() !== 'items') return;
+            const text = this.takeLine(outcome, member);
+            const key = outcome.kind === 'took' ? outcome.itemId : `held:${member.id}`;
+            const at = this.entries().findIndex(entry => entry.key === key);
+            if (at >= 0) this.list()?.moveTo(at);
+            this.takeNotice.set({ key, text });
+            this.sortStatus.set(text);
+            this.playSound(outcome.kind === 'took' ? 'menuConfirm' : 'menuCancel');
+        } finally {
+            this.taking = false;
+        }
+    }
+
+    /** A take's line, in Chansey's own words. */
+    private takeLine(outcome: HeldItemOutcome, member: PmdRosterEntry): string {
+        if (outcome.kind === 'took') {
+            return this.t('story.register.notice.took', { item: this.getItemName(outcome.itemId) });
+        }
+        if (outcome.kind !== 'refused') return '';
+        if (outcome.reason === 'stuck') return this.stuckLine(member);
+        if (outcome.reason !== 'no-room') return '';
+        return this.t('story.register.notice.take-no-room', { item: this.getItemName(outcome.held ?? member.heldItem ?? '') });
+    }
+
+    private stuckLine(member: PmdRosterEntry): string {
+        return this.t('story.bag.sticky.heldBlocked', {
+            item: this.getItemName(member.heldItem ?? ''),
+            pokemon: this.nameOf(member),
+        });
     }
 
     /** The menu closes first, so the dialog has the keys and the pad. */
@@ -2126,7 +2262,8 @@ export class HubMenuComponent {
             return;
         }
         // Most items are view-only: the info panel already describes the row
-        // the cursor is on. A Gummi, a TM or a vitamin opens its use (`activate`).
+        // the cursor is on. A Gummi, a TM or a vitamin opens its use, and a
+        // held item comes off (`activate`).
         const entries = this.entries();
         const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
         if (entry) this.activate(entry);

@@ -4,6 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -24,6 +25,7 @@ function mount(opts: { scene?: string; now?: Date; alwaysDaytime?: boolean; game
     let now = opts.now ?? NIGHT;
     const listeners = new Set<() => void>();
     const dialogOpen = signal(false);
+    const corners = signal(false);
     const lighting = {
         now: () => now,
         profile: (authored: object) => ({ ...authored, alwaysDaytime: opts.alwaysDaytime === true }),
@@ -36,6 +38,7 @@ function mount(opts: { scene?: string; now?: Date; alwaysDaytime?: boolean; game
         imports: [HubClockComponent],
         providers: [
             { provide: SceneService, useValue: { currentScene: scene } },
+            { provide: TouchDeckService, useValue: { corners } },
             { provide: TownLightingService, useValue: lighting },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: DialogService, useValue: { hasOpenDialogs: dialogOpen } },
@@ -45,13 +48,21 @@ function mount(opts: { scene?: string; now?: Date; alwaysDaytime?: boolean; game
     fixture.detectChanges();
     const el = () => fixture.nativeElement.querySelector('[data-testid="hub-clock"]') as HTMLElement | null;
     return {
-        fixture, scene, el, listeners, dialogOpen,
+        fixture, scene, el, listeners, dialogOpen, corners,
         setNow: (next: Date) => { now = next; },
     };
 }
 
 describe('HubClockComponent', () => {
     afterEach(() => vi.useRealTimers());
+
+    it('stands beside the HUD dock only while the touch buttons are up, else in the corner (owner 2026-12-23)', () => {
+        const { el, fixture, corners } = mount();
+        expect(el()?.classList).not.toContain('beside-dock');
+        corners.set(true);
+        fixture.detectChanges();
+        expect(el()?.classList).toContain('beside-dock');
+    });
 
     it('shows the town time in New York and the phase the lighting is in', () => {
         const { el } = mount();

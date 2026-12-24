@@ -34,10 +34,9 @@ export class DecoyEntity implements DungeonEntity {
     readonly isPlayer = false;
     readonly isDecoy = true;
     /**
-     * Substitute's own sprite id — the `0000` the game already falls back to
-     * for a species it has no art for (`pmd-species-adapter`), which happens
-     * to BE the Substitute doll — and the doll a sprite whose own art fails
-     * falls back to (sprite-fallback.ts).
+     * The Substitute doll's sprite id (substitute-doll.ts): the same doll a
+     * species with no art is drawn as (`pmd-species-adapter`) and a sprite
+     * whose own art fails falls back to (sprite-fallback.ts).
      */
     static readonly SPRITE_ID = SUBSTITUTE_SPRITE_ID;
     static readonly SPECIES = 'Substitute';

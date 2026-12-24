@@ -253,7 +253,8 @@ pnpm validate:content && pnpm audit:sprites && pnpm test
 
 Notes:
 - `sprite-coverage.ts` is generated — don't hand-edit the set.
-- Species in the missing set render as Substitute "?" (0000);
+- Species in the missing set render as the Substitute doll, `sprites/0000/0001/`
+  (`substitute-doll.ts`; the base coat of `0000` is a test drawing, never shown);
   `pnpm validate:content` warns which main-quest bosses are affected.
 - Portraits are NOT sprites: every dex 1..1025 has a portrait set, the 45
   sprite-less ones included. Portraits resolve by dex number and forme

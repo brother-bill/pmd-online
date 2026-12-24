@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
+import { UiSettingsService } from '../ui-settings/ui-settings.service';
 import { InputBindingsService } from './input-bindings.service';
 import { InputDeviceService, boundPromptLabel, formatBoundPrompt } from './input-device.service';
 import { enInstant } from '../../../../testing/en-pack';
@@ -279,6 +280,34 @@ describe('InputDeviceService', () => {
             bindings.setBinding(INPUT_ACTIONS.HOME_INTERACT, { buttons: [] });
             input.use('touch');
             expect(input.boundWorldPrompt('Gather', INPUT_ACTIONS.HOME_INTERACT)).toBe('Gather');
+        });
+
+        it('names the key on touch while the touch buttons are hidden by their shortcut: there is no deck to read', () => {
+            input.use('touch');
+            TestBed.inject(UiSettingsService).setTouchButtonsHidden(true);
+            expect(input.promptDevice()).toBe('keyboard');
+            expect(input.boundWorldPrompt('Gather', INPUT_ACTIONS.HOME_INTERACT)).toBe('[E] Gather');
+            // The device itself is still touch: a button's own label stays bare.
+            expect(input.device()).toBe('touch');
+            expect(input.boundPrompt('Gather', INPUT_ACTIONS.HOME_INTERACT)).toBe('Gather');
+            input.use('gamepad');
+            expect(input.boundWorldPrompt('Gather', INPUT_ACTIONS.HOME_INTERACT)).toBe('[Ⓧ] Gather');
+        });
+
+        it('remembers the device from before a press, its modifiers and repeats included', () => {
+            const listener = startOn([TOUCH]);
+            listener('keydown')(key({ key: 'Shift', shiftKey: true }));
+            listener('keydown')(key({ key: 'X', shiftKey: true }));
+            listener('keydown')(key({ key: 'X', shiftKey: true, repeat: true }));
+            expect(input.device()).toBe('keyboard');
+            expect(input.deviceBeforePress()).toBe('touch');
+            listener('keydown')(key({ key: 'x' }));
+            expect(input.deviceBeforePress()).toBe('keyboard');
+            input.use('touch');
+            input.observeGamepads([pad([LibGamepadButton.L3])]);
+            input.observeGamepads([pad()]);
+            expect(input.device()).toBe('gamepad');
+            expect(input.deviceBeforePress()).toBe('touch');
         });
     });
 

@@ -702,6 +702,16 @@ describe('Settings screen options', () => {
         expect(settings.onScreenControls()).toBe('auto');
     });
 
+    it('checks neither while the shortcut has the touch buttons hidden, and picking Auto shows them again', async () => {
+        settings.setTouchButtonsHidden(true);
+        await open({ touch: true }, 'controls');
+        const [auto, always] = controlsRadios();
+        expect([auto.checked, always.checked]).toEqual([false, false]);
+        auto.click();
+        expect(settings.touchButtonsHidden()).toBe(false);
+        expect(settings.onScreenControls()).toBe('auto');
+    });
+
     it('offers the touch button layout only on a touch screen, Nintendo first and checked', async () => {
         await open({ touch: true }, 'controls');
         const [nintendo, xbox] = faceLayoutRadios();

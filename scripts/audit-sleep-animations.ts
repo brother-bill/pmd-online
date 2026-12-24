@@ -29,6 +29,7 @@ import { DUNGEON_SPAWN_TABLES } from '../src/app/features/dungeon/config/dungeon
 import { MISSING_SPRITE_DEX_NOS } from '../src/app/shared/config/sprite-coverage.ts';
 import { variantTraits } from '../src/app/shared/lib/sprites/sprite-variant.ts';
 import { assetBase } from './assets/asset-base.ts';
+import { substituteVariantOf } from '../src/app/shared/lib/sprites/substitute-doll.ts';
 
 const ASSET_BASE = assetBase();
 const MAX_SPRITE_ID = 1025;
@@ -61,7 +62,11 @@ async function fetchManifest(dex: string): Promise<Manifest | null> {
     for (let attempt = 0; attempt <= RETRIES; attempt++) {
         try {
             const res = await fetch(`${ASSET_BASE}/sprites/${dex}/manifest.json`);
-            if (res.ok) return (await res.json()) as Manifest;
+            if (res.ok) {
+                const manifest = (await res.json()) as Manifest;
+                // The Substitute is drawn as the doll, whatever default its manifest names.
+                return { ...manifest, default_variant: substituteVariantOf(manifest) ?? manifest.default_variant };
+            }
             if (res.status === 404) return null;
         } catch {
             /* a network hiccup: retry */

@@ -4,6 +4,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { PopulationService } from '../../../multiplayer/services/population.service';
 import { SceneLoadingService } from '../../../../core/services/scene/scene-loading.service';
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -55,6 +56,7 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
         @if (shownText(); as text) {
             <div
                 class="hub-online"
+                [class.beside-dock]="besideDock()"
                 data-testid="hub-online"
                 [attr.data-state]="state()"
                 [style.transition-duration.ms]="fadeMs">
@@ -78,7 +80,7 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
                 position: absolute;
                 /* Under the hub clock: its top and its height, and a gap. */
                 top: calc(var(--hub-clock-edge) + var(--hub-clock-height) + 6px);
-                right: var(--hub-clock-edge);
+                right: calc(var(--hub-clock-edge) + env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
                 margin: 0;
                 padding: 2px 10px;
                 background: var(--pmd-panel-bg);
@@ -112,9 +114,10 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
                 opacity: 0;
             }
             /* The clock stands left of the touch dock in this corner
-               (hub-clock.component.ts); the badge moves with it. */
+               (hub-clock.component.ts) while the touch buttons are up; the
+               badge moves with it. */
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                .hub-online {
+                .hub-online.beside-dock {
                     right: calc(var(--hub-clock-edge) + var(--hud-dock-inline-size, 0px) / var(--ui-scale, 1));
                 }
             }
@@ -122,6 +125,8 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
     ],
 })
 export class HubOnlineBadgeComponent {
+    /** The touch buttons are up over the game's corners, so the HUD dock is in this one. */
+    protected readonly besideDock = inject(TouchDeckService).corners;
     private readonly scenes = inject(SceneService);
     private readonly loading = inject(SceneLoadingService);
     private readonly population = inject(PopulationService);

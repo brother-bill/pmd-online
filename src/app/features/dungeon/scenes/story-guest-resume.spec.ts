@@ -169,6 +169,7 @@ async function harness(opts: { party?: boolean; beatDue?: boolean; flagSet?: boo
         session: partly({ isActive: () => opts.party === true }),
         mayFieldLocalAllies: () => opts.party !== true,
         allyCarry,
+        heldBack: new Map(),
         storyGuestHealed: new Set<string>(),
         player: { destroy: vi.fn() },
         leaderEntry: undefined,

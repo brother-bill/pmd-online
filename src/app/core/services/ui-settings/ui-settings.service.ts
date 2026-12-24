@@ -33,6 +33,8 @@ interface StoredSettings {
     readLogAloud?: ReadLogAloud;
     /** Absent until the player picks Always — see `onScreenControls`. */
     onScreenControls?: OnScreenControls;
+    /** Written only while hidden — see `touchButtonsHidden`. */
+    touchButtonsHidden?: boolean;
     /** Written only while on — see `quickSlotsInstant`. */
     quickSlotsInstant?: boolean;
     /** Written only while Hide — see `chatUi`. */
@@ -121,10 +123,12 @@ export function isTouchPad(value: unknown): value is TouchPad {
 
 /**
  * Whether a touch screen shows its deck: always on Always, and on Auto while
- * the last input was a touch (`InputDeviceService.isTouch`).
+ * the last input was a touch (`InputDeviceService.isTouch`). Never, on
+ * either, while the player has hidden it with the shortcut
+ * (`UiSettingsService.touchButtonsHidden`).
  */
-export function touchDeckShown(mode: OnScreenControls, lastInputWasTouch: boolean): boolean {
-    return mode === 'always' || lastInputWasTouch;
+export function touchDeckShown(mode: OnScreenControls, lastInputWasTouch: boolean, hidden: boolean): boolean {
+    return !hidden && (mode === 'always' || lastInputWasTouch);
 }
 
 /**
@@ -156,6 +160,7 @@ export class UiSettingsService {
     private readonly situationalHud = signal<Partial<DungeonHudPrefs>>({});
     private readonly _readLogAloud = signal<ReadLogAloud>(READ_LOG_ALOUD_DEFAULT);
     private readonly _onScreenControls = signal<OnScreenControls>(ON_SCREEN_CONTROLS_DEFAULT);
+    private readonly _touchButtonsHidden = signal(false);
     private readonly _quickSlotsInstant = signal(false);
     private readonly _chatUi = signal<ChatUi>(CHAT_UI_DEFAULT);
     private readonly _chatLayout = signal<ChatLayout | undefined>(undefined);
@@ -217,6 +222,15 @@ export class UiSettingsService {
      * (`phaser-game.component.html`), so its virtual pad is never connected.
      */
     readonly onScreenControls = this._onScreenControls.asReadonly();
+
+    /**
+     * The player hid the touch deck with the shortcut (`TOUCH_BUTTONS`,
+     * owner 2026-12-23): on Auto and on Always alike it stays down, and a
+     * touch no longer brings it back. The shortcut, the small "Show buttons"
+     * button (`TouchButtonsShortcutComponent`) or picking Auto or Always in
+     * Settings ends it. False on every device that never pressed the key.
+     */
+    readonly touchButtonsHidden = this._touchButtonsHidden.asReadonly();
 
     /**
      * Settings → Controls, "Quick slots use instantly" (owner report
@@ -287,6 +301,9 @@ export class UiSettingsService {
                 if (isOnScreenControls(stored.onScreenControls)) {
                     this._onScreenControls.set(stored.onScreenControls);
                 }
+                if (stored.touchButtonsHidden === true) {
+                    this._touchButtonsHidden.set(true);
+                }
                 if (stored.quickSlotsInstant === true) {
                     this._quickSlotsInstant.set(true);
                 }
@@ -340,9 +357,16 @@ export class UiSettingsService {
         this.persist();
     }
 
+    /** Pick Auto or Always. Either one also ends `touchButtonsHidden`: it asks for the deck. */
     setOnScreenControls(value: OnScreenControls): void {
         if (!isOnScreenControls(value)) return;
         this._onScreenControls.set(value);
+        this._touchButtonsHidden.set(false);
+        this.persist();
+    }
+
+    setTouchButtonsHidden(value: boolean): void {
+        this._touchButtonsHidden.set(value === true);
         this.persist();
     }
 
@@ -447,6 +471,7 @@ export class UiSettingsService {
                     ...(this._onScreenControls() === ON_SCREEN_CONTROLS_DEFAULT
                         ? {}
                         : { onScreenControls: this._onScreenControls() }),
+                    ...(this._touchButtonsHidden() ? { touchButtonsHidden: true } : {}),
                     ...(this._quickSlotsInstant() ? { quickSlotsInstant: true } : {}),
                     ...(this._chatUi() === CHAT_UI_DEFAULT ? {} : { chatUi: this._chatUi() }),
                     ...(this._chatLayout() ? { chatLayout: this._chatLayout() } : {}),

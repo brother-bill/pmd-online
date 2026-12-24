@@ -30,6 +30,9 @@ export const ITEM_BOX_ART_PX = 48;
  */
 export const ITEM_BOX_LINES = 5;
 
+/** The lines a host's `notice` may take, as `.notice` clamps it. */
+const NOTICE_LINES = 2;
+
 /**
  * The item under the cursor, in detail (doc 85 §4), display only: the
  * sprite at `ITEM_BOX_ART_PX`, then, in order, the name, the category as a
@@ -56,7 +59,8 @@ export const ITEM_BOX_LINES = 5;
  *
  * The host passes what only it can know: the description, the learners
  * line (an async learnset read, `tmLearnersSentence`), and the town cue
- * (`isTownUsable` is the town feature's).
+ * (`isTownUsable` is the town feature's). A held item's row also passes a
+ * `notice`: what taking it did, or why it stays on.
  */
 @Component({
     selector: 'app-item-box',
@@ -102,6 +106,9 @@ export const ITEM_BOX_LINES = 5;
             }
             @if (townHint()) {
             <span class="line town">{{ townHint() }}</span>
+            }
+            @if (notice()) {
+            <span class="notice">{{ notice() }}</span>
             }
         </span>
     `,
@@ -172,6 +179,17 @@ export const ITEM_BOX_LINES = 5;
                 overflow: hidden;
             }
 
+            /* What just happened, or why it cannot: NOTICE_LINES at most. */
+            .notice {
+                display: -webkit-box;
+                flex: none;
+                -webkit-box-orient: vertical;
+                -webkit-line-clamp: 2;
+                line-clamp: 2;
+                overflow: hidden;
+                color: white;
+            }
+
             .tm {
                 color: white;
             }
@@ -206,6 +224,11 @@ export class ItemBoxComponent {
     readonly learners = input('');
     /** The town cue, translated, or '' outside town and for an item town cannot use. */
     readonly townHint = input('');
+    /**
+     * What came of taking a held item, or why it stays on, translated, or
+     * '' for none. Two lines at most, out of the description's share.
+     */
+    readonly notice = input('');
 
     private readonly trans = inject(TranslationService);
     private readonly language = inject(PAGE_LANGUAGE);
@@ -242,6 +265,7 @@ export class ItemBoxComponent {
         if (this.helps()) used += 1;
         if (this.tm()) used += this.learners() ? 2 : 1;
         if (this.townHint()) used += 1;
+        if (this.notice()) used += NOTICE_LINES;
         return Math.max(1, ITEM_BOX_LINES - used);
     });
 

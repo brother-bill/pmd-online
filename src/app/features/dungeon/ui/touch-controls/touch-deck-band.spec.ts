@@ -324,7 +324,7 @@ describe('endBand / publishEndBand', () => {
 
     it('the dock reads it on a phone on its side with the chat resting as its icon only', () => {
         const dock = readFileSync(join(process.cwd(), 'src/app/shared/components/overlays/hud-dock/hud-dock.component.ts'), 'utf-8');
-        const at = dock.indexOf(':host(:has(.chat-icon)) {');
+        const at = dock.indexOf(':host(.deck-corners:has(.chat-icon)) {');
         expect(at).toBeGreaterThan(-1);
         expect(dock.slice(dock.lastIndexOf('@media', at), at)).toContain('(hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
         expect(dock.slice(at, dock.indexOf('}', at))).toContain(`var(${END_BAND_VAR}, 0px)`);

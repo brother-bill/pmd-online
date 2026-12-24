@@ -26,7 +26,7 @@ const PROVIDER = /^export function (provide[A-Z]\w*)\(\): (?:Provider(?:\[\])?|E
  * re-provides a token for one host's subtree, so `app.config.ts` must NOT
  * call it. Each has to be in some component's `providers: [...]` instead.
  */
-const COMPONENT_SCOPED = ['provideHeldInputGlyphDevice'];
+const COMPONENT_SCOPED = ['provideHeldInputGlyphDevice', 'provideWorldPromptGlyphDevice'];
 
 describe('app seams', () => {
     const config = readFileSync(join(appRoot, 'app.config.ts'), 'utf8');

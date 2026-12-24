@@ -48,6 +48,21 @@ export function provideInputGlyphDevice(): Provider {
 }
 
 /**
+ * `provideInputGlyphDevice` for a prompt hung in the world
+ * (`InputDeviceService.promptDevice`): with the touch buttons hidden by
+ * their shortcut, a touch still draws the key.
+ */
+export function provideWorldPromptGlyphDevice(): Provider {
+    return {
+        provide: LIB_GAME_GLYPH_DEVICE,
+        useFactory: () => {
+            const device = inject(InputDeviceService);
+            return computed(() => inputGlyphDevice(device.promptDevice()));
+        },
+    };
+}
+
+/**
  * `provideInputGlyphDevice`, except that a turn to touch does not take the
  * glyph away: it keeps drawing for the key or pad device it drew last, and
  * its host hides it in place (`visibility: hidden`). For a glyph whose

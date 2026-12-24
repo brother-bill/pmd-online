@@ -378,7 +378,8 @@ export function iqXpMultiplier(entity: DungeonEntity): number {
 /**
  * Self-Curer — bad status ends sooner: extra turns removed per tick (0 or 1).
  * The status engine applies it to afflictions only, never to a beneficial
- * state the holder laid on itself (Aqua Ring, Reflect, Wish).
+ * state the holder laid on itself (Aqua Ring, Reflect, Wish), and never to
+ * Perish Song, whose count ends in a faint.
  */
 export function iqStatusDurationBonus(entity: DungeonEntity): number {
     return active(entity, 'Self-Curer') ? 1 : 0;
