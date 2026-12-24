@@ -18682,7 +18682,11 @@
                     "about": "Cleared the weekly raid in ten different weeks."
                 }
             },
-            "guild": "Guild: {{guild}}"
+            "guild": "Guild: {{guild}}",
+            "visit-home": {
+                "label": "Visit home",
+                "name": "Visit {{name}}'s home"
+            }
         },
         "ledger": {
             "title": "Scene Ledger",
@@ -19217,6 +19221,9 @@
                 "rank": "Rank points: +{{points}}.",
                 "practice": "Practice watch: no pay. Today's paid watch is already done."
             }
+        },
+        "guild-corner": {
+            "stand-in": "{{player}}'s {{species}}"
         },
         "guild_roll": {
             "title": "Guild Roll",

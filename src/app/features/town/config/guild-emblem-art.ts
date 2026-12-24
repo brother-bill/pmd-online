@@ -176,10 +176,15 @@ function luminance(rgb: Rgb): number {
     return 0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2]);
 }
 
-/** WCAG 2.2's contrast ratio between two hex colors. */
-export function contrastRatio(a: string, b: string): number {
-    const [hi, lo] = [luminance(hexRgb(a)), luminance(hexRgb(b))].sort((x, y) => y - x);
+/** WCAG 2.2's contrast ratio between two colors. */
+export function rgbContrast(a: Rgb, b: Rgb): number {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
     return (hi! + 0.05) / (lo! + 0.05);
+}
+
+/** `rgbContrast` between two hex colors. */
+export function contrastRatio(a: string, b: string): number {
+    return rgbContrast(hexRgb(a), hexRgb(b));
 }
 
 /** WCAG 1.4.11's ratio for a graphical object, which the pair is held to. */

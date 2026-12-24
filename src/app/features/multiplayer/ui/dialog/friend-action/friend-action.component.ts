@@ -92,7 +92,7 @@ export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): st
             @case ('incoming') {
                 <button
                     type="button"
-                    libGameBtn [variant]="positiveVariant()" class="action"
+                    libGameBtn [variant]="positiveVariant()" class="action" [class.main]="emphasis()"
                     [attr.aria-label]="t('story.friends.action.accept-name', { team: name() })"
                     [attr.aria-disabled]="busy() ? 'true' : null"
                     [attr.aria-describedby]="busy() ? reasonId : null"
@@ -101,7 +101,7 @@ export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): st
                 </button>
                 <button
                     type="button"
-                    libGameBtn variant="secondary" class="action"
+                    libGameBtn variant="secondary" class="action" [class.main]="emphasis()"
                     [attr.aria-label]="t('story.friends.action.decline-name', { team: name() })"
                     [attr.aria-disabled]="busy() ? 'true' : null"
                     [attr.aria-describedby]="busy() ? reasonId : null"
@@ -112,7 +112,7 @@ export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): st
             @default {
                 <button
                     type="button"
-                    libGameBtn [variant]="positiveVariant()" class="action"
+                    libGameBtn [variant]="positiveVariant()" class="action" [class.main]="emphasis()"
                     [attr.aria-label]="t('story.friends.action.add-name', { team: name() })"
                     [attr.aria-disabled]="reason() ? 'true' : null"
                     [attr.aria-describedby]="reason() ? reasonId : null"
@@ -137,6 +137,12 @@ export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): st
             .action {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 padding: 6px 10px;
+            }
+
+            /* The host's main action: room for the strong cursor (7px of
+               ring and dark frame) round words the host magnifies. */
+            .main {
+                padding: 10px 16px;
             }
 
             /* aria-disabled, not disabled: the control stays focusable so

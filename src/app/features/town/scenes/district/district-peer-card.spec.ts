@@ -16,6 +16,8 @@ import { HubWorldScene } from '../hub-world/hub-world.scene';
 import { SQUARE_STATIONS } from '../hub-world/square-stations';
 import { LandingScene } from './landing.scene';
 import { GuildGroundsScene } from './guild-grounds.scene';
+import { GuildHallScene } from './guild-hall.scene';
+import { cornerGuildmateKey } from './guild-corner-layer';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { setVirtualButton, setVirtualPadEnabled } from '../../../../shared/lib/input/virtual-pad';
 import { ghostAtPoint, drawnGhostBox } from './peer-ghosts';
@@ -1029,5 +1031,50 @@ describe('which maps open cards', () => {
             { peerId: 'front', x: 305, y: 310 },
         ]);
         expect(call('peerGhostLabelTop', 'near')).toBe(262);
+    });
+});
+
+describe("a guildmate's card, over the Pokémon standing in for them in the hall (doc 102 §4)", () => {
+    const MATE = { userId: 12, teamName: 'Team Tide', alias: 'Calm Totodile #0031', aliasAvatar: 'Totodile', leaderSpecies: 'Totodile', rankTier: 3 };
+    const KEY = cornerGuildmateKey(12);
+
+    function hall() {
+        const h = standIn({ proto: GuildHallScene.prototype, peers: [] });
+        const body = ghostSprite({ x: 408, y: 238 });
+        const bodies = new Map<string, { sprite: FakeGhost }>([[KEY, { sprite: body }]]);
+        Object.assign(h.scene, {
+            corner: { guildmateAt: (key: string) => (key === KEY && bodies.has(KEY) ? MATE : null) },
+            interactables: { bodyOf: (key: string) => bodies.get(key), get: () => undefined, targets: () => [] },
+        });
+        return { ...h, body, bodies };
+    }
+
+    it('opens on their roster card, anchored on the body, with no party or world needed', async () => {
+        const h = hall();
+        h.company.on = false;
+        expect(h.call('openInteractableCard', KEY)).toBe(true);
+        expect(h.card.target()).toMatchObject({
+            worldPeerId: null, partyMate: false, guildmate: MATE, presence: { name: 'Calm Totodile #0031', species: 'Totodile', rankTier: 3, level: null },
+        });
+        // Body 392..424 × 206..246 world px, drawn at 2× from (100, 50).
+        expect(h.card.anchor()).toEqual({ left: 884, top: 462, right: 948, bottom: 542 });
+        h.call('syncPeerCard');
+        expect(h.card.isOpen()).toBe(true);
+        await settle();
+        expect(h.loadPokemon).toHaveBeenCalledOnce();
+    });
+
+    it('goes when the body does (they were muted or blocked, or walked in)', () => {
+        const h = hall();
+        h.call('openInteractableCard', KEY);
+        h.bodies.delete(KEY);
+        h.call('syncPeerCard');
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('opens nothing for a key nobody stands in for', () => {
+        const h = hall();
+        expect(h.call('openInteractableCard', cornerGuildmateKey(99))).toBe(false);
+        expect(h.card.isOpen()).toBe(false);
     });
 });
