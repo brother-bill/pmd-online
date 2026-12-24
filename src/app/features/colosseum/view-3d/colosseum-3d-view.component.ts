@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, output, viewChild } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { HUD_CHAMPION_PX, HUD_HOP_PANEL_PX, HUD_SCOREBOARD_PX, HUD_SIDE_PANEL_PX, HUD_TOP_PX, PLACEMENT_PANEL_PX } from '../scenes/colosseum.scene';
+import { HUD_HOP_PANEL_PX, HUD_SCOREBOARD_PX, HUD_SIDE_PANEL_PX, HUD_TOP_PX, PLACEMENT_PANEL_PX, championRoomPx } from '../scenes/colosseum.scene';
 import { AssetService } from '../../../core/services/asset.service';
 import { ColosseumHudStore } from '../services/colosseum-hud.store';
 import { ColosseumPlacementStore } from '../services/colosseum-placement.store';
@@ -61,7 +61,7 @@ export class Colosseum3dViewComponent {
 
     private readonly view = inject(Colosseum3dViewService);
     private readonly hud = inject(ColosseumHudStore);
-    private readonly portraitTouch = inject(TouchDeviceService).isPortraitTouch;
+    private readonly touch = inject(TouchDeviceService);
     private readonly placement = inject(ColosseumPlacementStore);
     private readonly assets = inject(AssetService);
     private readonly crashReports = inject(CrashReportService);
@@ -190,7 +190,7 @@ export class Colosseum3dViewComponent {
             const side = (!watching && !champion) || this.hud.panel() !== null ? HUD_SIDE_PANEL_PX : 0;
             const bottom = watching
                 ? HUD_SCOREBOARD_PX + (this.hud.hop() ? HUD_HOP_PANEL_PX : 0)
-                : champion && !this.portraitTouch() ? HUD_CHAMPION_PX : 16;
+                : champion ? championRoomPx(this.touch) : 16;
             rect = { x: 0, y: HUD_TOP_PX, w: DESIGN_W - side, h: DESIGN_H - HUD_TOP_PX - bottom };
         }
         const el = this.host.nativeElement;

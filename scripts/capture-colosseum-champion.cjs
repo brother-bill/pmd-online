@@ -6,7 +6,7 @@
  * and one with it, at one screen size a run:
  *
  *   pnpm run e2e:build
- *   node scripts/capture-colosseum-champion.cjs <build>/browser <out dir> <width>x<height> [2d|3d] [en|es|ja]
+ *   node scripts/capture-colosseum-champion.cjs <build>/browser <out dir> <width>x<height> [2d|3d] [en|es|ja] [with|without]
  *
  * A width under 1000 is a phone: touch, with the on-screen deck pinned.
  * Beside each picture it checks that Continue has the focus, that nothing of
@@ -25,6 +25,8 @@ const OUT = path.resolve(process.argv[3] || 'docs/design/previews/colosseum-cham
 const [WIDTH, HEIGHT] = (process.argv[4] || '1920x1080').split('x').map(Number);
 const VIEW = process.argv[5] || '2d';
 const LANGUAGE = process.argv[6] || 'en';
+/** Both pictures, or only the one named. */
+const BETS = { with: [true], without: [false] }[process.argv[7]] ?? [false, true];
 const PHONE = WIDTH < 1000;
 const PURSE = 1900;
 const ARMY = [
@@ -35,6 +37,8 @@ const ARMY = [
     { species: 'Tyranitar', from: 'recruit' },
     { species: 'Gengar', from: 'recruit' },
 ];
+/** The run's card, pinned: some cards' Finals are nearly out of this army's reach. The bout's own seed stays the game's. */
+const CARD_SEED = Number(process.env.CARD_SEED || 26);
 const RUN_KEY = 'colosseum.run.v3';
 
 const at = (page, id) => page.locator(`[data-testid="${id}"]`).first();
@@ -94,8 +98,10 @@ async function fightFinal(page, bet) {
     await at(page, 'colosseum-placement').waitFor();
     if (bet) {
         await press('colosseum-place-bet');
-        await page.getByRole('dialog').getByRole('button', { name: /^(stake it|apostar|賭ける)$/i }).evaluate(el => el.click());
-        await page.getByRole('dialog').waitFor({ state: 'detached' });
+        const question = page.locator('app-confirm-dialog');
+        // Its yes is the first button.
+        await question.locator('button').first().evaluate(el => el.click());
+        await question.waitFor({ state: 'detached' });
     }
     await press('colosseum-place-start');
     await page.waitForFunction(() => window.__pmdTestApi.colosseumState().run.sealed, undefined, { timeout: 30_000 });
@@ -169,11 +175,15 @@ async function main() {
             });
         });
         await toArena(page);
+        await page.evaluate(seed => {
+            const real = crypto.getRandomValues.bind(crypto);
+            crypto.getRandomValues = array => (array instanceof Int32Array ? array.fill(seed) : real(array));
+        }, CARD_SEED);
         await at(page, 'colosseum-start').evaluate(el => el.click());
         await page.locator('[data-testid^="army-picker-offer-"]').first().evaluate(el => el.click());
         await at(page, 'army-picker-confirm').evaluate(el => el.click());
         await page.waitForFunction(() => window.__pmdTestApi.colosseumState().run?.army.length === 1);
-        for (const bet of [false, true]) {
+        for (const bet of BETS) {
             for (let tries = 1; ; tries++) {
                 await toFinal(page);
                 // The boot helper reads the menu in English, so the language is picked after the first boot.
@@ -185,8 +195,11 @@ async function main() {
                 await page.getByRole('option').first().click();
                 await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'HubWorldScene', undefined, { timeout: 40_000 });
                 await toArena(page);
-                if (await fightFinal(page, bet)) break;
-                if (tries === 6) throw new Error('six Finals lost');
+                if (await fightFinal(page, bet)) {
+                    console.log(`won Final ${tries} on card ${CARD_SEED}`);
+                    break;
+                }
+                if (tries === 15) throw new Error('fifteen Finals lost: this card is too hard, run it again');
             }
             await at(page, 'colosseum-champion').waitFor({ timeout: 90_000 });
             if (VIEW === '3d') {

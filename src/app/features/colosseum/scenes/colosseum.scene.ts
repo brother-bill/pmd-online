@@ -150,8 +150,16 @@ export const HUD_SCOREBOARD_PX = 132;
 export const HUD_SIDE_PANEL_PX = 656;
 /** The hop-in's order panel, over the scoreboard, while the bout waits on it. */
 export const HUD_HOP_PANEL_PX = 370;
-/** The Champion screen along the foot of the arena (none on an upright phone, where it is in the band under it). */
-export const HUD_CHAMPION_PX = 560;
+/**
+ * The Champion screen's room along the foot of the arena (canvas px). A
+ * phone on its side magnifies the HUD more than the canvas, so the same
+ * screen takes more of it; on an upright phone it is in the band under the
+ * canvas and takes none.
+ */
+export function championRoomPx(touch: Pick<TouchDeviceService, 'isPortraitTouch' | 'isPhoneSideways'>): number {
+    if (touch.isPortraitTouch()) return 16;
+    return touch.isPhoneSideways() ? 700 : 570;
+}
 
 /** The gong's sound: the dungeon's own Heal Bell, the one bell in the game's sounds. */
 const GONG_SFX = 'DUN_Heal_Bell';
@@ -196,8 +204,8 @@ export class ColosseumScene extends BaseScene {
     private readonly music = inject(MusicService);
     private readonly trans = inject(TranslationService);
     private readonly battleSfx = inject(BattleSfxService);
-    /** An upright phone: the canvas is a strip, and the Champion screen is under it. */
-    private readonly portraitTouch = inject(TouchDeviceService).isPortraitTouch;
+    /** How the device is held: the room the Champion screen takes. */
+    private readonly touch = inject(TouchDeviceService);
     /** colo3d lane: the 3D view mirrors this scene while it is up. */
     private readonly view3d = inject(Colosseum3dViewService);
     private detach3d: (() => void) | null = null;
@@ -839,7 +847,7 @@ export class ColosseumScene extends BaseScene {
         const watching = stage === 'watching';
         if (this.championShot()) {
             const { w, h } = this.canvasSize();
-            return { x: 0, y: HUD_TOP_PX, w, h: h - HUD_TOP_PX - (this.portraitTouch() ? 16 : HUD_CHAMPION_PX) };
+            return { x: 0, y: HUD_TOP_PX, w, h: h - HUD_TOP_PX - championRoomPx(this.touch) };
         }
         const side = !watching || this.hud.panel() !== null ? HUD_SIDE_PANEL_PX : 0;
         const bottom = watching ? HUD_SCOREBOARD_PX + (this.hud.hop() ? HUD_HOP_PANEL_PX : 0) : 16;
@@ -870,7 +878,7 @@ export class ColosseumScene extends BaseScene {
     /** The camera's room changed (a panel opened or closed): re-fit. */
     private viewKey = '';
     private refitOnViewChange(): void {
-        const key = `${this.hud.stage()}:${this.hud.panel()}:${this.hud.hop() ? 1 : 0}:${this.hud.champion() && this.portraitTouch() ? 1 : 0}`;
+        const key = `${this.hud.stage()}:${this.hud.panel()}:${this.hud.hop() ? 1 : 0}:${this.hud.champion() ? championRoomPx(this.touch) : 0}`;
         if (key === this.viewKey) return;
         const first = this.viewKey === '';
         this.viewKey = key;

@@ -48,6 +48,7 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
             <section #screen
                 class="champion lib-game-focus-strong"
                 [class.sheet]="sheet()"
+                [class.sideways]="sideways()"
                 data-testid="colosseum-champion"
                 aria-labelledby="colosseum-champion-title">
                 <header class="head">
@@ -229,6 +230,19 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                 padding: 10px 28px;
             }
 
+            /* A phone on its side: against the right edge, clear of the deck's
+               L and stick on the left, which stay (TouchDeckYieldService).
+               Design space draws at 0.43 there, so 104px is 44 on screen. */
+            .champion.sideways {
+                right: 16px;
+                left: auto;
+                transform: none;
+            }
+            .sideways .go-on {
+                min-width: 260px;
+                min-height: 104px;
+            }
+
             /* The band under an upright phone's canvas (PmdBandSheetDirective).
                Screen space: its box and its restated tokens are the town
                menu's sheet's (pmd-menu-panel.scss, .ground-menu.sheet), which
@@ -253,12 +267,20 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                 flex-direction: column;
                 justify-content: space-between;
                 gap: 10px;
-                font-size: calc(14px * var(--ui-font-scale, 1));
+                font-size: calc(17px * var(--ui-font-scale, 1));
+                /* Opaque: the deck's stick and buttons are right under it. */
+                background: rgb(16, 24, 48);
                 overscroll-behavior: contain;
+            }
+            .sheet .champion-title {
+                font-size: calc(26px * var(--ui-font-scale, 1));
             }
             .sheet .lede,
             .sheet .member {
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: calc(14px * var(--ui-font-scale, 1));
+            }
+            .sheet .total {
+                font-size: calc(20px * var(--ui-font-scale, 1));
             }
             .sheet .team {
                 grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -283,6 +305,8 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
     ],
 })
 export class ColosseumChampionComponent {
+    private readonly touch = inject(TouchDeviceService);
+
     readonly view = input.required<ChampionView>();
     /** Continue was pressed. */
     readonly continued = output<void>();
@@ -290,7 +314,9 @@ export class ColosseumChampionComponent {
     /** The screen's own box: outside the HUD's DOM while it is a sheet. */
     readonly element = viewChild<ElementRef<HTMLElement>>('screen');
     /** In the band under an upright phone's canvas. */
-    readonly sheet = inject(TouchDeviceService).isPortraitTouch;
+    readonly sheet = this.touch.isPortraitTouch;
+    /** A phone on its side: clear of the stick, which stays, and a finger's size for Continue. */
+    protected readonly sideways = this.touch.isPhoneSideways;
 
     private readonly continueButton = viewChild<ElementRef<HTMLElement>>('continue');
     private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));

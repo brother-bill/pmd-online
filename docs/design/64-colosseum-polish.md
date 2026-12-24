@@ -82,6 +82,19 @@ line, and the gong and the crowd. After other bouts, add one line naming the
 Pokémon that did the most damage. *Built 2026-12-24: the hold on the winners
 (`winnersHoldMs`), which any press skips.*
 
+*The Champion screen, built 2026-12-24, does not ship until the owner has seen
+these pictures:* the six Pokémon in their own coats, the payout line by line,
+Continue, and the arena over it on the gong and the crowd. A lost or drawn Final
+keeps the result box.
+
+| Screen | With the bet | Without it |
+|---|---|---|
+| 1920 × 1080 | [picture](previews/colosseum-champion/with-bet-1920x1080.png), [in 3D](previews/colosseum-champion/with-bet-1920x1080-3d.png) | [picture](previews/colosseum-champion/without-bet-1920x1080.png) |
+| Phone upright, 390 × 844 | [picture](previews/colosseum-champion/with-bet-390x844.png) | [picture](previews/colosseum-champion/without-bet-390x844.png) |
+| Phone sideways, 844 × 390 | [picture](previews/colosseum-champion/with-bet-844x390.png) | [picture](previews/colosseum-champion/without-bet-844x390.png) |
+
+![The Champion screen after a Final won with the bet](previews/colosseum-champion/with-bet-1920x1080.png)
+
 ### 4. Fights end before you can watch or do anything (small)
 
 Bouts play at 3× by default. In one timed run bout 1 lasted **1.1 s**, bout 2
