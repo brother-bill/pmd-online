@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { DecorPiece } from '../rooms/pack-room-decor';
 import { NATURE_FILE } from '../rooms/pack-yard';
-import type { CampStage } from '../../lib/camp-stage';
+import type { CampStage } from '../rooms/yard-camp-stage';
 import { CampYard, campAround } from './camp-yard';
 
 /** A box a meter wide, `height` high and half a meter deep, as a file with one mesh. */

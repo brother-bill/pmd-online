@@ -14,7 +14,7 @@ import { View2dOnlyService } from './view-2d-only.service';
 import type { PlotFacts, PlotFrame, PlotPoint, PlotSceneSource, PlotTap } from './plot-scene-source';
 import type { WalkShadeFrame } from './walk-frame';
 import type { CampCameraFraming } from '../lib/decorate-return';
-import type { CampStage } from '../lib/camp-stage';
+import type { CampStage } from '../view-3d/rooms/yard-camp-stage';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 
 /**

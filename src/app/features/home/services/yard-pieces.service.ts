@@ -2,7 +2,7 @@ import { Injectable, InjectionToken, computed, effect, inject, signal, untracked
 
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { packsOn } from '../../../shared/config/pack-assets';
-import type { CampStage } from '../lib/camp-stage';
+import type { CampStage } from '../view-3d/rooms/yard-camp-stage';
 import type * as YardDrawing from '../view-3d/camp/camp-yard';
 import type { DecorPiece } from '../view-3d/rooms/pack-room-decor';
 import { YARD_ID } from '../view-3d/rooms/pack-yard';

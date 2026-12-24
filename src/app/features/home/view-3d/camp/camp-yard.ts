@@ -8,7 +8,7 @@ import { PackPieces, packLayout, yardGround, type DecorMark } from '../rooms/pac
 import { plainGeometry } from '../rooms/pack-room-set';
 import type { YardBox, YardScenery } from '../rooms/pack-yard-plot';
 import { camp3dYardOffset } from './camp-3d-props';
-import type { CampStage } from '../../lib/camp-stage';
+import type { CampStage } from '../rooms/yard-camp-stage';
 
 /**
  * The yard furnished with the packs' pieces, both ways round: the pieces as
