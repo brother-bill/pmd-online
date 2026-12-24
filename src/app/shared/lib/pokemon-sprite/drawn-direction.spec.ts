@@ -22,7 +22,7 @@ describe('drawnDirection', () => {
         }
     });
 
-    it("draws Farigiraf's missing side rests on the row turned toward the camera", () => {
+    it("draws a missing side on the row turned toward the camera", () => {
         const idle = without('left', 'right');
         expect(drawnDirection('left', idle)).toEqual({ kind: 'sheet', direction: 'down-left' });
         expect(drawnDirection('right', idle)).toEqual({ kind: 'sheet', direction: 'down-right' });
@@ -49,36 +49,33 @@ describe('drawnDirection', () => {
         expect(drawnDirection('left', () => false, { walkHas: () => true })).toEqual({ kind: 'none' });
     });
 
-    it('reads what a manifest entry lacks the way the sprite manager registers it', () => {
+    it('names what a sheet lacks from the rows it draws', () => {
         expect(missingDirections(undefined)).toEqual([]);
         expect(missingDirections(['down'])).toEqual([]);
         expect(missingDirections(['down', 'down-right', 'up-right', 'up', 'up-left', 'down-left'])).toEqual(['right', 'left']);
     });
 });
 
-describe('every sheet on the CDN short of a direction (sprite-sets.json)', () => {
+describe('the core sheets on the CDN (sprite-sets.json, read off the pictures)', () => {
     const sets = SETS as SpriteSets;
-    const gapped = Object.entries(sets.sprites).filter(([, entry]) => entry.directionGaps);
 
-    it("records Farigiraf's Idle without its sides", () => {
-        expect(sets.sprites['0981'].directionGaps?.['0000']).toEqual({ Idle: ['right', 'left'] });
-        expect(gapped.length).toBeGreaterThan(0);
+    it('lack no direction: a gap here is a row that is not in the art, never the manifest\'s word for it', () => {
+        const gapped = Object.entries(sets.sprites).filter(([, entry]) => entry.directionGaps).map(([id]) => id);
+        expect(gapped).toEqual([]);
+        // The gaps were looked for: an emitter that read no picture finds none either.
+        expect(sets.sheets).toBeGreaterThan(15_000);
     });
+});
 
-    it('draws each missing row facing the same side: a row 45° off, or a Walk still facing it', () => {
+describe('a sheet that truly lacks a row', () => {
+    it('faces the same side whichever one or two rows are gone: a row 45° off, or a Walk still', () => {
         const turned: string[] = [];
-        for (const [id, entry] of gapped) {
-            for (const [variant, byAnim] of Object.entries(entry.directionGaps!)) {
-                const walkGaps = (byAnim['Walk'] ?? []) as Direction8[];
-                for (const [anim, gaps] of Object.entries(byAnim)) {
-                    for (const wanted of gaps as Direction8[]) {
-                        const drawn = drawnDirection(wanted, without(...(gaps as Direction8[])), {
-                            walkHas: anim === 'Walk' ? undefined : without(...walkGaps),
-                        });
-                        const ok = drawn.kind === 'walk-still' ||
-                            (drawn.kind === 'sheet' && turn(drawn.direction, wanted) <= 1);
-                        if (!ok) turned.push(`${id} ${variant} ${anim} ${wanted} → ${JSON.stringify(drawn)}`);
-                    }
+        for (const a of ALL) {
+            for (const b of ALL) {
+                for (const wanted of [a, b]) {
+                    const drawn = drawnDirection(wanted, without(a, b), { walkHas: () => true });
+                    const ok = drawn.kind === 'walk-still' || (drawn.kind === 'sheet' && turn(drawn.direction, wanted) === 1);
+                    if (!ok) turned.push(`${a}, ${b}: ${wanted} → ${JSON.stringify(drawn)}`);
                 }
             }
         }

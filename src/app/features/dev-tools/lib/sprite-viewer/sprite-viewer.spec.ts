@@ -107,9 +107,11 @@ describe('the manifest-to-animation list', () => {
         expect(walk.directions).toEqual(PMD_DIRECTIONS);
     });
 
-    it('reads a missing direction list as all eight, and a listed one as written', () => {
+    it('reads a missing direction list as all eight, and a listed one as written, until the sheet is in', () => {
         expect(rows[1].directions).toEqual(PMD_DIRECTIONS);
         expect(rows[2].directions).toEqual(['down']);
+        const drawn = spriteViewerAnimations(MANIFEST, '0000', name => (name === 'Sleep' ? ['down', 'up'] : null));
+        expect(drawn.map(r => r.directions.length)).toEqual([8, 8, 2]);
     });
 
     it("says which loop in the game (the sprite manager's own rule)", () => {
