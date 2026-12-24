@@ -7119,6 +7119,20 @@ export const BALANCE = {
         pouchSlots: 4,
         /** A stall stack's price in Poké, from the purse, by family (§4.4). */
         stallStackPrices: { seed: 80, orb: 150 },
+
+        // ─── Renown (doc 64 §17): looks, never power, never Poké ───
+        /**
+         * The switch, off until the launch ticket: while it is off nothing is
+         * earned, granted or written (`ColosseumRenownService`).
+         */
+        renownOpen: false as boolean,
+        /** Renown for winning each bout, the Final last. A perfect run is 25. */
+        renownPerBout: [1, 2, 3, 4, 5, 10],
+        /**
+         * The Renown each look opens at. After launch a step may go down but
+         * never up: raising one closes a look somebody already has.
+         */
+        renownSteps: { flags: 10, sash: 40, fans: 100, laurel: 250 },
     },
 
     /**

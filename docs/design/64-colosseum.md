@@ -3591,7 +3591,8 @@ FLEET_TICKET_END
 ## §17 Renown
 
 _Planned 2026-12-22 for #6471 by fleet job 11247, after the owner unfroze it
-that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §17.2 holds
+that day ("unfrozen, go ahead. Plan it"). The core is built and switched off
+(§17.7); nothing shows yet. §17.2 holds
 the owner's questions; the rest is written to the recommended answers, and an
 answer that differs wins over the text. §16 is kept for the Daily Card
 (#6469), written on a branch of its own._
@@ -3750,6 +3751,19 @@ Not shared: ticket 4's wardrobe files, the crowd plan, and the new files.
 This plan does not touch `colosseum-army.ts`, `colosseum-army-receipt.ts`,
 the army picker, the presenter or the harness, where most of §15 and §16 is
 built.
+
+### §17.7 As built: the core (2026-12-24)
+
+- `lib/colosseum-renown.ts` holds the pure rules, and
+  `services/colosseum-renown.service.ts` the signals the screen and the arena
+  read: `points`, `openLooks`, `nextLook`, `flags`, `fans`, `unreadable`, and
+  `gain`, what the latest settled bout earned and the look it opened.
+  `choose()` saves an arena choice.
+- The flag colors are as painted, gold, green, violet and teal
+  (`RENOWN_FLAG_COLORS`, with the tints in `RENOWN_FLAG_TINTS`). There is no
+  red and no blue, which say whose side is whose in the pit.
+- A choice shows only while its look is open, and with the switch off every
+  signal says 0 and closed.
 
 ---
 
