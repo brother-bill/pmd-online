@@ -985,6 +985,11 @@ bands satisfy it, and so does the can, whose `buyPrice` is 400 and
 
 ## §8 UI: the crafting dialog
 
+**Since 2026-12-23** the recipe list and the recipe each scroll on their own,
+with the amount and Craft under the recipe (doc 29 §8a), so `pageSize="auto"`
+and the pager below are history. The component's own doc says what the layout
+rests on.
+
 `features/town/ui/dialog/crafting-dialog/crafting-dialog.component.ts`
 is opened by `PlotScene`'s verb dispatcher (`plot.scene.ts:1900-1946`) with
 `DialogService.open<CraftingDialogComponent, CraftingDialogData, void>`. Its
@@ -1404,6 +1409,11 @@ above still hold except where it says so._
 - **Say where a short ingredient comes from.** Under a short input or a
   missing tool: the station that makes it, the haul biomes, the pond, the
   workshop shelf, Kecleon's counter, dungeon floors (`materialSources`).
+  Since 2026-12-23 every material says so, short or not, and the haul names
+  its dungeons (`haulPlaces`, `shared/lib/material-haul/haul-dungeons.ts`,
+  which reads the pool `haulFor` draws from): the unlocked ones, nearest to
+  the start first, three and then "and N more". The rest are only counted.
+  With none unlocked it names the kind of place.
 - **Undiscovered recipes are silhouettes.** The row says only what kind of
   thing it makes ("Undiscovered statue"), the art is a dark shape, and the
   detail names the shelf and the biomes whose clears can teach the scroll.
