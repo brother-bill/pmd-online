@@ -518,10 +518,10 @@ let nextPickerId = 0;
                 overflow-wrap: anywhere;
             }
             .fit.strong {
-                color: var(--pmd-ok, var(--pmd-ok));
+                color: var(--pmd-ok);
             }
             .fit.weak {
-                color: var(--pmd-warn, var(--pmd-warn));
+                color: var(--pmd-warn);
             }
             .num {
                 text-align: end;
