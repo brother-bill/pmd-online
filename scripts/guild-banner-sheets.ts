@@ -9,7 +9,7 @@
  * too many for a picture. Each sheet has all 96 emblems (every shape with
  * every symbol) once, and every color once as the first color and once as the
  * second. `<version>-colors.png` of the version the game uses has all 144
- * color pairs.
+ * color pairs, and `banner-versions.png` the three versions side by side.
  *
  * Three versions were tried (owner, 2026-12-24). `linen-cloth` is the one the
  * game draws; the other two are painted here, from the same parts, only so
@@ -170,6 +170,18 @@ const sheets = new Map<string, Sheet>(VERSIONS.map(version => [`banners-${versio
 sheets.set('banners-linen-cloth-colors', sheetOf(VERSIONS[0], [
     { title: 'Every pair of colors, at real size: the first color down, the second across.', emblems: PAIRS, columns: 12, lines: emblem => [colorName(emblem.primary), `+ ${colorName(emblem.secondary)}`] },
 ], 0));
+
+/** The three versions on the same piece of the hall's back wall, at real size, one emblem. */
+const WALL = { x: 372, y: 92, w: 160, h: 118 };
+const ONE: GuildEmblem = { shape: 'shield', symbol: 'moon', primary: 'navy', secondary: 'gold' };
+sheets.set('banner-versions', {
+    width: 32 + 3 * (WALL.w * REAL + 12), height: 60 + WALL.h * REAL, crop: WALL, real: REAL, large: 0,
+    heads: ['A: dyed cloth, right post', 'B: linen cloth, left post (used)', 'C: wooden sign, brick'].map((text, i) => ({ x: 16 + i * (WALL.w * REAL + 12), y: 32, size: 20, text })),
+    tiles: [VERSIONS[1], VERSIONS[0], VERSIONS[2]].map((version, i) => {
+        const art = version.paint(ONE);
+        return { x: 16 + i * (WALL.w * REAL + 12), y: 46, art: base64(art.data), w: art.width, h: art.height, dx: version.x - WALL.x, dy: version.y - WALL.y, lines: [] };
+    }),
+});
 
 for (const primary of GUILD_EMBLEM_COLORS) {
     for (const secondary of GUILD_EMBLEM_COLORS) {
