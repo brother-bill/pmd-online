@@ -791,7 +791,8 @@ export const WESTERN_CAVE_MEWTWO_KIT: readonly string[] = ['Disable', 'Confusion
  * Teleport, and Cosmoem only Teleport and Cosmic Power, none of which the
  * boss AI casts, so they had nothing but the Tackle fallback beside their
  * target. These are four attacks Lunala, which they grow into, learns by
- * level: two that reach across a room and two for close by (doc 03 §1).
+ * level. Shadow Ball flies down a line, Night Daze hits the tiles around, and
+ * Psychic and Moonblast hit the tile in front (doc 03 §1).
  */
 export const COSMOG_LINE_BOSS_KIT: readonly string[] = ['Psychic', 'Moonblast', 'Shadow Ball', 'Night Daze'];
 
