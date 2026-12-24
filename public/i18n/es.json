@@ -9425,7 +9425,8 @@
                 "claimAtBoard": "(reclámala en el tablón de Spinda)",
                 "milestones": "Hitos",
                 "continue": "Continuar",
-                "nothingOwed": "No queda nada por pagar de esta partida."
+                "nothingOwed": "No queda nada por pagar de esta partida.",
+                "payDaily": "{{earned}} Poké ganados, pagados al cerrar cada día"
             },
             "reward": {
                 "boardTitle": "Tablón de Spinda",

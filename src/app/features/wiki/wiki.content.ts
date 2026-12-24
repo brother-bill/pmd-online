@@ -2197,9 +2197,6 @@ const CAFE_TIMED_DISHES = RECIPES.filter(dish => isTimedDish(dish)).map(dish => 
 /** A share of a dish's pay: `half`, `nothing`, or a percentage. */
 const payShare = (share: number): string => (share === 0 ? 'nothing' : share === 0.5 ? 'half' : percent(share));
 
-/** The first day whose survival multiplier reaches ×1. */
-const CAFE_FULL_PAY_DAY = CAFE.run.survivalMult.byDay.findIndex(mult => mult >= 1) + 1;
-
 // ─── Fishing ───
 
 /** The rods as en.json names them (`story.fishing.rod.*.name`); the spec checks it. */
@@ -3692,9 +3689,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A day’s takings earn up to 3 stars against goals the layout sets. A team’s goals grow with its size: alone they are ${percent(cafeStarTeamShare(1))} of a full kitchen’s. The settings lift them, so three stars mean the same on any setting. With relaxed patience the goals count dishes served instead.`,
                 `A day with no stars is lost. A three-star day gives you one ${listOr(CAFE.starGrantPool.map(id => getItemDef(id)?.name ?? id))}.`,
                 `Every star counts toward the café’s level. Levels ${listAnd(CAFE.levelStars.slice(1).map((_, i) => String(i + 1)))} need ${listAnd(CAFE.levelStars.slice(1).map(String))} stars in all, and each opens new dishes, layouts or upgrades.`,
-                `Each day of a run pays into the Poké you carry when the day closes. Of everything its days earn, a run pays ×${CAFE.run.survivalMult.byDay[0]} if it ends on day 1, rising to ×1 by day ${CAFE_FULL_PAY_DAY}, and ×${CAFE.run.survivalMult.complete} for surviving all ${CAFE.run.days} days, so each day also tops up the days before it.`,
+                `Each day of a run pays its whole share into the Poké you carry when the day closes, win or lose. Surviving all ${CAFE.run.days} days adds a bonus that brings the run to ×${CAFE.run.completeMult} of everything its days paid.`,
                 `Cooking together splits the takings between the chefs, with a party bonus: ${CAFE.partyBonus.slice(1).map((bonus, i) => `×${bonus} for ${i + 2} chefs`).join(', ')}.`,
-                `Pay is full until your café earnings reach ${commas(CAFE.run.fullPayPokePerDay)} Poké in a game day, and half above. A run you walked away from before day ${CAFE_FULL_PAY_DAY} pays the rest, up to ×1, after your first day in another run, or when you next walk into the café ${CAFE.run.staleBankDays} or more game days later.`,
+                `Pay is full until your café earnings reach ${commas(CAFE.run.fullPayPokePerDay)} Poké in a game day, and half above. A run you leave early has nothing more to pay, because its days are paid already.`,
             ] },
             { title: 'Lobby settings', paragraphs: [
                 'The settings help a kitchen that wants more time. They change the star goals, never the pay.',

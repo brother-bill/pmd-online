@@ -36,9 +36,10 @@ export interface RestaurantSummaryMilestone {
 export interface RestaurantSummaryPay {
     /** Everything the run paid, day by day. 0 when its pay was settled before (a reload). */
     total: number;
-    /** The run's shares, before the multiplier. */
+    /** The run's shares: `total` is more only by the bonus for finishing day 10. */
     earned: number;
-    mult: number;
+    /** Poké of it the save could not take yet: it lands on the next walk in. */
+    late?: number;
     newBestRun: boolean;
 }
 

@@ -10,10 +10,12 @@ import { DatabaseService, saveCollections } from '../../../core/services/databas
 import { validatedSaveStorage } from '../../../core/services/database/save-validation';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { SaveService, owedPokeFlag } from '../../../core/services/save/save.service';
+import { writeSaveOwner } from '../../../core/services/sync/save-owner';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { restaurantRecordOf } from '../lib/economy/restaurant-records';
 import { initKitchen, type KitchenState } from '../lib/kitchen/kitchen-machine';
-import { checkpointOf } from '../lib/kitchen/kitchen-run';
+import { checkpointOf, runSeedOf } from '../lib/kitchen/kitchen-run';
+import { UNRECORDED_DAYS_KEY } from './unrecorded-days';
 import { RestaurantRecordsService } from './restaurant-records.service';
 
 /**
@@ -68,6 +70,10 @@ async function cafe() {
         record: async () => restaurantRecordOf((await save.getTownRecords()).restaurant),
         store: async (restaurant: unknown) => save.updateTownRecords({ restaurant: restaurant as never }),
         setFlag: async (flag: string) => save.setStoryFlag(flag, true),
+        /** Every write to the town ledger fails until the next reload: a save the browser closed. */
+        breakSave: () =>
+            vi.spyOn(save as unknown as { mutateTownRecords: () => Promise<unknown> }, 'mutateTownRecords')
+                .mockRejectedValue(new Error('closed')),
         /** The next write to the profile (where the wallet is) fails, as a tab closed on it would. */
         loseNextCredit: () =>
             vi.spyOn(save as unknown as { mutateProfile: () => Promise<unknown> }, 'mutateProfile')
@@ -87,16 +93,14 @@ function closed(day: number, takings: number, status: 'on' | 'lost' | 'complete'
         ...NEW_RUN,
         phase: 'ended',
         score: { ...NEW_RUN.score, takings, stars: 1 },
-        run: { ...NEW_RUN.run!, id, day, status, ledger: ledger(day, takings) },
+        run: { ...NEW_RUN.run!, id, seed: runSeedOf(id), day, status, ledger: ledger(day, takings) },
     };
 }
 
 /** *Close the café* in the planning after `days` days. */
 function retired(days: number, takings: number, id = 'rn1'): KitchenState {
-    return { ...NEW_RUN, phase: 'over', run: { ...NEW_RUN.run!, id, day: days + 1, status: 'retired', ledger: ledger(days, takings) } };
+    return { ...NEW_RUN, phase: 'over', run: { ...NEW_RUN.run!, id, seed: runSeedOf(id), day: days + 1, status: 'retired', ledger: ledger(days, takings) } };
 }
-
-const rate = (day: number) => RUN.survivalMult.byDay[day - 1];
 
 describe('every way out of the café, and where its Poké is', () => {
     afterEach(async () => {
@@ -108,7 +112,7 @@ describe('every way out of the café, and where its Poké is', () => {
     it('a run day is in the wallet when it closes: leaving by the door, on the results or in planning, loses nothing', async () => {
         const c = await cafe();
         await c.records.settle(closed(1, 400), 'unused');
-        expect(await c.wallet()).toBe(Math.round(400 * rate(1)));
+        expect(await c.wallet()).toBe(400);
     });
 
     it('a reload on the results: paid, and looking again pays nothing more', async () => {
@@ -117,7 +121,7 @@ describe('every way out of the café, and where its Poké is', () => {
         c.reload();
         const again = await c.records.settle(closed(1, 400), 'unused');
         expect(again).toMatchObject({ fresh: false, paid: 0 });
-        expect(await c.wallet()).toBe(Math.round(400 * rate(1)));
+        expect(await c.wallet()).toBe(400);
     });
 
     it('starting a new run: the old one is already in the wallet before the new one’s first day closes', async () => {
@@ -126,14 +130,14 @@ describe('every way out of the café, and where its Poké is', () => {
         await c.records.settle(closed(2, 400), 'unused');
         c.reload();
         await c.records.payOwed();
-        expect(await c.wallet()).toBe(Math.round(800 * rate(2)));
+        expect(await c.wallet()).toBe(800);
     });
 
     it('Close the café: the days served are in the wallet already, and closing never pays them again', async () => {
         const c = await cafe();
         for (const day of [1, 2, 3]) await c.records.settle(closed(day, 400), 'unused');
         const before = await c.wallet();
-        expect(before).toBe(Math.round(1200 * rate(3)));
+        expect(before).toBe(1200);
         await c.records.settleRetired(retired(3, 400));
         await c.records.settleRetired(retired(3, 400));
         expect(await c.wallet()).toBe(before);
@@ -143,7 +147,7 @@ describe('every way out of the café, and where its Poké is', () => {
         const c = await cafe();
         await c.records.settle(closed(1, 400), 'unused');
         await c.records.settle(closed(2, 400, 'lost'), 'unused');
-        expect(await c.wallet()).toBe(Math.round(800 * rate(2)));
+        expect(await c.wallet()).toBe(800);
     });
 
     it('day 10: the end pays the completion bonus and nothing of the base again', async () => {
@@ -151,8 +155,8 @@ describe('every way out of the café, and where its Poké is', () => {
         for (let day = 1; day <= 9; day++) await c.records.settle(closed(day, 200), 'unused');
         expect(await c.wallet()).toBe(1800);
         const end = await c.records.settle(closed(10, 200, 'complete'), 'unused');
-        expect(await c.wallet()).toBe(Math.round(2000 * RUN.survivalMult.complete));
-        expect(end.paid).toBe(Math.round(2000 * RUN.survivalMult.complete) - 1800);
+        expect(await c.wallet()).toBe(Math.round(2000 * RUN.completeMult));
+        expect(end.paid).toBe(Math.round(2000 * RUN.completeMult) - 1800);
     });
 
     it('resuming a checkpoint and closing at once: the run is over and off the Continue row, and pays nothing twice', async () => {
@@ -163,7 +167,7 @@ describe('every way out of the café, and where its Poké is', () => {
             { savedAt: 1, palette: { tileset: 't', variant: 'v' } },
         );
         await c.records.saveCheckpoint(planning!);
-        // Another run's day in between, which settles what the first is still owed.
+        // Another run's day in between.
         await c.records.settle(closed(1, 100, 'on', 'rn2'), 'unused');
         const before = await c.wallet();
         await c.records.settleRetired(retired(1, 400));
@@ -171,15 +175,73 @@ describe('every way out of the café, and where its Poké is', () => {
         expect((await c.record()).runs).toEqual([]);
     });
 
-    it('a run left before day 5 pays its rest on walking in a week later, and is left alone until then', async () => {
+    it('a run left early has nothing more to pay, however long it is left', async () => {
         const c = await cafe();
         await c.records.settle(closed(1, 400), 'unused');
-        const first = await c.wallet();
-        c.now.at = new Date(DAY_ONE.getTime() + (RUN.staleBankDays - 1) * 86_400_000);
+        c.now.at = new Date(DAY_ONE.getTime() + 30 * 86_400_000);
         expect(await c.records.payOwed()).toBe(0);
-        c.now.at = new Date(DAY_ONE.getTime() + RUN.staleBankDays * 86_400_000);
-        expect(await c.records.payOwed()).toBe(400 - first);
+        expect((await c.records.settle(closed(1, 100, 'on', 'rn2'), 'unused')).stale).toBe(0);
+        expect(await c.wallet()).toBe(500);
+    });
+
+    it('ten days come to ×1.2 of every share, however slowly they are played and whatever is played between', async () => {
+        const c = await cafe();
+        for (let day = 1; day <= 10; day++) {
+            c.now.at = new Date(DAY_ONE.getTime() + day * 3 * 86_400_000);
+            await c.records.settle(closed(day, 200, day === 10 ? 'complete' : 'on'), 'unused');
+            if (day === 5) await c.records.settle(closed(1, 100, 'lost', 'rn2'), 'unused');
+        }
+        expect(await c.wallet()).toBe(2400 + 100);
+    });
+
+    it('the save cannot be written as the day closes: late, never “already paid”, and paid once on the next walk in', async () => {
+        const c = await cafe();
+        c.breakSave();
+        const day = await c.records.settle(closed(1, 400), 'unused');
+        expect(day).toMatchObject({ fresh: true, late: true, paid: 400, share: 400, starItem: null });
+        // Still closed on the next walk in: nothing is paid, and nothing is forgotten.
+        await expect(c.records.payOwed()).rejects.toThrow('closed');
+        expect(await c.wallet()).toBe(0);
+        c.reload();
+        expect(await c.records.payOwed()).toBe(400);
         expect(await c.wallet()).toBe(400);
+        expect(await c.records.payOwed()).toBe(0);
+        expect((await c.record()).paidServices).toEqual(['rn1:1']);
+        expect(localStorage.getItem(UNRECORDED_DAYS_KEY)).toBeNull();
+    });
+
+    it('two days on a save that comes back between them: the next closed day settles the first', async () => {
+        const c = await cafe();
+        c.breakSave();
+        await c.records.settle(closed(1, 400), 'unused');
+        c.reload();
+        const second = await c.records.settle(closed(2, 300), 'unused');
+        expect(second).toMatchObject({ paid: 300, runTotal: 700 });
+        expect(await c.wallet()).toBe(700);
+    });
+
+    it('a device that will not store the day either still pays it while the tab is open', async () => {
+        const c = await cafe();
+        const broken = c.breakSave();
+        const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+        await c.records.settle(closed(1, 400), 'unused');
+        full.mockRestore();
+        broken.mockRestore();
+        expect(await c.records.payOwed()).toBe(400);
+        expect(await c.records.payOwed()).toBe(0);
+        expect(await c.wallet()).toBe(400);
+    });
+
+    it('a day kept for one account’s save is not paid into another’s', async () => {
+        const c = await cafe();
+        writeSaveOwner(1);
+        c.breakSave();
+        await c.records.settle(closed(1, 400), 'unused');
+        c.reload();
+        writeSaveOwner(2);
+        expect(await c.records.payOwed()).toBe(0);
+        writeSaveOwner(1);
+        expect(await c.records.payOwed()).toBe(400);
     });
 
     it('a one-day service pays when it closes', async () => {
@@ -195,7 +257,7 @@ describe('every way out of the café, and where its Poké is', () => {
         const before = await c.wallet();
         const day = await c.records.settle(closed(1, 400), 'unused');
         expect(day).toMatchObject({ share: 200, capped: 200 });
-        expect((await c.wallet()) - before).toBe(Math.round(200 * rate(1)));
+        expect((await c.wallet()) - before).toBe(200);
     });
 
     it('the ledger written and the credit then failing: the Poké is there on the next walk in, once', async () => {
@@ -236,7 +298,7 @@ describe('every way out of the café, and where its Poké is', () => {
         expect(await c.wallet()).toBe(750);
         // The run goes on, and finishing it adds the bonus on those days and never their base again.
         const end = await c.records.settle(closed(10, 100, 'complete', 'rnOld'), 'unused');
-        expect(end.run?.total).toBe(Math.round(850 * RUN.survivalMult.complete));
-        expect(await c.wallet()).toBe(Math.round(850 * RUN.survivalMult.complete));
+        expect(end.run?.total).toBe(Math.round(850 * RUN.completeMult));
+        expect(await c.wallet()).toBe(Math.round(850 * RUN.completeMult));
     });
 });

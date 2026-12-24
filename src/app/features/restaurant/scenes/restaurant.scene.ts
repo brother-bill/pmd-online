@@ -1240,7 +1240,7 @@ export class RestaurantScene extends DistrictScene {
         this.dialogBusy = true;
         const newest = record.runs?.[0];
         const ref = this.dialogService.open<RestaurantTitleComponent, RestaurantTitleData>(RestaurantTitleComponent, {
-            data: titleDataOf(record.runs, record.tutorialDone === true, newest ? (runPayFor(record, newest.runId)?.paid ?? 0) : 0),
+            data: titleDataOf(record.runs, record.tutorialDone === true, newest ? (runPayFor(record, newest.runId)?.earned ?? 0) : 0),
         });
         this.titleRef = ref;
         const choice = (await firstValueFrom(ref.closed)) as RestaurantTitleChoice | undefined;
@@ -2105,7 +2105,7 @@ export class RestaurantScene extends DistrictScene {
         });
     }
 
-    /** Pay the local chef for the day `state` closed, once however often it is asked. Never rejects. */
+    /** Pay the local chef for the day `state` closed, once however often it is asked. */
     private settleClosedDay(state: KitchenState): Promise<RestaurantPayout> {
         const key = state.run ? `${state.run.id}:${state.run.day}` : this.serviceKey;
         if (this.dayPay?.key !== key) this.dayPay = { key, payout: this.payClosedDay(state) };
@@ -2115,33 +2115,13 @@ export class RestaurantScene extends DistrictScene {
     private async payClosedDay(state: KitchenState): Promise<RestaurantPayout> {
         const tutorial = this.tutorialShift;
         const weekly = this.weeklyShift;
-        try {
-            const payout = await this.records.settle(
-                state,
-                tutorial ? `tutorial:${this.serviceKey}` : this.serviceKey,
-                weekly && { week: weekly.week, devTouched: this.kitchenSession.devTouched },
-            );
-            if (tutorial) await this.records.completeTutorial();
-            return payout;
-        } catch (error) {
-            // An unwritable save must not strand the player behind a closed
-            // door: the results still open, saying nothing was paid.
-            this.crashReports.reportRejection('restaurant/settle-day')(error);
-            return {
-                share: 0,
-                capped: 0,
-                fresh: false,
-                paid: 0,
-                runTotal: null,
-                rate: null,
-                run: null,
-                stale: 0,
-                starItem: null,
-                levelBefore: 0,
-                levelAfter: 0,
-                newBest: false,
-            };
-        }
+        const payout = await this.records.settle(
+            state,
+            tutorial ? `tutorial:${this.serviceKey}` : this.serviceKey,
+            weekly && { week: weekly.week, devTouched: this.kitchenSession.devTouched },
+        );
+        if (tutorial) await this.records.completeTutorial().catch(this.crashReports.reportRejection('restaurant/complete-tutorial'));
+        return payout;
     }
 
     /** Settle the local chef's day, then the results; then the lobby, planning or the door. */
@@ -2204,8 +2184,8 @@ export class RestaurantScene extends DistrictScene {
             await this.showRunSummary(state, {
                 total: payout.run?.total ?? 0,
                 earned: payout.run?.earned ?? 0,
-                mult: payout.run?.mult ?? 1,
                 newBestRun: payout.run?.newBestRun ?? false,
+                ...(payout.late ? { late: payout.paid } : {}),
             });
             if (!this.scene.isActive()) return;
         }
@@ -2223,10 +2203,10 @@ export class RestaurantScene extends DistrictScene {
 
     /** *Close the café* (§13.1): the run is over, its days already paid; then the summary. */
     private async closeRetiredRun(state: KitchenState): Promise<void> {
-        let pay: RestaurantSummaryPay = { total: 0, earned: 0, mult: 1, newBestRun: false };
+        let pay: RestaurantSummaryPay = { total: 0, earned: 0, newBestRun: false };
         try {
             const paid = await this.records.settleRetired(state);
-            pay = { total: paid.total, earned: paid.earned, mult: paid.mult, newBestRun: paid.newBestRun };
+            pay = { total: paid.total, earned: paid.earned, newBestRun: paid.newBestRun };
         } catch (error) {
             this.crashReports.reportRejection('restaurant/settle-retired-run')(error);
         }

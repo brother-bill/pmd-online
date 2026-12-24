@@ -11268,7 +11268,8 @@
                 "claimAtBoard": "(claim it at Spinda's board)",
                 "milestones": "Milestones",
                 "continue": "Continue",
-                "nothingOwed": "Nothing more to pay for this run."
+                "nothingOwed": "Nothing more to pay for this run.",
+                "payDaily": "{{earned}} Poké earned, paid as each day closed"
             },
             "reward": {
                 "boardTitle": "Spinda's Board",

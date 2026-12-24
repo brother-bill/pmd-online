@@ -10,8 +10,8 @@ import type { RestaurantResultsData, RestaurantResultsRun } from './restaurant-r
 
 /**
  * The day result's pay lines (doc 45 §16.4): what went into the wallet as
- * the day closed, why when that is not the day's share, and what the run has
- * paid. Every amount carries the shops' coin (owner, 2026-12-24).
+ * the day closed, the sum on the day that adds the run's bonus, and what the
+ * run has paid. Every amount carries the shops' coin (owner, 2026-12-24).
  */
 describe('RestaurantResultsComponent pay lines', () => {
     afterEach(() => TestBed.resetTestingModule());
@@ -22,7 +22,6 @@ describe('RestaurantResultsComponent pay lines', () => {
         fresh: true,
         paid: 120,
         runTotal: 340,
-        rate: 1,
         run: null,
         stale: 0,
         starItem: null,
@@ -84,8 +83,14 @@ describe('RestaurantResultsComponent pay lines', () => {
         ]);
     });
 
-    it('says why a day paid other than its share', () => {
-        expect(payLines({ ...PAYOUT, paid: 96, rate: 0.8 }, 'on')[1]).toBe('💰 story.restaurant.results.rate');
+    it('gives the sum on the day that adds the bonus for finishing day 10, and on no other', () => {
+        const over = { total: 1200, earned: 1000, completed: true, newBestRun: false };
+        const bonus = { ...PAYOUT, paid: 320, runTotal: null, run: over };
+        expect(payLines(bonus, 'complete')).toEqual([
+            '💰 story.restaurant.results.paidRun',
+            '💰 story.restaurant.results.rate',
+            '💰 story.restaurant.results.runPaid',
+        ]);
     });
 
     it('gives what an earlier run was owed its own line, never as a reason for the day’s pay', () => {
@@ -109,14 +114,14 @@ describe('RestaurantResultsComponent pay lines', () => {
 
     it('says what the run paid once it has ended, with no promise of later pay', () => {
         const lines = payLines(
-            { ...PAYOUT, runTotal: null, run: { total: 460, earned: 460, mult: 1, completed: false, newBestRun: false } },
+            { ...PAYOUT, runTotal: null, run: { total: 460, earned: 460, completed: false, newBestRun: false } },
             'lost',
         );
         expect(lines).toEqual(['💰 story.restaurant.results.paidRun', '💰 story.restaurant.results.runPaid']);
     });
 
     describe('the Weekly Shift (§20.3)', () => {
-        const WEEKLY: RestaurantPayout = { ...PAYOUT, runTotal: null, rate: null, weekly: { kept: true, newBest: true, best: { takings: 120, served: 4 } } };
+        const WEEKLY: RestaurantPayout = { ...PAYOUT, runTotal: null, weekly: { kept: true, newBest: true, best: { takings: 120, served: 4 } } };
 
         it('says what the first try paid, and your best of the week', () => {
             expect(payLines(WEEKLY, null)).toEqual([

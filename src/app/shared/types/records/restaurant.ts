@@ -51,7 +51,7 @@ export interface RestaurantRecordOf<Checkpoint> {
      * the next walk into the café pays each in full (`payOldBanks`).
      */
     bank?: RestaurantBank[];
-    /** What each run has earned and paid so far, one per run id, until the run ends. */
+    /** What each run has earned so far, one per run id, until the run ends; the newest `runPayKept`. */
     runPay?: RestaurantRunPay[];
     /**
      * Pay on the ledger that may not have reached the wallet yet: written in
@@ -77,15 +77,11 @@ export interface RestaurantWeekly {
     paid: boolean;
 }
 
-/** A run's days in Poké: what they earned, and what of it has been paid. */
+/** What a run's settled days have earned, each paid in full as it closed. */
 export interface RestaurantRunPay {
     runId: string;
-    /** Game day key of the run's first settled day; the `staleBankDays` rule reads it. */
-    since: string;
-    /** The settled days' shares, summed, before the survival multiplier. */
+    /** The days' shares, summed: what the bonus for finishing day 10 is counted on. */
     earned: number;
-    /** The Poké this run has paid. */
-    paid: number;
 }
 
 /** One payment on its way to the wallet. `id` is its receipt there (`owedPokeFlag`). */

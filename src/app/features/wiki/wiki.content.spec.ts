@@ -29,7 +29,7 @@ import {
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
-import { budgetedShare, lostLimit, survivalMult } from '../restaurant/lib/kitchen/kitchen-run';
+import { budgetedShare, lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import {
     FISH_TIERS, FISHING_JUNK, FISHING_PRIZES, FISHING_RODS, contestSpeciesForDayKey, rodUnlocked,
 } from '../../shared/config/fishing/fishing.config';
@@ -2034,11 +2034,7 @@ describe('Spinda’s Café', () => {
         expect(prose).toContain(`alone they are ${Math.round(cafeStarTeamShare(1) * 1000) / 10}% of a full kitchen’s`);
         for (const id of R.starGrantPool) expect(prose).toContain(getItemDef(id)!.name);
         expect(prose).toContain(`need ${R.levelStars.slice(1).slice(0, -1).join(', ')} and ${R.levelStars[R.levelStars.length - 1]} stars in all`);
-        // The run's multiplier, read back through `survivalMult`.
-        const fullDay = R.run.survivalMult.byDay.findIndex(mult => mult >= 1) + 1;
-        expect(survivalMult(fullDay, false)).toBe(1);
-        expect(survivalMult(fullDay - 1, false)).toBeLessThan(1);
-        expect(prose).toContain(`×${survivalMult(1, false)} if it ends on day 1, rising to ×1 by day ${fullDay}, and ×${survivalMult(R.run.days, true)} for surviving all ${R.run.days} days`);
+        expect(prose).toContain(`Surviving all ${R.run.days} days adds a bonus that brings the run to ×${R.run.completeMult}`);
         // The party split, read back through `budgetedShare`.
         for (let chefs = 2; chefs <= R.maxChefs; chefs++) {
             expect(budgetedShare(1200, chefs, 0)).toBe(Math.round((1200 / chefs) * R.partyBonus[chefs - 1]));
@@ -2046,7 +2042,7 @@ describe('Spinda’s Café', () => {
         }
         expect(prose).toContain(`reach ${R.run.fullPayPokePerDay.toLocaleString('en')} Poké in a game day, and half above`);
         expect(R.softCapPayMult).toBe(0.5);
-        expect(prose).toContain(`walk into the café ${R.run.staleBankDays} or more game days`);
+        expect(prose).toContain('A run you leave early has nothing more to pay');
     });
 });
 

@@ -1,7 +1,7 @@
 import { MILESTONES } from '../../config/restaurant-quests.config';
 import type { KitchenState } from '../kitchen/kitchen-machine';
 import type { DayResult } from '../kitchen/kitchen-run';
-import { emptyRestaurantRecord, endRun, payRunDay, restaurantRecordOf, settleDay } from './restaurant-records';
+import { earnInRun, emptyRestaurantRecord, endRun, restaurantRecordOf, settleDay } from './restaurant-records';
 import type { PmdRestaurantRecord } from './restaurant-records';
 import {
     addCafeCosmetic,
@@ -37,12 +37,11 @@ function playRun(record: PmdRestaurantRecord, days: number, status: 'lost' | 'co
     let pay = 0;
     for (let day = 1; day <= days; day++) {
         const settled = settleDay(record, { key: `rnA:${day}`, blueprintId: 'diner', takings: 500, stars: 2, chefs: 1 }, DAY);
-        const today = settled.fresh ? payRunDay(settled.record, 'rnA', day, settled.share, DAY) : { record: settled.record, pay: 0 };
-        record = today.record;
-        pay += today.pay;
+        record = settled.fresh ? earnInRun(settled.record, 'rnA', settled.share) : settled.record;
+        pay += settled.share;
     }
     const end = endRun(record, { runId: 'rnA', daysPlayed: days, completed: status === 'complete', takings: days * 500 }, new Date());
-    return { ...end, pay: pay + end.pay };
+    return { ...end, pay: pay + end.bonus };
 }
 
 describe('restaurant rewards (doc 45 §16.4)', () => {
@@ -50,7 +49,7 @@ describe('restaurant rewards (doc 45 §16.4)', () => {
         const first = playRun(emptyRestaurantRecord(), 3, 'lost');
         expect(first.pay).toBeGreaterThan(0);
         const again = endRun(reload(first.record), { runId: 'rnA', daysPlayed: 3, completed: false, takings: 1500 }, new Date());
-        expect(again.pay).toBe(0);
+        expect(again.bonus).toBe(0);
         // Re-settling the same days after the reload pays nothing new either.
         const replay = playRun(reload(first.record), 3, 'lost');
         expect(replay.pay).toBe(0);

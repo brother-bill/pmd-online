@@ -3,6 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { levelUnlocks } from '../../lib/economy/restaurant-records';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
@@ -27,8 +28,8 @@ interface PayLine {
  * It reports; it never computes. Every number comes from the machine's final
  * state (`resultsSummary`) or from what `RestaurantRecordsService` actually
  * paid — a capped share is shown capped, a reload's second look is shown as
- * already paid, and a run day says what went into the wallet and, when that
- * is not the day's share, why.
+ * already paid, and a run day says what went into the wallet and, on the
+ * day that adds the run's bonus, why that is more than its share.
  *
  * Closes with `'continue'` (the lobby; in a run, planning — or back to the
  * lobby once the run is over) or `'leave'` (out of the door; in a run the
@@ -251,8 +252,10 @@ export class RestaurantResultsComponent {
         } else {
             sayPoke('story.restaurant.results.paid', { money: pay.share });
         }
-        if (this.s.run && pay.fresh && !pay.late && pay.rate !== null && today !== pay.share) {
-            sayPoke('story.restaurant.results.rate', { share: pay.share, day: this.s.run.day, mult: pay.rate.toFixed(2) });
+        // The bonus for finishing day 10 is the one time a day pays more than its share.
+        if (this.s.run && pay.run && !pay.late && pay.run.total > pay.run.earned) {
+            const mult = BALANCE.restaurant.run.completeMult.toFixed(2);
+            sayPoke('story.restaurant.results.rate', { share: pay.share, day: this.s.run.day, mult });
         }
         if (pay.capped > 0) sayPoke('story.restaurant.results.capped', { capped: pay.capped });
         if (this.s.chefs > 1 && pay.fresh) {

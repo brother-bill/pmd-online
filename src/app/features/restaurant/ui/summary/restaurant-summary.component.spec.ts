@@ -8,6 +8,55 @@ import { RestaurantRecordsService } from '../../services/restaurant-records.serv
 import { RestaurantSummaryComponent } from './restaurant-summary.component';
 import type { RestaurantSummaryData } from './restaurant-summary.model';
 
+function render(data: RestaurantSummaryData, instant: typeof esInstant): HTMLElement {
+    TestBed.configureTestingModule({
+        imports: [RestaurantSummaryComponent],
+        providers: [
+            { provide: TranslationService, useValue: { instant } },
+            { provide: RestaurantRecordsService, useValue: { cafeName: signal<string | null>(null) } },
+            { provide: DialogRef, useValue: { close: vi.fn() } },
+            { provide: DIALOG_DATA, useValue: data },
+        ],
+    });
+    const fixture = TestBed.createComponent(RestaurantSummaryComponent);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+}
+
+/** What the run paid (doc 45 §16.4): a multiplier only where day 10's bonus is in it. */
+describe('RestaurantSummaryComponent pay lines', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    const shown = (pay: RestaurantSummaryData['pay'], status: RestaurantSummaryData['status']) => {
+        const host = render(
+            { status, remix: false, days: [], survived: 3, takings: 900, bestCombo: null, pay, quests: [], milestones: [] },
+            key => key,
+        );
+        return {
+            lines: [...host.querySelectorAll('.pay p')].map(p => p.textContent?.replace(/\s+/g, ' ').trim()),
+            bonus: host.querySelector('.tally')!.textContent!.includes('story.restaurant.summary.mult'),
+        };
+    };
+
+    it('says a run that ended early paid its shares, with no multiplier', () => {
+        expect(shown({ total: 900, earned: 900, newBestRun: false }, 'lost')).toEqual({
+            lines: ['💰 story.restaurant.summary.pay', '💰 story.restaurant.summary.payDaily'],
+            bonus: false,
+        });
+    });
+
+    it('shows the sum when day 10’s bonus is in it', () => {
+        expect(shown({ total: 1080, earned: 900, newBestRun: false }, 'complete')).toEqual({
+            lines: ['💰 story.restaurant.summary.pay', '💰 story.restaurant.summary.payWhy'],
+            bonus: true,
+        });
+    });
+
+    it('says what the save could not take yet', () => {
+        expect(shown({ total: 900, earned: 900, late: 300, newBestRun: false }, 'lost').lines[1]).toBe('💰 story.restaurant.results.late');
+    });
+});
+
 /** The run summary's milestone rewards: named in the player's language, each piece with its picture. */
 describe('RestaurantSummaryComponent milestone rewards', () => {
     afterEach(() => TestBed.resetTestingModule());
@@ -20,25 +69,14 @@ describe('RestaurantSummaryComponent milestone rewards', () => {
             survived: 10,
             takings: 900,
             bestCombo: null,
-            pay: { total: 100, earned: 100, mult: 1, newBestRun: false },
+            pay: { total: 100, earned: 100, newBestRun: false },
             quests: [],
             milestones: [
                 { id: 'runs_10', furniture: [{ itemId: 'stump_table_indoors', qty: 2 }], accessories: [] },
                 { id: 'serve_critic', furniture: [], accessories: ['critic-beret'] },
             ],
         };
-        TestBed.configureTestingModule({
-            imports: [RestaurantSummaryComponent],
-            providers: [
-                { provide: TranslationService, useValue: { instant: esInstant } },
-                { provide: RestaurantRecordsService, useValue: { cafeName: signal<string | null>(null) } },
-                { provide: DialogRef, useValue: { close: vi.fn() } },
-                { provide: DIALOG_DATA, useValue: data },
-            ],
-        });
-        const fixture = TestBed.createComponent(RestaurantSummaryComponent);
-        fixture.detectChanges();
-        const notes = [...(fixture.nativeElement as HTMLElement).querySelectorAll('section .note')];
+        const notes = [...render(data, esInstant).querySelectorAll('section .note')];
         const table = esInstant(getFurnitureDef('stump_table_indoors')!.nameKey);
         expect(notes.map(note => note.textContent?.trim())).toEqual([`Da: ${table} ×2`, 'Da: Boina de crítico']);
         expect(notes.map(note => note.querySelectorAll('app-item-icon').length)).toEqual([1, 0]);

@@ -10185,15 +10185,13 @@ export const BALANCE = {
             lostToFailBase: 3,
             lostToFailPerChef: 1,
             /**
-             * What a run pays of its days' shares (D5): by the last day
-             * played (index = day − 1), and `complete` for surviving the last.
-             * Each day pays the run up to its row as it closes, so the rows
-             * must never fall from one day to the next.
+             * Finishing the last day brings the run to this × its days' shares
+             * (D5; owner 2026-12-24). Each day has paid its whole share as it
+             * closed, so the bonus is what this adds; any other end adds nothing.
              */
-            survivalMult: {
-                byDay: [0.8, 0.85, 0.9, 0.95, 1, 1, 1, 1, 1, 1],
-                complete: 1.2,
-            },
+            completeMult: 1.2,
+            /** Open runs whose shares are remembered for that bonus, newest last. */
+            runPayKept: 10,
             /** Full pay until the game day's café Poké reaches this, half above (D5). */
             fullPayPokePerDay: 3000,
             /** Checkpoints each player keeps, newest first (§13.4). */
@@ -10215,11 +10213,6 @@ export const BALANCE = {
              * run a newer host starts until it updates).
              */
             playlistMax: 72,
-            /**
-             * A bank from a run you walked away from pays ×1.0 after this many
-             * game days, if you never start or join another run first (§16.4).
-             */
-            staleBankDays: 7,
             /** Pay-once keys (`runId:day`, a service id) each player remembers (§7.3). */
             paidKeysKept: 50,
             /** Longest café name the Sign field takes, in characters (R18) — what the facade's board holds. */

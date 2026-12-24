@@ -9425,7 +9425,8 @@
                 "claimAtBoard": "（パッチールの けいじばんで うけとろう）",
                 "milestones": "マイルストーン",
                 "continue": "つづける",
-                "nothingOwed": "この ランで これいじょうの しはらいは ない。"
+                "nothingOwed": "この ランで これいじょうの しはらいは ない。",
+                "payDaily": "かせいだ {{earned}} ポケ（1にち おわるごとに しはらいずみ）"
             },
             "reward": {
                 "boardTitle": "パッチールの けいじばん",
