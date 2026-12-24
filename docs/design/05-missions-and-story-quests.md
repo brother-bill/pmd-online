@@ -179,10 +179,6 @@ Faithful to the originals' rescue system, but live:
    loot intact. Rescuer gets 30 RP + a reward item mailed to storage.
    Rescued player can send a thank-you item (classic).
 5. Jobs expire after 48h → auto-fail to normal collapse penalty.
-   The money half is of the wallet the team fell with (`walletAtCollapse`,
-   written with the freeze): Poké earned while the SOS waited is kept, and
-   what was spent or banked since is not charged again (player report
-   2026-12-23). An SOS withdrawn by its poster is charged the same way.
 
 Rules added 2026-07-11 (implemented):
 
@@ -191,6 +187,18 @@ Rules added 2026-07-11 (implemented):
   story dungeons are skipped). The **pit stays open** — level-5 copies
   never touch the collapsed team. Resuming OTHER parked runs from the
   expedition board is likewise fine.
+- **The wallet goes down with the team** (owner 2026-12-23, #7710). When an
+  SOS goes up, the whole carried wallet moves into the frozen run beside its
+  bag (`PmdRunState.walletAtCollapse`, `core/services/save/sos-wallet.ts`), so the
+  purse in town reads 0 and fills with what is earned from then on. A rescue,
+  from the board or by code, brings all of it back. Giving up, withdrawing or
+  letting the SOS expire loses it with the run, and never touches the purse in
+  town. Banked Poké is not carried and never moves. Each crossing leaves a
+  receipt in the profile, so a closed tab neither loses nor doubles it. The
+  frozen run stays on its device, so the cloud save counts the held wallet as
+  still in the purse, and a restore brings it back without the run. An SOS
+  from before save schema v23 never moved its wallet: giving it up takes the
+  purse as it is, as before.
 - **No self-rescue.** The server excludes your own posts from
   `GET /pmd/rescues` and rejects self-claims on `POST claim`; the client
   additionally cross-filters via `listMine`.

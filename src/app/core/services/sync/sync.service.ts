@@ -105,6 +105,7 @@ import {
     suspendedRunsToKeep,
     type SuspendedRunNote,
 } from '../save/suspended-runs';
+import { sosWalletAway } from '../save/sos-wallet';
 import { RunStateEvents } from '../database/run-state-events';
 import {
     markOf,
@@ -933,7 +934,7 @@ export class SyncService {
      * has none.
      */
     async buildSaveBlob(): Promise<PmdSaveBlob> {
-        const [profile, roster, bag, storage, missions, progress, home, townRecords, runs] =
+        const [wallet, roster, bag, storage, missions, progress, home, townRecords, parked] =
             await Promise.all([
                 this.save.getProfile(),
                 this.save.getRoster(),
@@ -945,6 +946,11 @@ export class SyncService {
                 this.save.getSyncExtra('townRecords'),
                 this.parkedRunsForBlob(),
             ]);
+        const runs = parked && suspendedRunsForBlob(parked);
+        // A run waiting on an SOS stays on this device, and a restore clears
+        // it. So the cloud copy counts the wallet it holds as still at home:
+        // restoring it can never lose that Poké, nor pay it twice.
+        const profile = { ...wallet, money: wallet.money + sosWalletAway(wallet, parked ?? []) };
         // The slot's lineage stamp (`verified-base.ts`), copied forward as it
         // is: local play never changes it.
         const verifiedBase = readVerifiedBase(this.slot);
@@ -978,10 +984,10 @@ export class SyncService {
         return PmdSaveBlobSchema.parse(blob);
     }
 
-    /** The parked runs a save carries (`suspendedRunsForBlob`), or null when they cannot be read. */
+    /** Every parked run on the device, for `buildSaveBlob`, or null when they cannot be read. */
     private async parkedRunsForBlob(): Promise<PmdRunState[] | null> {
         try {
-            return suspendedRunsForBlob(await this.db.listRunStates());
+            return await this.db.listRunStates();
         } catch {
             return null;
         }

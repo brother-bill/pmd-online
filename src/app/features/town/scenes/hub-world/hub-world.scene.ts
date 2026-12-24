@@ -5219,7 +5219,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             const states = await this.db.listRunStates();
             if (!alive()) return;
             const rows: ExpeditionRow[] = [];
-            const mine = states.some(state => state.status === 'awaiting-rescue') ? await this.rescue.listMine() : [];
+            const sosOpen = states.some(state => state.status === 'awaiting-rescue');
+            // A wallet still on its way into an SOS goes the rest of the way (`save/sos-wallet.ts`).
+            if (sosOpen) await this.save.holdSosWallets(() => this.auth.accountVersion === account);
+            if (!alive()) return;
+            const mine = sosOpen ? await this.rescue.listMine() : [];
             if (!alive()) return;
             const retired: string[] = [];
             for (const state of states) {
@@ -5346,11 +5350,19 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * to tell the player (nothing when the run carried nothing).
      */
     private async returnUnresumableRun(state: PmdRunState, reason: UnresumableReason): Promise<string[]> {
-        const { items, money } = await returnParkedGoods(state, {
+        // A run frozen for a rescue holds the wallet too (`save/sos-wallet.ts`).
+        let wallet: number | null = 0;
+        if (state.status === 'awaiting-rescue') {
+            const account = this.auth.accountVersion;
+            wallet = await this.save.returnSosWallet(state, () => this.auth.accountVersion === account);
+            if (wallet === null) return []; // the save changed hands
+        }
+        const { items, money: found } = await returnParkedGoods(state, {
             returnParkedItems: parked => this.save.returnParkedItems(parked, 'bag'),
             creditParkedRunMoney: parked => this.save.creditParkedRunMoney(parked),
             clearRunState: id => this.db.clearRunState(id),
         });
+        const money = found + wallet;
         if (items === 0 && money === 0) return [];
         const dungeon = this.runDisplayName(state.dungeonId);
         return [
@@ -5482,6 +5494,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             return 'waiting';
         }
         if (job?.status === 'rescued') {
+            // The wallet that went down with the team comes back with the
+            // news, before a thank-you or a resume can ask for it.
+            const account = this.auth.accountVersion;
+            await this.save.returnSosWallet(state, () => this.auth.accountVersion === account);
             return 'rescued';
         }
         if (!job && state.rescueJobId != null) {

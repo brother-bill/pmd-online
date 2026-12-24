@@ -13792,7 +13792,7 @@ export class DungeonScene extends BaseScene {
         const fromBag = offer?.from === 'bag' ? takeOneFromBag(inventory, offer.itemId) : null;
 
         // Freeze the run: loot intact, no penalty, continue offered on rescue
-        await this.db.saveRunState({
+        await this.freezeForRescue({
             ...DungeonScene.parkedRow(this, def),
             inventory: fromBag ?? inventory,
             status: 'awaiting-rescue',
@@ -13813,6 +13813,19 @@ export class DungeonScene extends BaseScene {
         }
         if (code) await this.showRescueCode(code, 'story.rescue.code.board-posted');
         return true;
+    }
+
+    /**
+     * Park the run awaiting rescue, and the whole wallet with it (owner
+     * 2026-12-23, `save/sos-wallet.ts`). The row is the SOS: a wallet that
+     * could not follow is moved by the hub's next look at the run, so a
+     * failure there is reported and never undoes the freeze.
+     */
+    private async freezeForRescue(row: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+        await this.db.saveRunState(row);
+        const account = this.auth.accountVersion;
+        await this.saveService.holdSosWallets(() => this.auth.accountVersion === account)
+            .catch(this.crashReports.reportRejection('dungeon/sos-wallet'));
     }
 
     /**
@@ -13884,7 +13897,7 @@ export class DungeonScene extends BaseScene {
             return false;
         }
 
-        await this.db.saveRunState({
+        await this.freezeForRescue({
             ...DungeonScene.parkedRow(this, def),
             inventory: this.dungeonTurnStore
                 .inventory()

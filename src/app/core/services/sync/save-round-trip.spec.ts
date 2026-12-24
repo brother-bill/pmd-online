@@ -75,6 +75,26 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         expect(await db.store['pmdStorage'].findOne('oran_berry').exec()).toBeNull();
     });
 
+    // Owner 2026-12-23 (#7710): an SOS holds the wallet in its frozen run,
+    // which stays on this device and which a restore clears.
+    it('sends the wallet an SOS holds as still at home, so a restore neither loses nor doubles it', async () => {
+        await seedStoriedProfile();
+        await db.saveRunState({ dungeonId: 'tiny-woods', runSeed: 1, floorNumber: 2, belly: 50, inventory: [], status: 'awaiting-rescue',
+            collapseSettlementId: 'frozen-a', walletAtCollapse: 400 });
+        await save.holdSosWallets();
+        await save.earnMoney(25);
+        expect((await save.getProfile()).money).toBe(25);
+        const wire = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
+        expect(wire.profile.money).toBe(425);
+        expect(wire.suspendedRuns).toEqual([]);
+
+        await save.importBlob(wire, { keepSuspendedRuns: true });
+        expect(await db.listRunStates()).toEqual([]);
+        await save.holdSosWallets();
+        expect((await save.getProfile()).money).toBe(425);
+        expect((await sync.buildSaveBlob()).profile.money).toBe(425);
+    });
+
     /**
      * `SaveService.profileChanges` is what chat's own name and party presence
      * follow (owner, 2026-10-20: a save imported after boot left chat saying

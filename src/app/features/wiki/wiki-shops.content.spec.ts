@@ -402,7 +402,7 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
         it('says a collapse takes all the carried Poké and leaves the bank alone', () => {
             expect(BALANCE.collapseMoneyLossPct).toBe(1);
             const save = source(SAVE);
-            expect(save).toMatch(/patch: \{ money: profile\.money - Math\.floor\(atStake \* BALANCE\.collapseMoneyLossPct\)/);
+            expect(save).toMatch(/money: atHome \+ atStake - Math\.floor\(atStake \* BALANCE\.collapseMoneyLossPct\)/);
             expect(topicText(topic('Your money'))).toContain('you lose all the Poké you carried');
             expect(SHOPS_SECTION.inShort?.[1]).toContain('Banked Poké is safe');
             expect((topic('Your money').links ?? []).map(l => l.href)).toContain('/wiki#exploring');

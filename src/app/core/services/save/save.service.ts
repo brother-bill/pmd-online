@@ -160,6 +160,7 @@ import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
 import type { PmdLocalKind } from '../database/database.schema';
 import { blobSuspendedRuns, mergeSuspendedRuns, parkedRunItemsFlag, parkedRunMoneyFlag, suspendedRunKey } from './suspended-runs';
+import { sosWalletBackFlag, sosWalletHeldFlag } from './sos-wallet';
 import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
 
@@ -3090,10 +3091,70 @@ export class SaveService {
         })) === true;
     }
 
+    /**
+     * Move the wallet of every team waiting on an SOS into its frozen run, or
+     * finish a move a closed tab left halfway (`sos-wallet.ts`). Called with
+     * the freeze and before anything reads a frozen run in town; a run whose
+     * wallet already moved, or is already back, is left as it is.
+     */
+    async holdSosWallets(accountActive: () => boolean = () => true): Promise<void> {
+        await this.db.withSaveMutation(this.db.saveGeneration, accountActive, owned => this.holdSosWalletsOwned(owned));
+    }
+
+    private async holdSosWalletsOwned(owned: () => boolean): Promise<void> {
+        for (const run of await this.db.listRunStates()) {
+            const id = run.collapseSettlementId;
+            if (run.status !== 'awaiting-rescue' || !id || !run.walletAtCollapse) continue;
+            let held = run.walletAtCollapse;
+            for (;;) {
+                // A wallet that shrank since the freeze named its amount can
+                // give only what is left: the run is told first, then debited.
+                const outcome = await this.mutateProfile<'done' | 'back' | number>(profile => {
+                    if (!owned()) return { patch: {}, result: 'done' };
+                    if (profile.storyFlags[sosWalletBackFlag(id)]) return { patch: {}, result: 'back' };
+                    if (profile.storyFlags[sosWalletHeldFlag(id)]) return { patch: {}, result: 'done' };
+                    if (profile.money < held) return { patch: {}, result: profile.money };
+                    return { patch: { money: profile.money - held,
+                        storyFlags: { ...profile.storyFlags, [sosWalletHeldFlag(id)]: true } }, result: 'done' };
+                });
+                if (outcome === 'done') break;
+                held = outcome === 'back' ? 0 : outcome;
+                await this.db.setFrozenWallet(run, held);
+                if (held === 0) break;
+            }
+        }
+    }
+
+    /**
+     * The team was rescued: the wallet its frozen run holds comes back, once.
+     * Resolves to the Poké returned (0 when it held none, or it is already
+     * back), null when the save changed hands first.
+     */
+    async returnSosWallet(
+        state: Pick<PmdRunState, 'id' | 'dungeonId' | 'collapseSettlementId'>,
+        accountActive: () => boolean,
+    ): Promise<number | null> {
+        return this.db.withSaveMutation(this.db.saveGeneration, accountActive, async owned => {
+            await this.holdSosWalletsOwned(owned);
+            const run = await this.db.getRunState(state.dungeonId);
+            const id = run?.collapseSettlementId;
+            if (!owned()) return null;
+            if (!run || !id || id !== state.collapseSettlementId || run.status !== 'awaiting-rescue') return 0;
+            const held = run.walletAtCollapse ?? 0;
+            if (held === 0) return 0;
+            const back = await this.mutateProfile(profile => owned()
+                ? { patch: { money: profile.money + held,
+                    storyFlags: { ...profile.storyFlags, [sosWalletBackFlag(id)]: true } }, result: held }
+                : { patch: {}, result: null });
+            if (back !== null) await this.db.setFrozenWallet(run, 0);
+            return back;
+        });
+    }
+
     /** A frozen collapse is recoverable: each debit/credit carries its receipt
      * in the SAME document write. UI visits never own financial completion.
-     * The money cut is of the wallet the team fell with (`walletAtCollapse`),
-     * and of what is left of it: Poké earned while the SOS waited is kept. */
+     * The money it takes is the wallet the run holds (`sos-wallet.ts`), never
+     * the wallet at home. */
     async settleFrozenCollapse(state: PmdRunState, accountActive: () => boolean): Promise<boolean> {
         const generation = this.db.saveGeneration;
         // An SOS offer a crash left between its writes is finished first, in
@@ -3102,6 +3163,8 @@ export class SaveService {
         const identified = await this.db.withSaveMutation(generation, accountActive, async owned => {
             if (!owned()) return null;
             await this.rescueOffers.reconcileOwned(owned);
+            // Nor may a wallet still halfway into the run be left at home.
+            await this.holdSosWalletsOwned(owned);
             return owned() ? this.db.identifyFrozenCollapse(state) : null;
         });
         if (!identified?.collapseSettlementId) return false;
@@ -3113,8 +3176,10 @@ export class SaveService {
             return this.mutateProfile(profile => {
                 if (!owned()) return { patch: {}, result: false };
                 if (profile.storyFlags[penalty]) return { patch: {}, result: true };
-                const atStake = Math.min(profile.money, frozen.walletAtCollapse ?? profile.money);
-                return { patch: { money: profile.money - Math.floor(atStake * BALANCE.collapseMoneyLossPct),
+                // An SOS from before v23 holds no wallet: its Poké is still at home.
+                const atStake = frozen.walletAtCollapse ?? profile.money;
+                const atHome = profile.money - (frozen.walletAtCollapse === undefined ? atStake : 0);
+                return { patch: { money: atHome + atStake - Math.floor(atStake * BALANCE.collapseMoneyLossPct),
                     storyFlags: { ...profile.storyFlags, [penalty]: true } }, result: true };
             });
         });

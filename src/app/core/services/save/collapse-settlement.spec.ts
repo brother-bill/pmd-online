@@ -219,43 +219,6 @@ describe('durable frozen collapse settlement', () => {
         expect((await next.save.getStorage()).find(row => row.itemId === 'joy_seed')?.qty).toBe(1);
     });
 
-    // Player report 2026-12-23: an SOS given up in the square took about
-    // 15,000 Poké. The team fell with the wallet it carried THEN; what the
-    // player earned in town while the SOS waited was never at stake.
-    it('takes the wallet the team fell with, never what was earned while the SOS waited', async () => {
-        const h = await harness();
-        await h.save.earnMoney(15_000);
-        const next = await h.reload();
-        expect(await next.save.settleFrozenCollapse(h.frozen, () => true)).toBe(true);
-        expect((await next.save.getProfile()).money).toBe(15_000);
-    });
-
-    it('takes only what is left when some of that wallet was spent or banked since', async () => {
-        const h = await harness();
-        await h.save.updateProfile({ money: 80 });
-        expect(await h.save.settleFrozenCollapse(h.frozen, () => true)).toBe(true);
-        expect((await h.save.getProfile()).money).toBe(0);
-    });
-
-    it('keeps the first wallet when the frozen row is written again, and drops it once the run thaws', async () => {
-        const h = await harness();
-        expect(h.frozen.walletAtCollapse).toBe(200);
-        await h.save.earnMoney(500);
-        await h.db.saveRunState(h.frozen);
-        expect((await h.db.getRunState())!.walletAtCollapse).toBe(200);
-        await h.db.saveRunState({ ...h.frozen, status: 'active' });
-        expect((await h.db.getRunState())!.walletAtCollapse).toBeUndefined();
-    });
-
-    it('charges an SOS frozen before the wallet was recorded on the wallet as it is', async () => {
-        const h = await harness();
-        const doc = await (await h.db.collections()).pmdRunState.findOne(h.frozen.id).exec();
-        await doc!.incrementalModify(({ walletAtCollapse: _wallet, ...row }) => row);
-        await h.save.earnMoney(50);
-        expect(await h.save.settleFrozenCollapse((await h.db.getRunState())!, () => true)).toBe(true);
-        expect((await h.save.getProfile()).money).toBe(0);
-    });
-
     it('uses a fresh frozen identity for a later offline collapse with the same seed', async () => {
         const h = await harness();
         expect(await h.save.settleFrozenCollapse(h.frozen, () => true)).toBe(true);

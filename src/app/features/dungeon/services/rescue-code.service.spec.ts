@@ -60,6 +60,8 @@ function harness(
         cancelAnswer?: Partial<RescueJob> | null;
         /** Whether taking an offer back actually brings it home. */
         offerComesBack?: boolean;
+        /** False: the save changed hands before the held wallet came back. */
+        walletComesBack?: boolean;
         /** What the server says about a salted code: its layout seed (the default), or a refusal. */
         layout?: 'answers' | LayoutSeedRefusal;
     } = {},
@@ -79,12 +81,18 @@ function harness(
             else states.push(next);
         },
     };
+    const walletAskedAt: (string | undefined)[] = [];
     const save = {
         acceptMission: async (mission: Mission) => {
             if (acceptResult === 'accepted') missions.push(mission);
             return acceptResult;
         },
         getMissions: async () => [...(seed.carried ?? [])],
+        /** The status of the row when its wallet was asked back: a thawed row holds none. */
+        returnSosWallet: vi.fn(async (state: Pick<PmdRunState, 'id'>): Promise<number | null> => {
+            walletAskedAt.push(states.find(s => s.id === state.id)?.status);
+            return seed.walletComesBack === false ? null : 200;
+        }),
     };
     const progress = {
         whenLoaded: async () => undefined,
@@ -155,6 +163,7 @@ function harness(
         rescue,
         rescueOffers,
         states,
+        walletAskedAt,
         missions,
         launches,
         dialogs,
@@ -388,6 +397,20 @@ describe('an all-clear for an SOS that is also on the board', () => {
     // answer it while the job is still up for anyone to claim.
     const board = (overrides: Partial<PmdRunState> = {}) =>
         runState({ rescueJobId: 42, rescueCode: 'X'.repeat(20), collapseSettlementId: 'settle-1', ...overrides });
+
+    // Owner 2026-12-23 (#7710): a rescue by code brings the wallet back too.
+    it.each([
+        ['a board SOS', board()],
+        ['a code-only SOS', board({ rescueJobId: null })],
+    ])('brings the held wallet home before %s thaws, and thaws nothing without it', async (_label, frozen) => {
+        const kit = harness({ states: [frozen] });
+        expect(await kit.codes.redeemAokCode(aokFor(kit, frozen))).toBe('revived');
+        expect(kit.walletAskedAt).toEqual(['awaiting-rescue']);
+
+        const lost = harness({ states: [frozen], walletComesBack: false });
+        expect(await lost.codes.redeemAokCode(aokFor(lost, frozen))).not.toBe('revived');
+        expect(lost.states[0].status).toBe('awaiting-rescue');
+    });
 
     it('takes the board job down, then thaws the run', async () => {
         const kit = harness({ states: [board()] });

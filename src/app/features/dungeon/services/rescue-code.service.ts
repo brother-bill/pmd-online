@@ -380,6 +380,9 @@ export class RescueCodeService {
         );
         if (!frozen) return 'no-match';
         if (frozen.rescueJobId == null) {
+            // Its wallet first: a thawed row holds none (`save/sos-wallet.ts`).
+            const account = this.auth.accountVersion;
+            if ((await this.save.returnSosWallet(frozen, () => this.auth.accountVersion === account)) === null) return 'no-match';
             const { id: _id, updatedAt: _updatedAt, ...rest } = frozen;
             await this.db.saveRunState({ ...rest, status: 'active' });
             return 'revived';
@@ -416,6 +419,7 @@ export class RescueCodeService {
         );
         if (!now) return 'no-match';
         if (now.rescueRewardItem || !sameAccount()) return 'board-unreachable';
+        if ((await this.save.returnSosWallet(now, sameAccount)) === null) return 'board-unreachable';
         const { id: _id, updatedAt: _updatedAt, ...rest } = now;
         await this.db.saveRunState({ ...rest, status: 'active', rescueJobId: null });
         return 'revived';

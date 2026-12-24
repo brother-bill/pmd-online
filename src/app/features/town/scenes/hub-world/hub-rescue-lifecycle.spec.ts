@@ -35,6 +35,18 @@ describe('hub rescue lifecycle', () => {
         expect(ownsAccount()).toBe(false);
     });
 
+    it('brings the wallet home with the news of a rescue, for the account that is playing', async () => {
+        const returnSosWallet = vi.fn(async (_state: PmdRunState, _active: () => boolean) => 15_000);
+        const scene = Object.assign(Object.create(HubWorldScene.prototype), {
+            auth: { accountVersion: 1 }, save: { returnSosWallet },
+            rescue: { listMine: async () => [{ id: 42, status: 'rescued' }] },
+        }) as HubWorldScene;
+        expect(await HubWorldScene.prototype['resolveRescueStatus'].call(scene, state)).toBe('rescued');
+        expect(returnSosWallet).toHaveBeenCalledExactlyOnceWith(state, expect.any(Function));
+        Object.assign(scene, { auth: { accountVersion: 2 } });
+        expect(returnSosWallet.mock.calls[0][1]()).toBe(false);
+    });
+
     it('names the offer that came back in Spanish for a Spanish player', async () => {
         const confirm = vi.fn(async (_data: { body: string }) => true);
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
@@ -58,7 +70,7 @@ describe('hub rescue lifecycle', () => {
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, auth: { get accountVersion() { return account; } }, scene: { isActive: () => active },
             run: { isActive: () => false }, awaitRejoinFollow: async () => {}, rescueOffers: { reconcile: async () => {} },
-            db: { listRunStates: async () => [state], clearRunState }, save: { mutateProfile, bankToStorage: vi.fn() },
+            db: { listRunStates: async () => [state], clearRunState }, save: { mutateProfile, bankToStorage: vi.fn(), holdSosWallets: async () => {} },
             rescue: { listMine: async () => { await gate; return [{ id: 42, status: 'cancelled' }]; } },
             dialogService: { confirm: async () => true },
         }) as HubWorldScene;

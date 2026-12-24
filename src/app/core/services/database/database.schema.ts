@@ -1173,8 +1173,9 @@ export const pmdRunStateSchema = {
             }, required: ['id', 'money', 'goods', 'members'],
         },
         collapseSettlementId: { type: 'string', maxLength: 64 },
-        /** The wallet the team fell with (v23): the most a given-up or expired
-         *  SOS may take. Absent = frozen before it, or not frozen. */
+        /** The wallet that went down with the team (v23, owner 2026-12-23):
+         *  back on a rescue, lost on a give-up or expiry. Absent = frozen
+         *  before it, or not frozen. */
         walletAtCollapse: { type: 'number', minimum: 0 },
         /** The story descent a parked run is (v13, doc 68 §3.9): its boss
          *  beat, or null for full depth. Absent = parked before it. */

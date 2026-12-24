@@ -549,10 +549,10 @@ export interface PmdRunState {
     /** Persistent identity of this particular frozen run, not its reusable seed. */
     collapseSettlementId?: string;
     /**
-     * The wallet when the team fell (v23), written with the freeze
-     * (`writeRunState`). A given-up or expired SOS takes no more than this:
-     * what was earned in town since was never carried into the dungeon.
-     * Absent = frozen before v23, which is charged on the wallet as it is.
+     * The whole wallet, in the frozen run while its SOS is open (v23, owner
+     * 2026-12-23): named with the freeze (`writeRunState`), moved by
+     * `SaveService.holdSosWallets` (`save/sos-wallet.ts`). Absent = frozen
+     * before v23, whose wallet never moved.
      */
     walletAtCollapse?: number;
     /** Non-resumable, local-only skip recovery manifest. */
@@ -1031,9 +1031,9 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // 2026-12-23 — absent means none has)
             // v22 added optional storyGuest.guards (a cure berry's guard on
             // the story guest, doc 07 §6 — absent means none was up)
-            // v23 added optional walletAtCollapse (the wallet an SOS froze
-            // with, the most giving it up may take, player report 2026-12-23
-            // — absent means frozen before it: the amount is not known)
+            // v23 added optional walletAtCollapse (the wallet goes down with a
+            // team that sends an SOS, owner 2026-12-23 — absent means frozen
+            // before it, whose Poké is still in the wallet)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -2095,6 +2095,14 @@ export class DatabaseService {
         const updated = await doc.incrementalModify(current => current.collapseSettlementId
             ? current : { ...current, collapseSettlementId: crypto.randomUUID() });
         return updated.toJSON() as PmdRunState;
+    }
+
+    /** Caller holds withSaveMutation: what one frozen run holds of the wallet (`save/sos-wallet.ts`). */
+    async setFrozenWallet(state: Pick<PmdRunState, 'id' | 'collapseSettlementId'>, walletAtCollapse: number): Promise<void> {
+        const { pmdRunState } = await this.collections();
+        const doc = await pmdRunState.findOne(state.id).exec();
+        await doc?.incrementalModify(current => current.collapseSettlementId === state.collapseSettlementId
+            ? { ...current, walletAtCollapse } : current);
     }
 
     /** Caller holds withSaveMutation; never remove a replacement frozen run. */
