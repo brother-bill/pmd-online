@@ -3558,7 +3558,12 @@
                 "footer-boss": "reclutado tras vencerlo como jefe",
                 "town_look": "Aspecto en el pueblo: así te ven tú y los demás jugadores en el pueblo. En las mazmorras va tu líder.",
                 "forme": "Forma",
-                "copies": "Ejemplares"
+                "copies": "Ejemplares",
+                "gender": "Género: {{gender}}",
+                "gender-male": "Macho",
+                "gender-female": "Hembra",
+                "gender-none": "Ninguno",
+                "gender-unrecorded": "No consta"
             },
             "rank": {
                 "card": "Rango {{rank}}",

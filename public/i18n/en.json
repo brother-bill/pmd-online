@@ -5407,7 +5407,12 @@
                 "footer-boss": "boss recruit",
                 "town_look": "Town look: how you and other players see you in town. Dungeons use your leader.",
                 "forme": "Forme",
-                "copies": "Copies"
+                "copies": "Copies",
+                "gender": "Gender: {{gender}}",
+                "gender-male": "Male",
+                "gender-female": "Female",
+                "gender-none": "None",
+                "gender-unrecorded": "Not recorded"
             },
             "rank": {
                 "card": "{{rank}} Rank",
