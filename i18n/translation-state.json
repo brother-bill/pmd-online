@@ -10113,6 +10113,8 @@
         "story.home.visit.visibility.set.friends": ["782746cd0aaae7ac","782746cd0aaae7ac"],
         "story.home.visit.visibility.set.private": ["39b17a8e20b59f6b","39b17a8e20b59f6b"],
         "story.home.visit.visibility.set.public": ["940ec188c8047a53","940ec188c8047a53"],
+        "story.home.visit.visibility.unsent.dismiss": ["565339bc4d33d728","565339bc4d33d728"],
+        "story.home.visit.visibility.unsent.text": ["67fc1961c5e91945","67fc1961c5e91945"],
         "story.home.visit.went-home": ["83e7a8e679f309af","83e7a8e679f309af"],
         "story.home.yard.bought": ["f26858916a1f73ff","f26858916a1f73ff"],
         "story.home.yard.buy-label": ["ced971d517024b91","ced971d517024b91"],

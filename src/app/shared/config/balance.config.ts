@@ -8138,11 +8138,13 @@ export const BALANCE = {
      * Sending a change of who may visit again until the server confirms it
      * (`HomeVisitorRetryService`). After a try that got no answer the next
      * ones wait `waitsMs` in turn, and then stop until the next start,
-     * sign-in or return to online. A connection that comes and goes asks at
-     * most once per `onlineGapMs`.
+     * sign-in or return to online. The player is warned after the last of
+     * them, so with four requests that each run out their time
+     * (`homeApiTimeoutMs`) the waits keep that within two minutes. A
+     * connection that comes and goes asks at most once per `onlineGapMs`.
      */
     homeVisitorRetry: {
-        waitsMs: [60_000, 5 * 60_000, 15 * 60_000],
+        waitsMs: [15_000, 30_000, 45_000],
         onlineGapMs: 30_000,
     },
     /** One wallpaper or floor swatch, any theme (doc 22 §5.3). */

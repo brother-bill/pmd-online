@@ -51,6 +51,52 @@ describe('ScreenNoticeService', () => {
         expect(service.shown()).toBe(false);
     });
 
+    describe('a notice that stands', () => {
+        const stand = () => service.show({ text: 'standing', dismissLabel: 'OK', stands: true });
+        const FOREVER = BALANCE.screenNotice.showMs * 100;
+
+        it('stays until the player dismisses it', () => {
+            stand();
+            vi.advanceTimersByTime(FOREVER);
+            expect(service.current()?.text).toBe('standing');
+            service.dismiss();
+            expect(service.current()).toBeNull();
+        });
+
+        it('comes back after a passing notice, marked as said already', () => {
+            stand();
+            expect(service.current()?.returned).toBeFalsy();
+            show('passing');
+            expect(service.current()?.text).toBe('passing');
+            vi.advanceTimersByTime(BALANCE.screenNotice.showMs);
+            expect(service.current()).toMatchObject({ text: 'standing', returned: true });
+        });
+
+        it('waits for the notice already up, and is new when it comes', () => {
+            show('passing');
+            stand();
+            show('another');
+            expect(service.current()?.text).toBe('another');
+            service.dismiss();
+            expect(service.current()?.text).toBe('standing');
+            expect(service.current()?.returned).toBeFalsy();
+        });
+
+        it('is taken down by its handle from behind another', () => {
+            const ref = stand();
+            show('passing');
+            ref.dismiss();
+            expect(service.current()?.text).toBe('passing');
+            service.dismiss();
+            expect(service.current()).toBeNull();
+        });
+
+        it('does not keep a passing notice waiting', () => {
+            stand();
+            expect(service.shown()).toBe(false);
+        });
+    });
+
     it('takes its own duration, and a handle dismisses its own notice', () => {
         const ref = service.show({ text: 'x', dismissLabel: 'OK', durationMs: 500 });
         vi.advanceTimersByTime(499);

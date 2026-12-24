@@ -29,6 +29,13 @@ export interface VisitorSettingNote {
     readonly slot: number;
     /** The server has not confirmed it yet. */
     readonly pending: boolean;
+    /**
+     * The widest setting the server may still hold, as far as this browser
+     * knows; null when it does not. The server's own once it has answered.
+     */
+    readonly atServer: HomeVisibility | null;
+    /** The player was warned that this change has not arrived. */
+    readonly warned: boolean;
 }
 
 /** From nobody to everybody. */
@@ -43,14 +50,18 @@ export function isNarrower(setting: HomeVisibility, other: HomeVisibility): bool
     return WIDTH[setting] < WIDTH[other];
 }
 
+function widest(a: HomeVisibility | null, b: HomeVisibility): HomeVisibility {
+    return a !== null && isNarrower(b, a) ? a : b;
+}
+
 export function readVisitorSetting(account: number): VisitorSettingNote | null {
     try {
         const parsed: unknown = JSON.parse(localStorage.getItem(`${VISITOR_SETTING_KEY_PREFIX}${account}`) ?? 'null');
         if (!isRecord(parsed)) return null;
-        const { setting, id, slot, pending } = parsed;
+        const { setting, id, slot, pending, atServer, warned } = parsed;
         if (!isSetting(setting) || typeof id !== 'string' || typeof slot !== 'number') return null;
         // Anything but a plain "confirmed" is sent again: a repeat is harmless.
-        return { setting, id, slot, pending: pending !== false };
+        return { setting, id, slot, pending: pending !== false, atServer: isSetting(atServer) ? atServer : null, warned: warned === true };
     } catch {
         return null;
     }
@@ -69,13 +80,33 @@ function write(account: number, note: VisitorSettingNote): VisitorSettingNote | 
 
 /** A new change, not confirmed yet. Null when the browser would not keep it. */
 export function noteVisitorSetting(account: number, setting: HomeVisibility): VisitorSettingNote | null {
-    return write(account, { setting, id: mintId(), slot: activeSaveSlot(), pending: true });
+    const before = readVisitorSetting(account);
+    // A change that got no answer may have landed all the same.
+    const atServer = before?.pending ? widest(before.atServer, before.setting) : (before?.atServer ?? before?.setting ?? null);
+    // The same choice picked again is no new thing to be warned about.
+    const warned = before?.pending === true && before.warned && before.setting === setting;
+    return write(account, { setting, id: mintId(), slot: activeSaveSlot(), pending: true, atServer, warned });
 }
 
-/** Mark change `id` confirmed, or owed again. Does nothing once a newer change replaced it. */
-export function markVisitorSetting(account: number, id: string, pending: boolean): void {
+/** Update the note of change `id`. Does nothing once a newer change replaced it. */
+export function markVisitorSetting(
+    account: number,
+    id: string,
+    patch: Partial<Pick<VisitorSettingNote, 'pending' | 'atServer' | 'warned'>>,
+): void {
     const note = readVisitorSetting(account);
-    if (note?.id === id && note.pending !== pending) write(account, { ...note, pending });
+    if (note?.id === id) write(account, { ...note, ...patch });
+}
+
+/** The server may hold `setting` too, whatever the change still owed is. */
+export function widenVisitorSetting(account: number, setting: HomeVisibility): void {
+    const note = readVisitorSetting(account);
+    if (note?.pending) write(account, { ...note, atServer: widest(note.atServer, setting) });
+}
+
+/** Does this change close the home to somebody the server may still let in? */
+export function closesToSomebody(note: VisitorSettingNote): boolean {
+    return note.atServer !== null && isNarrower(note.setting, note.atServer);
 }
 
 /** The account the save on this device is known to belong to; null for a guest's, or while a restore is unfinished. */

@@ -21,11 +21,13 @@ import { starterHomeTheme } from '../../../shared/config/home/starter-home.confi
 import type { StarterHomeTheme } from '../../../shared/config/home/starter-home.config';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import {
+    closesToSomebody,
     isNarrower,
     markVisitorSetting,
     noteVisitorSetting,
     readVisitorSetting,
     savedHomeOwner,
+    widenVisitorSetting,
 } from '../lib/visitor-setting';
 import type { VisitorSettingNote } from '../lib/visitor-setting';
 import { activeSaveSlot } from '../../../core/services/save-slots/save-slot-pointer';
@@ -112,6 +114,12 @@ export const HOME_FRIENDS_AVAILABLE = true;
  *   (yet) the one to go by.
  */
 export type HomeWrite = 'landed' | 'failed' | 'refused' | 'held';
+
+/** One change of who may visit, of one account. */
+export interface VisitorSettingRef {
+    readonly account: number;
+    readonly id: string;
+}
 
 /** The authored rows, projected as directory cards. Always available. */
 export function modelHomeEntries(): HomeDirectoryEntry[] {
@@ -262,6 +270,9 @@ export class HomeService {
      */
     readonly visitorSettingUnsent$ = new Subject<HomeWrite>();
 
+    /** The server answered for the account's setting, or a newer change took its place. */
+    readonly visitorSettingMoved$ = new Subject<void>();
+
     /**
      * Change who may walk through. Going private also asks the server to
      * forget the copy it holds — "private" that leaves a public row behind
@@ -274,15 +285,20 @@ export class HomeService {
      */
     async setVisibility(visibility: HomeVisibility): Promise<void> {
         const account = savedHomeOwner() ?? this.sessionAccount();
+        // The first change here has no note to say what the server holds: the
+        // home as it stood does. Queued ahead of the update, so it reads that.
+        const stood = account !== null && !readVisitorSetting(account) ? this.save.getHome() : null;
         const noted = account !== null && noteVisitorSetting(account, visibility) !== null;
         // Queued in the same tick as the note, so whoever reads the home
         // after reading the note finds this setting in it (`agreedSetting`).
-        await this.save.updateHome({ visibility });
+        const [before] = await Promise.all([stood, this.save.updateHome({ visibility })]);
+        if (account !== null && before) widenVisitorSetting(account, normalizeVisibility(before.visibility));
         if (!noted) {
             // Nobody to note it for, or nowhere to keep it: one try.
             await (visibility === 'private' ? this.goPrivate() : this.publishNow());
             return;
         }
+        this.visitorSettingMoved$.next();
         const sent = await this.sendVisitorSetting();
         if (sent !== 'idle' && sent !== 'landed') this.visitorSettingUnsent$.next(sent);
     }
@@ -293,6 +309,29 @@ export class HomeService {
         const note = account === null ? null : readVisitorSetting(account);
         if (!note) return 'unknown';
         return note.pending ? 'pending' : 'confirmed';
+    }
+
+    /**
+     * The signed-in account's change to warn the player about: it closes the
+     * home to somebody, more than `tries` sends of it got no answer on this
+     * page, and it was not warned about before. Null when there is none.
+     */
+    visitorSettingToWarnOf(tries: number): VisitorSettingRef | null {
+        const account = this.sessionAccount();
+        const note = account === null ? null : readVisitorSetting(account);
+        if (account === null || !note?.pending || note.warned || !closesToSomebody(note)) return null;
+        return this.failed?.id === note.id && this.failed.tries > tries ? { account, id: note.id } : null;
+    }
+
+    /** The player is being warned about this change. Never again, in any tab, after any reload. */
+    markVisitorSettingWarned(change: VisitorSettingRef): void {
+        markVisitorSetting(change.account, change.id, { warned: true });
+    }
+
+    /** Is the warning about this change still true, and its account the one signed in? */
+    visitorSettingWarningStands(change: VisitorSettingRef): boolean {
+        const note = readVisitorSetting(change.account);
+        return this.auth.user()?.id === change.account && note?.id === change.id && note.pending && closesToSomebody(note);
     }
 
     /**
@@ -308,8 +347,10 @@ export class HomeService {
      * replaced (its reconcile has no answer, or a question about it is open).
      * A home is then not published from it. Going private needs no save, so
      * it is sent all the same, and stays noted until the save agrees.
+     * `serverSilent` says the reconcile got no answer: a home that waits for
+     * it has then `failed` to be sent, like a request with no answer.
      */
-    async sendVisitorSetting(saveStands = true): Promise<HomeWrite | 'idle'> {
+    async sendVisitorSetting(saveStands = true, serverSilent = false): Promise<HomeWrite | 'idle'> {
         const account = this.sessionAccount();
         if (account === null) return 'idle';
         const failures = this.settingFailures;
@@ -329,14 +370,17 @@ export class HomeService {
             if (ours && here) note = await this.agreedSetting(account);
             if (!note?.pending) return 'idle';
             // The same change failed while this call waited its turn: whoever sent it waits and asks again.
-            if (this.settingFailures !== failures && this.settingFailed === note.id) return 'idle';
-            const sent = note.setting === 'private' ? await this.takeDown() : ours && here ? await this.putMine() : 'held';
-            if (sent === 'failed') {
-                this.settingFailures++;
-                this.settingFailed = note.id;
-            }
+            if (this.settingFailures !== failures && this.failed?.id === note.id) return 'idle';
+            const waits = here && serverSilent ? 'failed' : 'held';
+            const sent = note.setting === 'private' ? await this.takeDown() : ours && here ? await this.putMine() : waits;
+            if (sent === 'failed') this.countFailure(note.id);
             if (sent !== 'landed' || note.setting !== 'private') return sent;
-            if (!ours && here) return 'held';
+            if (!ours && here) {
+                // Still owed, until the save agrees; but nobody can visit.
+                markVisitorSetting(account, note.id, { atServer: 'private' });
+                this.visitorSettingMoved$.next();
+                return 'held';
+            }
             this.noteLanded(account, note, 'private');
             return 'landed';
         });
@@ -357,7 +401,11 @@ export class HomeService {
             // Changed while the home was read: the two are not a pair.
             if (readVisitorSetting(account)?.id !== note.id) continue;
             if (saved === note.setting) return note;
-            if (isNarrower(saved, note.setting)) return noteVisitorSetting(account, saved);
+            if (isNarrower(saved, note.setting)) {
+                const agreed = noteVisitorSetting(account, saved);
+                this.visitorSettingMoved$.next();
+                return agreed;
+            }
             await this.save.changeHomeIfOwned(() =>
                 readVisitorSetting(account)?.id === note.id ? { visibility: note.setting } : null);
             return readVisitorSetting(account);
@@ -374,13 +422,26 @@ export class HomeService {
         const now = readVisitorSetting(account);
         if (!now) return;
         if (now.id !== sent?.id) {
-            if (now.pending) return; // its own send is on the way
-            markVisitorSetting(account, now.id, true);
+            if (now.pending) {
+                // Its own send is on the way, and will find this.
+                markVisitorSetting(account, now.id, { atServer: setting });
+                return;
+            }
+            markVisitorSetting(account, now.id, { pending: true, atServer: setting });
+            this.countFailure(now.id);
             this.visitorSettingUnsent$.next('failed');
             return;
         }
         // Another slot's home landing replaced the copy the note was about.
-        if (now.setting === setting || now.slot !== activeSaveSlot()) markVisitorSetting(account, now.id, false);
+        if (now.setting === setting || now.slot !== activeSaveSlot()) {
+            markVisitorSetting(account, now.id, { pending: false, atServer: setting });
+            this.visitorSettingMoved$.next();
+        }
+    }
+
+    private countFailure(id: string): void {
+        this.settingFailures++;
+        this.failed = { id, tries: this.failed?.id === id ? this.failed.tries + 1 : 1 };
     }
 
     /** The account the server has named for this session, or null: signed out, or not known (yet, or right now). */
@@ -389,9 +450,9 @@ export class HomeService {
         return this.auth.user()?.id ?? null;
     }
 
-    /** How many sends of a visitor setting failed on this page, and which change the last was. */
+    /** How many sends of a visitor setting failed on this page, and how many in a row were of the last one's change. */
     private settingFailures = 0;
-    private settingFailed: string | null = null;
+    private failed: { readonly id: string; readonly tries: number } | null = null;
 
     private writes: Promise<unknown> = Promise.resolve();
 
