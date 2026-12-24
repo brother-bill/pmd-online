@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { after, test } from 'node:test';
 import { buildSite, compilePageScript, loadPages, main, pageScriptPath, resolveOutDir, STYLESHEET_SOURCE, stylesheetPath } from './build.ts';
 import { moveFacts } from '../../../src/app/features/wiki/lib/move-facts.ts';
-import { moveHref } from '../pages/moves/page.ts';
+import { moveHref, movePath } from '../pages/moves/page.ts';
 import { search } from '../pages/search/search.ts';
 import { htmlLinks, parseHtml, textLinks } from './check.ts';
 import { budgetProblems, isIndexedPath, kib, type SearchIndex } from './search-index.ts';
@@ -82,12 +82,15 @@ test('the real pages build into a fixture build and pass the check, leaving the 
     assert.ok(!indexed.includes(SEARCH_PATH), 'the search page is not in its own index');
     assert.deepEqual(new Set(indexed), new Set(result.pages.map(page => page.path).filter(path => isIndexedPath(path, SEARCH_PATH))));
     // Every move's name, typed into the search, lists that move first, by its
-    // name, and opens its row on its type's page (doc 101 §8 ticket 1). So
-    // does the name with its spaces and hyphens left out.
+    // name, and opens its own page, or its row on its type's page when it has
+    // none (doc 101 §8 tickets 1 and 8). So does the name with its spaces and
+    // hyphens left out.
+    const written = new Set(indexed);
     for (const typed of [(name: string) => name, (name: string) => name.replace(/[\s-]+/g, '')]) {
         const lost = moveFacts().filter(move => {
             const [best] = search(indexPages, typed(move.name));
-            return best?.href !== moveHref(move) || best.row !== move.name;
+            const own = written.has(movePath(move));
+            return best?.href !== (own ? movePath(move) : moveHref(move)) || (own ? best.page.h1 : best.row) !== move.name;
         });
         assert.deepEqual(lost.map(move => typed(move.name)), [], 'moves the search does not find by name');
     }

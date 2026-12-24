@@ -595,7 +595,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/move-facts.ts": {
-            "count": 14,
+            "count": 19,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/region-names.ts": {

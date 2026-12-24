@@ -207,7 +207,7 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
         hashes[page.path] = pageHash(text);
         if (page.image) images.set(origin + page.path, [page.image.url]);
         write(outDir, `${page.path}index.html`, text, written);
-        if (searchPage && isIndexedPath(page.path, SEARCH_PATH)) entries.push(searchEntry(page.path, text, { rows: page.searchRows }));
+        if (searchPage && isIndexedPath(page.path, SEARCH_PATH)) entries.push(searchEntry(page.path, text, { rows: page.searchRows, byName: page.searchByName }));
     };
     for (const { page } of emitted) {
         if (rendered.has(page.path) || page.path === SEARCH_PATH || pathProblem(page.path)) continue;

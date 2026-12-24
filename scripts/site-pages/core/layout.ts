@@ -36,7 +36,8 @@ export function createSiteContext(
         if (byPath.has(path)) return true;
         const fragments = Object.hasOwn(spaTargets, path) ? spaTargets[path] : undefined;
         if (!fragments) return false;
-        return fragment === null || fragments.includes(fragment);
+        // A section may take inputs after a `?` (`#damage-calculator?m=ember`).
+        return fragment === null || fragments.includes(fragment.split('?', 1)[0]);
     };
     return {
         origin,

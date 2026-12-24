@@ -30,17 +30,18 @@ import { pages as aboutPages } from '../about/page.ts';
 import { pages as contentsPages } from '../contents/page.ts';
 import { pages as dungeonPages } from '../dungeons/page.ts';
 import { wikiData } from '../dungeons/wiki-data.ts';
+import { pages as movePages } from '../move/page.ts';
 import { pages as pokemonPages, EVOLVING_LEVEL, LEARNED, SKIPPED } from '../pokemon/page.ts';
 import { pages as sectionPages, sectionPath } from '../wiki-sections/page.ts';
 import { MOVE_LIST_CAPTION, MOVE_LIST_HEADINGS } from './move-list.ts';
-import { moveHref, PARENT_PATH, pages, rangeLabel, typePath } from './page.ts';
+import { moveHref, movePath, noPageText, PARENT_PATH, pages, rangeLabel, typePath } from './page.ts';
 
 const dirs: string[] = [];
 after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
 
 const spa = await spaLinkTargets();
 const pokemon = await pokemonPages();
-const all = [...aboutPages(), ...contentsPages(), ...sectionPages(), ...dungeonPages(), ...pokemon, ...pages()];
+const all = [...aboutPages(), ...contentsPages(), ...sectionPages(), ...dungeonPages(), ...pokemon, ...(await movePages()), ...pages()];
 const site = createSiteContext(all, spa);
 const docs = new Map(pages().map(page => [page.path, parseHtml(renderPage(page, site, { stylesheet: '/s.css' }))]));
 const text = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -155,7 +156,9 @@ test('the implemented and withheld split is the engine’s, with the wiki’s re
     for (const dex of dexMoves) {
         const cell = text(rowOf(dex.name).children[7]);
         if (isMoveImplemented(dex.name)) {
-            assert.equal(cell, 'Works', dex.name);
+            // A move that works and has no page of its own says why, after the word.
+            const why = noPageText(moveByName(dex.name)!, site);
+            assert.equal(cell, why ? `Works. ${why}.` : 'Works', dex.name);
             works++;
             continue;
         }
@@ -173,6 +176,17 @@ test('the implemented and withheld split is the engine’s, with the wiki’s re
     assert.equal(inGameText({ implemented: true, withheldReason: undefined }), 'Works');
 });
 
+test('a row’s name opens the move’s own page when it has one, and is plain text when it has none', () => {
+    let linked = 0;
+    for (const move of moveFacts()) {
+        const link = rowOf(move.name).querySelector('th a');
+        const own = site.page(movePath(move));
+        assert.equal(link?.getAttribute('href'), own?.path, move.name);
+        if (own) linked++;
+    }
+    assert.equal(linked, 757);
+});
+
 test('each page explains the range words it uses and links every other type', () => {
     for (const [path, doc] of docs) {
         const legend = text(doc.querySelector('#range-words + ul'));
@@ -187,7 +201,7 @@ test('each page explains the range words it uses and links every other type', ()
     }
 });
 
-test('the Moves page lists every move once, by name, each opening its row on its type’s page', () => {
+test('the Moves page lists every move once, by name, each opening its own page, or its row on its type’s page and saying why it has none', () => {
     const doc = parseHtml(renderPage(site.page(PARENT_PATH)!, site, { stylesheet: '/s.css' }));
     const list = doc.querySelector('main table.site-move-list')!;
     assert.equal(list, doc.querySelector('main table'), 'the list comes first');
@@ -197,20 +211,31 @@ test('the Moves page lists every move once, by name, each opening its row on its
     assert.equal(listed.length, 892);
     assert.equal(listed.length, MOVE_SUPPORT.total);
     assert.deepEqual(listed.map(row => text(row.querySelector('th a'))), moveFacts().map(move => move.name));
-    let withheld = 0;
+    const reasons = new Map<string, number>();
     moveFacts().forEach((move, i) => {
         const cells = [...listed[i].children];
-        const [path, id] = cells[0].querySelector('a')!.getAttribute('href')!.split('#');
-        assert.ok(docs.get(path)?.getElementById(id), `${move.name} links ${path}#${id}`);
-        // The same facts, in the same words, as the row the name opens.
+        const href = cells[0].querySelector('a')!.getAttribute('href')!;
+        const own = site.page(movePath(move));
+        assert.equal(href, own ? own.path : moveHref(move), move.name);
+        const [path, id] = moveHref(move).split('#');
+        assert.ok(docs.get(path)?.getElementById(id), `${move.name} still has its row at ${path}#${id}`);
+        // The same facts, in the same words, as its row on its type's page.
         const target = [...rowOf(move.name).children].map(text);
         assert.deepEqual(cells.slice(1).map(text), [move.type, ...target.slice(1, 6)], move.name);
-        assert.equal(path, typePath(move.type), move.name);
         const note = cells[0].querySelector('small');
-        assert.equal(note ? text(note) : 'Works', target[7], move.name);
-        if (note) withheld++;
+        assert.equal(note === null, own !== undefined, `${move.name}: a note exactly when it has no page`);
+        if (!note) return;
+        assert.equal(target[7], move.implemented ? `Works. ${text(note)}.` : text(note), move.name);
+        const reason = text(note).startsWith('Withheld: ') ? 'withheld' : text(note);
+        reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
     });
-    assert.equal(withheld, MOVE_SUPPORT.total - MOVE_SUPPORT.implemented, 'a withheld move says why');
+    assert.deepEqual(Object.fromEntries(reasons), {
+        withheld: MOVE_SUPPORT.total - MOVE_SUPPORT.implemented,
+        'No Pokémon learns it here: it is a Max Move': 19,
+        'No Pokémon learns it here: it is a Z-Move': 35,
+        'No Pokémon learns it here: it is what a Pokémon does with no PP left': 1,
+        'No Pokémon learns it here': 31,
+    });
     assert.equal(list.querySelectorAll('[id]').length, 0, 'the headings under the list keep their names to themselves');
 });
 
@@ -233,14 +258,14 @@ test('drawn as blocks on a phone, the list still says which column a fact is fro
     }
 });
 
-test('the ItemList carries every row, in order, with its anchor', () => {
+test('the ItemList carries every row, in order, at the move’s own page or else its anchor', () => {
     for (const page of pages()) {
         const nodes = typeof page.jsonLd === 'function' ? page.jsonLd(site) : page.jsonLd!;
         const list = nodes.find(node => node['@type'] === 'ItemList')!;
         const elements = list.itemListElement as { url: string }[];
         const shown = [...docs.get(page.path)!.querySelectorAll('main tbody tr')];
         assert.equal(list.numberOfItems, shown.length);
-        assert.deepEqual(elements.map(entry => entry.url), shown.map(row => `https://pmd-online.com${page.path}#${row.id}`));
+        assert.deepEqual(elements.map(entry => entry.url), shown.map(row => `https://pmd-online.com${row.querySelector('th a')?.getAttribute('href') ?? `${page.path}#${row.id}`}`));
     }
 });
 

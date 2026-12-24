@@ -54,10 +54,17 @@ export interface SitePage {
      * True for a page whose table rows are things a player looks up by name
      * (the moves of a type): each `<tr id>` that starts with a
      * `<th scope="row">` is a search result of its own, which opens the page
-     * at that row (`search-index.ts`). Every row weighs on
+     * at that row (`search-index.ts`). A row whose name links to a page of
+     * its own is left to that page. Every row weighs on
      * `SEARCH_INDEX_BUDGET`.
      */
     searchRows?: boolean;
+    /**
+     * True for a page about one of many things a player looks up by name (one
+     * move): the search finds it by its h1 as it finds a named row, spaces
+     * and hyphens aside, and lists it after the pages that cover more.
+     */
+    searchByName?: boolean;
 }
 
 /** A page module: `pages/<name>/page.ts`. */
