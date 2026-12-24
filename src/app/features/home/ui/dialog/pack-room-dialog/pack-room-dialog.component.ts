@@ -188,8 +188,8 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
     ],
     template: `
         <app-pmd-dialog-frame [label]="t(heading())" size="screen" scroll="child">
-            @if (allowed && compact()) {
-                <div class="head" pmdDialogHeader style="padding-block: var(--pmd-frame-pad-y)">
+            <div pmdDialogHeader [class.head]="allowed && compact()" [style.padding-block]="allowed && compact() ? 'var(--pmd-frame-pad-y)' : null">
+                @if (allowed && compact()) {
                     <h2 class="title">
                         <button #titleButton type="button" libGameBtn variant="secondary" class="place" data-testid="room-title" [attr.aria-label]="t('packRooms.titlePlace', { name: label(selected()) })" [attr.aria-expanded]="switcher()?.open() ?? false" (click)="switcher()?.flip()" (keydown.escape)="switcher()?.close($event)">
                             <span class="cut">{{ label(selected()) }}</span>
@@ -205,10 +205,10 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             }
                         </div>
                     }
-                </div>
-            } @else {
-                <h2 class="title" pmdDialogHeader>{{ t(heading()) }}</h2>
-            }
+                } @else {
+                    <h2 class="title">{{ t(heading()) }}</h2>
+                }
+            </div>
 
             @if (!allowed) {
                 <p class="note" role="status" data-testid="pack-room-locked">{{ t('packRooms.locked') }}</p>
