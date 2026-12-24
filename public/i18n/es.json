@@ -827,7 +827,8 @@
                 "haul": "superar mazmorras de {{biomes}}",
                 "line": "Cómo conseguirlo: {{sources}}",
                 "shop": "el mostrador de Kecleon",
-                "workshop": "el estante del taller de Kecleon"
+                "workshop": "el estante del taller del Bazar de Sudowoodo",
+                "wares": "Bazar de Sudowoodo"
             },
             "kind": {
                 "cosmetic": "Pieza de vestuario",
@@ -838,7 +839,7 @@
                 "tool": "herramienta"
             },
             "learn": {
-                "scroll-haul": "Aún no has aprendido esta receta. El estante del taller de Kecleon vende su pergamino de receta, y superar mazmorras de {{biomes}} puede hacer que aparezca uno.",
+                "scroll-haul": "Aún no has aprendido esta receta. El estante del taller del Bazar de Sudowoodo vende su pergamino de receta, y superar mazmorras de {{biomes}} puede hacer que aparezca uno.",
                 "rank": "Aún no has aprendido esta receta. La aprenderás al alcanzar el rango {{rank}}.",
                 "story": "Aún no has aprendido esta receta. La aprenderás a medida que avance la historia."
             },
