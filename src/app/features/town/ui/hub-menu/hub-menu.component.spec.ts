@@ -47,6 +47,8 @@ import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { TownTravelService, type TownTravelRow } from '../../services/town-travel.service';
 import { TOWN_TRAVEL_STOPS, isTravelStopHere } from '../../config/town-travel';
 import { CARRIED_EGG } from '../../../../core/services/town-ledger/carried-egg';
+import { HeldItemService, type HeldItemOutcome } from '../../../dungeon/services/held-item/held-item.service';
+import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import type { EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
@@ -188,6 +190,8 @@ function harness(options: {
         } },
         { provide: ONLINE_FEATURES, useValue: options.online ?? true },
         { provide: TownTravelService, useValue: { rows: options.travelRows ?? (async () => []) } },
+        // The real one brings the account session with it.
+        { provide: HeldItemService, useValue: { isStuck: () => false, take: vi.fn() } },
         ...(options.itemBindings
             ? [{ provide: CARRIED_EGG, useValue: {
                 walking: async () => null,
@@ -2425,7 +2429,9 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
     it('gives a move that does not rank no chip and no bar, and its detail says so', async () => {
         const { rankLine, row, fixture } = await openMoves();
         expect(row('Growl').querySelector('app-move-rank-meter')).toBeNull();
-        row('Growl').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+        // A mouse the player moves: from somewhere else, onto the row.
+        document.dispatchEvent(new PointerEvent('pointermove', { clientX: 5, clientY: 5 }));
+        row('Growl').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', clientX: 40, clientY: 90 }));
         fixture.detectChanges();
         expect(rankLine()).toBe("Doesn't rank");
     });
@@ -2850,5 +2856,158 @@ describe('hub menu — exclusive items in the Bag', () => {
         ]);
         expect(wrongSpecies.info().startsWith('Helps nobody on this team. ')).toBe(true);
         wrongSpecies.fixture.destroy();
+    });
+});
+
+describe('hub menu — the Bag lists what the team is holding (owner 2026-12-24)', () => {
+    /** A save the fake take moves the item in, as `HeldItemService` does over the real one. */
+    function setup(options: {
+        bag?: { itemId: string; qty: number }[];
+        mate?: { heldItem?: string; heldItemSticky?: boolean; nickname?: string };
+        refuse?: 'no-room' | 'stuck';
+    } = {}) {
+        const state = { bag: options.bag ?? [{ itemId: 'oran_berry', qty: 3 }], held: options.mate?.heldItem ?? null as string | null };
+        const mate = () => ({ ...PARTY[1], ...options.mate, heldItem: state.held });
+        const take = vi.fn(async (_id: string): Promise<HeldItemOutcome> => {
+            const itemId = state.held!;
+            if (options.refuse) return { kind: 'refused', reason: options.refuse, name: 'Charmander', held: itemId };
+            state.bag = [...state.bag, { itemId, qty: 1 }];
+            state.held = null;
+            return { kind: 'took', name: 'Charmander', itemId };
+        });
+        const pad = new Subject<{ type: string; action: string }>();
+        const openDialog = vi.fn();
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            pad,
+            openDialog,
+            instant: enInstant,
+            extra: [
+                { provide: SaveService, useValue: {
+                    getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
+                    getBag: async () => state.bag,
+                    getParty: async () => [PARTY[0], mate()],
+                } },
+                { provide: HeldItemService, useValue: { take, isStuck: (m: { heldItem?: string; heldItemSticky?: boolean }) => !!m.heldItem && m.heldItemSticky === true } },
+                { provide: PortraitLoaderService, useValue: { getManifest: async () => null } },
+            ],
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const bagButton = () =>
+            [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'Bag')!;
+        return {
+            fixture, root, key, pad, take, openDialog, bagButton,
+            labels: () => [...root.querySelectorAll('.menu-scroll .item-entry')].map(row => row.getAttribute('aria-label')),
+            selected: () => root.querySelector('.menu-scroll .item-entry.selected')?.getAttribute('aria-label'),
+            box: (part: string) => root.querySelector(`app-item-box .${part}`)?.textContent?.trim(),
+            open: async () => {
+                key('Escape');
+                await vi.waitFor(() => {
+                    fixture.detectChanges();
+                    expect(bagButton().disabled).toBe(false);
+                });
+                bagButton().click();
+                fixture.detectChanges();
+            },
+        };
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('before the stacks, with the holder named, the cursor on the first row, and says what a press does', async () => {
+        const view = setup({ mate: { heldItem: 'power_band', nickname: 'Ember' } });
+        await view.open();
+        expect(view.labels()).toEqual(['Power Band, Held by Ember', 'Oran Berry, 3']);
+        expect(view.root.querySelector('app-bag-holder .words')?.textContent).toBe('Held by Ember');
+        expect(view.selected()).toBe('Power Band, Held by Ember');
+        expect(view.box('town')).toBe('Tap, Enter or Ⓐ to take it back into the bag.');
+    });
+
+    it('a press takes it into the bag, and the cursor follows it so the next press gives it on', async () => {
+        const view = setup({ bag: [{ itemId: 'apple_red', qty: 1 }, { itemId: 'oran_berry', qty: 3 }], mate: { heldItem: 'power_band' } });
+        await view.open();
+        view.pad.next({ type: 'down', action: 'hubMenuConfirm' });
+        await vi.waitFor(() => {
+            view.fixture.detectChanges();
+            expect(view.box('notice')).toBe('Took the Power Band back.');
+        });
+        expect(view.take).toHaveBeenCalledExactlyOnceWith('mate');
+        expect(view.selected()).toContain('Power Band, 1');
+        expect(view.labels()).toHaveLength(3);
+        expect(view.root.querySelector('[role="status"]')?.textContent).toBe('Took the Power Band back.');
+        // The line goes when the cursor does.
+        view.key('ArrowUp');
+        view.key('ArrowDown');
+        expect(view.box('notice')).toBeUndefined();
+        view.key('Enter');
+        expect(view.openDialog).toHaveBeenCalledWith(TownItemUseDialogComponent, expect.objectContaining({ data: { itemId: 'power_band', source: 'bag' } }));
+    });
+
+    it('a mouse at rest over the rebuilt list does not pull the cursor off it; a moved one does', async () => {
+        const view = setup({ mate: { heldItem: 'power_band' } });
+        await view.open();
+        const at = (index: number) => view.root.querySelectorAll<HTMLElement>('.menu-scroll .item-entry')[index];
+        document.dispatchEvent(new PointerEvent('pointermove', { clientX: 40, clientY: 90.6 }));
+        at(0).click();
+        await vi.waitFor(() => {
+            view.fixture.detectChanges();
+            expect(view.box('notice')).toBe('Took the Power Band back.');
+        });
+        const enter = (clientY: number) => {
+            at(0).dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', clientX: 40, clientY }));
+            view.fixture.detectChanges();
+        };
+        enter(90.6);
+        expect(view.selected()).toContain('Power Band');
+        enter(60);
+        expect(view.selected()).toContain('Oran Berry');
+    });
+
+    it('a full bag keeps it on and says why', async () => {
+        const view = setup({ mate: { heldItem: 'power_band' }, refuse: 'no-room' });
+        await view.open();
+        view.key('Enter');
+        await vi.waitFor(() => {
+            view.fixture.detectChanges();
+            expect(view.box('notice')).toBe('Your bag has no free slot for the Power Band. Make room first.');
+        });
+        expect(view.selected()).toBe('Power Band, Held by Charmander');
+        // The Escape that dismissed the make-room panel leaves the Bag up.
+        const answered = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+        answered.preventDefault();
+        view.fixture.componentInstance.onGlobalKeydown(answered);
+        view.fixture.detectChanges();
+        expect(view.box('notice')).toContain('no free slot');
+    });
+
+    it('a stuck one is marked, and the box says why before any press', async () => {
+        const view = setup({ mate: { heldItem: 'power_band', heldItemSticky: true }, refuse: 'stuck' });
+        await view.open();
+        expect(view.labels()[0]).toBe('Power Band, Held by Charmander, Stuck');
+        expect(view.box('notice')).toContain('stuck to Charmander');
+        expect(view.box('town')).toBeUndefined();
+    });
+
+    it('Sort leaves the held items first, and the cursor on the item it was on', async () => {
+        const view = setup({
+            bag: [{ itemId: 'reviver_seed', qty: 1 }, { itemId: 'oran_berry', qty: 3 }],
+            mate: { heldItem: 'power_band' },
+        });
+        await view.open();
+        view.key('ArrowDown');
+        expect(view.selected()).toBe('Reviver Seed, 1');
+        view.key('s');
+        expect(view.labels()).toEqual(['Power Band, Held by Charmander', 'Oran Berry, 3', 'Reviver Seed, 1']);
+        expect(view.selected()).toBe('Reviver Seed, 1');
+    });
+
+    it('an empty bag still opens on what the team holds', async () => {
+        const view = setup({ bag: [], mate: { heldItem: 'power_band' } });
+        await view.open();
+        expect(view.labels()).toEqual(['Power Band, Held by Charmander']);
     });
 });

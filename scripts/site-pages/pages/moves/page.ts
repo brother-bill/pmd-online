@@ -2,6 +2,9 @@
  * `/wiki/moves/<type>/` (#5123): one page per move type, under the `moves`
  * wiki section's page (`/wiki/moves/`, written by `pages/wiki-sections/`).
  *
+ * The facts, and the words for them, are `features/wiki/lib/move-facts.ts`,
+ * which the game's wiki reads too; this module only lays them out.
+ *
  * The moves are the ones the wiki's own Moves section counts: every
  * generation-9 move of `pmdGenerations` (`MOVE_SUPPORT.total`). Each is one
  * table row, anchored by its name in @pkmn's id form (`moveAnchor`:
@@ -18,25 +21,29 @@
  *   `pmd-move-descriptions.ts` (or a hand override's), @pkmn's short
  *   description for a move that table does not cover;
  * - whether it works in the game, `isMoveImplemented`, and for a withheld
- *   move the reason the in-game wiki gives (`MOVE_SUPPORT.blocked`, the
- *   buckets of its `BLOCKED_MOVES` table).
+ *   move the reason the in-game wiki gives (`blockedReason`, the buckets of
+ *   its `BLOCKED_MOVES` table).
  *
  * The site search lists every row by the move's name and opens it here
  * (`searchRows`).
  *
- * `learnedMoves` is the level-up list a species page shows ("Moves it
- * learns", `pages/pokemon/`), linking here through `moveHref`.
+ * A species page's level-up list ("Moves it learns", `pages/pokemon/`) links
+ * here through `moveHref`.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 
 import type { TypeName } from '@pkmn/data';
 
-import { isMoveImplemented } from '../../../../src/app/features/dungeon/lib/turn-system/move-support.ts';
-import { MOVE_SUPPORT } from '../../../../src/app/features/wiki/wiki.content.ts';
-import { getPMDMove, moveDetails, pmdGenerations } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-adapter.ts';
-import { moveDamageRule } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-power.ts';
-import { levelUpLearnset } from '../../../../src/app/shared/lib/pokemon-data/pmd-learnset.ts';
+import {
+    inGameText,
+    MOVE_TYPES,
+    NO_DESCRIPTION,
+    RANGE_MEANINGS,
+    RULE_POWER,
+    typeMoves,
+    type MoveFacts,
+} from '../../../../src/app/features/wiki/lib/move-facts.ts';
 import type { PMDMoveRange } from '../../../../src/app/shared/lib/pokemon-data/pmd-types.ts';
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
@@ -44,31 +51,6 @@ import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
 
 /** The `moves` wiki section's page, which these pages sit under. */
 export const PARENT_PATH = '/wiki/moves/';
-
-/** The generation the engine reads moves from (`isMoveImplemented`'s default). */
-const GEN = 9;
-
-/** The eighteen types, in the games' usual order: the order of the pages. */
-export const MOVE_TYPES: readonly TypeName[] = [
-    'Normal',
-    'Fire',
-    'Water',
-    'Electric',
-    'Grass',
-    'Ice',
-    'Fighting',
-    'Poison',
-    'Ground',
-    'Flying',
-    'Psychic',
-    'Bug',
-    'Rock',
-    'Ghost',
-    'Dragon',
-    'Dark',
-    'Steel',
-    'Fairy',
-];
 
 /** The site path of a type's page. */
 export function typePath(type: string): SitePath {
@@ -91,26 +73,6 @@ function readRangeLabels(): Readonly<Record<PMDMoveRange, string>> {
     return out;
 }
 
-/**
- * What each range word means on the grid, from the range comments in
- * `pmd-types.ts` and `RangeResolver`. A line stops at a wall. A mapped `Record`, so a new range
- * does not compile until it has a line here.
- */
-export const RANGE_MEANINGS: Readonly<Record<PMDMoveRange, string>> = {
-    'front-1': 'the tile in front of the user',
-    'front-1-wide': 'the tile in front and the two tiles diagonal to it',
-    'front-2': 'a straight line up to two tiles ahead, stopping at the first Pokémon it reaches',
-    'front-area': 'a fan of six tiles ahead: the front three and the row behind them',
-    'front-10': 'a straight line up to ten tiles ahead, stopping at the first Pokémon it reaches',
-    'front-10-piercing': 'a straight line up to ten tiles ahead, through every Pokémon in it',
-    'front-endlessly': 'a straight line until it reaches a wall or a Pokémon',
-    'around-1': 'the eight tiles around the user',
-    'around-2': 'every tile within two of the user',
-    room: 'the whole room the user is in, or the tiles within two of it in a corridor',
-    floor: 'the whole floor',
-    self: 'the user alone',
-};
-
 let rangeLabels: Readonly<Record<PMDMoveRange, string>> | undefined;
 
 /** The move card's word for a range. */
@@ -118,141 +80,9 @@ export function rangeLabel(range: PMDMoveRange): string {
     return (rangeLabels ??= readRangeLabels())[range];
 }
 
-/**
- * A move's row id: its name lowercased with everything but letters and
- * digits dropped, which is @pkmn's `toID`. That is the dex id for every move
- * but the seventeen Hidden Power types, which share the id `hiddenpower`
- * (`Hidden Power Bug` is `#hiddenpowerbug`).
- */
-export function moveAnchor(name: string): string {
-    return name.toLowerCase().replace(/[^a-z0-9]+/g, '');
-}
-
-/** One move as a row shows it. */
-export interface MoveFacts {
-    /** The row's anchor, `moveAnchor(name)`. */
-    id: string;
-    name: string;
-    type: TypeName;
-    category: string;
-    /** The power cell: a number, `Varies`, `Fixed`, `KO` or `—`. */
-    power: string;
-    /** `Sure hit` or `<n>%`. */
-    accuracy: string;
-    pp: number;
-    range: PMDMoveRange;
-    description: string | undefined;
-    implemented: boolean;
-    /** The in-game wiki's reason, for a withheld move. */
-    withheldReason: string | undefined;
-}
-
-/** What the power cell says for a move whose damage follows a rule. */
-export const RULE_POWER = { fixed: 'Fixed', ohko: 'KO', other: 'Varies' } as const;
-
-/** The power cell: the move card's number, a rule's word, or a dash for a status move. */
-export function powerText(move: { id: string; category: string; basePower: number }): string {
-    if (move.category === 'Status') return '—';
-    const rule = moveDamageRule(move.id);
-    if (rule === 'fixed') return RULE_POWER.fixed;
-    if (rule === 'ohko') return RULE_POWER.ohko;
-    if (rule) return RULE_POWER.other;
-    return move.basePower > 0 ? String(move.basePower) : '—';
-}
-
-/** The accuracy cell: 0 is a sure hit. */
-export function accuracyText(accuracy: number): string {
-    return accuracy === 0 ? 'Sure hit' : `${accuracy}%`;
-}
-
-/** The in-game wiki's reason for each withheld move, read off `MOVE_SUPPORT.blocked`. */
-function withheldReasons(): Map<string, string> {
-    const byName = new Map<string, string>();
-    for (const [reason, names] of MOVE_SUPPORT.blocked) for (const name of names) byName.set(name, reason);
-    return byName;
-}
-
-let allMoves: readonly MoveFacts[] | undefined;
-let byName: ReadonlyMap<string, MoveFacts> | undefined;
-
-/** Every move, by name. */
-export function moveFacts(): readonly MoveFacts[] {
-    if (allMoves) return allMoves;
-    const reasons = withheldReasons();
-    allMoves = [...pmdGenerations.get(GEN).moves]
-        .map((dex): MoveFacts => {
-            const move = getPMDMove(dex.name, GEN);
-            const details = moveDetails(dex.name, GEN);
-            const implemented = isMoveImplemented(dex.name, GEN);
-            return {
-                id: moveAnchor(dex.name),
-                name: dex.name,
-                type: move.type,
-                category: move.category,
-                power: powerText(move),
-                accuracy: accuracyText(move.accuracy),
-                pp: move.maxPp,
-                range: move.range,
-                description: details.description,
-                implemented,
-                withheldReason: implemented ? undefined : reasons.get(dex.name),
-            };
-        })
-        .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id));
-    return allMoves;
-}
-
-/** A move by its name, as the learnsets spell it. */
-export function moveByName(name: string): MoveFacts | undefined {
-    byName ??= new Map(moveFacts().map(move => [move.name, move]));
-    return byName.get(name);
-}
-
-/** A type's moves, by name. */
-export function typeMoves(type: string): MoveFacts[] {
-    return moveFacts().filter(move => move.type === type);
-}
-
 /** The link to a move's row. */
 export function moveHref(move: Pick<MoveFacts, 'id' | 'type'>): string {
     return `${typePath(move.type)}#${move.id}`;
-}
-
-/** The "In the game" cell's words. */
-export function inGameText(move: Pick<MoveFacts, 'implemented' | 'withheldReason'>): string {
-    if (move.implemented) return 'Works';
-    return `Withheld: ${move.withheldReason ?? 'Something else the engine does not model'}`;
-}
-
-/** What a row says for a move neither description table knows. */
-export const NO_DESCRIPTION = 'No description yet.';
-
-// ─── Learnsets ───
-
-/** One row of a species' level-up list. Level 0 is the move learned on evolving. */
-export interface LearnedMove {
-    level: number;
-    move: MoveFacts;
-}
-
-export interface Learnset {
-    moves: LearnedMove[];
-}
-
-/**
- * A species' level-up moves: `levelUpLearnset`, the list of the newest
- * main-series generation that teaches the species anything by level (#6785),
- * in its order, a move listed at two levels shown at both. A move the dex
- * has no generation-9 entry for is left out, as the engine leaves it out.
- * Withheld moves stay in the list: the row says the game skips them.
- */
-export async function learnedMoves(speciesName: string): Promise<Learnset> {
-    const moves: LearnedMove[] = [];
-    for (const [level, name] of await levelUpLearnset(speciesName, GEN)) {
-        const move = moveByName(name);
-        if (move) moves.push({ level, move });
-    }
-    return { moves };
 }
 
 // ─── Pages ───
