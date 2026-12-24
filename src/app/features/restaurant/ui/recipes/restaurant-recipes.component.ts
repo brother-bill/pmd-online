@@ -73,7 +73,7 @@ import type { RecipeIngredient, RestaurantRecipesData } from './restaurant-recip
                                                         <li>
                                                             <span class="food" [class.chopped]="food.chopped" aria-hidden="true">
                                                                 @if (food.paint; as paint) {
-                                                                    <svg viewBox="0 0 16 16"><ellipse cx="8" cy="9" rx="6" ry="4.5" stroke-width="1.5" [attr.fill]="paint.fill" [attr.stroke]="paint.edge" /></svg>
+                                                                    <svg viewBox="0 0 16 16"><ellipse cx="8" cy="9" rx="6" ry="4.5" class="raw" [style.fill]="paint" /></svg>
                                                                 } @else {
                                                                     <app-item-icon [itemId]="food.item" />
                                                                 }
@@ -269,6 +269,11 @@ import type { RecipeIngredient, RestaurantRecipesData } from './restaurant-recip
             .food.chopped {
                 background: var(--cafe-parchment);
                 border-bottom: 3px solid var(--cafe-wood);
+            }
+            /* Pale batter on a cream card needs its edge. */
+            .raw {
+                stroke: var(--cafe-wood-dark);
+                stroke-width: 1.5;
             }
             .bands svg {
                 flex: none;

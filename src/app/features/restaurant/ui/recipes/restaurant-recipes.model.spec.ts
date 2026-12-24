@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RECIPES, dishIngredients, getDish, isTimedDish } from '../../../../shared/config/cafe/recipes.config';
 import { enText } from '../../../../../testing/en-pack';
-import { initKitchen } from '../../lib/kitchen/kitchen-machine';
+import { initKitchen, stepKitchen } from '../../lib/kitchen/kitchen-machine';
 import type { RestaurantCheckpoint } from '../../lib/kitchen/kitchen-run';
 import { emptyRestaurantRecord } from '../../lib/economy/restaurant-records';
 import { CAFE_DISH_TABLE } from '../../../wiki/wiki.content';
@@ -76,6 +76,14 @@ describe('the page', () => {
         const [first] = recipeSections(pauseRecipesOf(state, emptyRestaurantRecord()));
         expect(first.headingKey).toBe('story.restaurant.recipes.today');
         expect(first.cards.map(card => [card.id, card.opensAt])).toEqual([['wonder_parfait', null], ['steak', null]]);
+    });
+
+    it('leads on day 1 with what day 1 cooks, not with the run\'s whole menu', () => {
+        let state = initKitchen({ seed: 3, blueprintId: 'diner', menu: MENU, chefs: [{ peer: 'aaa', species: 'Pikachu' }], run: { dishes: MENU } });
+        for (let i = 0; i < 200 && !state.run?.today; i++) state = stepKitchen(state, []);
+        const [first, others] = recipeSections(pauseRecipesOf(state, emptyRestaurantRecord()));
+        expect(ids(first.cards)).toEqual(['steak']);
+        expect(ids(others.cards)).toEqual(expect.arrayContaining(MENU));
     });
 
     it('times the steak by the paused kitchen\'s burn assist', () => {

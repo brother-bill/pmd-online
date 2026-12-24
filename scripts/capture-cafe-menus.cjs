@@ -21,7 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { recordsDir } = require('./lib/records-dir.cjs');
-const { bootToHub, enterNorth, requirePlayerPos, waitForPlayerControl } = require('@singularity/pmd-capture/automation');
+const { bootToHub, enterNorth, requirePlayerPos, waitForHub, waitForPlayerControl } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const OUT = path.resolve(process.argv[3] || recordsDir('review', 'cafe-menus'));
@@ -114,7 +114,6 @@ async function capture(browser, size, view) {
     const context = await browser.newContext({ baseURL: BASE, ...view });
     const page = await context.newPage();
     page.on('pageerror', e => console.warn('[pageerror]', e.message));
-    await page.addInitScript(language => localStorage.setItem('pmd:ui-settings', JSON.stringify({ language })), LANG);
     await bootToHub(page, {});
     // The kitchen's own lesson is worked: every row of the title card is there.
     await page.evaluate(async () => {
@@ -131,6 +130,17 @@ async function capture(browser, size, view) {
             await api.importSave({ ...blob, townRecords: [townRecords] });
         });
     });
+    if (LANG !== 'en') {
+        // The boot presses Play by its English name, so the language changes over the save it made.
+        await page.evaluate(language => {
+            const saved = JSON.parse(localStorage.getItem('pmd:ui-settings') || '{}');
+            localStorage.setItem('pmd:ui-settings', JSON.stringify({ ...saved, language }));
+        }, LANG);
+        await page.reload();
+        await page.getByRole('option').first().waitFor({ timeout: 60_000 });
+        await page.keyboard.press('Enter');
+        await waitForHub(page);
+    }
     await enterNorth(page);
     await requirePlayerPos(page, 'the Guild Grounds');
     await waitForPlayerControl(page, WAIT_MS);

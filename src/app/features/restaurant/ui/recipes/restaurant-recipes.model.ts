@@ -3,7 +3,7 @@ import { RECIPES, getDish, isCookedStep, isKitchenIngredient, isTimedDish } from
 import type { DishDef, IngredientStep, VesselKind } from '../../../../shared/config/cafe/recipes.config';
 import { donenessTicks, groupIngredients } from '../../lib/kitchen/kitchen-recipes';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
-import { donenessMult } from '../../lib/kitchen/kitchen-machine';
+import { cookMenu, donenessMult } from '../../lib/kitchen/kitchen-machine';
 import type { PmdRestaurantRecord } from '../../lib/economy/restaurant-records';
 import { unlockedDishes } from '../../lib/economy/restaurant-records';
 import { DONENESS_BURNT, DONENESS_ICONS, DONENESS_LOOKS, donenessCss, donenessWordKey } from '../../config/restaurant/doneness-look';
@@ -34,17 +34,20 @@ export function titleRecipesOf(record: PmdRestaurantRecord): RestaurantRecipesDa
     return { menu: record.runs?.[0]?.menu ?? [], menuFrom: 'savedRun', unlocked: unlockedDishes(record), burnMult: 1 };
 }
 
-/** From the pause: the menu being cooked, on this kitchen's own burn times. */
+/**
+ * From the pause: what the kitchen cooks today (`cookMenu`: day 1 is steak
+ * alone, an Off-the-Menu day has its request), on this kitchen's own burn times.
+ */
 export function pauseRecipesOf(state: KitchenState, record: PmdRestaurantRecord): RestaurantRecipesData {
-    return { menu: state.menu, menuFrom: 'today', unlocked: unlockedDishes(record), burnMult: donenessMult(state) };
+    return { menu: cookMenu(state), menuFrom: 'today', unlocked: unlockedDishes(record), burnMult: donenessMult(state) };
 }
 
 export interface RecipeIngredient {
     item: string;
     count: number;
     chopped: boolean;
-    /** The kitchen's own ingredient has no icon file: its raw fill and edge, as the kitchen paints it. */
-    paint: { fill: string; edge: string } | null;
+    /** The kitchen's own ingredient has no icon file: its raw color, as the kitchen paints it. */
+    paint: string | null;
 }
 
 /** A timed dish's stage: from this second on it is this. */
@@ -101,7 +104,7 @@ function ingredientsOf(dish: DishDef, steps: readonly IngredientStep[], chopped 
             item: step.item,
             count,
             chopped: chopped && step.via.includes('chop'),
-            paint: look ? { fill: css(look.raw), edge: css(look.edge) } : null,
+            paint: look ? css(look.raw) : null,
         };
     });
 }
