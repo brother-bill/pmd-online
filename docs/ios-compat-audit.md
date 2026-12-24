@@ -587,6 +587,8 @@ What only a device can settle, in the order worth doing. Test on iOS 16.x,
    conversion).
 7. **Low Power Mode:** the title loop stays a poster, and nothing else
    changes.
+8. **The killed-tab report** (section 7): the steps are under "Checking the
+   killed-tab report on an iPhone" there.
 
 ## 7. Memory from the quiz to the first arrival home (2026-12-24)
 
@@ -633,12 +635,62 @@ Composited layers, MiB, one buffer each:
   still there at home.
 - **Not measured:** the intro film and the title's loop (H.264, which this
   Chromium cannot decode), and Safari's own buffers.
-- **A crash can be reported after the reload.** A flag in `sessionStorage`,
-  set while the page is visible and cleared on `pagehide` and when it is
-  hidden, is still set only when the page ended without either. Safari keeps
-  `sessionStorage` over its own reload of a tab, but that is from its design,
-  not checked on a device. The next boot would send one report with the scene,
-  the orientation, the pixel ratio and the build, and no player id. Not built
-  here.
+- **A killed tab is reported after the reload**
+  (`core/services/crash-report/tab-crash-marker.ts`). A marker in
+  `sessionStorage`, set while the page is visible and cleared on `pagehide`
+  and when it is hidden, is still set only when the page ended without either.
+  The next boot sends one report, `where: tab-crash`, with the scene, the
+  orientation, the pixel ratio and the build of the page that died, how the new
+  page was reached (`navigation`), and no player id.
+- **Checked by killing the page's process** (2026-12-24). The game in Chromium
+  148: one report after the kill, none after a normal reload before or after
+  it. A small test page in WebKit 26.4 on Linux: `sessionStorage` was still
+  there after the kill, and empty after a normal reload. **Not checked on an
+  iPhone.**
+- **The count is a ceiling.** A crash of the whole browser counts when the
+  browser restores the tab. So does a tab opened with a copy of
+  `sessionStorage` while the first is on screen: in Chromium that one says
+  `navigation: navigate`, and a killed tab that was reloaded says `reload`.
 - **For a real iPhone:** take the quiz to the partner pick with the phone on
   its side, on a build before this and on one after.
+
+### Checking the killed-tab report on an iPhone
+
+An iPhone has no button that kills a tab, so a Shortcut fills the page's memory
+until Safari ends it. None of this has been run on a device. With a Mac, the
+same lines can go in Web Inspector's console instead, without `completion`.
+
+**Set up.** In the Settings app, open Shortcuts → Advanced and turn on Allow
+Running Scripts. In the Shortcuts app make a shortcut that shows in the share
+sheet and takes Safari web pages, with two actions: "Run JavaScript on Web
+Page" with the script below, then "Show Result".
+
+```js
+const key = 'kill-test';
+if (sessionStorage.getItem(key)) {
+    sessionStorage.removeItem(key);
+    completion('SURVIVED. Marker now: ' + sessionStorage.getItem('pmd-tab-on-screen'));
+} else {
+    sessionStorage.setItem(key, '1');
+    completion('Filling memory. Close this and wait.');
+    const hold = [];
+    setInterval(() => hold.push(new Uint8Array(64 * 1024 * 1024).fill(1)), 100);
+}
+```
+
+1. **Does `sessionStorage` survive?** This needs no new build. Open the game in
+   Safari, run the shortcut from the share sheet, close its message and wait
+   for Safari to reload the page by itself. Run the shortcut again. "SURVIVED"
+   is a yes. "Filling memory" again is a no, and then the report can never be
+   sent from an iPhone.
+2. **Is it reported?** On a build with the marker, note the scene and how the
+   phone is held, and run the shortcut (again, if it answers "SURVIVED"). After the reload, wait for the
+   title screen. The `pmd-online` Sentry project should have one new event
+   under `where:tab-crash` with that scene, orientation, pixel ratio and build.
+   Note its `navigation` tag: what Safari says there is not known.
+3. **Is it quiet otherwise?** Do each of these and come back to the game: the
+   reload button, the Home gesture, locking the phone, closing the tab, and
+   swiping Safari away in the app switcher. None should add an event. The last
+   is the one in doubt.
+4. **From a Home Screen icon,** repeat step 2. Whether the app keeps
+   `sessionStorage` when its page is killed is not known either.
