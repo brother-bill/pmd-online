@@ -6520,6 +6520,7 @@ export class TurnEngine implements TurnEngineContext {
                 id: ally.id,
                 speciesName: ally.speciesName,
                 ...(ally.nickname ? { nickname: ally.nickname } : {}),
+                ...(ally.isRosterMember ? { isRosterMember: true } : {}),
                 pokemonId: ally.pokemonId,
                 position: { ...ally.position },
                 direction: ally.direction,

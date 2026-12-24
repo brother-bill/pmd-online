@@ -10999,6 +10999,7 @@ export class DungeonScene extends BaseScene {
             moves,
         );
         ally.isAlly = true;
+        ally.isRosterMember = true;
         ally.isShiny = entry.shiny === true;
         ally.formeSpecies = forme;
         ally.megaForme = mega?.forme;

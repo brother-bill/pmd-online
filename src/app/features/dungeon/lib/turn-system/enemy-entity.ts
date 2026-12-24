@@ -67,6 +67,7 @@ export class EnemyEntity implements DungeonEntity {
     /** Ids it never attacks (`DungeonEntity.spares`): a story crew member's tell. */
     spares?: ReadonlySet<string>;
     isShiny = false;
+    isRosterMember?: boolean;
     /** A wild Spinda's spot seed (`DungeonEntity.spotSeed`). */
     spotSeed?: number;
     /**

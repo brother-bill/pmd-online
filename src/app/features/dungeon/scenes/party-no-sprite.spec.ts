@@ -167,6 +167,8 @@ describe('a partner with no sprite of its own', () => {
             method('spawnAllyEntity').call(scene, member({ species: 'Pidove', dexNo: 519 }), { x: 1, y: 1 }),
         ).resolves.toBe(true);
         expect(askedFor()).toEqual(['0519']);
+        // Off the player's roster, so the HUD rings its EXP.
+        expect((scene.entityGrid.getAllAllies() as EnemyEntity[])[0].isRosterMember).toBe(true);
     });
 });
 
