@@ -25,6 +25,7 @@ build's. The e2e and community builds do not run the generator.
 | `core/html.ts` | The `html` tagged template (escapes every hole) and `raw()` |
 | `core/head.ts` | The `<head>` and the JSON-LD builders (`itemListNode`, `articleNode`, `faqPageNode`, …) |
 | `core/layout.ts` | Skip link, header nav and search form, breadcrumbs, `<main>`, footer |
+| `core/tables.ts` | The box around every table: it scrolls sideways inside it on a phone |
 | `core/search-index.ts` | The search index, read from every rendered page and written as `/static/search-index.<hash>.json` |
 | `core/sitemap.ts` | `sitemap.xml` |
 | `core/check.ts` | The rules the written output must meet. No pmd imports, so it can move to `libs/kit` |
@@ -52,6 +53,10 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
    escaped; an `Html` value (another `html` template) passes through, arrays
    are joined, and `null`/`false` render nothing. `raw()` is for markup you
    built and vouch for.
+   Write a wide table as a plain `<table>` with a `<caption>`: the frame puts
+   every table in a box (`core/tables.ts`) named after the caption, so on a
+   narrow screen the table scrolls and the page does not. The first column
+   stays in view there, so put what names the row in it.
 4. Link to another page with `site.link(path, label)`: make `body` a
    function `site => html\`…\``. It renders an `<a>` only when that page
    exists, so your page can name a sibling ticket's page before it lands.

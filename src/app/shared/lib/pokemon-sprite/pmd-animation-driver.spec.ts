@@ -72,19 +72,21 @@ async function setup(
     opts: {
         ySorted?: boolean;
         intendedOnly?: boolean;
-        /** A sheet's `available_directions`, as the CDN's manifest lists a partial one. */
+        /** The rows a sheet draws; all eight without one. */
         directions?: Partial<Record<keyof typeof ATLAS, Direction8[]>>;
+        /** A sheet's `available_directions`, as the CDN's manifest lists it. */
+        listed?: Partial<Record<keyof typeof ATLAS, Direction8[]>>;
     } = {},
 ) {
     const manifest = makeSpriteManifest(Object.keys(ATLAS));
-    for (const [name, listed] of Object.entries(opts.directions ?? {})) {
+    for (const [name, listed] of Object.entries(opts.listed ?? {})) {
         manifest.variants['0000'].animations[name].available_directions = listed;
     }
     const xml = new DOMParser().parseFromString(`<AnimData><Anims>${Object.entries(ATLAS).map(([name, info]) =>
         `<Anim><Name>${name}</Name><FrameWidth>${info.width}</FrameWidth><FrameHeight>${info.height}</FrameHeight>` +
         `<Durations>${info.durations.map(ticks => `<Duration>${ticks}</Duration>`).join('')}</Durations></Anim>`,
     ).join('')}</Anims></AnimData>`, 'text/xml');
-    const fake = fakePhaserScene(manifest, xml);
+    const fake = fakePhaserScene(manifest, xml, { sheetRows: opts.directions });
     const create = fake.scene.anims.create.bind(fake.scene.anims);
     vi.spyOn(fake.scene.anims, 'create').mockImplementation(config => {
         if (!config.key) throw new Error('Expected a named sprite animation');
@@ -570,7 +572,7 @@ describe('PMDAnimationDriver.holdFrame (the little dance, doc 71 §15 item 9)', 
     });
 });
 
-describe('PMDAnimationDriver, a sheet short of a direction (Farigiraf, 2026-12-13)', () => {
+describe('PMDAnimationDriver, a sheet short of a direction', () => {
     /** The stock fake has no `pause`; Phaser's own stops the clock and sets the frame. */
     async function partial(directions: Partial<Record<keyof typeof ATLAS, Direction8[]>>) {
         const ctx = await setup(['Idle', 'Walk', 'Attack'], { directions });
@@ -589,11 +591,28 @@ describe('PMDAnimationDriver, a sheet short of a direction (Farigiraf, 2026-12-1
         return ctx;
     }
     const ALL: Direction8[] = ['down', 'down-right', 'right', 'up-right', 'up', 'up-left', 'left', 'down-left'];
-    /** Farigiraf's Idle on the CDN: every row but `right` (002) and `left` (006). */
-    const FARIGIRAF_IDLE: Direction8[] = ['down', 'down-right', 'up-right', 'up', 'up-left', 'down-left'];
+    const NO_SIDES: Direction8[] = ['down', 'down-right', 'up-right', 'up', 'up-left', 'down-left'];
+
+    it("rests on Farigiraf's own side rows, which its manifest leaves out (owner 2026-12-24)", async () => {
+        const { driver, sprite, shadow } = await setup(undefined, { listed: { Idle: NO_SIDES } });
+        for (const [row, direction] of ALL.entries()) {
+            driver.setIdle(direction);
+            const frame = `${String(row).padStart(3, '0')}_000.png`;
+            expect(sprite.frame.name).toBe(`Idle-Anim_${frame}`);
+            expect(shadow.frame.name).toBe(`Idle-Shadow_${frame}`);
+        }
+        expect(driver.getAvailableDirections('Idle')).toEqual(ALL);
+    });
+
+    it("lies down on a Sleep whose manifest lists no direction at all (Galarian Weezing)", async () => {
+        const { driver, sprite, manager } = await setup(undefined, { directions: { Sleep: ['down'] }, listed: { Sleep: [] } });
+        await manager.loadAnimations(['Sleep']);
+        driver.setAsleep(true);
+        expect(sprite.frame.name).toBe('Sleep-Anim_000_000.png');
+    });
 
     it('rests facing left on a left-facing frame, never turned to the camera or the wall', async () => {
-        const { driver, sprite, shadow } = await partial({ Idle: FARIGIRAF_IDLE });
+        const { driver, sprite, shadow } = await partial({ Idle: NO_SIDES });
         driver.setIdle('left');
         expect(sprite.frame.name).toBe('Idle-Anim_007_000.png');
         expect(shadow.frame.name).toBe('Idle-Shadow_007_000.png');
