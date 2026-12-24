@@ -40,7 +40,7 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 Three of them change this design: fights start at 1× (§2.4, built
 2026-12-24), control is open from turn 1 in every bout (§2.2, built
 2026-12-23), and `opponentLevelGap` is tuned again (done 2026-12-23, §9.7, and
-2026-12-24, §9.8).
+2026-12-24, §9.8 and §9.9).
 Each ticket updates the section it changes.
 
 ### The starter pick (2026-10-30)
@@ -264,14 +264,14 @@ What follows from them, decided by this run (each is in its section):
 | Bout | Ladder row (today) | Title | Army | Opponent (cap) | Army level | Opponent level (army + gap) | Pit (tiles) | Prize (Poké) |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 1 | Opening Bell | 1 | 1 | 12 | 13 (+1) | 12 × 8 | 100 |
-| 2 | 3 | — | 2 | 2 | 16 | 16 (+0) | 12 × 8 | 200 |
-| 3 | 4 | — | 3 | 3 | 20 | 22 (+2) | 14 × 8 | 350 |
-| 4 | 6 | Main Card | 4 | 4 | 25 | 31 (+6) | 14 × 10 | 550 |
-| 5 | 7 | Co-Main | 5 | 5 | 30 | 40 (+10) | 16 × 10 | 800 |
-| F | 9 | **The Final** | **6** | **6** | 36 | 40 (+4) | **16 × 10** | **1,500** (the bonus) |
+| 2 | 3 | — | 2 | 2 | 16 | 17 (+1) | 12 × 8 | 200 |
+| 3 | 4 | — | 3 | 3 | 20 | 24 (+4) | 14 × 8 | 350 |
+| 4 | 6 | Main Card | 4 | 4 | 25 | 30 (+5) | 14 × 10 | 550 |
+| 5 | 7 | Co-Main | 5 | 5 | 30 | 43 (+13) | 16 × 10 | 800 |
+| F | 9 | **The Final** | **6** | **6** | 36 | 41 (+5) | **16 × 10** | **1,500** (the bonus) |
 
 (Army levels as re-tuned on 2026-10-30, §9.5; gaps as re-tuned on
-2026-12-24, §9.8, where §9.7 had +1, +1, +3, +6, +11 and +6. #3137 had the army
+2026-12-24, §9.9, where §9.8 had +1, 0, +2, +6, +10 and +4. #3137 had the army
 at 16, 19, 22, 27, 31, 36 against the bank's own levels moved by a shift,
 which put a Lv 16 starter against a Lv 9 opener, §9.4; the draft had the
 army at the band's midpoint, 11, 16, 20, 26, 30, 36, and no shift.)
@@ -1654,6 +1654,35 @@ were tried. This one was picked because it lands nearest §9.7's reach and
 champion share, every bout is harder than the one before, and the Final is
 the biggest step (10.4pp). The oracle was not run.
 
+### §9.9 Re-tuned after room moves reached the whole pit (2026-12-24)
+
+A room move used to stop after the 100 tiles nearest its user (doc 07 §3.5),
+and the bank's pits are 160 to 680 tiles (a run's own, 96 to 160). It takes
+the whole pit, so the bank was rebuilt again (§11.6). On it, §9.8's gaps
+missed one target: `steady`'s win share rose by 11.2pp from bout 4 to bout 5
+(2pp at most wanted).
+
+| Knob | Was | Now |
+|---|---|---|
+| `opponentLevelGap` | +1, 0, +2, +6, +10, +4 | **+1, +1, +4, +5, +13, +5** |
+
+The card now reads Lv 12 against Lv 13, 16 against 17, 20 against 24, 25
+against 30, 30 against 43, and 36 against 41.
+
+**Runs**: `steady`'s win share of the bouts it played, 2,000 runs.
+
+| Bout | 1 | 2 | 3 | 4 | 5 | F | Final reach | Champion |
+|---|---|---|---|---|---|---|---|---|
+| §9.8, its own bank | 70.0% | 68.2% | 63.4% | 56.9% | 55.0% | 44.6% | 38.1% | 17.0% |
+| §9.8's gaps, new bank | 72.1% | 76.9% | 76.2% | 54.7% | **65.9%** | 48.2% | 47.9% | 23.1% |
+| **§9.9** | 72.1% | 70.7% | 65.4% | 60.5% | 56.4% | 45.8% | 41.3% | 18.9% |
+
+`COLOSSEUM_ORACLE_RUNS=0 pnpm sim:colosseum runs --check` passes every
+target on it. `steady` nets 904 Poké a run (797 in §9.8). Eight sets of gaps
+were tried. This one was picked because every bout is harder than the one
+before and the Final is the biggest step (10.6pp), with the shares close to
+§9.8's. The oracle was not run.
+
 ---
 
 ## §10 Delivery: the #3120 children
@@ -2471,7 +2500,13 @@ that a bank ships for it.
   4`: 115 rows, 87264 sims, 322 candidates; exhibition cards 99.8%
   repeat-free (never more than one repeat), army cards 100%. A live army run
   whose card no longer re-deals the same is called off on its next entry, as
-  below. The levels were tuned again on it (§9.8).
+  below. The levels were tuned again on it (§9.8). Later the same day room
+  moves stopped missing the tiles past the nearest 100 (doc 07 §3.5). The
+  probe's fingerprint did not move for that either, but the bank's fights
+  did, so it was rebuilt under the same name with `--shards 3`: 106 rows,
+  80960 sims, 341 candidates; exhibition cards 99.9% repeat-free (never more
+  than one repeat), army cards 100%. The levels were tuned again on it
+  (§9.9).
 - It was `3c417a39` before that (2026-12-21): a reinforcement copies the
   highest base stats among fighters of the top level (#7349).
 - It was `9cee13ff` before that (2026-12-20). Doc 83's move riders (#7114:
@@ -2861,7 +2896,7 @@ teamCap: 6,                            // v2.1: 6v6 at most
 armyCap: [1, 2, 3, 4, 5, 6],           // was [3, 6, 9, 13, 17, 21, 25, 30]
 opponentCap: [1, 2, 3, 4, 5, 6],       // v2.1: N v N
 armyLevel: [12, 16, 20, 25, 30, 36],   // 2026-10-30 (§9.5); #3137 had 16–36, the draft the band midpoints 11–36
-opponentLevelGap: [1, 0, 2, 6, 10, 4],      // 2026-12-24 on the rebuilt c6614ebc bank (§9.8); 2026-12-23 had [1, 1, 3, 6, 11, 6] (§9.7); 2026-10-31 had [-2, 2, 5, 2, 9, 2] (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
+opponentLevelGap: [1, 1, 4, 5, 13, 5],      // 2026-12-24 on the bank rebuilt for room moves (§9.9); earlier that day [1, 0, 2, 6, 10, 4] (§9.8); 2026-12-23 had [1, 1, 3, 6, 11, 6] (§9.7); 2026-10-31 had [-2, 2, 5, 2, 9, 2] (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
 pits: [[12, 8], [12, 8], [14, 8], [14, 10], [16, 10], [16, 10]],
 armyStallBefore: [2, 4],               // before bouts 3 and 5
 // draftOffers, draftPicks, draftMinTypes: deleted (v2.1, one random starter)
@@ -2873,9 +2908,9 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
-opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'a3d31e2f' }, // the opponents the gaps were last checked on (§13.2)
+opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: '3386d1b9' }, // the opponents the gaps were last checked on (§13.2)
 ownPokemonOpen: true, ownPerRun: 1, ownSizeBelow: { small: 340, mid: 470 }, // 2026-12-24, your own Pokémon (§15); switched on the same day (§15.10)
-// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.8)
+// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.9)
 ```
 
 **Removed** by recalibration (#3137), with the v1 code that read them (the
@@ -2961,7 +2996,7 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | ~~median run length~~ | ~~8–12 minutes at 3×~~ reported, not checked: the bouts' own time is measured, the menus' is an assumption (30 s a bout) |
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
-Last measured on 2026-12-24 (§9.8), on `simVersion c6614ebc`, after
+Last measured on 2026-12-24 (§9.9), on `simVersion c6614ebc`, after
 `opponentLevelGap` was re-tuned: every target passes, so `runs --check`
 exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
 starter rules move.
@@ -3227,6 +3262,10 @@ gaps (+1, 0, +2, +6, +10, +4), the same command: every target passes.
 `owner` reaches the Final in 36.4% of runs, wins it in 15.8% and nets 762;
 `ownerMax` 98.8%, 74.9% and 3,382. A minute, playing on earns `owner` 269.1
 and `ownerMax` 963.4, against 50.0 and 107.6 for cashing out after bout 2.
+**And once more** on bank `3386d1b9` with §9.9's gaps (+1, +1, +4, +5, +13,
++5): every target passes. `owner` reaches the Final in 39.1% of runs, wins it
+in 17.5% and nets 846; `ownerMax` 98.0%, 74.4% and 3,361. A minute, playing
+on earns `owner` 296.0 and `ownerMax` 957.7, against 54.4 and 107.1.
 The table above and the notes below are the first measurement's.
 
 - **The farm check passes, by about six times for `owner` and nine for
@@ -3345,7 +3384,7 @@ Tickets 2, 3 and 4 share no file, so they can run side by side.
 ### §15.10 As built: the launch (2026-12-24)
 
 - `ownPokemonOpen` is `true`. The farm check passes on the bank and
-  `simVersion` the game ships (§15.5, the second measurement), so the size
+  `simVersion` the game ships (§15.5, the last measurement), so the size
   limits stay at 340 and 470.
 - The start panel (`story.colosseum.start.lede`) says that for one pick a run
   you may bring one of your own instead.

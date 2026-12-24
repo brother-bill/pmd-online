@@ -7,6 +7,7 @@ import {
     STAND_ROWS,
     TILE,
     arenaLayout,
+    championFrame,
     crowdSlots,
     fitCamera,
     inTunnel,
@@ -77,6 +78,23 @@ describe('arenaLayout: the bowl around every pit on the card', () => {
         expect(layout.hosts[0]!.x).toBeLessThan(gong.x);
         expect(layout.hosts[1]!.x).toBeGreaterThan(gong.x);
         for (const host of layout.hosts) expect(Math.floor(host.y / TILE)).toBe(layout.pit.y - APRON);
+    });
+});
+
+describe('championFrame: the ground the Champion screen looks at', () => {
+    it.each(PITS)('$w×$h: the gong in the middle, the hosts, and the front of the north stand', ({ w, h }) => {
+        const layout = arenaLayout(w, h);
+        const f = championFrame(layout);
+        const gong = layout.props.find(p => p.role === 'gong')!;
+        expect((f.x + f.w / 2) * TILE).toBe(gong.x);
+        for (const { x, y } of [gong, ...layout.hosts]) {
+            expect(x).toBeGreaterThan(f.x * TILE);
+            expect(x).toBeLessThan((f.x + f.w) * TILE);
+            expect(y).toBeGreaterThan(f.y * TILE);
+            expect(y).toBeLessThan((f.y + f.h) * TILE);
+        }
+        // At least three tiers of the crowd behind the pit wall.
+        expect(layout.pit.y - f.y).toBeGreaterThanOrEqual(STAND_FROM + 3);
     });
 });
 

@@ -4,7 +4,7 @@ import { accessorySettingsKey } from '../../../shared/config/accessories.config'
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
 import { FREED_RECORDS_PRUNED_FLAG, dropOrphanRecords, orphanRecordKeys, withoutFreedRecords } from './freed-pokemon-records';
 import { Injectable, inject, isDevMode } from '@angular/core';
-import type { ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
+import type { AcquisitionSlotGrant, ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { gameDayKey, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
 import { filter, from, map, switchMap, type Observable } from 'rxjs';
@@ -76,7 +76,6 @@ import {
 } from '../../../shared/lib/minigames/yard-tickets';
 import {
     ALTCOLOR_LOOK_MAX,
-    getPMDSpriteInfo,
     getPMDSpecies,
     iqGainFor,
     speciesIqGain,
@@ -155,7 +154,18 @@ import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
-import { bossWasTaken, withBossTaken, type BossMet } from '../../../shared/lib/boss-taken/boss-taken';
+import {
+    bossWasTaken,
+    shiniesTakenOn,
+    shinyRosterId,
+    shinyWasTaken,
+    withBossTaken,
+    withShinyTaken,
+    type BossMet,
+    type RunMet,
+    type ShinyMet,
+} from '../../../shared/lib/boss-taken/boss-taken';
+import type { ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
 import type { PmdLocalKind } from '../database/database.schema';
@@ -1479,7 +1489,9 @@ export class SaveService {
                 opts.id ??
                 `${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
             species,
-            dexNo: parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0,
+            // The species' own number, never its sprite's: that is '0000' for
+            // a species the CDN has no sprite of (`dex-no-repair.ts`).
+            dexNo: getPMDSpecies(species)?.num ?? 0,
             // Never above the cap, whoever computed the level: a recruit,
             // a trial prize or a grant over it (a level-105 Pit shiny,
             // Discord 2026-12-12) made a row the save contract refuses, and
@@ -1505,7 +1517,15 @@ export class SaveService {
             // they joined in even within one millisecond (`recruit-order.ts`).
             recruitedAt: nextRecruitedAt(roster),
         };
-        await collections.pmdRoster.insert(entry);
+        try {
+            await collections.pmdRoster.insert(entry);
+        } catch (error) {
+            // Another tab wrote this very id since the read above: that is
+            // the entry, and there is never a second one.
+            const written = opts.id ? await collections.pmdRoster.findOne(opts.id).exec() : null;
+            if (!written) throw error;
+            return written.toJSON() as PmdRosterEntry;
+        }
         // Prizes only. An ordinary recruit — wild, or a story boss moved to
         // join — is not an unlock: it happens everywhere, which is the point
         // of it, and a ledger row per recruitment would bury the handful that
@@ -1543,6 +1563,7 @@ export class SaveService {
         const collections = await this.db.collections();
         const profile = await this.getProfile();
         const outcome: ReleaseOutcome = { freed: [], refused: [] };
+        await this.settleAsksOf(ids);
         for (const id of ids) {
             if (id === profile.heroRosterId) {
                 outcome.refused.push({ id, reason: 'hero' });
@@ -1570,6 +1591,22 @@ export class SaveService {
             await this.mutateProfile(current => ({ patch: withoutFreedRecords(current, freedIds) ?? {}, result: null }));
         }
         return outcome;
+    }
+
+    /**
+     * Before `ids` leave the roster: one that joined out of a parked run's
+     * question while the page closed before saying so is marked now, because
+     * the roster is about to stop saying it (`joinShiny`).
+     */
+    private async settleAsksOf(ids: readonly string[]): Promise<void> {
+        // (`?.`: some specs' doubles of the database have no parked runs.)
+        for (const { recruitAsks, dungeonId, runSeed, coatSalt } of (await this.db.listRunStates?.()) ?? []) {
+            for (const { floor, draw, species } of recruitAsks ?? []) {
+                const met: ShinyMet = { dungeonId, runSeed, coatSalt: coatSalt ?? 0, floor, draw };
+                const id = shinyRosterId(met, species);
+                if (ids.includes(id) && (await this.rosterHolds(id))) await this.noteShinyTaken(met);
+            }
+        }
     }
 
     /**
@@ -1864,6 +1901,42 @@ export class SaveService {
     }
 
     /**
+     * A recruit already on the roster takes the identity the register granted
+     * it (doc 28 §3.1.9 step 6): the reserved id, the granted coat and
+     * gender, and everything else as it stands. RxDB primary keys are
+     * immutable, so it is a second document: the granted one is written
+     * first and the local one removed after, so a page that closes in
+     * between has lost nothing, and calling this again finishes it
+     * (`RegistryService.settleReplacedRecruits`). Null when neither is on the
+     * roster any more.
+     */
+    async takeGrantedIdentity(localId: string, grant: AcquisitionSlotGrant): Promise<PmdRosterEntry | null> {
+        const { pmdRoster } = await this.db.collections();
+        const [local, granted] = await Promise.all([
+            pmdRoster.findOne(localId).exec(),
+            pmdRoster.findOne(grant.acquisitionKey).exec(),
+        ]);
+        let entry = granted ? (granted.toJSON() as PmdRosterEntry) : null;
+        if (!entry && local) {
+            const { shiny: _coat, gender: _gender, ...rest } = local.toJSON() as PmdRosterEntry;
+            entry = {
+                ...rest,
+                id: grant.acquisitionKey,
+                acquisitionKey: grant.acquisitionKey,
+                ...(grant.shiny ? { shiny: true } : {}),
+                ...(grant.gender ? { gender: grant.gender } : {}),
+            };
+            await pmdRoster.insert(entry);
+        }
+        if (local) {
+            // A re-key and not a release, as in `adoptRegisteredId`
+            this.rosterIdentity.publishAdoption(localId);
+            await local.remove();
+        }
+        return entry;
+    }
+
+    /**
      * One page of the roster (doc 28 §7) — an RxDB
      * `.find().sort().skip().limit()`, so a thousand-entry roster never
      * materializes in a component.
@@ -2043,6 +2116,50 @@ export class SaveService {
     /** Was this save already given `boss`, on this very run? */
     async wasBossTaken(boss: BossMet): Promise<boolean> {
         return bossWasTaken((await this.getTownRecords()).bossesTaken, boss);
+    }
+
+    /**
+     * A wild shiny said yes to the player's yes: write it, once. It joins
+     * under an id of its own on this run (`shinyRosterId`), so asking twice,
+     * in two tabs or after a page that closed half way, finds the one
+     * already there. Null when it joined before and has left the roster
+     * since. `noteShinyTaken` follows, once it is written.
+     */
+    async joinShiny(
+        met: ShinyMet,
+        recruit: { species: string; level: number; moves: string[]; spotSeed?: number },
+    ): Promise<PmdRosterEntry | null> {
+        const id = shinyRosterId(met, recruit.species);
+        if (await this.wasShinyTaken(met)) return (await this.getRoster()).find(entry => entry.id === id) ?? null;
+        return this.addToRoster(recruit.species, recruit.level, {
+            id,
+            moves: recruit.moves,
+            shiny: true,
+            ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
+            origin: 'wild',
+        });
+    }
+
+    /** Did this shiny already join this save, whether or not the run's own row got to say so? */
+    async hasShinyJoined(met: ShinyMet, species: string): Promise<boolean> {
+        return (await this.wasShinyTaken(met)) || (await this.rosterHolds(shinyRosterId(met, species)));
+    }
+
+    /** That shiny joined: said on the save, which outlives the parked run and the Pokémon's stay on the roster. */
+    async noteShinyTaken(met: ShinyMet): Promise<void> {
+        await this.mutateTownRecords(current => ({
+            patch: shinyWasTaken(current.bossesTaken, met) ? {} : { bossesTaken: withShinyTaken(current.bossesTaken, met) },
+            result: undefined,
+        }));
+    }
+
+    async wasShinyTaken(met: ShinyMet): Promise<boolean> {
+        return shinyWasTaken((await this.getTownRecords()).bossesTaken, met);
+    }
+
+    /** The shinies of `run` that already joined this save. */
+    async shiniesTaken(run: RunMet): Promise<ShinyCoat[]> {
+        return shiniesTakenOn((await this.getTownRecords()).bossesTaken, run);
     }
 
     private commitTownRecords<T>(

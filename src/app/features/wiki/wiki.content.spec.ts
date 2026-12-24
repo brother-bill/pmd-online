@@ -454,6 +454,12 @@ describe('player wiki derived tables', () => {
         for (const row of BLOCKED_MOVES.rows) expect(Number(row[1]), row[0]).toBe(row[2].split(', ').length);
     });
 
+    it('keeps every word whole in the Moves section\'s tables, so a heading never breaks letter by letter', () => {
+        const tables = section('moves').topics.flatMap(topic => topic.table ?? []);
+        expect(tables).toEqual([BLOCKED_MOVES, MOVE_RANK_TABLE]);
+        for (const table of tables) expect(table.wholeWords, table.caption).toBe(true);
+    });
+
     it('links the withheld moves and every ability to the public page of what is still open (#7235)', () => {
         const topic = (id: string, title: string) => section(id).topics.find(t => t.title === title)!;
         for (const [id, title] of [['moves', 'Withheld moves'], ['abilities', 'Every ability']]) {
@@ -1890,6 +1896,14 @@ describe('rescues spelled out (#6139 audit)', () => {
         // Which moves he sells is said once, with the other relearning.
         expect((pitTopic().links ?? []).map(l => l.href)).toContain('/wiki#party');
         expect(section('party').topics.flatMap(t => t.paragraphs ?? [])).toContain(PIT_TUTOR_PARAGRAPHS[0]);
+    });
+
+    it("prints the Pit's faint song chance as the 0.25% it is, not a rounded 0.3% or 0%", () => {
+        const song = pitTopic().bullets?.filter(line => line.includes('sing Perish Song as it goes down')) ?? [];
+        expect(song).toHaveLength(1);
+        expect(song[0]).toContain('has a 0.25% chance to sing');
+        expect([0.0025, 0.004, 0.0004, 0, 0.01, 0.034, 0.125, 1].map(percent))
+            .toEqual(['0.25%', '0.4%', '0.04%', '0%', '1%', '3.4%', '12.5%', '100%']);
     });
 
     it('explains the move picker at the gate by its button, its limits and whose pick it is (doc 97 §4)', async () => {

@@ -43,7 +43,7 @@ describe('SyncService.importSaveFile', () => {
                 answerPmdApiAsSent(() => ({ status: 200, body: { blob: null } })),
                 { provide: PAGE_RELOAD, useValue: vi.fn() },
                 { provide: SaveService, useValue: { importBlob } },
-                { provide: DatabaseService, useValue: { recreated: () => false } },
+                { provide: DatabaseService, useValue: { recreated: () => false, dexNoRepair: () => null } },
                 {
                     provide: PmdAuthService,
                     useValue: {

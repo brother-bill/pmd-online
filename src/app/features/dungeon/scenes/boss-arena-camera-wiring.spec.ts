@@ -97,3 +97,44 @@ describe('the dungeon camera on a painted boss arena', () => {
         expect(call(scene, 'dungeonRestZoom')).toBe(BALANCE.dungeonZoom.base);
     });
 });
+
+/**
+ * The Farsight Specs' zoom across a floor change (Discord 2026-12-24).
+ * `cleanupTurnSystem` drops the leader's adapter and the next one stands only
+ * once the new floor is built, and the scene's frame runs all through it.
+ */
+describe('the dungeon zoom while the next floor is built', () => {
+    const holding = (heldItem: string | null) => ({ heldItem, stats: {} });
+
+    it("keeps the Specs holder's zoom until the next leader stands, then asks that one", () => {
+        const { scene, camera } = arenaScene(1920);
+        const floor = scene as { playerAdapter?: object };
+        floor.playerAdapter = holding('farsight_specs');
+        expect(call(scene, 'zoomUnlocked')).toBe(true);
+        camera.setZoom(3);
+
+        floor.playerAdapter = undefined;
+        expect(call(scene, 'zoomUnlocked')).toBe(true);
+        call(scene, 'frameBoundedRoom');
+        expect(camera.zoom).toBe(3);
+
+        floor.playerAdapter = holding('farsight_specs');
+        call(scene, 'frameBoundedRoom');
+        expect(camera.zoom).toBe(3);
+
+        // The Specs left the leader's hand: the pin is back.
+        floor.playerAdapter = holding(null);
+        call(scene, 'frameBoundedRoom');
+        expect(camera.zoom).toBe(BALANCE.dungeonZoom.base);
+    });
+
+    it('stays locked through the change for a leader without them, and before the first leader', () => {
+        const { scene } = arenaScene(1920);
+        const floor = scene as { playerAdapter?: object };
+        expect(call(scene, 'zoomUnlocked')).toBe(false);
+        floor.playerAdapter = holding('xray_specs');
+        expect(call(scene, 'zoomUnlocked')).toBe(false);
+        floor.playerAdapter = undefined;
+        expect(call(scene, 'zoomUnlocked')).toBe(false);
+    });
+});
