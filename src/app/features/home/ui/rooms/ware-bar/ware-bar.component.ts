@@ -3,7 +3,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { WaresTrackedService } from '../../../services/wares-tracked.service';
-import { PACK_ROOM_CATALOG_URL, type CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
+import type { CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
+import { piecePicture } from '../../../view-3d/rooms/pack-yard';
 import { RoomIconComponent } from '../room-icon/room-icon.component';
 
 /** What the bar has to say of the chosen thing. */
@@ -32,7 +33,7 @@ export interface ChosenWare {
         <section class="bar" [attr.aria-label]="t('packRooms.wares.details')" data-testid="wares-card">
             <span class="picture">
                 @if (piece(); as ware) {
-                    <img alt="" width="64" height="64" [src]="thumbs + ware.picture + '.webp'" />
+                    <img alt="" width="64" height="64" [src]="pictureOf(ware)" />
                 }
             </span>
             <div class="facts">
@@ -99,7 +100,7 @@ export class WareBarComponent {
     readonly alike = output<void>();
 
     protected readonly tracked = inject(WaresTrackedService);
-    protected readonly thumbs = `${PACK_ROOM_CATALOG_URL}thumbs/`;
+    protected readonly pictureOf = piecePicture;
     protected readonly tracking = computed(() => {
         const piece = this.piece();
         return !!piece && this.tracked.has(piece);

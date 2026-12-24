@@ -267,6 +267,18 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     /**
+     * The driver of a body whose own art was asked for and did not come: the
+     * placeholder at once, then the Substitute doll, never another wait on
+     * the species' own files. `speciesId` is still the species, for the
+     * breadcrumb and the portrait.
+     */
+    static standIn(scene: Scene, speciesId: string): PMDAnimationDriver {
+        const driver = new PMDAnimationDriver(scene, undefined, speciesId);
+        driver.fallbacksTried.add('base-coat');
+        return driver;
+    }
+
+    /**
      * Does this sprite's MANIFEST list the animation? (doc 23 §11.1)
      *
      * Deliberately the manifest and not `hasAnimationLoaded`: a narrowed
@@ -1679,7 +1691,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 const SCENE_SHUTDOWN = 8;
 
 /** The scene has not shut down. A scene double without `sys` counts as live. */
-function sceneStillLive(scene: Scene): boolean {
+export function sceneStillLive(scene: Scene): boolean {
     const status = (scene as { sys?: { settings?: { status?: number } } }).sys?.settings?.status;
     return typeof status !== 'number' || status < SCENE_SHUTDOWN;
 }
