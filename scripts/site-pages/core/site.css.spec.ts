@@ -149,3 +149,14 @@ test('headings stand out by size and weight', () => {
     const [phoneH1, phoneH2] = ['h1', 'h2'].map(tag => size('}' + narrow, tag));
     assert.ok(phoneH1 > phoneH2 && phoneH2 > h3, `on a phone h1 ${phoneH1} > h2 ${phoneH2} > h3 ${h3}`);
 });
+
+test('a table scrolls inside its box, its first column pinned, and a wide screen has no box', () => {
+    assert.match(withoutComments, /\n\.site-table\s*\{[^}]*overflow-x:\s*auto;/);
+    assert.match(withoutComments, /\.site-table:focus\s*\{[^}]*outline:\s*3px solid var\(--site-gold\)/);
+    const narrow = withoutComments.match(/@media \(max-width: 63\.99rem\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    assert.match(narrow, /tr > :first-child\s*\{[^}]*position:\s*sticky;[^}]*left:\s*0;/);
+    assert.match(narrow, /td:first-child\s*\{[^}]*background:\s*var\(--site-bg\)/, 'the other columns pass under it unseen');
+    const wide = withoutComments.match(/@media \(min-width: 64rem\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    assert.match(wide, /\.site-table\s*\{[^}]*overflow-x:\s*visible;[^}]*visibility:\s*hidden;/, 'a hidden box is no tab stop');
+    assert.match(wide, /\.site-table > table\s*\{[^}]*visibility:\s*visible;/);
+});
