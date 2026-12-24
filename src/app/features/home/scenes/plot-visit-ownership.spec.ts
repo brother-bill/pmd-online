@@ -130,6 +130,7 @@ function plot() {
         seedCampFlowers: vi.fn(async () => undefined),
         loadAnimatedProps: vi.fn(() => yard.promise),
         watchYard: vi.fn(),
+        watchYardPieces: vi.fn(),
         watchYardDoor: vi.fn(),
         createCampScenery: vi.fn(async () => undefined),
         crashReports: { reportRejection: () => () => undefined },

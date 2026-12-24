@@ -95,7 +95,7 @@ import type { LotCamp } from './lot-camp-view';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { drawPlacedItem } from './placed-props';
 import { flowerStripLoads } from '../lib/flower-strip';
-import { fitHouseModel, plotPropColliders, scaleHouseModel, type PlotHouse } from './plot-prop-colliders';
+import { fitHouseModel, liesFlat, plotPropColliders, scaleHouseModel, type PlotHouse } from './plot-prop-colliders';
 import { yardCellsWalkable, type YardCell } from './yard-walkable';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
@@ -117,6 +117,8 @@ import { HomeEditorStore } from '../services/home-editor.store';
 import { HomePieceToolbarService, samePieceToolbarAnchor, type PieceToolbarAnchor } from '../services/home-piece-toolbar.service';
 import { pieceArtEdges, pieceToolbarBox2d, roomBoxToClient, type Edges2d } from '../lib/piece-toolbar-anchor-2d';
 import type { HomeStay } from '../ui/dialog/pack-room-dialog/pack-room-dialog.component';
+import { YardPiecesService } from '../services/yard-pieces.service';
+import { takenGround, type YardPlot } from '../view-3d/rooms/pack-yard';
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
 import { packsOn } from '../../../shared/config/pack-assets';
@@ -189,6 +191,7 @@ import {
     roomDoor,
     roomSlotCap,
     tentRoom,
+    cellKey,
     yardDoorCell,
     yardShape,
 } from '../../../shared/lib/home-layout/placement';
@@ -586,6 +589,7 @@ export class PlotScene extends DistrictScene {
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly home3d = inject(Home3dOverlayService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
+    private readonly yardPieces = inject(YardPiecesService);
     /** 2D-only mode (owner 2026-12-21): the one default camp and room, nothing customizable. */
     private readonly view2d = inject(View2dOnlyService);
     private readonly waresShop = inject(WARES_SHOP);
@@ -710,6 +714,8 @@ export class PlotScene extends DistrictScene {
     private yardWatcher?: EffectRef;
     /** Publishes the yard's Decorate door (`publishYardDoor`) as the visit and the tier change. */
     private yardDoorWatcher?: EffectRef;
+    /** The packs' pieces out here as they come to stand (`YardPiecesService`). */
+    private yardPiecesWatcher?: EffectRef;
     /**
      * This room was walked into by the yard's Decorate (`decorateFromYard`):
      * the editor opens on the Yard once the room stands. Read from this
@@ -1716,6 +1722,7 @@ export class PlotScene extends DistrictScene {
             await this.refreshYard(stage);
             if (!this.stillStaging(stage)) return;
             this.watchYard();
+            this.watchYardPieces();
             // The yard's Decorate, now that the walker is the player's.
             this.watchYardDoor();
             // The camp's 3D view (ticket #3303): on a pilot camp only, and
@@ -2005,6 +2012,13 @@ export class PlotScene extends DistrictScene {
         if (this.roomScene || this.dialogBusy || this.departing || this.visitBusy || this.isUiCaptured()) return;
         if (!this.player?.sprite || this.player.inputLocked) return;
         this.friendPlots.lot.set(null);
+        if (this.livesInPacks() && this.camp3dWalk.stage()) await this.enterPackHome('yard');
+        else await this.decorateGarden();
+    }
+
+    /** The old editor, on the Yard: where its beds and the pieces from before the packs are moved. */
+    private async decorateGarden(): Promise<void> {
+        if (!this.player?.sprite) return;
         // Where the player is, so the editor's close puts them back here.
         const sprite = this.player.sprite;
         const back: YardSpot = {
@@ -3270,6 +3284,22 @@ export class PlotScene extends DistrictScene {
         });
     }
 
+    /** What the player put out here from the packs is solid as soon as it stands; whoever is inside it steps out to the door. */
+    private watchYardPieces(): void {
+        this.yardPieces.load();
+        let before = this.yardPieces.walls();
+        this.yardPiecesWatcher?.destroy();
+        this.yardPiecesWatcher = this.sceneEffect(() => {
+            const walls = this.yardPieces.walls();
+            if (walls === before) return;
+            before = walls;
+            untracked(() => {
+                this.returnSpotUnchecked = true;
+                this.refreshPropColliders();
+            });
+        });
+    }
+
     /**
      * Stand the pilot camp's props up as solid (ticket #3303 step 3), again on
      * every yard change: the house, the tier, the terrain or a piece moved.
@@ -3299,6 +3329,12 @@ export class PlotScene extends DistrictScene {
             // With the ground its 3D model stands on, at the size the camp's view stands it (owner 2026-11-21).
             house: this.sheetLoader.exists('objects', house.sheet) ? this.fittedHouse(house).house : null,
             placed: this.yardRoom()?.placed ?? [],
+            besides: this.yardPieces.walls().map(({ minX, minZ, maxX, maxZ }) => ({
+                x: this.yardOrigin.x + (minX + this.yardSize().w / 2) * CELL_PX,
+                y: this.yardOrigin.y + (minZ + this.yardSize().h / 2) * CELL_PX,
+                w: (maxX - minX) * CELL_PX,
+                h: (maxZ - minZ) * CELL_PX,
+            })),
             origin: this.yardOrigin,
             // With Sudowoodo's stall in, so a piece never closes the way round it.
             map: { colliders: this.campColliders(this.standingWalls ?? this.map.colliders), widthPx: this.map.widthPx, heightPx: this.map.heightPx },
@@ -5048,20 +5084,35 @@ export class PlotScene extends DistrictScene {
         }
     }
 
+    /** The ground outside, to furnish: null where the camp is not drawn in 3D, or has no yard yet. */
+    private async packYard(): Promise<YardPlot | null> {
+        const around = await this.yardPieces.surroundings();
+        const room = this.yardRoom();
+        if (!around || !room) return null;
+        const { w, h: d } = this.yardSize();
+        // A path or a rug is stood on; the rest of the old pieces, and every bed, keep their ground.
+        const solid = room.placed.filter(item => !liesFlat(item.furnitureId));
+        // The doorstep stays free: whatever stood there would be walked through (`plotPropColliders`).
+        const { x, y } = yardDoorCell(this.yardSize());
+        return { w, d, taken: takenGround([...this.editor.blockedGround(), ...footprintYardCells(solid), cellKey(x, y), cellKey(x, y + 1)], { w, d }), around };
+    }
+
     /** The home of the packs' furniture, over the camp; what it is left for is done out here. */
-    private async enterPackHome(): Promise<void> {
+    private async enterPackHome(start: 'home' | 'yard' = 'home'): Promise<void> {
         if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
         this.dialogBusy = true;
         try {
             const others = async (): Promise<RoomBody[]> => (await this.residentsService.residents()).map(entry => ({ species: entry.species, variant: spriteVariantFor(entry) }));
             const over = (ref: Pick<DialogRef<unknown>, 'closed'>): Promise<unknown> => firstValueFrom(ref.closed, { defaultValue: undefined });
-            const [{ PackRoomDialogComponent }, leader, housemates] = await Promise.all([import('../ui/dialog/pack-room-dialog/pack-room-dialog.component'), this.packLook(), others()]);
+            const [{ PackRoomDialogComponent }, leader, housemates, yard] = await Promise.all([import('../ui/dialog/pack-room-dialog/pack-room-dialog.component'), this.packLook(), others(), this.packYard()]);
             if (!leader || !this.scene.isActive()) return;
             const stay: HomeStay = {
                 rooms: BALANCE.packHomeRoomsByTier[clampHomeTier(this.editor.tier())],
                 key: this.visits.plotKey(),
                 leader,
                 others: housemates,
+                ...(yard && { yard }),
+                start,
                 acts: [
                     { key: 'sleep', label: this.storyText('packRooms.stay.sleep'), icon: 'night' },
                     { key: 'storage', label: this.storyText('packRooms.stay.storage'), icon: 'save', run: async () => { await over(this.dialogService.openDialog(STORAGE_DIALOG, { data: { scope: 'home' } })); } },
@@ -5078,6 +5129,7 @@ export class PlotScene extends DistrictScene {
             this.dialogBusy = false;
             if (left === 'sleep') await this.sleepHere();
             else if (left === 'old') await this.enterInterior();
+            else if (left === 'garden') await this.decorateGarden();
         } catch (error) {
             this.crashReports.reportRejection('PlotScene.enterPackHome')(error);
         } finally {
@@ -7638,6 +7690,8 @@ export class PlotScene extends DistrictScene {
             this.yardWatcher = undefined;
             this.yardDoorWatcher?.destroy();
             this.yardDoorWatcher = undefined;
+            this.yardPiecesWatcher?.destroy();
+            this.yardPiecesWatcher = undefined;
             this.roomWatcher?.destroy();
             this.roomWatcher = undefined;
             // Only this scene's own door: Phaser may shut it down after the

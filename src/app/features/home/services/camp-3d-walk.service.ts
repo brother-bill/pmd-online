@@ -14,6 +14,7 @@ import { View2dOnlyService } from './view-2d-only.service';
 import type { PlotFacts, PlotFrame, PlotPoint, PlotSceneSource, PlotTap } from './plot-scene-source';
 import type { WalkShadeFrame } from './walk-frame';
 import type { CampCameraFraming } from '../lib/decorate-return';
+import type { CampStage } from '../view-3d/camp/camp-yard';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 
 /**
@@ -107,6 +108,9 @@ export class Camp3dWalkService extends FullViewHost {
         inject(VIEW_3D_MOUNT_DEADLINE_MS), () => this.fail('timeout'), inject(VIEW_3D_DEADLINE_TIMER));
     /** The mounted walk view's camera, as it last drew (`reportCamera`); null with none. */
     private camera: WalkCamera | null = null;
+    private readonly _stage = signal<CampStage | null>(null);
+    /** The mounted walk view's scene, for the yard of the packs' pieces (`YardPiecesService`); null with none. */
+    readonly stage = this._stage.asReadonly();
     /** The framing the next walk view mounts on (`resumeFraming`), once. */
     private resumeAt: CampCameraFraming | null = null;
     /** What the mounted view's first frame waits for before it counts as drawn (`holdFirstFrame`). */
@@ -314,7 +318,8 @@ export class Camp3dWalkService extends FullViewHost {
      * A view's first report is where a framing `resumeFraming` left takes
      * effect, once. Null on its way out.
      */
-    reportCamera(camera: WalkCamera | null): void {
+    reportCamera(camera: WalkCamera | null, stage: CampStage | null = null): void {
+        this._stage.set(stage);
         if (camera && camera !== this.camera) {
             const resume = this.takeResumeFraming();
             if (resume) this.resumeOn(camera, resume);

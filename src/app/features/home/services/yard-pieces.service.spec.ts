@@ -1,0 +1,102 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { usePacks } from '../../../shared/config/pack-assets';
+import { emptyPackHome, type PackHome } from '../view-3d/rooms/pack-home';
+import type { DecorPiece } from '../view-3d/rooms/pack-room-decor';
+import { YARD_ID } from '../view-3d/rooms/pack-yard';
+import { Camp3dWalkService } from './camp-3d-walk.service';
+import { HomeVisitStore } from './home-visit.store';
+import { PackHomeService } from './pack-home.service';
+import { CAMP_YARD_LOADER, YardPiecesService } from './yard-pieces.service';
+
+const WALL = { minX: 0, minZ: 0, maxX: 1, maxZ: 1 };
+const yards: FakeYard[] = [];
+class FakeYard {
+    readonly show = vi.fn(async (pieces: readonly DecorPiece[]) => pieces.map(() => WALL));
+    readonly dispose = vi.fn();
+    constructor(readonly stage: object) {
+        yards.push(this);
+    }
+}
+
+const piece = (id: string): DecorPiece => ({ id, file: 1, name: 'R1_Chair_1', x: 0, y: 0, z: 0, turn: 0, on: null });
+const homeOf = (...pieces: DecorPiece[]): PackHome => ({ ...emptyPackHome(), rooms: { [YARD_ID]: { pieces } } });
+
+function setup() {
+    const stage = signal<object | null>(null);
+    const visiting = signal(false);
+    const home = signal(emptyPackHome());
+    const load = vi.fn(async () => home());
+    TestBed.configureTestingModule({ providers: [
+        { provide: CAMP_YARD_LOADER, useValue: async () => ({ CampYard: FakeYard }) },
+        { provide: Camp3dWalkService, useValue: { stage } },
+        { provide: HomeVisitStore, useValue: { readOnly: visiting } },
+        { provide: PackHomeService, useValue: { home, load } },
+        { provide: CrashReportService, useValue: { reportRejection: () => (error: unknown) => { throw error; } } },
+    ] });
+    const service = TestBed.inject(YardPiecesService);
+    const settle = async (): Promise<void> => {
+        TestBed.tick();
+        await new Promise(resolve => setTimeout(resolve, 0));
+    };
+    return { service, stage, visiting, home, load, settle };
+}
+
+describe('YardPiecesService', () => {
+    beforeEach(() => {
+        yards.length = 0;
+        usePacks(true);
+    });
+    afterEach(() => usePacks(false));
+
+    it('stands what is saved in the camp on show, again after a change, and takes it along when the camp goes', async () => {
+        const { service, stage, home, settle } = setup();
+        const camp = {};
+        stage.set(camp);
+        await settle();
+        // Nothing out there: not even its code is loaded.
+        expect(yards).toEqual([]);
+        home.set(homeOf(piece('a')));
+        await settle();
+        expect(yards[0].stage).toBe(camp);
+        expect(service.walls()).toEqual([WALL]);
+        // The same save read again builds nothing.
+        home.set(homeOf(piece('a')));
+        await settle();
+        expect(yards[0].show).toHaveBeenCalledOnce();
+        home.set(homeOf(piece('a'), piece('b')));
+        await settle();
+        expect(service.walls()).toHaveLength(2);
+        expect(yards).toHaveLength(1);
+        home.set(homeOf());
+        await settle();
+        expect(service.walls()).toEqual([]);
+        stage.set(null);
+        await settle();
+        expect(yards[0].dispose).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the player’s own at home in someone else’s camp', async () => {
+        const { service, stage, visiting, home, settle } = setup();
+        visiting.set(true);
+        home.set(homeOf(piece('a')));
+        stage.set({});
+        await settle();
+        expect(yards).toEqual([]);
+        expect(service.walls()).toEqual([]);
+    });
+
+    it('does nothing at all without the packs', async () => {
+        usePacks(false);
+        const { service, stage, home, load, settle } = setup();
+        service.load();
+        home.set(homeOf(piece('a')));
+        stage.set({});
+        await settle();
+        expect(load).not.toHaveBeenCalled();
+        expect(yards).toEqual([]);
+    });
+});
