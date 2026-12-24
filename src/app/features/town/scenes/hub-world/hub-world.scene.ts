@@ -5216,12 +5216,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         await this.rescueOffers.reconcile(() => this.auth.accountVersion === account);
         if (!alive()) return;
         for (;;) {
-            const states = await this.db.listRunStates();
+            let states = await this.db.listRunStates();
             if (!alive()) return;
             const rows: ExpeditionRow[] = [];
             const sosOpen = states.some(state => state.status === 'awaiting-rescue');
-            // A wallet still on its way into an SOS goes the rest of the way (`save/sos-wallet.ts`).
-            if (sosOpen) await this.save.holdSosWallets(() => this.auth.accountVersion === account);
+            if (sosOpen) {
+                // A wallet still on its way into an SOS goes the rest of the
+                // way, and the rows are read again with it (`save/sos-wallet.ts`).
+                await this.save.holdSosWallets(() => this.auth.accountVersion === account);
+                if (!alive()) return;
+                states = await this.db.listRunStates();
+            }
             if (!alive()) return;
             const mine = sosOpen ? await this.rescue.listMine() : [];
             if (!alive()) return;
@@ -5350,19 +5355,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * to tell the player (nothing when the run carried nothing).
      */
     private async returnUnresumableRun(state: PmdRunState, reason: UnresumableReason): Promise<string[]> {
-        // A run frozen for a rescue holds the wallet too (`save/sos-wallet.ts`).
-        let wallet: number | null = 0;
-        if (state.status === 'awaiting-rescue') {
-            const account = this.auth.accountVersion;
-            wallet = await this.save.returnSosWallet(state, () => this.auth.accountVersion === account);
-            if (wallet === null) return []; // the save changed hands
-        }
-        const { items, money: found } = await returnParkedGoods(state, {
+        const { items, money } = await returnParkedGoods(state, {
             returnParkedItems: parked => this.save.returnParkedItems(parked, 'bag'),
             creditParkedRunMoney: parked => this.save.creditParkedRunMoney(parked),
             clearRunState: id => this.db.clearRunState(id),
         });
-        const money = found + wallet;
         if (items === 0 && money === 0) return [];
         const dungeon = this.runDisplayName(state.dungeonId);
         return [
@@ -5494,10 +5491,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             return 'waiting';
         }
         if (job?.status === 'rescued') {
-            // The wallet that went down with the team comes back with the
-            // news, before a thank-you or a resume can ask for it.
-            const account = this.auth.accountVersion;
-            await this.save.returnSosWallet(state, () => this.auth.accountVersion === account);
+            // The wallet stays with the run until the player resumes it
+            // (owner 2026-12-23, `handBackSosWallet`).
             return 'rescued';
         }
         if (!job && state.rescueJobId != null) {
@@ -5622,8 +5617,21 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
+    /**
+     * Going back into a run that holds the wallet (owner 2026-12-23): the
+     * purse goes to the bank and the held Poké is the purse again, before
+     * anything of the run starts (`SaveService.resumeSosWallet`). False when
+     * the save changed hands, and then the run is not entered.
+     */
+    private async handBackSosWallet(state: PmdRunState): Promise<boolean> {
+        if (!state.walletAtCollapse) return true;
+        const account = this.auth.accountVersion;
+        return (await this.save.resumeSosWallet(state, () => this.auth.accountVersion === account)) !== null;
+    }
+
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
+        if (!(await this.handBackSosWallet(state))) return;
         // An all-clear code thaws the run back to `active` rather than
         // leaving a job row to say so, wherever it is resumed from (this
         // board or the gate): it comes back rested all the same.
@@ -6002,7 +6010,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const parked = plan.kind === 'other' ? plan.parked : null;
         if (parked) {
             this.closeGateUi();
-            const money = parked.money ?? 0;
+            const money = parkedRunPoke(parked);
             const follow = await this.dialogService.confirm({
                 title: this.storyText('story.hub.party.parked.title', { dungeon: dungeonName }),
                 body: this.storyText('story.hub.party.parked.body', { floor: String(parked.floorNumber) }),
@@ -6024,6 +6032,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             console.warn('[Party] unknown dungeon in runStart payload', payload.dungeonId);
             return 'unknown-dungeon';
         }
+        // Our own run, rescued by a code and rejoined through the party: the
+        // same way back in as the board's Resume.
+        if (ownRun && !(await this.handBackSosWallet(ownRun.parked))) return 'stayed';
         this.closeGateUi();
         if (payload.dungeonId === PIT_ID) {
             this.run.startPitRun(payload.runSeed);

@@ -158,7 +158,9 @@ export function suspendedRunsForBlob(rows: readonly PmdRunState[]): PmdRunState[
     const carried: PmdRunState[] = [];
     // `[` and `]`, then each row and the comma before every row but the first.
     let bytes = 2;
-    for (const row of newestFirst) {
+    for (const { walletAtCollapse: _held, collapseSettlementId: _id, ...row } of newestFirst) {
+        // The wallet a rescued run still holds is counted in the save's purse
+        // instead (`sosWalletAway`), so no build that restores it can lose it.
         const plain = JSON.parse(JSON.stringify(row)) as PmdRunState;
         const cost = serializedSaveBytes(plain) + (carried.length > 0 ? 1 : 0);
         if (bytes + cost > SAVE_LIMITS.suspendedRunsBytes) continue;
