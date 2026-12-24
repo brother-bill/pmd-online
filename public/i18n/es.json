@@ -11961,6 +11961,17 @@
                 "bellOffer": "Usar un objeto al sonar la campana",
                 "bellDrop": "Ningún objeto al sonar la campana",
                 "bellTaken": "El panel de objetos se abre al sonar la campana."
+            },
+            "champion": {
+                "title": "¡Campeón!",
+                "lede": "Marowak hace sonar el gong, y todo el público se pone en pie.",
+                "team": "Tu ejército campeón",
+                "purse": "Tu bolsa",
+                "bet": "Doble o nada",
+                "prize": "El premio de la Final",
+                "total": "Total pagado",
+                "amount": "{{amount}} P",
+                "plus": "+{{amount}} P"
             }
         },
         "loading": {
@@ -20867,6 +20878,12 @@
         },
         "hud": {
             "level": "Nv. {{level}}",
+            "exp": {
+                "to_next": "{{remaining}} Exp. para Nv. {{level}}",
+                "aria": "Exp.: faltan {{remaining}} para el Nv. {{level}}",
+                "max": "Nivel máximo",
+                "max_aria": "Exp.: completa, en el nivel máximo"
+            },
             "mega": "MEGA",
             "hp": "PS",
             "belly": "Barriga",

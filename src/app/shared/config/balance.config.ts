@@ -7234,6 +7234,13 @@ export const BALANCE = {
          * polish, finding 3). Any press skips it.
          */
         winnersHoldMs: 1500,
+        /**
+         * The Champion screen's arena (doc 64 polish, finding 3): the ground
+         * the camera frames round the gong (tiles: `w` wide, `up` over the
+         * pit's edge and `down` into it), how often the whole house cheers
+         * again while the screen is up, and the gong's sound level.
+         */
+        champion: { frame: { w: 18, up: 6, down: 1 }, cheerEveryMs: 3600, gongVolume: 0.5 },
         /** Concurrent move emitters at High; Medium and Low halve it. */
         vfxMaxConcurrent: 8,
         vfxMediumConcurrent: 4,
