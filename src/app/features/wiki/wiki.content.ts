@@ -75,6 +75,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { boardDepthLines } from './lib/board-depth';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
+import { blockedReason } from './lib/move-facts';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
 import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
@@ -211,27 +212,7 @@ export const MIDDLE_COST_WORDS =
 
 // ─── Moves ───
 
-/**
- * Why a move is withheld. The gate is `isMoveImplemented`; these buckets only
- * explain its answer, from the dex entry.
- */
-function blockedReason(move: {
-    sideCondition?: unknown;
-    terrain?: unknown;
-    pseudoWeather?: unknown;
-    slotCondition?: unknown;
-    selfSwitch?: unknown;
-    forceSwitch?: unknown;
-    volatileStatus?: unknown;
-}): string {
-    if (move.sideCondition) return 'Team-wide field effect';
-    if (move.terrain || move.pseudoWeather) return 'Battlefield rule';
-    if (move.slotCondition) return 'Delayed wish';
-    if (move.selfSwitch || move.forceSwitch) return 'Switching a Pokémon out';
-    if (move.volatileStatus) return 'A condition the engine has no state for';
-    return 'Something else the engine does not model';
-}
-
+/** `blockedReason`'s buckets, in the order the table lists them. */
 const BLOCKED_REASON_ORDER: readonly string[] = [
     'Team-wide field effect',
     'Battlefield rule',
