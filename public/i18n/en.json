@@ -23582,7 +23582,8 @@
             "tab": "Garden",
             "garden": "Move garden beds",
             "gardenInfo": "Flower and berry beds, and the outdoor pieces you had before, are moved in the garden editor. New pieces can't stand on them.",
-            "indoors": "{{name}} needs a wall or a ceiling, so it can't go outside."
+            "indoors": "{{name}} needs a wall or a ceiling, so it can't go outside.",
+            "choose": "Choose a piece in your yard to see it here."
         },
         "stay": {
             "title": "Your home",

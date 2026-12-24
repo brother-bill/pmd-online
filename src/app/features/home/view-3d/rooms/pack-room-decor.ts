@@ -150,13 +150,20 @@ export interface CatalogPiece {
     readonly picture: string;
     /** Its room has one just like it listed before it. */
     readonly repeat: boolean;
+    /** It hangs on a wall or from the ceiling, so it cannot stand outside. Absent where the list does not say. */
+    readonly hangs?: boolean;
+}
+
+/** What a piece is called where many are shown together: `Chair`. Its number is its pack's own, so a page of them would read "Chair 1" throughout. */
+export function pieceName({ label }: Pick<CatalogPiece, 'label'>): string {
+    return label.replace(/ \d+$/, '');
 }
 
 /** The preview server's `catalog.json`, without the walls and floors. */
 export function readCatalog(value: unknown): CatalogPiece[] {
     const pieces = (value as { pieces?: unknown } | null)?.pieces;
     if (!Array.isArray(pieces)) return [];
-    return (pieces as readonly { id?: unknown; room?: unknown; kind?: unknown; size?: unknown; like?: unknown }[]).flatMap(({ id, room, kind, size, like }) =>
+    return (pieces as readonly { id?: unknown; room?: unknown; kind?: unknown; size?: unknown; like?: unknown; hangs?: unknown }[]).flatMap(({ id, room, kind, size, like, hangs }) =>
         typeof id === 'string' && typeof room === 'number' && !isShell(id) ? [{
             name: id, file: room, label: `${pieceLabel(id)} ${/_(\d+)$/.exec(id)?.[1] ?? ''}`.trim(),
             kind: typeof kind === 'string' ? pieceKind(kind) : pieceKind(id),
@@ -164,6 +171,7 @@ export function readCatalog(value: unknown): CatalogPiece[] {
             size: isSize(size) ? [size[0], size[2], size[1]] as const : [0, 0, 0] as const,
             picture: typeof like === 'string' ? like : id,
             repeat: typeof like === 'string',
+            ...(hangs === true && { hangs }),
         }] : [],
     ).sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }) || a.name.localeCompare(b.name, 'en'));
 }

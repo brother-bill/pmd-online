@@ -7,7 +7,7 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
-import type { CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
+import { pieceName, type CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
 import { piecePicture } from '../../../view-3d/rooms/pack-yard';
 import { waresRoom } from '../../../view-3d/rooms/pack-room-wares';
 import { LeftOffService } from '../../../services/left-off.service';
@@ -100,10 +100,7 @@ export class PieceGridComponent {
         return this.translations.instant(key, params) as string;
     }
 
-    /** What it is. Its number is its pack's own, so a page of them reads "Chair 1" throughout: that is on its card. */
-    protected kind(piece: CatalogPiece): string {
-        return piece.label.replace(/ \d+$/, '');
-    }
+    protected readonly kind = pieceName;
 
     /** What a screen reader says of it: its whole name, the room it is from, and what its picture shows besides. A click shows the same. */
     protected tip(piece: CatalogPiece): string {

@@ -36,6 +36,7 @@ afterEach(() => {
     document.body.innerHTML = '';
     localStorage.clear();
     usePacks(false);
+    listed = CATALOG;
 });
 
 const CATALOG = [
@@ -45,6 +46,9 @@ const CATALOG = [
     { name: 'R2_Lamp_2', file: 2, label: 'Lamp 2', kind: 'lamp', size: [0.3, 0.3, 0.5], picture: 'R2_Lamp_1', repeat: true },
     ...Array.from({ length: 60 }, (_, i) => ({ name: `R3_Jar_${i + 1}`, file: 3, label: `Jar ${i + 1}`, kind: 'jar', size: [0.1, 0.1, 0.2], picture: `R3_Jar_${i + 1}`, repeat: false })),
 ];
+const PAINTING = { name: 'R2_Painting_1', file: 2, label: 'Painting 1', kind: 'painting', size: [0.6, 0.05, 0.8], picture: 'R2_Painting_1', repeat: false, hangs: true };
+/** What the pack's list has in this test. */
+let listed: readonly unknown[] = CATALOG;
 const FENCE = { name: 'fence-1', file: NATURE_FILE, label: 'Fence 1', kind: 'fence', size: [1, 0.2, 0.8] as const, picture: 'fence-1', repeat: false };
 const LAMP: DecorState = {
     ...DECOR_IDLE, chosen: 'Lamp', piece: { id: 'R2_Lamp_1', file: 2, name: 'R2_Lamp_1' }, fits: true, canUndo: true, changed: true, unsaved: true,
@@ -70,7 +74,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
         imports: [PackRoomDialogComponent],
         providers: [
             { provide: PACK_ROOM_STAGE_LOADER, useValue: load },
-            { provide: PACK_ROOM_CATALOG_LOADER, useValue: async () => CATALOG },
+            { provide: PACK_ROOM_CATALOG_LOADER, useValue: async () => listed },
             { provide: NATURE_CATALOG_LOADER, useValue: async () => [FENCE] },
             { provide: HOME_LOOKS_LOADER, useValue: async () => ({ ...NO_LOOKS, walls: [{ file: 4, kind: 'paint' }, { file: 9, kind: 'paint' }] }) },
             { provide: SaveService, useValue: save },
@@ -461,15 +465,28 @@ describe('the player\'s own home', () => {
         expect(text()).toContain('1 left');
         expect(text()).toContain('3 left');
         expect(root.querySelector('[data-testid="pack-room-shuffle"]')).toBeNull();
+        expect(root.textContent).toContain('Choose a piece in your yard to see it here.');
         stage.addPiece.mockResolvedValueOnce('indoors');
         await click('[data-piece="fence-1"]');
-        expect(root.textContent).toContain("Fence 1 needs a wall or a ceiling, so it can't go outside.");
+        expect(root.textContent).toContain("Fence needs a wall or a ceiling, so it can't go outside.");
         create.mock.calls[0][0].kept.write(YARD_ID, [CHAIR]);
         await settle();
         expect(save.state.placed[0]).toMatchObject({ rooms: { [BIG_HOME.id]: { pieces: [{ id: 'a' }] }, [YARD_ID]: { pieces: [{ id: 'a' }] } } });
         await tab('Garden');
         await click('[data-stay="garden"]');
         expect(close).toHaveBeenCalledWith('garden');
+    });
+
+    it('lists what hangs on a wall at home, and not in the yard', async () => {
+        const mine = () => saved({ owned: { '1/R1_Chair_1': 2, '2/R2_Painting_1': 1 }, rooms: { [BIG_HOME.id]: { pieces: [CHAIR] } } });
+        listed = [...CATALOG, PAINTING];
+        const home = await mount(true, SHOWN, stay(), mine());
+        await home.tab('Furniture');
+        expect(home.root.querySelector('[data-piece="R2_Painting_1"]')).not.toBeNull();
+        TestBed.resetTestingModule();
+        const yard = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [] } }), mine());
+        expect(yard.root.querySelector('[data-piece="R1_Chair_1"]')).not.toBeNull();
+        expect(yard.root.querySelector('[data-piece="R2_Painting_1"]')).toBeNull();
     });
 
     it('does what is done at home: over the room, or by leaving it', async () => {

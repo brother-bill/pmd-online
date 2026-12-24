@@ -39,7 +39,7 @@ import {
     type RoomBody,
 } from '../../../view-3d/rooms/pack-room';
 import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
-import { DECOR_IDLE, catalogEntry, type CatalogPiece, type DecorPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
+import { DECOR_IDLE, catalogEntry, pieceName, type CatalogPiece, type DecorPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
 import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
 import { wareId, warePrice, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
 import { NATURE_FILE, YARD_ID, natureOf, yardSet } from '../../../view-3d/rooms/pack-yard';
@@ -262,7 +262,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             </div>
                             <p class="note" [class.changed]="unsaved()" role="status" data-testid="pack-room-unsaved">{{ t(unsaved() ? 'packRooms.decor.unsaved' : 'packRooms.decor.allSaved') }}</p>
                             <p class="note" [class.sr-only]="!trouble()" role="status" data-testid="pack-room-chosen">{{ chosenText() }}</p>
-                            <app-piece-card [piece]="entry() ?? null" [name]="chosenName()" [price]="chosenPrice()" [details]="chosenDetails()" [hint]="t('packRooms.decor.choose')" />
+                            <app-piece-card [piece]="entry() ?? null" [name]="chosenName()" [price]="chosenPrice()" [details]="chosenDetails()" [hint]="t(outside() ? 'packRooms.yard.choose' : 'packRooms.decor.choose')" />
                             <app-pmd-tab-strip [tabs]="tabs()" [selected]="tab()" [ariaLabel]="t('packRooms.panel.label')" (selectedChange)="open($event)" />
                             @switch (tab()) {
                                 @case ('home') {
@@ -452,12 +452,13 @@ export class PackRoomDialogComponent {
     protected readonly stock = computed(() => {
         const own = this.living();
         const sold = (this.catalog() ?? []).filter(({ file }) => (own && file === NATURE_FILE) || !(own || this.plan()) || waresRoom(file));
-        if (!this.living()) return sold;
+        if (!own) return sold;
+        const outside = this.outside();
         // One of each ware with any left: several pieces of a room may be the same one.
         const seen = new Set<string>();
         return sold.filter(piece => {
             const ware = wareId(piece);
-            return !seen.has(ware) && this.leftOf(ware) > 0 && !!seen.add(ware);
+            return !(outside && piece.hangs) && !seen.has(ware) && this.leftOf(ware) > 0 && !!seen.add(ware);
         });
     });
     /** Whether the player's own home is on show, where only what they have can be put. */
@@ -825,8 +826,8 @@ export class PackRoomDialogComponent {
         const added = await this.view()?.stage?.addPiece(piece.file, piece.name);
         if (this.destroyed) return;
         if (added === true) this.view()?.focusKeys();
-        else if (added) this.trouble.set(this.t('packRooms.yard.indoors', { name: piece.label }));
-        else this.trouble.set(this.t('packRooms.decor.notAdded', { name: piece.label }));
+        else if (added) this.trouble.set(this.t('packRooms.yard.indoors', { name: pieceName(piece) }));
+        else this.trouble.set(this.t('packRooms.decor.notAdded', { name: pieceName(piece) }));
     }
 
     /** Every change since the last save, undone: the furniture and the walls. */
