@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { cpSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 
@@ -21,11 +21,10 @@ import { PMD_MOVE_DATA } from '../../../../src/app/shared/lib/pokemon-data/pmd-m
 import { PMD_MOVE_DESCRIPTIONS } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-descriptions.ts';
 import { PMD_MOVE_OVERRIDES } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-overrides.ts';
 import { levelUpLearnset } from '../../../../src/app/shared/lib/pokemon-data/pmd-learnset.ts';
-import { buildSite } from '../../core/build.ts';
+import { builtSite } from '../../core/built-site.ts';
 import { parseHtml, releaseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
-import { APP_ROOT, spaLinkTargets } from '../../core/site.ts';
-import { fixtureBuild } from '../../core/spec-fixtures.ts';
+import { spaLinkTargets } from '../../core/site.ts';
 import { pages as aboutPages } from '../about/page.ts';
 import { pages as contentsPages } from '../contents/page.ts';
 import { pages as dungeonPages } from '../dungeons/page.ts';
@@ -35,9 +34,6 @@ import { pages as pokemonPages, EVOLVING_LEVEL, LEARNED, SKIPPED } from '../poke
 import { pages as sectionPages, sectionPath } from '../wiki-sections/page.ts';
 import { MOVE_LIST_CAPTION, MOVE_LIST_HEADINGS } from './move-list.ts';
 import { moveHref, movePath, noPageText, PARENT_PATH, pages, rangeLabel, typePath } from './page.ts';
-
-const dirs: string[] = [];
-after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
 
 const spa = await spaLinkTargets();
 const pokemon = await pokemonPages();
@@ -337,11 +333,7 @@ test('every species page lists its moves, and every learnset link resolves to a 
 });
 
 test('the build writes every type page, lists each in sitemap.xml, and its check passes', async () => {
-    const outDir = fixtureBuild();
-    dirs.push(outDir);
-    // The wiki's credits page links the attribution records the real build copies from public/.
-    cpSync(join(APP_ROOT, 'public/asset-attribution'), join(outDir, 'asset-attribution'), { recursive: true });
-    const result = await buildSite({ outDir, sitemapSeed: null });
+    const { outDir, result } = await builtSite();
     assert.deepEqual(result.problems, []);
     for (const type of MOVE_TYPES) {
         assert.ok(result.written.includes(`${typePath(type)}index.html`), type);

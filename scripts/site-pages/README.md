@@ -36,6 +36,7 @@ build's. The e2e and community builds do not run the generator.
 | `pages/moves/` | `/wiki/moves/<type>/`, a page for each type, and `move-list.ts`: the list of every move that `pages/wiki-sections/` draws first on `/wiki/moves/`. `move-filters.ts` is that list's script (filters kept in the address, `?type=fire&learned-by=charmander&how=tm`), and `move-learners.ts` the file it fetches for "Learned by". On a phone its rows are short blocks (`.site-move-list` in `site.css`), not a table to scroll |
 | `pages/open-moves/` | `/wiki/open-moves/` (#7235): the moves and abilities still open, computed from the move and ability audit scripts on every build (never their committed docs); `openTopics()` lists its rows for discussion links |
 | `pages/search/` | `/wiki/search/`: every page listed, and with its script (`search.ts`) the search results |
+| `core/built-site.ts` | `builtSite()`: the whole site built and checked once for every spec that reads it (over a minute, 2 GB). A page's spec asks for this, never `buildSite` |
 | `core/spec-fixtures.ts` | What the core's specs share (a valid page, a throwaway build) |
 | `data/` | Snapshots the pages read so the build stays offline (`species-portraits.json`, `pnpm run generate:site-portraits`) |
 | `pages/<name>/` | One page module each. `pages/contents/` is `/wiki/contents/` |

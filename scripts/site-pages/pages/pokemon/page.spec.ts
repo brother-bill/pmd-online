@@ -1,16 +1,13 @@
 import { strict as assert } from 'node:assert';
-import { cpSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { PMD_RECRUIT_DATA } from '../../../../src/app/features/dungeon/lib/progression/pmd-recruit-data.generated.ts';
 import { recruitBase, wildRecruitChance } from '../../../../src/app/features/dungeon/lib/progression/recruitment.ts';
 import { getPMDSpecies } from '../../../../src/app/shared/lib/pokemon-data/pmd-species-adapter.ts';
 import { siteSpecies } from '../../../generate-site-portraits.ts';
-import { buildSite } from '../../core/build.ts';
+import { builtSite } from '../../core/built-site.ts';
 import { parseHtml, releaseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
-import { APP_ROOT, spaLinkTargets } from '../../core/site.ts';
-import { fixtureBuild } from '../../core/spec-fixtures.ts';
+import { spaLinkTargets } from '../../core/site.ts';
 import { pages as dungeonPages } from '../dungeons/page.ts';
 import { pages as movePages } from '../moves/page.ts';
 import { POKEMON_PATH, PORTRAIT_PX, percent, portraitRow, portraitUrl, wikiData } from '../dungeons/wiki-data.ts';
@@ -22,9 +19,6 @@ import { friendAreaHome } from '../../../../src/app/features/wiki/lib/friend-are
 import {
     FRIEND_AREAS_PAGE_PATH, STARTER_HOUSED_NOTE, friendAreaPriceText,
 } from '../../../../src/app/features/wiki/lib/friend-area-words.ts';
-
-const dirs: string[] = [];
-after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
 
 const pokemon = await pages();
 const all = () => [...dungeonPages(), ...pokemon, ...movePages()];
@@ -130,11 +124,7 @@ test('boss recruiting: a group boss never joins, a single boss on a revisit', ()
 });
 
 test('the real site builds and passes the check: every link resolves', async () => {
-    const outDir = fixtureBuild();
-    dirs.push(outDir);
-    // What the real pages link from public/ (the credits' attribution records), as core/build.spec.ts copies it.
-    cpSync(join(APP_ROOT, 'public/asset-attribution'), join(outDir, 'asset-attribution'), { recursive: true });
-    const result = await buildSite({ outDir, sitemapSeed: null });
+    const { result } = await builtSite();
     assert.deepEqual(result.problems, []);
     assert.ok(result.pages.length > wikiData().species.length + wikiData().dungeons.length);
 });

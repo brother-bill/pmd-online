@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { cpSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -9,11 +9,10 @@ import { EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../..
 import { describeItem, isLookalike, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
 import { itemIconChain } from '../../../../src/app/shared/lib/items/item-icon.ts';
 import { TRADE_CATEGORY_RULES } from '../../../../src/app/shared/lib/items/item-trade.ts';
-import { buildSite } from '../../core/build.ts';
+import { builtSite } from '../../core/built-site.ts';
 import { parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
-import { APP_ROOT, PAGES_DIR, spaLinkTargets } from '../../core/site.ts';
-import { fixtureBuild } from '../../core/spec-fixtures.ts';
+import { spaLinkTargets } from '../../core/site.ts';
 import { pages as aboutPages } from '../about/page.ts';
 import { pages as contentsPages } from '../contents/page.ts';
 import { pages as movePages } from '../moves/page.ts';
@@ -237,10 +236,7 @@ test('the ItemList carries every row, in order, with its anchor', () => {
 });
 
 test('the build writes every category page, lists each in sitemap.xml, and its check passes', async () => {
-    const outDir = fixtureBuild();
-    // The wiki's credits page links the attribution records the real build copies from public/.
-    cpSync(join(APP_ROOT, 'public/asset-attribution'), join(outDir, 'asset-attribution'), { recursive: true });
-    const result = await buildSite({ outDir, pagesDir: PAGES_DIR, sitemapSeed: null });
+    const { outDir, result } = await builtSite();
     assert.deepEqual(result.problems, []);
     for (const category of PAGE_CATEGORIES) {
         assert.ok(result.written.includes(`/wiki/items/${category}/index.html`), category);

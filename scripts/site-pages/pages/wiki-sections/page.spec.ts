@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { cpSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -14,11 +14,10 @@ import {
     FLOOR_GENERATION_TEXT,
     floorGenerationBands,
 } from '../../../../src/app/features/wiki/lib/floor-generation.ts';
-import { buildSite } from '../../core/build.ts';
+import { builtSite } from '../../core/built-site.ts';
 import { parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
-import { APP_ROOT, PAGES_DIR, SITE_ORIGIN, spaLinkTargets } from '../../core/site.ts';
-import { fixtureBuild } from '../../core/spec-fixtures.ts';
+import { SITE_ORIGIN, spaLinkTargets } from '../../core/site.ts';
 import { pages as contentsPages } from '../contents/page.ts';
 import { OPEN_MOVES_PATH } from '../open-moves/page.ts';
 import { PATCH_NOTES_PATH } from '../patch-notes/page.ts';
@@ -343,10 +342,7 @@ test('every page ends by sending the reader to the Discord #feedback forum and t
 });
 
 test('the build writes every section, lists each in sitemap.xml, and its check passes', async () => {
-    const outDir = fixtureBuild();
-    // The credits link the attribution records the real build copies from public/.
-    cpSync(join(APP_ROOT, 'public/asset-attribution'), join(outDir, 'asset-attribution'), { recursive: true });
-    const result = await buildSite({ outDir, pagesDir: PAGES_DIR, sitemapSeed: null });
+    const { outDir, result } = await builtSite();
     assert.deepEqual(result.problems, []);
     for (const section of WIKI_SECTIONS) {
         assert.ok(result.written.includes(`/wiki/${section.id}/index.html`), section.id);
