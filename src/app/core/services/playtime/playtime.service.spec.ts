@@ -1,3 +1,4 @@
+import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
@@ -7,7 +8,10 @@ import { DatabaseService } from '../database/database.service';
 import { InputDeviceService } from '../input/input-device.service';
 import type { TownRecordsMutation } from '../save/save.service';
 import { SaveService } from '../save/save.service';
+import { SAVE_SLOT_POINTER_KEY } from '../save-slots/save-slot-pointer';
+import { clearSaveOwner, writeRestorePending, writeSaveOwner } from '../sync/save-owner';
 import { PLAYTIME_DEVICE_KEY, PlaytimeService } from './playtime.service';
+import { UNSAVED_PLAYTIME_KEY } from './unsaved-playtime';
 
 const { idleMs, flushIntervalMs, publishIntervalMs } = BALANCE.playtime;
 
@@ -34,7 +38,10 @@ class FakeLocks {
 describe('PlaytimeService', () => {
     let listeners: ((at: number) => void)[];
     let records: PmdTownRecords;
-    let db: { saveGeneration: number; withSaveMutation: DatabaseService['withSaveMutation'] };
+    let db: Pick<DatabaseService, 'ready' | 'onSaveReplaced' | 'withSaveMutation'> & { saveGeneration: number };
+    let replaceListeners: Set<() => void>;
+    /** What a save write asked for now waits on: the database of a page that went away. */
+    let gate: Promise<void>;
     let mutate: ReturnType<typeof vi.fn>;
     let locks: FakeLocks | undefined;
     let visibility: DocumentVisibilityState;
@@ -90,9 +97,17 @@ describe('PlaytimeService', () => {
             records = { ...records, ...patch };
             return result;
         });
+        gate = Promise.resolve();
+        replaceListeners = new Set();
         db = {
             saveGeneration: 0,
+            ready: Promise.resolve(),
+            onSaveReplaced: listener => {
+                replaceListeners.add(listener);
+                return () => replaceListeners.delete(listener);
+            },
             withSaveMutation: (async (generation, active, write) => {
+                await gate;
                 const owned = () => generation === db.saveGeneration && active();
                 return owned() ? write(owned) : null;
             }) as DatabaseService['withSaveMutation'],
@@ -371,5 +386,249 @@ describe('PlaytimeService', () => {
         await settle();
         expect(mutate).toHaveBeenCalledTimes(1);
         expect(counter.sessionSeconds()).toBe(5);
+    });
+
+    describe('a page that goes away with seconds not saved', () => {
+        interface Page {
+            readonly counter: PlaytimeService;
+            close(): void;
+        }
+
+        /** One page of the game: its own service, over the save and the localStorage every page shares. */
+        async function open(): Promise<Page> {
+            const injector = createEnvironmentInjector([PlaytimeService], TestBed.inject(EnvironmentInjector));
+            const counter = injector.get(PlaytimeService);
+            counter.start();
+            await settle(0);
+            return { counter, close: () => injector.destroy() };
+        }
+        /** Holds every save write asked for during `during`. Returns what lets those writes go. */
+        async function holdWrites(during: () => unknown): Promise<() => void> {
+            let release!: () => void;
+            gate = new Promise<void>(resolve => (release = resolve));
+            await during();
+            gate = Promise.resolve();
+            return release;
+        }
+        /** The page goes away, and the writes it asks for wait. */
+        function putAway(): Promise<() => void> {
+            return holdWrites(() => window.dispatchEvent(new Event('pagehide')));
+        }
+        /** The player closes the page: what it asked the database for on the way out never happens. */
+        async function closeFor(page: Page): Promise<void> {
+            await putAway();
+            page.close();
+        }
+        async function playFor(seconds: number): Promise<void> {
+            input();
+            await settle(0);
+            await play(seconds);
+        }
+        function notes(): string[] {
+            return Object.keys(localStorage).filter(key => key.startsWith(UNSAVED_PLAYTIME_KEY));
+        }
+        function useSlot(slot: 1 | 2): void {
+            localStorage.setItem(SAVE_SLOT_POINTER_KEY, JSON.stringify({ active: slot, started: [1, 2] }));
+        }
+
+        it('closed: the seconds are in localStorage at once, and in the save once at the next boot', async () => {
+            const page = await open();
+            await playFor(10);
+            await closeFor(page);
+            expect(written()).toBe(0);
+            expect(notes()).toHaveLength(1);
+
+            const next = await open();
+            expect(written()).toBe(10);
+            expect(next.counter.totalSeconds()).toBe(10);
+            expect(notes()).toEqual([]);
+            next.close();
+
+            await open();
+            expect(written()).toBe(10);
+        });
+
+        it('closed with a write in flight: counted once, whether or not that write landed', async () => {
+            for (const lands of [false, true]) {
+                const before = written();
+                const page = await open();
+                await playFor(10);
+                let release!: () => void;
+                mutate.mockImplementationOnce(async change => {
+                    const { patch } = change(records);
+                    if (lands) records = { ...records, ...patch };
+                    return new Promise(resolve => (release = () => resolve(null)));
+                });
+                hide(); // the browser hides a page it closes, then puts it away
+                await settle(0);
+                await closeFor(page);
+                expect(release, 'the write began').toBeDefined();
+                expect(written()).toBe(before + (lands ? 10 : 0));
+                show();
+
+                (await open()).close();
+                expect(written(), `lands: ${lands}`).toBe(before + 10);
+                expect(notes()).toEqual([]);
+            }
+        });
+
+        it('kept and returned to: the seconds are saved once, and counting goes on', async () => {
+            const page = await open();
+            await playFor(10);
+            const release = await putAway();
+            await settle();
+            expect(written()).toBe(0);
+            expect(notes()).toHaveLength(1);
+
+            release();
+            await settle();
+            expect(written()).toBe(10);
+            expect(page.counter.totalSeconds()).toBe(10);
+            expect(notes()).toEqual([]);
+
+            await playFor(5);
+            hide();
+            await settle();
+            expect(written()).toBe(15);
+        });
+
+        it('kept, and another page saved them first: the page that returns adds nothing', async () => {
+            await open();
+            await playFor(10);
+            const release = await putAway();
+            const other = await open();
+            expect(written()).toBe(10);
+            other.close();
+            release();
+            await settle();
+            expect(written()).toBe(10);
+        });
+
+        it('a write that fails on the way out leaves the seconds to the note', async () => {
+            const page = await open();
+            await playFor(10);
+            mutate.mockRejectedValueOnce(new Error('the page is going away'));
+            window.dispatchEvent(new Event('pagehide'));
+            await settle();
+            expect(reported).toHaveBeenCalledTimes(1);
+            expect(notes()).toHaveLength(1);
+
+            // The page lives after all: its next stretch puts them in first.
+            await playFor(5);
+            hide();
+            await settle();
+            expect(written()).toBe(15);
+            expect(page.counter.totalSeconds()).toBe(15);
+            expect(notes()).toEqual([]);
+        });
+
+        it('two tabs booting together add them once', async () => {
+            const page = await open();
+            await playFor(10);
+            await closeFor(page);
+
+            const release = await holdWrites(() => Promise.all([open(), open()]));
+            expect(written()).toBe(0);
+            release();
+            await settle();
+            expect(mutate, 'both tabs settled the note').toHaveBeenCalledTimes(2);
+            expect(written()).toBe(10);
+            expect(notes()).toEqual([]);
+        });
+
+        it('one of two tabs closes: the other takes its seconds in before it counts its own', async () => {
+            const closing = await open();
+            await playFor(10);
+            const staying = await open();
+            // Only the counting tab has seconds; the other one's `pagehide` has nothing to keep.
+            await closeFor(closing);
+            expect(notes()).toHaveLength(1);
+
+            await playFor(20);
+            hide();
+            await settle();
+            expect(written()).toBe(30);
+            expect(staying.counter.sessionSeconds()).toBe(20);
+            expect(notes()).toEqual([]);
+        });
+
+        it('another save slot: they wait for the slot they were played in', async () => {
+            const page = await open();
+            await playFor(10);
+            // Another tab moved the pointer: this page still plays slot 1.
+            useSlot(2);
+            await closeFor(page);
+
+            const slot1 = records;
+            records = { id: 'main', updatedAt: '' } as PmdTownRecords;
+            (await open()).close();
+            expect(written(), 'slot 2 gets nothing').toBe(0);
+            expect(notes()).toHaveLength(1);
+
+            useSlot(1);
+            records = slot1;
+            await open();
+            expect(written()).toBe(10);
+            expect(notes()).toEqual([]);
+        });
+
+        it('another account’s save: they wait for the save they were played on', async () => {
+            writeSaveOwner(7);
+            const page = await open();
+            await playFor(10);
+            await closeFor(page);
+
+            for (const other of [() => writeSaveOwner(8), clearSaveOwner]) {
+                other();
+                (await open()).close();
+                expect(written()).toBe(0);
+                expect(notes()).toHaveLength(1);
+            }
+
+            writeSaveOwner(7);
+            await open();
+            expect(written()).toBe(10);
+        });
+
+        it('leaves them alone while a restore is half way', async () => {
+            const page = await open();
+            await playFor(10);
+            await closeFor(page);
+            writeRestorePending(7, null);
+            await open();
+            expect(written()).toBe(0);
+            expect(notes()).toHaveLength(1);
+        });
+
+        it('a replaced save never gets them', async () => {
+            const page = await open();
+            await playFor(10);
+            await closeFor(page);
+            // The next boot asks for them, and the save is reset before its turn comes.
+            const release = await holdWrites(open);
+            db.saveGeneration++;
+            for (const listener of replaceListeners) listener();
+            expect(notes()).toEqual([]);
+            release();
+            await settle();
+            (await open()).close();
+            expect(written()).toBe(0);
+        });
+
+        it('keeps nothing when nothing is unsaved, and still writes when localStorage refuses', async () => {
+            await open();
+            window.dispatchEvent(new Event('pagehide'));
+            expect(notes()).toEqual([]);
+
+            await playFor(10);
+            const refused = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new DOMException('full', 'QuotaExceededError');
+            });
+            window.dispatchEvent(new Event('pagehide'));
+            refused.mockRestore();
+            await settle();
+            expect(notes()).toEqual([]);
+            expect(written()).toBe(10);
+        });
     });
 });
