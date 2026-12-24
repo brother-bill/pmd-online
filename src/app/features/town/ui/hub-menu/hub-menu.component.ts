@@ -81,6 +81,7 @@ import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort'
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { BAG_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { RestingPointer } from '../../../../shared/lib/input/resting-pointer';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
@@ -727,7 +728,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                             [attr.aria-label]="menuState() === 'items' ? bagRowLabel(entry) : moveRowLabel(entry)"
                             [attr.aria-describedby]="slot.active ? (menuState() === 'items' ? itemBoxId : moveBoxId) : null"
                             (pointerenter)="hoverRow($event, list, slot.index)"
-                            (click)="pressRow($event, entry)">
+                            (click)="activate(entry)">
                             @if (menuState() === 'items') {
                             <!-- The bag row (doc 85 §4): the sprite, the name, a
                                  TM's type badge, an exclusive item's
@@ -1660,6 +1661,7 @@ export class HubMenuComponent {
 
         this.destroyRef.onDestroy(() => {
             unpage();
+            this.restingPointer.release();
             this.menuState.set('closed');
             this.hubMenu.setOpen(false);
             this.hubMenu.setFriendRequests(0);
@@ -2145,25 +2147,12 @@ export class HubMenuComponent {
         index: number,
     ): void {
         if (event.pointerType !== 'mouse') return;
-        const at = this.pressedAt;
-        if (at && Math.abs(at.x - event.clientX) < 1 && Math.abs(at.y - event.clientY) < 1) return;
-        this.pressedAt = null;
+        if (this.restingPointer.isResting(event)) return;
         list.pointTo(index);
     }
 
-    /**
-     * Where the pointer last pressed a row. A take rebuilds the list under a
-     * resting mouse, and the browser calls that a `pointerenter` on whatever
-     * row lands there: not a move the player made, so `hoverRow` leaves the
-     * cursor on the item until the mouse itself moves. Within a pixel: a
-     * click's position is whole pixels, a pointer event's is not.
-     */
-    private pressedAt: { x: number; y: number } | null = null;
-
-    protected pressRow(event: MouseEvent, entry: MenuEntry): void {
-        this.pressedAt = { x: event.clientX, y: event.clientY };
-        this.activate(entry);
-    }
+    /** A take rebuilds the list, and the Bag opens, under a mouse that has not moved. */
+    private readonly restingPointer = new RestingPointer(this.doc);
 
     /**
      * A row press: moves are usable, and so are a Gummi, a TM and a vitamin, on any

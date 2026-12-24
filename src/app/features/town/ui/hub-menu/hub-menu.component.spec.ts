@@ -2949,7 +2949,8 @@ describe('hub menu — the Bag lists what the team is holding (owner 2026-12-24)
         const view = setup({ mate: { heldItem: 'power_band' } });
         await view.open();
         const at = (index: number) => view.root.querySelectorAll<HTMLElement>('.menu-scroll .item-entry')[index];
-        at(0).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 40, clientY: 90 }));
+        document.dispatchEvent(new PointerEvent('pointermove', { clientX: 40, clientY: 90.6 }));
+        at(0).click();
         await vi.waitFor(() => {
             view.fixture.detectChanges();
             expect(view.box('notice')).toBe('Took the Power Band back.');
@@ -2958,7 +2959,6 @@ describe('hub menu — the Bag lists what the team is holding (owner 2026-12-24)
             at(0).dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', clientX: 40, clientY }));
             view.fixture.detectChanges();
         };
-        // A click is in whole pixels, the same spot's pointer event is not.
         enter(90.6);
         expect(view.selected()).toContain('Power Band');
         enter(60);

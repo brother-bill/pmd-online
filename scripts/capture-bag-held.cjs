@@ -1,15 +1,14 @@
 /**
- * What the team is holding, in the bag lists (owner 2026-12-24), for the
- * owner's look before it ships: the town Bag before and after a take, and the
- * dungeon's Items page and a held item's own page, at 1920x1080 and on a
- * 390x844 phone held upright (`only` names one).
+ * What the team is holding, at the head of the bag lists (doc 85 §4, owner
+ * 2026-12-24): the town Bag and the dungeon's Items page as they open, at
+ * 1920x1080 and on a 390x844 phone held upright (the last argument names one).
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-bag-held.cjs http://localhost:4201 [outDir] [en|es|ja] [desktop|phone]
  *
- * It prints each bag row's height, how much of a holder's words is cut off,
- * and whether a face loaded. No assertions: run it, read it and look. About a
- * minute.
+ * It prints the row the cursor opens on, each bag row's height, how much of a
+ * holder's words is cut off, and whether a face loaded. No assertions: run it,
+ * read it and look. About a minute.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -25,7 +24,10 @@ const SCREENS = [
     { name: 'phone', viewport: { width: 390, height: 844 }, touch: true },
 ].filter(screen => !process.argv[5] || screen.name === process.argv[5]);
 
-const BAG = [['oran_berry', 3], ['grass_gummi', 2], ['reviver_seed', 1]];
+const BAG = [
+    ['apple_red', 2], ['blast_seed', 2], ['escape_orb', 1], ['grass_gummi', 2],
+    ['max_elixir', 1], ['oran_berry', 3], ['reviver_seed', 1], ['sleep_seed', 1],
+];
 const HUB = ':is(app-hub-menu .ground-menu, .pmd-band-sheet-pane .ground-menu.sheet)';
 const GROUND = ':is(app-dungeon-ground-menu .ground-menu, .pmd-band-sheet-pane .ground-menu.sheet)';
 
@@ -49,6 +51,7 @@ const rows = (page, selector) =>
         const words = row.querySelector('app-bag-holder .words');
         return {
             label: row.closest('button').getAttribute('aria-label'),
+            ...(row.closest('button').classList.contains('selected') ? { cursor: true } : {}),
             height: Math.round(row.closest('button').getBoundingClientRect().height * 10) / 10,
             ...(words ? { cut: words.scrollWidth - words.clientWidth, face: !!row.querySelector('app-bag-holder img') } : {}),
         };
@@ -98,18 +101,8 @@ async function run(browser, screen) {
         await page.waitForFunction(() => window.__pmdTestApi.hubMenu().open, null, { timeout: 2_000 }).catch(() => undefined);
     }
     await page.locator(`${HUB} button.menu-item`, { hasText: new RegExp(`^\\s*${PACK.story.hub_menu.bag}\\s*$`) }).click({ timeout: 8_000 });
-    const held = page.locator(`${HUB} button:has(app-bag-holder)`);
-    // Hover shows its description; a tap would take it.
-    await held.last().hover();
-    if (screen.touch) {
-        await held.last().dispatchEvent('pointerenter', { pointerType: 'mouse' });
-    }
+    await page.locator(`${HUB} app-bag-row`).first().waitFor({ timeout: 10_000 });
     await shoot('town-bag', HUB);
-    await held.last().click();
-    const pressed = Date.now();
-    await page.locator(`${HUB} app-item-box .notice`).waitFor({ timeout: 15_000 });
-    console.log(where, `taken after ${Date.now() - pressed} ms`);
-    await shoot('town-bag-taken', HUB);
     for (let press = 0; press < 4 && (await menuOpen()); press++) {
         if (screen.touch) await start.tap();
         else await page.keyboard.press('Escape');
@@ -126,9 +119,6 @@ async function run(browser, screen) {
         await page.locator(`${GROUND} app-bag-row`).first().waitFor({ timeout: 2_000 }).catch(() => undefined);
     }
     await shoot('dungeon-bag', GROUND);
-    await page.locator(`${GROUND} button:has(app-bag-holder)`).first().click();
-    await page.locator(`${GROUND} app-item-box .notice`).waitFor({ timeout: 10_000 });
-    await shoot('dungeon-take', GROUND);
     await context.close();
 }
 

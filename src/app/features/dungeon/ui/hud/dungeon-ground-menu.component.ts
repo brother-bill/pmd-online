@@ -131,6 +131,7 @@ import {
     INPUT_ACTIONS,
     floorFreeButtons,
 } from '../../../../shared/config/input-bindings.config';
+import { RestingPointer } from '../../../../shared/lib/input/resting-pointer';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
@@ -855,6 +856,7 @@ export class DungeonGroundMenuComponent {
     /** Read by `t()`, so everything it translates follows a language switch. */
     private readonly language = inject(PAGE_LANGUAGE);
     private readonly doc = inject(DOCUMENT);
+    private readonly restingPointer = new RestingPointer(this.doc);
 
     protected readonly tactics = ALLY_TACTICS;
     protected readonly labelKey = allyTacticLabelKey;
@@ -1916,6 +1918,7 @@ export class DungeonGroundMenuComponent {
 
         this.doc.addEventListener('keydown', this.onBagKeyCapture, true);
         this.destroyRef.onDestroy(() => this.doc.removeEventListener('keydown', this.onBagKeyCapture, true));
+        this.destroyRef.onDestroy(() => this.restingPointer.release());
 
         this.gamepad
             .buttonEvents()
@@ -2584,6 +2587,9 @@ export class DungeonGroundMenuComponent {
         // different row on pointerenter before the tap (the cursor-list
         // contract used by the town menu makes the same distinction).
         if (event.pointerType !== 'mouse') return;
+        // The page opened under a mouse that has not moved (it pressed Items
+        // there): the cursor stays on the first of the bag's own items.
+        if (this.restingPointer.isResting(event)) return;
         if (index === list.cursor()) return;
         list.pointTo(index);
         // Focus is the cursor here too, so it follows the pointer's row.
