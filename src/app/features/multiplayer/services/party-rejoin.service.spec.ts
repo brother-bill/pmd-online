@@ -7,7 +7,6 @@ import { PartyRejoinService } from './party-rejoin.service';
 import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import type { PresenceLocation } from './party-session.service';
 import { MpEventLogService } from './mp-event-log.service';
-import { RELAY_RECONNECT } from './relay-reconnect';
 import { forgetParty, recallParty, rememberParty } from '../../../shared/lib/net/remembered-party';
 import { TurnCredentialsService } from './turn-credentials.service';
 import { OnlineConsentService } from '../../online-consent/services/online-consent.service';
@@ -103,26 +102,10 @@ class FakeSession {
     }
 }
 
-/** Trystero's relay-reconnect lock, as `relay-reconnect.ts` reads it: one shared hold. */
-class FakeRelayLock {
-    held = false;
-    pauses = 0;
-    resumes = 0;
-    pause = () => {
-        this.pauses += 1;
-        this.held = true;
-    };
-    resume = () => {
-        this.resumes += 1;
-        this.held = false;
-    };
-}
-
 describe('PartyRejoinService', () => {
     let rejoin: PartyRejoinService;
     let session: FakeSession;
     let run: DungeonRunService;
-    let relayLock: FakeRelayLock;
     let relaySockets: Record<string, { readyState: number }>;
     let eventLog: {
         system: ReturnType<typeof vi.fn>;
@@ -136,13 +119,11 @@ describe('PartyRejoinService', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         turnCredentials = { prefetch: vi.fn(), ensureFresh: vi.fn(async () => 'fresh' as const) };
-        relayLock = new FakeRelayLock();
         relaySockets = { 'wss://a': { readyState: 3 }, 'wss://b': { readyState: 1 } };
         eventLog = { system: vi.fn(), rejoin: vi.fn(), page: vi.fn(), relaySockets: vi.fn(), pairingInProgress: vi.fn(() => false) };
         TestBed.configureTestingModule({
             providers: [
                 { provide: PartySessionService, useClass: FakeSession },
-                { provide: RELAY_RECONNECT, useValue: relayLock },
                 { provide: RELAY_SOCKETS, useValue: () => relaySockets },
                 { provide: MpEventLogService, useValue: eventLog },
                 { provide: TurnCredentialsService, useValue: turnCredentials },
@@ -1206,7 +1187,7 @@ describe('PartyRejoinService', () => {
         });
     });
 
-    describe('the relay nudge on returning to the foreground', () => {
+    describe('a page hidden and shown again', () => {
         let visibility: DocumentVisibilityState;
 
         beforeEach(() => {
@@ -1219,27 +1200,6 @@ describe('PartyRejoinService', () => {
             document.dispatchEvent(new Event('visibilitychange'));
         }
 
-        it('holds the reconnect lock while hidden in a party with a live link, and releases it on return', () => {
-            session.joinParty('QK7PW3');
-            session.peerAppears();
-            setVisibility('hidden');
-            expect(relayLock.held).toBe(true);
-            // A second hidden event (some browsers repeat it) takes nothing twice.
-            setVisibility('hidden');
-            expect(relayLock.pauses).toBe(1);
-            setVisibility('visible');
-            expect(relayLock.held).toBe(false);
-            expect(relayLock.resumes).toBe(1);
-        });
-
-        it('releases it even when links came back live, so no relay is parked for good', () => {
-            session.joinParty('QK7PW3');
-            setVisibility('hidden');
-            session.peerAppears();
-            setVisibility('visible');
-            expect(relayLock.held).toBe(false);
-        });
-
         it('logs every visibility change with the relay sockets at that moment, in a party or not', () => {
             setVisibility('hidden');
             setVisibility('visible');
@@ -1248,84 +1208,13 @@ describe('PartyRejoinService', () => {
             expect(eventLog.relaySockets.mock.lastCall![0]()).toBe(relaySockets);
         });
 
-        it('touches nothing outside a party', () => {
-            setVisibility('hidden');
-            setVisibility('visible');
-            expect(relayLock.pauses).toBe(0);
-            expect(relayLock.resumes).toBe(0);
-        });
-
-        it('leaves the lock to Trystero while the browser says it is offline', () => {
+        it('leaves the party alone: a hidden host can still be found (Trystero 0.27 brings the relays back)', () => {
             session.joinParty('QK7PW3');
             session.peerAppears();
             setVisibility('hidden');
-            vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+            expect(session.shareCode()).toBe('QK7PW3');
             setVisibility('visible');
-            expect(relayLock.resumes).toBe(0);
-            // A later hide is ours again.
-            setVisibility('hidden');
-            expect(relayLock.pauses).toBe(2);
-        });
-
-        it('records every take and release in the multiplayer event log, counts only', () => {
-            session.joinParty('QK7PW3');
-            session.peerAppears();
-            setVisibility('hidden');
-            relaySockets['wss://b'] = { readyState: 3 };
-            setVisibility('visible');
-            expect(eventLog.system.mock.calls).toEqual([
-                ['party', 'relay-lock', { detail: 'pause open:1 closed:1' }],
-                ['party', 'relay-lock', { detail: 'resume open:0 closed:2 links live' }],
-            ]);
-            // Never a relay URL: that is the log's rule, not only this entry's.
-            expect(JSON.stringify(eventLog.system.mock.calls)).not.toContain('wss://');
-        });
-
-        it('logs a release it left to Trystero while offline', () => {
-            session.joinParty('QK7PW3');
-            session.peerAppears();
-            setVisibility('hidden');
-            vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-            setVisibility('visible');
-            expect(eventLog.system).toHaveBeenLastCalledWith('party', 'relay-lock', {
-                detail: 'left to trystero (offline)',
-            });
-        });
-
-        it('takes no lock when hidden with no live link: a teammate’s offer has to reach this tab now (2026-12-02)', () => {
-            session.joinParty('QK7PW3');
-            setVisibility('hidden');
-            expect(relayLock.pauses).toBe(0);
-            expect(eventLog.system).toHaveBeenLastCalledWith('party', 'relay-lock', {
-                detail: 'not taken (no live links) open:1 closed:1',
-            });
-        });
-
-        it('lets the lock go when the last link is lost while hidden, so a closed relay reconnects in the background', () => {
-            session.joinParty('QK7PW3');
-            session.peerAppears();
-            setVisibility('hidden');
-            expect(relayLock.held).toBe(true);
-            (session as unknown as { _peers: { set(v: unknown[]): void } })._peers.set([]);
-            (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number; restart: string }) => void })
-                .onLinkLost({ cause: 'ice-disconnected', peersLeft: 0, restart: 'none' });
-            TestBed.tick();
-            expect(relayLock.held).toBe(false);
-            expect(relayLock.resumes).toBe(1);
-            expect(eventLog.system).toHaveBeenLastCalledWith('party', 'relay-lock', {
-                detail: 'resume hidden (link lost) open:1 closed:1',
-            });
-            // Coming back releases nothing twice.
-            setVisibility('visible');
-            expect(relayLock.resumes).toBe(1);
-        });
-
-        it('never leaves the process-wide lock held by a service that is gone', () => {
-            session.joinParty('QK7PW3');
-            session.peerAppears();
-            setVisibility('hidden');
-            TestBed.resetTestingModule();
-            expect(relayLock.held).toBe(false);
+            expect(session.joined).toEqual(['QK7PW3']);
         });
     });
 });
@@ -1345,7 +1234,6 @@ describe('PartyRejoinService — the TURN set is fetched before the rejoin', () 
         TestBed.configureTestingModule({
             providers: [
                 { provide: PartySessionService, useClass: FakeSession },
-                { provide: RELAY_RECONNECT, useValue: new FakeRelayLock() },
                 { provide: RELAY_SOCKETS, useValue: () => ({}) },
                 {
                     provide: MpEventLogService,
@@ -1399,7 +1287,6 @@ describe('PartyRejoinService — the online-play gate', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: PartySessionService, useClass: FakeSession },
-                { provide: RELAY_RECONNECT, useValue: new FakeRelayLock() },
                 { provide: RELAY_SOCKETS, useValue: () => ({}) },
                 {
                     provide: MpEventLogService,

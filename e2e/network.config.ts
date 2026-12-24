@@ -16,7 +16,8 @@ refuseE2eInFleetAgentJob();
  * at deploy: each row builds a namespace topology and boots two browsers in
  * it, and the runner must allow unprivileged user namespaces (and netem for
  * the degraded rows). The nightly workflow runs it as its own job. Rows
- * that cannot build their topology fail with the reason; none skip.
+ * that cannot build their topology fail with the reason; none skip, but for
+ * the coturn rows of a local run without the relay's chart (network/README.md).
  *
  * Each row launches its own two browsers inside the topology, so a worker
  * holds two clients at once.
@@ -25,7 +26,7 @@ const CI = !!process.env['CI'];
 
 export default defineConfig({
     testDir: './network',
-    testMatch: ['webrtc-matrix.spec.ts', 'ice-restart-browsers.spec.ts'],
+    testMatch: ['webrtc-matrix.spec.ts', 'ice-restart-browsers.spec.ts', 'coturn-limits.spec.ts'],
     fullyParallel: true,
     retries: 0,
     failOnFlakyTests: CI,

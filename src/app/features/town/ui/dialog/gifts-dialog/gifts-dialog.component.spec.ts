@@ -30,6 +30,8 @@ import { GiftsDialogComponent, openGiftsDialog, type GiftsDialogData } from './g
  * `gift.service.spec.ts`.
  */
 
+const OTHER_ID = '7c9e1a3b-5d2f-4e6a-8b0c-2d4f6a8b0c1e';
+
 const gift = (overrides: Partial<PlayerGift> = {}): PlayerGift => ({
     id: '2b0f3c1e-8d4a-4f6b-9c2d-1e3f5a7b9c0d',
     status: 'pending',
@@ -134,6 +136,27 @@ describe('GiftsDialogComponent', () => {
         expect(root.textContent).toContain('story.gift.finalNote');
         expect(button('button.accept')).not.toBeNull();
         expect(button('button.decline')).not.toBeNull();
+    });
+
+    it.each([
+        ['one message', [note()], 'story.gift.title.message', false],
+        ['two messages', [note(), note({ id: OTHER_ID })], 'story.gift.title.messageMany', false],
+        ['one gift', [gift()], 'story.gift.title.arrival', true],
+        ['two gifts', [gift(), poke({ id: OTHER_ID })], 'story.gift.title.arrivalMany', true],
+        ['a gift and a message', [gift(), note({ id: OTHER_ID })], 'story.gift.title.arrivalMany', true],
+    ])('%s: the title, and the Guild line under it only when there is a gift', async (_, gifts, title, intro) => {
+        const { root } = await setup({ mode: 'arrival', gifts });
+        expect(root.querySelector('h2')!.textContent!.trim()).toBe(title);
+        expect(root.querySelectorAll('.note')).toHaveLength(intro ? 1 : 0);
+        expect(root.textContent!.includes('story.gift.intro')).toBe(intro);
+    });
+
+    it('keeps the message title once the message is read', async () => {
+        const { root, service, press } = await setup({ mode: 'arrival', gifts: [note()] });
+        service.accept.mockResolvedValue({ ok: true, entry: null, money: null, gift: note({ status: 'accepted' }) });
+        await press('button.accept');
+        expect(root.querySelector('.result')?.textContent).toContain('story.gift.letter.read');
+        expect(root.querySelector('h2')!.textContent!.trim()).toBe('story.gift.title.message');
     });
 
     it('has no Close of its own (that is the frame X) and nothing claims first focus', async () => {

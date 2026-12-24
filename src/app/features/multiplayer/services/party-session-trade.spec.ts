@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { TRADE_ACTIONS, type TradeMessage } from '../lib/trade-protocol';

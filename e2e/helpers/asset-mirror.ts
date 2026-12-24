@@ -1,5 +1,6 @@
 import type { BrowserContext } from '@playwright/test';
 import { CDN_ORIGIN, cdnUrlFor, isLocalAssetUrl, processAssetMirror } from './asset-mirror-core';
+import { BuildFileSource, isBuildFileUrl } from './build-files';
 
 export { processAssetMirror } from './asset-mirror-core';
 
@@ -17,6 +18,9 @@ export interface DirectCdnRequest {
  * `fixtures.ts` can take the ones a test made by count.
  */
 const directCdnRequests: DirectCdnRequest[] = [];
+
+/** This worker's copy of the served build (`build-files.ts`). */
+const buildFiles = new BuildFileSource();
 
 /** How many direct CDN requests this worker has seen so far. */
 export function directCdnRequestCount(): number {
@@ -42,6 +46,17 @@ export function describeDirectCdnRequests(requests: readonly DirectCdnRequest[])
     ].join('\n');
 }
 
+/** The build's own files, fetched for the page by this process (`build-files.ts` says why). */
+export async function routeBuildFiles(context: BrowserContext): Promise<void> {
+    await context.route(
+        url => isBuildFileUrl(url),
+        route => {
+            const request = route.request();
+            return buildFiles.answer(route, request.url(), { method: request.method(), headers: request.headers() });
+        },
+    );
+}
+
 /**
  * Put the suite's asset routes on a context.
  *
@@ -54,6 +69,10 @@ export function describeDirectCdnRequests(requests: readonly DirectCdnRequest[])
  *   on to the e2e server, which fetches it from the CDN itself
  *   (`scripts/lib/asset-proxy.mjs`), also with no `Origin`. Under
  *   `PMD_E2E_ASSETS=live` there is no mirror and every request goes there.
+ * - **The build's own files** (everything else a page GETs from localhost but
+ *   `/api`) are fetched from the e2e server by Node too (`build-files.ts`
+ *   says why): a page's own request for a chunk dies when the host's network
+ *   interfaces change, and the game cannot load that chunk again.
  * - **The CDN host itself** is refused (`blockedbyclient`) and written down,
  *   which fails the test (`fixtures.ts`'s `directCdnGuard`). Nothing in the
  *   e2e build should ask for it, and once the CDN's origin guard lands
@@ -76,6 +95,7 @@ export async function mirrorAssets(context: BrowserContext, live: () => boolean 
             return route.abort('blockedbyclient');
         },
     );
+    await routeBuildFiles(context);
     const mirror = processAssetMirror();
     if (!mirror) return;
     await context.route(

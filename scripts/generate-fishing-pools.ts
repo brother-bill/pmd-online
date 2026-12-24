@@ -4,7 +4,7 @@
  * Every base-forme species with a Water type and a real sprite goes into a
  * tier by BST, reusing recruitBase()'s band edges. Legendaries, mythicals,
  * Ultra Beasts and Paradox mons are excluded outright (the spawn tables'
- * EXCLUDED_TAGS): legendaries are never fishable (owner, 2026-12-06).
+ * `isNeverWild`): legendaries are never fishable (owner, 2026-12-06).
  *
  * Each species is stamped with its progress gate, `opensAtLevel` (owner,
  * 2026-12-06): base-stage species are open from the pond's first day, and
@@ -42,20 +42,11 @@ import type {
 } from '../src/app/shared/config/fishing/fishing.config.ts';
 import { hasSprite } from '../src/app/shared/config/sprite-coverage.ts';
 import { TAG_TYPES } from '../src/app/shared/config/theme-types.ts';
+import { isNeverWild } from './lib/spawn-generator.ts';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 
 const MAX_SPRITE_ID = 1025;
-
-/** Never fishable (the same vocabulary as generate-spawn-tables.ts). */
-const EXCLUDED_TAGS = new Set([
-    'Legendary',
-    'Restricted Legendary',
-    'Sub-Legendary',
-    'Mythical',
-    'Ultra Beast',
-    'Paradox',
-]);
 
 /**
  * A `single` this weak is base-stage in the spawn rules' sense: they let it
@@ -65,12 +56,11 @@ const SINGLE_BASE_MAX_BST = 350;
 
 /**
  * Species with a sprite that no spawn table holds yet, so they have no level to
- * open at and stay out of the pools without failing the run. Barraskewda's art
- * arrived with the 2026-12-18 sprite refresh, after the spawn tables were last
- * generated. A name here is read only while its species has no spawn: once a
- * table holds it, it joins the pools like any other, and its row can go.
+ * open at and stay out of the pools without failing the run. Empty since
+ * Barraskewda got a home in Water Maze (2026-12-23, #7679). A name here is read
+ * only while its species has no spawn.
  */
-const NO_SPAWN_YET = new Set(['Barraskewda']);
+const NO_SPAWN_YET = new Set<string>();
 
 /** BST → mortal tier, reusing recruitBase()'s band edges (recruitment.ts). */
 function tierForBst(bst: number): FishTier {
@@ -118,8 +108,7 @@ for (const species of Dex.species.all()) {
     if (species.isNonstandard && species.isNonstandard !== 'Past') continue;
     if (!species.types.includes('Water')) continue;
 
-    const tags = (species.tags ?? []) as string[];
-    if (tags.some(t => EXCLUDED_TAGS.has(t))) continue;
+    if (isNeverWild(species)) continue; // the spawn tables' own rule
 
     const bst = Object.values(species.baseStats).reduce((a, b) => a + b, 0);
     const stage = stageOf(species.prevo, species.evos);

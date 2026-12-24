@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import { WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import { FakeWorldSocket, fakeCafeState } from '../../../../testing/fake-world-socket';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { partyTag } from '../lib/party-tag';

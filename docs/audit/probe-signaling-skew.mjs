@@ -17,7 +17,7 @@
  *
  * Socket B publishes one signed ephemeral event whose `created_at` is
  * skewed, through Trystero's own `createEvent` (the clock is skewed with the
- * patched `setSignalingClock`, patches/@trystero-p2p__nostr@0.26.0.patch).
+ * patched `setSignalingClock`, patches/@trystero-p2p__nostr@0.27.0.patch).
  * It records whether the relay accepted it (NIP-01 `OK`, with the reason
  * when refused) and which subscription it reached.
  *
@@ -28,7 +28,8 @@
  *   node docs/audit/probe-signaling-skew.mjs
  *   node docs/audit/probe-signaling-skew.mjs --skews -2820,0,2820 --json
  */
-import { createEvent, setSignalingClock } from 'trystero';
+import { setSignalingClock } from 'trystero';
+import { createEvent, kindFor } from './trystero-protocol.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -54,8 +55,6 @@ function pinnedRelays() {
 }
 const relays = opt('--relays', '') ? opt('--relays', '').split(',') : pinnedRelays();
 
-const kindFor = topic =>
-    (topic.split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 1e4) + 2e4;
 
 function open(url) {
     const socket = new WebSocket(url);

@@ -9,7 +9,7 @@ import type { RestaurantPayout } from '../../lib/economy/restaurant-records';
  * records service actually made, so the dialog never recomputes a number.
  */
 
-export type RestaurantResultsMode = 'service' | 'run' | 'tutorial';
+export type RestaurantResultsMode = 'service' | 'run' | 'tutorial' | 'weekly';
 
 /** How the dialog closes: back to the lobby / on to planning, or out of the door. */
 export type RestaurantResultsChoice = 'continue' | 'leave';

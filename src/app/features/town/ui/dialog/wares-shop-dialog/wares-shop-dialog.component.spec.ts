@@ -20,6 +20,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { warePrice } from '../../../../home/view-3d/rooms/pack-room-wares';
+import { HomeService } from '../../../../home/services/home.service';
 import { RoomSyncService } from '../../../../home/services/room-sync.service';
 import { usePacks } from '../../../../../shared/config/pack-assets';
 // Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
@@ -67,6 +68,7 @@ async function mount(allowed = true, save = homeSave()) {
             { provide: SaveService, useValue: save },
             { provide: WaresStockService, useValue: { check } },
             { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            { provide: HomeService, useValue: { markDirty: vi.fn() } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: RoomSyncService, useValue: { attach } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },

@@ -385,6 +385,9 @@ export type StoryTextResult = Record<string, string>;
  * control, and only while this box is the surface input is driving. Both end
  * in `advance()`, so the typewriter rule is one rule — the first tap finishes
  * the crawl, the next reads on — and an open choice still waits for a pick.
+ * The touch deck is under the backdrop too, so while a choice is open the
+ * deck takes its own face buttons and stick back (`TouchControlsComponent`):
+ * A picks and the stick moves the cursor, as on a real pad.
  *
  * Off the box, the page is the CDK's backdrop, and a backdrop click used to
  * CLOSE a box opened dismissable (incidental flavour), unread lines and an
@@ -1451,6 +1454,7 @@ export class StoryTextDialogComponent {
         const releaseTaps = inject(StoryTapAdvanceService).register({
             element: this.host.nativeElement,
             advance: () => this.advance(),
+            asking: () => this.choiceVisible() && !this.idle(),
         });
         inject(DestroyRef).onDestroy(releaseTaps);
         this.showLine();

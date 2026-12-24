@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NEVER, Subject } from 'rxjs';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import { FakeWorldSocket } from '../../../../testing/fake-world-socket';
 import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';

@@ -18,7 +18,8 @@ const OUT = join(import.meta.dirname, '../../src/app/shared/lib/pokemon-data/alt
 
 function row(look: AltcolorLookRow): string {
     const lacks = look.lacks ? `, lacks: [${look.lacks.map(name => `'${name}'`).join(', ')}]` : '';
-    return `{ form: '${look.form}', plain: ${look.plain}, shiny: ${look.shiny}${lacks} }`;
+    const kind = look.kind ? ` kind: '${look.kind}',` : '';
+    return `{ form: '${look.form}',${kind} plain: ${look.plain}, shiny: ${look.shiny}${lacks} }`;
 }
 
 /** Write the table for `sets`; returns how many species and forms it lists. */
@@ -29,10 +30,12 @@ export function writeAltcolorLooks(sets: SpriteSets): { species: number; forms: 
         .sort(([a], [b]) => a - b)
         .map(([dex, forms]) => `    ${dex}: [${forms.map(row).join(', ')}],`);
     const file = `/**
- * SpriteCollab's alternate-color forms of each species' base form, by dex
- * number: the looks a player can pick for a Pokémon at Chansey's desk
- * (\`altcolor-look.ts\`). \`form\` is SpriteCollab's form number, the same
- * under sprites/ and portraits/; \`plain\` and \`shiny\` say which coats the
+ * SpriteCollab's recolors of each species' base form (rule class \`look\`,
+ * src/testing/sprite-form-classes.ts: its \`Altcolor\` forms and Magearna's
+ * \`Original\`), by dex number: the looks a player can pick for a Pokémon at
+ * Chansey's desk (\`altcolor-look.ts\`). \`form\` is SpriteCollab's form
+ * number, the same under sprites/ and portraits/; \`kind\` is which recolor
+ * (absent: an \`Altcolor\`); \`plain\` and \`shiny\` say which coats the
  * CDN carries; \`lacks\` names the core animations it has no sheet for,
  * which are drawn from the base coat's sheet instead. The row type is
  * spelled out here rather than imported, so the table imports nothing
@@ -44,7 +47,10 @@ export function writeAltcolorLooks(sets: SpriteSets): { species: number; forms: 
  * CDN). Source: ${sets.source}
  */
 export const ALTCOLOR_LOOKS: Readonly<
-    Record<number, readonly { form: string; plain: boolean; shiny: boolean; lacks?: readonly string[] }[]>
+    Record<
+        number,
+        readonly { form: string; kind?: 'original'; plain: boolean; shiny: boolean; lacks?: readonly string[] }[]
+    >
 > = {
 ${rows.join('\n')}
 };

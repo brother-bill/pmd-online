@@ -65,9 +65,9 @@ class Stage implements SharedRoomStage {
     showGuests(guests: readonly RoomGuest[]): void { this.guests = guests; }
 }
 
-function open(player: Player, room: string): { readonly stage: Stage; readonly close: () => void } {
+function open(player: Player, room: string, homeOf?: string): { readonly stage: Stage; readonly close: () => void } {
     const stage = new Stage();
-    const close = player.sync.attach(stage);
+    const close = player.sync.attach(stage, homeOf);
     stage.hooks!.room(room);
     return { stage, close };
 }
@@ -118,6 +118,18 @@ describe('RoomSyncService', () => {
         one.close();
         expect(two.stage.guests).toEqual([]);
         expect(one.stage.hooks).toBeNull();
+    });
+
+    it('has a host and their visitors in one home, apart from everybody else\'s', () => {
+        const [host, guest, other] = new Wire().join('host', 'guest', 'other');
+        const [home, visit, elsewhere] = [open(host, 'home-1', 'host'), open(guest, 'home-1', 'host'), open(other, 'home-1', 'other')];
+        tick();
+        visit.stage.hooks!.switched('R1_Lamp_1', true);
+        expect(home.stage.guests.map(({ id }) => id)).toEqual(['guest']);
+        expect(visit.stage.guests.map(({ id }) => id)).toEqual(['host']);
+        expect(home.stage.switches.get('R1_Lamp_1')).toBe(true);
+        expect(elsewhere.stage.guests).toEqual([]);
+        expect(elsewhere.stage.switches.size).toBe(0);
     });
 
     it('says nothing while a player is at home, in a design room or alone in a room', () => {

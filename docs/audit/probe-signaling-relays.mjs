@@ -43,7 +43,8 @@
  *   node docs/audit/probe-signaling-relays.mjs --trials 5 --json
  *   node docs/audit/probe-signaling-relays.mjs --trials 5 --check --out probe.json
  */
-import { createEvent, defaultRelayUrls } from 'trystero';
+import { defaultRelayUrls } from 'trystero';
+import { createEvent, kindFor } from './trystero-protocol.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { connect as tlsConnect } from 'node:tls';
 import { fileURLToPath } from 'node:url';
@@ -78,8 +79,6 @@ const median = xs => {
     const s = xs.filter(x => typeof x === 'number').sort((a, b) => a - b);
     return s.length ? s[Math.floor(s.length / 2)] : null;
 };
-const kindFor = topic =>
-    (topic.split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 1e4) + 2e4;
 
 /** Opens a socket; resolves with its open time, rejects with a sanitized reason. */
 function open(url) {

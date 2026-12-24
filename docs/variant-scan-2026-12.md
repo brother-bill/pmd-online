@@ -521,7 +521,11 @@ species has one can wear it, picked at Chansey's desk (the colors switch in
 the Team Register), and it shows in dungeons, in town and on its portrait.
 217 species have one on the CDN, read off `sprite-sets.json` into
 `altcolor-looks.generated.ts`; an animation an alt has no sheet for is drawn
-from the base coat's sheet.
+from the base coat's sheet. Magearna's `Original` (its Original Color) joined
+them on 2026-12-19 as a recolor of the same rule class: every SpriteCollab
+form name is now classified in
+[`audit/sprite-variants.md`](audit/sprite-variants.md), and the looks are
+the names of class `look`.
 
 Two are worth knowing about for story scenes, not for the roster:
 

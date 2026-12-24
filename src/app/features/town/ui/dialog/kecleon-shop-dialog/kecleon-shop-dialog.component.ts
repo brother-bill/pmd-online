@@ -13,7 +13,6 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import type { Provider } from '@angular/core';
 import { cropOf } from '../../../../../shared/config/crops.config';
 import { isFlowerRow } from '../../../../../shared/config/flower-genetics';
 import { packsOn } from '../../../../../shared/config/pack-assets';
@@ -75,7 +74,7 @@ import type { ShopStockEntry, WaresCategory } from '../../../../../shared/config
 import type { ShopKind } from '../../../../../shared/types/records/shop-sales';
 import { SHOP_DIALOG } from '../../../../../core/dialogs/shop.dialog';
 import type { ShopDialogData } from '../../../../../core/dialogs/shop.dialog';
-import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { injectDialogData } from '../../../../../core/services/dialog/dialog-key';
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';
@@ -2952,9 +2951,4 @@ export class KecleonShopDialogComponent {
             ),
         );
     }
-}
-
-/** `SHOP_DIALOG` is this component. Provided once, in `app.config.ts`. */
-export function provideShopDialog(): Provider {
-    return provideDialog(KecleonShopDialogComponent);
 }

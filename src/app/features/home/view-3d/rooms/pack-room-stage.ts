@@ -388,7 +388,9 @@ class LivePackRoomStage implements PackRoomStage {
         this.settle(next, set.id, set.parts[0].home ?? null);
         // In at the front of the shop's hall, or in the middle of a home's room nearest the camera: the home's own middle may be a wall.
         const first = home && floorOf(home, keeper ? roomById(home, keeper.room)! : home.rooms.reduce((a, b) => (b.x + b.w + b.z + b.d > a.x + a.w + a.z + a.d ? b : a)));
-        this.leader = (first ? next.floor.nearest((first.minX + first.maxX) / 2, keeper ? first.maxZ - 1 : (first.minZ + first.maxZ) / 2) : placed ? next.floor.nearest(next.width * 0.3, next.depth * 0.3, [], 0, 1) : next.floor.nearest(0, next.depth * 0.2, [], 0, 1)) ?? { x: 0, z: 0 };
+        // The same rooms shown anew, as a visitor sees them when their owner saves a change: whoever is in there stays where they are.
+        const stays = !this.decorating && this.set && this.shown === set.id ? next.floor.nearest(this.leader.x, this.leader.z) : null;
+        this.leader = stays ?? (first ? next.floor.nearest((first.minX + first.maxX) / 2, keeper ? first.maxZ - 1 : (first.minZ + first.maxZ) / 2) : placed ? next.floor.nearest(next.width * 0.3, next.depth * 0.3, [], 0, 1) : next.floor.nearest(0, next.depth * 0.2, [], 0, 1)) ?? { x: 0, z: 0 };
         this.keeper = counter?.keeper ?? null;
         this.tagged = '';
         this.stop();

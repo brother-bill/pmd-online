@@ -1,7 +1,7 @@
 /**
- * The save's storage (RxDB 16.21.1's Dexie storage, patched by
- * `patches/rxdb@16.21.1.patch`) on a page whose `Promise.prototype.then` is
- * not native code. Run with node --test scripts/rxdb-dexie-patch.test.mjs
+ * The save's storage (RxDB 17.7.2's Dexie storage, patched by
+ * `patches/rxdb@17.7.2.patch`, a port of the 16.21.1 patch) on a page whose
+ * `Promise.prototype.then` is not native code. Run with node --test scripts/rxdb-dexie-patch.test.mjs
  * (also `test:rxdb-patch`, part of `pnpm run test`).
  *
  * PMD-ONLINE-4N (2026-12-08): the save failed to open with a bare Dexie
@@ -14,7 +14,9 @@
  * (`getDocsInDb`'s `await internals`, then `bulkGet`), so on such a page the
  * next Dexie call ran outside the transaction, the transaction committed
  * with nothing in it, and Dexie threw. Unpatched, this file's second test
- * fails at the database's first write.
+ * fails at the database's first write: on 16.21.1, and again on stock
+ * 17.7.2 (2026-12-20, the bump of doc 74 §8.5), which still awaits native
+ * promises in the same six transaction scopes.
  *
  * Its own process (node's test runner gives each file one), because the
  * wrap has to be in place before Dexie's module is evaluated.
@@ -119,5 +121,5 @@ test('pnpm run test runs this file, and the install applies the patch', () => {
     const pkg = JSON.parse(readFileSync(join(appRoot, 'package.json'), 'utf8'));
     assert.equal(pkg.scripts['test:rxdb-patch'], 'node --test scripts/rxdb-dexie-patch.test.mjs');
     assert.ok(chainedScripts(pkg.scripts.test).includes('test:rxdb-patch'));
-    assert.match(readFileSync(join(appRoot, 'pnpm-workspace.yaml'), 'utf8'), /^ {2}rxdb@16\.21\.1: patches\/rxdb@16\.21\.1\.patch$/m);
+    assert.match(readFileSync(join(appRoot, 'pnpm-workspace.yaml'), 'utf8'), /^ {2}rxdb@17\.7\.2: patches\/rxdb@17\.7\.2\.patch$/m);
 });

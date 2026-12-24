@@ -473,10 +473,9 @@ export class ColosseumRunService {
     }
 
     /**
-     * Tests only (`__pmdTestApi.colosseumHopBell`): ring the hop-in bell on
-     * this turn of every bout from now on, whatever the seed says, so a
-     * journey can reach the hop-in without hunting for a seed. Null puts the
-     * seed back in charge. The claim and the orders are saved exactly as in
+     * Tests only (`__pmdTestApi.colosseumHopBell`): open control before
+     * this turn of every bout from now on, not before turn 1. Null puts the
+     * seed (and `BALANCE`) back in charge. The claim and the orders are saved exactly as in
      * play, so a reload and the settle still replay them.
      */
     useTestHopBell(turn: number | null): void {

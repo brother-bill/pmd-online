@@ -4,10 +4,11 @@ import {
     FriendPlotSchema,
     HOME_LAYOUT_RULES_MAX,
     HOME_LIMITS,
+    HomePackSchema,
     formatAccessoryFitTokens,
     parseAccessoryFitTokens,
 } from '@singularity/pmd-contracts';
-import type { AccessoryFit, FriendPlot } from '@singularity/pmd-contracts';
+import type { AccessoryFit, FriendPlot, HomePack } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
@@ -189,6 +190,8 @@ export interface HomeSnapshot {
     updatedAt: string;
     /** A signed-in live host's friend plots; absent everywhere else. */
     plots?: SnapshotPlots;
+    /** The home built of the furniture packs, once there is something in it: shown in place of `rooms` where its art is. */
+    pack?: HomePack;
 }
 
 /**
@@ -467,6 +470,8 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
 
     const tier = int(raw['tier'], 0);
     const plots = sanitizePlots(raw['plots']);
+    // A pack home that is not one is left out, and the visitor sees the old rooms.
+    const pack = HomePackSchema.safeParse(raw['pack']);
     return {
         tier: clampHomeTier(tier),
         // Clamped to THIS build's registries (doc 33 §3, W5a): a peer naming
@@ -488,6 +493,7 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
         visibility: normalizeVisibility(raw['visibility']),
         updatedAt: str(raw['updatedAt'], 32),
         ...(plots ? { plots } : {}),
+        ...(pack.success ? { pack: pack.data } : {}),
     };
 }
 
@@ -510,8 +516,18 @@ export function homeSnapshotBytes(snapshot: HomeSnapshot): number {
  * first and the yard goes before the house, because a visitor came to see
  * the ROOM; the rooms themselves are never dropped, so the worst case is a
  * bare house rather than a failed visit.
+ *
+ * The home of the furniture packs has a budget of its own
+ * (`HOME_LIMITS.packBytes`, held by its sender and by the schema), and takes
+ * nothing from the old rooms'. Trystero sends a message of any size in
+ * frames of 16 KB, so a client from before it reads this and drops the key.
  */
-export function boundHomeSnapshot(snapshot: HomeSnapshot): HomeSnapshot {
+export function boundHomeSnapshot({ pack, ...rest }: HomeSnapshot): HomeSnapshot {
+    const bounded = boundRooms(rest);
+    return pack ? { ...bounded, pack } : bounded;
+}
+
+function boundRooms(snapshot: HomeSnapshot): HomeSnapshot {
     const cap = BALANCE.homeSnapshotMaxBytes;
     if (homeSnapshotBytes(snapshot) <= cap) return snapshot;
 

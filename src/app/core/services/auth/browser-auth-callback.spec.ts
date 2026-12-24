@@ -1,6 +1,7 @@
 import {
     DISCORD_REDIRECT_PENDING_KEY, TWITCH_REDIRECT_PENDING_KEY, captureBrowserAuthCallback, clearDiscordRedirect, clearTwitchRedirect,
-    markDiscordRedirect, markTwitchRedirect, takeBareGoogleReturn, takeBrowserAuthCallback, takeDiscordReturn, takeTwitchReturn,
+    markDiscordRedirect, markGoogleRedirect, markTwitchRedirect, returnBrowserAuthCallback, takeBareGoogleReturn, takeBrowserAuthCallback,
+    takeDiscordReturn, takeTwitchReturn,
 } from './browser-auth-callback';
 
 afterEach(() => {
@@ -93,4 +94,52 @@ it('checks the session after a bare return from Discord sign-in, never from a Di
     captureBrowserAuthCallback();
     expect(takeBareGoogleReturn()).toBe(false);
     expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY), 'the mark is spent').toBeNull();
+});
+
+describe('returnBrowserAuthCallback, before a reload the app never read the result ahead of', () => {
+    /** The page goes away with what this module held in memory, and the next load captures. */
+    const reload = () => {
+        returnBrowserAuthCallback();
+        takeBrowserAuthCallback();
+        takeTwitchReturn();
+        takeDiscordReturn();
+        takeBareGoogleReturn();
+        captureBrowserAuthCallback();
+    };
+
+    it('puts the result back on the address, with whose it was', () => {
+        markTwitchRedirect();
+        window.history.replaceState({}, '', '/wiki?auth=not_configured&keep=yes#part');
+        captureBrowserAuthCallback();
+        reload();
+        expect(window.location.search, 'captured again').toBe('?keep=yes');
+        expect(takeBrowserAuthCallback()).toBe('/wiki?auth=not_configured&keep=yes#part');
+        expect(takeTwitchReturn()).toBe(true);
+        expect(takeDiscordReturn()).toBe(false);
+    });
+
+    it('keeps a Discord result Discord\'s', () => {
+        markDiscordRedirect('link');
+        window.history.replaceState({}, '', '/?auth=identity_in_use');
+        captureBrowserAuthCallback();
+        reload();
+        expect(takeBrowserAuthCallback()).toBe('/?auth=identity_in_use');
+        expect(takeDiscordReturn()).toBe(true);
+    });
+
+    it('keeps a bare return from Google sign-in, which has no result to put back', () => {
+        markGoogleRedirect();
+        captureBrowserAuthCallback();
+        reload();
+        expect(takeBareGoogleReturn()).toBe(true);
+    });
+
+    it('leaves a plain load alone', () => {
+        window.history.replaceState({}, '', '/?keep=yes');
+        captureBrowserAuthCallback();
+        reload();
+        expect(window.location.search).toBe('?keep=yes');
+        expect(takeBareGoogleReturn()).toBe(false);
+        expect(takeBrowserAuthCallback()).toBeNull();
+    });
 });

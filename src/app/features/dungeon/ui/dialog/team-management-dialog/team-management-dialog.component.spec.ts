@@ -2102,6 +2102,30 @@ describe('team & guild register — the party as the first cells of one box of i
         await vi.waitFor(() => expect(face()).toBe('https://cdn.test/portraits/0001/0000/Normal.png'));
     });
 
+    it("switches a shiny Magearna to its original colors: named by kind, saved, said (owner 2026-12-19)", async () => {
+        const muse = team.find(e => e.id === 'mon-0012')!;
+        Object.assign(muse, { species: 'Magearna', dexNo: 801, shiny: true });
+        await windowOf(COLS * 3);
+
+        await pressCell(cell('mon-0012'));
+        expect(menuLabels()).not.toContain('Alternate colors');
+        const toOriginal = menuItem('Original colors');
+        expect(toOriginal.querySelector('.item-hint')!.textContent).toContain(
+            enText('story.register.menu.colors_original_hint'),
+        );
+        toOriginal.focus();
+        pressActivationKey(toOriginal, 'Enter');
+        await settle();
+        expect(save['setLook']).toHaveBeenCalledWith('mon-0012', 1);
+        expect(muse.look).toBe(1);
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain(
+            enText('story.register.notice.colors_original').replace('{{name}}', 'Magearna'),
+        );
+
+        await pressCell(cell('mon-0012'));
+        expect(menuItem('Usual colors')).toBeDefined();
+    });
+
     it('lists Minecraft travelers on the tab once api-time says travel is available', async () => {
         minecraftList.mockResolvedValue({ kind: 'unlinked' });
         pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')[4].click();

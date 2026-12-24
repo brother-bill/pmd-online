@@ -5,9 +5,10 @@ import './app/core/boot/zod-jitless';
 import { devToolStorage, readDevToolToggles } from './app/core/services/dev-state/dev-tool-toggles';
 import { usePacks } from './app/shared/config/pack-assets';
 import { environment } from './environments/environment';
-import { captureBrowserAuthCallback } from './app/core/services/auth/browser-auth-callback';
+import { captureBrowserAuthCallback, returnBrowserAuthCallback } from './app/core/services/auth/browser-auth-callback';
 import { CHUNK_RETRY_DELAYS_MS, inlineBootFallback } from './app/core/boot/boot-watch';
-import { retryWithBackoff } from './app/core/boot/retry-with-backoff';
+import { browserBootPage, forgetBootReloads, reloadForMissingCode } from './app/core/boot/boot-code-reload';
+import { isCodeDownloadFailure } from './app/shared/lib/util/code-download-failure';
 
 captureBrowserAuthCallback();
 
@@ -19,20 +20,35 @@ if (environment.packsUrl && !readDevToolToggles(devToolStorage()).classicCamp) u
 // that used to wait here was removed for the public launch (owner, 2026-10-16).
 //
 // index.html's inline boot notice is on screen meanwhile (boot-watch.ts): a
-// chunk that fails to download is retried with backoff, and one that never
-// arrives leaves the notice offering Reload rather than an endless splash.
+// chunk that fails to download reloads the page with backoff (importing it
+// again cannot work, boot-code-reload.ts), and one that never arrives leaves
+// the notice offering Reload rather than an endless splash.
 const boot = inlineBootFallback();
+const page = browserBootPage(returnBrowserAuthCallback);
+
+function importApp() {
+    return Promise.all([
+        import('@angular/platform-browser'),
+        import('./app/app.config'),
+        import('./app/app.component'),
+    ]);
+}
+
 void (async () => {
-    const [{ bootstrapApplication }, { appConfig }, { AppComponent }] = await retryWithBackoff(
-        () =>
-            Promise.all([
-                import('@angular/platform-browser'),
-                import('./app/app.config'),
-                import('./app/app.component'),
-            ]),
-        CHUNK_RETRY_DELAYS_MS,
-        retryNow => boot?.retryWith(retryNow),
-    );
+    let app: Awaited<ReturnType<typeof importApp>>;
+    try {
+        app = await importApp();
+    } catch (error) {
+        if (
+            isCodeDownloadFailure(error) &&
+            (await reloadForMissingCode(CHUNK_RETRY_DELAYS_MS, page, retryNow => boot?.retryWith(retryNow))) === 'reloading'
+        ) {
+            return;
+        }
+        throw error;
+    }
+    forgetBootReloads(page);
+    const [{ bootstrapApplication }, { appConfig }, { AppComponent }] = app;
     boot?.step('step_start');
     await bootstrapApplication(AppComponent, appConfig);
 })().catch(err => {

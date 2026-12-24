@@ -1076,9 +1076,21 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 min-height: 0;
             }
 
+            /* ...and a view that fills its screen and scrolls nothing (a home to walk
+               through): the same, so no bar shows beside it. */
+            :host(.pmd-frame-fill.size-screen.scroll-none) .frame-body-shell {
+                flex: 1 1 0;
+                height: auto;
+                min-height: 0;
+            }
+
             /* An editor (size="screen") windows itself to the box it is
                given, so the column has no bar to leave room for. */
             :host(.pmd-frame-fill.size-screen.scroll-child) .frame-column {
+                overflow-y: hidden;
+            }
+
+            :host(.pmd-frame-fill.size-screen.scroll-none) .frame-column {
                 overflow-y: hidden;
             }
 

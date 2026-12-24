@@ -380,6 +380,42 @@ export class SceneLoadingService {
         exit();
     }
 
+    /**
+     * Stall `target`'s card now and offer `retry`, for a scene that is up
+     * already and waits where it stands for the answer. The card keeps its
+     * title and, unless `exit` is given, the way out it holds, even when the
+     * time limit has stalled it before. It stalls again, never lifts, at the
+     * limit of every try: the scene has no picture under it yet.
+     */
+    askRetry(target: string, options: { retry: () => void; exit?: () => void; exitLabel?: LoadingText }): void {
+        const current = this.state();
+        // `begin` starts a stalled card over from nothing; this is the same one.
+        if (current?.target === target && current.stalled && !current.revealing) {
+            this.write({ ...current, stalled: false });
+        }
+        this.begin(target, {
+            ...options,
+            retry: () => {
+                this.markCreated(target);
+                options.retry();
+            },
+            onExpire: 'stall',
+        });
+        this.markCreated(target);
+        this.fail(target);
+    }
+
+    /**
+     * Take back the Retry this target's curtain holds, stalled or not, and
+     * leave the rest of the card as it is: what it would retry is done.
+     */
+    withdrawRetry(target: string): void {
+        const current = this.state();
+        if (current?.target !== target) return;
+        this.retryFn = undefined;
+        if (current.canRetry) this.write({ ...current, canRetry: false });
+    }
+
     /** Reload from the card: the one way out once Phaser's loop has stopped. */
     reload(): void {
         if (!this.state()?.canReload) return;

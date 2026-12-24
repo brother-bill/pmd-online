@@ -3,7 +3,7 @@ import { SignalingClock, TRYSTERO_ANSWERED_TTL_MS, TRYSTERO_OFFER_TTL_MS, signal
 /**
  * The offer→answer clock over Trystero's relay sockets (ticket 5337
  * follow-up: "the answer to an offer took 40 s in signaling"). Frames are
- * shaped as `@trystero-p2p/nostr` 0.26 sends and receives them.
+ * shaped as `@trystero-p2p/nostr` 0.27 sends and receives them.
  */
 
 class Socket extends EventTarget {

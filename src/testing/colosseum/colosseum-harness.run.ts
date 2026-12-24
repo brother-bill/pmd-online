@@ -1077,10 +1077,11 @@ function mergeRuns(): void {
             if (rk) checks.push({ name: `${k} earns less a minute than steady`, target: `< ${st.netPerMinute.toFixed(1)}/min`, value: `${rk.netPerMinute.toFixed(1)}/min`, pass: rk.netPerMinute < st.netPerMinute });
         }
     }
-    for (const k of ['restart1', 'restart2'] as const) {
-        const rk = s(k);
-        if (rk) checks.push({ name: `${k} loses Poké`, target: '< 0', value: rk.meanNet.toFixed(0), pass: rk.meanNet < 0 });
-    }
+    // Only bout 1's restart has to lose Poké. At the 100 fee two won bouts pay
+    // (250 − 100, doc 64 §5.1 E1), so `restart2` is held by the per-minute
+    // target above (owner, 2026-12-23; §9.7).
+    const r1 = s('restart1');
+    if (r1) checks.push({ name: 'restart1 loses Poké', target: '< 0', value: r1.meanNet.toFixed(0), pass: r1.meanNet < 0 });
     checks.push({ name: 'every run pays at most the ceiling', target: `≤ ${ceiling}`, value: String(bestPay), pass: bestPay <= ceiling });
     checks.push({ name: 'a run cannot reach the daily cap', target: `ceiling < ${C.dailyNetWinCap}`, value: String(ceiling), pass: ceiling < C.dailyNetWinCap });
     const drawRate = everyBout.filter(x => x.outcome === 'draw').length / Math.max(1, everyBout.length);

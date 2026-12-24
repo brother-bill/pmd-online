@@ -2,51 +2,60 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
-    type ElementRef,
+    ElementRef,
+    afterRenderEffect,
     computed,
+    effect,
     inject,
     input,
     linkedSignal,
     output,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import {
     LIB_GAME_CHOICE,
     LibGameButtonDirective,
+    LibGameDragHandleDirective,
     LibGamepadButton,
     LibRovingToolbarDirective,
     LibRovingToolbarItemDirective,
+    type LibGameDragDelta,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     ACCESSORY_FIT_RULES,
     DEFAULT_ACCESSORY_SLOT_FIT,
     type AccessoryFit,
+    type AccessoryFitFacing,
     type AccessoryFitLayer,
     type AccessoryFitSlot,
+    type AccessoryNudge,
+    type AccessorySlotFit,
 } from '@singularity/pmd-contracts';
 import { wardrobeKey } from '../../../config/accessories.config';
-import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { keyName, padButtonName } from '../../../lib/controls-labels/controls-labels';
 import {
     describeSlotFit,
+    hasOwnNudge,
+    moveStep,
+    nudgeAt,
     nudgeStep,
     rotateStep,
+    sidesMirrored,
     slotFitOf,
+    withNudgeAt,
     withSlotFit,
+    withoutOwnNudge,
     type FitStep,
+    type FitTarget,
     type NudgeDirection,
 } from '../../../lib/wardrobe/accessory-nudge';
-
-/** The arrow keys the opted-in nudge pad answers (WASD arrives as these, `DialogService.navKeyFor`). */
-const PAD_KEYS: Readonly<Record<string, NudgeDirection>> = {
-    ArrowUp: 'up',
-    ArrowDown: 'down',
-    ArrowLeft: 'left',
-    ArrowRight: 'right',
-};
+import { SpeciesArtNoteComponent } from '../../species-art-note/species-art-note.component';
+import { WARDROBE_FACINGS, WardrobePictures } from './wardrobe-pictures';
+import { WardrobeShotComponent } from './wardrobe-shot.component';
 
 /** Each layer's name on its radio. */
 const LAYER_KEYS: Readonly<Record<AccessoryFitLayer, string>> = {
@@ -55,7 +64,7 @@ const LAYER_KEYS: Readonly<Record<AccessoryFitLayer, string>> = {
     behind: 'story.wardrobe.adjust.layer_option_behind',
 };
 
-/** Each pad arrow's accessible name. */
+/** Each arrow button's accessible name. */
 const ARROW_KEYS: Readonly<Record<NudgeDirection, string>> = {
     up: 'story.wardrobe.adjust.up',
     down: 'story.wardrobe.adjust.down',
@@ -63,118 +72,226 @@ const ARROW_KEYS: Readonly<Record<NudgeDirection, string>> = {
     right: 'story.wardrobe.adjust.right',
 };
 
+/** What is adjusted, in words. */
+const TARGET_KEYS: Readonly<Record<FitTarget, string>> = {
+    'all': 'story.wardrobe.adjust.all_directions',
+    'down': 'story.wardrobe.adjust.facing.down',
+    'down-right': 'story.wardrobe.adjust.facing.down-right',
+    'right': 'story.wardrobe.adjust.facing.right',
+    'up-right': 'story.wardrobe.adjust.facing.up-right',
+    'up': 'story.wardrobe.adjust.facing.up',
+    'up-left': 'story.wardrobe.adjust.facing.up-left',
+    'left': 'story.wardrobe.adjust.facing.left',
+    'down-left': 'story.wardrobe.adjust.facing.down-left',
+};
+
+/** One body pixel in CSS px before the picture is measured. */
+const UNMEASURED_PIXEL_PX = 8;
+
 let adjustSeq = 0;
 
 /**
- * The wardrobe's Adjust tab (parent #7316): for one worn slot at a time, a
- * nudge pad, the layer, a turn and a reset, over the dialog's DRAFT nudge.
- * Nothing here saves; the dialog's Save does.
+ * The wardrobe's Adjust tab (parent #7316, redesigned by the owner's
+ * feedback of 2026-12-23): one large picture of the Pokémon, the piece moved
+ * on it, and the 8 directions beside it as the picker, each where it faces,
+ * with All directions in their middle. Everything works on the dialog's DRAFT
+ * nudge; nothing here saves, the dialog's Save does.
+ *
+ * What an edit acts on (`target`):
+ *  - **All directions** (the default) is the slot's shared nudge. A direction
+ *    with one of its own keeps it, and is marked.
+ *  - **One direction** gets a nudge of its own, starting from the one it
+ *    followed. With **Mirror left and right** its twin on the other side gets
+ *    the mirror image. Mirror starts on, except on a slot saved with sides
+ *    that differ, where the first press would otherwise overwrite one.
+ *  - **Reset this direction** makes it (and its twin, mirrored) follow All
+ *    directions again; **Reset to default** clears the slot.
  *
  * Input (doc 86):
- *  - The slot picker and the layer are radio groups (`libGameChoice` +
- *    `libGameRadio`, as the player card's Edit look): Left/Right change the
- *    choice, Up/Down walk on to the next row (`DialogService`).
- *  - The nudge pad is ONE stop, its middle button, and a group the player
- *    opts in to (§2.3): Enter, Space or A on it starts nudging, and only
- *    then do the arrow keys (and W/A/S/D, and the d-pad, which the dialog
- *    forwards to an arrow owner as arrow keys) move the piece, a pixel a
- *    press. Escape, B, Enter, Space or A again stops, and focus stays on
- *    the pad. Moving focus away stops too. While nudging, the pad holds the
- *    pad's B (`DialogService.claimInput`), so B stops nudging rather than
- *    closing the dialog.
- *  - The four arrows around it are buttons for a pointer (§2.6), not stops:
- *    the keyboard and the pad reach the same steps through the opt-in.
- *  - Rotate left, Rotate right and Reset are one toolbar (`libRovingToolbar`).
+ *  - The piece, the direction and the layer are radio groups: Left/Right
+ *    change the choice, Up/Down walk on (`DialogService`).
+ *  - The large picture is ngx-ui's `libGameDragHandle`: dragged by mouse or
+ *    finger, a body pixel at a time. For keys and the pad it is a group the
+ *    player opts in to (§2.3), or walking down the dialog would move the hat
+ *    on the way past: Enter, Space, A or a click on it, then the arrow keys
+ *    (W/A/S/D) or the d-pad move the piece. Escape, B, Enter, Space or A
+ *    again stops, and so does moving focus away; the piece stays where it
+ *    was put. Escape in the middle of a drag puts it back.
+ *  - The four one-pixel arrows under it are for a pointer (§2.6, WCAG 2.5.7),
+ *    not tab stops: the picture is the same steps' key and pad route.
+ *  - The turns and resets are one toolbar (`libRovingToolbar`).
  *
- * A press past a limit (`ACCESSORY_FIT_RULES`) moves nothing and says so.
- * The slot's nudge is always said in words ("2 px right, 1 px up"), never
- * shown by position alone.
+ * A move past a limit (`ACCESSORY_FIT_RULES`) stops there and says so. The
+ * nudge is always said in words ("Front right: 1 px up"), never shown by
+ * position alone.
  */
 @Component({
     selector: 'app-wardrobe-adjust',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, ...LIB_GAME_CHOICE],
+    imports: [
+        LibGameButtonDirective, LibGameDragHandleDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective,
+        SpeciesArtNoteComponent, WardrobeShotComponent, ...LIB_GAME_CHOICE,
+    ],
     template: `
         @if (active(); as slot) {
-        <div class="row" role="radiogroup" [attr.aria-labelledby]="id + '-slot'">
+        <div class="stage">
+            <button #handle="libGameDragHandle" type="button" libGameBtn variant="secondary" libGameDragHandle class="picture"
+                [disabled]="disabled()"
+                [step]="pixel()"
+                [aria-label]="t('story.wardrobe.adjust.move_piece', { slot: t(slotKey(slot)), facing: targetName() })"
+                [attr.aria-describedby]="id + '-where ' + id + '-hint'"
+                [attr.data-pmd-arrow-owner]="handle.grabbed() ? '' : null"
+                (pointerdown)="press()" (pointerup)="pressed = false" (click)="pressed = false"
+                (dragStart)="beginMove()" (dragMove)="move($event)" (dragEnd)="endMove($event.committed)">
+                @if (pictures.fallback()) {
+                @if (pictures.portraitUrl(); as url) {
+                <img class="portrait" [src]="url" alt="" draggable="false" />
+                }
+                <span class="note"><app-species-art-note [status]="pictures.artStatus()" /></span>
+                } @else {
+                <app-wardrobe-shot #view [facing]="facing()" />
+                }
+            </button>
+            <div class="arrows" role="group" [attr.aria-label]="t('story.wardrobe.adjust.nudge_group')">
+                @for (dir of arrows; track dir) {
+                <button type="button" libGameBtn variant="secondary" class="arrow"
+                    tabindex="-1" [disabled]="disabled()"
+                    [attr.aria-label]="t(arrowKeys[dir])"
+                    (click)="nudge(dir)"><span aria-hidden="true">{{ glyphs[dir] }}</span></button>
+                }
+            </div>
+        </div>
+
+        <div class="piece" role="radiogroup" [attr.aria-labelledby]="id + '-slot'">
             <span class="name" [id]="id + '-slot'">{{ t('story.wardrobe.adjust.slot') }}</span>
             @for (option of slots(); track option) {
             <label libGameChoice class="option">
                 <input type="radio" libGameRadio [name]="id + '-slots'" [value]="option"
-                    [checked]="option === slot" [disabled]="disabled()" (change)="active.set(option)" />
+                    [checked]="option === slot" [disabled]="disabled()" (change)="pickSlot(option)" />
                 {{ t(slotKey(option)) }}
             </label>
             }
         </div>
 
-        <div class="nudge">
-            <div #pad class="pad" role="group" [attr.aria-label]="t('story.wardrobe.adjust.nudge_group')">
-                @for (dir of arrows; track dir) {
-                <button type="button" libGameBtn variant="secondary" class="arrow" [style.grid-area]="dir"
-                    tabindex="-1" [disabled]="disabled()"
-                    [attr.aria-label]="t(arrowKeys[dir])"
-                    (click)="nudge(dir)"><span aria-hidden="true">{{ glyphs[dir] }}</span></button>
+        <div class="directions">
+            <div class="compass" role="radiogroup" [attr.aria-label]="t('story.wardrobe.adjust.direction')">
+                <label libGameChoice class="cell all">
+                    <input type="radio" libGameRadio [name]="id + '-directions'" value="all"
+                        [checked]="target() === 'all'" [disabled]="disabled()" (change)="pickTarget('all')" />
+                    <span>{{ t(targetKeys['all']) }}</span>
+                </label>
+                @for (option of facings; track option) {
+                @let own = owns(option);
+                @let drawn = !!pictures.shots()[option].picture;
+                <label libGameChoice class="cell" [style.grid-area]="option">
+                    <input type="radio" libGameRadio [name]="id + '-directions'" [value]="option"
+                        [checked]="option === target()" [disabled]="disabled()" (change)="pickTarget(option)" />
+                    <span class="facing" [class.sr-only]="drawn">{{ own ? t('story.wardrobe.adjust.own', { facing: t(targetKeys[option]) }) : t(targetKeys[option]) }}</span>
+                    <app-wardrobe-shot [class.empty]="!drawn" [facing]="option" />
+                    @if (own) {
+                    <svg class="mark" viewBox="0 0 8 8" aria-hidden="true" focusable="false"><path d="M4 0 8 4 4 8 0 4Z" /></svg>
+                    }
+                </label>
                 }
-                <button #center type="button" libGameBtn variant="secondary" class="center"
-                    [disabled]="disabled()"
-                    [attr.aria-pressed]="engaged()"
-                    [attr.data-pmd-arrow-owner]="engaged() ? '' : null"
-                    [attr.aria-describedby]="id + '-where ' + id + '-hint'"
-                    (keydown)="onPadKey($event)"
-                    (click)="toggle()"
-                    (blur)="optOut()">{{ t('story.wardrobe.adjust.nudge') }}</button>
             </div>
-            <div class="words">
-                <p class="where" [id]="id + '-where'" role="status" aria-live="polite">{{ where() }}@if (notice()) {<span class="notice"> {{ notice() }}</span>}</p>
-                <p class="hint" [id]="id + '-hint'">{{ hint() }}</p>
-            </div>
-        </div>
-
-        <div class="row" role="radiogroup" [attr.aria-labelledby]="id + '-layer'">
-            <span class="name" [id]="id + '-layer'">{{ t('story.wardrobe.adjust.layer') }}</span>
-            @for (layer of layers; track layer) {
-            <label libGameChoice class="option">
-                <input type="radio" libGameRadio [name]="id + '-layers'" [value]="layer"
-                    [checked]="layer === slotFit().layer" [disabled]="disabled()" (change)="setLayer(layer)" />
-                {{ t(layerKeys[layer]) }}
+            <label libGameChoice class="option mirror">
+                <input type="checkbox" libGameCheckbox [checked]="mirror()" [disabled]="disabled()"
+                    (change)="mirrorChoice.set(!mirror())" />
+                {{ t('story.wardrobe.adjust.mirror') }}
             </label>
-            }
         </div>
 
-        <div class="tools" libRovingToolbar [attr.aria-label]="t('story.wardrobe.adjust.tools')">
-            <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="rotate-left"
-                [disabled]="disabled()" (click)="rotate(-1)">{{ t('story.wardrobe.adjust.rotate_left') }}</button>
-            <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="rotate-right"
-                [disabled]="disabled()" (click)="rotate(1)">{{ t('story.wardrobe.adjust.rotate_right') }}</button>
-            <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="reset"
-                [disabled]="disabled()" (click)="reset()">{{ t('story.wardrobe.adjust.reset') }}</button>
+        <div class="tools">
+            <div class="layers" role="radiogroup" [attr.aria-labelledby]="id + '-layer'">
+                <span class="name" [id]="id + '-layer'">{{ t('story.wardrobe.adjust.layer') }}</span>
+                @for (layer of layers; track layer) {
+                <label libGameChoice class="option">
+                    <input type="radio" libGameRadio [name]="id + '-layers'" [value]="layer"
+                        [checked]="layer === current().layer" [disabled]="disabled()" (change)="setLayer(layer)" />
+                    {{ t(layerKeys[layer]) }}
+                </label>
+                }
+            </div>
+            <div class="turns" libRovingToolbar [attr.aria-label]="t('story.wardrobe.adjust.tools')">
+                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="rotate-left"
+                    [disabled]="disabled()" (click)="rotate(-1)">{{ t('story.wardrobe.adjust.rotate_left') }}</button>
+                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="rotate-right"
+                    [disabled]="disabled()" (click)="rotate(1)">{{ t('story.wardrobe.adjust.rotate_right') }}</button>
+                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="reset-direction"
+                    [disabled]="disabled()" (click)="resetDirection()">{{ t('story.wardrobe.adjust.reset_direction') }}</button>
+                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="reset"
+                    [disabled]="disabled()" (click)="reset()">{{ t('story.wardrobe.adjust.reset') }}</button>
+            </div>
+        </div>
+
+        <div class="words">
+            <p class="where" [id]="id + '-where'" role="status" aria-live="polite">{{ where() }}@if (notice()) {<span class="notice"> {{ notice() }}</span>}</p>
+            <p class="hint" [id]="id + '-hint'">{{ hint() }}@if (target() === 'all' && anyOwn()) {
+                <span class="kept"><svg class="mark" viewBox="0 0 8 8" aria-hidden="true" focusable="false"><path d="M4 0 8 4 4 8 0 4Z" /></svg> {{ t('story.wardrobe.adjust.own_kept') }}</span>}</p>
         </div>
         } @else {
-        <p class="empty">{{ t('story.wardrobe.adjust.none_worn') }}</p>
+        <p class="empty-slot">{{ t('story.wardrobe.adjust.none_worn') }}</p>
         }
     `,
     styles: [`
-        :host { display: flex; flex-direction: column; gap: 6px; }
+        :host { display: grid; gap: 6px 10px; align-items: start;
+            grid-template-columns: minmax(0, 158px) minmax(0, 138px) minmax(0, 1fr);
+            grid-template-areas: 'stage piece piece' 'stage directions tools' 'words words words';
+            grid-template-rows: auto 1fr auto; }
         p { margin: 0; }
         p, button, label, .name { font-size: calc(13px * var(--ui-font-scale, 1)); line-height: 1.2; }
-        .row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-        .name { flex-basis: 100%; }
-        .nudge { display: flex; align-items: center; gap: 8px; }
-        .pad { flex: none; display: grid; gap: 2px;
-            grid-template-columns: minmax(var(--ui-target-min, 24px), max-content) auto minmax(var(--ui-target-min, 24px), max-content);
-            grid-template-areas: '. up .' 'left center right' '. down .'; }
-        .arrow { min-width: var(--ui-target-min, 24px); min-height: var(--ui-target-min, 24px); padding: 5px; }
-        .center { grid-area: center; min-height: var(--ui-target-min, 24px); }
-        .words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-        .hint { font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); opacity: 0.85; }
-        .tools { display: flex; flex-wrap: wrap; gap: 4px; }
-        .tools button { min-height: var(--ui-target-min, 24px); }
+        .empty-slot { grid-column: 1 / -1; }
+        /* One row of a choice: the box, its words, no more padding than the ring needs. */
+        .option { --lib-game-choice-gap: 5px; --lib-game-choice-padding: 0 4px; --lib-game-choice-box-size: 13px; }
+
+        .stage { grid-area: stage; display: grid; gap: 4px; }
+        .picture { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; width: 100%; aspect-ratio: 1;
+            padding: var(--lib-game-ring-clearance); }
+        .portrait { width: 50%; image-rendering: pixelated; }
+        .arrows { display: flex; justify-content: center; gap: 4px; }
+        .arrow { min-width: max(20px, var(--ui-target-min, 24px)); min-height: var(--ui-target-min, 24px);
+            padding: var(--lib-game-ring-clearance); }
+
+        .piece { grid-area: piece; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+
+        .directions { grid-area: directions; }
+        .compass { display: grid; gap: 2px; grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-areas: 'up-left up up-right' 'left all right' 'down-left down down-right'; }
+        .cell { position: relative; justify-content: center; aspect-ratio: 1; background: rgba(255, 255, 255, 0.05);
+            --lib-game-choice-padding: 2px; --lib-game-choice-gap: 2px; --lib-game-choice-box-size: 11px; }
+        /* The dot and the mark sit at the feet: the hat is what the picture is for. */
+        .cell input { position: absolute; z-index: 1; bottom: 3px; left: 3px; }
+        .cell.all { grid-area: all; flex-direction: column; }
+        .cell.all input { position: static; }
+        .cell.all, .facing { font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1))); text-align: center; }
+        .cell:has(.empty) { flex-direction: column; }
+        .empty { aspect-ratio: auto; }
+        .mark { width: 8px; height: 8px; fill: var(--pmd-gold); stroke: #000; stroke-width: 1; }
+        .cell .mark { position: absolute; z-index: 1; bottom: 4px; right: 4px; }
+
+        .tools { grid-area: tools; display: grid; gap: 6px; grid-template-areas: 'layers' 'turns'; }
+        .layers { grid-area: layers; display: grid; }
+        .turns { grid-area: turns; display: grid; gap: 3px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .turns button { min-height: var(--ui-target-min, 24px); padding: var(--lib-game-ring-clearance); }
+        .reset-direction, .reset { grid-column: 1 / -1; }
+
+        .words { grid-area: words; display: grid; gap: 2px; }
+        .hint { font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); }
+
+        /* A phone held upright: the picture on top, the picker beside the turns under it, the layers in one row. */
+        @media (max-width: 500px) {
+            :host { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: none;
+                grid-template-areas: 'stage stage' 'words words' 'piece piece' 'directions turns' 'layers layers'; }
+            .picture { width: 60%; justify-self: center; }
+            .tools { display: contents; }
+            .layers { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+        }
     `],
 })
 export class WardrobeAdjustComponent {
     private readonly trans = inject(TranslationService);
-    private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
+    protected readonly pictures = inject(WardrobePictures);
 
     /** The fit slots something is worn in, in the wardrobe's order. */
     readonly slots = input<readonly AccessoryFitSlot[]>([]);
@@ -185,11 +302,13 @@ export class WardrobeAdjustComponent {
     readonly fitChange = output<AccessoryFit>();
 
     protected readonly id = `pmd-wardrobe-adjust-${++adjustSeq}`;
-    protected readonly arrows: readonly NudgeDirection[] = ['up', 'left', 'right', 'down'];
+    protected readonly arrows: readonly NudgeDirection[] = ['left', 'up', 'down', 'right'];
     protected readonly glyphs: Readonly<Record<NudgeDirection, string>> = { up: '▲', down: '▼', left: '◀', right: '▶' };
     protected readonly arrowKeys = ARROW_KEYS;
     protected readonly layers = ACCESSORY_FIT_RULES.layers;
     protected readonly layerKeys = LAYER_KEYS;
+    protected readonly targetKeys = TARGET_KEYS;
+    protected readonly facings = WARDROBE_FACINGS;
     protected readonly slotKey = wardrobeKey;
 
     /** The slot being adjusted: kept while it is still worn, else the first worn one. */
@@ -198,9 +317,14 @@ export class WardrobeAdjustComponent {
         computation: (slots, previous) =>
             previous?.value && slots.includes(previous.value) ? previous.value : (slots[0] ?? null),
     });
-    /** Opted in to the nudge pad (doc 86 §2.3): the arrows nudge. */
-    readonly engaged = signal(false);
-    /** A press that moved nothing, said once. */
+    /** What an edit acts on. */
+    readonly target = signal<FitTarget>('all');
+    /** The way the large picture faces: All directions is shown from the front, as its x is stored. */
+    protected readonly facing = computed<AccessoryFitFacing>(() => {
+        const target = this.target();
+        return target === 'all' ? 'down' : target;
+    });
+    /** A move that went no further, or a reset with nothing to do, said once. */
     protected readonly notice = signal('');
     /**
      * The draft as this component last made it, reset whenever the dialog
@@ -210,114 +334,182 @@ export class WardrobeAdjustComponent {
      */
     private readonly draft = linkedSignal(() => this.fit());
 
-    protected readonly slotFit = computed(() => {
+    private readonly slotFit = computed<AccessorySlotFit>(() => {
         const slot = this.active();
         return slot ? slotFitOf(this.draft(), slot) : DEFAULT_ACCESSORY_SLOT_FIT;
     });
+    /** The nudge the target draws now. */
+    protected readonly current = computed(() => nudgeAt(this.slotFit(), this.target()));
+    protected readonly anyOwn = computed(() => !!this.slotFit().facings);
+
+    /** The player's own choice of Mirror; null until they make one. */
+    protected readonly mirrorChoice = signal<boolean | null>(null);
+    /** Read when a slot comes up, not on every edit: an edit never flips the box under the player. */
+    private readonly mirrorStart = linkedSignal<AccessoryFitSlot | null, boolean>({
+        source: this.active,
+        computation: () => untracked(() => sidesMirrored(this.slotFit())),
+    });
+    protected readonly mirror = computed(() => this.mirrorChoice() ?? this.mirrorStart());
+
+    protected readonly targetName = computed(() => this.t(TARGET_KEYS[this.target()]));
 
     protected readonly where = computed(() => {
-        const slot = this.active();
-        if (!slot) return '';
+        const target = this.target();
+        const words = describeSlotFit(this.current(), (key, params) => this.t(key, params), target);
+        const follows = target !== 'all' && this.anyOwn() && !this.owns(target);
         return this.t('story.wardrobe.adjust.where', {
-            slot: this.t(wardrobeKey(slot)),
-            fit: describeSlotFit(this.slotFit(), (key, params) => this.t(key, params)),
+            slot: this.targetName(),
+            fit: follows ? this.t('story.wardrobe.adjust.follows_all', { fit: words }) : words,
         });
     });
 
-    /** What the pad answers, on the device in hand, the keys named by `controls-labels.ts`. */
+    /** What the picture answers, on the device in hand, the keys named by `controls-labels.ts`. */
     protected readonly hint = computed(() => {
         const t = (key: string, params?: object) => this.t(key, params);
+        const grabbed = this.handle()?.grabbed() ?? false;
         switch (this.inputDevice.device()) {
             case 'touch':
-                return this.t('story.wardrobe.adjust.hint_touch');
+                return this.t('story.wardrobe.adjust.drag_touch');
             case 'gamepad': {
                 const family = this.inputDevice.padFamily();
-                return this.t(this.engaged() ? 'story.wardrobe.adjust.hint_pad_on' : 'story.wardrobe.adjust.hint_pad', {
+                return this.t(grabbed ? 'story.wardrobe.adjust.hint_pad_on' : 'story.wardrobe.adjust.drag_pad', {
                     confirm: padButtonName(LibGamepadButton.A, t, family),
                     cancel: padButtonName(LibGamepadButton.B, t, family),
                 });
             }
             default:
-                return this.t(this.engaged() ? 'story.wardrobe.adjust.hint_keys_on' : 'story.wardrobe.adjust.hint_keys', {
+                return this.t(grabbed ? 'story.wardrobe.adjust.hint_keys_on' : 'story.wardrobe.adjust.drag_keys', {
                     enter: keyName('enter', t),
                     escape: keyName('escape', t),
                 });
         }
     });
 
-    private readonly pad = viewChild<ElementRef<HTMLElement>>('pad');
-    private releaseClaim: (() => void) | null = null;
+    private readonly handle = viewChild<LibGameDragHandleDirective>('handle');
+    private readonly view = viewChild('view', { read: ElementRef<HTMLElement> });
+    /** One body pixel on the large picture, in CSS px on the screen (the pane's zoom included). */
+    protected readonly pixel = signal(UNMEASURED_PIXEL_PX);
+
+    /** A pointer is down on the picture: its travel is absolute, a key's is a step. */
+    protected pressed = false;
+    /** The slot, the nudge in view and the handle's offset when the pointer went down. */
+    private from: { slot: AccessorySlotFit; nudge: AccessoryNudge; dx: number; dy: number } | null = null;
+    /** The handle's offset at its last move. */
+    private last: LibGameDragDelta = { dx: 0, dy: 0 };
 
     constructor() {
-        inject(DestroyRef).onDestroy(() => this.optOut());
+        effect(() => this.pictures.lead.set(this.facing()));
+        afterRenderEffect({
+            read: onCleanup => {
+                const box = this.pictures.box();
+                const view = this.view()?.nativeElement as HTMLElement | undefined;
+                if (!box || !view) return;
+                const measure = () => {
+                    const width = view.getBoundingClientRect().width;
+                    this.pixel.set(width > 0 ? width / box.width : UNMEASURED_PIXEL_PX);
+                };
+                measure();
+                if (typeof ResizeObserver === 'undefined') return;
+                const observer = new ResizeObserver(measure);
+                observer.observe(view);
+                onCleanup(() => observer.disconnect());
+            },
+        });
+        inject(DestroyRef).onDestroy(() => this.pictures.hold(false));
     }
 
     protected t(key: string, params?: object): string {
         return this.trans.instant(key, params) as string;
     }
 
-    /** Enter, Space or A on the pad's middle (a click), or a tap on it: start or stop nudging. */
-    protected toggle(): void {
-        if (this.engaged()) this.optOut();
-        else this.optIn();
+    protected owns(facing: AccessoryFitFacing): boolean {
+        return hasOwnNudge(this.slotFit(), facing);
     }
 
-    private optIn(): void {
-        const element = this.pad()?.nativeElement;
-        if (!element || this.disabled()) return;
-        this.engaged.set(true);
-        this.releaseClaim?.();
-        this.releaseClaim = this.dialogs.claimInput({ element, cancel: () => this.optOut() });
+    protected pickSlot(slot: AccessoryFitSlot): void {
+        this.notice.set('');
+        this.active.set(slot);
     }
 
-    /** Stop nudging; focus stays where it is. */
-    protected optOut(): void {
-        this.releaseClaim?.();
-        this.releaseClaim = null;
-        this.engaged.set(false);
+    protected pickTarget(target: FitTarget): void {
+        this.notice.set('');
+        this.target.set(target);
     }
 
-    /** While nudging, the arrows nudge and Escape stops; otherwise nothing here is answered. */
-    protected onPadKey(event: KeyboardEvent): void {
-        if (!this.engaged() || event.altKey || event.ctrlKey || event.metaKey) return;
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            this.optOut();
-            return;
-        }
-        const direction = PAD_KEYS[event.key];
-        if (!direction) return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.nudge(direction);
+    protected press(): void {
+        this.pressed = true;
+        this.from = { slot: this.slotFit(), nudge: this.current(), ...(this.handle()?.dragging() ? this.last : { dx: 0, dy: 0 }) };
+    }
+
+    protected beginMove(): void {
+        this.last = { dx: 0, dy: 0 };
+        this.pictures.hold(true);
+    }
+
+    /**
+     * A dragged piece stays under the finger, so its travel counts from where
+     * the pointer went down. A key's or the d-pad's is one step from where the
+     * piece is, so a press back from a limit moves it at once.
+     */
+    protected move(to: LibGameDragDelta): void {
+        const pixels = (delta: number) => Math.round(delta / this.pixel());
+        const { x, y } = this.current();
+        const [toX, toY] = this.pressed && this.from
+            ? [this.from.nudge.x + pixels(to.dx - this.from.dx), this.from.nudge.y + pixels(to.dy - this.from.dy)]
+            : [x + pixels(to.dx - this.last.dx), y + pixels(to.dy - this.last.dy)];
+        this.last = to;
+        const step = moveStep(this.current(), toX, toY);
+        this.apply(step, step.fit.x !== toX || step.fit.y !== toY);
+    }
+
+    /** Let go. An interrupted drag (Escape, a lost pointer) goes back; stopping the keys or the pad keeps the piece where it is. */
+    protected endMove(committed: boolean): void {
+        if (!committed && this.pressed && this.from) this.write(this.from.slot);
+        this.pressed = false;
+        this.pictures.hold(false);
     }
 
     protected nudge(direction: NudgeDirection): void {
-        this.apply(nudgeStep(this.slotFit(), direction));
+        const step = nudgeStep(this.current(), direction);
+        this.apply(step, !step.changed);
     }
 
     protected rotate(turn: 1 | -1): void {
-        this.apply(rotateStep(this.slotFit(), turn));
+        const step = rotateStep(this.current(), turn);
+        this.apply(step, !step.changed);
     }
 
     protected setLayer(layer: AccessoryFitLayer): void {
-        this.apply({ fit: { ...this.slotFit(), layer }, changed: layer !== this.slotFit().layer });
+        this.apply({ fit: { ...this.current(), layer }, changed: layer !== this.current().layer });
     }
 
-    protected reset(): void {
-        this.apply({ fit: DEFAULT_ACCESSORY_SLOT_FIT, changed: true });
-    }
-
-    private apply(step: FitStep): void {
-        const slot = this.active();
-        if (!slot || this.disabled()) return;
-        if (!step.changed) {
-            this.notice.set(this.t('story.wardrobe.adjust.limit'));
+    /** This direction (and its twin, mirrored) follows All directions again. */
+    protected resetDirection(): void {
+        const target = this.target();
+        if (target === 'all' || !this.owns(target)) {
+            this.notice.set(this.t('story.wardrobe.adjust.follows_already'));
             return;
         }
         this.notice.set('');
-        const next = withSlotFit(this.draft(), slot, step.fit);
+        this.write(withoutOwnNudge(this.slotFit(), target, this.mirror()));
+    }
+
+    /** The whole slot: the shared nudge and every direction's own. */
+    protected reset(): void {
+        this.notice.set('');
+        this.write(DEFAULT_ACCESSORY_SLOT_FIT);
+    }
+
+    private apply(step: FitStep, atLimit = false): void {
+        if (this.disabled()) return;
+        this.notice.set(atLimit ? this.t('story.wardrobe.adjust.limit') : '');
+        if (step.changed) this.write(withNudgeAt(this.slotFit(), this.target(), step.fit, this.mirror()));
+    }
+
+    private write(fit: AccessorySlotFit): void {
+        const slot = this.active();
+        if (!slot || this.disabled()) return;
+        const next = withSlotFit(this.draft(), slot, fit);
         this.draft.set(next);
         this.fitChange.emit(next);
     }

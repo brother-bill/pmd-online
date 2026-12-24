@@ -148,6 +148,15 @@ describe('host-resolved throws: the resolution (doc 55 ticket 8)', () => {
         ]);
     });
 
+    it("grows a Pierce Band holder's throw by the level and item on its sheet, the same on every host", () => {
+        const holder = sheet({ level: 70, heldItem: 'pierce_band' });
+        const once = resolveOnHost('golden_thorn', holder, SEQ, 100).resolution;
+        expect(once.hits).toEqual([{ targetEnemyId: 'enemy-1', damage: 53, hpAfter: 47 }]);
+        expect(resolveOnHost('golden_thorn', holder, SEQ, 100).resolution).toEqual(once);
+        // A teammate without the band throws what it always threw.
+        expect(resolveOnHost('golden_thorn', sheet({ level: 70 }), SEQ, 100).resolution.hits[0]!.damage).toBe(35);
+    });
+
     it('leaves a survivor standing with the HP the host gave it, and the flight that reached it', () => {
         const { resolution, target } = resolveOnHost('gravelerock', sheet(), SEQ, 30);
         expect(resolution.hits).toEqual([{ targetEnemyId: 'enemy-1', damage: 10, hpAfter: 20 }]);

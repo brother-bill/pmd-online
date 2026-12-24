@@ -697,6 +697,16 @@ describe('CrashReportService (pmd-online)', () => {
         expect(chunkFailed).toHaveBeenCalledOnce();
     });
 
+    it("a @defer block whose code failed to load (NG0750, uncaught) takes the same path", () => {
+        const reports = withLoader(deferredLoader().load);
+        const exception = vi.spyOn(reports, 'captureException');
+        const chunkFailed = vi.spyOn(TestBed.inject(AppUpdateService), 'chunkFailed').mockResolvedValue();
+
+        reports.captureUnhandled(new Error('NG0750'));
+        expect(chunkFailed).toHaveBeenCalledOnce();
+        expect(exception).toHaveBeenCalledOnce();
+    });
+
     it('a missing chunk a call site sends itself asks too: the road out between two maps did not (PMD-ONLINE-7)', () => {
         const reports = withLoader(deferredLoader().load);
         const chunkFailed = vi.spyOn(TestBed.inject(AppUpdateService), 'chunkFailed').mockResolvedValue();

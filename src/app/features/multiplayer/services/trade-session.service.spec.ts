@@ -1,7 +1,7 @@
 import { EnvironmentInjector, createEnvironmentInjector, signal, type Signal, type WritableSignal } from '@angular/core';
 import { NEVER } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { INTENT_RESEND_INTERVAL_MS } from '../lib/protocol';
 import {

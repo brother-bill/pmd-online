@@ -6,6 +6,9 @@ import { localSignalling, type LocalSignalling } from '../helpers/nostr-relay';
 import {
     iceReadouts, recordPeerConnections, type CandidateReadout, type IceReadout, type SelectedPair,
 } from '../helpers/turn-relay';
+import { startCoturn, type CoturnRelay } from './coturn/coturn';
+import { coturnRowsRunHere } from './coturn/gate';
+import type { RelayConfig } from './coturn/render';
 import { Timeline, log, recordConnectionStates, reportErrors, reportState, type RowDiagnostics } from './diagnostics';
 import { startHttpBridge, type HttpBridge } from './http-bridge';
 import {
@@ -52,6 +55,9 @@ import EN from '../../public/i18n/en.json';
  *                   clears on close, so it passes. No row carries
  *                   `knownGap` today; a new gap still takes one.
  *
+ *   coturn-eu-,     symmetric-nat and udp-blocked over        the same, and the relay
+ *   coturn-na-      production's coturn (`coturn/`)           is coturn
+ *
  * `PMD_NETLAB_DEBUG=1` logs the pages' failed requests and the HTTP
  * bridge's upstream errors.
  *
@@ -79,6 +85,12 @@ interface Row {
      * wire as every router.
      */
     servicesRttMs?: number;
+    /**
+     * The internet's STUN/TURN is production's coturn on this config, in
+     * place of `helpers/turn-server.ts`, and each player's credentials are
+     * minted by api-time's code: A signed in, B a guest.
+     */
+    coturn?: RelayConfig;
     /**
      * A's link goes down mid-session and comes back. `recover`: the party
      * notices, re-forms and its seats agree. `cleanup`: afterwards each
@@ -123,6 +135,37 @@ const expectSrflx = (a: SelectedPair, b: SelectedPair) => {
     }
 };
 
+/** One relay end is enough: the relay accepts the symmetric side's datagrams from any port once it has a permission for the address. */
+const expectARelayEnd = (a: SelectedPair, b: SelectedPair) => {
+    expect([a.local.type, a.remote.type], `A: ${describe(a)}`).toContain('relay');
+    expect([b.local.type, b.remote.type], `B: ${describe(b)}`).toContain('relay');
+};
+
+const expectRelayOverTcp = (a: SelectedPair, b: SelectedPair) => {
+    for (const pair of [a, b]) {
+        expect(pair.local.type, describe(pair)).toBe('relay');
+        expect(pair.local.relayProtocol, describe(pair)).toBe('tcp');
+    }
+};
+
+/** The two topologies no pair crosses without a relay, over production's coturn on one of its configs. */
+const coturnRows = (config: RelayConfig): Row[] => [
+    {
+        name: `coturn-${config}-symmetric-nat: no direct path, the pair goes through production's coturn (${config} config)`,
+        kind: 'symmetric-nat',
+        needs: ['userns', 'nft'],
+        coturn: config,
+        expectPair: expectARelayEnd,
+    },
+    {
+        name: `coturn-${config}-udp-blocked: no UDP leaves either LAN, the pair is relayed over TCP by production's coturn (${config} config)`,
+        kind: 'udp-blocked',
+        needs: ['userns', 'nft'],
+        coturn: config,
+        expectPair: expectRelayOverTcp,
+    },
+];
+
 const ROWS: Row[] = [
     {
         name: 'same-lan: both peers on one bridge pair directly on the LAN',
@@ -150,23 +193,13 @@ const ROWS: Row[] = [
         name: 'symmetric-nat: A behind a symmetric NAT, B behind a restricted one, the pair goes through a relay',
         kind: 'symmetric-nat',
         needs: ['userns', 'nft'],
-        // One relay end is enough: the relay accepts the symmetric side's
-        // datagrams from any port once it has a permission for the address.
-        expectPair: (a, b) => {
-            expect([a.local.type, a.remote.type], `A: ${describe(a)}`).toContain('relay');
-            expect([b.local.type, b.remote.type], `B: ${describe(b)}`).toContain('relay');
-        },
+        expectPair: expectARelayEnd,
     },
     {
         name: 'udp-blocked: no UDP leaves either LAN, the pair is relayed over TURN/TCP',
         kind: 'udp-blocked',
         needs: ['userns', 'nft'],
-        expectPair: (a, b) => {
-            for (const pair of [a, b]) {
-                expect(pair.local.type, describe(pair)).toBe('relay');
-                expect(pair.local.relayProtocol, describe(pair)).toBe('tcp');
-            }
-        },
+        expectPair: expectRelayOverTcp,
     },
     {
         name: 'rtt-150: 150 ms round trip with 10 ms jitter on A\'s link',
@@ -203,6 +236,8 @@ const ROWS: Row[] = [
         linkDrop: 'cleanup',
         expectPair: expectSrflx,
     },
+    ...coturnRows('eu'),
+    ...coturnRows('na'),
 ];
 
 const VIEWPORT = { width: 1280, height: 720 } as const;
@@ -226,7 +261,7 @@ function chromiumBinary(): string {
     return existsSync(shell) ? shell : full;
 }
 
-async function launchIn(peer: Peer): Promise<Browser> {
+async function launchIn(peer: Peer, turnHost: string): Promise<Browser> {
     return chromium.launch({
         executablePath: WRAPPER,
         env: { ...process.env, PMD_NETNS_PID: String(peer.pid), PMD_NETNS_CHROMIUM: chromiumBinary() },
@@ -235,7 +270,7 @@ async function launchIn(peer: Peer): Promise<Browser> {
             `--proxy-server=http://${PUBLIC_SERVICES_IP}:${HTTP_PROXY_PORT}`,
             // localhost goes through the proxy too (it is the host's, not the
             // peer's), and TURN over TCP does not (it is in the topology).
-            `--proxy-bypass-list=<-loopback>;${PUBLIC_SERVICES_IP}`,
+            `--proxy-bypass-list=<-loopback>;${turnHost}`,
         ],
     });
 }
@@ -248,7 +283,7 @@ interface Player {
 }
 
 async function bootPlayer(name: string, peer: Peer, signalling: LocalSignalling, services: PublicServices): Promise<Player> {
-    const browser = await launchIn(peer);
+    const browser = await launchIn(peer, services.host);
     const context = await browser.newContext({ viewport: { ...VIEWPORT }, baseURL: test.info().project.use.baseURL });
     await context.addInitScript(recordPeerConnections);
     await context.addInitScript(recordConnectionStates);
@@ -370,7 +405,7 @@ function pairTable(name: string, ice: IceReadout): string[] {
  * holds or the timeout ends. When it ends, both pages' whole pair tables
  * are logged: what each sent on, and what each pair's checks and bytes said.
  */
-async function settledPairs(a: Player, b: Player, row: Row): Promise<void> {
+async function settledPairs(a: Player, b: Player, row: Row): Promise<Selections> {
     const rowName = test.info().title.split(':')[0];
     let first: Selections | null = null;
     let previous: Selections | null = null;
@@ -395,6 +430,7 @@ async function settledPairs(a: Player, b: Player, row: Row): Promise<void> {
     const note = sameSelections(first!, settled) ? line(settled) : `${line(settled)} (first selected: ${line(first!)})`;
     log(rowName, note);
     test.info().annotations.push({ type: 'ice-pair', description: note });
+    return settled;
 }
 
 test.describe('@network WebRTC network matrix', () => {
@@ -414,6 +450,7 @@ test.describe('@network WebRTC network matrix', () => {
         test(row.name, async () => {
             test.fail(!!row.knownGap, row.knownGap);
             test.setTimeout(row.linkDrop ? 300_000 : 180_000);
+            if (row.coturn) coturnRowsRunHere();
             await requireNetworkLab(...row.needs);
             const bridge: HttpBridge = await startHttpBridge();
             const topology = await Topology.create(row.kind);
@@ -422,12 +459,23 @@ test.describe('@network WebRTC network matrix', () => {
             const timeline = new Timeline(rowName);
             const diag: RowDiagnostics = { row: rowName, timeline, players, reported: false };
             current = diag;
+            let coturn: CoturnRelay | null = null;
             try {
-                const services = await topology.startPublicServices(bridge.socket, row.servicesRttMs);
+                let servicesA: PublicServices;
+                let servicesB: PublicServices;
+                if (row.coturn) {
+                    await topology.startHttpProxy(bridge.socket);
+                    coturn = await startCoturn(topology, row.coturn);
+                    timeline.mark(`coturn listening (${coturn.rendered.image})`);
+                    servicesA = coturn.services(coturn.mint.player(1));
+                    servicesB = coturn.services(coturn.mint.guest('203.0.113.22'));
+                } else {
+                    servicesA = servicesB = await topology.startPublicServices(bridge.socket, row.servicesRttMs);
+                }
                 const signalling = localSignalling();
                 const [a, b] = await Promise.all([
-                    bootPlayer('A', topology.peers.a, signalling, services),
-                    bootPlayer('B', topology.peers.b, signalling, services),
+                    bootPlayer('A', topology.peers.a, signalling, servicesA),
+                    bootPlayer('B', topology.peers.b, signalling, servicesB),
                 ]);
                 players.push(a, b);
                 timeline.mark('both players booted');
@@ -447,7 +495,12 @@ test.describe('@network WebRTC network matrix', () => {
                 await bDialog.locator('.join-row').getByRole('button', { name: /^join$/i }).click();
                 timeline.mark('party created, B joining');
                 await linked(a, b, 'never met the other player', player => timeline.mark(`${player.name} linked`));
-                await settledPairs(a, b, row);
+                const pairs = await settledPairs(a, b, row);
+                if (coturn) {
+                    for (const end of pairs.flatMap(pair => [pair.local, pair.remote]).filter(side => side.type === 'relay')) {
+                        expect(end.address, 'a relay end that is not coturn').toBe(coturn.address);
+                    }
+                }
                 timeline.mark('pair settled');
 
                 // ─── the party works: a seat taken on one screen shows on the other ───
@@ -512,12 +565,14 @@ test.describe('@network WebRTC network matrix', () => {
                 // A known gap fails every night by design, so its party log stays in the attachment.
                 diag.reported = true;
                 await reportState(diag, test.info(), 'failed', !row.knownGap);
+                if (coturn) log(rowName, `coturn's log:\n${coturn.log()}`);
                 throw error;
             } finally {
                 // A link drop that went green says what it left behind too: whether the
                 // connection the party gave up on was closed is what link-drop-cleanup guards.
                 if (row.linkDrop && !diag.reported) await reportState(diag, test.info(), 'end of row', false);
                 await Promise.all(players.map(player => player.browser.close()));
+                await coturn?.close();
                 await topology.close();
                 await bridge.close();
             }

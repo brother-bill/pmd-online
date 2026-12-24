@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';

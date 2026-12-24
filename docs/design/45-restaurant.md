@@ -969,10 +969,58 @@ customer-happy/-cross chirp.
 _Landed (#873, 2026-09-28):_ the painted facade (facade-v1, owner-approved
 2026-09-27) is drawn by `restaurant-facade.ts`, which keeps its shapes as the
 fallback when the texture fails to load; a cosmetic sign recolors only the
-lettering over the painting. The nine SFX are **stand-ins** from the CDN's
-existing `sound/battle/` rip (owner's call: no upload, revisited later), one
-row each in `features/restaurant/config/kitchen-sfx.config.ts`, cued by
-`fx/kitchen-sound-cues.ts`.
+lettering over the painting. The nine SFX, and the doneness tick added on
+2026-11-06, are one-shots from the CDN's existing `sound/battle/` rip (owner's
+call: no upload, revisited later), one row each in
+`features/restaurant/config/kitchen-sfx.config.ts`, cued by
+`fx/kitchen-sound-cues.ts`. What replaces them is next.
+
+#### The kitchen's own sounds (#6477)
+
+The owner's answers, 2026-12-22:
+
+- **Which:** seven sounds are replaced. The happy customer, the cross
+  customer and the doneness tick keep the rip's sound for good.
+- **Style:** a real kitchen, recorded close and dry. No game blips, no music,
+  no voices.
+- **Length:** short.
+- **Gate:** the owner hears every new sound beside the old one **before
+  anything ships**.
+
+| Sound | When it plays | Key today | Owned candidates | New or kept | Target length |
+|---|---|---|---|---|---|
+| `chop` | One knife stroke; held chopping repeats it every 250 ms | `DUN_Cut` (0.37 s) | `DUN_Slash` (0.14 s), `DUN_Karate_Chop` (0.27 s) | New: `EVT_Kitchen_Chop` | 0.25 s at most |
+| `sizzle` | A pan starts frying, or a steak goes straight on a stove | `DUN_Ember` (0.29 s) | `DUN_Heat_Wave` (1.03 s), `_UNK_DUN_Spray_Soft` (0.40 s) | New: `EVT_Kitchen_Sizzle` | 1.5 s |
+| `boilBubble` | A pot starts boiling | `DUN_Bubble` (0.94 s) | `DUN_BubbleBeam` (0.88 s), `DUN_Bubble_2` (0.29 s) | New: `EVT_Kitchen_Boil` | 1.5 s |
+| `pour` | A pot or pan emptied onto a plate; a bottle off the juice press | `DUN_Water_Sport` (0.62 s) | `DUN_Water_Gun` (0.43 s), `_UNK_DUN_Water_Drop` (0.36 s) | New: `EVT_Kitchen_Pour` | 1.2 s |
+| `plateClink` | A plate off or onto the rack, or dirty ones cleared off a table | `EVT_CH02_Item_Place` (0.14 s) | `_UNK_DUN_Clank` (0.88 s), `EVT_CH05_Waterfall_Gem_Click` (0.09 s) | New: `EVT_Kitchen_Plate_Clink` | 0.4 s at most |
+| `wash` | A plate washed at the sink | `_UNK_DUN_Splash` (0.87 s) | `DUN_Surf` (1.09 s), `EVT_CH05_Hot_Spring_Splash` (1.47 s) | New: `EVT_Kitchen_Wash` | 0.8 s |
+| `orderBell` | An order taken, or the call bell rung | `EVT_Assembly_Bell` (1.53 s) | `DUN_Heal_Bell` (1.60 s), `EVT_Minigame_Correct` (0.67 s) | New: `EVT_Kitchen_Order_Bell` | 1.2 s |
+| `customerHappy` | A dish served to its customer | `_UNK_DUN_Twinkle` (0.52 s) | none | Kept | as it is |
+| `customerCross` | A customer gone cross, or storming off | `EVT_Emote_Complain_2` (0.52 s) | none | Kept | as it is |
+| `doneness` | A steak crossing into its next doneness band | `DUN_Metronome` (0.74 s) | none | Kept | as it is |
+
+The candidates were picked **by name, unheard**, on 2026-12-23, from the 759
+files the rip lists in `Content/Sound/Battle` of `audinowho/DumpAsset` at
+`7e04e2ae` (the commit `public/asset-attribution/audio.json` pins). Their
+lengths are measured. The CDN carries all of them as Ogg; the ones the game
+does not use yet need their MP3 (`pnpm run encode:mp3 -- --from-cdn`) before
+one could ship. `EVT_Story_Bell` is never a candidate: it is the story's one
+bell.
+
+How a sound gets in:
+
+1. `pnpm run generate:story-sound` makes the seven from their briefs
+   (`kitchen-sfx.config.ts`; the run's table is
+   `scripts/audio/story-sound-briefs.ts`). ElevenLabs makes nothing under
+   0.5 s, so the chop and the plate clink are cut to their maximum with a
+   short fade-out.
+2. `pnpm run generate:story-sound -- --audition <file>` writes one HTML page
+   that plays, for each sound, today's, the candidates and the new take at
+   the game's volume, and can repeat the chop at the café's 250 ms.
+3. The owner picks. Only then is the pick uploaded and its row flipped to
+   `shipped: true`. Until a row ships it plays its stand-in, and its own key
+   is never requested.
 
 ---
 
@@ -2806,6 +2854,11 @@ targets ≥ 44 px. On a phone held on its side the HUD dock moves under it
 > with this section. The code facts were read, and the bot numbers measured,
 > on that day.
 
+> **Update 2026-12-23: the shift is built in the game** (fleet job 11320, on
+> the owner's answer to #6476), with no server call: it works offline and for
+> guests. §20.9 says what was built and where it differs from the proposal
+> below. The friends board and its routes are not built.
+
 ### §20.1 What this adds over doc 87
 
 Doc 87's boards (the Daily Descent and the Weekly Trial) rank **how deep a
@@ -3034,6 +3087,32 @@ differ from the recommendation.
 | cafe-weekly-api | The table (an operator generates its migration) and the two routes | cafe-weekly-contracts | Q1, Q2, Q3, Q5, Q6 |
 | cafe-weekly-board | Sending the best, and the friends board dialog | cafe-weekly-shift, cafe-weekly-api | Q1, Q2, Q3, Q5, Q6 |
 
+### §20.9 As built: the shift, with your own best kept
+
+- **The rotation** is `WEEKLY_SHIFTS` in the game's own
+  `features/restaurant/config/weekly-shift.config.ts`, not in pmd-contracts,
+  since nothing outside the game reads it yet. `weeklyShiftFor(weekKey)`
+  picks the row by the Weekly Trial's index. **The seed is `hashString` of
+  the week key**, not authored. There is no takings ceiling: that was the
+  server's check. Append rows only.
+- **The mode** is `WeeklyShiftMode` in the café scene. It rides
+  `RestaurantSceneData.pendingWeekly` through the rebuild into the week's
+  layout and `restartFrom.mode` through *Restart*, and it always runs on the
+  loopback. That also keeps Zosma's guests out, who join a party's kitchen
+  only. The week's layout is lent, so after the results the room goes back
+  to the one the player started from. *New run* and the chef's table both
+  start from the room on screen, and would otherwise offer a locked layout.
+- **The record** is `PmdRestaurantRecord.weekly`: the week, the best takings
+  with that try's dishes served, and the paid mark. Stars are not kept.
+  `settleWeekly` is the rule. A shift belongs to the week it was dealt in.
+- **Pay** follows §20.5. The pay-once key is `weekly:<weekKey>`, and the
+  paid mark holds after the ledger has forgotten the key.
+- **Dev tools.** A spawned group, *End service* or the crew bot makes
+  `RestaurantSessionService.devTouched` true until the next session. Such a
+  shift records nothing: no best, no pay, and the paid try is not spent.
+- **The start card** is `WeeklyShiftDialogComponent`, with the three assists.
+  They are remembered on the device, never in the record.
+
 ## §21 Berry juice at the Juice Bar (owner, 2026-12-23; built 2026-12-23)
 
 The Juice Bar (a row on the café's card, #6030 and #6337) blends Gummis,
@@ -3088,14 +3167,15 @@ ideas dropped.
 
 - #6476 **A weekly café leaderboard.** Left out of v1 (§1.5, §9), unfrozen
   by the owner on 2026-12-22 and designed in §20 as the Weekly Shift and its
-  friends board. Waiting for the owner's answers to §20.7. Then it is built
-  by cafe-weekly-contracts, cafe-weekly-shift, cafe-weekly-api and
-  cafe-weekly-board (§20.8).
+  friends board. The shift is built, with the player's own best on their save
+  (§20.9). The friends board, its table and its routes (§20.3, §20.4) are not.
 - none (D4's option (c), never chosen: the build took (a), appliances per
   run with persistent cosmetics, §15.1) **A Poké-bought "franchise card"**
   that starts one appliance installed on day 1.
 - none (§9's later proposal, never written: a café is a live party room
   with no server copy) **Visiting someone's café while they are offline.**
-- #6477 **OP's kitchen sounds.** The ten kitchen sounds are stand-ins by
-  the owner's call (2026-09-27): existing one-shots from the PMDO rip under
-  `sound/battle/`, not new SFX. A swap is one row of `KITCHEN_SFX`.
+- #6477 **OP's kitchen sounds.** Seven of the ten get a sound of their own
+  and three keep the rip's (owner, 2026-12-22; §5.4). The rows, the briefs
+  and the audition page are built. The seven takes are not made yet, so each
+  still plays its stand-in. Left: make them, the owner's audition, the
+  upload, and the flip of each row.

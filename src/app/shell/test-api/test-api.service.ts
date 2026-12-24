@@ -3616,6 +3616,19 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
+             * The local chef on every tick the kitchen applies, from `true`
+             * until `false`: the live list of `{ tick, x, move, run }`, or
+             * null with no service on screen. `restaurantState()` read once a
+             * frame misses the ticks a late frame applied together.
+             */
+            restaurantChefTrail: (on: boolean) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugRestaurantChefTrail?: (on: boolean) => unknown;
+                };
+                return scene?.debugRestaurantChefTrail?.(on) ?? null;
+            },
+
+            /**
              * The café while nobody is cooking (owner 2026-11-06): how many idle
              * guests are in the room and where Spinda (and so her walk-up)
              * stands now. Null when the café is not the live scene.
@@ -3682,9 +3695,8 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
-             * Ring the Colosseum's hop-in bell before turn `turn` of every
-             * bout from now on (null: the bout's seed decides again), so a
-             * test reaches the hop-in on any bout (doc 64 §3.6).
+             * Open control in the Colosseum before turn `turn` of every bout
+             * from now on, not before turn 1 (null: back to turn 1).
              */
             colosseumHopBell: (turn: number | null) => {
                 this.colosseumRun.useTestHopBell(turn);

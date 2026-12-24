@@ -2,7 +2,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { NEVER } from 'rxjs';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { TestBed } from '@angular/core/testing';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import { JOIN_ROOM, PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { PARTY_SIGNALING_RELAYS } from '../config/signaling.config';
@@ -123,19 +123,64 @@ describe('party session — signaling relays and connection diagnostics', () => 
         const failure = vi.spyOn(TestBed.inject(CrashReportService), 'captureDegradation').mockImplementation(() => undefined);
         const session = newSession();
         await session.joinParty('ABCDEF');
-        const details = { roomId: 'party-ABCDEF', peerId: 'secret-peer', appId: 'secret-app', error: 'could not connect to peer secret-peer after exchanging SDP; private-url' };
+        // Trystero's own error names the peer, the room and the app; only the code is read.
+        const details = { roomId: 'party-ABCDEF', peerId: 'secret-peer', appId: 'secret-app', code: 'peer-connect-failed' as const, message: 'could not connect to peer secret-peer after exchanging SDP; private-url' };
         transport.callbacks[0].onJoinError?.(details);
         const first = await session.connectionDiagnostics();
         expect(first.roomId).toBe('party-ABCDEF');
         expect(first.attempts?.[0]).toMatchObject({ failure: 'pairing', connectedPeers: 0 });
         expect(JSON.stringify([first.attempts, failure.mock.calls])).not.toMatch(/ABCDEF|secret-peer|secret-app|private-url/);
         await session.joinParty('GHJKLM');
-        transport.callbacks[0].onJoinError?.({ ...details, error: 'incorrect room password when decrypting offer' });
+        transport.callbacks[0].onJoinError?.({ ...details, code: 'decrypt-failed' });
         expect((await session.connectionDiagnostics()).attempts?.[1].failure).toBeNull();
         expect(failure).toHaveBeenCalledTimes(1);
         await session.leaveParty();
         transport.callbacks[1].onJoinError?.(details);
         expect(failure).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes a room whose keys could not be made, and says multiplayer is unavailable (Trystero 0.27)', async () => {
+        const transport = fakeTransport();
+        const session = newSession();
+        await session.joinParty('ABCDEF');
+        transport.callbacks[0].onJoinError?.({ code: 'identity-failed' });
+        expect(session.isActive()).toBe(false);
+        expect(session.unavailable()).toBe(true);
+    });
+
+    it('hears a page of the previous build trying the party, and lets it go once it stops announcing', async () => {
+        const transport = fakeTransport();
+        class Relay extends EventTarget {
+            readyState = 1;
+            sent: string[] = [];
+            send = (data: string) => void this.sent.push(data);
+        }
+        const relay = new Relay();
+        TestBed.overrideProvider(RELAY_SOCKETS, { useValue: () => ({ 'wss://relay.test': relay }) });
+        const session = newSession();
+        await session.joinParty('ABCDEF');
+        expect(transport.configs).toHaveLength(1);
+        const asked = await vi.waitFor(() => {
+            const frame = relay.sent.map(data => JSON.parse(data) as unknown[]).find(([type]) => type === 'REQ');
+            expect(frame).toBeDefined();
+            return frame!;
+        });
+        const announce = () => relay.dispatchEvent(new MessageEvent('message', {
+            data: JSON.stringify(['EVENT', asked[1], { content: JSON.stringify({ peerId: 'older-page' }) }]),
+        }));
+        expect(session.olderPageHere()).toBe(false);
+        announce();
+        expect(session.olderPageHere()).toBe(true);
+        await vi.advanceTimersByTimeAsync(BALANCE.partyOlderPageStaleMs - 1_000);
+        announce();
+        await vi.advanceTimersByTimeAsync(BALANCE.partyOlderPageStaleMs - 1_000);
+        expect(session.olderPageHere()).toBe(true);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(session.olderPageHere()).toBe(false);
+        announce();
+        await session.leaveParty();
+        expect(session.olderPageHere()).toBe(false);
+        expect(relay.sent.at(-1)).toBe(JSON.stringify(['CLOSE', asked[1]]));
     });
 
     it('bounds an unreadable stats request and discards results from a replaced room', async () => {

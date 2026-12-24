@@ -1,5 +1,5 @@
 /**
- * Two things a party link needs after it connects that Trystero 0.26 cannot
+ * Two things a party link needs after it connects that Trystero 0.27 cannot
  * give it (ticket 5337 follow-up, 2026-12-02): a ping that does not wait
  * behind the game's own traffic, and a second look for a better route.
  *
@@ -28,8 +28,8 @@
  * (`if (dataChannel?.readyState === "open" && !sdp.sdp?.includes("a=rtpmap"))
  * return;` in `peer.mjs`), and its signal handler drops every message from a
  * peer whose connection is live (`signal-handler.mjs`, `health === "live"`).
- * Its `getOffer(true)` builds a restart offer, but nothing in 0.26 calls it
- * or carries the answer back. What would let Trystero do it itself: a
+ * 0.26's `getOffer(true)` built a restart offer that nothing called; 0.27 has
+ * no restart at all. What would let Trystero do it itself: a
  * `restartIce(peerId)` on the room that sends the restart offer over the
  * existing channel (as here) or lets a live peer's signals through.
  *

@@ -713,7 +713,9 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   `dialogKey<Data, Result>('name')`) types the data and the result; the
   component names it (`static readonly dialogKey`) and its feature
   registers it (`provideXDialog()` beside the component, called in
-  `app.config.ts`). A dialog opened only inside its own feature keeps the
+  `app.config.ts`). That import is on the start-up path, so a dialog only a
+  scene opens goes in `shell/world-dialogs.ts` instead (`registerDialog`):
+  the scene chunks bring it. A dialog opened only inside its own feature keeps the
   direct `dialogs.open(Component)`.
 - A service that needs timers, listeners or a request to do its job arms
   them in `start()`, which its provider or the game host calls at boot

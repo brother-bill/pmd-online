@@ -213,6 +213,24 @@ describe('save database reopened after the browser closed it', () => {
         expect(await verdict).toEqual({ ok: false, reason: 'changed', collection: 'first' });
     });
 
+    it('leaves the roster rows\' replication bookkeeping out of the check: opened after the read, it has nothing to be held to', async () => {
+        const closed = closedService();
+        const { db, reopen } = await openNotes(closed);
+        await reopen.readAll();
+        const late = (collectionName: string) => ({
+            collectionName,
+            schema: { primaryKey: 'id' },
+            changeStream: () => ({ subscribe: () => ({ unsubscribe: () => undefined }) }),
+            close: () => Promise.resolve(),
+            remove: () => Promise.resolve(),
+        }) as unknown as Parameters<SaveReopen['track']>[0];
+        reopen.track(late('rx-replication-meta-0a1b'));
+        expect(await reopen.verify()).toBeNull();
+        reopen.track(late('late'));
+        expect(await reopen.verify()).toEqual({ ok: false, reason: 'unverified', collection: 'late' });
+        await db.close();
+    });
+
     it('a connection Dexie already opened again is waited for, not closed', async () => {
         const closed = closedService();
         const { db, reopen } = await openNotes(closed);

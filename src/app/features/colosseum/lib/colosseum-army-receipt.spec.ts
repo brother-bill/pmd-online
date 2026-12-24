@@ -48,6 +48,7 @@ import { ColosseumSim, spawnTiles } from './colosseum-sim';
 import { EMPTY_DAILY_RECORD, dailyBoutSeed, dailyRunSeed, finishDaily, type DailyRecord } from './colosseum-daily';
 import { armyStallOpen, stallPrice } from './colosseum-army-run';
 import { CONSUMABLE_IDS, stackPrice } from './colosseum-consumables';
+import { inputFrontier } from './colosseum-hop-in';
 import { makePiece } from './colosseum-kit';
 import type { ColosseumEvent, ColosseumSide, ConsumableUse } from './colosseum-types';
 
@@ -574,10 +575,9 @@ describe('hop-in on the v2 bout record', () => {
     it('opens on the army’s bout, takes army fighters only, and spends the run’s hop-ins', () => {
         const r = started();
         const sealed = ok(sealArmyBout(r, expectOf(r), { seed: 31 }, bank, TODAY)).receipt;
-        // Bout 1 is ladder row 1, whose bell never rings; a test bell still opens it.
-        expect(C.hopInChance[0]).toBe(0);
-        expect(armyHopInOffer(sealed)).toBeNull();
-        expect(openArmyHopIn(sealed, 31, TODAY)).toEqual({ ok: false, reason: 'phase' });
+        // Control opens before turn 1, in bout 1 as in every other; a test bell moves it.
+        expect(armyHopInOffer(sealed)).toBe(1);
+        expect(ok(openArmyHopIn(sealed, 31, TODAY)).receipt.boutRecord?.hop).toEqual({ at: 1, id: null, orders: [], seen: 0 });
         expect(openArmyHopIn(sealed, 32, TODAY, 2)).toEqual({ ok: false, reason: 'mismatch' });
         const open = ok(openArmyHopIn(sealed, 31, TODAY, 2)).receipt;
         expect(open.boutRecord?.hop).toEqual({ at: 2, id: null, orders: [], seen: 1 });
@@ -588,16 +588,55 @@ describe('hop-in on the v2 bout record', () => {
         const seen = ok(markArmyHopSeen(took, 31, 3, TODAY)).receipt;
         expect(recordArmyHopOrder(seen, 31, { turn: 3, id: 'r0', type: 'wait' }, TODAY)).toEqual({ ok: false, reason: 'stale' });
         expect(reload(seen)).toEqual(seen);
-        // The run's last hop-in spent, a new bout's bell no longer opens.
+        // A bout with no control in it, now that every bell rings: the run's
+        // hop-ins all spent (which six bouts cannot do in play).
+        expect(armyHopInOffer({ ...sealed, hopIns: C.hopInPerRun })).toBeNull();
         const spent = { ...open, hopIns: C.hopInPerRun };
         expect(openArmyHopIn({ ...sealed, hopIns: C.hopInPerRun }, 31, TODAY, 2)).toEqual({ ok: false, reason: 'phase' });
         expect(recordArmyHopOrder(spent, 31, { turn: 2, id: 'r0', type: 'wait' }, TODAY)).toEqual({ ok: false, reason: 'phase' });
     });
 
-    it('rings the Final’s bell from its ladder row', () => {
-        const final = toPlacement(playRun(W(5)).r);
-        const sealed = ok(sealArmyBout(final, expectOf(final), { seed: 44 }, bank, TODAY)).receipt;
-        expect(armyHopInOffer(sealed)).not.toBeNull();
+    it('opens on turn 1 of every bout to the Final, and never runs out of hop-ins', () => {
+        let r = started();
+        for (let bout = 0; bout <= FINAL_BOUT; bout++) {
+            r = toPlacement(r);
+            const seed = 40 + bout;
+            const sealed = ok(sealArmyBout(r, expectOf(r), { seed }, bank, TODAY)).receipt;
+            expect(armyHopInOffer(sealed)).toBe(1);
+            const open = ok(openArmyHopIn(sealed, seed, TODAY)).receipt;
+            const took = ok(recordArmyHopOrder(open, seed, { turn: 1, id: 'r0', type: 'wait' }, TODAY)).receipt;
+            expect(took.hopIns).toBe(bout + 1);
+            expect(reload(took)).toEqual(took);
+            r = ok(settleArmyBout(took, seed, 'red', bank, TODAY)).receipt;
+        }
+        expect(r.run.endReason).toBe('champion');
+    });
+
+    it('takes a seed at the bell and an order for turn 1 together, in that order, and neither again after a reload', () => {
+        const placed = ok(grantArmyItems(started(), [{ item: 'blast_seed', count: 2 }], TODAY)).receipt;
+        const sealed = ok(sealArmyBout(placed, expectOf(placed), { seed: 33 }, bank, TODAY)).receipt;
+        const throwAt = (r: ArmyReceipt, turn: number) => useArmyConsumable(r, 33, { turn, item: 'blast_seed', target: 'b0' }, bank, TODAY);
+        const wait = (r: ArmyReceipt, turn: number) => recordArmyHopOrder(r, 33, { turn, id: 'r0', type: 'wait' }, TODAY);
+        // The scene's order at the first boundary: the use (turn 0), control opens, the order (turn 1).
+        const used = ok(throwAt(sealed, 0)).receipt;
+        const open = ok(openArmyHopIn(used, 33, TODAY)).receipt;
+        expect(inputFrontier(open.boutRecord!)).toBe(0);
+        // Reloaded here, turn 1 has not been shown: it can still be ordered.
+        const took = ok(wait(reload(open)!, 1)).receipt;
+        const back = reload(took)!;
+        expect(back.boutRecord).toMatchObject({ uses: [{ turn: 0 }], hop: { at: 1, id: 'r0', orders: [{ turn: 1, id: 'r0', type: 'wait' }] } });
+        // Turn 1 is settled: no second order, no late seed, and nothing to mark watched.
+        expect(inputFrontier(back.boutRecord!)).toBe(1);
+        expect(wait(back, 1)).toEqual({ ok: false, reason: 'stale' });
+        expect(throwAt(back, 0)).toEqual({ ok: false, reason: 'stale' });
+        expect(throwAt(back, 1)).toEqual({ ok: false, reason: 'stale' });
+        expect(markArmyTurnSeen(back, 33, 1, TODAY)).toEqual({ ok: false, reason: 'stale' });
+        expect(throwAt(back, 2).ok).toBe(true);
+        // Left to the AI instead, turn 1 is marked watched past the seed, and closes the same way.
+        const watched = ok(markArmyTurnSeen(open, 33, 1, TODAY)).receipt;
+        expect(watched.boutRecord).toMatchObject({ seen: 1, hop: { seen: 1 } });
+        expect(wait(reload(watched)!, 1)).toEqual({ ok: false, reason: 'stale' });
+        expect(throwAt(reload(watched)!, 1)).toEqual({ ok: false, reason: 'stale' });
     });
 });
 

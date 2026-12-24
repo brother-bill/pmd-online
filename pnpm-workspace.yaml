@@ -82,18 +82,23 @@ overrides:
   # One zod 4 instance (see publicHoistPattern above); `$zod` is the root
   # package.json's zod.
   'zod@^4': $zod
-  # rxdb stays on 16.21.1, its last 16.x (operator decision, 2026-11-05):
-  # rxdb 17's free tier caps open collections at 13 and the save opens 15.
-  # 16.21.1 pins firebase 11 (and through it @grpc/grpc-js 1.9.16, HIGH
-  # GHSA-m9gg-hp2v-232j) and ajv 8.17.1 (GHSA-2g4f-4pwh-qvx6) exactly.
-  # firebase is only the replication-firestore plugin's, which nothing here
-  # imports, so it is removed outright; validate-ajv, which the save does use,
-  # takes the patched ajv 8 line. Drop both when rxdb moves past 16.
-  'rxdb>firebase': '-'
-  'rxdb>ajv': ^8.18.0
-  # rxdb's exact ws 8.18.3, floored from the 2026-11-01 dependency audit
-  # (singularity's guidelines/workflow/dependency-audit-2026-11.md).
-  'ws@^8': ^8.21.0
+  # The test-only `rxdb16` alias (npm:rxdb@16.21.1, doc 74 §7.5's
+  # cross-version spec) pins firebase 11 (and through it @grpc/grpc-js 1.9.16,
+  # HIGH GHSA-m9gg-hp2v-232j, and faye-websocket's websocket-driver), mongodb
+  # 6.21.0 (CRITICAL GHSA-qmhq-mh7j-xr7c) and ajv 8.17.1 (GHSA-2g4f-4pwh-qvx6)
+  # exactly. The spec only runs its Dexie storage, so firebase and mongodb (the
+  # replication-firestore and storage-mongodb plugins') are removed outright,
+  # and ajv takes the patched 8 line. rxdb 17 itself pins ajv 8.20.0 and has
+  # firebase and mongodb as optional peers only. Remove these with the alias,
+  # one release after the bump.
+  'rxdb@16>firebase': '-'
+  'rxdb@16>mongodb': '-'
+  'rxdb@16>ajv': ^8.18.0
+  # rxdb 16's exact ws 8.18.3, floored from the 2026-11-01 dependency audit
+  # (singularity's guidelines/workflow/dependency-audit-2026-11.md). Raised to
+  # 8.23.1, rxdb 17's own pin, with the rxdb 17 bump (2026-12-20): 8.22.1 is
+  # under GHSA-37g9-w4hg-h9qr (HIGH, fixed in 8.23.0).
+  'ws@^8': ^8.23.1
   # Security floors from singularity's 2026-10-19 image scan and 2026-11-01
   # audit, for the copies that reach this graph through the Angular CLI and
   # ngx-ui's Storybook (express 4's path-to-regexp and proxy-addr, node-gyp's
@@ -133,8 +138,10 @@ allowBuilds:
 #   through its zone echoes. Dexie turns those off when a script in the page
 #   has wrapped Promise.prototype.then, and the save then failed to open with
 #   PrematureCommitError. The query cursor also rejects on its request's
-#   error now instead of waiting forever. Its test,
-#   scripts/rxdb-dexie-patch.test.mjs, fails on the stock storage.
+#   error now instead of waiting forever. Ported from 16.21.1 to 17.7.2 with
+#   the rxdb 17 bump (2026-12-20, doc 74 §8.5): 17 still awaits native
+#   promises in the same six scopes. Its test,
+#   scripts/rxdb-dexie-patch.test.mjs, fails on the stock storage of both.
 patchedDependencies:
-  '@trystero-p2p/nostr@0.26.0': patches/@trystero-p2p__nostr@0.26.0.patch
-  rxdb@16.21.1: patches/rxdb@16.21.1.patch
+  '@trystero-p2p/nostr@0.27.0': patches/@trystero-p2p__nostr@0.27.0.patch
+  rxdb@17.7.2: patches/rxdb@17.7.2.patch

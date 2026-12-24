@@ -4,7 +4,13 @@ import { SCENE_SOURCES } from '../core/scenes/scene-catalog';
 import type { SceneCatalog, SceneSources } from '../core/scenes/scene-catalog';
 /** The scenes Play leads to: one chunk, warmed by the preloader (`world-scenes.ts`). */
 const world = () => import('./world-scenes');
-const region = () => import('../features/town/scenes/region/region.scene');
+/**
+ * A scene chunk with the dialogs its scenes open by key (`world-dialogs.ts`).
+ * Play has already brought them in with the world; this is for a door that
+ * did not come through it (a developer jump from the main menu).
+ */
+const withDialogs = async <T>(chunk: Promise<T>): Promise<T> => (await Promise.all([chunk, import('./world-dialogs')]))[0];
+const region = () => withDialogs(import('../features/town/scenes/region/region.scene'));
 
 /**
  * Every scene a handoff can name, by key (`SceneCatalog`).
@@ -41,7 +47,7 @@ export const GAME_SCENES: SceneSources = {
     // scene-only dialogs. Every door into it is a `transitionToLazy`, and
     // the game host warms the chunk at idle once the first world scene is
     // up (`SceneCatalog.prefetch`), so the tutorial never waits on it.
-    [Scenes.Dungeon]: { load: () => import('../features/dungeon/scenes/dungeon.scene').then(m => m.DungeonScene) },
+    [Scenes.Dungeon]: { load: () => withDialogs(import('../features/dungeon/scenes/dungeon.scene')).then(m => m.DungeonScene) },
     [Scenes.HomeRoom]: { load: () => import('../features/home/scenes/home-room.scene').then(m => m.HomeRoomScene) },
     [Scenes.Zone]: { load: () => import('../features/town/scenes/zone/zone.scene').then(m => m.ZoneScene) },
     [Scenes.Club]: { load: () => import('../features/rhythm/scenes/club.scene').then(m => m.ClubScene) },

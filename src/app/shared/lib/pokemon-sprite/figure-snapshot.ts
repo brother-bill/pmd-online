@@ -39,6 +39,26 @@ export interface FigureSnapshotRequest {
     fit?: AccessoryFit;
 }
 
+/** A box in body pixels. */
+export interface FigureBox {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+}
+
+/**
+ * The picture and where it lies, in body pixels from the body's own origin
+ * (the point every facing turns about). Each picture is cut to what it shows,
+ * so a surface that lays several side by side, or redraws one while a piece
+ * moves, places them by these numbers: the same body pixel then stays put.
+ */
+export interface FigurePicture extends FigureBox {
+    readonly url: string;
+    /** The pixels it draws, without the clear margin of the body's cell. */
+    readonly ink: FigureBox;
+}
+
 /** Clear pixels around the figure, so a hat's edge is never cut by the export. */
 const PAD_PX = 1;
 
@@ -48,11 +68,59 @@ let snapshotSerial = 0;
 type FigurePart = Phaser.GameObjects.Sprite | Phaser.GameObjects.Image;
 
 /**
+ * The box of the pixels an exported picture draws, read from the picture: a
+ * sheet's cell has a wide clear margin, and the atlas does not say how wide.
+ * Null when it cannot be read (no 2D canvas) or draws nothing.
+ */
+function drawnBox(image: HTMLImageElement): FigureBox | null {
+    const { naturalWidth: width, naturalHeight: height } = image;
+    if (!width || !height) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return null;
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, width, height);
+    let [left, top, right, bottom] = [width, height, -1, -1];
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            if (data[(y * width + x) * 4 + 3] === 0) continue;
+            left = Math.min(left, x);
+            right = Math.max(right, x);
+            top = Math.min(top, y);
+            bottom = y;
+        }
+    }
+    return right < 0 ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+/** The whole-pixel box around `boxes`. */
+export function figureUnion(boxes: readonly FigureBox[]): FigureBox {
+    const x = Math.floor(Math.min(...boxes.map(box => box.x)));
+    const y = Math.floor(Math.min(...boxes.map(box => box.y)));
+    return {
+        x,
+        y,
+        width: Math.ceil(Math.max(...boxes.map(box => box.x + box.width))) - x,
+        height: Math.ceil(Math.max(...boxes.map(box => box.y + box.height))) - y,
+    };
+}
+
+/** `snapshotFigurePicture`'s PNG alone, for a card that shows one figure. */
+export async function snapshotFigure(
+    scene: Phaser.Scene,
+    loader: PokemonLoaderService,
+    request: FigureSnapshotRequest,
+): Promise<string | null> {
+    return (await snapshotFigurePicture(scene, loader, request))?.url ?? null;
+}
+
+/**
  * Resolve to a PNG data URL of `request.species` facing `request.facing`
- * (down by default) in its
- * accessories, or `null` when no picture can be made: the sheet did not load,
- * the scene closed while it loaded, the body has no frame of its own
- * species, or the renderer cannot draw into a texture (a headless game).
+ * (down by default) in its accessories, and where it lies (`FigurePicture`),
+ * or `null` when no picture can be made: the sheet did not load, the scene
+ * closed while it loaded, the body has no frame of its own species, or the renderer cannot draw into a texture (a headless game).
  * The caller then shows `loadSpeciesPortraitUrl` instead.
  *
  * The sheet is asked for with `HUB_NPC_ANIMATIONS` and the same coat a town
@@ -66,11 +134,11 @@ type FigurePart = Phaser.GameObjects.Sprite | Phaser.GameObjects.Image;
  * A data URL rather than a blob URL: Phaser's snapshot already produces one,
  * and a caller has nothing to revoke.
  */
-export async function snapshotFigure(
+export async function snapshotFigurePicture(
     scene: Phaser.Scene,
     loader: PokemonLoaderService,
     request: FigureSnapshotRequest,
-): Promise<string | null> {
+): Promise<FigurePicture | null> {
     const { spriteId } = getPMDSpriteInfo(request.species);
     let manager: Awaited<ReturnType<PokemonLoaderService['loadPokemon']>>;
     try {
@@ -83,7 +151,7 @@ export async function snapshotFigure(
     }
     if (!manager) return null;
 
-    let exported: Promise<string | null> | null = null;
+    let exported: Promise<FigurePicture | null> | null = null;
     const driver = new PMDAnimationDriver(scene, manager, spriteId);
     const { sprite, shadow } = driver.initSprites(0, 0);
     let texture: Phaser.Textures.DynamicTexture | null = null;
@@ -105,25 +173,29 @@ export async function snapshotFigure(
         // piece worn behind the body (its depth one ulp below) goes first.
         parts.sort((a, b) => a.depth - b.depth);
 
-        const bounds = parts.map(part => part.getBounds());
-        const left = Math.floor(Math.min(...bounds.map(box => box.x))) - PAD_PX;
-        const top = Math.floor(Math.min(...bounds.map(box => box.y))) - PAD_PX;
-        const right = Math.ceil(Math.max(...bounds.map(box => box.x + box.width))) + PAD_PX;
-        const bottom = Math.ceil(Math.max(...bounds.map(box => box.y + box.height))) + PAD_PX;
-        const width = right - left;
-        const height = bottom - top;
+        const drawn = figureUnion(parts.map(part => part.getBounds()));
+        const left = drawn.x - PAD_PX;
+        const top = drawn.y - PAD_PX;
+        const width = drawn.width + 2 * PAD_PX;
+        const height = drawn.height + 2 * PAD_PX;
         if (!(width > 0 && height > 0)) return null;
 
         texture = scene.textures.addDynamicTexture(`pmd-figure-snapshot-${++snapshotSerial}`, width, height, false);
         if (!texture) return null;
         texture.draw(parts, -left, -top).render();
         const target = texture;
+        const place = { x: left - sprite.x, y: top - sprite.y, width, height };
         // The pixels are read and encoded inside `snapshot` itself; only the
         // Image that carries them back loads later. So everything above can
         // go in `finally`, before this promise settles.
-        exported = new Promise<string | null>(resolve => {
+        exported = new Promise<FigurePicture | null>(resolve => {
             target.snapshot(image => {
-                resolve(image && 'src' in image && image.src ? image.src : null);
+                if (!image || !('src' in image) || !image.src) {
+                    resolve(null);
+                    return;
+                }
+                const ink = drawnBox(image) ?? { x: 0, y: 0, width, height };
+                resolve({ url: image.src, ...place, ink: { ...ink, x: place.x + ink.x, y: place.y + ink.y } });
             });
         });
     } catch {

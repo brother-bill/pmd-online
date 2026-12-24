@@ -72,8 +72,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { STORAGE_DIALOG } from '../../../../../core/dialogs/storage.dialog';
 import type { StorageScope } from '../../../../../core/dialogs/storage.dialog';
-import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
-import type { Provider } from '@angular/core';
+import { injectDialogData } from '../../../../../core/services/dialog/dialog-key';
 import { firstValueFrom } from 'rxjs';
 import { openTownItemUse } from '../town-item-use-dialog/town-item-use-dialog.component';
 import { isTownGiveable, isTownUsable, type TownItemSource } from '../../../services/item-use/town-item-use';
@@ -2367,9 +2366,4 @@ export class StorageDialogComponent {
             { injector: this.injector },
         );
     }
-}
-
-/** `STORAGE_DIALOG` is this component. Provided once, in `app.config.ts`. */
-export function provideStorageDialog(): Provider {
-    return provideDialog(StorageDialogComponent);
 }

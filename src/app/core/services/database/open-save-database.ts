@@ -5,6 +5,7 @@ import { foldRetiredCollections, type FoldOrphan, type FoldStep, type SaveFold }
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import {
     INTERNAL_CONTEXT_MIGRATION_STATUS,
+    OPEN_COLLECTIONS,
     addRxPlugin,
     createRevision,
     createRxDatabase,
@@ -277,6 +278,8 @@ export interface OpenSaveDatabaseOptions {
     onFoldStep?: (step: FoldStep, from: string) => void | Promise<void>;
     /** TEST-ONLY: rows per read and write in a fold (`FOLD_BATCH_SIZE`). */
     foldBatchSize?: number;
+    /** TEST-ONLY: how long closing a database that failed to open may take (`closeSaveDatabase`). */
+    closeTimeoutMs?: number;
 }
 
 /** The lock every tab of this build queues on to open `name`. */
@@ -344,7 +347,7 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
             if (options.folds?.length) await runFolds(database, options.folds, options);
             return database;
         } catch (error) {
-            const storageFailed = database ? await closeOrRelease(database) : false;
+            const storageFailed = database ? await closeOrRelease(database, options.closeTimeoutMs) : false;
             throw toSaveDatabaseOpenError(error, current, storageFailed);
         }
     });
@@ -415,13 +418,13 @@ async function runFolds(
  * write is the first thing any storage is asked to do, so a non-empty
  * `startupErrors` means exactly "this storage never worked".
  */
-async function closeOrRelease(database: RxDatabase): Promise<boolean> {
+async function closeOrRelease(database: RxDatabase, closeTimeoutMs?: number): Promise<boolean> {
     await database.storageToken;
     if (database.startupErrors.length > 0) {
         (database as unknown as { onClosed?: () => void }).onClosed?.();
         return true;
     }
-    await closeSaveDatabase(database);
+    await closeSaveDatabase(database, closeTimeoutMs);
     return false;
 }
 
@@ -438,6 +441,14 @@ async function closeOrRelease(database: RxDatabase): Promise<boolean> {
  * is bounded, and a close given up releases the database's name by hand, as
  * `closeOrRelease` does, so a restore can open the name again. Its teardown
  * goes on behind and calls the same callback if it ends.
+ *
+ * A close given up also frees its collections' places under rxdb 17's cap of
+ * 13 open collections (`OPEN_COLLECTIONS`, doc 74 §1). The database's close
+ * runs its `onClose` handlers before it closes a single collection, and a
+ * migration still running registers its cancel there, which waits for the
+ * running batch. So a migration stuck mid-batch holds the close, and with it
+ * all ten places: the restore's open would need ten more and fail with COL23.
+ * rxdb 16 did not wait there and had room for 16.
  */
 export async function closeSaveDatabase(
     database: Pick<RxDatabase, 'close'>,
@@ -453,7 +464,12 @@ export async function closeSaveDatabase(
     );
     try {
         const done = await Promise.race([closed, givenUp]);
-        if (!done) (database as unknown as { onClosed?: () => void }).onClosed?.();
+        if (!done) {
+            for (const collection of OPEN_COLLECTIONS) {
+                if ((collection as { database?: unknown }).database === database) OPEN_COLLECTIONS.delete(collection);
+            }
+            (database as unknown as { onClosed?: () => void }).onClosed?.();
+        }
         return done;
     } finally {
         clearTimeout(timer);

@@ -38,7 +38,8 @@ import {
     DungeonFloorEntryService,
     type DungeonLoadRecoveryActions,
 } from '../../../core/services/scene/dungeon-floor-entry.service';
-import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-cancelled';
+import { waitOrSkip } from '../../../core/boot/retry-with-backoff';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../core/scenes/base/scene-load-visit';
 import { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
 import { keeperSceneAnimations, warmPortraitsBounded } from './cutscene-assets';
 import { cutsceneActorBody, facingMemory, heroBody, liveEntityBody } from './floor-staging';
@@ -86,7 +87,7 @@ import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-anima
 import type { Direction8 } from '../../../shared/types/grid';
 import { allPokemonList, availablePokemon } from '../../../shared/config/pokemon.config';
 import { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
-import { DungeonLoaderService, TILESET_STAND_IN } from '../lib/dungeon-renderer/dungeon-loader.service';
+import { DungeonLoaderService, TILESET_STAND_IN, type TilesetChoice } from '../lib/dungeon-renderer/dungeon-loader.service';
 import { ITEM_CONFIGS, itemConfigOf } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../lib/particle/particle-loader.service';
 import { playParticleEvent } from '../lib/particle/play-particle-event';
@@ -2064,7 +2065,7 @@ export class DungeonScene extends BaseScene {
             stillThisVisit();
             this.currentMapName = mapName;
         }
-        await this.buildDungeon(this.currentMapName, this.run.peekResumeFloor());
+        await this.buildDungeon(this.currentMapName, this.run.peekResumeFloor(), true);
         stillThisVisit();
 
         // The leader's coat (shiny, and mega once evolved this run) has its
@@ -8918,8 +8919,80 @@ export class DungeonScene extends BaseScene {
         return !!this.secretRoom && this.run.isRestFloor?.(this.dungeonTurnStore.floorNumber()) === true;
     }
 
-    /** Build or rebuild a dungeon using a given tileset. */
-    private async buildDungeon(mapName: string, floorNumber = 1) {
+    /**
+     * The tileset a floor is built on: its own, or a stand-in. When nothing
+     * loads (the network dropped while the floor was loading; read from the
+     * error reports 2026-12-23, "Tileset not found: MtThunder, and no
+     * stand-in loaded") it is asked for again after a short wait, and then
+     * the card asks the player (`floorWouldNotLoad`). A visit that ended
+     * meanwhile ends the build quietly (`SceneLoadCancelled`): its load was
+     * cut off by the scene going, which is not a tileset that failed.
+     */
+    private async floorTileset(mapName: string, entry: boolean): Promise<TilesetChoice> {
+        const stillThisVisit = this.visitCheck();
+        let asked = false;
+        for (;;) {
+            const startedAt = performance.now();
+            for (const waitMs of [0, ...BALANCE.sceneLoading.tilesetRetryDelaysMs]) {
+                if (waitMs > 0) {
+                    if (performance.now() - startedAt + waitMs > BALANCE.sceneLoading.timeLimitMs) break;
+                    await waitOrSkip(waitMs);
+                    stillThisVisit();
+                }
+                const tileset = await this.dungeonLoader.loadOrStandIn(this, mapName, this.tilesetStandIns());
+                stillThisVisit();
+                if (!tileset) continue;
+                if (asked) this.floorEntry.endRetry();
+                return tileset;
+            }
+            await this.floorWouldNotLoad(mapName, entry);
+            stillThisVisit();
+            asked = true;
+        }
+    }
+
+    /**
+     * No tileset at all for this floor: said once a session, and the loading
+     * card offers Try again.
+     *
+     * Entering a run, the card already holds that run's own Try again and
+     * Return to town (`entryRecovery`, #6007), which start the visit over
+     * from the saved run: it is stalled, and this build ends. Anywhere else
+     * (the stairs, a dojo bout, the tutorial) the build waits where it is
+     * and resolves on Try again, so the run, its bag and its floor number
+     * are exactly what they were. At the stairs Return to town leaves the
+     * run saved as its last quicksave has it, like a resumed run's.
+     */
+    private async floorWouldNotLoad(mapName: string, entry: boolean): Promise<void> {
+        this.crashReports.captureDegradation(
+            'dungeon/tileset-missing',
+            `Tileset ${mapName} did not load, and no stand-in did`,
+            { 'run.id': this.run.dungeon()?.id ?? '', 'tileset.missing': mapName },
+        );
+        const ownRecovery = this.run.isActive() && !this.run.isDojo() && !this.run.isTutorial?.();
+        if (entry && ownRecovery) {
+            this.floorEntry.fail();
+            throw new SceneLoadCancelled();
+        }
+        // A slow failure outlasts the stairs' card, which the time limit
+        // takes away: the floor's name comes back with the question.
+        if (!entry && !this.floorEntry.card()) this.beginFloorEntry(this.builtFloorNumber);
+        const exit = ownRecovery
+            ? new DungeonLoadRecovery('resumed', DungeonScene.loadRecoveryHost(this)).actions().exit
+            : undefined;
+        const visit = new SceneLoadVisit(this);
+        try {
+            await visit.wait(this.floorEntry.untilRetried(exit));
+        } finally {
+            visit.close();
+        }
+    }
+
+    /**
+     * Build or rebuild a dungeon using a given tileset. `entry`: the visit's
+     * first floor, built by `onCreate`.
+     */
+    private async buildDungeon(mapName: string, floorNumber = 1, entry = false) {
         // What the floor card announces — the store is still on the PREVIOUS
         // floor at this point (advanceFloor moves it after the rebuild).
         this.builtFloorNumber = floorNumber;
@@ -8930,10 +9003,9 @@ export class DungeonScene extends BaseScene {
         const tutorial = this.run.isTutorial?.() && floorNumber === 1;
         // Ensure tileset is loaded. One that will not (a 404, a failed or
         // timed-out request) is worn by a stand-in, so the floor still
-        // builds (iPhone audit F5); only when nothing loads at all is there
-        // no floor to build.
-        const tileset = await this.dungeonLoader.loadOrStandIn(this, mapName, this.tilesetStandIns());
-        if (!tileset) throw new Error(`Tileset not found: ${mapName}, and no stand-in loaded`);
+        // builds (iPhone audit F5); when nothing loads at all the player is
+        // asked to try again.
+        const tileset = await this.floorTileset(mapName, entry);
         if (tileset.standInFor) {
             this.reportTilesetStandIn(tileset.standInFor, tileset.mapName);
             mapName = tileset.mapName;
@@ -16196,7 +16268,14 @@ export class DungeonScene extends BaseScene {
         this.beginFloorEntry(nextFloor);
 
         // Rebuild dungeon with same tileset (seeded by the NEXT floor number)
-        await this.buildDungeon(this.currentMapName, nextFloor);
+        try {
+            await this.buildDungeon(this.currentMapName, nextFloor);
+        } catch (error) {
+            // The scene went while the floor loaded (Return to town): there
+            // is no floor to arrive on.
+            if (error instanceof SceneLoadCancelled) return;
+            throw error;
+        }
 
         // Advance floor in store — not for the detour (see `toSecretRoom`)
         if (!toSecretRoom) this.dungeonTurnStore.advanceFloor();
@@ -17335,7 +17414,12 @@ export class DungeonScene extends BaseScene {
         // Destroy old player so their sprites are not bound to removed textures
         this.player?.destroy();
 
-        await this.buildDungeon(mapName);
+        try {
+            await this.buildDungeon(mapName);
+        } catch (error) {
+            if (error instanceof SceneLoadCancelled) return;
+            throw error;
+        }
 
         // New spawn from new generation — refresh the MP ring around THIS
         // floor's seeded tile (stale floor-1 assignments stacked everyone on

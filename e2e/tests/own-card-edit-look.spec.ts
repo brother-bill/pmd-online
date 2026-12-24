@@ -82,10 +82,12 @@ test('Edit look puts a hat on the card\'s figure and on the walker in the square
     await page.keyboard.press('Enter');
     const wardrobe = page.getByRole('dialog', { name: 'Wardrobe' });
     await expect(wardrobe.getByRole('tab', { name: 'Adjust' })).toHaveAttribute('aria-selected', 'true');
-    await expect(wardrobe.getByText('Hat: on its usual spot')).toBeVisible();
+    await expect(wardrobe.getByText('All directions: on its usual spot')).toBeVisible();
+    // All 8 directions drawn beside the large one, by a real renderer.
+    await expect(wardrobe.locator('.compass img')).toHaveCount(8);
     await wardrobe.getByRole('button', { name: 'Nudge up one pixel' }).click();
     await wardrobe.getByRole('button', { name: 'Nudge up one pixel' }).click();
-    await expect(wardrobe.getByText('Hat: 2 px up')).toBeVisible();
+    await expect(wardrobe.getByText('All directions: 2 px up')).toBeVisible();
     await wardrobe.getByRole('button', { name: 'Save appearance' }).press('Enter');
     await expect(wardrobe).toHaveCount(0);
 
@@ -97,7 +99,7 @@ test('Edit look puts a hat on the card\'s figure and on the walker in the square
 
     // A canceled one changes nothing, and its Escape is not the card's.
     await page.keyboard.press('Enter');
-    await expect(wardrobe.getByText('Hat: 2 px up')).toBeVisible();
+    await expect(wardrobe.getByText('All directions: 2 px up')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(wardrobe).toHaveCount(0);
     await expect(adjust).toBeFocused();

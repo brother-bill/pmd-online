@@ -34,7 +34,9 @@ describe('the scene catalog (shell/game-scenes.ts)', () => {
         expect(catalog.resolve(Scenes.Club)).toBeTypeOf('function');
         // #4924: the dungeon is fetched at its door (and warmed at idle), not shipped at boot.
         expect(catalog.isLazy(Scenes.Dungeon)).toBe(true);
-        expect(catalog.resolve(Scenes.Dungeon)).toBeInstanceOf(Promise);
+        const dungeon = catalog.resolve(Scenes.Dungeon);
+        expect(dungeon).toBeInstanceOf(Promise);
+        expect(await dungeon).toBeTypeOf('function');
         TestBed.resetTestingModule();
         expect(() => TestBed.inject(SceneCatalog).resolve(Scenes.Club)).toThrow(/not in the scene catalog/);
     });

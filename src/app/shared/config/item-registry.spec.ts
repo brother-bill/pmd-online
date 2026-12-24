@@ -129,6 +129,15 @@ describe('item registry (doc 06)', () => {
         expect(ITEM_REGISTRY['pierce_band'].held?.thrownPierce).toBe(true);
     });
 
+    it('the four +10 bands cost 1,900, sell for 250 and stay under the board\u2019s unique line (owner 2026-12-23)', () => {
+        const bonus = { power_band: 'atk', special_band: 'spAtk', defense_scarf: 'def', zinc_band: 'spDef' } as const;
+        for (const [id, stat] of Object.entries(bonus)) {
+            const def = ITEM_REGISTRY[id];
+            expect(def, id).toMatchObject({ buyPrice: 1900, sellPrice: 250, held: { [stat]: 10 } });
+            expect(def.buyPrice, id).toBeLessThan(2000);
+        }
+    });
+
     /**
      * FLOOR LOOT IS A SEEDED INDEX (owner's ruling, 2026-09-20).
      *

@@ -21,6 +21,7 @@ import type { BlueprintDef } from '../../config/restaurant/blueprints';
 import type { KitchenAssists, KitchenRunSetup } from '../../lib/kitchen/kitchen-machine';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
+import { ASSIST_ROWS } from '../assists/assist-rows';
 import { RestaurantAssistsComponent } from '../assists/restaurant-assists.component';
 import { RestaurantSignFieldComponent } from '../sign/restaurant-sign-field.component';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
@@ -41,41 +42,6 @@ export interface RestaurantLobbyDialogData {
 
 type LobbyTab = 'blueprint' | 'menu' | 'chefs' | 'continue';
 type AssistKey = keyof KitchenAssists;
-
-/**
- * Literal key tables, never concatenation: `validate:story-keys` can only
- * vouch for a key it can SEE.
- */
-const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly string[] }[] = [
-    {
-        key: 'patience',
-        label: 'story.restaurant.lobby.assist.patience',
-        values: [
-            'story.restaurant.lobby.assist.patience0',
-            'story.restaurant.lobby.assist.patience1',
-            'story.restaurant.lobby.assist.patience2',
-            'story.restaurant.lobby.assist.patience3',
-        ],
-    },
-    {
-        key: 'speed',
-        label: 'story.restaurant.lobby.assist.speed',
-        values: [
-            'story.restaurant.lobby.assist.speed0',
-            'story.restaurant.lobby.assist.speed1',
-            'story.restaurant.lobby.assist.speed2',
-        ],
-    },
-    {
-        key: 'burn',
-        label: 'story.restaurant.lobby.assist.burn',
-        values: [
-            'story.restaurant.lobby.assist.burn0',
-            'story.restaurant.lobby.assist.burn1',
-            'story.restaurant.lobby.assist.burn2',
-        ],
-    },
-];
 
 /**
  * Spinda's chef's table (doc 45 §1.2, §12): pick a layout, a palette and a

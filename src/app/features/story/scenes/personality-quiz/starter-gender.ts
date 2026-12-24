@@ -11,7 +11,7 @@ import type { QuizNewcomer } from './quiz-sitting';
  *
  * - The nature's own pair: the first is male, the second female.
  * - The nature's own newcomer (owner 2026-12-22): the gender its row gives.
- * - Any other starter (after "Neither, let me choose") takes the column it
+ * - Any other starter (after "None of these, let me choose") takes the column it
  *   sits in most often across the table. On a tie, which is most of the
  *   nineteen, it is rolled once from the species' ratio (`rollGender`), the
  *   way every other recruit's is, and that roll is what the dialog shows.

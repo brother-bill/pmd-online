@@ -838,6 +838,11 @@ export class ClubScene extends BaseScene {
         this.cones = [];
         this.dancers = [];
         this.star = null;
+        // The label goes with the display list. Kept, the next visit's first
+        // frames wrote to it before the star had loaded and made its own
+        // (`updateText` on a destroyed Text: "reading 'drawImage'" of null).
+        this.starLobbyLabel = null;
+        this.starLobbyText = '';
         this.reflections = [];
         this.tileDefs = [];
         this.floorLayer = null;

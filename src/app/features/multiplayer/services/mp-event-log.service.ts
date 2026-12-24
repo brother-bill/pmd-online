@@ -97,7 +97,7 @@ export const linkDroppedMessage = (cause: LinkDropCause): string => `Party link 
  */
 export const LINK_HELD_MESSAGE = 'Party link held: ice-restart';
 
-/** Trystero 0.26 closes a link this long after ICE reads `disconnected` (`peer.mjs`, `disconnectedCloseDelayMs`). */
+/** Trystero 0.27 closes a link this long after ICE reads `disconnected` (`peer.mjs`, `disconnectedCloseDelayMs`). */
 export const TRYSTERO_DISCONNECTED_CLOSE_MS = 5_000;
 
 /** Every `LinkDropCause`, so a report's drop counts always list all of them. */

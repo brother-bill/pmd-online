@@ -281,6 +281,15 @@ describe('No-Slip Cap: bag items turn sticky, on the seeded stream', () => {
         expect(line?.params).toMatchObject({ item: expect.any(String) });
     });
 
+    it('sticks one item about every ten turns, the owner\'s own number (2026-12-23)', async () => {
+        expect(BALANCE.noSlipCapStickyChancePerTurn).toBe(0.1);
+        const w = world([], BAG, { heldItem: CAP });
+        setGameplayRng(() => 0.099);
+        await w.tick();
+        w.stop();
+        expect(store.inventory().filter(i => i.sticky)).toHaveLength(1);
+    });
+
     it('a roll at the chance sticks nothing', async () => {
         const w = world([], BAG, { heldItem: CAP });
         setGameplayRng(() => BALANCE.noSlipCapStickyChancePerTurn);

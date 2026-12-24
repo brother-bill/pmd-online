@@ -218,6 +218,7 @@ async function openPlot(page: Page): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
     await page.waitForFunction(
         () => (window as any).__pmdTestApi.currentScene() === 'PlotScene',
+        undefined,
         { timeout: 60_000 },
     );
 }
@@ -352,15 +353,18 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         expect(placed.ok, `yard placement refused: ${placed.announcement ?? ''}`).toBe(true);
         expect(placed.placed).toBeGreaterThan(0);
 
-        // Done restores the interior room at its doorway. Leave the room
+        // Done restores the interior room at its doorway, a beat after the
+        // editor names it: `swallowed` holds until that room is staged and
+        // the walker stands on its door, where E leaves. Leave the room
         // before inspecting the yard's outdoor renderer and terrain mask.
         await page.waitForFunction(() => {
             const state = (window as any).__pmdTestApi.homeInteract();
             return state?.roomId === 'main' && !state.swallowed;
-        }, { timeout: 30_000 });
+        }, undefined, { timeout: 30_000 });
         await page.keyboard.press('e');
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'PlotScene',
+            undefined,
             { timeout: 30_000 },
         );
 

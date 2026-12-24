@@ -7,6 +7,7 @@ import {
     type FigureSnapshotFacingRequest,
 } from '../../core/services/figure-snapshot/figure-snapshot';
 import { PokemonLoaderService } from '../../shared/lib/pokemon-sprite/pokemon-loader.service';
+import type { FigurePicture } from '../../shared/lib/pokemon-sprite/figure-snapshot';
 import type { Direction8 } from '../../shared/types/grid';
 import {
     FigureSnapshotHost,
@@ -38,6 +39,12 @@ function fakeGame(running: Phaser.Scene[], opts: { headless?: boolean } = {}) {
     return { game: game as unknown as FigureSnapshotGame, getScenes };
 }
 
+/** A picture told apart by its `url`. */
+function picture(url: string): FigurePicture {
+    const box = { x: 0, y: 0, width: 1, height: 1 };
+    return { url, ...box, ink: box };
+}
+
 const loader = {} as PokemonLoaderService;
 const request = (facing: Direction8): FigureSnapshotFacingRequest => ({
     species: 'Pikachu',
@@ -56,9 +63,9 @@ describe('snapshotOnGame', () => {
         const below = fakeScene('HubWorldScene');
         const top = fakeScene('ClubScene');
         const { game, getScenes } = fakeGame([below, top]);
-        const draw = vi.fn<FigureDraw>(() => Promise.resolve('data:image/png;base64,x'));
+        const draw = vi.fn<FigureDraw>(() => Promise.resolve(picture('data:image/png;base64,x')));
 
-        await expect(snapshotOnGame(game, loader, request('left'), draw)).resolves.toBe('data:image/png;base64,x');
+        await expect(snapshotOnGame(game, loader, request('left'), draw)).resolves.toEqual(picture('data:image/png;base64,x'));
 
         expect(getScenes).toHaveBeenCalledWith(true, true);
         expect(draw).toHaveBeenCalledExactlyOnceWith(top, loader, request('left'));
@@ -69,21 +76,21 @@ describe('snapshotOnGame', () => {
         const { game } = fakeGame([scene]);
         // Each picture lands a tick later, as Phaser's snapshot does.
         const draw = vi.fn<FigureDraw>(
-            (_scene, _loader, asked) => new Promise(resolve => queueMicrotask(() => resolve(`fig-${asked.facing}`))),
+            (_scene, _loader, asked) => new Promise(resolve => queueMicrotask(() => resolve(picture(`fig-${asked.facing}`)))),
         );
         const facings: Direction8[] = ['down', 'left', 'up', 'right'];
 
         const together = await Promise.all(facings.map(facing => snapshotOnGame(game, loader, request(facing), draw)));
-        expect(together).toEqual(['fig-down', 'fig-left', 'fig-up', 'fig-right']);
+        expect(together.map(shot => shot?.url)).toEqual(['fig-down', 'fig-left', 'fig-up', 'fig-right']);
 
-        const oneByOne: (string | null)[] = [];
+        const oneByOne: (FigurePicture | null)[] = [];
         for (const facing of facings) oneByOne.push(await snapshotOnGame(game, loader, request(facing), draw));
         expect(oneByOne).toEqual(together);
         expect(draw.mock.calls.every(([drawnOn]) => drawnOn === scene)).toBe(true);
     });
 
     it('resolves null, never throws, for no running scene, a headless game or a failed draw', async () => {
-        const draw = vi.fn<FigureDraw>(() => Promise.resolve('data:image/png;base64,x'));
+        const draw = vi.fn<FigureDraw>(() => Promise.resolve(picture('data:image/png;base64,x')));
 
         await expect(snapshotOnGame(fakeGame([]).game, loader, request('down'), draw)).resolves.toBeNull();
         await expect(
@@ -102,7 +109,7 @@ describe('snapshotOnGame', () => {
 
 describe('provideFigureSnapshot', () => {
     function setup() {
-        // The real `snapshotFigure` asks the loader first; this one records
+        // The real `snapshotFigurePicture` asks the loader first; this one records
         // where it was asked from and has no sheet, so the picture is null.
         const loadPokemon = vi.fn((..._args: unknown[]) => Promise.resolve(null));
         TestBed.configureTestingModule({

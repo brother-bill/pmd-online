@@ -1,4 +1,4 @@
-import { CafeThemeIdSchema, gameDayKey, hashString, healGameDayStamp } from '@singularity/pmd-contracts';
+import { CafeThemeIdSchema, gameDayKey, hashString, healGameDayStamp, parseRaidWeekKey } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RECIPES } from '../../../../shared/config/cafe/recipes.config';
 import { BLUEPRINTS } from '../../config/restaurant/blueprints';
@@ -12,7 +12,7 @@ import { cafeMealBuff } from '../../../../shared/config/cafe/cafe-meals.config';
 import { cafeMealHolds } from '../../../../shared/lib/cafe-meal/cafe-meal';
 import { RESTAURANT_RECORD_TRACKS } from '../../../../shared/config/music-registry';
 import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';
-import type { RestaurantBank, RestaurantRecordOf } from '../../../../shared/types/records/restaurant';
+import type { RestaurantBank, RestaurantRecordOf, RestaurantWeekly } from '../../../../shared/types/records/restaurant';
 
 /** The café's record (doc 34): what the save stores, with this café's run checkpoints. */
 export type PmdRestaurantRecord = RestaurantRecordOf<RestaurantCheckpoint>;
@@ -121,7 +121,21 @@ export function restaurantRecordOf(raw: unknown): PmdRestaurantRecord {
     if (isRecord(wage) && typeof wage['day'] === 'string') {
         record.zosmaWage = { day: wage['day'], earned: count(wage['earned']) };
     } else delete record.zosmaWage;
+    const weekly = weeklyOf(raw['weekly']);
+    if (weekly === undefined) delete record.weekly;
+    else record.weekly = weekly;
     return record;
+}
+
+/** A stored weekly shift: a real week key, its counts clean; else undefined. */
+function weeklyOf(raw: unknown): RestaurantWeekly | undefined {
+    if (!isRecord(raw) || typeof raw['week'] !== 'string' || parseRaidWeekKey(raw['week']) === null) return undefined;
+    return {
+        week: raw['week'],
+        takings: count(raw['takings']),
+        served: count(raw['served']),
+        paid: raw['paid'] === true,
+    };
 }
 
 // ─── the Zosma café's meal and wage (#4189, doc 75 §2.6, §4.3) ───
@@ -347,18 +361,7 @@ export function settleDay(
 ): RestaurantDaySettle {
     const record = restaurantRecordForDay(current, dayKey);
     const levelBefore = cafeLevel(record.xp);
-    if (record.paidServices.includes(outcome.key)) {
-        return {
-            record: current,
-            share: 0,
-            capped: 0,
-            fresh: false,
-            starItem: null,
-            levelBefore,
-            levelAfter: levelBefore,
-            newBest: false,
-        };
-    }
+    if (record.paidServices.includes(outcome.key)) return alreadySettled(current);
     const pokeToday = record.pokeToday ?? 0;
     const share = budgetedShare(outcome.takings, outcome.chefs, pokeToday);
     const uncapped = budgetedShare(outcome.takings, outcome.chefs, 0);
@@ -390,6 +393,68 @@ export function settleDay(
         levelBefore,
         levelAfter: cafeLevel(xp),
         newBest,
+    };
+}
+
+/** A day whose key was settled before: nothing moves. */
+function alreadySettled(record: PmdRestaurantRecord): RestaurantDaySettle {
+    const level = cafeLevel(record.xp);
+    return {
+        record,
+        share: 0,
+        capped: 0,
+        fresh: false,
+        starItem: null,
+        levelBefore: level,
+        levelAfter: level,
+        newBest: false,
+    };
+}
+
+// ─── the Weekly Shift (doc 45 §20) ───
+
+/** The Weekly Shift's pay-once key: one a game week, however often it is played. */
+export function weeklyServiceKey(week: string): string {
+    return `weekly:${week}`;
+}
+
+/** A player's best try at one week's shift. */
+export type RestaurantWeeklyBest = Pick<RestaurantWeekly, 'takings' | 'served'>;
+
+/** This player's best at `week`'s shift, or null when they have not finished it that week. */
+export function weeklyBestOf(record: PmdRestaurantRecord, week: string): RestaurantWeeklyBest | null {
+    const weekly = record.weekly;
+    return weekly?.week === week ? { takings: weekly.takings, served: weekly.served } : null;
+}
+
+/**
+ * Settle one finished Weekly Shift. The week's first finish pays exactly as
+ * an ordinary service does (`settleDay`); every later one pays nothing and
+ * can only raise the week's best. The best day per layout is never touched:
+ * the shift's upgrades are lent, and would beat days the player paid for.
+ *
+ * The paid mark is read off `record.weekly` as well as the ledger, which
+ * forgets a key after `paidKeysKept` services. A mark for a week AHEAD of
+ * this one was written by a clock since wound back, and counts as this
+ * week's, as `healGameDayStamp` reads a day stamp from the future.
+ */
+export function settleWeekly(
+    current: PmdRestaurantRecord,
+    outcome: Omit<RestaurantDayOutcome, 'key'> & { week: string; served: number },
+    dayKey: string,
+): RestaurantDaySettle & { best: RestaurantWeeklyBest; newWeeklyBest: boolean } {
+    const { week, takings, served } = outcome;
+    const paid = current.weekly?.paid === true && current.weekly.week >= week;
+    const day = paid ? alreadySettled(current) : settleDay(current, { ...outcome, key: weeklyServiceKey(week) }, dayKey);
+    const was = weeklyBestOf(current, week);
+    const newWeeklyBest = was === null || takings > was.takings;
+    const best = newWeeklyBest ? { takings, served } : was;
+    return {
+        ...day,
+        record: { ...day.record, best: current.best, weekly: { week, ...best, paid: true } },
+        newBest: false,
+        best,
+        newWeeklyBest,
     };
 }
 
@@ -544,4 +609,15 @@ export interface RestaurantPayout {
     questsDone?: string[];
     /** Milestones this day (or run end) earned. */
     milestones?: string[];
+    /** The Weekly Shift only (doc 45 §20.3). */
+    weekly?: RestaurantWeeklyResult;
+}
+
+/** What a finished Weekly Shift did to this player's week. */
+export interface RestaurantWeeklyResult {
+    /** False: Dev tools or the crew bot touched the shift, so nothing was recorded or paid. */
+    kept: boolean;
+    /** The week's best after this try; null when none has been kept yet. */
+    best: RestaurantWeeklyBest | null;
+    newBest: boolean;
 }

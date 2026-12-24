@@ -1,5 +1,6 @@
 import type { BrowserContext, WebSocketRoute } from '@playwright/test';
 import { PARTY_SIGNALING_RELAYS } from '@pmd-app/features/multiplayer/config/signaling.config';
+import { olderRoomTopic, olderTopicKind } from '@pmd-app/features/multiplayer/lib/older-page-watch';
 
 /**
  * A stand-in for the party's Nostr signalling relays, so two pages in the
@@ -114,10 +115,13 @@ class RelayHub {
                 return;
             }
             socket.send(JSON.stringify(['OK', event.id, true, '']));
-            for (const { socket: to, subId } of this.matching(event)) {
-                to.send(JSON.stringify(['EVENT', subId, event]));
-            }
+            this.forward(event);
         }
+    }
+
+    /** To every subscription that asked for it. */
+    forward(event: NostrEvent): void {
+        for (const { socket, subId } of this.matching(event)) socket.send(JSON.stringify(['EVENT', subId, event]));
     }
 
     private *matching(event: NostrEvent): Generator<{ socket: WebSocketRoute; subId: string }> {
@@ -143,6 +147,8 @@ export interface LocalSignalling {
     route(context: BrowserContext): Promise<void>;
     /** Every event a relay refused so far, oldest first. */
     refusals(): readonly Refusal[];
+    /** What a page of Trystero 0.26 puts on every relay as it tries party `code`: its announcement, and no more. */
+    announceOlderPage(code: string): Promise<void>;
 }
 
 /** Normalised the way the browser reports it, so `wss://host` and `wss://host/` are one relay. */
@@ -156,6 +162,17 @@ export function localSignalling(): LocalSignalling {
     const hubs = new Map(PARTY_SIGNALING_RELAYS.map(url => [relayKey(url), new RelayHub(refused)]));
     return {
         refusals: () => refused,
+        async announceOlderPage(code) {
+            const topic = await olderRoomTopic('pmd-online', `party-${code}`);
+            const event = {
+                id: 'older-page',
+                kind: olderTopicKind(topic),
+                tags: [['x', topic]],
+                created_at: Math.floor(Date.now() / 1000),
+                content: JSON.stringify({ peerId: 'OlderPage00000000000' }),
+            };
+            for (const hub of hubs.values()) hub.forward(event);
+        },
         async route(context) {
             await context.routeWebSocket(
                 url => hubs.has(relayKey(url)),

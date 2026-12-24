@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { retryWithBackoff, waitOrSkip } from './retry-with-backoff';
+import { waitOrSkip } from './retry-with-backoff';
 import { capQueuedFileTimeouts, isMissingFile, retryBootFiles } from './boot-file-retry';
 import type { BootFile } from './boot-file-retry';
 
@@ -8,50 +8,8 @@ import type { BootFile } from './boot-file-retry';
  * loading screen's own files. An edge that is failing needs the pause, which
  * is why Phaser's own retries (twice, at once) are off for the boot files.
  */
-describe('retryWithBackoff — the app chunks', () => {
+describe('waitOrSkip', () => {
     afterEach(() => vi.useRealTimers());
-
-    it('waits each delay before trying again, and resolves with the first success', async () => {
-        vi.useFakeTimers();
-        const attempt = vi
-            .fn<() => Promise<string>>()
-            .mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'))
-            .mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'))
-            .mockResolvedValue('app');
-        const result = retryWithBackoff(attempt, [1_000, 3_000]);
-
-        await vi.advanceTimersByTimeAsync(0);
-        expect(attempt).toHaveBeenCalledTimes(1);
-        await vi.advanceTimersByTimeAsync(999);
-        expect(attempt).toHaveBeenCalledTimes(1);
-        await vi.advanceTimersByTimeAsync(1);
-        expect(attempt).toHaveBeenCalledTimes(2);
-        await vi.advanceTimersByTimeAsync(3_000);
-        await expect(result).resolves.toBe('app');
-        expect(attempt).toHaveBeenCalledTimes(3);
-    });
-
-    it('rethrows the last error once the delays run out', async () => {
-        vi.useFakeTimers();
-        const attempt = vi.fn(() => Promise.reject(new Error('chunk')));
-        const result = retryWithBackoff(attempt, [10, 20]);
-        const settled = expect(result).rejects.toThrow('chunk');
-        await vi.advanceTimersByTimeAsync(30);
-        await settled;
-        expect(attempt).toHaveBeenCalledTimes(3);
-    });
-
-    it('lets a Try again end the wait early, and says when the wait is over', async () => {
-        vi.useFakeTimers();
-        const waits: ((() => void) | null)[] = [];
-        const attempt = vi.fn<() => Promise<number>>().mockRejectedValueOnce(new Error('x')).mockResolvedValue(1);
-        const result = retryWithBackoff(attempt, [60_000], retry => waits.push(retry));
-        await vi.advanceTimersByTimeAsync(0);
-        expect(typeof waits[0]).toBe('function');
-        waits[0]?.();
-        await expect(result).resolves.toBe(1);
-        expect(waits.at(-1)).toBeNull();
-    });
 
     it('ends a wait once, however many ways it is ended', async () => {
         vi.useFakeTimers();

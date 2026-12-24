@@ -11,7 +11,8 @@ import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-s
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { CREDITS_DATA } from '../../../../../shared/components/dialog/credits-dialog/credits-dialog.component';
 import type { CreditsData } from '../../../../../shared/lib/credits/notice-credits';
-import { provideCreditsRollDialog, type CreditsRollDialogComponent } from './credits-roll-dialog.component';
+import { provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { CreditsRollDialogComponent } from './credits-roll-dialog.component';
 
 const NAMES: CreditsData = {
     notices: [],
@@ -59,7 +60,7 @@ describe('CreditsRollDialogComponent (doc 71 A4-6a)', () => {
         events = new Subject();
         TestBed.configureTestingModule({
             providers: [
-                provideCreditsRollDialog(),
+                provideDialog(CreditsRollDialogComponent),
                 {
                     provide: TranslationService,
                     useValue: {

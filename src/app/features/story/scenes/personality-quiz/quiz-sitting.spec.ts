@@ -16,6 +16,7 @@ import {
     QUIZ_STARTER_SPECIES,
     CHOOSABLE_STARTER_SPECIES,
     EXTRA_STARTER_SPECIES,
+    NEWCOMER_STARTER_SPECIES,
     forgetQuizLength,
     isQuizStarter,
     isQuizStarterFor,
@@ -374,10 +375,11 @@ describe('each nature has a newcomer beside its pair (owner 2026-12-22)', () => 
         for (const name of species) expect(QUIZ_STARTER_SPECIES, name).not.toContain(name);
     });
 
-    it('is not offered to a player yet: no choice accepts one', () => {
+    it('is offered to every player: the full list has all fifteen, and the choice accepts each', () => {
+        expect(NEWCOMER_STARTER_SPECIES).toEqual([...species].sort());
         for (const name of species) {
-            expect(CHOOSABLE_STARTER_SPECIES, name).not.toContain(name);
-            expect(isQuizStarter(name), name).toBe(false);
+            expect(CHOOSABLE_STARTER_SPECIES, name).toContain(name);
+            expect(isQuizStarter(name), name).toBe(true);
         }
     });
 
@@ -404,12 +406,13 @@ describe('the nineteen heroes (owner 2026-12-02: every starter fairly available)
         expect(Object.values(QUIZ_STARTERS).flat()).toHaveLength(32);
     });
 
-    it('with Klefki, are the full list "Neither, let me choose" opens, and the only species the choice accepts', () => {
+    it('with the newcomers and Klefki, are the full list "None of these, let me choose" opens, and the only species the choice accepts', () => {
         expect(QUIZ_STARTER_SPECIES).toEqual(NINETEEN);
-        // Klefki is the one extra (owner 2026-12-06): A to Z among the nineteen,
+        // Klefki is the one extra (owner 2026-12-06): A to Z among the others,
         // and no nature names it, so the quiz never suggests it.
         expect(EXTRA_STARTER_SPECIES).toEqual(['Klefki']);
-        expect(CHOOSABLE_STARTER_SPECIES).toEqual([...NINETEEN, 'Klefki'].sort());
+        expect(CHOOSABLE_STARTER_SPECIES).toEqual([...NINETEEN, ...NEWCOMER_STARTER_SPECIES, 'Klefki'].sort());
+        expect(CHOOSABLE_STARTER_SPECIES).toHaveLength(35);
         expect(Object.values(QUIZ_STARTERS).flat()).not.toContain('Klefki');
         for (const species of CHOOSABLE_STARTER_SPECIES) expect(isQuizStarter(species), species).toBe(true);
         expect(isQuizStarter('Meowth')).toBe(false);

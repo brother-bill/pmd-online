@@ -6,7 +6,8 @@ import { waitForPlayerControl } from '../helpers/walk';
 /**
  * A reload mid-bout settles the SAME bout, once, with the seed used in it
  * (doc 64 v2 §1.5 R11, the sealed seed; §4.3 S5, a use saved before its
- * turn), and the starter picked before it is still the army (§1.2 R1).
+ * turn; §2.2, an order the same), and the starter picked before it is still
+ * the army (§1.2 R1).
  *
  * The starter is picked with one key: the picker opens with focus on its
  * first card, Enter picks it, and Confirm takes it. The arrows' and the
@@ -21,14 +22,18 @@ import { waitForPlayerControl } from '../helpers/walk';
  * record) before the first frame plays, and the settle is the run service's
  * own re-run of that seed, never what the screen showed. A seed used from
  * the pouch is saved into the same record, and taken from the pouch in the
- * same save, before the turn it is for is shown.
+ * same save, before the turn it is for is shown. So is an order: control is
+ * open from turn 1 of bout 1 (owner, 2026-12-22), so this test saves both at
+ * the bout's first boundary, the case where the two could trip each other.
  * `colosseum-army-receipt.spec` proves the reducer settles a seed once and
  * refuses the second, and that a use is replayed rather than asked again;
  * what only a browser has is the rest of the loop: the placement's item at
  * the bell, the pause key and the item panel on real keys (P, then Enter on
- * the pouch and on the target), a real page load over the same IndexedDB
- * in the middle of the bout, the arena re-entered, the sealed bout replayed
- * from its seed with the use in it, and the run moved on exactly once with
+ * the pouch and on the target), the Take control button by mouse and the
+ * order panel, a real page load over the same IndexedDB in the middle of the
+ * bout, the arena re-entered, the sealed bout replayed
+ * from its seed with the use and the order in it, and the run moved on
+ * exactly once with
  * the token still spent.
  *
  * The bout is held from before its first turn, never caught in flight:
@@ -64,7 +69,7 @@ interface ColosseumView {
         hearts: number;
         purse: number;
         items: { item: string; count: number }[];
-        sealed: { bout: number; seed: number; uses: { turn: number; item: string; target: unknown }[] } | null;
+        sealed: { bout: number; seed: number; uses: { turn: number; item: string; target: unknown }[]; hop: { at: number; orders: unknown[] } | null } | null;
         last: { bout: number; winner: string | null; outcome: string; prize: number } | null;
     } | null;
     sealedWinner: string | null;
@@ -96,7 +101,7 @@ const SEED = 'blast_seed';
 test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => {
     test.describe.configure({ mode: 'serial' });
 
-    test('a seed used mid-bout survives a reload: the sealed bout replays it and settles once', async ({ game }) => {
+    test('a seed at the bell and an order on turn 1 survive a reload: the sealed bout replays both and settles once', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
         await page.evaluate(async () => {
@@ -152,22 +157,34 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         await page.keyboard.press('p');
         await expect(page.getByTestId('colosseum-paused')).toBeVisible();
         await expect(page.getByTestId('colosseum-items-stack-0')).toBeFocused();
-        // The pouch: the cursor is on its one stack; Enter takes it.
-        await page.keyboard.press('Enter');
+        // Control of turn 1, asked for by mouse; the seed comes first.
+        await page.getByTestId('colosseum-control-toggle').click();
+        await expect(page.getByTestId('colosseum-control-status')).toHaveAttribute('data-state', 'pending');
+        // The pouch: Enter takes its one stack (the click left the cursor on the button).
+        await page.getByTestId('colosseum-items-stack-0').press('Enter');
         // The target: the cursor is on the first foe; Enter throws it.
         await expect(items).toHaveAttribute('data-phase', 'target');
         await expect(page.getByTestId('colosseum-items-target-0')).toBeFocused();
         await page.keyboard.press('Enter');
         await expect(items).toHaveCount(0);
         await expect(page.getByTestId('colosseum-paused')).toBeVisible();
-        await expect.poll(async () => (await colosseum(page))!.run!.sealed!.uses.length).toBe(1);
+        // The same boundary, then the order: the starter is the one fighter to take.
+        const hop = page.getByTestId('colosseum-hop');
+        await expect(hop).toHaveAttribute('data-phase', 'pick');
+        await expect(page.getByTestId('colosseum-hop-fighter-0')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(hop).toHaveAttribute('data-phase', 'order');
+        await page.getByTestId('colosseum-hop-wait').click();
+        await expect(hop).toHaveCount(0);
+        await expect.poll(async () => (await colosseum(page))!.run!.sealed!.hop?.orders.length).toBe(1);
 
         const before = (await colosseum(page))!;
         expect(before.phase).toBe('bout');
         expect(before.run!.items).toEqual([]);
         const { id, rev } = before.run!;
-        const { seed, uses } = before.run!.sealed!;
-        expect(uses[0]).toMatchObject({ item: SEED });
+        const { seed, uses, hop: ordered } = before.run!.sealed!;
+        expect(uses).toMatchObject([{ turn: 0, item: SEED }]);
+        expect(ordered).toEqual({ at: 1, orders: [{ turn: 1, id: 'r0', type: 'wait' }] });
 
         // ── the reload ──
         await openApp(page);
@@ -177,8 +194,8 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         await enterArena(page);
 
         // Back in the arena the sealed bout plays again — the same seed, the
-        // same use, the token still spent — and settles on the winner the
-        // receipt sealed.
+        // same use and order, the token still spent — and settles on the
+        // winner the receipt sealed.
         const scoreboard = page.getByTestId('colosseum-scoreboard');
         await expect(scoreboard).toBeVisible({ timeout: 30_000 });
         // Held on P while it is read: the replay is bout 1 at 3x, over in
@@ -188,24 +205,28 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         await page.keyboard.press('p');
         await expect(page.getByTestId('colosseum-paused')).toBeVisible();
         const replay = (await colosseum(page))!;
-        expect(replay.run).toMatchObject({ id, rev, items: [], sealed: { seed, uses } });
+        expect(replay.run).toMatchObject({ id, rev, items: [], sealed: { seed, uses, hop: ordered } });
         // The starter picked before the reload is still the army.
         expect(replay.run!.army).toEqual([{ species: starter, from: 'starter' }]);
         expect(replay.sealedWinner).toBe(before.sealedWinner);
         await expect(scoreboard.getByTestId('colosseum-speed-3')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.getByTestId('colosseum-3d-canvas')).toBeHidden();
-        // The use is replayed, never asked for again: P plays the bout on
-        // through to its result with no item panel in its way.
+        // The use and the order are replayed, never asked for again. The
+        // starter is still under control, so turn 2 would wait for its order:
+        // H hands it back (at that turn, or on its panel if it is up), and P
+        // plays the bout on to its result with no panel in its way.
+        await page.keyboard.press('h');
         await page.keyboard.press('p');
         await expect(page.getByTestId('colosseum-paused')).toHaveCount(0);
         await expect(page.getByTestId('colosseum-result')).toBeVisible({ timeout: 60_000 });
         await expect(items).toHaveCount(0);
 
         const after = (await colosseum(page))!;
-        // One settle: one revision past the use (the emptied pouch marks no
-        // turn watched, and bout 1's bell never rings), the bout counter moved
-        // by one, and the token not given back.
-        expect(after.run).toMatchObject({ id, rev: rev + 1, bout: before.run!.bout + 1, items: [], sealed: null });
+        // One settle: the bout counter moved by one and the prize is in the
+        // purse once (below), the token not given back. Revisions say only
+        // that it moved on: every turn is saved as it is watched.
+        expect(after.run).toMatchObject({ id, bout: before.run!.bout + 1, items: [], sealed: null });
+        expect(after.run!.rev).toBeGreaterThan(rev);
         expect(after.run!.last).toMatchObject({ bout: 0, winner: before.sealedWinner });
         expect(after.run!.purse).toBe(after.run!.last!.prize);
         expect(after.run!.hearts).toBe(before.run!.hearts - (after.run!.last!.outcome === 'lose' ? 1 : 0));

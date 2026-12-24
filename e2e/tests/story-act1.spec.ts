@@ -51,6 +51,7 @@ test.describe('act 1 beach cold open', () => {
             await page.getByRole('option', { name: /^play$/i }).click();
             await page.waitForFunction(
                 () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
+                undefined,
                 { timeout: 60_000 },
             );
 
@@ -90,6 +91,7 @@ test.describe('act 1 beach cold open', () => {
                         flags?.['act1-awakening'] === true
                     );
                 },
+                undefined,
                 { timeout: 30_000 },
             );
         });
@@ -114,6 +116,7 @@ test.describe('act 1 beach cold open', () => {
         await page.getByRole('option', { name: /^play$/i }).click();
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
+            undefined,
             { timeout: 60_000 },
         );
         // The plea's first line is the first thing said: no subtitles.
@@ -173,6 +176,7 @@ test.describe('f3 debug menu', () => {
                     const flagsGone = Object.keys(flags ?? {}).length === 0;
                     return beatsGone && flagsGone && api.highestUnlockedIndex() === 1;
                 },
+                undefined,
                 { timeout: 15_000 },
             );
             // F3 closes it again

@@ -8,7 +8,7 @@ import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { getTownFeature } from '../../../shared/config/town/town-features';
 import type { KitchenState } from '../lib/kitchen/kitchen-machine';
 import type { RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
-import { bankDay, bankTotal, creditWage, eatMeal, takeMeal, keepRunCheckpoint, payRun, payStaleBanks, healRestaurantRecord, renameCafe, restaurantRecordForDay, restaurantRecordOf, settleDay, setZosmaPreset, unlockEverything, type RestaurantPayout } from '../lib/economy/restaurant-records';
+import { bankDay, bankTotal, cafeLevel, creditWage, eatMeal, takeMeal, keepRunCheckpoint, payRun, payStaleBanks, healRestaurantRecord, renameCafe, restaurantRecordForDay, restaurantRecordOf, settleDay, settleWeekly, setZosmaPreset, unlockEverything, weeklyBestOf, type RestaurantDaySettle, type RestaurantPayout, type RestaurantWeeklyResult } from '../lib/economy/restaurant-records';
 import type { PmdRestaurantRecord } from '../lib/economy/restaurant-records';
 import {
     claimQuest,
@@ -30,6 +30,14 @@ import {
 import type { MilestoneDef } from '../config/restaurant-quests.config';
 import type { CafeNameRefusal } from '../lib/kitchen/cafe-sign';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+
+/** A finished service that was the Weekly Shift (doc 45 §20). */
+export interface WeeklyShiftEnd {
+    /** The game week it was dealt for: a shift that ends after the week turned still belongs to it. */
+    week: string;
+    /** Dev tools or the crew bot had a hand in it (`RestaurantSessionService.devTouched`). */
+    devTouched: boolean;
+}
 
 /** What this session saw of a run, for its summary (§16.5) — the ledger does not keep these. */
 export interface RestaurantRunNotes {
@@ -155,9 +163,11 @@ export class RestaurantRecordsService {
      * chef: a one-day service pays its share now; a run day banks it, and
      * pays the whole bank if the day ended the run (lost, or day 10
      * survived). `serviceKey` is the one-day service's id — a run keys
-     * itself (`runId:day`). Returns exactly what happened, for the results.
+     * itself (`runId:day`), and the Weekly Shift, named by `weekly`, passes
+     * `weeklyServiceKey`. Returns exactly what happened, for the results.
      */
-    async settle(state: KitchenState, serviceKey: string): Promise<RestaurantPayout> {
+    async settle(state: KitchenState, serviceKey: string, weekly?: WeeklyShiftEnd): Promise<RestaurantPayout> {
+        if (weekly?.devTouched) return this.unkeptWeekly(weekly.week);
         const run = state.run;
         // One game day for the budget, the banks and the quest board (#1453).
         const now = this.serverClock.now();
@@ -178,7 +188,15 @@ export class RestaurantRecordsService {
                 record = staleBanks.record;
                 stale = staleBanks.pay;
             }
-            const day = settleDay(record, outcome, dayKey);
+            let weeklyResult: RestaurantWeeklyResult | undefined;
+            let day: RestaurantDaySettle;
+            if (weekly) {
+                const settled = settleWeekly(record, { ...outcome, week: weekly.week, served: state.score.served }, dayKey);
+                weeklyResult = { kept: true, best: settled.best, newBest: settled.newWeeklyBest };
+                day = settled;
+            } else {
+                day = settleDay(record, outcome, dayKey);
+            }
             record = day.record;
             let bank: number | null = null;
             let runPaid: RestaurantPayout['run'] = null;
@@ -236,6 +254,7 @@ export class RestaurantRecordsService {
                 newBest: day.newBest,
                 questsDone,
                 milestones: earned.map(m => m.id),
+                ...(weeklyResult ? { weekly: weeklyResult } : {}),
             };
             return { patch: { restaurant: record }, result: { payout: result, record, earned } };
         });
@@ -261,6 +280,26 @@ export class RestaurantRecordsService {
             });
         }
         return payout.payout;
+    }
+
+    /** A Weekly Shift Dev tools touched: no pay, no best, and the week's paid try still unspent. */
+    private async unkeptWeekly(week: string): Promise<RestaurantPayout> {
+        const record = await this.load();
+        const level = cafeLevel(record.xp);
+        return {
+            share: 0,
+            capped: 0,
+            fresh: false,
+            paid: 0,
+            bank: null,
+            run: null,
+            stale: 0,
+            starItem: null,
+            levelBefore: level,
+            levelAfter: level,
+            newBest: false,
+            weekly: { kept: false, best: weeklyBestOf(record, week), newBest: false },
+        };
     }
 
     /**

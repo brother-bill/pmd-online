@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
-import { KITCHEN_SFX } from '../../config/kitchen-sfx.config';
-import type { KitchenSfx, KitchenSoundKey } from '../../config/kitchen-sfx.config';
+import { KITCHEN_SFX, KITCHEN_SFX_GAP_MS, kitchenSfxKey } from '../../config/kitchen-sfx.config';
+import type { KitchenSfx, KitchenSfxRows, KitchenSoundKey } from '../../config/kitchen-sfx.config';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { isHeatHolder, vesselStage } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
@@ -28,14 +28,6 @@ const FLOURISH_MS = 900;
 /** A burn's shake: short and small — it says "look", it does not blur the room. */
 const SHAKE_MS = 160;
 const SHAKE_INTENSITY = 0.004;
-/**
- * At most one sound per CHANNEL this often. A frame that catches up several
- * ticks can cue three stoves at once, and three blips on one frame are one
- * noise — so the stove stages share one channel, and each kitchen sound is
- * its own (a chop does not silence the bell). Held chopping rises every
- * tick, and this is also what turns it into a rhythm.
- */
-const SFX_GAP_MS = 250;
 
 /**
  * The JUICE layer (doc 45 R8): what makes the kitchen feel busy, and the
@@ -51,7 +43,7 @@ const SFX_GAP_MS = 250;
  * - **A burn** gives the camera a small shake. Off under reduced motion.
  * - **Sound**: a stove's done, warning and burn each play the blip
  *   `VESSEL_SIGNALS` names, and the room's work plays the kitchen's ten
- *   sounds (`KITCHEN_SFX`, stand-ins from the PMDO rip): chop, sizzle, boil,
+ *   sounds (`KITCHEN_SFX`, each under `kitchenSfxKey`'s key): chop, sizzle, boil,
  *   pour, plate clink, wash, the order bell, a customer happy or cross —
  *   diffed out of the state by `kitchenSoundCues`, except this client's own
  *   knife strokes, which sound at the stroke edge (`submitted`), before the
@@ -66,13 +58,20 @@ export class FxLayer implements KitchenLayer {
     private readonly flourishes = new Set<Phaser.GameObjects.Text>();
     private readonly stoves: Map<number, number>;
     private lastDiffed?: KitchenState;
-    /** When each channel last sounded (see `SFX_GAP_MS`). */
+    /**
+     * When each channel last sounded: at most one sound per CHANNEL every
+     * `KITCHEN_SFX_GAP_MS`. A frame that catches up several ticks can cue
+     * three stoves at once, and three blips on one frame are one noise, so
+     * the stove stages share one channel, and each kitchen sound is its own
+     * (a chop does not silence the bell).
+     */
     private readonly lastSfxAt = new Map<string, number>();
     private destroyed = false;
 
     constructor(
         private readonly context: KitchenLayerContext,
         private readonly sound: FxSound,
+        private readonly rows: KitchenSfxRows = KITCHEN_SFX,
     ) {
         this.scene = context.scene;
         this.g = this.scene.add.graphics().setDepth(FX_DEPTH);
@@ -121,13 +120,12 @@ export class FxLayer implements KitchenLayer {
     }
 
     private kitchenSound(sfx: KitchenSfx): void {
-        const row = KITCHEN_SFX[sfx];
-        this.blip(sfx, row.key, row.volume);
+        this.blip(sfx, kitchenSfxKey(sfx, this.rows), this.rows[sfx].volume);
     }
 
     private blip(channel: string, key: KitchenSoundKey, volume: number): void {
         const now = this.scene.time.now;
-        if (now - (this.lastSfxAt.get(channel) ?? -Infinity) < SFX_GAP_MS) return;
+        if (now - (this.lastSfxAt.get(channel) ?? -Infinity) < KITCHEN_SFX_GAP_MS) return;
         this.lastSfxAt.set(channel, now);
         this.sound(key, volume);
     }

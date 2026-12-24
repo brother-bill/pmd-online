@@ -68,6 +68,15 @@ export function reopenTag(outcome: SaveReopenOutcome): string {
 
 type AnyInstance = RxStorageInstance<unknown, unknown, unknown>;
 
+/**
+ * Is this the storage RxDB's replication plugin keeps its checkpoint and its
+ * assumed server state in (`rx-replication-meta-<hash>`), rather than one of
+ * the save's own?
+ */
+function isReplicationMeta(collectionName: string): boolean {
+    return collectionName.startsWith('rx-replication-meta-');
+}
+
 /** A storage instance and the revisions the tab knows it holds. */
 interface TrackedInstance {
     instance: AnyInstance;
@@ -170,8 +179,14 @@ export class SaveReopen {
      * closed (a migration's old version, a recreate). `reader` is the
      * instance with its own calls (`closedSaveGuard`'s `unguarded`): the
      * guard's wait for a reopen, met by the reopen's own check, would never end.
+     *
+     * Never the roster rows' replication bookkeeping (doc 96 §6.1). It is not
+     * the save, and it opens long after `readAll`, so the check would have
+     * nothing to hold it to, call it `unverified` and close a healthy save
+     * for good. Its connection is reopened like any other.
      */
     track(instance: AnyInstance, reader: AnyInstance = instance): void {
+        if (isReplicationMeta(instance.collectionName)) return;
         const tracked: TrackedInstance = { instance, reader, revisions: null, early: new Map(), subscription: null };
         tracked.subscription = instance.changeStream().subscribe(bulk => {
             for (const event of bulk.events) {

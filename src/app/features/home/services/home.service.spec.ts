@@ -1,3 +1,6 @@
+import { usePacks } from '../../../shared/config/pack-assets';
+// Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
+import '../../../shared/config/model-registry';
 import { HttpTestingController } from '@angular/common/http/testing';
 import type { TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -182,6 +185,28 @@ describe('HomeService (doc 22 §6.2)', () => {
             .toEqual([['main', 12, 8], ['ext', 8, 6], ['yard', 9, 9]]);
         expect(snapshot!.rooms[0].placed[0]).toMatchObject({ instanceId: 'chest-1', x: 4, y: 2 });
         expect(await service.buildMine()).toEqual(snapshot);
+    });
+
+    it('publishes the home of the furniture packs once something stands in it, and only that of it', async () => {
+        const chair = { id: 'R1_Chair_1', file: 1, name: 'R1_Chair_1', x: 1, y: 0, z: 1, turn: 90, on: null };
+        const kept = (pieces: unknown[]) => [{ id: 'pack-home', rooms: { 'home-1': { pieces }, 'design-1': { pieces: [chair] } }, owned: { '1/R1_Chair_1': 3 }, tracked: ['1/R1_Lamp_1'], designs: [] }];
+        save.home['tier'] = 1;
+        save.home['placed'] = kept([chair]);
+        expect(await service.buildMine()).not.toHaveProperty('pack');
+        usePacks(true);
+        try {
+            auth.signedIn = true;
+            const put = await answered(service.publishNow(), 'PUT', MINE);
+            const sent = wireBody<{ pack: { rooms: unknown[]; pieces: unknown[] } }>(put.request);
+            expect(PutHomeRequestSchema.parse(sent)).toMatchObject({ pack: sent.pack });
+            expect(sent.pack.rooms).toHaveLength(BALANCE.packHomeRoomsByTier[1]);
+            expect(sent.pack.pieces).toEqual([{ f: 1, n: 'R1_Chair_1', x: 1, z: 1, t: 90 }]);
+            expect(Object.keys(sent.pack).sort()).toEqual(['pieces', 'rooms', 'ways']);
+            save.home['placed'] = kept([]);
+            expect(await service.buildMine()).not.toHaveProperty('pack');
+        } finally {
+            usePacks(false);
+        }
     });
 
     it.each(CAMP_IDS)('publishes %s as its terrain and reads it back as a guest', async terrain => {

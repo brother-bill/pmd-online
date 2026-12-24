@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NEVER } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
@@ -15,7 +15,7 @@ import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
  * Launch-day connection reports (2026-12-02): an ICE round trip of 44 ms
  * under a game ping of 385 ms, "party send presence" every 100 ms while the
  * player stood still on floor 1, and the peer's presences landing eight at
- * once with the intents queued behind them. Trystero 0.26 opens ONE ordered,
+ * once with the intents queued behind them. Trystero 0.27 opens ONE ordered,
  * reliable data channel per peer, so every presence sent is a message every
  * later intent and snapshot waits behind.
  *

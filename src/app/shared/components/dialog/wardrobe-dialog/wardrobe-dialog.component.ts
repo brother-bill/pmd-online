@@ -28,7 +28,8 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdTabStripComponent, type PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { WardrobeAdjustComponent } from './wardrobe-adjust.component';
-import { WardrobePreviewComponent, type WardrobeFigure } from './wardrobe-preview.component';
+import { WardrobePictures, type WardrobeFigure } from './wardrobe-pictures';
+import { WardrobePreviewComponent } from './wardrobe-preview.component';
 
 /**
  * `species` is the opener's `nameOf(member)`, so it may be a nickname: the
@@ -72,22 +73,22 @@ interface WardrobeChoice {
 @Component({
     selector: 'app-wardrobe-dialog',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    providers: [WardrobePictures],
     imports: [
         LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent,
         PmdTabStripComponent, WardrobeAdjustComponent, WardrobePreviewComponent,
     ],
     template: `
         <!-- The pieces list windows its rows and nothing scrolls; the Adjust
-             tab's controls are few and the body scrolls them on a short pane. -->
+             tab fits a desktop and scrolls in the body on a short pane. -->
         <app-pmd-dialog-frame [label]="t('title')" [scroll]="tab() === 'pieces' ? 'none' : 'body'">
             <h2 class="title fallback-face" pmdDialogHeader>{{ t('title') }} — {{ data.species }}</h2>
-            <!-- Pinned over both tabs: what a press does is seen as it is made. -->
-            <app-wardrobe-preview pmdDialogHeader [figure]="figure()" [ids]="ids()" [fit]="fit()" />
             <app-pmd-tab-strip #strip="pmdTabStrip" pmdDialogHeader
                 [tabs]="tabs" [selected]="tab()" (selectedChange)="tab.set($event)" [ariaLabel]="t('title')" />
             <div class="tab-panel" role="tabpanel" [id]="strip.panelId(tab())" [attr.aria-labelledby]="strip.tabId(tab())">
             @if (tab() === 'pieces') {
             <div class="pane">
+                <app-wardrobe-preview />
                 <p class="hint">{{ t('hint') }}</p>
                 <ul class="choices" [appPmdCursorList]="choices" pageSize="auto"
                     #list="appPmdCursorList" [ariaLabel]="t('title')">
@@ -136,15 +137,16 @@ interface WardrobeChoice {
         </app-pmd-dialog-frame>
     `,
     styles: [`
-        app-pmd-dialog-frame { width: 320px; }
-        .pane { display: flex; flex-direction: column; height: 180px; max-height: calc(36dvh * var(--ui-dialog-zoom-inv, 0.3333)); }
+        /* One width for both tabs, so a switch never moves the frame's sides. */
+        app-pmd-dialog-frame { width: 480px; }
+        .pane { display: flex; flex-direction: column; gap: 6px; height: 224px; max-height: calc(56dvh * var(--ui-dialog-zoom-inv, 0.3333)); }
         .choices { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; }
-        .hint { margin: 0 0 6px; }
+        .hint { margin: 0; }
         .actions p { margin: 0; }
         .actions p:empty { display: none; }
         .title { margin: 0; font-size: calc(16px * var(--ui-font-scale, 1)); }
         p, button { font-size: calc(13px * var(--ui-font-scale, 1)); line-height: 1.2; }
-        .choice { width: 100%; min-height: 28px; text-align: left; margin-bottom: 4px;
+        .choice { width: 100%; min-height: max(28px, var(--ui-target-min, 24px)); text-align: left; margin-bottom: 4px;
             display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
         .choice[aria-pressed='true'] { border-color: var(--pmd-gold); }
         .choice[aria-pressed='true'] .label::before { content: '✓ '; }
@@ -153,6 +155,14 @@ interface WardrobeChoice {
         .choice.locked .swatch { opacity: 0.45; }
         .earn { flex-basis: 100%; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
         .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+        /* The strip is two rows here, over a list that keeps its rows. */
+        @media (max-width: 500px) {
+            .pane { height: 400px; max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333)); }
+        }
+        /* A phone on its side: most of the screen, or the strip leaves the list one row. */
+        @media (max-height: 500px) {
+            .pane { max-height: calc(80dvh * var(--ui-dialog-zoom-inv, 0.3333)); }
+        }
     `],
 })
 export class WardrobeDialogComponent {
@@ -190,6 +200,7 @@ export class WardrobeDialogComponent {
     ]);
 
     constructor() {
+        inject(WardrobePictures).follow(this.figure, this.ids, this.fit);
         void this.load();
         void this.loadFigure();
     }
@@ -220,7 +231,7 @@ export class WardrobeDialogComponent {
             if (!entry) return;
             this.figure.set({ species: entry.species, variant: spriteVariantFor(entry), portrait: portraitOf(entry) });
         } catch {
-            // No figure: the strip stays empty, the wardrobe still works.
+            // No figure: no pictures, the wardrobe still works.
         }
     }
 

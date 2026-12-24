@@ -73,6 +73,29 @@ export class DungeonFloorEntryService {
         this.loading.fail(Scenes.Dungeon);
     }
 
+    /**
+     * A floor's files would not load, and the build is waiting where it
+     * stands (`DungeonScene.floorTileset`): stall the card with Try again,
+     * and resolve when the player presses it. The build then goes on under
+     * the same card on a fresh clock, with nothing about the run touched.
+     *
+     * `exit`, when given, is the card's Return to town; without one the card
+     * keeps the way out it has.
+     */
+    untilRetried(exit?: () => void): Promise<void> {
+        return new Promise(resolve => {
+            this.loading.askRetry(Scenes.Dungeon, {
+                retry: resolve,
+                ...(exit ? { exit, exitLabel: { key: 'story.loading.exit_town' } } : {}),
+            });
+        });
+    }
+
+    /** The files `untilRetried` waited on are in: its Try again has nothing left to do. */
+    endRetry(): void {
+        this.loading.withdrawRetry(Scenes.Dungeon);
+    }
+
     /** Take the dungeon's curtain away (shutdown); another scene's is left alone. */
     clear(): void {
         if (this.card()) this.loading.clear();

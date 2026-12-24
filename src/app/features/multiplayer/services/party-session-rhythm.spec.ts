@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import { FakeWorldSocket } from '../../../../testing/fake-world-socket';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';

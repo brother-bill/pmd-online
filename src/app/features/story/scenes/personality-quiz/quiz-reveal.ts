@@ -4,7 +4,7 @@ import type { StoryLine } from '../../ui/dialog/story-text-dialog/story-text-dia
  * The quiz's verdict, as the story box's lines.
  *
  * Two halves, with the starter choice between them (owner 2026-12-02: each
- * nature suits two Pokémon and the player picks which one they are,
+ * nature suits two Pokémon and a newcomer, and the player picks which one they are,
  * `StarterChoiceDialogComponent`). Before it, the nature. After it, the
  * chosen starter in its own portrait, then a
  * narrator line saying the quiz can be taken again (owner 2026-11-28: so a

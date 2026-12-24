@@ -75,8 +75,10 @@ export type LocalRowDoc<K extends PmdLocalKind> = Readonly<PmdLocalRowOf[K]> & {
     toJSON(): PmdLocalRowOf[K];
     /**
      * RxDB's `incrementalPatch` on the row: every key of `patch` is assigned,
-     * an `undefined`-valued one included (`PendingGrantStore` resets a claim
-     * with `{ outcome: undefined, expectQty: undefined }`).
+     * and an `undefined`-valued one is deleted, as rxdb 17 does
+     * (`PendingGrantStore` resets a claim with `{ outcome: undefined,
+     * expectQty: undefined }`, and the row then has neither key). rxdb 16
+     * assigned the `undefined`; the save's validator reads both alike.
      */
     incrementalPatch(patch: Partial<PmdLocalRowOf[K]>): Promise<LocalRowDoc<K>>;
     /** RxDB's `incrementalModify` on the row: what `modify` returns is stored, whole. */
@@ -149,6 +151,15 @@ export function rowConflict(error: unknown, kind: PmdLocalKind): unknown {
     return error;
 }
 
+/** `patch` applied to `row` the way rxdb 17's `incrementalPatch` applies it: an `undefined` value deletes its key. */
+function applyPatch<T extends object>(row: T, patch: Partial<T>): T {
+    for (const [key, value] of Object.entries(patch)) {
+        if (value === undefined) delete (row as Record<string, unknown>)[key];
+        else (row as Record<string, unknown>)[key] = value;
+    }
+    return row;
+}
+
 export function localRows<K extends PmdLocalKind>(collection: PmdLocalCollection, kind: K): LocalRows<K> {
     const rowOf = (stored: PmdLocalStoredDoc): PmdLocalRowOf[K] => {
         const row = (stored.toJSON() as PmdLocalRow)[kind];
@@ -167,7 +178,7 @@ export function localRows<K extends PmdLocalKind>(collection: PmdLocalCollection
             toJSON: () => ({ ...row }),
             incrementalModify: async modify => wrap(await stored.incrementalModify(current => modifyRow(current, modify))),
             incrementalPatch: async patch =>
-                wrap(await stored.incrementalModify(current => modifyRow(current, next => Object.assign(next, patch)))),
+                wrap(await stored.incrementalModify(current => modifyRow(current, next => applyPatch(next, patch)))),
             remove: async () => {
                 await stored.remove();
             },

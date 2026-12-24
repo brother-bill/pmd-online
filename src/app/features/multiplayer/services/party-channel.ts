@@ -1,4 +1,4 @@
-import type { DataPayload, MessageAction } from 'trystero';
+import type { DataPayload, MessageAction } from '../lib/room-transport';
 
 /** A send to the one peer `target` names. */
 export interface TargetedSend {
@@ -49,7 +49,7 @@ export function channelSend<Out, In extends DataPayload = DataPayload>(
 }
 
 /**
- * Why one peer's send failed, read off Trystero's error (0.26 tags it with a
+ * Why one peer's send failed, read off Trystero's error (0.27 tags it with a
  * `kind`; see `@trystero-p2p/core`'s `action-wire`):
  *
  * - `stalled`: the peer's data channel stayed over its buffer threshold for

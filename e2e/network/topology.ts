@@ -71,6 +71,8 @@ export interface Peer {
 }
 
 export interface PublicServices {
+    /** The STUN/TURN server's address: a browser's proxy must leave it alone. */
+    host: string;
     stun: string;
     turnUdp: string;
     turnTcp: string;
@@ -119,7 +121,7 @@ function hold(argv: string[], notIn: string[]): Promise<{ pid: number; holder: C
 
 export class Topology {
     private readonly namespaces: Netns[] = [];
-    private services: ChildProcess | null = null;
+    private readonly spawned: ChildProcess[] = [];
     readonly peers: { a: Peer; b: Peer } = {} as { a: Peer; b: Peer };
 
     private constructor(readonly kind: TopologyKind, private readonly root: Netns) {}
@@ -132,6 +134,29 @@ export class Topology {
             const e = error as { stderr?: string; message: string };
             throw new Error(`[${this.kind}] ${argv.join(' ')}: ${e.stderr?.trim() || e.message}`);
         }
+    }
+
+    /** Run a command to its end in the internet's namespace. */
+    execOnInternet(...argv: string[]): Promise<string> {
+        return this.exec(this.root.pid, ...argv);
+    }
+
+    /** Start a long-running command in the internet's namespace; `close` ends it too. */
+    spawnOnInternet(...argv: string[]): ChildProcess {
+        const child = spawn('nsenter', ['-t', String(this.root.pid), '-U', '-n', '--preserve-credentials', '--', ...argv], { stdio: ['pipe', 'pipe', 'pipe'] });
+        this.spawned.push(child);
+        return child;
+    }
+
+    /**
+     * Give the internet another address, answered in its own namespace: every
+     * router's default route leads there. IPv6 is on for its loopback only
+     * (`quiet` says why it is off on the links).
+     */
+    async addInternetAddress(ip: string): Promise<void> {
+        const v6 = ip.includes(':');
+        if (v6) await this.execOnInternet('sysctl', '-qw', 'net.ipv6.conf.lo.disable_ipv6=0');
+        await this.execOnInternet('ip', 'addr', 'add', `${ip}/${v6 ? 128 : 32}`, 'dev', 'lo');
     }
 
     private async netns(name: string): Promise<Netns> {
@@ -275,6 +300,26 @@ export class Topology {
         this.peers.b = await this.peer('pb', rb, '10.0.2.2', '10.0.2.1', 24);
     }
 
+    /** Run `public-services.mjs` in the internet netns and wait for its line. `turnPort` 0: no STUN/TURN. */
+    private async runPublicServices(hostProxySocket: string, turnPort: number, rttMs: number): Promise<{ username: string; credential: string }> {
+        const child = this.spawnOnInternet(
+            process.execPath, path.join(HERE, 'public-services.mjs'),
+            PUBLIC_SERVICES_IP, String(turnPort), String(HTTP_PROXY_PORT), hostProxySocket, String(rttMs),
+        );
+        let stderr = '';
+        child.stderr!.on('data', chunk => (stderr += chunk));
+        const line = await new Promise<string>((resolve, reject) => {
+            createInterface({ input: child.stdout! }).once('line', resolve);
+            child.once('exit', code => reject(new Error(`[${this.kind}] public services exited ${code}: ${stderr.trim()}`)));
+        });
+        return JSON.parse(line) as { username: string; credential: string };
+    }
+
+    /** The HTTP proxy back to the host alone, for a row whose STUN/TURN is coturn (`coturn/coturn.ts`). */
+    async startHttpProxy(hostProxySocket: string): Promise<void> {
+        await this.runPublicServices(hostProxySocket, 0, 0);
+    }
+
     /**
      * Start the internet's STUN/TURN server and the HTTP proxy back to the
      * host (`public-services.mjs`, its own process inside the internet netns).
@@ -282,21 +327,10 @@ export class Topology {
      * .rttMs`); the HTTP proxy is never delayed.
      */
     async startPublicServices(hostProxySocket: string, rttMs = 0): Promise<PublicServices> {
-        const child = spawn('nsenter', [
-            '-t', String(this.root.pid), '-U', '-n', '--preserve-credentials', '--',
-            process.execPath, path.join(HERE, 'public-services.mjs'),
-            PUBLIC_SERVICES_IP, String(TURN_PORT), String(HTTP_PROXY_PORT), hostProxySocket, String(rttMs),
-        ], { stdio: ['pipe', 'pipe', 'pipe'] });
-        this.services = child;
-        let stderr = '';
-        child.stderr!.on('data', chunk => (stderr += chunk));
-        const line = await new Promise<string>((resolve, reject) => {
-            createInterface({ input: child.stdout! }).once('line', resolve);
-            child.once('exit', code => reject(new Error(`[${this.kind}] public services exited ${code}: ${stderr.trim()}`)));
-        });
-        const { username, credential } = JSON.parse(line) as { username: string; credential: string };
+        const { username, credential } = await this.runPublicServices(hostProxySocket, TURN_PORT, rttMs);
         const at = `${PUBLIC_SERVICES_IP}:${TURN_PORT}`;
         return {
+            host: PUBLIC_SERVICES_IP,
             stun: `stun:${at}`,
             turnUdp: `turn:${at}?transport=udp`,
             turnTcp: `turn:${at}?transport=tcp`,
@@ -325,8 +359,10 @@ export class Topology {
     }
 
     async close(): Promise<void> {
-        this.services?.stdin?.end();
-        this.services?.kill();
+        for (const child of this.spawned) {
+            child.stdin?.end();
+            child.kill();
+        }
         for (const ns of [...this.namespaces].reverse()) {
             ns.holder.stdin?.end();
             ns.holder.kill();

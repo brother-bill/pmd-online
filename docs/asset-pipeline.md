@@ -217,7 +217,9 @@ Once new assets are on the CDN, from `apps/pmd-online/`:
 # Rewrites src/app/shared/config/sprite-coverage.ts from a live CDN audit
 pnpm sync:sprite-coverage
 
-# Spawn pools exclude sprite-less species — regenerate whenever coverage changes
+# Spawn pools exclude sprite-less species — regenerate whenever coverage changes.
+# It ends by laying the hand edits (dungeon-spawn-overrides.ts) back on top, and
+# names any that no longer fit (design doc 02 §5.1)
 pnpm generate:spawn-tables
 
 # Rewrites src/app/shared/lib/pokemon-data/portrait-forms.generated.ts: which
@@ -230,15 +232,19 @@ pnpm generate:portrait-forms
 # that every gift, spawn, recruit and starter species draws a complete sprite,
 # and lists the gaps it knows of; art that closes one drops its row there.
 # It also rewrites src/app/shared/lib/pokemon-data/altcolor-looks.generated.ts
-# from that fixture: each species' SpriteCollab altcolor forms, the looks
-# Chansey's desk offers (`pnpm generate:altcolor-looks` re-writes it from the
-# committed fixture, no network)
+# from that fixture: each species' SpriteCollab recolors (rule class `look`:
+# `Altcolor`, `Original`), the looks Chansey's desk offers
+# (`pnpm generate:altcolor-looks` re-writes it from the committed fixture, no
+# network), then re-write the form-name audit against it
+# (docs/audit/sprite-variants.md; `--refresh` also re-reads SpriteCollab's tracker)
 pnpm emit:sprite-sets
+pnpm audit:sprite-variants -- --write
 
 # Gate everything
 pnpm validate:content && pnpm audit:sprites && pnpm test
 
-# Commit sprite-coverage.ts + dungeon-spawn-tables.generated.ts
+# Commit sprite-coverage.ts + dungeon-spawn-tables.base.generated.ts
+# + dungeon-spawn-tables.generated.ts
 # (+ portrait-forms.generated.ts, sprite-sets.json, altcolor-looks.generated.ts) together
 ```
 

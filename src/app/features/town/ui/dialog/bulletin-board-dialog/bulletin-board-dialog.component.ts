@@ -113,8 +113,7 @@ import { PmdPointerMediaService } from '../../../../../shared/components/hover-d
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { BULLETIN_BOARD_DIALOG, type QuestBoardId } from '../../../../../core/dialogs/bulletin-board.dialog';
-import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
-import type { Provider } from '@angular/core';
+import { injectDialogData, injectDialogRef } from '../../../../../core/services/dialog/dialog-key';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 
 /**
@@ -2546,9 +2545,4 @@ export class BulletinBoardDialogComponent {
     protected missionTitle(mission: Mission): string {
         return missionTitle(mission, (key, params) => this.t(key, params));
     }
-}
-
-/** `BULLETIN_BOARD_DIALOG` is this component. Provided once, in `app.config.ts`. */
-export function provideBulletinBoardDialog(): Provider {
-    return provideDialog(BulletinBoardDialogComponent);
 }

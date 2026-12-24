@@ -200,6 +200,16 @@ export function thrownPierceFromHeldItem(entity: DungeonEntity): boolean {
     return heldBonuses(entity)?.thrownPierce === true;
 }
 
+/**
+ * What this Pokémon's held item multiplies its thrown damage by (Pierce Band,
+ * doc 06 §3.9): a share more for each level above
+ * `BALANCE.pierceBandThrowFromLevel`, 1 for every other item and for Klutz.
+ */
+export function thrownDamageFromHeldItem(entity: DungeonEntity): number {
+    const perLevel = heldBonuses(entity)?.thrownDamagePerLevel ?? 0;
+    return 1 + perLevel * Math.max(0, entity.stats.level - BALANCE.pierceBandThrowFromLevel);
+}
+
 /** A Pokémon on the thrower's side: the leader, an ally, a teammate's mirror. */
 const isTeammate = (entity: DungeonEntity): boolean =>
     entity.isRemotePeer === true || entity.isAlly || entity.isPlayer;
@@ -218,11 +228,12 @@ export function throwCatcher(def: ItemDef, targets: readonly DungeonEntity[]): D
 
 /**
  * What a thrown item does to whoever it hits: the item's own damage, which
- * Power Pitcher IQ raises. Read off the THROWER's body, so on the floor host
- * it is the thrower's sheet that decides it (doc 55 ticket 8).
+ * Power Pitcher IQ and a held Pierce Band raise. Read off the THROWER's body,
+ * so on the floor host it is the thrower's sheet (its IQ skills, held item and
+ * level) that decides it (doc 55 ticket 8).
  */
 export function thrownItemDamage(def: ItemDef, thrower: DungeonEntity): number {
-    return Math.round((def.throwable?.damage ?? 0) * iqThrowDamageMultiplier(thrower));
+    return Math.round((def.throwable?.damage ?? 0) * iqThrowDamageMultiplier(thrower) * thrownDamageFromHeldItem(thrower));
 }
 
 /** "<who> used the <what>!" — the line every orb and room effect opens with. */

@@ -92,7 +92,7 @@ test('the community build plays a new game to the first floor with no request le
         }
         await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), undefined, { timeout: 15_000 });
 
-        // The nature, the starter choice (both of its Pokémon, owner
+        // The nature, the starter choice (all three of its Pokémon, owner
         // 2026-12-02), who the player now is, then the one-time partner pick.
         const reveal = page.locator('app-story-text-dialog .story-box');
         const readUntil = async (next: Locator) => {

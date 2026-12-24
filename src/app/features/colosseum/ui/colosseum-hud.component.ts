@@ -132,7 +132,9 @@ const DEFEATED_ID = 'f:';
                             </button>
                         }
                         @if (store.stage() === 'watching' && store.control(); as c) {
-                            <span class="control" data-testid="colosseum-control-status" [attr.data-state]="controlState()">{{ controlText() }}</span>
+                            @if (controlText(); as text) {
+                                <span class="control" data-testid="colosseum-control-status" [attr.data-state]="controlState()">{{ text }}</span>
+                            }
                             @if (c.open || c.pilot) {
                                 <button type="button"
                                     libGameBtn variant="secondary"
@@ -853,34 +855,27 @@ export class ColosseumHudComponent {
         const hop = this.store.hop();
         const item = this.store.item();
         if (item) return this.t('story.colosseum.items.title');
-        if (hop?.phase === 'pick') return this.t('story.colosseum.hop.bell', { side: this.sideName(this.store.watch()?.backed ?? 'red') });
+        if (hop?.phase === 'pick') return this.t('story.colosseum.hop.pickTitle', { side: this.sideName(this.store.watch()?.backed ?? 'red') });
         if (hop?.phase === 'order') return this.t('story.colosseum.hop.title', { name: hop.pilot.label });
         if (this.store.stage() === 'watching' && this.store.paused()) return this.t('story.colosseum.pause.title');
-        return this.store.control() ? this.controlText() : '';
+        return this.controlText();
     });
 
-    /** The control strip's state: under control, a request waiting, open, or not yet. */
+    /** The control strip's state: under control, a request waiting, or neither (the button says it all). */
     protected readonly controlState = computed(() => {
         const c = this.store.control();
-        if (!c) return 'none';
-        if (c.pending) return 'pending';
-        if (c.pilot) return 'pilot';
-        return c.open ? 'open' : 'closed';
+        if (c?.pending) return 'pending';
+        return c?.pilot ? 'pilot' : 'none';
     });
 
-    /** What the control strip says, naming the control key for the device in use. */
+    /** What the control strip says of a request or a pilot; nothing while the AI has the side. */
     protected controlText(): string {
         const c = this.store.control();
         if (!c) return '';
         const key = this.hotkeyName(this.controlAction);
         if (c.pending === 'take') return this.t('story.colosseum.control.taking', { key });
         if (c.pending === 'release') return this.t('story.colosseum.control.releasing', { name: c.pilot?.label ?? '', key });
-        if (c.pilot) return this.t('story.colosseum.control.pilot', { name: c.pilot.label });
-        if (c.open) return this.t('story.colosseum.control.open');
-        // No scoreboard yet (the fighters are walking in) is before turn 1.
-        const turn = this.store.watch()?.turn ?? 0;
-        if (c.bell !== null && turn < c.bell) return this.t('story.colosseum.control.bell', { n: c.bell });
-        return this.t('story.colosseum.control.spent');
+        return c.pilot ? this.t('story.colosseum.control.pilot', { name: c.pilot.label }) : '';
     }
 
     protected toggleControl(): void {

@@ -80,7 +80,8 @@ export interface DungeonDef {
 ```
 
 `DL` (dungeon level), floor enemy levels, and boss level are **derived**, not
-stored (§3). Spawn tables are data-generated first (§5), hand-tuned later.
+stored (§3). Spawn tables are data-generated first (§5), then hand-tuned in a
+file of their own (§5.1).
 
 ## §3 Level scaling (simple, understandable)
 
@@ -353,8 +354,9 @@ mythicals (Cosmog, Phione, Meltan) are gimmick encounters, not stat walls
 ## §5 Spawn tables (which Pokémon live where)
 
 Generate first, tune later. A build-time script
-(`scripts/generate-spawn-tables.ts`) produces each dungeon's `SpawnEntry[]`
-from rules, committed as generated data so it can be hand-edited afterwards:
+(`scripts/generate-spawn-tables.ts`, its rules in
+`scripts/lib/spawn-generator.ts`) produces each dungeon's `SpawnEntry[]`
+from rules, committed as generated data. Hand edits are kept apart (§5.1):
 
 1. **Type affinity from tileset theme.** Each tileset gets 1–3 theme tags
    (water, fire, ice, electric, ground, cave, forest, ruin, sky, spooky,
@@ -367,11 +369,44 @@ from rules, committed as generated data so it can be hand-edited afterwards:
    (pseudo-legendary finals appear only in DL 80+ dungeons).
 4. **Pool size 8–12 species** per dungeon, weighted; 1–2 "rare" entries at
    low weight for recruit-hunting flavor.
-5. **No legendaries/mythicals/UBs in wild spawns** — bosses only.
+5. **No legendaries/mythicals/UBs in wild spawns** — bosses only. The rule is
+   for the Pokémon we add: the ones that come with Explorers of Sky's own rows
+   (Dialga in Temporal Tower, Groudon in Steam Cave) stay (owner, 2026-12-23).
+   Gouging Fire and Raging Bolt were ours and left Future Temporal Tower. The
+   dex data gives them no tag, so `isNeverWild` names them, and Iron Boulder
+   and Iron Crown with them.
+6. **No crowd favorites.** A species already at 4% or more of the spawns in
+   three dungeons is passed over while others fit (2026-12-23, #7679).
 
 This is how "all the Pokémon" get used: ~1000 species distributed across 104
 themed dungeons by type/stage/BST, with every species appearing somewhere
 (script asserts full coverage and prints orphans to assign manually).
+
+### §5.1 Hand edits
+
+Three files in `src/app/features/dungeon/config/` (2026-12-23, #7679):
+
+| File | Written by | What it is |
+|---|---|---|
+| `dungeon-spawn-tables.base.generated.ts` | `pnpm run generate:spawn-tables` | The generator's output |
+| `dungeon-spawn-overrides.ts` | hand | One row per change (swap, weight, add, remove) and its reason |
+| `dungeon-spawn-tables.generated.ts` | `pnpm run apply:spawn-overrides` | The two together, which the game reads |
+
+To change who lives where, edit the overrides and run
+`pnpm run apply:spawn-overrides`; it needs no Explorers of Sky guide. Then
+regenerate what is built from the tables: `generate:fishing-pools`,
+`generate:site-portraits`, `audit:move-mechanics -- --write` and
+`audit:abilities -- --write`. `validate:content` runs the script with
+`--check`, which fails when the written tables are out of date or when a row
+names a species its dungeon no longer has.
+
+A regeneration keeps every hand edit that still fits and names the ones that
+do not. The committed base is older than the generator's current rules, so the
+next run changes many tables. Expect to go through the overrides again then.
+
+The overrides hold the 18 Alolan forms, the swaps, raised weights and new
+homes of [the spawn variety audit](../audit/spawn-variety.md), and the two
+legendary Pokémon taken out.
 
 ## §5.5 Type-based terrain traversal (2026-07-11)
 
@@ -464,7 +499,7 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] `dungeon-registry.ts` with all 104 entries + derived DL helpers
 - [x] Generator consumes registry (floors, spawn table, weather, boss floor hook)
 - [x] ~~Linear unlock chain~~ read from save data; dungeon-select lists unlocked dungeons with recommended level — shipped, then **superseded**: unlocking is `Gate` predicates and the screen is region-grouped (doc 21, #213). The "recommended level" chip was deliberately removed in favor of the level range itself (see the 2026-09-14 note above)
-- [x] Spawn-table generation script + coverage assertion
+- [x] Spawn-table generation script + coverage assertion (hand edits in their own file since 2026-12-23, §5.1)
 - [x] Registry/CDN/sprite validation script in CI
 
 ## Open items

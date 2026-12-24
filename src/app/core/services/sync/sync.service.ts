@@ -72,6 +72,8 @@ import { samePlaytime } from '../../../shared/lib/records/playtime-records';
 import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
+import { AWAY_NOTICES } from './away-notices';
+import { ROSTER_ROWS_SYNC } from './roster-rows/roster-rows-sync';
 import { isAccountMismatch, isOtherAccount } from './save-account';
 import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 import { parsedBy } from '../../../shared/lib/http/pmd-request';
@@ -134,15 +136,6 @@ import {
     saveSizeFields,
     type SaveTooLargeSource,
 } from './save-too-large';
-
-/** The banner lines for Pokémon a PUT reports away in another game, by game. */
-const AWAY_NOTICES = {
-    brobot: { one: 'transfer.sync.droppedOne', many: 'transfer.sync.droppedMany' },
-    minecraft: {
-        one: 'transfer.sync.minecraftDroppedOne',
-        many: 'transfer.sync.minecraftDroppedMany',
-    },
-} as const;
 
 /** The banner lines for Pokémon a PUT left out because another account holds them. */
 const REGISTERED_ELSEWHERE_NOTICES = {
@@ -502,6 +495,8 @@ export class SyncService {
     private readonly scenes = inject(SceneService);
     /** Is a dungeon run being played? The background checkpoint waits for its end (`RUN_IN_PLAY`). */
     private readonly runInPlay = inject(RUN_IN_PLAY);
+    /** The roster's changes pushed as rows beside this service's PUTs (doc 96 §9 step 6); nothing without a provider. */
+    private readonly rosterRows = inject(ROSTER_ROWS_SYNC);
     /** A parked run rewritten or removed: the server's copy of it is over (`runStateTouched`). */
     private readonly runStateEvents = inject(RunStateEvents);
 
@@ -776,6 +771,7 @@ export class SyncService {
         // What this page agreed with the server on was the last session's.
         this.syncedProgress = null;
         this.serverRun = null;
+        this.rosterRows.pause();
         // The auth state changed, so a refusal of the session before it no
         // longer stands. The notice stays up until this session reaches the
         // server (`cloudSaveReached`): a change to signed-out resumes nothing.
@@ -1490,6 +1486,7 @@ export class SyncService {
     private async put(options: PutOptions = {}): Promise<PutOutcome> {
         const outcome = await this.putOnce(options);
         this.lastPut = outcome;
+        this.rosterRows.afterPut(outcome === 'unanswered' ? 'unknown' : 'answered');
         return outcome;
     }
 
@@ -1513,6 +1510,13 @@ export class SyncService {
         if (this.slot !== DEFAULT_SAVE_SLOT && !this.serverKeepsSlots) return 'failed';
         if (!this.auth.isSignedIn() || this._authPaused()) return 'failed';
         try {
+            // Every roster change goes up as a row first (doc 96 §5.1), so
+            // the save built next and the server's rows say the same. The
+            // fork is the player putting this device's save over whatever the
+            // server holds, rows included, so it is never marked.
+            const pushFor = this.userId();
+            const rows = pushFor === null ? null : this.rosterRows.beforePut(pushFor, options.fork === true);
+            const rosterRows = rows ? await rows : undefined;
             const builtAt = Date.now();
             const build = ++this.buildsStarted;
             let blob: PmdSaveBlob;
@@ -1539,6 +1543,9 @@ export class SyncService {
                 basedOnRevision: this.adoptedRevision() ?? 0,
                 expectedAccountId: account,
                 ...(owed ? { suspendedRun: owed.state } : {}),
+                // The rows are up to date, so the server leaves them alone.
+                // Without it, it makes them from this roster.
+                ...(rosterRows ? { rosterRows } : {}),
             };
             const bytes = serializedSaveBytes(payload);
             if (bytes > SAVE_LIMITS.maxBodyBytes) return this.refusedTooLarge('body', bytes);
@@ -1600,6 +1607,7 @@ export class SyncService {
                 this.cloudSaveReached();
                 const body = res.ok ? res.data : null;
                 this.noteSlotEcho(body);
+                this.rosterRows.serverSaid(account, body);
                 // The stamp of the save the server now holds: this save's base from now on.
                 this.keepAnswerStamp(body, account);
                 // Pokémon the server left out of what it stored, because
@@ -1628,6 +1636,11 @@ export class SyncService {
                 // it holds, which this PUT just replaced (doc 62 §10.6 lane 3).
                 this.pushed.emit();
                 this.storedSave = await storedSaveOf(kept, body, account, this.slot, responseRevision(body));
+                // The server's rows are this roster now. A clamped one is not
+                // what it stored: adopting that (below) says so itself.
+                if (!rosterRows && !(isRecord(body) && body['adjusted'] !== undefined)) {
+                    this.rosterRows.agreed({ account, server: kept.roster, device: kept.roster, stored: true });
+                }
                 // Stored clamped: the server's copy is the save from now on.
                 // The clamps' paths index the save as pushed, before any drop.
                 await this.adoptAdjusted(blob, body, account);
@@ -1869,6 +1882,7 @@ export class SyncService {
             return;
         }
         const deviceKept = this.setAsideLocalSave(local, 'fresh-over-mature', true);
+        this.rosterRows.pause();
         this._conflict.set({
             server,
             local,
@@ -1887,6 +1901,8 @@ export class SyncService {
      */
     private raiseConflict(server: PmdSaveBlob, local: PmdSaveBlob, suspendedRuns: readonly SuspendedRunNote[]): void {
         const deviceKept = this.setAsideLocalSave(local, 'chose-cloud');
+        // A row of a save the player may be about to give up is a push too.
+        this.rosterRows.pause();
         const unsent = this.unsentSince(local);
         const profilePlayedAt = this.onServerClock(local.profile.updatedAt);
         this._conflict.set({
@@ -2062,6 +2078,7 @@ export class SyncService {
             // save, which is not this slot's: as good as unreachable, so this
             // slot neither restores it nor (`put`) pushes over it.
             if (this.slot !== DEFAULT_SAVE_SLOT && !this.serverKeepsSlots) return null;
+            if (askedAs !== null) this.rosterRows.serverSaid(askedAs, body);
             if (askedAs !== null) this.noteServerRun(askedAs, body);
             if (askedAs !== null) this.keepAnswerStamp(body, askedAs);
             let blob: PmdSaveBlob | null = null;
@@ -2737,6 +2754,7 @@ export class SyncService {
                 // A checkpoint armed before this build has nothing to send.
                 this.coverCheckpoint(builtAt);
                 if (this.lastDirtyAt <= builtAt) this._pendingLocal.set(false);
+                this.rosterRowsAgreed(userId, serverBlob, local);
                 return { action: 'in-sync', done: true };
             }
             // Played since: push, and do not spend a history slot otherwise
@@ -2760,6 +2778,7 @@ export class SyncService {
             // one comparison and it removes a prompt nobody could answer.
             if (sameSaveContent(local, serverBlob)) {
                 this.rememberSynced(serverBlob.savedAt, local, userId);
+                this.rosterRowsAgreed(userId, serverBlob, local);
                 return { action: 'in-sync', done: true };
             }
             // Apart only in play time, which is merged and never chosen
@@ -2779,6 +2798,11 @@ export class SyncService {
             this.refusedTooLarge('schema', null, saveSizeFields(unbuilt), await this.rosterOverNotice(unbuilt));
         }
         return null;
+    }
+
+    /** `local` and the server's `server` are one save, for `userId`: the roster's rows may be pushed from here. */
+    private rosterRowsAgreed(userId: number | null, server: PmdSaveBlob, local: PmdSaveBlob): void {
+        if (userId !== null) this.rosterRows.agreed({ account: userId, server: server.roster, device: local.roster });
     }
 
     /**
@@ -2816,6 +2840,7 @@ export class SyncService {
         const merged = await this.buildSaveBlob();
         if (samePlaytime(blobPlaytime(merged), serverPlaytime)) {
             this.rememberSynced(server.savedAt, merged, userId);
+            this.rosterRowsAgreed(userId, server, merged);
             return { action: 'in-sync', done: true };
         }
         return this.pushDuringResolve(session);
@@ -3476,6 +3501,7 @@ export class SyncService {
         // The account's suspended run comes with its save (#6247), when this
         // device has none of its own of that activity.
         await this.adoptServerRun(userId);
+        this.rosterRowsAgreed(userId, blob, blob);
     }
 
     /**

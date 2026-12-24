@@ -26,7 +26,7 @@
  *  - an offer this side sent that Trystero let expire unanswered (its 57 s
  *    TTL): `offer unanswered (on 1,3)`.
  *
- * Where a long answer comes from, read from Trystero 0.26 (`signal-handler.mjs`,
+ * Where a long answer comes from, read from Trystero 0.27 (`signal-handler.mjs`,
  * `strategy.mjs`, `nostr`): the offer goes on a relay only after that relay
  * carried the far side's announcement, and is re-sent there twice, 2 s and
  * ~4.8 s later, and then dropped for that relay. The next try waits for the
@@ -37,9 +37,9 @@
  * `partyIceGatherBackstopMs`), is the 40 s. These reports tell the two apart.
  */
 
-/** Trystero 0.26's `offerTtl` (`signal-handler.mjs`): an unanswered offer is dropped after this. */
+/** Trystero 0.27's `offerTtl` (`signal-handler.mjs`): an unanswered offer is dropped after this. */
 export const TRYSTERO_OFFER_TTL_MS = 57_333;
-/** Trystero 0.26's `offerPostAnswerTtlMs` / `answeringTtlMs`: an answered pairing gets this long to connect. */
+/** Trystero 0.27's `offerPostAnswerTtlMs` / `answeringTtlMs`: an answered pairing gets this long to connect. */
 export const TRYSTERO_ANSWERED_TTL_MS = 23_333;
 /** Exchanges remembered at once; the oldest goes first. */
 const EXCHANGE_CAP = 32;

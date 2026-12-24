@@ -1,6 +1,7 @@
 /**
  * Make the story's sounds for Acts 3 and 4 (ticket #6495, doc 70 §14 item
- * 18, doc 71 §15 items 10 and 18): every row of `STORY_SOUND_BRIEFS`
+ * 18, doc 71 §15 items 10 and 18) and the café kitchen's (ticket #6477, doc
+ * 45 §5.4, `kitchen-sfx.config.ts`): every row of `STORY_SOUND_BRIEFS`
  * generated with ElevenLabs (or, for the bell, cut from the public-domain
  * recording its row names, fetched and checked against its sha256),
  * mastered to its brief, encoded and checked into
@@ -17,6 +18,11 @@
  *                                           asset pipeline's staging folder works too)
  *   --status                                HEAD every row's key on the CDN and say which
  *                                           rows can flip to `shipped: true`
+ *   --audition <file>                       write one HTML page that plays each kitchen sound
+ *                                           beside its owned candidates and its new take, at the
+ *                                           game's volume (`kitchen-audition.ts`). It reads the
+ *                                           takes this script already mastered into --out, makes
+ *                                           nothing and needs no key. Goes with --out alone
  *
  * Env: ELEVENLABS_API_KEY (the owner's subscription; never committed, never
  * printed), PMD_STORY_SOUND_TAKES (where the raw takes are kept, default
@@ -31,9 +37,12 @@
  *    against the loop's own largest steps, so a click is heard about before
  *    the upload;
  *  - a one-shot has its head trimmed to the first audible sample (the cue
- *    fires on its line), then one constant gain to -12 LUFS, held down so
+ *    fires on its line), is cut to its brief's `maxSeconds` when it has one
+ *    and runs longer (a fade over the last `CUT_FADE_SECONDS`, so the cut
+ *    does not click), then gets one constant gain to -12 LUFS, held down so
  *    the true peak stays under -3 dBTP (the cutscene cues' loudness,
- *    `story-sound.config.ts`).
+ *    `story-sound.config.ts`). A sound shorter than the 0.4 s window
+ *    loudness is measured over is measured with silence after it.
  * A constant gain, never a limiter or a compressor: the file keeps its
  * shape. When the peak ceiling wins, the file ends quieter than the target
  * and the summary says by how much.
@@ -42,9 +51,11 @@
  *   ELEVENLABS_API_KEY=… pnpm run generate:story-sound
  *   pnpm run generate:story-sound -- --only bell     the bell from its recording: no key, no credits
  *   pnpm run generate:story-sound -- --status
+ *   pnpm run generate:story-sound -- --audition ~/kitchen.html
  *
- * Then: audition, upload (the owner's step), flip each row to `shipped:
- * true`, and for a `sound/battle` key add it to `battle-sfx-keys.ts` and its
+ * Then: audition (the owner hears every new kitchen sound beside the old one
+ * before any of them ships), upload (the owner's step), flip each row to
+ * `shipped: true`, and for a `sound/battle` key add it to `battle-sfx-keys.ts` and its
  * row to `public/asset-attribution/audio.json`.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -54,12 +65,11 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AMBIENCE_TRACKS } from '../../src/app/core/services/ambience/ambience-registry.ts';
-import {
-    STORY_SFX,
-    type StorySfxId,
-} from '../../src/app/features/story/config/story-sound.config.ts';
+import { KITCHEN_SFX } from '../../src/app/features/restaurant/config/kitchen-sfx.config.ts';
+import { STORY_SFX } from '../../src/app/features/story/config/story-sound.config.ts';
 import { assetBase } from '../assets/asset-base.ts';
 import { decode, encodeMp3, OUT_DIR } from './encode-mp3.ts';
+import { writeAudition } from './kitchen-audition.ts';
 import {
     STORY_SOUND_BRIEFS,
     type StorySoundBrief,
@@ -82,6 +92,12 @@ export const MASTER_TARGETS: Readonly<
 
 /** A one-shot's head is trimmed up to the first sample louder than this. */
 export const AUDIBLE_DBFS = -50;
+
+/** The rate every master is made at. */
+const MASTER_RATE = 44_100;
+
+/** The fade that ends a one-shot cut to its brief's `maxSeconds`. */
+export const CUT_FADE_SECONDS = 0.05;
 
 /** Above this, a loop's step across the seam is called out as a likely click. */
 export const SEAM_CLICK_RATIO = 4;
@@ -124,6 +140,28 @@ export function firstAudibleFrame(
     return 0;
 }
 
+/** How many frames a one-shot's cut keeps, or null when it is not cut (no maximum, or already short enough). */
+export function cutFrames(frames: number, maxSeconds: number | undefined): number | null {
+    if (maxSeconds === undefined) return null;
+    const max = Math.round(maxSeconds * MASTER_RATE);
+    return frames > max ? max : null;
+}
+
+/**
+ * ffmpeg's filter for a one-shot of `frames` frames whose first audible one
+ * is `head`: the head trimmed, then what is left cut to `maxSeconds` with a
+ * short fade-out that reaches silence on the last frame. Null: nothing to do.
+ */
+export function oneShotFilter(head: number, frames: number, maxSeconds?: number): string | null {
+    const keep = cutFrames(frames - head, maxSeconds);
+    if (head === 0 && keep === null) return null;
+    const end = keep === null ? '' : `:end_sample=${head + keep}`;
+    const trim = `atrim=start_sample=${head}${end},asetpts=PTS-STARTPTS`;
+    if (keep === null) return trim;
+    const fade = Math.min(keep, Math.round(CUT_FADE_SECONDS * MASTER_RATE));
+    return `${trim},afade=t=out:ss=${keep - fade}:ns=${fade}`;
+}
+
 /**
  * The step from a loop's last sample back to its first, against the 99th
  * percentile of the steps inside it: about 1 is seamless, well above
@@ -159,9 +197,12 @@ export function soundRequest(
 export function briefIsUnshipped(brief: StorySoundBrief): boolean {
     const ambience = AMBIENCE_TRACKS.find(track => track.id === brief.id);
     if (ambience) return !ambience.shipped;
-    const sfx = (STORY_SFX as Readonly<Record<string, { shipped: boolean }>>)[brief.id];
+    const rows: Readonly<Record<string, { shipped: boolean }>> = { ...STORY_SFX, ...KITCHEN_SFX };
+    const sfx = rows[brief.id];
     if (sfx) return !sfx.shipped;
-    throw new Error(`${brief.id}: no row in ambience-registry.ts or story-sound.config.ts`);
+    throw new Error(
+        `${brief.id}: no row in ambience-registry.ts, story-sound.config.ts or kitchen-sfx.config.ts`,
+    );
 }
 
 interface Options {
@@ -172,6 +213,13 @@ interface Options {
     format: string;
     out: string;
     status: boolean;
+    /** Where to write the kitchen's audition page, instead of making sounds. */
+    audition: string | null;
+}
+
+/** A path from the command line: `~/` is the home folder even where the shell left it alone. */
+function homePath(path: string): string {
+    return resolve(path.replace(/^~(?=\/)/, homedir()));
 }
 
 export function parseArgs(argv: readonly string[]): Options {
@@ -185,6 +233,7 @@ export function parseArgs(argv: readonly string[]): Options {
         format: DEFAULT_FORMAT,
         out: OUT_DIR,
         status: false,
+        audition: null,
     };
     const sources = new Map<string, string>();
     const known = new Set(STORY_SOUND_BRIEFS.map(brief => brief.id));
@@ -205,11 +254,23 @@ export function parseArgs(argv: readonly string[]): Options {
         else if (arg === '--status') options.status = true;
         else if (arg === '--format') options.format = value();
         else if (arg === '--out') options.out = resolve(value());
+        else if (arg === '--audition') options.audition = homePath(value());
         else if (arg === '--source') {
             const [id, ...file] = value().split('=');
             if (!id || file.length === 0) throw new Error('--source takes <id>=<file>');
-            sources.set(id, resolve(file.join('=').replace(/^~(?=\/)/, homedir())));
+            sources.set(id, homePath(file.join('=')));
         } else throw new Error(`unknown argument ${arg}`);
+    }
+    const makes =
+        options.only ||
+        options.remaster ||
+        options.generateSourced ||
+        options.status ||
+        sources.size > 0;
+    if (options.audition !== null && makes) {
+        throw new Error(
+            '--audition writes the page from what is already made: it goes with --out alone',
+        );
     }
     for (const id of [...(options.only ?? []), ...sources.keys()]) {
         if (!known.has(id)) throw new Error(`${id}: not a row of story-sound-briefs.ts`);
@@ -325,11 +386,17 @@ function ffmpeg(args: readonly string[]): string {
     });
 }
 
+/**
+ * `ebur128` measures loudness over 0.4 s windows and reads anything shorter
+ * as -70 LUFS, so a short sound (a 0.25 s chop) is padded to one window.
+ */
+export const MEASURE_FILTER = 'apad=whole_dur=0.4,ebur128=peak=true';
+
 function measure(file: string): Loudness {
     // ffmpeg prints the ebur128 summary on stderr.
     const run = spawnSync(
         'ffmpeg',
-        ['-hide_banner', '-nostats', '-i', file, '-af', 'ebur128=peak=true', '-f', 'null', '-'],
+        ['-hide_banner', '-nostats', '-i', file, '-af', MEASURE_FILTER, '-f', 'null', '-'],
         {
             encoding: 'utf8',
             maxBuffer: 1 << 30,
@@ -356,8 +423,8 @@ interface Mastered {
     readonly problems: readonly string[];
 }
 
-/** Take → stereo 44.1 kHz → (one-shot: head trimmed) → one gain → MP3, checked. */
-function master(
+/** Take → stereo 44.1 kHz → (one-shot: head trimmed, cut to its maximum) → one gain → MP3, checked. */
+export function master(
     brief: StorySoundBrief,
     take: { file: string; format: string },
     out: string,
@@ -378,7 +445,7 @@ function master(
             '-1',
             '-vn',
             '-ar',
-            '44100',
+            String(MASTER_RATE),
             '-ac',
             '2',
             '-c:a',
@@ -388,9 +455,13 @@ function master(
 
         let shaped = wide;
         let trimmedMs = 0;
+        let cut = false;
         if (brief.master === 'one-shot') {
-            const frame = firstAudibleFrame(decodeStereo(wide), 2);
-            if (frame > 0) {
+            const samples = decodeStereo(wide);
+            const frames = samples.length / 2;
+            const head = firstAudibleFrame(samples, 2);
+            const filter = oneShotFilter(head, frames, brief.maxSeconds);
+            if (filter) {
                 shaped = join(work, 'trimmed.wav');
                 ffmpeg([
                     '-v',
@@ -399,12 +470,13 @@ function master(
                     '-i',
                     wide,
                     '-af',
-                    `atrim=start_sample=${frame},asetpts=PTS-STARTPTS`,
+                    filter,
                     '-c:a',
                     'pcm_f32le',
                     shaped,
                 ]);
-                trimmedMs = Math.round((frame / 44_100) * 1000);
+                trimmedMs = Math.round((head / MASTER_RATE) * 1000);
+                cut = cutFrames(frames - head, brief.maxSeconds) !== null;
             }
         }
 
@@ -445,6 +517,7 @@ function master(
                 ? [`${short.toFixed(1)} dB under ${target.lufs} LUFS: the peak ceiling held it`]
                 : []),
             ...(trimmedMs ? [`head trimmed ${trimmedMs} ms`] : []),
+            ...(cut ? [`cut to ${brief.maxSeconds} s`] : []),
         ];
         if (brief.master === 'loop') {
             const ratio = seamStepRatio(decode(output));
@@ -480,6 +553,7 @@ async function status(): Promise<void> {
 async function main(): Promise<void> {
     const options = parseArgs(process.argv.slice(2));
     if (options.status) return status();
+    if (options.audition !== null) return writeAudition(options.audition, options.out);
 
     const briefs = STORY_SOUND_BRIEFS.filter(brief =>
         options.only ? options.only.includes(brief.id) : briefIsUnshipped(brief),

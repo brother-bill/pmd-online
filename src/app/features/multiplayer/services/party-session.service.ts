@@ -51,8 +51,10 @@ import type {
     WorldPayload,
     WorldRosterEntry,
 } from '@singularity/pmd-contracts';
-import { getRelaySockets, joinRoom, selfId } from 'trystero';
-import type { DataPayload, JoinRoomConfig, MessageAction, Room, TurnServerConfig } from 'trystero';
+import { getRelaySockets, type TurnServerConfig } from 'trystero';
+import { joinRoom, type DataPayload, type JoinRoomConfig, type MessageAction, type Room } from '../lib/room-transport';
+import { OlderPageWatch, olderRoomTopic } from '../lib/older-page-watch';
+import { PARTY_APP_ID, PartySelfService } from './party-self.service';
 import {
     WorldRoom,
     worldRoomKeyFor,
@@ -854,8 +856,6 @@ export interface PartyEscapePayload {
     dungeon: string;
 }
 
-const APP_ID = 'pmd-online';
-
 /** One `iceServers` entry from api-time's set: the contract's time fields stay behind. */
 function turnServerOf(credentials: TurnCredentials): TurnServerConfig {
     return { urls: [...credentials.urls], username: credentials.username, credential: credentials.credential };
@@ -945,10 +945,11 @@ const RTT_SAMPLES_KEPT = 12;
  * on that and shows `story.party.full`. A leave frees the slot for the next
  * arrival.
  *
- * Why not Trystero's own `onPeerHandshake`, which can veto a link before it
- * activates: a handshake that EXCHANGES anything times out against an older
- * build, which sends nothing, and one that only refuses leaves the rejected
- * side knowing "handshake failed", never why. Two newcomers racing for
+ * Why not Trystero 0.27's own `maxUsers`: every member applies it by its own
+ * count, an arrival included, so newcomers who meet each other before the
+ * settled members can shut each other out (what `arriving` is for here), and
+ * its `room-full` closes one link without the arrival leaving the room, so
+ * it could stay with half a party. Two newcomers racing for
  * the last seat can both be refused (each member counts its own arrivals);
  * that errs toward a clean room over a half-admitted player. A peer on an
  * older build neither refuses nor leaves, so a mixed party behaves as before.
@@ -1055,6 +1056,7 @@ export class PartySessionService {
     private diagnosticRoomId: string | null = null;
     private readonly joinRoom = inject(JOIN_ROOM);
     private readonly relaySockets = inject(RELAY_SOCKETS);
+    private readonly self = inject(PartySelfService);
     /** May this player go online (a notice to acknowledge, a ban)? Open without the player-notices feature. */
     private readonly onlineGate = inject(ONLINE_PLAY_GATE);
     /** See `WORLD_ROOM`: a Zosma room over the relay, or a scripted one under test. */
@@ -1074,6 +1076,8 @@ export class PartySessionService {
     private readonly clock = inject(GAME_CLOCK);
     /** Stops the open room following refreshed TURN credentials. */
     private stopTurnWatch?: () => void;
+    /** Stops the open room listening for pages that cannot link to it (`watchForOlderPages`). */
+    private stopOlderPageWatch?: () => void;
     /**
      * ICE servers an e2e spec handed over (`useTestIceServers`): every room
      * opened after that uses them and nothing else.
@@ -1335,6 +1339,9 @@ export class PartySessionService {
      * arrived, and off a join. `no-signaling` is also a created party's.
      */
     readonly joinUnanswered = computed(() => this.eventLog.joinUnanswered());
+    private readonly _olderPageHere = signal(false);
+    /** A page from before Trystero 0.27 is trying this party and cannot link to it (`watchForOlderPages`). */
+    readonly olderPageHere = this._olderPageHere.asReadonly();
     /** Whether the party room holds TURN credentials (`MpEventLogService.turnInRoom`); null before any join. */
     readonly turnInRoom = computed(() => this.eventLog.turnInRoom());
     readonly peers = computed(() => [...this._peers().values()]);
@@ -1357,10 +1364,13 @@ export class PartySessionService {
     /** Our own presence as teammates receive it, for our row on the status screen. */
     readonly localPresence = computed<PeerPresence>(() => {
         this.localPresenceRevision();
-        return { ...this.localStatus, peerId: selfId, lastSeen: Date.now() };
+        return { ...this.localStatus, peerId: this.selfId, lastSeen: Date.now() };
     });
     readonly statusClock = this._statusClock.asReadonly();
-    readonly selfId = selfId;
+    /** This page's peer id, the same from its start to its reload (`PartySelfService`). */
+    get selfId(): string {
+        return this.self.id();
+    }
     /**
      * Set when the party we tried to join was already full (`MAX_PEERS`) —
      * the session has left it by then. The join dialog and the rejoin banner
@@ -1828,7 +1838,9 @@ export class PartySessionService {
         // they are made, so the server's answer is waited for (bounded) when
         // it has not come yet: a reload's rejoin can get here first.
         const clockReady = clockSettled(this.clock, BALANCE.partyClockSyncWaitMs);
-        const [turn] = await Promise.all([credentials, leaving, clockReady]);
+        // Our own peer id is in long before this; a page whose keys came late
+        // must not tell the party an id it is about to change.
+        const [turn] = await Promise.all([credentials, leaving, clockReady, this.self.settled()]);
         // Another join/leave won while the asynchronous Trystero goodbye (or
         // the credential request) was pending. It owns the next room; this
         // superseded call opens nothing.
@@ -1862,7 +1874,7 @@ export class PartySessionService {
         });
         const testIce = this.testIceServers;
         const config: JoinRoomConfig = {
-            appId: APP_ID,
+            appId: PARTY_APP_ID,
             relayConfig: { urls: [...PARTY_SIGNALING_RELAYS] },
             ...(turn && !testIce ? { turnConfig: [turnServerOf(turn)] } : {}),
             // Trystero spreads `rtcConfig` over its own, so these iceServers
@@ -1892,7 +1904,12 @@ export class PartySessionService {
             room = this.joinRoom(config, `party-${code}`, {
                 onJoinError: details => {
                     if (this.roomEpoch !== joiningEpoch) return;
-                    this.eventLog.pairingFailure(joinFailureCategory(details.error));
+                    this.eventLog.pairingFailure(joinFailureCategory(details.code));
+                    // No key pair, no room: Trystero has already left it.
+                    if (details.code === 'identity-failed') {
+                        void this.leaveParty();
+                        this._unavailable.set(true);
+                    }
                 },
             });
         } catch (error) {
@@ -1915,6 +1932,7 @@ export class PartySessionService {
         this.eventLog.noteTurn(turn !== null);
         this.eventLog.relaySockets(this.relaySockets);
         this.eventLog.watchRelaySockets(this.relaySockets);
+        this.watchForOlderPages(`party-${code}`);
         const isCurrentRoom = (): boolean => this.room === room;
         // Every channel goes through this, so a refused peer (`MAX_PEERS`)
         // reaches no handler — including a channel added after this line.
@@ -2534,6 +2552,48 @@ export class PartySessionService {
     }
 
     /**
+     * Listen, for as long as this room is open, for a page of the build
+     * before Trystero 0.27 announcing in it (`OlderPageWatch`): it and we can
+     * never link, so `olderPageHere` is the only sign either side gets.
+     */
+    private watchForOlderPages(roomId: string): void {
+        let watch: OlderPageWatch | null = null;
+        let stopped = false;
+        let forget: ReturnType<typeof setTimeout> | undefined;
+        const look = (): void => {
+            try {
+                watch?.watch(Object.values(this.relaySockets()));
+            } catch {
+                // No list to read (a fake transport in a spec): nothing to hear on.
+            }
+        };
+        const heard = (): void => {
+            if (!this._olderPageHere()) this.eventLog.system('party', 'older-page');
+            this._olderPageHere.set(true);
+            clearTimeout(forget);
+            forget = setTimeout(() => this._olderPageHere.set(false), BALANCE.partyOlderPageStaleMs);
+        };
+        // Trystero opens a new socket for every reconnect, so keep looking.
+        const timer = setInterval(look, BALANCE.mpDiagnosticSocketPollMs);
+        this.stopOlderPageWatch = () => {
+            stopped = true;
+            clearInterval(timer);
+            clearTimeout(forget);
+            watch?.stop();
+            this._olderPageHere.set(false);
+        };
+        olderRoomTopic(PARTY_APP_ID, roomId).then(
+            topic => {
+                if (stopped) return;
+                watch = new OlderPageWatch(topic, heard, () => this.clock.now().getTime());
+                look();
+            },
+            // No WebCrypto: there is no topic to name, and the party goes on without.
+            () => undefined,
+        );
+    }
+
+    /**
      * Leave the room and forget it.
      *
      * Forgetting here (rather than only in the dialog's Leave button) is what
@@ -2551,6 +2611,8 @@ export class PartySessionService {
         this.roomEpoch += 1;
         this.stopTurnWatch?.();
         this.stopTurnWatch = undefined;
+        this.stopOlderPageWatch?.();
+        this.stopOlderPageWatch = undefined;
         this.peerConnectionRevision.update(value => value + 1);
         this.onSparDisconnect?.(this.selfId);
         this.onSparLobbyPeer?.(this.selfId, false);
@@ -2730,7 +2792,7 @@ export class PartySessionService {
      * refused for the rest of the session, an admitted one let go as if its
      * link had left. No honest build sends one. Trystero itself refuses such
      * a transmission before it is assembled (`maxReceiveBytes` in
-     * `joinParty`'s config, Trystero 0.26), so over the real transport this
+     * `joinParty`'s config, Trystero 0.26 and later), so over the real transport this
      * is the second line: it measures the decoded payload's JSON length, and
      * it still holds if that option is ever dropped.
      *
@@ -4385,7 +4447,7 @@ export class PartySessionService {
      * a `homeSnap` (doc 22 §6.1).
      */
     visitorsOnMyPlot(): PeerPresence[] {
-        return this.peersOnPlot(selfId);
+        return this.peersOnPlot(this.selfId);
     }
 
     /** Our record to the party AND the world: the heartbeat, a newcomer's welcome, a new identity. */

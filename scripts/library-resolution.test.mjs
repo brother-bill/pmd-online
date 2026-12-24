@@ -200,9 +200,11 @@ test('pnpm-workspace.yaml is this root, over the nested libraries it compiles', 
     assert.match(workspace, /^frozenLockfile: true$/m);
     assert.match(workspace, /^publicHoistPattern:\n {2}- zod$/m);
     assert.match(workspace, /^ {2}'@angular\/build@\^21\.2\.0': 21\.2\.13$/m);
-    for (const override of ["'rxdb>firebase': '-'", "'rxdb>ajv'", "'ws@^8'", "'zod@^4': $zod"]) {
+    for (const override of ["'ws@^8'", "'zod@^4': $zod"]) {
         assert.ok(workspace.includes(override), override);
     }
+    // rxdb 17 needs no prune (doc 74 §8.5); only the test-only rxdb16 alias carries any.
+    assert.doesNotMatch(workspace, /^ {2}'rxdb>/m);
 });
 
 test('.gitmodules mounts the two library groups inside this root', () => {

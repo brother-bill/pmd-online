@@ -86,7 +86,7 @@ describe('a story run whose own tileset is missing still starts (2026-11-10)', (
 
         await expect(created).rejects.toBe(STOP);
         expect(dungeonLoader.exists).toHaveBeenCalledExactlyOnceWith('BackLanes');
-        expect(buildDungeon).toHaveBeenCalledExactlyOnceWith('ConcealedRuins', null);
+        expect(buildDungeon).toHaveBeenCalledExactlyOnceWith('ConcealedRuins', null, true);
         expect(dungeonLoader.load).not.toHaveBeenCalledWith(expect.anything(), 'BackLanes');
     });
 
@@ -109,7 +109,7 @@ describe('a story run whose own tileset is missing still starts (2026-11-10)', (
         exists.resolve(true);
 
         await expect(created).rejects.toBe(STOP);
-        expect(buildDungeon).toHaveBeenCalledExactlyOnceWith('BackLanes', null);
+        expect(buildDungeon).toHaveBeenCalledExactlyOnceWith('BackLanes', null, true);
         expect(crashReports.captureDegradation).not.toHaveBeenCalled();
     });
 
@@ -118,7 +118,7 @@ describe('a story run whose own tileset is missing still starts (2026-11-10)', (
 
         await expect(enter(phases)).rejects.toBe(STOP);
         expect(dungeonLoader.exists).not.toHaveBeenCalled();
-        expect(buildDungeon).toHaveBeenCalledExactlyOnceWith('TinyWoods', null);
+        expect(buildDungeon).toHaveBeenCalledExactlyOnceWith('TinyWoods', null, true);
         expect(crashReports.captureDegradation).not.toHaveBeenCalled();
     });
 });

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NEVER } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import {
     JOIN_ROOM,
     PartySessionService,

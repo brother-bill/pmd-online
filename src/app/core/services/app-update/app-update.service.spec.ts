@@ -374,6 +374,8 @@ describe('AppUpdateService', () => {
             expect(isStaleChunkError(new TypeError('Failed to fetch dynamically imported module: https://pmd-online.com/chunk-ABC.js'))).toBe(true);
             expect(isStaleChunkError(new TypeError('error loading dynamically imported module: https://pmd-online.com/chunk-ABC.js'))).toBe(true);
             expect(isStaleChunkError(new TypeError('Importing a module script failed.'))).toBe(true);
+            expect(isStaleChunkError(new Error('NG0750'))).toBe(true);
+            expect(isStaleChunkError('NG0750')).toBe(true);
             expect(isStaleChunkError(new TypeError('Failed to fetch'))).toBe(false);
             expect(isStaleChunkError(undefined)).toBe(false);
         });

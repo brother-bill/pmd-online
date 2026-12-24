@@ -31,9 +31,9 @@ describe('RestaurantResultsComponent pay lines', () => {
         newBest: false,
     };
 
-    function render(payout: RestaurantPayout, status: RestaurantResultsRun['status'], instant: typeof esInstant = key => key): HTMLElement {
+    function render(payout: RestaurantPayout, status: RestaurantResultsRun['status'] | null, instant: typeof esInstant = key => key): HTMLElement {
         const data: RestaurantResultsData = {
-            mode: 'run',
+            mode: status === null ? 'weekly' : 'run',
             host: true,
             payout,
             summary: {
@@ -47,7 +47,7 @@ describe('RestaurantResultsComponent pay lines', () => {
                 takings: 120,
                 stars: 1,
                 chefs: 1,
-                run: { day: 2, titleKey: 'story.restaurant.day.2.title', limit: 3, status, tomorrow: null },
+                run: status === null ? null : { day: 2, titleKey: 'story.restaurant.day.2.title', limit: 3, status, tomorrow: null },
             },
         };
         TestBed.configureTestingModule({
@@ -64,7 +64,7 @@ describe('RestaurantResultsComponent pay lines', () => {
         return fixture.nativeElement as HTMLElement;
     }
 
-    function payLines(payout: RestaurantPayout, status: RestaurantResultsRun['status']): string[] {
+    function payLines(payout: RestaurantPayout, status: RestaurantResultsRun['status'] | null): string[] {
         const host = render(payout, status);
         return [...host.querySelectorAll('.pay p')].map(p => p.textContent?.trim() ?? '');
     }
@@ -83,6 +83,28 @@ describe('RestaurantResultsComponent pay lines', () => {
             'lost',
         );
         expect(lines).toEqual(['story.restaurant.results.lastShare', 'story.restaurant.results.runPaid']);
+    });
+
+    describe('the Weekly Shift (§20.3)', () => {
+        const WEEKLY: RestaurantPayout = { ...PAYOUT, bank: null, paid: 120, weekly: { kept: true, newBest: true, best: { takings: 120, served: 4 } } };
+
+        it('says what the first try paid, and your best of the week', () => {
+            expect(payLines(WEEKLY, null)).toEqual([
+                'story.restaurant.results.paid',
+                'story.restaurant.weekly.newBest',
+                'story.restaurant.weekly.best',
+            ]);
+        });
+
+        it('says a replay pays nothing, and still shows the best that stands', () => {
+            const replay = { ...WEEKLY, share: 0, paid: 0, fresh: false, weekly: { kept: true, newBest: false, best: { takings: 640, served: 12 } } };
+            expect(payLines(replay, null)).toEqual(['story.restaurant.weekly.replay', 'story.restaurant.weekly.best']);
+        });
+
+        it('says a shift Dev tools touched was not kept', () => {
+            const touched = { ...WEEKLY, share: 0, paid: 0, fresh: false, weekly: { kept: false, newBest: false, best: null } };
+            expect(payLines(touched, null)).toEqual(['story.restaurant.weekly.notKept']);
+        });
     });
 
     it('names the star reward in Spanish, with its picture on that line only', () => {

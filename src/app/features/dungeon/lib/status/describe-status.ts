@@ -401,6 +401,12 @@ function heldItemRows(subject: StatusSubject): StatusModifierRow[] {
     }
     if (held?.dungeonZoom) rows.push(row('zoom', logLine('story.status.item.zoom')));
     if (held?.thrownPierce) rows.push(row('pierce', logLine('story.status.item.pierce')));
+    if (held?.thrownDamagePerLevel) {
+        rows.push(row('throw-power', logLine('story.status.item.throw-power', {
+            percent: round2(held.thrownDamagePerLevel * 100),
+            level: BALANCE.pierceBandThrowFromLevel,
+        })));
+    }
     if (held?.critBonus) {
         rows.push(row('crit', logLine('story.status.item.crit', { percent: round2(held.critBonus * 100) })));
     }

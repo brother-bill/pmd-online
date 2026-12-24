@@ -429,7 +429,7 @@ export const FISHING_POOLS: Record<FishTier, FishPoolEntry[]> = {
             "bst": 405,
             "baseSizeCm": 121,
             "stage": "mid",
-            "opensAtLevel": 37
+            "opensAtLevel": 38
         },
         {
             "species": "Lombre",
@@ -743,7 +743,7 @@ export const FISHING_POOLS: Record<FishTier, FishPoolEntry[]> = {
             "bst": 468,
             "baseSizeCm": 115,
             "stage": "final",
-            "opensAtLevel": 94
+            "opensAtLevel": 74
         },
         {
             "species": "Crawdaunt",
@@ -888,6 +888,14 @@ export const FISHING_POOLS: Record<FishTier, FishPoolEntry[]> = {
             "baseSizeCm": 105,
             "stage": "single",
             "opensAtLevel": 82
+        },
+        {
+            "species": "Barraskewda",
+            "dexNo": 847,
+            "bst": 490,
+            "baseSizeCm": 124,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Wugtrio",
@@ -1820,7 +1828,7 @@ export const FISHING_THEME_POOLS: Record<ThemeTag, Record<FishTier, FishPoolEntr
                 "bst": 405,
                 "baseSizeCm": 121,
                 "stage": "mid",
-                "opensAtLevel": 37
+                "opensAtLevel": 38
             },
             {
                 "species": "Palpitoad",
@@ -1878,7 +1886,7 @@ export const FISHING_THEME_POOLS: Record<ThemeTag, Record<FishTier, FishPoolEntr
                 "bst": 468,
                 "baseSizeCm": 115,
                 "stage": "final",
-                "opensAtLevel": 94
+                "opensAtLevel": 74
             },
             {
                 "species": "Crawdaunt",
@@ -2022,7 +2030,7 @@ export const FISHING_THEME_POOLS: Record<ThemeTag, Record<FishTier, FishPoolEntr
                 "bst": 405,
                 "baseSizeCm": 121,
                 "stage": "mid",
-                "opensAtLevel": 37
+                "opensAtLevel": 38
             },
             {
                 "species": "Palpitoad",
@@ -2064,7 +2072,7 @@ export const FISHING_THEME_POOLS: Record<ThemeTag, Record<FishTier, FishPoolEntr
                 "bst": 468,
                 "baseSizeCm": 115,
                 "stage": "final",
-                "opensAtLevel": 94
+                "opensAtLevel": 74
             },
             {
                 "species": "Relicanth",
@@ -2346,7 +2354,7 @@ export const FISHING_THEME_POOLS: Record<ThemeTag, Record<FishTier, FishPoolEntr
                 "bst": 405,
                 "baseSizeCm": 121,
                 "stage": "mid",
-                "opensAtLevel": 37
+                "opensAtLevel": 38
             },
             {
                 "species": "Mantyke",
@@ -2412,7 +2420,7 @@ export const FISHING_THEME_POOLS: Record<ThemeTag, Record<FishTier, FishPoolEntr
                 "bst": 468,
                 "baseSizeCm": 115,
                 "stage": "final",
-                "opensAtLevel": 94
+                "opensAtLevel": 74
             },
             {
                 "species": "Relicanth",
@@ -2572,7 +2580,7 @@ export const FISHING_THEME_POOLS: Record<ThemeTag, Record<FishTier, FishPoolEntr
                 "bst": 405,
                 "baseSizeCm": 121,
                 "stage": "mid",
-                "opensAtLevel": 37
+                "opensAtLevel": 38
             },
             {
                 "species": "Palpitoad",
@@ -2622,7 +2630,7 @@ export const FISHING_THEME_POOLS: Record<ThemeTag, Record<FishTier, FishPoolEntr
                 "bst": 468,
                 "baseSizeCm": 115,
                 "stage": "final",
-                "opensAtLevel": 94
+                "opensAtLevel": 74
             },
             {
                 "species": "Crawdaunt",

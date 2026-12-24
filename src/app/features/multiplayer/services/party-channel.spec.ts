@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { MessageAction } from 'trystero';
+import type { MessageAction } from '../lib/room-transport';
 
 /** Trystero's send options, as its `MessageAction` declares them. */
 type SendOptions = Parameters<MessageAction['send']>[1];
@@ -50,7 +50,7 @@ describe('channelSend', () => {
     });
 });
 
-/** Trystero 0.26's action-wire error: an `Error` with a `kind`. */
+/** Trystero 0.27's action-wire error: an `Error` with a `kind`. */
 const trysteroError = (kind: string, message: string) => Object.assign(new Error(message), { kind });
 
 describe('classifySendFailure', () => {

@@ -244,17 +244,32 @@ export function auditNoticePackages(
     };
 }
 
-/** The build check's audit: what ships at the boundary, against what ships at all. */
+/**
+ * Declared packages whose entry is one `export * from` another package of
+ * the same project, and the package that holds the code. Since Trystero 0.27
+ * marks its entry free of side effects, esbuild links past it: only
+ * `@trystero-p2p/nostr` and what that needs are in `stats.json`, though the
+ * app imports `trystero` and that is the name to credit.
+ */
+export const RE_EXPORTING_PACKAGES: Readonly<Record<string, string>> = { trystero: '@trystero-p2p/nostr' };
+
+/**
+ * The build check's audit: what ships at the boundary, against what ships at
+ * all. A re-exporting package ships when the package behind it does.
+ */
 export function auditShippedNotices(
     named: readonly string[],
     boundary: DependencyBoundary,
     shipped: readonly string[],
+    reExporting: Readonly<Record<string, string>> = RE_EXPORTING_PACKAGES,
 ): NoticeAudit {
     const atBoundary = new Set([...boundary.declared, ...boundary.peers]);
+    const behind = Object.keys(reExporting).filter(name => atBoundary.has(name) && shipped.includes(reExporting[name]));
+    const all = [...new Set([...shipped, ...behind])];
     return auditNoticePackages(
         named,
-        shipped.filter(name => atBoundary.has(name)),
-        shipped,
+        all.filter(name => atBoundary.has(name)),
+        all,
     );
 }
 

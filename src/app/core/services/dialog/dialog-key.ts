@@ -18,13 +18,15 @@ import type { Provider, Type } from '@angular/core';
  * The feature says which component the key is, next to the component:
  *
  * ```ts
- * export function provideStorageDialog(): Provider {
- *     return provideDialog(StorageDialogComponent);
+ * export function provideSettingsDialog(): Provider {
+ *     return provideDialog(SettingsDialogComponent);
  * }
  * ```
  *
  * and `app.config.ts` calls it (`shell/app-seams.spec.ts` fails if it does
- * not). Opening a key nobody registered throws, by name.
+ * not). That puts the component on the start-up path, so a dialog only a
+ * scene opens is registered by the scenes' chunk instead (`registerDialog`,
+ * `shell/world-dialogs.ts`). Opening a key nobody registered throws, by name.
  *
  * A dialog opened only inside its own feature needs no key.
  */
@@ -62,14 +64,36 @@ export interface DialogRegistration {
 /** Every registered key. Filled by `provideDialog`. */
 export const DIALOG_REGISTRATIONS = new InjectionToken<readonly DialogRegistration[]>('DIALOG_REGISTRATIONS');
 
+function registrationFor<D, R>(component: KeyedDialog<D, R>, defaults?: KeyedDialogDefaults): DialogRegistration {
+    return { key: component.dialogKey as DialogKey<unknown, unknown>, component, defaults };
+}
+
 /** This component is the dialog its `dialogKey` names. */
 export function provideDialog<D, R>(component: KeyedDialog<D, R>, defaults?: KeyedDialogDefaults): Provider {
-    const registration: DialogRegistration = {
-        key: component.dialogKey as DialogKey<unknown, unknown>,
-        component,
-        defaults,
-    };
-    return { provide: DIALOG_REGISTRATIONS, multi: true, useValue: registration };
+    return { provide: DIALOG_REGISTRATIONS, multi: true, useValue: registrationFor(component, defaults) };
+}
+
+/**
+ * The dialogs that came with a lazily loaded chunk, by the key object itself:
+ * a key names one component for good, so this says nothing about any one
+ * injector.
+ */
+const loadedDialogs = new WeakMap<DialogKey<unknown, unknown>, DialogRegistration>();
+
+/**
+ * `provideDialog` for a component that ships in a lazy chunk: the chunk calls
+ * it as its module loads (`shell/world-dialogs.ts`), because an injector is
+ * built before the chunk is in. What an injector provides for the same key
+ * wins, which is how a spec puts a stand-in there.
+ */
+export function registerDialog<D, R>(component: KeyedDialog<D, R>, defaults?: KeyedDialogDefaults): void {
+    const registration = registrationFor(component, defaults);
+    loadedDialogs.set(registration.key, registration);
+}
+
+/** What a loaded chunk registered for `key`, if one did. */
+export function loadedDialog(key: DialogKey<unknown, unknown>): DialogRegistration | undefined {
+    return loadedDialogs.get(key);
 }
 
 /**

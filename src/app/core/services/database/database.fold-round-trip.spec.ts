@@ -251,17 +251,21 @@ describe('the fold round trip (doc 74 §7.1): a pre-merge save opened by the swi
 
     it('a quizAnswers migration left half done: v0 and v1 both stored, and the v1 row wins', async () => {
         const name = uniqueDbName('fold-rt-quiz');
-        // The pre-merge build at v0 wrote two answers...
+        // The pre-merge build at v0 wrote two answers, then a build at v1
+        // opened it, never finished migrating, and wrote the shared answer
+        // again at v1. rxdb 16 allowed that write; rxdb 17 refuses any write
+        // while a migration is pending (COL25), so the v1 row is written
+        // FIRST, before the v0 storage exists, and the v0 rows after it. What
+        // is stored is the same. The cross-version spec writes it in the real
+        // order, with rxdb 16 (doc 74 §7.5).
+        await writeBatch(name, { quizAnswers: retiredCreator('quizAnswers', 1) }, {
+            quizAnswers: [{ id: 'q-shared', questionId: 'q1', selectedOption: 3, timestamp: '2026-12-02T00:00:00.000Z' }],
+        });
         await writeBatch(name, { quizAnswers: retiredCreator('quizAnswers', 0) }, {
             quizAnswers: [
                 { id: 'q-shared', questionId: 'q1', selectedOption: 1, timestamp: AT },
                 { id: 'q-v0-only', questionId: 'q2', selectedOption: 2, timestamp: AT },
             ],
-        });
-        // ...then a build at v1 opened it, never finished migrating, and
-        // wrote the shared answer again at v1.
-        await writeBatch(name, { quizAnswers: retiredCreator('quizAnswers', 1) }, {
-            quizAnswers: [{ id: 'q-shared', questionId: 'q1', selectedOption: 3, timestamp: '2026-12-02T00:00:00.000Z' }],
         });
 
         const db = await openToday(name);

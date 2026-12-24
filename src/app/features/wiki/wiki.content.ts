@@ -52,7 +52,7 @@ import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemo
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../colosseum/lib/colosseum-consumables';
 import { OFFERED_KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
-import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/colosseum-opponents';
+import { FINAL_BOUT, opponentLevelFor } from '../colosseum/lib/colosseum-opponents';
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { itemSources } from '../../shared/lib/items/treasure-rates';
@@ -1701,11 +1701,6 @@ export const COLOSSEUM_TURN_LIMIT = COLOSSEUM.teamCap * 2 >= COLOSSEUM.turnLimit
     ? COLOSSEUM.turnLimitLarge
     : COLOSSEUM.turnLimit;
 
-/** The hop-in bell's chance in bout `bout`. */
-export function colosseumHopChance(bout: number): number {
-    return COLOSSEUM.hopInChance[Math.min(ladderRowFor(bout), COLOSSEUM.hopInChance.length - 1)] ?? 0;
-}
-
 const COLOSSEUM_BOUTS = Array.from({ length: COLOSSEUM.bouts }, (_, bout) => bout);
 
 const COLOSSEUM_PURSE_MAX = COLOSSEUM.prizes.slice(0, FINAL_BOUT).reduce((sum, prize) => sum + prize, 0);
@@ -1725,10 +1720,9 @@ export const COLOSSEUM_RUN_CEILING = COLOSSEUM_PURSE_MAX * COLOSSEUM.finalBetMul
 
 export const COLOSSEUM_CARD_TABLE: WikiTable = {
     caption: 'The card. Your army fights at its bout’s level; the opponent averages the level shown.',
-    headings: ['Bout', 'Your army', 'Opponent', 'Your level', 'Opponent level', 'Pit (tiles)', 'Hop-in bell', 'A win pays'],
+    headings: ['Bout', 'Your army', 'Opponent', 'Your level', 'Opponent level', 'Pit (tiles)', 'A win pays'],
     rows: COLOSSEUM_BOUTS.map(bout => {
         const [w, h] = COLOSSEUM.pits[bout]!;
-        const chance = colosseumHopChance(bout);
         return [
             colosseumBoutName(bout),
             String(Math.min(COLOSSEUM.teamCap, COLOSSEUM.armyCap[bout]!)),
@@ -1736,7 +1730,6 @@ export const COLOSSEUM_CARD_TABLE: WikiTable = {
             String(COLOSSEUM.armyLevel[bout]),
             `about ${opponentLevelFor(bout)}`,
             `${w} × ${h}`,
-            chance <= 0 ? 'never' : chance >= 1 ? 'always' : `about ${percent(chance)}`,
             bout === FINAL_BOUT
                 ? `${commas(COLOSSEUM.finalPrize)} P bonus`
                 : `${commas(COLOSSEUM.prizes[bout] ?? 0)} P to the purse`,
@@ -3605,7 +3598,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Taking control', paragraphs: [
                 'A bout plays at 1×, 2× or 3× and can be paused.',
-                `In some bouts a bell rings, and you may take control of one fighter. You get ${COLOSSEUM.hopInPerRun} hop-ins a run. Pick a move and a target, or hand the fighter back.`,
+                'You may take control of one of your fighters in every bout, from turn 1. Pick a move and a target each turn, switch to another fighter, or hand it back.',
             ] },
             { title: 'Kit pieces', paragraphs: [
                 `Your kit holds ${COLOSSEUM.kitSlots} pieces, and each works on your whole army every bout.`,

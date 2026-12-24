@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, NEVER } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { WorldRosterEntry } from '@singularity/pmd-contracts';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import { FakeWorldSocket } from '../../../../testing/fake-world-socket';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { WorldRoom } from '../lib/world-room';

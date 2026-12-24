@@ -312,6 +312,39 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         expect(again.pouch()).toEqual([]);
     });
 
+    it('plays a seed at the bell and an order on turn 1 of bout 1; a reload replays both (doc 64 §2.2)', async () => {
+        const service = await started();
+        expect(await service.grantTestItems([{ item: 'blast_seed', count: 1 }])).toBe(true);
+        expect(await service.startBout()).toBe(true);
+        const seed = service.receipt()!.boutRecord!.seed;
+        const untouched = service.openBoutPlan()!;
+        expect(service.hopInBellTurn()).toBe(1);
+        const foe = untouched.opening.find(e => untouched.sides.get(e.id) === 'blue')!.id;
+        expect(await service.useItem(seed, { turn: 0, item: 'blast_seed', target: foe })).toBe(true);
+        const used = service.openBoutPlan()!;
+        expect(await service.openHopIn(seed)).toBe(true);
+        // Opening control moves nothing in the bout; the order does.
+        expect(service.openBoutPlan()!.turns).toEqual(used.turns);
+        expect(await service.saveHopOrder(seed, { turn: 1, id: 'r0', type: 'wait' })).toBe(true);
+        const plan = service.openBoutPlan()!;
+        expect(plan.turns[0]!.some(e => e.k === 'item' && e.targets[0] === foe)).toBe(true);
+        expect(plan.turns[0]!.some(e => e.k === 'step' && e.id === 'r0')).toBe(false);
+        expect(plan.turns).not.toEqual(used.turns);
+
+        const again = await reloaded();
+        expect(again.receipt()).toEqual(service.receipt());
+        const live = again.openLiveBout()!;
+        const turns: (typeof plan.turns)[number][] = [];
+        while (!live.sim.result) turns.push(live.step());
+        expect(turns).toEqual(plan.turns);
+        // Turn 1 cannot be ordered twice, and the next turn still can.
+        expect(await again.saveHopOrder(seed, { turn: 1, id: 'r0', type: 'wait' })).toBe(false);
+        expect(await again.saveHopOrder(seed, { turn: 2, id: 'r0', type: 'wait' })).toBe(true);
+        const settled = again.openBoutPlan()!;
+        expect(await again.settle(seed)).toBe(true);
+        expect(again.receipt()!.last?.winner).toBe(settled.result.winner);
+    });
+
     describe('the Daily Card (doc 64 §16.3)', () => {
         const NEXT_DAY = '2026-10-30';
 

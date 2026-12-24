@@ -19,7 +19,7 @@ import { offlineSeeds, saltedSeeds } from '../../../shared/lib/run-seeds/run-see
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { FeatureGateService } from '../../town/services/feature-gate.service';
 import { fakeFeatureGates } from '../../../../testing/fake-feature-gates';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../../multiplayer/lib/room-transport';
 import { JOIN_ROOM, PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DungeonSpawnTablesService } from './dungeon-spawn-tables.service';

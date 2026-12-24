@@ -654,6 +654,30 @@ describe('boundHomeSnapshot (doc 22 §6.1: the 12 KB party budget)', () => {
     });
 });
 
+describe('the home of the furniture packs in the snapshot', () => {
+    const pack = {
+        rooms: [{ id: 1, x: 0, z: 0, w: 6, d: 5, kind: 'livingRoom', floor: 164, looks: { left: 1, back: 1, right: 1, front: 1 } }],
+        ways: {}, pieces: [{ f: 1, n: 'R1_Sofa_1', x: 1, z: 1 }],
+    };
+
+    it('comes through, and one that is not a home leaves the old rooms to show', () => {
+        expect(sanitizeHomeSnapshot({ ...validSnapshot(), pack })?.pack).toEqual(pack);
+        for (const bad of [null, 'home', {}, { ...pack, rooms: [] }, { ...pack, pieces: [{ f: 1 }] }, { ...pack, pieces: [{ ...pack.pieces[0], o: 0 }] }]) {
+            const snapshot = sanitizeHomeSnapshot({ ...validSnapshot(), pack: bad });
+            expect(snapshot).not.toHaveProperty('pack');
+            expect(snapshot?.rooms).toHaveLength(1);
+        }
+    });
+
+    it('takes nothing from the old rooms\' budget, and is what the upload carries', () => {
+        const full = { ...pack, pieces: Array.from({ length: HOME_LIMITS.packPieces }, (_, i) => ({ f: 1, n: 'R1_Sofa_1', c: i + 1, x: 1, z: 1 })) };
+        const snapshot = { ...validSnapshot(), pack: full };
+        expect(homeSnapshotBytes(snapshot)).toBeGreaterThan(BALANCE.homeSnapshotMaxBytes);
+        expect(boundHomeSnapshot(snapshot)).toEqual(snapshot);
+        expect(PmdHomeSchema.parse(publishableHomeSnapshot(snapshot))).toMatchObject({ pack: full });
+    });
+});
+
 describe('a live host\'s friend plots in the snapshot (doc 22 §6.4)', () => {
     const owner = { userId: 2, teamName: 'Team 2', alias: 'Calm Eevee #2', aliasAvatar: 'Eevee', leaderSpecies: 'Eevee', rankTier: 2 };
     const piece = (i: number) => ({ instanceId: `crate-placed-on-a-friend-plot-number-${i}`, furnitureId: 'crate', x: i % 9, y: Math.floor(i / 9), rot: 0, layer: 'object' });

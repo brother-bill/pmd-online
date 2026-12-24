@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { altcolorLooksOf, lookChoices, lookForm, nextLook } from './altcolor-look';
+import { altcolorLooksOf, lookChoices, lookForm, lookKind, nextLook } from './altcolor-look';
 
 /**
  * A Pokémon's look (player request 2026-12-15): alt n of its species'
@@ -81,5 +81,32 @@ describe('nextLook', () => {
     it('steps a stale look to the first choice, and has nothing without choices', () => {
         expect(nextLook(3, [1])).toBe(1);
         expect(nextLook(1, [])).toBeNull();
+    });
+});
+
+/**
+ * Original colors (owner 2026-12-19: "why not original colors too? ... For
+ * example Magearna"; player report: "I can't change Magearna to the Original
+ * form"). A look is any recolor of rule class `look`, so Magearna's
+ * SpriteCollab `Original` (0801/0001, with its shiny) is its look 1, read off
+ * the generated table like any altcolor.
+ */
+describe('original colors', () => {
+    it('Magearna can pick Original, in either coat', () => {
+        expect(lookChoices({ species: 'Magearna' })).toEqual([1]);
+        expect(lookChoices({ species: 'Magearna', shiny: true })).toEqual([1]);
+        expect(lookKind('Magearna', 1)).toBe('original');
+    });
+
+    it('draws Original as form 0001, the coat a shiny carries over (`<form>/0001` at pick time)', () => {
+        expect(lookForm({ species: 'Magearna', look: 1 })).toBe('0001');
+        expect(lookForm({ species: 'Magearna', shiny: true, look: 1 })).toBe('0001');
+    });
+
+    it('an altcolor is kind alt, and a look a species lacks has no kind', () => {
+        expect(lookKind('Bulbasaur', 1)).toBe('alt');
+        expect(lookKind('Magearna', 2)).toBeNull();
+        expect(lookKind('Venusaur', 1)).toBeNull();
+        expect(lookKind('Magearna', 0)).toBeNull();
     });
 });

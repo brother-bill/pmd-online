@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { Browser, BrowserContext } from '@playwright/test';
 import { test as base } from '@playwright/test';
 import { runScriptCommand } from '../../scripts/lib/package-manager.mjs';
+import { routeBuildFiles } from './asset-mirror';
 import { AssetDiskCache, LOCAL_ASSET_PATH, cdnUrlFor } from './asset-mirror-core';
 import { AssetFetchQueue, CommunityAssetSource, communityAssetCacheDir } from './node-asset-fetch';
 import type { AssetFetchFailure } from './node-asset-fetch';
@@ -183,6 +184,7 @@ export async function communityContext(browser: Browser): Promise<{ context: Bro
         outbound.attempts.push(`${route.request().method()} ${url}`);
         return route.abort('blockedbyclient');
     });
+    await routeBuildFiles(context);
     await context.routeWebSocket(url => !staysLocal(url.href), socket => {
         outbound.attempts.push(`WebSocket ${socket.url()}`);
         return socket.close();

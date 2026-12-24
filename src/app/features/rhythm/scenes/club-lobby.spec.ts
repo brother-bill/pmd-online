@@ -101,3 +101,54 @@ describe("the star's nameplate", () => {
         expect(starLobbyLine(ROOM, 'peer-a')).toBeNull();
     });
 });
+
+/**
+ * "Cannot read properties of null (reading 'drawImage')" (error reports read
+ * 2026-12-23): the scene object is reused, and a second visit's first frames
+ * wrote the nameplate into the first visit's label, destroyed with its room,
+ * because the star had not loaded and made a new one yet.
+ */
+describe('the nameplate label goes with its visit', () => {
+    /** Every property another one, every call returns one, and never a thenable. */
+    const inert: unknown = new Proxy(function inertFn() { /* inert */ }, {
+        get: (_target, key) => (key === 'then' ? undefined : key === Symbol.toPrimitive ? () => '' : inert),
+        apply: () => inert,
+    });
+
+    it('is not written to before the next visit makes its own, which then gets the line', () => {
+        const label = () => {
+            const made = { setText: vi.fn((_text: string) => made), setVisible: vi.fn(() => made) };
+            return made;
+        };
+        const first = label();
+        let nameplate = 'Azurill 3/8';
+        const fields: Record<string, unknown> = {
+            starLobbyLabel: first,
+            starLobbyText: '',
+            clubVisitId: 1,
+            danceTimers: [],
+            reflections: [],
+            ghostMirrorSources: new Set(),
+            rhythm: { roomRun: () => ROOM, active: () => false, closeDiscovery: vi.fn() },
+            session: { selfId: 'peer-self' },
+            trans: { instant: () => nameplate },
+        };
+        const scene = new Proxy(Object.assign(Object.create(ClubScene.prototype) as object, fields), {
+            get: (target, key, receiver) => (key in target ? Reflect.get(target, key, receiver) as unknown : inert),
+        }) as unknown as { updateStarLobby(): void; onShutdown(): void; starLobbyLabel: unknown };
+
+        scene.updateStarLobby();
+        expect(first.setText).toHaveBeenCalledExactlyOnceWith('Azurill 3/8');
+
+        scene.onShutdown();
+        // A destroyed Phaser text throws on a new string.
+        first.setText.mockImplementation(() => { throw new TypeError("Cannot read properties of null (reading 'drawImage')"); });
+        nameplate = 'Azurill 4/8';
+        expect(() => scene.updateStarLobby()).not.toThrow();
+
+        const second = label();
+        scene.starLobbyLabel = second;
+        scene.updateStarLobby();
+        expect(second.setText).toHaveBeenCalledExactlyOnceWith('Azurill 4/8');
+    });
+});

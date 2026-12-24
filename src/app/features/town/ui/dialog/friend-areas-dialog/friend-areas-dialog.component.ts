@@ -11,8 +11,7 @@ import { friendAreaNameKey, type FriendAreaSlug } from '../../../../../shared/li
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { FRIEND_AREAS_DIALOG } from '../../../../../core/dialogs/friend-areas.dialog';
 import type { FriendAreasMode } from '../../../../../core/dialogs/friend-areas.dialog';
-import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
-import type { Provider } from '@angular/core';
+import { injectDialogData, injectDialogRef } from '../../../../../core/services/dialog/dialog-key';
 import { pokemonName, type Nicknamed } from '../../../../../shared/lib/team/pokemon-nickname';
 
 /**
@@ -357,9 +356,4 @@ export class FriendAreasDialogComponent {
         this.views.set(views);
         this.money.set(profile.money);
     }
-}
-
-/** `FRIEND_AREAS_DIALOG` is this component. Provided once, in `app.config.ts`. */
-export function provideFriendAreasDialog(): Provider {
-    return provideDialog(FriendAreasDialogComponent);
 }

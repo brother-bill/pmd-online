@@ -4,6 +4,8 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { PACK_HOME_MOST, emptyPackHome, readPackHome, type KeptRoom, type PackHome } from '../view-3d/rooms/pack-home';
+import { BIG_HOME } from '../view-3d/rooms/pack-room';
+import { HomeService } from './home.service';
 
 /**
  * The home of the art packs as it is saved: the rooms the player built, what
@@ -16,6 +18,7 @@ export class PackHomeService {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly crashes = inject(CrashReportService);
+    private readonly visitors = inject(HomeService);
     private readonly record = signal<PackHome>(emptyPackHome());
     /** Changes still on their way to the save: what they wrote is shown already. */
     private writing = 0;
@@ -64,11 +67,14 @@ export class PackHomeService {
     /** Keep a room's plan, or its furniture (null: as it comes). */
     keepRoom(id: string, { plan, pieces }: { readonly plan?: KeptRoom['plan']; readonly pieces?: KeptRoom['pieces'] | null }): void {
         const short = (value: number): number => Math.round(value * 1000) / 1000;
-        this.change(home => {
+        this.update(home => {
             const was = home.rooms[id] ?? {};
             const kept = pieces === undefined ? was.pieces : pieces?.map(piece => ({ ...piece, x: short(piece.x), y: short(piece.y), z: short(piece.z), turn: short(piece.turn) }));
             return { ...home, rooms: { ...home.rooms, [id]: { ...((plan ?? was.plan) && { plan: plan ?? was.plan }), ...(kept && { pieces: kept }) } } };
-        });
+        }).then(() => {
+            // Visitors are given the home as it now is in the save.
+            if (id === BIG_HOME.id) this.visitors.markDirty();
+        }).catch(this.crashes.reportRejection('PackHomeService.keepRoom'));
     }
 
     /** Whether the player owns as many kinds of furniture as a home keeps; more of a kind they have always fits. */

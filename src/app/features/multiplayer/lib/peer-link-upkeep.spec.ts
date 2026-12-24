@@ -121,7 +121,7 @@ class FakeLink extends EventTarget {
 }
 
 /**
- * Trystero 0.26's close on a link state (`peer.mjs`, `handleConnectionStateChange`),
+ * Trystero 0.27's close on a link state (`peer.mjs`, `handleConnectionStateChange`),
  * installed the way it installs it: assigned to `onconnectionstatechange` and
  * added again for ICE. `failed` closes at once; `disconnected` closes 5 s
  * later if the link still reads it; `checking` or `connected` clears that.
