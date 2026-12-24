@@ -7192,7 +7192,8 @@
             },
             "row": {
                 "town": "Usable",
-                "town_aria": "se puede usar en el pueblo"
+                "town_aria": "se puede usar en el pueblo",
+                "held_by": "Lo lleva {{name}}"
             }
         },
         "shop": {
@@ -17668,6 +17669,7 @@
             "use": "Usar…",
             "use-aria": "Usar {{item}} en un Pokémon",
             "menu_hint": "Toca, pulsa Intro o Ⓐ para usarlo en un Pokémon.",
+            "menu_hint_take": "Toca, pulsa Intro o Ⓐ para devolverlo a la bolsa.",
             "in-party": "(equipo)",
             "no-roster": "Aún no tienes Pokémon en tu equipo.",
             "left": {
