@@ -81,6 +81,8 @@ export interface PitSimOptions {
     careless?: boolean;
     /** The run stops, unbeaten, past this floor. */
     lastFloor: number;
+    /** As `SimOptions.sleepPercent`: a what-if for the sleeping wild Pokémon. */
+    sleepPercent?: (dungeonLevel: number) => number;
 }
 
 export interface PitSimRun {
@@ -93,6 +95,10 @@ export interface PitSimRun {
     bought: number;
     /** The leader's level when the run ended. */
     level: number;
+    /** Leader faints, wild Pokémon met and how many of them were asleep (`SimRun`). */
+    faints: number;
+    met: number;
+    metAsleep: number;
 }
 
 /** The share of its PP a member drinks a Max Elixir under. */
@@ -110,6 +116,7 @@ export class PitRunSim extends OpeningRunSim {
             dungeonId: pitSegmentDef(1).id,
             seed: pit.seed,
             players: pit.players.map(player => ({ ...player, level: PIT_ENTRY_LEVEL })),
+            sleepPercent: pit.sleepPercent,
         });
     }
 
@@ -132,7 +139,11 @@ export class PitRunSim extends OpeningRunSim {
                 break;
             }
         }
-        return { reached, restFloors: this.restFloors, turnsRested: this.turnsRested, bought: this.bought, level: this.finish().endLevels[0] ?? 0 };
+        const { endLevels, leaderFaints, met, metAsleep } = this.finish();
+        return {
+            reached, restFloors: this.restFloors, turnsRested: this.turnsRested, bought: this.bought,
+            level: endLevels[0] ?? 0, faints: leaderFaints, met, metAsleep,
+        };
     }
 
     private enter(floor: number): void {

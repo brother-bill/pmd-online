@@ -13,6 +13,7 @@ import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../lib/turn-system/dungeon-turn.store';
 import { enInstant } from '../../../../../testing/en-pack';
 import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
+import type { PortraitLooks } from '../../../../shared/lib/portraits/species-portrait';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 
 /**
@@ -64,6 +65,8 @@ interface RenderOptions {
     /** The leader's `formeSpecies` (Relic Song's 'Meloetta-Pirouette'). */
     formeSpecies?: string;
     speciesName?: string;
+    /** The leader's `looks`: its arrived form, its look, its spots. */
+    looks?: PortraitLooks;
     /** What the portrait loader is asked for, per dex id. */
     manifests?: Record<string, unknown>;
 }
@@ -81,6 +84,7 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
         earnsExp = true,
         formeSpecies,
         speciesName = 'Charmander',
+        looks,
         manifests = {},
     } = options;
     TestBed.resetTestingModule();
@@ -97,6 +101,7 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
                         ...(formeSpecies ? { formeSpecies } : {}),
                         isPlayer: true,
                         isShiny: shiny,
+                        ...(looks ? { looks } : {}),
                         statuses,
                         stats,
                     }),
@@ -261,6 +266,27 @@ describe('the leader’s face is the forme its body is in', () => {
         expect(await faceOf({ formeSpecies: 'Meloetta-Pirouette', manifests: aria })).toBe(
             'https://cdn.test/portraits/0648/0000/Normal.png',
         );
+    });
+
+    const manifestOf = (id: string, ...keys: string[]) => ({
+        [id]: {
+            id,
+            variants: Object.fromEntries(keys.map(key => [key, { traits: ['Normal'], path: key.split('/').join('_') }])),
+        },
+    });
+
+    it('draws the form it arrived as, its alternate colors, and a female forme', async () => {
+        const unown = manifestOf('0201', '0000', '0001');
+        expect(await faceOf({ speciesName: 'Unown', looks: { arrivedAs: { name: 'Unown-B' } }, manifests: unown }))
+            .toBe('https://cdn.test/portraits/0201/0001/Normal.png');
+        const bulbasaur = manifestOf('0001', '0000', '0000/0001', '0001', '0001/0001');
+        expect(await faceOf({ speciesName: 'Bulbasaur', looks: { look: 1 }, manifests: bulbasaur }))
+            .toBe('https://cdn.test/portraits/0001/0001/Normal.png');
+        expect(await faceOf({ speciesName: 'Bulbasaur', looks: { look: 1 }, shiny: true, manifests: bulbasaur }))
+            .toBe('https://cdn.test/portraits/0001/0001_0001/Normal.png');
+        const meowstic = manifestOf('0678', '0000', '0000/0000/0002');
+        expect(await faceOf({ speciesName: 'Meowstic-F', manifests: meowstic }))
+            .toBe('https://cdn.test/portraits/0678/0000_0000_0002/Normal.png');
     });
 });
 

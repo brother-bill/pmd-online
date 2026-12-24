@@ -15,7 +15,7 @@ PMD semantics (turn-based durations, not battle-based):
 
 | Status | Effect per turn | Duration | Cure |
 |---|---|---|---|
-| Sleep | Skip turn; wake early if hit (50%) | 3–6 turns | Chesto Berry, Heal Seed, Lum Berry, wake |
+| Sleep | Skip turn; wake early if hit (50%) | 3–6 turns; no timer on a wild Pokémon asleep since the floor began, which wakes when approached or hurt (doc 02 §5.2) | Chesto Berry, Heal Seed, Lum Berry, wake |
 | Poison | −2 HP at the end of the next turn, then every 20 turns (EoS); no natural regen | until cured/floor end | Pecha Berry, Heal Seed, Lum Berry |
 | Bad Poison | −6 HP at the end of the next turn, then every 5 turns (EoS), flat, never escalates; no natural regen | until cured | Pecha Berry, Heal Seed, Lum Berry |
 | Burn | −6 HP at the end of the next turn, then every 50 turns (EoS); every hit it lands, physical or special, ×204/256 (about ×0.8, EoS), except a Guts holder's | until cured | Rawst Berry, Heal Seed, Lum Berry |
