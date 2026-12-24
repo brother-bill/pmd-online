@@ -22,6 +22,12 @@ import type { Direction8 } from '../../../../shared/types/grid';
 /** One position report, stamped on the track's clock. */
 export interface GhostSnap {
     readonly t: number;
+    /**
+     * When the report landed on the wall clock, for a track whose `t` is not
+     * it. Phaser's frame delta is smoothed and capped, so on a slow machine
+     * a game-time clock measures a gap shorter than the peer had to run in.
+     */
+    readonly seenAt?: number;
     readonly x: number;
     readonly y: number;
     readonly dir?: Direction8;
@@ -112,11 +118,15 @@ export class InterpDelay {
 export class GhostTrack {
     private readonly snaps: GhostSnap[] = [];
     readonly delay: InterpDelay;
+    /** The instant last drawn (`sample`'s render time), or null before the first. */
+    private drawnT: number | null = null;
 
+    /** `runPxPerSecond` is the room's own sprint pace (the club's is scaled up). */
     constructor(
         first: GhostSnap,
         private readonly tuning: InterpTuning = BALANCE.ghostInterp,
         private readonly warpPx: number = BALANCE.townGhostWarpPx,
+        private readonly runPxPerSecond: number = BALANCE.walkerRunPxPerSecond,
     ) {
         this.delay = new InterpDelay(tuning);
         this.snaps.push(first);
@@ -134,12 +144,14 @@ export class GhostTrack {
     }
 
     /**
-     * A new report. A jump wider than `warpPx` (a station exit, a scene
-     * staging, a visit swap) empties the buffer so the body snaps there
-     * instead of skating across the map. A report after a long pause (a
-     * peer who stood still, then set off) holds the last position until
+     * A new report. A move no sprint explains (`reach`: a station exit, a
+     * scene staging, a visit swap) empties the buffer so the body snaps
+     * there instead of skating across the map. A report after a long pause
+     * (a peer who stood still, then set off) holds the last position until
      * one gap before it, so the walk starts where they started it rather
-     * than gliding over the whole pause.
+     * than gliding over the whole pause. A report that came after the body
+     * had already run out of track holds it until the instant last drawn:
+     * it sets off from where it stands on screen, not from partway along.
      */
     push(report: GhostSnap): void {
         const prev = this.latest();
@@ -149,7 +161,7 @@ export class GhostTrack {
         const moved = Math.hypot(snap.x - prev.x, snap.y - prev.y);
         const prevMoving = prev.mv === undefined ? moved > 0.5 : prev.mv === 1;
         this.delay.observe(snap.t, prevMoving);
-        if (moved > this.warpPx) {
+        if (moved > this.reach(prev, snap)) {
             this.snaps.length = 0;
             this.snaps.push(snap);
             return;
@@ -158,18 +170,34 @@ export class GhostTrack {
             this.snaps[this.snaps.length - 1] = snap;
             return;
         }
+        let holdT = this.drawnT ?? prev.t;
         if (snap.t - prev.t > this.tuning.maxGapMs) {
             const lead = this.delay.medianGap() ?? this.tuning.initialMs / this.tuning.multiple;
-            const holdT = Math.max(prev.t + 1, snap.t - lead);
-            if (holdT < snap.t) this.snaps.push({ ...prev, t: holdT });
+            holdT = Math.max(holdT, prev.t + 1, snap.t - lead);
         }
+        if (holdT > prev.t && holdT < snap.t) this.snaps.push({ ...prev, t: holdT });
         this.snaps.push(snap);
         while (this.snaps.length > this.tuning.maxSnaps) this.snaps.shift();
+    }
+
+    /**
+     * The furthest a report may be from the one before it and still be a
+     * walk: what a sprint covers in the time between them, plus `warpPx`.
+     * The time counts only up to `maxGapMs` (longer is a pause), and not at
+     * all for a peer standing at both ends, who sent nothing because they
+     * went nowhere: such a move is a warp however long they had stood.
+     */
+    private reach(prev: GhostSnap, next: GhostSnap): number {
+        if (prev.mv === 0 && next.mv === 0) return this.warpPx;
+        const seenGap = prev.seenAt === undefined || next.seenAt === undefined ? 0 : next.seenAt - prev.seenAt;
+        const gapMs = Math.min(this.tuning.maxGapMs, Math.max(next.t - prev.t, seenGap));
+        return this.warpPx + (this.runPxPerSecond * gapMs) / 1000;
     }
 
     /** Where the ghost is drawn at `now`: `delay.at(now)` in the past. */
     sample(now: number): GhostSample {
         const renderT = now - this.delay.at(now);
+        this.drawnT = renderT;
         const snaps = this.snaps;
         // Drop history well behind the render time (keep one anchor).
         while (snaps.length > 2 && snaps[1].t <= renderT) snaps.shift();
