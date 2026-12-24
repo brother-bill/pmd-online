@@ -109,15 +109,9 @@ export function rescueMissionAsPaid(mission: Mission, rpWithheld: boolean): Miss
     return rpWithheld ? { ...mission, reward: { ...mission.reward, rp: 0 } } : mission;
 }
 
-/**
- * A completion's answer. `throttled` is a 429: api-time's `rescue-write`
- * limit, thirty completions an hour. The rescue is kept and asked again as an
- * `unavailable` one is; only the words differ, because the guild did answer.
- */
 export type RescueCompletionResult =
     | { kind: 'success'; job: RescueJob; reward: RescueReward }
     | { kind: 'refused'; code: RescueCompletionRefusal }
-    | { kind: 'throttled' }
     | { kind: 'unavailable' };
 
 /**
@@ -494,7 +488,6 @@ export class RescueService {
                 ? { kind: 'success', job: answer.data, reward: rescueRewardWon(answer.data) }
                 : { kind: 'unavailable' };
         }
-        if (answer.refusal === 'rate-limited') return { kind: 'throttled' };
         // No such job (404): nobody holds a live claim on it, which is what
         // `claim-expired` says, and the lapsed-claim check that follows it
         // finds it off the board and lets the job go. As `unavailable` it was

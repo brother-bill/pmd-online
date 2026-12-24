@@ -1005,14 +1005,6 @@ describe('BulletinBoardDialogComponent', () => {
         expect(TestBed.inject(ItemGrantService).grant).not.toHaveBeenCalled();
     });
 
-    it('keeps a rescue the guild takes no more reports for this hour, and says so', async () => {
-        const h = await turnInRefused(h => h.complete.mockResolvedValue({ kind: 'throttled' }));
-        expect(h.notice).toBe('story.rescue.throttled');
-        expect(h.abandonMission).not.toHaveBeenCalled();
-        expect(h.setMissionStatus).not.toHaveBeenCalled();
-        expect(TestBed.inject(ItemGrantService).grant).not.toHaveBeenCalled();
-    });
-
     it('offers a lapsed claim again at the turn-in and keeps the job when it is claimed', async () => {
         const h = await turnInRefused(h => {
             h.complete.mockResolvedValue({ kind: 'refused', code: 'claim-expired' });

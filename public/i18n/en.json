@@ -1741,7 +1741,6 @@
             "keep-waiting": "Keep waiting",
             "wallet-back": "Your {{banked}} Poké from town is safe in the Persian Bank. The {{held}} Poké your team went down with is back in your purse.",
             "unavailable": "The rescue could not be confirmed. Try again.",
-            "throttled": "You have reported a lot of rescues in the last hour, so the guild can't confirm this one yet. It is kept, and will be confirmed and turned in for you later.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
             "claim-expired": "This rescue claim expired. No rescue reward is available.",
             "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be turned in for you as soon as it is, so there is nothing more to do.",
@@ -21225,7 +21224,6 @@
             },
             "rescue": {
                 "unavailable": "The guild could not be reached to confirm it. It will be confirmed and turned in for you when the guild answers.",
-                "throttled": "You have reported a lot of rescues in the last hour, so the guild can't confirm this one yet. It is kept, and will be confirmed and turned in for you later.",
                 "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
                 "claim-expired": "This rescue claim expired. No rescue reward is available.",
                 "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be confirmed and turned in for you.",

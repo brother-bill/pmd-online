@@ -150,22 +150,6 @@ describe('RescueConfirmService', () => {
         expect(confirmer.retrying(42)).toBe(false);
     });
 
-    it('keeps asking after a 429, spaced as an unanswered request is, until the guild confirms it', async () => {
-        const confirmer = setup();
-        const heard: number[] = [];
-        confirmer.confirmed$.subscribe(id => heard.push(id));
-        complete.mockResolvedValueOnce({ kind: 'throttled' }).mockResolvedValueOnce({ kind: 'throttled' }).mockResolvedValue(success);
-        expect(await confirmer.confirm(42)).toEqual({ kind: 'throttled' });
-        expect(confirmer.retrying(42)).toBe(true);
-        await vi.advanceTimersByTimeAsync(rescueConfirmBackoffMs(1));
-        expect(complete).toHaveBeenCalledTimes(2);
-        await vi.advanceTimersByTimeAsync(rescueConfirmBackoffMs(2) - 1);
-        expect(complete).toHaveBeenCalledTimes(2);
-        await vi.advanceTimersByTimeAsync(1);
-        expect(complete).toHaveBeenCalledTimes(3);
-        expect(heard).toEqual([42]);
-    });
-
     it('gives up after its bounded number of tries', async () => {
         const confirmer = setup();
         complete.mockResolvedValue(tooSoon);

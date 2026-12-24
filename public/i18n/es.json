@@ -477,7 +477,6 @@
             "keep-waiting": "Seguir esperando",
             "wallet-back": "Tus {{banked}} Poké del pueblo están a salvo en el Banco de Persian. Tu equipo cayó con {{held}} Poké, que vuelven a estar en tu monedero.",
             "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
-            "throttled": "Has informado de muchos rescates en la última hora, así que el gremio aún no puede confirmar este. Queda guardado: se confirmará y se entregará por ti más tarde.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
             "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
             "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se entregará por ti en cuanto se confirme, así que no tienes que hacer nada más.",
@@ -20664,7 +20663,6 @@
             },
             "rescue": {
                 "unavailable": "No se pudo contactar con el gremio para confirmarlo. Se confirmará y se entregará por ti cuando el gremio responda.",
-                "throttled": "Has informado de muchos rescates en la última hora, así que el gremio aún no puede confirmar este. Queda guardado: se confirmará y se entregará por ti más tarde.",
                 "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
                 "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
                 "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se confirmará y se entregará por ti.",
