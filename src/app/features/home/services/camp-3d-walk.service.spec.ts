@@ -98,6 +98,39 @@ describe('the camp pilot list (ticket #3303)', () => {
 });
 
 describe('Camp3dWalkService (ticket #3303)', () => {
+    describe('a plot on its way in (`coming`)', () => {
+        it('is told to the host until the view opens in its place', () => {
+            const { walk, flush } = setup();
+            walk.announce();
+            expect([walk.coming(), walk.isOpen()]).toEqual([true, false]);
+            walk.attachSource(source());
+            expect(walk.coming()).toBe(true);
+            flush();
+            expect([walk.coming(), walk.isOpen()]).toEqual([false, true]);
+        });
+
+        it('is over when the plot is left before it stood, or the device cannot draw it after all', async () => {
+            const left = setup({ block: 'no-webgl' }).walk;
+            left.announce();
+            left.attachSource(source());
+            expect(left.coming()).toBe(false);
+            left.announce();
+            await left.leavePlot();
+            expect(left.coming()).toBe(false);
+        });
+
+        it('fetches nothing where the camp stays 2D: the player chose it, or 3D failed', () => {
+            const { walk, preference } = setup();
+            preference.setRenderer('2d');
+            walk.announce();
+            expect(walk.coming()).toBe(false);
+            preference.setRenderer('3d');
+            walk.fail('timeout');
+            walk.announce();
+            expect(walk.coming()).toBe(false);
+        });
+    });
+
     beforeEach(() => {
         TestBed.resetTestingModule();
         localStorage.removeItem(CAMP_RENDERER_STORAGE_KEY);

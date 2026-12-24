@@ -41,6 +41,7 @@ import {
     NOTE_LABEL,
     PARENT_PATH,
     READER_FIGURES,
+    SECTION_LISTS,
     pages,
     englishWords,
     renderFigure,
@@ -128,8 +129,8 @@ test('every page renders the summary and every topic as an h2, with its paragrap
 test('every table renders its caption, scoped headings and every row', () => {
     for (const section of WIKI_SECTIONS) {
         const tables = section.topics.flatMap(topic => [topic.table, topic.extraTable, topic.more?.table].filter(t => t !== undefined));
-        // The finders' tables are their own (the tests below), not a topic's.
-        const rendered = [...docOf(section.id).querySelectorAll('main table')].filter(table => !table.closest('.spawn-finder, .floor-generation'));
+        // The finders' tables are their own (the tests below), and so is a section's list, not a topic's.
+        const rendered = [...docOf(section.id).querySelectorAll('main table')].filter(table => !table.closest('.spawn-finder, .floor-generation, .site-move-list'));
         assert.equal(rendered.length, tables.length, section.id);
         tables.forEach((table, i) => {
             const element = rendered[i];
@@ -147,6 +148,23 @@ test('every table renders its caption, scoped headings and every row', () => {
             });
         });
     }
+});
+
+test('a section with a list has it first, after links to every topic, whose heading ids stay as they were', () => {
+    assert.deepEqual(Object.keys(SECTION_LISTS), ['moves']);
+    const main = docOf('moves').querySelector('main')!;
+    const list = main.querySelector('.site-move-list')!;
+    const topics = WIKI_SECTIONS.find(section => section.id === 'moves')!.topics;
+    // Old links end in these: a new part of the page may not take one, and a retitled topic breaks one.
+    const kept = ['withheld-moves', 'range', 'move-ranks', 'pp-and-sealed-moves', 'recoil-weather-heals-and-growth'];
+    assert.deepEqual([...main.querySelectorAll('h2')].map(h2 => h2.id), [...kept, 'discussion-and-patch-notes']);
+    assert.deepEqual([...main.querySelectorAll('[id]')].filter(node => node.localName !== 'h2'), [], 'nothing else on the page takes an id');
+    const links = [...main.querySelectorAll('.site-lede + p a')];
+    assert.deepEqual(links.map(a => [a.getAttribute('href'), text(a)]), kept.map((id, i) => [`#${id}`, topics[i].title]));
+    const follows = (a: Element, b: Element) => (a.compareDocumentPosition(b) & 4) !== 0;
+    assert.ok(follows(links.at(-1)!, list), 'the links stand before the list');
+    assert.ok(follows(list, main.querySelector('h2')!), 'and the topics after it');
+    for (const section of WIKI_SECTIONS) if (section.id !== 'moves') assert.equal(docOf(section.id).querySelector('.site-move-list'), null, section.id);
 });
 
 test('the spawn finder is drawn as tables of the live index: every dungeon, every living Pokémon, and the rest', () => {

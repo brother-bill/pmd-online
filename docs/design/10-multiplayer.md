@@ -317,6 +317,16 @@ orbs matter in MP).
   back to town (`dungeon.log.party.went-home`). An escort client whose sprite
   fails on one screen stays in the shared floor state
   (`floorEscortSnapshots`), so it is never lost to the party.
+  A floor built solo has no shared state, so it could list no escort, and a
+  client on it went back to town once a teammate was there. When a party
+  forms with a client along, the scene now opens the shared state on the
+  floor as it stands (`handEscortToParty`), at the leader's own prompt or at
+  the stairs at the latest. The player who was out alone hosts it until a
+  teammate has taken it in (`startFloor`'s `alreadyPlayed`), and its partners
+  stay until the stairs, as above. A teammate who follows is told the run's
+  open jobs (`RunStartPayload.missions`) and what was taken on the floor
+  (`floorTaken`), and runs that list, not its own jobs for the dungeon, as
+  in any party.
   Mission escorts are shared floor entities: the host orders their movement,
   HP, defeat and floor-transition carry state separately from peer danger.
   Personal parties remain excluded because 8 players × 3 pokémon × enemies is

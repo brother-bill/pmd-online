@@ -1,6 +1,7 @@
 import { BALANCE } from '../../config/balance.config';
 import {
     forgetParty,
+    notePartyPeerId,
     recallParty,
     rememberParty,
     restoreParty,
@@ -109,6 +110,39 @@ describe('remembered party (reload → rejoin)', () => {
             touchParty({ floor: 3, x: 12, y: 7 }, NOW);
             rememberParty('QK7PW3', NOW + 1000);
             expect(recallParty(NOW + 1000)?.spot).toEqual({ floor: 3, x: 12, y: 7 });
+        });
+    });
+
+    describe('the peer ids we held in it', () => {
+        it('are kept in order through a heartbeat and a rejoin, each once', () => {
+            rememberParty('QK7PW3', NOW);
+            notePartyPeerId('first');
+            touchParty({ floor: 3, x: 12, y: 7 }, NOW);
+            touchParty(null, NOW);
+            rememberParty('QK7PW3', NOW);
+            notePartyPeerId('second');
+            notePartyPeerId('second');
+            expect(recallParty(NOW)?.peerIds).toEqual(['first', 'second']);
+        });
+
+        it('take back the ones a leave on the way in forgot, and stay few', () => {
+            rememberParty('QK7PW3', NOW);
+            notePartyPeerId('now', ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+            expect(recallParty(NOW)?.peerIds).toEqual(['b', 'c', 'd', 'e', 'f', 'g', 'h', 'now']);
+        });
+
+        it('go with the party, and need one', () => {
+            notePartyPeerId('nobody');
+            expect(recallParty(NOW)).toBeNull();
+            rememberParty('QK7PW3', NOW);
+            notePartyPeerId('first');
+            rememberParty('AB2CD3', NOW);
+            expect(recallParty(NOW)).toEqual({ code: 'AB2CD3', at: NOW });
+        });
+
+        it('leave out what is no id', () => {
+            localStorage.setItem('pmd.party.rejoin', JSON.stringify({ code: 'QK7PW3', at: NOW, peerIds: ['a', 7, '', null] }));
+            expect(recallParty(NOW)?.peerIds).toEqual(['a']);
         });
     });
 

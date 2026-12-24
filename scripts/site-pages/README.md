@@ -33,6 +33,7 @@ build's. The e2e and community builds do not run the generator.
 | `core/site.ts` | The site-wide facts: origin, footer notice, default share image, the game's linkable URLs |
 | `core/site.css` | The one stylesheet, written as `/static/site.<hash>.css` |
 | `pages/story-script/` | The Story script (#5818): every story line by act and scene, read-only; a line is suggested in the game's scene ledger (#6273) |
+| `pages/moves/` | `/wiki/moves/<type>/`, a page for each type, and `move-list.ts`: the list of every move that `pages/wiki-sections/` draws first on `/wiki/moves/`. On a phone its rows are short blocks (`.site-move-list` in `site.css`), not a table to scroll |
 | `pages/open-moves/` | `/wiki/open-moves/` (#7235): the moves and abilities still open, computed from the move and ability audit scripts on every build (never their committed docs); `openTopics()` lists what its rows' Discuss links open |
 | `pages/search/` | `/wiki/search/`: every page listed, and with its script (`search.ts`) the search results |
 | `core/spec-fixtures.ts` | What the core's specs share (a valid page, a throwaway build) |

@@ -100,10 +100,27 @@ export function playtimeRecordOf(raw: unknown): PmdPlaytimeRecord {
 export function addPlaytime(record: PmdPlaytimeRecord, deviceId: string, seconds: number): PmdPlaytimeRecord {
     const added = wholeSeconds(seconds);
     if (added === null || !isPlaytimeDeviceId(deviceId)) return record;
-    const before = Object.hasOwn(record.devices, deviceId) ? record.devices[deviceId] : 0;
-    const after = Math.min(before + added, Number.MAX_SAFE_INTEGER);
+    const after = Math.min(devicePlaytimeSeconds(record, deviceId) + added, Number.MAX_SAFE_INTEGER);
     const others = Object.entries(record.devices).filter(([id]) => id !== deviceId);
     return canonical([...others, [deviceId, after]], deviceId);
+}
+
+/**
+ * The record with `deviceId`'s entry raised from `base` to `base + seconds`,
+ * for seconds that may be in it already (`unsaved-playtime.ts`). The same
+ * object when the entry is there or past it, so raising twice adds once. Also
+ * the same when the entry is below `base`: an entry only ever rises, so this
+ * is not the save the seconds were counted into (it was replaced since).
+ */
+export function raisePlaytime(record: PmdPlaytimeRecord, deviceId: string, base: number, seconds: number): PmdPlaytimeRecord {
+    const entry = devicePlaytimeSeconds(record, deviceId);
+    if (entry < base) return record;
+    return addPlaytime(record, deviceId, Math.max(0, base + seconds - entry));
+}
+
+/** What `deviceId` has counted, in whole seconds. */
+export function devicePlaytimeSeconds(record: PmdPlaytimeRecord, deviceId: string): number {
+    return Object.hasOwn(record.devices, deviceId) ? record.devices[deviceId] : 0;
 }
 
 /**

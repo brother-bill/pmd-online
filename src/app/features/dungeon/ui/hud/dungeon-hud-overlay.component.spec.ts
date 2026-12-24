@@ -4,7 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
-import { DungeonTurnStore } from '../../lib/turn-system';
+import { DungeonTurnStore, type DungeonEntitySnapshot } from '../../lib/turn-system';
+import { DungeonRunService } from '../../services/dungeon-run.service';
 import { By } from '@angular/platform-browser';
 import { DungeonHudOverlayComponent, hudKeysLive } from './dungeon-hud-overlay.component';
 import { PORTRAIT_QUERY } from '../../services/phone-layout/phone-layout.service';
@@ -127,6 +128,23 @@ describe('DungeonHudOverlayComponent', () => {
         }
         // A HUD over a busy game view takes the strong focus ring.
         expect(frame!.classList.contains('lib-game-focus-strong')).toBe(true);
+    });
+
+    it('tells the leader’s row and the team’s whether EXP is earned here: not in a dojo bout, which pays none', () => {
+        const { store, host, render } = setup();
+        const dojo = signal(false);
+        Object.defineProperty(TestBed.inject(DungeonRunService), 'isDojo', { value: dojo });
+        store.startDungeon();
+        render();
+        store.syncEntities([{ id: 'a', isAlly: true, isPlayer: false, stats: { hp: 9, maxHp: 9, level: 5 } } as DungeonEntitySnapshot]);
+        render();
+        const rows = ['app-dungeon-status-panel', 'app-party-sidebar.team-slot'].map(
+            tag => host.querySelector(tag) as HTMLElement & { earnsExp?: boolean },
+        );
+        expect(rows.map(row => row.earnsExp)).toEqual([true, true]);
+        dojo.set(true);
+        render();
+        expect(rows.map(row => row.earnsExp)).toEqual([false, false]);
     });
 
     it('renders no region when no floor is up, only the loading title', () => {
