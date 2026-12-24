@@ -4004,7 +4004,16 @@ export class DungeonScene extends BaseScene {
             // Nothing saved under this run's id is written over unread: the
             // same run comes back through its resume, another run's bag goes
             // home first (`guardSavedRun`).
+            const stillThisVisit = this.visitCheck();
             const savedRunNote = await this.guardSavedRun();
+            if (savedRunNote === 'refused') {
+                stillThisVisit();
+                // Back to the square as from a failed resume, which writes
+                // nothing: a fresh entry's way out unpacks and clears the
+                // row, and the save here may be another account's by now.
+                new DungeonLoadRecovery('resumed', DungeonScene.loadRecoveryHost(this)).actions().exit();
+                throw new SceneLoadCancelled();
+            }
             this.dungeonTurnStore.startDungeon(this.runDungeonName() ?? null);
             if (savedRunNote) this.dungeonTurnStore.addMessage('dungeon.log.floor.parked-returned', savedRunNote);
             const resume = this.run.consumeResume();
@@ -13820,10 +13829,13 @@ export class DungeonScene extends BaseScene {
      *   (overspill to storage), its Poké to the wallet, and the row is
      *   cleared, in that order. The carry that follows brings that bag into
      *   this run. Returns what to say in the log; null when nothing came back.
+     * - `'refused'`: the save changed hands while the same run's wallet was
+     *   handed back. The run is not armed and must not be entered; null would
+     *   start it afresh, and its entry save would write over the row.
      *
      * A read or write that fails is reported and leaves the row as it was.
      */
-    private async guardSavedRun(): Promise<{ count: number } | null> {
+    private async guardSavedRun(): Promise<{ count: number } | 'refused' | null> {
         if (this.run.hasResume() || !this.run.isActive() || this.run.isDojo() || this.run.isTutorial?.() || this.run.isSeeded?.()) return null;
         const def = this.run.dungeon();
         if (!def) return null;
@@ -13836,7 +13848,7 @@ export class DungeonScene extends BaseScene {
             if (decision === 'adopt' && !this.run.isFollowingParty()) {
                 // A way back in like the board's, so the wallet it holds
                 // comes out the same way (`save/sos-wallet.ts`).
-                if (saved.walletAtCollapse) await this.sosWallet.handBack(saved);
+                if (saved.walletAtCollapse && !(await this.sosWallet.handBack(saved))) return 'refused';
                 this.run.resumeSaved(saved);
                 return null;
             }
