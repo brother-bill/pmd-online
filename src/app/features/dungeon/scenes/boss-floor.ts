@@ -2101,6 +2101,8 @@ export class BossFloor {
             bossHpShare: () => this.bossHpShare(),
             reducedMotion: () => this.host.uiSettings.reduceMotion(),
             turnInput: turns => this.host.player?.setViewQuarterTurns(turns),
+            tiles: () => this.host.dungeonRenderer ?? null,
+            gridLook: look => this.host.player?.setRotationGridLook(look),
         });
     }
 

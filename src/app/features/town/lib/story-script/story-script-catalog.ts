@@ -2471,7 +2471,7 @@ const ACT3: ScriptSection = {
             beatId: 'act3.worst-oath',
             entries: [...n3(N.oath.open), ...n3(N.oath.words), when('rascal-report = report', n3(N.oath.report))],
         },
-        { id: 'act3-giratina', title: 'Giratina', where: "World Abyss boss floor (A3-4d, key scene; yveltal-question). The fight is on Giratina's inverted arena: its colors turned negative, the view turned 90° at two thirds of Giratina's HP and 180° at one third and back on the last hit (the keys turn with it), a door and three paper lanterns hanging in the walls' dark (inverted-arena.config.ts). Under Reduce motion only the colors change. The kite, the teapot and the swing are only in the lines.", beatId: 'act3.giratina', dungeonId: 'world-abyss', entries: keeperSceneEntries(GIRATINA_FIRST, 'Giratina') },
+        { id: 'act3-giratina', title: 'Giratina', where: "World Abyss boss floor (A3-4d, key scene; yveltal-question). The fight is on Giratina's inverted arena: a violet floor in dark inverted walls, the fighters in their own colors, the view turned 90° at two thirds of Giratina's HP and 180° at one third and back on the last hit (the keys turn with it, the fighters stay upright), a door and three paper lanterns hanging in the walls' dark (inverted-arena.config.ts). Under Reduce motion only the colors change. The kite, the teapot and the swing are only in the lines.", beatId: 'act3.giratina', dungeonId: 'world-abyss', entries: keeperSceneEntries(GIRATINA_FIRST, 'Giratina') },
         {
             id: 'act3-grief-talk',
             title: 'The grief talk',

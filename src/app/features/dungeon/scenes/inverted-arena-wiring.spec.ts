@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { TestEventEmitter } from '../../../../testing/phaser.mock';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
+import { canvasTextures, roomTiles } from '../lib/boss/arena-canvas.fixture';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 
 /**
@@ -19,39 +20,29 @@ const SETTLE_MS = BALANCE.invertedArena.quarterTurnMs * 2 + BALANCE.invertedAren
 
 function stage() {
     const events = new TestEventEmitter();
-    const filters = {
-        list: [] as object[],
-        addColorMatrix: () => {
-            const matrix = { alpha: 1, negative: () => matrix };
-            const filter = { colorMatrix: matrix };
-            filters.list.push(filter);
-            return filter;
-        },
-        remove: (filter: object) => {
-            filters.list.splice(filters.list.indexOf(filter), 1);
-            return filters;
-        },
-    };
     const camera = {
         width: 800, height: 450, rotation: 0,
         setRotation(radians: number) { camera.rotation = radians; return camera; },
-        filters: { internal: filters },
     };
-    const added = vi.fn();
+    const image = {
+        destroyed: false, setOrigin: () => image, setAlpha: () => image, once: () => image,
+        destroy: () => void (image.destroyed = true),
+    };
+    const added = vi.fn(() => image);
     const scene = {
         renderer: { gl: {} },
         cameras: { main: camera },
         add: { image: added, rectangle: added },
         // No asset joiner: the props stay unloaded, which this spec does not read.
         load: Object.assign(new TestEventEmitter(), { image: vi.fn(), isLoading: () => false, start: vi.fn() }),
-        textures: { exists: () => false },
+        textures: canvasTextures().textures,
         time: { addEvent: () => ({ remove: vi.fn() }), delayedCall: vi.fn() },
         events,
     } as unknown as Phaser.Scene;
     const run = (ms: number) => {
         for (let t = 0; t < ms; t += FRAME_MS) events.emit('update', 0, FRAME_MS);
     };
-    return { scene, camera, filters, added, events, run };
+    return { scene, camera, added, image, events, run };
 }
 
 function harness(dungeonId: string, opts: { reduced?: boolean } = {}) {
@@ -60,11 +51,14 @@ function harness(dungeonId: string, opts: { reduced?: boolean } = {}) {
     const giratina = { isBoss: true, stats: { hp: 100, maxHp: 100 } };
     const board: object[] = [giratina, { isBoss: false, stats: { hp: 1, maxHp: 50 } }];
     const turns: number[] = [];
+    const grids: unknown[] = [];
+    const tiles = roomTiles();
     const host = {
         stage: s.scene,
         run: { dungeon: () => def },
         uiSettings: { reduceMotion: () => opts.reduced ?? false },
-        player: { setViewQuarterTurns: (n: number) => turns.push(n) },
+        player: { setViewQuarterTurns: (n: number) => turns.push(n), setRotationGridLook: (look: unknown) => grids.push(look) },
+        dungeonRenderer: tiles,
         turnEngine: { getAllEnemies: () => board },
         session: { isActive: () => false },
         floorSync: { isSyncing: () => false, isHosting: () => false, hostAnnounceScenePhase: vi.fn() },
@@ -72,18 +66,20 @@ function harness(dungeonId: string, opts: { reduced?: boolean } = {}) {
     } as unknown as BossFloorHost;
     const floor = new BossFloor(host);
     const lastTurn = () => turns[turns.length - 1];
-    return { ...s, floor, host, giratina, board, turns, lastTurn };
+    return { ...s, floor, host, giratina, board, turns, lastTurn, tiles, lastGrid: () => grids[grids.length - 1] };
 }
 
 describe('the inverted arena on the boss floor', () => {
     afterEach(() => vi.restoreAllMocks());
 
-    it('mounts on World Abyss as the fight starts, the colors negative and the view straight', () => {
+    it('mounts on World Abyss as the fight starts, its floor painted over the tiles and the view straight', () => {
         const h = harness('world-abyss');
         expect(h.floor.invertedArenaSnapshot()).toBeNull();
         h.floor.mountInvertedArena();
-        expect(h.floor.invertedArenaSnapshot()).toMatchObject({ active: true, mode: 'filter', targetTurns: 0 });
-        expect(h.filters.list).toHaveLength(1);
+        expect(h.floor.invertedArenaSnapshot()).toMatchObject({ active: true, painted: true, targetTurns: 0 });
+        expect(h.tiles.laid).toEqual([h.image]);
+        h.run(FRAME_MS);
+        expect(h.lastGrid()).toMatchObject({ color: 0xffffff, tiles: { left: 2, top: 2 } });
     });
 
     it('mounts nothing on any other dungeon', () => {
@@ -93,7 +89,7 @@ describe('the inverted arena on the boss floor', () => {
             const h = harness(def.id);
             h.floor.mountInvertedArena();
             expect(h.floor.invertedArenaSnapshot(), def.id).toBeNull();
-            expect(h.filters.list, def.id).toEqual([]);
+            expect(h.tiles.laid, def.id).toEqual([]);
             expect(h.added, def.id).not.toHaveBeenCalled();
             h.run(SETTLE_MS);
             expect(h.camera.rotation, def.id).toBe(0);
@@ -144,10 +140,11 @@ describe('the inverted arena on the boss floor', () => {
         expect(h.floor.invertedArenaSnapshot()).toBeNull();
         expect(h.camera.rotation).toBe(0);
         expect(h.lastTurn()).toBe(0);
-        expect(h.filters.list).toEqual([]);
+        expect(h.image.destroyed).toBe(true);
+        expect(h.lastGrid()).toBeNull();
     });
 
-    it('never turns under Reduce motion, and still inverts', () => {
+    it('never turns under Reduce motion, and still changes color', () => {
         const h = harness('world-abyss', { reduced: true });
         h.floor.mountInvertedArena();
         h.giratina.stats.hp = 10;
@@ -161,13 +158,14 @@ describe('the inverted arena on the boss floor', () => {
         const h = harness('world-abyss');
         h.floor.mountInvertedArena();
         h.floor.mountInvertedArena();
-        expect(h.filters.list).toHaveLength(1);
+        expect(h.tiles.laid).toHaveLength(2);
         h.giratina.stats.hp = 10;
         h.run(SETTLE_MS);
         h.floor.shutdown();
         expect(h.floor.invertedArenaSnapshot()).toBeNull();
         expect(h.camera.rotation).toBe(0);
         expect(h.lastTurn()).toBe(0);
-        expect(h.filters.list).toEqual([]);
+        expect(h.image.destroyed).toBe(true);
+        expect(h.lastGrid()).toBeNull();
     });
 });
