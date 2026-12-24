@@ -115,9 +115,9 @@ describe('floorMoveReach', () => {
         expect(floorMoveReach('Energy Ball', walker, ['grassyTerrain'])).toBeUndefined();
     });
 
-    it('starts from the rows the terrain changes: a front-1 Grassy Glide and a single-target Expanding Force', () => {
+    it('starts from the rows the terrain changes: a front-1 Grassy Glide and a front-1 Expanding Force', () => {
         expect(getPMDMove(GRASSY_GLIDE_MOVE).range).toBe('front-1');
-        expect(['front-1', 'front-10']).toContain(getPMDMove(EXPANDING_FORCE_MOVE).range);
+        expect(getPMDMove(EXPANDING_FORCE_MOVE).range).toBe('front-1');
     });
 });
 
@@ -128,7 +128,7 @@ describe('Expanding Force on the board', () => {
         const behind = makeEntity({ id: 'behind', speciesName: 'Rattata', position: { x: 0, y: 6 } });
         const partner = makeEntity({ id: 'partner', speciesName: 'Rattata', isAlly: true, position: { x: 2, y: 4 } });
         const context = makeBoard([user, ahead, behind, partner], conditions);
-        return { user, context };
+        return { user, ahead, context };
     }
 
     it('reaches every foe in the room on Psychic Terrain, and no teammate', () => {
@@ -137,8 +137,10 @@ describe('Expanding Force on the board', () => {
         expect(ids(RangeResolver.findAiTargetsInRange(user, EXPANDING_FORCE_MOVE, context))).toEqual(['ahead', 'behind']);
     });
 
-    it('stays one target off the terrain, and under a user off the ground', () => {
-        for (const { user, context } of [room([]), room(['grassyTerrain']), room(['psychicTerrain'], 'Natu')]) {
+    it('stays the tile in front off the terrain, and under a user off the ground', () => {
+        for (const { user, ahead, context } of [room([]), room(['grassyTerrain']), room(['psychicTerrain'], 'Natu')]) {
+            expect(ids(RangeResolver.findTargetsInRange(user, EXPANDING_FORCE_MOVE, context))).toEqual([]);
+            ahead.position = { x: 3, y: 2 };
             expect(ids(RangeResolver.findTargetsInRange(user, EXPANDING_FORCE_MOVE, context))).toEqual(['ahead']);
         }
     });
