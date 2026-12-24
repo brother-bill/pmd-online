@@ -2827,6 +2827,7 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
+opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'fded9ae3' }, // the opponents the gaps were last checked on (§13.2)
 // opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.7)
 ```
 
@@ -2857,7 +2858,7 @@ under vitest; a shard is about 1.5 GB, at most 10; on the build machine's
 | `bank` | **unchanged** (v1-shaped rows; not regenerated, §9.4), less the honest-price filter |
 | `calibrate` | the bank's rows re-measured on fresh seeds; the mirror ladder, with a 6v6 added |
 | `items` | **report only**: what one pouch of each token (used by the spender's rule) and one kit piece of each template and rarity add to steady's army, per bout; no generated file |
-| `runs` | **army bots** play whole runs through the receipt (below); `--check` fails a missed target |
+| `runs` | **army bots** play whole runs through the receipt (below); `--check` lists the missed targets and exits 1, or prints the line that records the pass |
 | `curve` | **new**: the reference army's win share per bout at army levels −6 to +8 around `armyLevel`, the opponent's mean level, and the gap each bout's target share wants. The tuning aid for `opponentLevelGap` (§9.5) |
 | `formations` | **dropped**: it existed to price placements |
 | `roster` | kept, plus opponent species repeats over army cards |
@@ -2914,6 +2915,25 @@ Last measured on 2026-12-23 (§9.7), on `simVersion c6614ebc`, after
 `opponentLevelGap` was re-tuned: every target passes, so `runs --check`
 exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
 starter rules move.
+
+**After rebuilding the bank** (2026-12-24, finding 5 of the
+[polish report](64-colosseum-polish.md)):
+
+1. `pnpm sim:colosseum bank --shards 3` writes the new bank. Delete the old
+   file and pin the new `simVersion` in `colosseum-bank.spec.ts`.
+2. `COLOSSEUM_ORACLE_RUNS=0 pnpm sim:colosseum runs --check --shards 3`
+   checks the levels on it. It takes about 8 minutes. Without the variable
+   it also plays the oracle, about 3 hours, and no target needs that (§9.7).
+3. If every target passes, paste the line it prints over
+   `opponentLevelGapCheckedOn` in `balance.config.ts`. If it misses, it lists
+   the missed targets and exits 1: tune `opponentLevelGap` with `curve`, then
+   go back to step 2.
+
+`colosseum-levels-checked.spec.ts` fails until step 3 is done, because the
+check is too slow for the unit suite. The line holds the `simVersion` and a
+hash of the bank file: #6785 rebuilt the bank with other fighters and
+`simVersion` did not move, so the version alone would have missed it. A run
+under 2,000 runs a bot (the oracle aside) prints no line.
 
 The economy invariants that are not statistical (§5.3) are unit specs, not
 harness targets.

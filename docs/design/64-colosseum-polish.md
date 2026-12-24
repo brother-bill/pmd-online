@@ -130,6 +130,10 @@ again, and the reference player now wins 70, 63, 61, 60, 57 and 47% of bouts
 because of the 100 Poké fee, not the levels. The owner dropped that target the
 same day, and the check passes.
 
+**Guard built 2026-12-24** (`retune-guard`): a unit test now fails when the
+opponent file changes and the check has not been run on it
+([doc 64 §13.2](64-colosseum.md)).
+
 ### 6. Cash out ends the run on one press (small)
 
 "Cash out" sits right beside "To the sand", one arrow press away, and asks
