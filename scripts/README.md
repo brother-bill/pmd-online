@@ -76,6 +76,12 @@ ASSET_BASE_URL=http://localhost:8788 pnpm run emit:sprite-frames
 editor projects, not by the specs. When a run dies on the 4 GiB heap limit, rebalance `PARTS`.
 `node scripts/typecheck-specs.mjs <part>` runs one part.
 
+## The unit suite goes through scripts/ng-test.mjs
+
+Run it as `pnpm run test` does, never as a bare `ng test`: the builder's own compile keeps one type checker for the
+whole spec program and needs an 8 GiB heap, where the wrapper replaces it as it goes and fits 6 GiB. For one folder:
+`NODE_OPTIONS=--max-old-space-size=6144 node scripts/ng-test.mjs --watch=false --include='<dir>/**/*.spec.ts'`.
+
 ## Asset tools that live in pmd-asset-tools
 
 The asset pipeline is not in this app. It is the separate repository
