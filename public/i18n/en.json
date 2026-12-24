@@ -13634,6 +13634,22 @@
                     "opponent": "Opponent"
                 }
             },
+            "own": {
+                "title": "Bring your own",
+                "count": "{{count}} can come now",
+                "hint": "One a run. A copy of it fights at your army's level with its own moves, and your Pokémon risks nothing.",
+                "nobody": "None of your Pokémon can come at this pick.",
+                "failed": "Your Pokémon couldn't be read. Close this and try again.",
+                "refusal": {
+                    "spent": "This run already has one of yours",
+                    "legend": "Legendary and Mythical Pokémon can't come",
+                    "size": "Too big for this pick; bigger ones can come later in the run",
+                    "army": "One like it is already in your army",
+                    "card": "One like it is already on this card",
+                    "sprite": "It has no sprites to fight with yet",
+                    "moves": "It knows no attack it would use here"
+                }
+            },
             "hearts": "Hearts {{n}} of {{max}}",
             "cashoutAmount": "Cash out {{amount}} P",
             "cashoutConfirm": {
