@@ -1310,8 +1310,10 @@ export const BALANCE = {
      */
     townGhostFrameMs: 1000 / 60,
     /**
-     * A town ghost further than this (world px) from its peer's report is
-     * warped (a scene change, a visit swap): it snaps instead of sliding.
+     * How much further (world px) than a sprint could have covered since the
+     * last report a peer's new one may be before the ghost is warped (a scene
+     * change, a visit swap): it snaps instead of sliding (`GhostTrack`). On
+     * its own, 160 px was a 0.7 s gap in a sprinter's reports (#7826).
      */
     townGhostWarpPx: 160,
     /**
@@ -8893,6 +8895,13 @@ export const BALANCE = {
      * text-size preference multiplies both.
      */
     canvasTextMinCssPx: 14,
+    /**
+     * How long the move preview card outlives the pointer leaving its move
+     * when the card stands apart from the move list (`placeMovePreview`
+     * stepping past a panel's title): the time to cross the ground between
+     * them, about 110 design px. A card against its list needs none.
+     */
+    movePreviewCrossMs: 300,
     /**
      * How long the viewport meta carries `maximum-scale=1` when a text field
      * a player tapped left the page zoomed in (`provideFocusZoomReset`). iOS
