@@ -74,8 +74,8 @@ export interface PmdActorBillboardsOptions<A extends PmdBillboardActor> {
  * adds the height of the ground under its feet.
  *
  * With `contactShadows`, every actor shown stands on a soft blob
- * (`ContactShadows`, one instanced draw for the whole party), the species'
- * own shadow wide at the size its sprite is drawn, on the ground the view
+ * (`ContactShadows`, one instanced draw for the whole party), as wide as
+ * the 2D game's shadow of its size (`shadowSizeOf`), on the ground the view
  * supplies. The view adds `shadowGroup` once and calls `drawShadows` after
  * its billboards' `update`s each draw.
  */
@@ -111,19 +111,19 @@ export class PmdActorBillboards<A extends PmdBillboardActor = PmdBillboardActor>
 
     /**
      * Lay a blob under every actor shown (its billboard loaded and its mesh
-     * visible): the species' shadow wide at the drawn size, `depthShare` of
+     * visible): its size's fixed width (`shadowWidth`), `depthShare` of
      * that deep, on `ground` plus `lift`. Call after this draw's `update`s.
      */
     drawShadows(): void {
         const shadows = this.shadows;
         const options = this.shadowOptions;
         if (!shadows || !options || this.disposed) return;
-        const { fallbackShare, minWidth, depthShare } = HOME_3D.contactShadow.actor;
+        const { depthShare } = HOME_3D.contactShadow.actor;
         shadows.begin();
         for (const entry of this.entries.values()) {
             const billboard = entry.billboard;
             if (!billboard?.mesh.visible) continue;
-            const w = Math.max(minWidth, billboard.shadowWidth(fallbackShare));
+            const w = billboard.shadowWidth();
             const feet = options.feet(entry.actor);
             shadows.push(feet.x, options.ground(entry.actor) + options.lift, feet.z, w, w * depthShare);
         }

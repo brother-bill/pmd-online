@@ -12,6 +12,7 @@ import {
     texelToScreenPx,
     handTexel,
 } from './pmd-billboard-math';
+import { SHADOW_WIDTH_PX, shadowSizeOf } from '../../config/entity-shadow.config';
 import { HOME_3D } from '../../config/home-3d.config';
 import { actorLight } from './pmd-actor-light';
 import { stageGradeUniforms } from './stage-grade';
@@ -294,13 +295,12 @@ export class PmdBillboard {
     }
 
     /**
-     * How wide the species' shadow is drawn, world units: its `Shadow`
-     * frame's texels (or `fallbackShare` of the frame's width without one)
-     * at the size the sprite is drawn. Valid after `update`.
+     * How wide the species' shadow is drawn, world units: the fixed width of
+     * its size (`shadowSizeOf`), what the 2D game draws under it, at the size
+     * a texel is drawn. Valid after `update`.
      */
-    shadowWidth(fallbackShare: number): number {
-        const texels = this.anim.shadowTexels ?? this.anim.frameSize.w * fallbackShare;
-        return texels * this.worldPerTexel;
+    shadowWidth(): number {
+        return SHADOW_WIDTH_PX[shadowSizeOf(this.sheet.dexId, this.sheet.variantId)] * this.worldPerTexel;
     }
 
     /**

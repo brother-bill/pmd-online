@@ -224,26 +224,6 @@ export function feetFromShadow(shadow: RgbaBlock, bodyFrameHeight = shadow.h): n
     return Math.max(0, Math.round(bodyFrameHeight - centreFromTop));
 }
 
-/**
- * How wide the species' `Shadow` blob is, in texels: its opaque columns'
- * span, what the 2D game draws under it and what the 3D contact shadow is
- * sized by. Null when the frame is empty.
- */
-export function shadowWidthFromShadow(shadow: RgbaBlock): number | null {
-    let left = -1;
-    let right = -1;
-    for (let x = 0; x < shadow.w; x++) {
-        for (let y = 0; y < shadow.h; y++) {
-            if (shadow.data[(y * shadow.w + x) * 4 + 3] > 0) {
-                if (left < 0) left = x;
-                right = x;
-                break;
-            }
-        }
-    }
-    return left < 0 ? null : right - left + 1;
-}
-
 /** A frame's place on its sheet, texels (`FrameRect`'s shape). */
 export interface SheetFrameRect {
     readonly x: number;

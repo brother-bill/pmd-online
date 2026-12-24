@@ -52,8 +52,10 @@ async function stage(initial: string[] = ['Idle', 'Dance', 'Sit']) {
             play(config, ignore);
             const key = typeof config === 'string' ? config : config.key;
             if (typeof key !== 'string') throw new Error('Expected an animation key');
-            const frame = fake.scene.anims.get(key)!.frames[0].frame;
+            const currentFrame = fake.scene.anims.get(key)!.frames[0];
+            const { frame } = currentFrame;
             Object.assign(sprite, { frame, texture: frame.texture });
+            Object.assign(sprite.anims, { currentFrame });
             return sprite;
         });
         return sprite;
