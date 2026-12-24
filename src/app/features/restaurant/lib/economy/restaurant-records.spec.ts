@@ -1,16 +1,16 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
-    bankDay,
-    bankTotal,
     cafeLevel,
+    earnInRun,
     emptyRestaurantRecord,
+    endRun,
     healRestaurantRecord,
     levelUnlocks,
-    payRun,
-    payStaleBanks,
+    payOldBanks,
     renameCafe,
     restaurantRecordForDay,
     restaurantRecordOf,
+    runPayFor,
     setZosmaPreset,
     settleDay,
     settleWeekly,
@@ -24,6 +24,7 @@ import { RECIPES } from '../../../../shared/config/cafe/recipes.config';
 import { BLUEPRINTS } from '../../config/restaurant/blueprints';
 import { RESTAURANT_RECORD_TRACKS } from '../../../../shared/config/music-registry';
 import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';
+import { mulberry32 } from '@singularity/pmd-contracts';
 import { UPGRADE_IDS, upgradeRow } from '../kitchen/kitchen-run';
 import { ownsCafeCosmetic } from './restaurant-rewards';
 import type { RestaurantDayOutcome } from './restaurant-records';
@@ -122,38 +123,55 @@ describe('restaurant records (doc 45 §7.3, §16.4)', () => {
         expect(record.paidServices.at(-1)).toBe(`ck${R.run.paidKeysKept + 4}`);
     });
 
-    it('banks run days and pays them once at the end, × the survival multiplier', () => {
+    const end = (days: number, completed: boolean) => ({ runId: 'rnA', daysPlayed: days, completed, takings: days * 500 });
+
+    it('a run that ends early has nothing more to pay: its days paid their whole shares', () => {
         let record = emptyRestaurantRecord();
-        for (const day of [1, 2, 3]) {
-            const settled = settleDay(record, outcome({ key: `rnA:${day}`, takings: 500 }), DAY);
-            record = bankDay(settled.record, 'rnA', day, settled.share, DAY);
+        for (const share of [500, 500, 500]) record = earnInRun(record, 'rnA', share);
+        const over = endRun(record, end(3, false), new Date(0));
+        expect(over).toMatchObject({ bonus: 0, earned: 1500, newBestRun: true, settled: true });
+        expect(runPayFor(over.record, 'rnA')).toBeNull();
+        expect(endRun(reload(over.record), end(3, false), new Date(0))).toMatchObject({ bonus: 0, settled: false });
+    });
+
+    it('finishing day 10 pays the bonus once, and counts the run', () => {
+        const over = endRun(earnInRun(emptyRestaurantRecord(), 'rnA', 1000), end(10, true), new Date(0));
+        expect(over.bonus).toBe(200);
+        expect(over.record.runsCompleted).toBe(1);
+        expect(endRun(reload(over.record), end(10, true), new Date(0)).bonus).toBe(0);
+    });
+
+    it('pays every old bank in full whatever its age, once, and counts its days toward the run’s bonus', () => {
+        const old = restaurantRecordOf({ v: 1, bank: [
+            { runId: 'rnA', since: DAY, days: [{ day: 1, share: 300 }, { day: 2, share: 200 }] },
+            { runId: 'rnB', since: '2026-01-01', days: [{ day: 1, share: 70 }] },
+        ] });
+        const paid = payOldBanks(old);
+        expect(paid.pay).toBe(570);
+        expect(runPayFor(paid.record, 'rnA')).toEqual({ runId: 'rnA', earned: 500 });
+        expect(payOldBanks(reload(paid.record)).pay).toBe(0);
+    });
+
+    it('over any shares and any way out, a run pays its shares, and ten days come to ×1.2 of them as before', () => {
+        const next = mulberry32(20261224);
+        for (let trial = 0; trial < 2000; trial++) {
+            const days = 1 + Math.floor(next() * R.run.days);
+            const completed = days === R.run.days && next() < 0.8;
+            const shares = Array.from({ length: days }, () => Math.floor(next() * 1200));
+            const sum = shares.reduce((a, b) => a + b, 0);
+            const record = shares.reduce((r, share) => earnInRun(reload(r), 'rnA', share), emptyRestaurantRecord());
+            const over = endRun(record, end(days, completed), new Date(0));
+            expect(over.earned).toBe(sum);
+            expect(over.bonus).toBeGreaterThanOrEqual(0);
+            expect(sum + over.bonus, JSON.stringify({ shares, completed })).toBe(completed ? Math.round(sum * 1.2) : sum);
         }
-        expect(bankTotal(record, 'rnA')).toBe(1500);
-
-        const end = payRun(record, { runId: 'rnA', daysPlayed: 3, completed: false, takings: 1500 }, new Date(0));
-        expect(end.pay).toBe(Math.round(1500 * R.run.survivalMult.byDay[2]));
-        expect(end.newBestRun).toBe(true);
-        expect(bankTotal(end.record, 'rnA')).toBe(0);
-
-        const twice = payRun(reload(end.record), { runId: 'rnA', daysPlayed: 3, completed: false, takings: 1500 }, new Date(0));
-        expect(twice.pay).toBe(0);
     });
 
-    it('pays a completed run at the completion multiplier and counts it', () => {
-        const record = bankDay(emptyRestaurantRecord(), 'rnB', 10, 1000, DAY);
-        const end = payRun(record, { runId: 'rnB', daysPlayed: 10, completed: true, takings: 9000 }, new Date(0));
-        expect(end.pay).toBe(Math.round(1000 * R.run.survivalMult.complete));
-        expect(end.record.runsCompleted).toBe(1);
-    });
-
-    it('pays a walked-away bank at ×1.0 on joining another run, or once it is stale', () => {
-        const record = bankDay(emptyRestaurantRecord(), 'rnOld', 2, 300, '2026-09-01');
-        expect(payStaleBanks(record, 'rnOld', '2026-09-02').pay).toBe(0);
-        expect(payStaleBanks(record, 'rnNew', '2026-09-02').pay).toBe(300);
-        expect(payStaleBanks(record, null, '2026-09-07').pay).toBe(0);
-        const stale = payStaleBanks(record, null, '2026-09-08');
-        expect(stale.pay).toBe(300);
-        expect(stale.record.bank).toEqual([]);
+    it('remembers a bounded number of open runs, the newest', () => {
+        let record = emptyRestaurantRecord();
+        for (let i = 0; i < R.run.runPayKept + 3; i++) record = earnInRun(record, `rn${i}`, 10);
+        expect(record.runPay).toHaveLength(R.run.runPayKept);
+        expect(runPayFor(record, 'rn0')).toBeNull();
     });
 
     it('reads a malformed record as empty, field by field', () => {

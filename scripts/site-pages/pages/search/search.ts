@@ -20,6 +20,15 @@
  * holds every term (the Evolution guide, before every species whose title
  * says "evolution"), then the page whose title holds more of the terms, then
  * the shorter title, comes first.
+ *
+ * A page can also carry named table rows (the moves of a type). A row is a
+ * result of its own, listed by its name and linking to the row. It matches
+ * when its name has every term, or when its name has one and its page's h1
+ * has the rest (`flamethrower fire`, `tackle move`). A result named exactly
+ * what was typed comes first of all; otherwise a page comes before a row.
+ * Spaces and hyphens in a row's name do not count: `uturn` and
+ * `flame thrower` are exactly U-turn and Flamethrower. The start of a name
+ * typed that way (`firepu` for Fire Punch) is a match too, listed last.
  */
 
 /** One page of the index (`SearchEntry` in `core/search-index.ts`). */
@@ -30,22 +39,26 @@ export interface SearchPage {
     description: string;
     headings: [id: string, text: string][];
     text: string;
+    rows?: [id: string, name: string][];
 }
 
 /** The most results listed; the status line still counts them all. */
 export const MAX_SHOWN = 100;
 
-/** A match: the page, where it links, the heading it links to, and its rank (0 best). */
+/** A match: the page, where it links, the heading or the row it links to, and its rank (0 best). */
 export interface SearchResult {
     page: SearchPage;
     href: string;
     heading: string | null;
+    row: string | null;
     rank: number;
 }
 
 /** Every sentence the script can show. */
 export const MESSAGES = {
     failed: 'The search could not load. Check your connection and try again. Every page of the wiki is listed below.',
+    /** Under a row's name: the page it is on, `On the Fire moves page.` */
+    onPage: (page: string) => `On the ${page} page.`,
 };
 
 /** Lowercase, accents and apostrophes dropped: the form both the query and the pages are matched in. */
@@ -57,9 +70,16 @@ export function fold(text: string): string {
         .toLowerCase();
 }
 
+/** A text's words, folded. */
+function words(text: string): string[] {
+    return fold(text)
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean);
+}
+
 /** The query's terms, folded, each once. */
 export function queryTerms(query: string): string[] {
-    return [...new Set(fold(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean))];
+    return [...new Set(words(query))];
 }
 
 const WORD = /[\p{L}\p{N}]/u;
@@ -79,6 +99,13 @@ interface Folded {
     headings: string[];
     description: string;
     text: string;
+    rows: FoldedRow[];
+}
+
+/** A row's name, and the name run together from each of its words on (`Fire Punch`: `firepunch`, `punch`). */
+interface FoldedRow {
+    name: string;
+    joined: string[];
 }
 
 const folded = new WeakMap<SearchPage, Folded>();
@@ -93,20 +120,70 @@ function foldPage(page: SearchPage): Folded {
             headings: page.headings.map(([, text]) => fold(text)),
             description: fold(page.description),
             text: fold(page.text),
+            rows: (page.rows ?? []).map(([, name]) => ({
+                name: fold(name),
+                joined: words(name).map((_, i, all) => all.slice(i).join('')),
+            })),
         };
         folded.set(page, entry);
     }
     return entry;
 }
 
-/** The pages that have every term of the query, best first. No terms, no results. */
+/**
+ * How a row answers the query, or null when it does not: whether its name
+ * is what was typed, spaces and hyphens aside, and its rank (0 the name has
+ * it all, 1 the name and its page's h1 do, 4 only the start of the name run
+ * together does).
+ */
+function matchRow(row: FoldedRow, h1: string, typed: string[]): { rank: number; exact: boolean; inName: number } | null {
+    const [whole] = row.joined;
+    const terms = [...new Set(typed)];
+    const inName = terms.filter(term => hasTerm(row.name, term)).length;
+    if (whole === typed.join('')) return { rank: 0, exact: true, inName };
+    if (inName === terms.length) return { rank: 0, exact: false, inName };
+    // The words the page's h1 does not already account for: `uturn` of `uturn move`.
+    const own = typed.filter(term => !hasTerm(h1, term)).join('');
+    if (whole === own || (inName > 0 && terms.every(term => hasTerm(row.name, term) || hasTerm(h1, term)))) return { rank: 1, exact: false, inName };
+    const starts = (text: string) => text !== '' && row.joined.some(joined => joined.startsWith(text));
+    return starts(typed.join('')) || starts(own) ? { rank: 4, exact: false, inName } : null;
+}
+
+/** What a result sorts by within its rank, beside its name. */
+interface Ranked extends SearchResult {
+    name: string;
+    exact: boolean;
+    inH1: boolean;
+    inTitle: number;
+}
+
+/** The pages and the rows that have every term of the query, best first. No terms, no results. */
 export function search(pages: readonly SearchPage[], query: string): SearchResult[] {
+    const typedWords = words(query);
     const terms = queryTerms(query);
     if (terms.length === 0) return [];
     const all = (text: string) => terms.every(term => hasTerm(text, term));
-    const results: (SearchResult & { inH1: boolean; inTitle: number })[] = [];
+    const typed = terms.join(' ');
+    const isExact = (name: string) => queryTerms(name).join(' ') === typed;
+    const results: Ranked[] = [];
     for (const page of pages) {
         const f = foldPage(page);
+        f.rows.forEach((row, i) => {
+            const match = matchRow(row, f.h1, typedWords);
+            if (!match) return;
+            const [id, text] = page.rows![i];
+            results.push({
+                page,
+                href: `${page.path}#${id}`,
+                heading: null,
+                row: text,
+                rank: match.rank,
+                name: text,
+                exact: match.exact,
+                inH1: match.rank === 0,
+                inTitle: match.inName,
+            });
+        });
         let rank: number;
         let heading = -1;
         if (all(f.title)) rank = 0;
@@ -120,7 +197,10 @@ export function search(pages: readonly SearchPage[], query: string): SearchResul
             page,
             href: id === null ? page.path : `${page.path}#${id}`,
             heading: text,
+            row: null,
             rank,
+            name: page.h1 || page.title,
+            exact: isExact(f.h1),
             inH1: all(f.h1),
             inTitle: terms.filter(term => hasTerm(f.title, term)).length,
         });
@@ -128,12 +208,14 @@ export function search(pages: readonly SearchPage[], query: string): SearchResul
     results.sort(
         (a, b) =>
             a.rank - b.rank ||
+            Number(b.exact) - Number(a.exact) ||
+            Number(a.row !== null) - Number(b.row !== null) ||
             Number(b.inH1) - Number(a.inH1) ||
             b.inTitle - a.inTitle ||
-            (a.page.h1 || a.page.title).length - (b.page.h1 || b.page.title).length ||
-            (a.page.h1 || a.page.title).localeCompare(b.page.h1 || b.page.title),
+            a.name.length - b.name.length ||
+            a.name.localeCompare(b.name),
     );
-    return results.map(({ inH1: _inH1, inTitle: _inTitle, ...result }) => result);
+    return results.map(({ page, href, heading, row, rank }) => ({ page, href, heading, row, rank }));
 }
 
 /** The status line: `12 results for friend area`. */
@@ -191,9 +273,9 @@ export async function installSearch(doc: Document, query: string, load: LoadInde
             const link = doc.createElement('a');
             const name = result.page.h1 || result.page.title;
             link.href = result.href;
-            link.textContent = result.heading ? `${name}: ${result.heading}` : name;
+            link.textContent = result.row ?? (result.heading ? `${name}: ${result.heading}` : name);
             const about = doc.createElement('p');
-            about.textContent = result.page.description;
+            about.textContent = result.row === null ? result.page.description : MESSAGES.onPage(name);
             item.append(link, about);
             return item;
         }),

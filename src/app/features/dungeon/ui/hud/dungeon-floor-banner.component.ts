@@ -53,7 +53,7 @@ const WIND_KEY_PREFIX = WIND_LABEL_KEY.replace(/[^.]+$/, '');
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (shown()) {
-        <div class="floor-banner" role="status" [attr.aria-label]="label()">
+        <div class="floor-banner" data-wheel-avoid role="status" [attr.aria-label]="label()">
             {{ text() }}
         </div>
         }

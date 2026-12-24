@@ -111,7 +111,7 @@
             "reason": "internal 39: move ids in the simVersion probe data (hash input), never rendered"
         },
         "src/app/features/colosseum/ui/army-picker/colosseum-army-picker.model.ts": {
-            "count": 1,
+            "count": 2,
             "reason": "internal 1: CSS grid template"
         },
         "src/app/features/dev-tools/lib/item-manifest/grant-tables.ts": {
@@ -651,7 +651,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1555,
+            "count": 1556,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

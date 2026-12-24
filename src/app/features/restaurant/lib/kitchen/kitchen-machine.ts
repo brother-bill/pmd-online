@@ -1477,6 +1477,12 @@ function heatContents(item: KitchenItem): readonly number[] {
     return isVessel(item) ? (item.contents ?? []) : griddleDish(item) !== null ? [item.id] : [];
 }
 
+/** How far this kitchen's burn assist and plate warmer stretch a timed dish's last band (0: it never burns). */
+export function donenessMult(s: Pick<KitchenState, 'appliances' | 'assists'>): number {
+    const warmer = s.appliances.includes('plate_warmer') ? R.upgrades.plate_warmer.doneWindowMult : 1;
+    return (R.assist.burn[s.assists.burn] ?? 1) * warmer;
+}
+
 /**
  * The timed dish a pot, pan or griddle is cooking and its bands in ticks,
  * for the burn assist and the plate warmer this kitchen has — null for any
@@ -1493,8 +1499,7 @@ export function vesselTimer(
     });
     const dish = timedDishIn(isVessel(item) ? (item.kind as VesselKind) : 'pan', keys);
     if (!dish) return null;
-    const warmer = s.appliances.includes('plate_warmer') ? R.upgrades.plate_warmer.doneWindowMult : 1;
-    const ticks = donenessTicks(dish.id, (R.assist.burn[s.assists.burn] ?? 1) * warmer);
+    const ticks = donenessTicks(dish.id, donenessMult(s));
     return ticks ? { dish: dish.id, ticks } : null;
 }
 

@@ -31,8 +31,8 @@ import type { Direction8 } from '../../types/grid';
 import { portraitCoatOf } from '../portraits/portrait-face';
 import { drawsMegaArt } from '../sprites/sprite-variant';
 import type { PortraitCoat } from '../portraits/portrait-face';
-import { TINT_MODE } from '../rendering/canvas-tint';
-import { ENTITY_SHADOW_TINT, type ShadowTone } from '../../config/entity-shadow.config';
+import { shadowSizeOf, type ShadowSize, type ShadowTone } from '../../config/entity-shadow.config';
+import { drawShadowFrame, onSheetFrame } from './shadow-art';
 
 const outdoorTints = new WeakMap<GameObjects.Sprite, LightingRegistration>();
 
@@ -143,8 +143,8 @@ export interface IDungeonAnimationDriver {
      */
     frameOffsets?(animName: string, textureKey: string): OffsetData | undefined;
     /**
-     * Draw the shadow in a side's color (`entity-shadow.config.ts`): `team`
-     * for the leader's side, `plain` (black, the default) for everyone else.
+     * Stand on a side's circle (`entity-shadow.config.ts`): `team` for the
+     * leader's side, `plain` (the black shadow, the default) for everyone else.
      * Kept across `initSprites`. Optional because a test double does not
      * need it.
      */
@@ -240,8 +240,6 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private releaseLighting?: () => void;
     /** The shadow's side color (`setShadowTone`). */
     private shadowTone: ShadowTone = 'plain';
-    /** The shadow's outdoor-lighting registration, for a tone set after `initSprites`. */
-    private shadowLighting?: LightingRegistration;
     /** Stops this body's y-sort (`dungeon-depth.ts`); set only in a sorted scene. */
     private releaseDepthSort?: () => void;
     /** A caller placed the body at a depth of its own (`pinDepth`): the sort keeps off. */
@@ -338,27 +336,23 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.shadow = this.scene.add.sprite(x, y, '').setDepth(9);
         this.shadow.visible = false;
         this.shadowHidden = true;
+        const shadow = this.shadow;
+        onSheetFrame(shadow, () => this.drawShadow(shadow));
         this.sprite = this.scene.add.sprite(x, y, '').setDepth(10);
         if (this.readinessPolicy) this.installReadinessGate(this.sprite, this.shadow);
         // Fallback managers live exactly as long as the sprites they draw.
         this.releaseOwnedWith(this.sprite, this.shadow);
-        // Registration only: existing shadow masks, visibility and animation
+        // Registration only: the shadow's art, visibility and animation
         // remain the driver's. Dungeon scenes have no outdoor controller.
         const body = this.sprite;
         const bodyLighting = registerOutdoorPokemon(this.scene, body);
         const shadowLighting = registerOutdoorPokemon(this.scene, this.shadow);
-        this.shadowLighting = shadowLighting;
-        // The shadow itself is painted by its first play (`playShadow`); it
-        // stays hidden until then.
-        const shadowPaint = this.shadowPaint();
-        shadowLighting.setBaseTint(shadowPaint.color, shadowPaint.mode);
         outdoorTints.set(body, bodyLighting);
         let released = false;
         const release = () => {
             if (released) return;
             released = true;
             bodyLighting.destroy(); shadowLighting.destroy();
-            if (this.shadowLighting === shadowLighting) this.shadowLighting = undefined;
             outdoorTints.delete(body);
             body.off?.('destroy', release);
         };
@@ -1100,18 +1094,15 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         play();
         if (this.readinessPolicy) {
             const animation = this.scene.anims.get(key);
-            const frame = this.shadow.frame;
-            if (!hasLiveTextureFrame(frame) ||
+            // The sheet's frame, not the oval drawn in its place.
+            const frame = this.shadow.anims.currentFrame?.frame;
+            if (!frame || !hasLiveTextureFrame(frame) ||
                 !animation?.frames.some(entry => entry.frame === frame) ||
-                frame.texture.key !== this.shadow.texture.key ||
                 !this.scene.textures.exists(frame.texture.key)) {
                 this.hideShadow();
                 return;
             }
         }
-        // Shadow atlases contain RGB masks, not colored artwork: the tone's
-        // tint keeps their alpha/geometry without tinting the body.
-        this.paintShadowTone();
         if (this.shadowHidden) {
             this.shadowHidden = false;
             this.setShadowVisible(true);
@@ -1119,37 +1110,26 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     /**
-     * The shadow's side color (`entity-shadow.config.ts`): `team` paints it
-     * yellow for the leader's side, `plain` keeps it black. Applies at once
-     * to a shadow already drawn, and to every shadow `initSprites` builds
-     * after.
+     * The shadow's side color (`entity-shadow.config.ts`): `team` draws the
+     * yellow circle of the leader's side, `plain` the black shadow. Applies
+     * at once to a shadow already drawn, and to every shadow `initSprites`
+     * builds after.
      */
     setShadowTone(tone: ShadowTone): void {
         if (tone === this.shadowTone) return;
         this.shadowTone = tone;
-        const { color, mode } = this.shadowPaint();
-        this.shadowLighting?.setBaseTint(color, mode);
-        if (this.shadow?.scene) this.paintShadowTone();
+        if (this.shadow?.scene) this.drawShadow(this.shadow);
     }
 
-    /**
-     * Black stays the multiply it always was; a team color is a FILL, since
-     * the sheet's blue, red and green size rings would multiply to black,
-     * red and green (`entity-shadow.config.ts`).
-     */
-    private shadowPaint(): { color: number; mode: number } {
-        const color = ENTITY_SHADOW_TINT[this.shadowTone];
-        return { color, mode: this.shadowTone === 'plain' ? TINT_MODE.MULTIPLY : TINT_MODE.FILL };
+    /** How big a shadow the body stands on: its species' and form's own, or the Substitute's while that is what is drawn. */
+    get shadowSize(): ShadowSize {
+        return this.manager ? shadowSizeOf(this.manager.getPokemonId(), this.manager.getCurrentVariantId()) : 'medium';
     }
 
-    private paintShadowTone(): void {
-        const { color, mode } = this.shadowPaint();
-        this.shadow.setTint(color);
-        // Only a shadow that ever left multiply is told its mode: a plain one
-        // is drawn exactly as before this existed.
-        if (mode !== TINT_MODE.MULTIPLY || (this.shadow.tintMode ?? TINT_MODE.MULTIPLY) !== TINT_MODE.MULTIPLY) {
-            this.shadow.setTintMode(mode);
-        }
+    private drawShadow(shadow: GameObjects.Sprite): void {
+        // Nothing to draw before the first play.
+        if (!shadow.anims?.currentFrame) return;
+        drawShadowFrame(this.scene.textures, shadow, this.shadowSize, this.shadowTone);
     }
 
     private setShadowVisible(visible: boolean): void {

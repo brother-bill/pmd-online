@@ -39,6 +39,8 @@ function fakeManager() {
         fault: () => undefined,
         isReady: () => true,
         getSpeciesLabel: () => 'Bidoof',
+        getPokemonId: () => '0399',
+        getCurrentVariantId: () => '0000',
         getAnimationNames: () => [],
         getRequestedAnimationNames: () => [],
         hasAnimationInManifest: () => false,
