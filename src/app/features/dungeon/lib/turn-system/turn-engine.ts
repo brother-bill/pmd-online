@@ -94,6 +94,7 @@ import {
     wishRegenPerTurn,
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
+import type { ShinyCoat } from '../../../../shared/lib/recruit-ask/recruit-ask';
 import {
     battleFormeDisplayName,
     isBattleFormeOf,
@@ -333,6 +334,9 @@ const SCREEN_CLEANER_CLEARS: readonly StatusType[] = ['reflect', 'lightScreen'];
  * reads it as nobody's kill, the way it reads `'trap'`.
  */
 export const UNCREDITED_DEFEAT = { status: 'status', weather: 'weather', aftermath: 'aftermath' } as const;
+
+/** A beaten wild that may ask to join, as `TurnEngine.onWildRecruit` hears of it. */
+type RecruitCandidate = Parameters<NonNullable<TurnEngine['onWildRecruit']>>[0];
 
 /**
  * `debugDefeatAllEnemies`' options. `next`: asked after each round of
@@ -721,7 +725,19 @@ export class TurnEngine implements TurnEngineContext {
         shiny?: boolean;
         /** The fallen wild Spinda's spot seed (`DungeonEntity.spotSeed`) — the recruit keeps it. */
         spotSeed?: number;
+        /** Which shiny of the run this is, so its question is answered once and a resume can ask it again. */
+        coat?: ShinyCoat;
     }) => Promise<'party' | 'storage' | null>;
+
+    /**
+     * The floor stands and the HUD shows it, and nobody has acted: asked
+     * once a floor build, and the first turn waits for it. Unset, nothing is
+     * awaited.
+     */
+    onFloorReady?: () => Promise<void>;
+
+    /** A shiny fell and nobody will be asked about it: not the leader's own kill after all. */
+    onRecruitPassed?: (coat: ShinyCoat) => void;
 
     /**
      * Whether the local roster can take one more, asked once a wild would
@@ -2172,6 +2188,8 @@ export class TurnEngine implements TurnEngineContext {
         this.store.setOnShopCarpet?.(this.dungeonState.isShopTileAt?.(at.x, at.y) === true);
 
         this.store.syncEntities(this.snapshotEntities());
+
+        if (this.onFloorReady) await this.tracked('floor-ready', this.onFloorReady());
 
         while (this.running && this.store.dungeonActive()) {
             // The bag hook (doc 88 §3): whatever the last round did to the
@@ -11943,6 +11961,9 @@ export class TurnEngine implements TurnEngineContext {
             isEnemy: wasEnemy,
             shiny: defeated.isShiny === true,
             ...(defeated.spotSeed !== undefined ? { spotSeed: defeated.spotSeed } : {}),
+            ...(defeated.isShiny && defeated.coatDraw !== undefined
+                ? { coat: { floor: this.store.floorNumber(), draw: defeated.coatDraw } }
+                : {}),
         };
 
         // Aftermath explodes on the fallen holder before it's removed.
@@ -11971,6 +11992,8 @@ export class TurnEngine implements TurnEngineContext {
         // KO the floor host resolved for us settles in `settleOwnOrderedKill`.
         if (killer?.isPlayer && recruitCandidate.isEnemy && !recruitCandidate.isBoss) {
             await this.tracked('recruit', this.tryWildRecruit(recruitCandidate));
+        } else if (recruitCandidate.coat) {
+            this.onRecruitPassed?.(recruitCandidate.coat);
         }
 
         // The boxes a foe may leave: after the recruit roll, so that roll
@@ -12006,6 +12029,7 @@ export class TurnEngine implements TurnEngineContext {
         shiny: boolean;
         /** The fallen wild Spinda's spot seed: the recruit keeps it. */
         spotSeed?: number;
+        coat?: ShinyCoat;
     }): Promise<void> {
         if (candidate.isBoss) return;
         await this.tracked('recruit', this.tryWildRecruit(candidate));
@@ -12021,14 +12045,7 @@ export class TurnEngine implements TurnEngineContext {
         };
     }
 
-    private async tryWildRecruit(candidate: {
-        species: string;
-        level: number;
-        moves: string[];
-        position: GridPosition;
-        shiny?: boolean;
-        spotSeed?: number;
-    }): Promise<void> {
+    private async tryWildRecruit(candidate: RecruitCandidate): Promise<void> {
         if (!this.onWildRecruit) return;
         if (!this.running) return; // annihilation victory already ended the run
 
@@ -12055,7 +12072,17 @@ export class TurnEngine implements TurnEngineContext {
         // spent, so the stream after a shiny KO is the one it always was.
         const roll = gameplayRng();
         if (!candidate.shiny && roll >= chance) return;
+        await this.offerRecruit(candidate);
+    }
 
+    /**
+     * A beaten wild asks to join: the line, the question (`onWildRecruit`)
+     * and what the answer does to the board. Draws nothing. Called past the
+     * roll above, and by the scene for a shiny whose question was still open
+     * when the run was parked (`DungeonScene.askOpenRecruits`).
+     */
+    async offerRecruit(candidate: RecruitCandidate): Promise<void> {
+        if (!this.onWildRecruit) return;
         // After the draw, so a full roster spends exactly what one with room does.
         if ((await this.hasRecruitRoom?.()) ?? true) {
             this.addMessage(

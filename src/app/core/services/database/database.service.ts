@@ -46,6 +46,7 @@ import type { StoredRestaurantRecord } from '../../../shared/types/records/resta
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
 import type { PmdBossesTakenRecord } from '../../../shared/lib/boss-taken/boss-taken';
+import { isSameCoat, withRecruitAsk, withoutRecruitAsk, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import type { PmdEggsRecord } from '../../../shared/lib/records/egg-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
@@ -645,6 +646,12 @@ export interface PmdRunState {
      * Absent = none has; a declined offer leaves it absent.
      */
     bossTakenFloor?: number;
+    /**
+     * Beaten shinies whose question to join has no answer yet (v24): a
+     * resume asks again, and the answer takes the question off
+     * (`closeRunRecruitAsk`). Absent = none is open.
+     */
+    recruitAsks?: PmdRecruitAsk[];
     updatedAt: string;
 }
 
@@ -707,9 +714,10 @@ export interface PmdTownRecords {
      */
     eggs?: PmdEggsRecord;
     /**
-     * Bosses that joined, or whose Pit trial paid, per run and floor (schema
-     * v11). Outlives the parked run. Written only through
-     * `SaveService.noteBossTaken`; read with `wasBossTaken`.
+     * Bosses that joined, or whose Pit trial paid, and wild shinies that
+     * joined, per run and floor (schema v11). Outlives the parked run.
+     * Written only through `SaveService.noteBossTaken` and `noteShinyTaken`;
+     * read with `wasBossTaken` and `wasShinyTaken`.
      */
     bossesTaken?: PmdBossesTakenRecord;
     /**
@@ -1036,6 +1044,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // v23 added optional walletAtCollapse (the wallet goes down with a
             // team that sends an SOS, owner 2026-12-23 — absent means frozen
             // before it, whose Poké is still in the wallet)
+            // v24 added optional recruitAsks (a beaten shiny's question to
+            // join, still unanswered: absent means none is open)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1060,6 +1070,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 21: (d: unknown) => d,
                 22: (d: unknown) => d,
                 23: (d: unknown) => d,
+                24: (d: unknown) => d,
             },
         },
     };
@@ -1909,20 +1920,46 @@ export class DatabaseService {
      * the next quicksave does not stand it up again. Only the row of THIS
      * run on THIS floor (`runSeed`, `floorNumber`): another run's row, or a
      * row of a floor already left, is left alone. Resolves whether it wrote.
+     *
+     * `ask`: the shiny is about to ask the player to join. Its question goes
+     * down in the same write, so no reload finds the shiny gone and nobody
+     * asked (`recruitAsks`).
      */
-    async noteRunCoatTaken(dungeonId: string, runSeed: number, floorNumber: number, draw: number): Promise<boolean> {
+    async noteRunCoatTaken(dungeonId: string, runSeed: number, floorNumber: number, draw: number, ask?: PmdRecruitAsk): Promise<boolean> {
         const wrote = await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
             if (!owned()) return false;
             const { pmdRunState } = await this.collections();
             const doc = await pmdRunState.findOne(dungeonId).exec();
             if (!doc || doc.status !== 'active' || doc.runSeed !== runSeed || doc.floorNumber !== floorNumber) return false;
             const taken = doc.coatsTaken ?? [];
-            if (taken.includes(draw)) return true;
-            if (taken.length >= RUN_COATS_TAKEN_MAX) return false;
-            await doc.incrementalPatch({ coatsTaken: [...taken, draw].sort((a, b) => a - b) });
+            const known = taken.includes(draw);
+            if (known && !ask) return true;
+            if (!known && taken.length >= RUN_COATS_TAKEN_MAX) return false;
+            await doc.incrementalPatch({
+                ...(known ? {} : { coatsTaken: [...taken, draw].sort((a, b) => a - b) }),
+                ...(ask ? { recruitAsks: withRecruitAsk(doc.recruitAsks ?? [], ask) } : {}),
+            });
             return true;
         });
         return wrote === true;
+    }
+
+    /**
+     * The player answered this shiny (or it will not ask after all): its
+     * question comes off this run's row, whatever floor the row is on by
+     * now. The row keeps everything else: it still holds the run's bag.
+     */
+    async closeRunRecruitAsk(dungeonId: string, runSeed: number, coat: ShinyCoat): Promise<void> {
+        await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            if (!owned()) return;
+            const { pmdRunState } = await this.collections();
+            const doc = await pmdRunState.findOne(dungeonId).exec();
+            if (!doc || doc.runSeed !== runSeed || !doc.recruitAsks?.some(ask => isSameCoat(ask, coat))) return;
+            await doc.incrementalModify(({ recruitAsks, ...row }) => {
+                const left = withoutRecruitAsk(recruitAsks ?? [], coat);
+                return left.length > 0 ? { ...row, recruitAsks: left } : row;
+            });
+        });
     }
 
     /**
