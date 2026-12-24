@@ -42,7 +42,7 @@ import {
     resumedQuizLength,
 } from './quiz-sitting';
 import type { QuizLength } from './quiz-sitting';
-import { starterGender } from './starter-gender';
+import { keptStarterGender, starterGender } from './starter-gender';
 import type { OnboardingOwed } from '../../../../shared/lib/save-repair/onboarding-owed';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
@@ -331,7 +331,8 @@ export class PersonalityQuizScene extends BaseScene {
      * Who the player is (owner 2026-12-02): the nature's two and its newcomer
      * (owner 2026-12-22) side by side, or after "None of these, let me choose"
      * any of the full list, then "Start as …?".
-     * The gender is never asked: it is the one the dialog showed, by the
+     * A gender the player chose in the full list is kept wherever the species
+     * can have it (`keptStarterGender`, owner 2026-12-23). Any other is the
      * nature's rule (`starterGender`), so a result that disagrees with the
      * rule where the rule is fixed (a pair's column, the newcomer's row,
      * a table leaning, a single-gender species) is put right here, and only a tie takes the
@@ -347,13 +348,10 @@ export class PersonalityQuizScene extends BaseScene {
             { data: { natureLabel: this.natureLabel(nature), pair, newcomer }, disableClose: true },
         );
         const chosen = await firstValueFrom(ref.closed);
-        const species = chosen && isQuizStarter(chosen.species) ? chosen.species : pair[0];
-        const gender = starterGender(
-            species,
-            pair,
-            () => (species === chosen?.species ? chosen.gender : undefined),
-            newcomer,
-        );
+        const answer = chosen && isQuizStarter(chosen.species) ? chosen : { species: pair[0] };
+        const { species } = answer;
+        const gender = keptStarterGender(species, answer)
+            ?? starterGender(species, pair, () => answer.gender, newcomer);
         return gender ? { species, gender } : { species };
     }
 

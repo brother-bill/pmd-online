@@ -28,8 +28,15 @@ export const ZAPDOS_FIRST: KeeperSceneSpec = {
     mood: 'loud',
     intro: [
         k('story.keeper.zapdos.first.intro.1', 'Happy'),
-        partner('story.keeper.zapdos.first.intro.2'),
-        k('story.keeper.zapdos.first.intro.3'),
+        {
+            // Mt. Thunder opens with Frosty Forest, so a team can be here
+            // first: only one that has met Articuno quotes it.
+            when: { cleared: 'frosty-forest' },
+            lines: [
+                partner('story.keeper.zapdos.first.intro.2'),
+                k('story.keeper.zapdos.first.intro.3'),
+            ],
+        },
         {
             when: { choice: 'mt-blaze-quarrel', is: 'zapdos' },
             lines: [k('story.keeper.zapdos.first.blaze.zapdos', 'Happy')],

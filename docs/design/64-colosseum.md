@@ -2017,6 +2017,10 @@ the HUD button calls `openJournal('colosseum')`.
   `openHowTo`, so one Journal is up at a time whichever button asked, and
   focus returns to the button that opened it. Reading it pays nothing and
   starts nothing.
+- The section opens on **In short** (2026-12-24, polish finding 11): six
+  bullets, at most 90 words, on the fee, the starter, the bouts, the new
+  Pokémon after each, the hearts, cashing out or the Final, and Take control.
+  Everything else stays below it.
 - Specs: `wiki.content.spec.ts` (Marowak's Colosseum manual),
   `colosseum-hud-how-to.component.spec.ts`, and Marowak's line in
   `colosseum-hud-run.component.spec.ts`.
@@ -2827,6 +2831,7 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
+opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'fded9ae3' }, // the opponents the gaps were last checked on (§13.2)
 // opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.7)
 ```
 
@@ -2857,7 +2862,7 @@ under vitest; a shard is about 1.5 GB, at most 10; on the build machine's
 | `bank` | **unchanged** (v1-shaped rows; not regenerated, §9.4), less the honest-price filter |
 | `calibrate` | the bank's rows re-measured on fresh seeds; the mirror ladder, with a 6v6 added |
 | `items` | **report only**: what one pouch of each token (used by the spender's rule) and one kit piece of each template and rarity add to steady's army, per bout; no generated file |
-| `runs` | **army bots** play whole runs through the receipt (below); `--check` fails a missed target |
+| `runs` | **army bots** play whole runs through the receipt (below); `--check` lists the missed targets and exits 1, or prints the line that records the pass |
 | `curve` | **new**: the reference army's win share per bout at army levels −6 to +8 around `armyLevel`, the opponent's mean level, and the gap each bout's target share wants. The tuning aid for `opponentLevelGap` (§9.5) |
 | `formations` | **dropped**: it existed to price placements |
 | `roster` | kept, plus opponent species repeats over army cards |
@@ -2914,6 +2919,25 @@ Last measured on 2026-12-23 (§9.7), on `simVersion c6614ebc`, after
 `opponentLevelGap` was re-tuned: every target passes, so `runs --check`
 exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
 starter rules move.
+
+**After rebuilding the bank** (2026-12-24, finding 5 of the
+[polish report](64-colosseum-polish.md)):
+
+1. `pnpm sim:colosseum bank --shards 3` writes the new bank. Delete the old
+   file and pin the new `simVersion` in `colosseum-bank.spec.ts`.
+2. `COLOSSEUM_ORACLE_RUNS=0 pnpm sim:colosseum runs --check --shards 3`
+   checks the levels on it. It takes about 8 minutes. Without the variable
+   it also plays the oracle, about 3 hours, and no target needs that (§9.7).
+3. If every target passes, paste the line it prints over
+   `opponentLevelGapCheckedOn` in `balance.config.ts`. If it misses, it lists
+   the missed targets and exits 1: tune `opponentLevelGap` with `curve`, then
+   go back to step 2.
+
+`colosseum-levels-checked.spec.ts` fails until step 3 is done, because the
+check is too slow for the unit suite. The line holds the `simVersion` and a
+hash of the bank file: #6785 rebuilt the bank with other fighters and
+`simVersion` did not move, so the version alone would have missed it. A run
+under 2,000 runs a bot (the oracle aside) prints no line.
 
 The economy invariants that are not statistical (§5.3) are unit specs, not
 harness targets.
@@ -3571,7 +3595,8 @@ FLEET_TICKET_END
 ## §17 Renown
 
 _Planned 2026-12-22 for #6471 by fleet job 11247, after the owner unfroze it
-that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §17.2 holds
+that day ("unfrozen, go ahead. Plan it"). The core is built and switched off
+(§17.7); nothing shows yet. §17.2 holds
 the owner's questions; the rest is written to the recommended answers, and an
 answer that differs wins over the text. §16 is kept for the Daily Card
 (#6469), written on a branch of its own._
@@ -3730,6 +3755,19 @@ Not shared: ticket 4's wardrobe files, the crowd plan, and the new files.
 This plan does not touch `colosseum-army.ts`, `colosseum-army-receipt.ts`,
 the army picker, the presenter or the harness, where most of §15 and §16 is
 built.
+
+### §17.7 As built: the core (2026-12-24)
+
+- `lib/colosseum-renown.ts` holds the pure rules, and
+  `services/colosseum-renown.service.ts` the signals the screen and the arena
+  read: `points`, `openLooks`, `nextLook`, `flags`, `fans`, `unreadable`, and
+  `gain`, what the latest settled bout earned and the look it opened.
+  `choose()` saves an arena choice.
+- The flag colors are as painted, gold, green, violet and teal
+  (`RENOWN_FLAG_COLORS`, with the tints in `RENOWN_FLAG_TINTS`). There is no
+  red and no blue, which say whose side is whose in the pit.
+- A choice shows only while its look is open, and with the switch off every
+  signal says 0 and closed.
 
 ---
 

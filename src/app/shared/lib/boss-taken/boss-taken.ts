@@ -26,13 +26,20 @@ export interface BossMet {
      */
     coatSalt: number;
     floor: number;
+    /**
+     * The spawn slot, for one member of a boss that fights as a group (Tiny
+     * Woods' Bidoof): each shiny one asks, so each is marked on its own.
+     * Absent for a single boss.
+     */
+    slot?: number;
 }
 
 /** The most marks kept. A Pit run leaves one a trial; a mark only matters while its run can be resumed. */
 export const BOSS_MARKS_MAX = 64;
 
-function markOf({ dungeonId, runSeed, coatSalt, floor }: BossMet): string {
-    return `${dungeonId}:${runSeed}:${coatSalt}:${floor}`;
+function markOf({ dungeonId, runSeed, coatSalt, floor, slot }: BossMet): string {
+    const mark = `${dungeonId}:${runSeed}:${coatSalt}:${floor}`;
+    return slot === undefined ? mark : `${mark}:${slot}`;
 }
 
 /** The stored marks, whatever the save holds. */

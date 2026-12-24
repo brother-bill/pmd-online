@@ -1,4 +1,4 @@
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -9,6 +9,7 @@ import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
+import { InputDeviceService, type InputDevice } from '../../../../../core/services/input/input-device.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_SETS, planOf, type PackRoomResult, type PackRoomSet } from '../../../view-3d/rooms/pack-room';
 import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
@@ -181,6 +182,22 @@ describe('the furnished rooms dialog', () => {
         expect(hint()).toContain('Sit down');
         root.querySelector<HTMLButtonElement>('[data-testid="pack-room-walk"]')!.click();
         expect(stage.use).toHaveBeenCalledOnce();
+    });
+
+    it('says how in the words of the device in hand', async () => {
+        const { root, create, settle } = await mount();
+        const input = TestBed.inject(InputDeviceService);
+        const device = (input as unknown as { current: WritableSignal<InputDevice> }).current;
+        const [seen, said] = [':first-child', ':last-child'].map(which => () => root.querySelector(`[data-testid="pack-room-use"] > ${which}`)!.textContent!.trim());
+        create.mock.calls[0][0].onHint('sit');
+        device.set('touch');
+        await settle();
+        expect(seen()).toBe('Sit down: tap');
+        expect(said()).toBe(seen());
+        device.set('gamepad');
+        await settle();
+        expect(seen()).toBe(`Sit down: ${input.padGlyph(0)}`);
+        expect(said()).not.toContain('{{');
     });
 
     it('lists every piece a page at a time with nothing typed, and passes the buttons on', async () => {

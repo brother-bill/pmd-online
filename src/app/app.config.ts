@@ -32,6 +32,7 @@ import { staleChunkNavigationError } from './core/services/app-update/app-update
 import { provideCrashReporting } from './core/services/crash-report/crash-reporting-error-handler';
 import { CONNECTION_STATUS_URL } from './shared/config/connection.config';
 import { provideInputGlyphDevice } from './core/services/input/input-glyph-device';
+import { provideTouchMenuStick } from './core/services/input/touch-menu-stick';
 import { providePmdAuth } from './core/services/auth/pmd-auth.providers';
 import { provideTestApiLoader } from './shell/test-api-loader';
 import { provideGameScenes } from './shell/game-scenes';
@@ -79,6 +80,7 @@ import { deviceReportInterceptor } from './core/services/device-report/device-re
 import { provideRosterRows } from './core/services/sync/roster-rows/roster-rows.service';
 import { provideDeviceReport } from './core/services/device-report/device-report.providers';
 import { provideDeviceReportView } from './features/home/services/device-report-view.provider';
+import { provideHomeVisitorRetry } from './features/home/services/home-visitor-retry.service';
 import { provideHome2dOnlyDevice } from './features/home/services/view-2d-only.service';
 import { provideNoSnippetOverlayContainer } from './core/services/dialog/no-snippet-overlay-container';
 import { provideOnlineUnavailableDialog } from './shared/components/dialog/online-unavailable-dialog/online-unavailable-dialog.component';
@@ -162,6 +164,8 @@ export const appConfig: ApplicationConfig = {
         provideAudioSettings(),
         // Input glyphs follow the device the player actually used, touch included.
         provideInputGlyphDevice(),
+        // One push of the on-screen stick is one menu step, not two.
+        provideTouchMenuStick(),
         // The game reads the server's clock (`GAME_CLOCK`); without this it is the device's.
         provideGameClock(),
         // Trystero's Nostr timestamps read that clock too, so a device whose
@@ -184,6 +188,8 @@ export const appConfig: ApplicationConfig = {
         providePlayerStoryShelf(),
         // The lantern wall's queue sends the player's lantern after each landed save push (doc 92 §7).
         provideLanternWall(),
+        // The visitor setting is sent again until the server has it (doc 22 §6.2).
+        provideHomeVisitorRetry(),
         // Every dialog's container carries data-nosnippet: no search snippet
         // quotes a dialog raised during boot (no-snippet-overlay-container.ts).
         provideNoSnippetOverlayContainer(),

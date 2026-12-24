@@ -74,13 +74,15 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
      * A fresh scene: what a page load (or a reload) builds. `choose` is the
      * pair index the player picks, or a species named outright (one taken
      * from the full list after "None of these, let me choose"); `gender` is the one
-     * the dialog's card showed, omitted for a result that carries none.
+     * the dialog's card showed, omitted for a result that carries none, and
+     * `genderChosen` says the player chose it in the full list.
      */
     const scene = (opts: {
         /** How each partner pick ends, in order: answered, still open at a reload, or closed with no pick. */
         partnerPick?: 'answer' | 'reload' | readonly ('answer' | 'reload' | 'close')[];
         choose?: 0 | 1 | 'reload' | { species: string };
         gender?: 'M' | 'F';
+        genderChosen?: true;
         questions?: 'pack';
     } = {}) => {
         const { partnerPick = 'answer', choose = 0 } = opts;
@@ -107,7 +109,11 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
                         const pair = (config?.data as StarterChoiceData).pair;
                         if (choose === 'reload') return { closed: NEVER };
                         const species = typeof choose === 'number' ? pair[choose] : choose.species;
-                        const result: StarterChoiceResult = opts.gender ? { species, gender: opts.gender } : { species };
+                        const result: StarterChoiceResult = {
+                            species,
+                            ...(opts.gender ? { gender: opts.gender } : {}),
+                            ...(opts.genderChosen ? { genderChosen: true } : {}),
+                        };
                         return { closed: of(result) };
                     }
                     if (component === PartnerSelectDialogComponent) {
@@ -513,7 +519,7 @@ describe('the gender the card showed is the one registered (owner 2026-12-02)', 
     afterEach(() => vi.restoreAllMocks());
 
     /** One sitting won by `NATURE`, the dialog answering `choose` / `gender`; the hero it saved. */
-    async function sitting(opts: { choose: 0 | 1 | { species: string }; gender?: 'M' | 'F' }) {
+    async function sitting(opts: { choose: 0 | 1 | { species: string }; gender?: 'M' | 'F'; genderChosen?: true }) {
         TestBed.resetTestingModule();
         const f = fixture();
         const s = f.scene(opts);
@@ -585,6 +591,45 @@ describe('the gender the card showed is the one registered (owner 2026-12-02)', 
         // A species that is no starter is the pair's first, male.
         expect((await sitting({ choose: { species: 'Mewtwo' }, gender: 'F' })).hero).toEqual(
             expect.objectContaining({ species: STARTER, gender: 'M' }));
+    });
+
+    it.each([
+        ['Shinx', 'F'], ['Riolu', 'F'], ['Phanpy', 'F'], ['Eevee', 'M'], ['Skitty', 'M'], ['Vulpix', 'M'],
+    ] as const)('a %s the player made %s in the full list is saved so, on the first quiz and on a retake', async (species, gender) => {
+        const { hero, s } = await sitting({ choose: { species }, gender, genderChosen: true });
+        expect(hero).toEqual(expect.objectContaining({ species, gender }));
+        expect(s.stand.guildRegistry.register).toHaveBeenCalledWith(expect.objectContaining({ species, gender }), 'quiz', {});
+
+        TestBed.resetTestingModule();
+        const f = fixture();
+        await f.save.completeQuiz('Brave', 'Pikachu');
+        await f.save.recruitPartner('Meowth');
+        const retake = f.scene({ choose: { species }, gender, genderChosen: true });
+        await retake.init({ returnTo: { scene: Scenes.DistrictNorth, spawn: Scenes.PersonalityQuiz } });
+        retake.stand['natureScores'] = { [NATURE]: 4 };
+        await retake.stand['processQuizResults']();
+        expect((await f.save.getRoster()).find(r => r.species === species)).toEqual(
+            expect.objectContaining({ gender, origin: 'quiz' }));
+    });
+
+    it('a gender chosen after a reload on the choice is kept too', async () => {
+        const f = fixture();
+        await f.save.recordQuizVerdict(NATURE);
+        const s = f.scene({ choose: { species: 'Shinx' }, gender: 'F', genderChosen: true });
+        await s.init();
+        const { heroRosterId } = await f.save.getProfile();
+        expect((await f.save.getRoster()).find(r => r.id === heroRosterId)).toEqual(
+            expect.objectContaining({ species: 'Shinx', gender: 'F' }));
+    });
+
+    it('one of the nature\'s own three keeps a gender chosen in the list, and its nature', async () => {
+        const { hero } = await sitting({ choose: 0, gender: 'F', genderChosen: true });
+        expect(hero).toEqual(expect.objectContaining({ species: STARTER, gender: 'F', quizNature: NATURE }));
+    });
+
+    it('a chosen gender on a species that is no starter does not follow to the fallback', async () => {
+        const { hero } = await sitting({ choose: { species: 'Mewtwo' }, gender: 'F', genderChosen: true });
+        expect(hero).toEqual(expect.objectContaining({ species: STARTER, gender: 'M' }));
     });
 
     it('completeQuiz still rolls when given none, and never saves a gender the species cannot have', async () => {

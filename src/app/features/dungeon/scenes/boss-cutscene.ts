@@ -19,7 +19,7 @@ import type { CutsceneActor, CutsceneBody } from './floor-staging';
 import type { KeeperCreditsDirection, KeeperSceneSpec } from './keeper-scene';
 import { playRevealBeat, TEMPLATE_REVEAL_CUE } from './boss-reveal';
 import { GUARDIAN_NOTE_SLOTS, guardianLineKey } from '../config/guardian-voices.config';
-import { bossStoryRewardMoney, GUARDIAN_CHEST_EMPTY_KEY } from '../lib/boss-story-reward';
+import { bossStoryRewardMoney, GUARDIAN_CHEST_EMPTY_KEY, GUARDIAN_CHEST_KEPT_KEY } from '../lib/boss-story-reward';
 import type { BoundGuardianVoice, GuardianTemplateSlot } from '../config/guardian-voices.config';
 
 /** The staged bodies' contract lives with the one staging executor (`floor-staging.ts`); re-exported for every importer here. */
@@ -375,11 +375,12 @@ export async function playBossIntro(
  * Bidoof's first battle (A1-2) passes `savingsChoice`: the life-savings
  * beat then carries the act's first ripple choice — take it or refuse it
  * (doc 13 §8 `bidoof-savings`). Returns the choices made so the scene can
- * record them.
+ * record them. Its revisit passes `savingsAnswer`, the answer the save
+ * holds, so the empty chest does not claim savings the player refused.
  */
 export async function playBossOutro(
     ctx: BossCutsceneContext,
-    opts: GuardianTemplateOptions & { savingsChoice?: string } = {},
+    opts: GuardianTemplateOptions & { savingsChoice?: string; savingsAnswer?: string | null } = {},
 ): Promise<StoryTextResult> {
     const dots = opts.dots ?? 3;
     const { director, music, sfx, player, script } = ctx;
@@ -452,7 +453,7 @@ export async function playBossOutro(
             { text: script.t(line('chest.1'), bossName) },
             paid
                 ? { text: `[item]${script.t(line('chest.2'), bossName)}[/item] ${script.t(line('chest.3'), { ...bossName, ...paid })}` }
-                : { text: script.t(GUARDIAN_CHEST_EMPTY_KEY, bossName) },
+                : { text: script.t(opts.savingsAnswer === 'refuse' ? GUARDIAN_CHEST_KEPT_KEY : GUARDIAN_CHEST_EMPTY_KEY, bossName) },
             script.hero(choiceId ? 'story.act1.bidoof.outro.take.1' : line('chest.4'), undefined, bossName),
         ]);
     } else {
