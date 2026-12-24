@@ -192,6 +192,17 @@ describe('buildPartyStatusRows', () => {
         expect(fainted.hp).toBe(0);
     });
 
+    it("carries each leader's look and spots off its presence, for the portrait", () => {
+        const rows = buildPartyStatusRows({
+            self: presence('me', { species: 'Bulbasaur', lk: 1 }),
+            peers: [presence('p', { species: 'Spinda', sp: 77 }), presence('q', { lk: 0, sp: 0 })],
+            departed: [],
+            connectionFor,
+            now: T0,
+        });
+        expect(rows.map(row => row.looks)).toEqual([{ look: 1 }, { spotSeed: 77 }, undefined]);
+    });
+
     it('marks HP as last-known once presence goes quiet, and unknown when never sent', () => {
         links.set('p', { state: 'connected', rttMs: 12 });
         const at = (now: number, patch: Partial<PartyStatusPresence> = {}) =>
