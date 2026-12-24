@@ -58,7 +58,7 @@ export const MOVE_TYPES: readonly TypeName[] = [
 export const RANGE_MEANINGS: Readonly<Record<PMDMoveRange, string>> = {
     'front-1': 'the tile in front of the user',
     'front-1-wide': 'the tile in front and the two tiles diagonal to it',
-    'front-2': 'a straight line up to two tiles ahead, stopping at the first Pokémon it reaches',
+    'front-2': 'a straight line up to two tiles ahead, passing through teammates to the first foe in it',
     'front-area': 'a fan of six tiles ahead: the front three and the row behind them',
     'front-10': 'a straight line up to ten tiles ahead, stopping at the first Pokémon it reaches',
     'front-10-piercing': 'a straight line up to ten tiles ahead, through every Pokémon in it',
