@@ -29,6 +29,8 @@ interface RestOpts {
     allies?: { id: string; heldItem: string | null }[];
     tutorial?: boolean;
     dojo?: boolean;
+    /** A seeded run (doc 87 §4.1), and whether it is the week's rewarded attempt (§10). */
+    seeded?: 'practice' | 'rewarded';
     answer?: boolean;
 }
 
@@ -56,6 +58,8 @@ function render(opts: RestOpts = {}) {
                 isActive: () => true,
                 isTutorial: () => opts.tutorial ?? false,
                 isDojo: () => opts.dojo ?? false,
+                isSeeded: () => opts.seeded !== undefined,
+                seededRewarded: () => opts.seeded === 'rewarded',
                 // No dungeon, so no Share seed row (`share-seed.ts`).
                 capRunKind: () => 'expedition',
                 dungeon: () => null,
@@ -124,6 +128,18 @@ describe('Save & leave asks first (floor gains stay behind)', () => {
         await view.rest();
         expect(view.confirm).toHaveBeenCalledTimes(1);
         expect(view.suspended).not.toHaveBeenCalled();
+    });
+
+    it('a seeded run asks to give up, and only the rewarded attempt says its seals are kept (doc 87 §10.2)', async () => {
+        for (const [seeded, body] of [
+            ['practice', 'dungeon.seeded.give-up.body'],
+            ['rewarded', 'dungeon.seeded.give-up.body_rewarded'],
+        ] as const) {
+            const view = render({ seeded, answer: false });
+            await view.rest();
+            expect(view.confirm.mock.calls[0][0]).toMatchObject({ body, defaultTo: 'cancel' });
+            expect(view.suspended).not.toHaveBeenCalled();
+        }
     });
 
     it('a tutorial floor and a dojo bout leave unasked: neither parks a run', async () => {
