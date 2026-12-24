@@ -5179,6 +5179,7 @@ export class DungeonScene extends BaseScene {
             // (doc 100 §4.8).
             this.turnEngine.floorItemRefusal = at => this.floorItemRefusal(at);
             this.turnEngine.floorItemIsGoods = at => this.floorSync.playerGoodsAt(at) !== null;
+            this.turnEngine.floorItemIsOthers = at => this.floorSync.othersGoodsAt(at) !== null;
             this.floorSync.onGoodsTaken = goods =>
                 void this.partyGoods.record([goods]).catch(this.crashReports.reportRejection('dungeon/received-goods'));
             void this.partyGoods.refresh().catch(this.crashReports.reportRejection('dungeon/received-goods-read'));
