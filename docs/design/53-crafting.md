@@ -1410,7 +1410,8 @@ above still hold except where it says so._
   is made once.
 - **Say where a short ingredient comes from.** Under a short input or a
   missing tool: the station that makes it, the haul biomes, the pond, the
-  workshop shelf, Kecleon's counter, dungeon floors (`materialSources`).
+  Workshop shelf at Sudowoodo Wares, Sudowoodo Wares itself for a watering
+  can, Kecleon's counter, dungeon floors (`materialSources`).
   The haul is said as kinds of place, never as dungeon names (owner
   2026-12-23). Since then "craft it under ..." is a button that goes to that
   recipe.

@@ -310,7 +310,7 @@ describe('CraftingDialogComponent', () => {
             await settle();
             locked.click();
             await settle();
-            expect(document.querySelector('.source')?.textContent).toContain("Kecleon's workshop shelf sells its recipe scroll");
+            expect(document.querySelector('.source')?.textContent).toContain("You have not learned this recipe yet. The Workshop shelf at Sudowoodo Wares sells its recipe scroll, and a clear in");
             expect(why()).toBe('Learn this recipe from a recipe scroll first.');
             expect(document.activeElement).toBe(craftButton());
             craftButton().click();
@@ -546,9 +546,21 @@ describe('CraftingDialogComponent', () => {
         it('says where a short input and a missing tool come from: the kind of place, never a dungeon', async () => {
             await open();
             // Plank: Wood is short and the Saw is missing.
-            expect(from('Wood')).toBe("Get it: clears in forest, jungle, mountain, spooky dungeons; fishing at the pond; Kecleon's workshop shelf");
-            expect(from('Saw')).toBe("Get it: craft it under Woodwork; Kecleon's workshop shelf");
+            expect(from('Wood')).toBe("Get it: clears in forest, jungle, mountain, spooky dungeons; fishing at the pond; the Workshop shelf at Sudowoodo Wares");
+            expect(from('Saw')).toBe("Get it: craft it under Woodwork; the Workshop shelf at Sudowoodo Wares");
             for (const dungeon of DUNGEON_REGISTRY) expect(document.querySelector('.detail')!.textContent).not.toContain(dungeon.displayName);
+        });
+
+        it('sends the player to the shop that sells it: Sudowoodo Wares for a watering can, Kecleon for a berry', async () => {
+            known.set(new Set(CRAFT_RECIPES.map(recipe => recipe.id)));
+            await open();
+            const rowOf = (id: string) => rows().find(row => row.querySelector('.recipe-name')!.textContent!.trim() === id)!;
+            rowOf('Copper Watering Can').click();
+            await settle();
+            expect(from('Watering Can')).toBe('Get it: Sudowoodo Wares');
+            rowOf('Blue Berry Basket').click();
+            await settle();
+            expect(from('Oran Berry')).toContain("Kecleon's counter");
         });
 
         it('says nothing of the sort for an input the player has enough of, or a tool they own', async () => {

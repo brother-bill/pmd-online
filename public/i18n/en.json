@@ -2044,7 +2044,7 @@
                 "material": "material"
             },
             "learn": {
-                "scroll-haul": "You have not learned this recipe yet. Kecleon's workshop shelf sells its recipe scroll, and a clear in {{biomes}} dungeons can turn one up.",
+                "scroll-haul": "You have not learned this recipe yet. The Workshop shelf at Sudowoodo Wares sells its recipe scroll, and a clear in {{biomes}} dungeons can turn one up.",
                 "rank": "You have not learned this recipe yet. You learn it on reaching {{rank}} rank.",
                 "story": "You have not learned this recipe yet. You learn it as the story goes on."
             },
@@ -2053,10 +2053,11 @@
                 "craft": "craft it under {{stations}}",
                 "haul": "clears in {{biomes}} dungeons",
                 "fishing": "fishing at the pond",
-                "workshop": "Kecleon's workshop shelf",
+                "workshop": "the Workshop shelf at Sudowoodo Wares",
                 "shop": "Kecleon's counter",
                 "dungeon": "dungeon floors",
-                "garden": "your garden"
+                "garden": "your garden",
+                "wares": "Sudowoodo Wares"
             },
             "biomes-more": "{{list}} and {{more}} more",
             "biome": {

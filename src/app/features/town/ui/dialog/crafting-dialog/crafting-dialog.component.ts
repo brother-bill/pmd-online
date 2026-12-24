@@ -1307,6 +1307,8 @@ export class CraftingDialogComponent {
                 return this.t('story.crafting.from.workshop');
             case 'shop':
                 return this.t('story.crafting.from.shop');
+            case 'wares':
+                return this.t('story.crafting.from.wares');
             case 'dungeon':
                 return this.t('story.crafting.from.dungeon');
             case 'garden':
