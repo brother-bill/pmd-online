@@ -14,6 +14,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 interface PayLine {
     readonly text: string;
     readonly itemId?: string;
+    /** The line names an amount of Poké: it carries the shops' coin. */
+    readonly poke?: true;
 }
 
 /**
@@ -25,8 +27,8 @@ interface PayLine {
  * It reports; it never computes. Every number comes from the machine's final
  * state (`resultsSummary`) or from what `RestaurantRecordsService` actually
  * paid — a capped share is shown capped, a reload's second look is shown as
- * already paid, and a run day says its share went into the bank, not the
- * wallet.
+ * already paid, and a run day says what went into the wallet and, when that
+ * is not the day's share, why.
  *
  * Closes with `'continue'` (the lobby; in a run, planning — or back to the
  * lobby once the run is over) or `'leave'` (out of the door; in a run the
@@ -70,8 +72,8 @@ interface PayLine {
                     <div><dt>{{ t('story.restaurant.results.lost') }}</dt><dd>{{ s.lost }}</dd></div>
                     <div><dt>{{ t('story.restaurant.results.burnt') }}</dt><dd>{{ s.burnt }}</dd></div>
                     <div><dt>{{ t('story.restaurant.results.bestCombo') }}</dt><dd>{{ s.bestCombo }}</dd></div>
-                    <div><dt>{{ t('story.restaurant.results.tips') }}</dt><dd>{{ s.tips }}</dd></div>
-                    <div class="total"><dt>{{ t('story.restaurant.results.takings') }}</dt><dd>{{ s.takings }}</dd></div>
+                    <div><dt>{{ t('story.restaurant.results.tips') }}</dt><dd><span class="coin" aria-hidden="true">💰</span>{{ s.tips }}</dd></div>
+                    <div class="total"><dt>{{ t('story.restaurant.results.takings') }}</dt><dd><span class="coin" aria-hidden="true">💰</span>{{ s.takings }}</dd></div>
                 </dl>
 
                 <div class="pay" role="status">
@@ -79,6 +81,9 @@ interface PayLine {
                         <p>
                             @if (line.itemId; as itemId) {
                                 <app-item-icon class="item-icon" [itemId]="itemId" />
+                            }
+                            @if (line.poke) {
+                                <span class="coin" aria-hidden="true">💰</span>
                             }
                             {{ line.text }}
                         </p>
@@ -178,6 +183,10 @@ interface PayLine {
                 color: var(--pmd-gold, #f8d030);
                 font-size: 15px;
             }
+            /* The shops' Poké icon, beside the word it stands for. */
+            .coin {
+                margin-right: 4px;
+            }
             /* Decoration beside the item's name, on the text's own line. */
             .item-icon {
                 display: inline-flex;
@@ -226,6 +235,8 @@ export class RestaurantResultsComponent {
         const pay = this.data.payout;
         const lines: PayLine[] = [];
         const say = (key: string, params?: Record<string, string | number>) => lines.push({ text: this.t(key, params) });
+        const sayPoke = (key: string, params: Record<string, string | number>) => lines.push({ text: this.t(key, params), poke: true });
+        const today = pay.paid - pay.stale;
         const weekly = pay.weekly;
         if (weekly && !weekly.kept) {
             say('story.restaurant.weekly.notKept');
@@ -233,31 +244,27 @@ export class RestaurantResultsComponent {
             say('story.restaurant.weekly.replay');
         } else if (!pay.fresh) {
             say('story.restaurant.results.alreadyPaid');
-        } else if (pay.run) {
-            say('story.restaurant.results.lastShare', { share: pay.share });
-        } else if (pay.bank !== null) {
-            say('story.restaurant.results.banked', { share: pay.share });
+        } else if (pay.late) {
+            sayPoke('story.restaurant.results.late', { money: pay.paid });
+        } else if (this.s.run) {
+            sayPoke('story.restaurant.results.paidRun', { money: today });
         } else {
-            say('story.restaurant.results.paid', { money: pay.share });
+            sayPoke('story.restaurant.results.paid', { money: pay.share });
         }
-        if (pay.capped > 0) say('story.restaurant.results.capped', { capped: pay.capped });
+        if (this.s.run && pay.fresh && !pay.late && pay.rate !== null && today !== pay.share) {
+            sayPoke('story.restaurant.results.rate', { share: pay.share, day: this.s.run.day, mult: pay.rate.toFixed(2) });
+        }
+        if (pay.capped > 0) sayPoke('story.restaurant.results.capped', { capped: pay.capped });
         if (this.s.chefs > 1 && pay.fresh) {
             say('story.restaurant.results.split', { chefs: this.s.chefs });
         }
-        if (pay.bank !== null) {
-            say('story.restaurant.results.bank', { bank: pay.bank });
-            // The run goes on: say what pays the bank, or a player who keeps
-            // saving and leaving waits for Poké that never comes (#bugs 2026-12-18).
+        if (pay.runTotal !== null) {
+            // On a run's first day the first line has just said it.
+            if (!pay.late && pay.runTotal !== today) sayPoke('story.restaurant.results.runSoFar', { money: pay.runTotal });
             say('story.restaurant.results.whenPaid');
         }
-        if (pay.run) {
-            say('story.restaurant.results.runPaid', {
-                money: pay.run.pay,
-                banked: pay.run.banked,
-                mult: pay.run.mult.toFixed(2),
-            });
-        }
-        if (pay.stale > 0) say('story.restaurant.results.stale', { money: pay.stale });
+        if (pay.run && !pay.late) sayPoke('story.restaurant.results.runPaid', { money: pay.run.total });
+        if (pay.stale > 0 && !pay.late) sayPoke('story.restaurant.results.stale', { money: pay.stale });
         if (pay.starItem) {
             const item = itemNameText(pay.starItem, (key, params) => this.t(key, params));
             lines.push({ text: this.t('story.restaurant.results.starItem', { item }), itemId: pay.starItem });

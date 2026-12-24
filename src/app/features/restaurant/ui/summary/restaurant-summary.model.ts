@@ -34,9 +34,10 @@ export interface RestaurantSummaryMilestone {
 }
 
 export interface RestaurantSummaryPay {
-    /** Poké paid now: the bank × the multiplier. 0 when it was paid before (a reload). */
-    pay: number;
-    banked: number;
+    /** Everything the run paid, day by day. 0 when its pay was settled before (a reload). */
+    total: number;
+    /** The run's shares, before the multiplier. */
+    earned: number;
     mult: number;
     newBestRun: boolean;
 }

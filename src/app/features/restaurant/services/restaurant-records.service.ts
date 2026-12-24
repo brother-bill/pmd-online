@@ -7,8 +7,8 @@ import { StoryStateService } from '../../story/services/story-state.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { getTownFeature } from '../../../shared/config/town/town-features';
 import type { KitchenState } from '../lib/kitchen/kitchen-machine';
-import type { RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
-import { bankDay, bankTotal, cafeLevel, creditWage, eatMeal, takeMeal, keepRunCheckpoint, payRun, payStaleBanks, healRestaurantRecord, renameCafe, restaurantRecordForDay, restaurantRecordOf, settleDay, settleWeekly, setZosmaPreset, unlockEverything, weeklyBestOf, type RestaurantDaySettle, type RestaurantPayout, type RestaurantWeeklyResult } from '../lib/economy/restaurant-records';
+import { survivalMult, type RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
+import { cafeLevel, creditWage, eatMeal, endRun, takeMeal, keepRunCheckpoint, owePoke, owedPaid, payEarlierRuns, payOldBanks, payRunDay, runPayFor, healRestaurantRecord, renameCafe, restaurantRecordForDay, restaurantRecordOf, settleDay, settleWeekly, setZosmaPreset, unlockEverything, weeklyBestOf, type RestaurantDaySettle, type RestaurantPayout, type RestaurantWeeklyResult } from '../lib/economy/restaurant-records';
 import type { PmdRestaurantRecord } from '../lib/economy/restaurant-records';
 import {
     claimQuest,
@@ -29,6 +29,7 @@ import {
 } from '../lib/economy/restaurant-rewards';
 import type { MilestoneDef } from '../config/restaurant-quests.config';
 import type { CafeNameRefusal } from '../lib/kitchen/cafe-sign';
+import { mintId } from '../../../shared/lib/util/mint-id';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 
 /** A finished service that was the Weekly Shift (doc 45 §20). */
@@ -49,10 +50,12 @@ export interface RestaurantRunNotes {
     questsDone: string[];
 }
 
-/** What a retired run paid (§13.1) — the summary's pay line. */
+/** What a retired run paid (§13.1) — the summary's pay lines. */
 export interface RestaurantRetirePayout {
-    pay: number;
-    banked: number;
+    /** Everything the run paid, its days as they closed included. */
+    total: number;
+    /** The run's shares, before the multiplier. */
+    earned: number;
     mult: number;
     newBestRun: boolean;
     milestones: string[];
@@ -77,9 +80,11 @@ export type CafeCosmeticResult =
  *
  * **Exactly once.** The pay-once key (a one-day service's id, or
  * `runId:day`) is written to the ledger INSIDE the same mutation that
- * computes the share, and only then is the Poké credited. A reload between
- * the two loses that day's pay rather than doubling it — the direction every
- * other ledger in this save errs in. The 3★ item goes through
+ * computes the share, and so is what the wallet is owed (`owed`). The wallet
+ * is another document, which RxDB cannot write in the same commit, so the
+ * credit follows it (`deliverOwed`) under a receipt of its own: a reload or a
+ * failed write between the two is finished by the next café payment or the
+ * next walk in, never lost and never paid twice. The 3★ item goes through
  * `ItemGrantService`, whose id (`restaurant:<key>:stars`) is its own
  * idempotence key, so a retried grant is one delivery.
  *
@@ -160,9 +165,9 @@ export class RestaurantRecordsService {
 
     /**
      * Settle the day `state` just closed (`phase === 'ended'`) for the local
-     * chef: a one-day service pays its share now; a run day banks it, and
-     * pays the whole bank if the day ended the run (lost, or day 10
-     * survived). `serviceKey` is the one-day service's id — a run keys
+     * chef, into the wallet: a one-day service pays its share, a run day
+     * brings the run up to its multiplier (`payRunDay`), and surviving day 10
+     * adds the completion bonus. `serviceKey` is the one-day service's id — a run keys
      * itself (`runId:day`), and the Weekly Shift, named by `weekly`, passes
      * `weeklyServiceKey`. Returns exactly what happened, for the results.
      */
@@ -180,13 +185,14 @@ export class RestaurantRecordsService {
             stars: state.score.stars,
             chefs: state.chefs.length,
         };
+        const owedId = mintId('cafe-');
         const payout = await this.save.mutateTownRecords(current => {
             let record = restaurantRecordOf(current.restaurant);
             let stale = 0;
             if (run) {
-                const staleBanks = payStaleBanks(record, run.id, dayKey);
-                record = staleBanks.record;
-                stale = staleBanks.pay;
+                const earlier = payEarlierRuns(record, run.id, dayKey);
+                record = earlier.record;
+                stale = earlier.pay;
             }
             let weeklyResult: RestaurantWeeklyResult | undefined;
             let day: RestaurantDaySettle;
@@ -198,13 +204,18 @@ export class RestaurantRecordsService {
                 day = settleDay(record, outcome, dayKey);
             }
             record = day.record;
-            let bank: number | null = null;
+            let dayPay = day.share;
+            let runTotal: number | null = null;
             let runPaid: RestaurantPayout['run'] = null;
             if (run) {
-                if (day.fresh) record = bankDay(record, run.id, run.day, day.share, dayKey);
-                bank = bankTotal(record, run.id);
+                dayPay = 0;
+                if (day.fresh) {
+                    const paidDay = payRunDay(record, run.id, run.day, day.share, dayKey);
+                    record = paidDay.record;
+                    dayPay = paidDay.pay;
+                }
                 if (run.status === 'lost' || run.status === 'complete') {
-                    const end = payRun(
+                    const end = endRun(
                         record,
                         {
                             runId: run.id,
@@ -215,16 +226,18 @@ export class RestaurantRecordsService {
                         now,
                     );
                     record = end.record;
-                    if (end.pay > 0 || end.banked > 0) {
+                    dayPay += end.pay;
+                    if (end.settled) {
                         runPaid = {
-                            pay: end.pay,
-                            banked: end.banked,
+                            total: end.total,
+                            earned: end.earned,
                             mult: end.mult,
                             completed: run.status === 'complete',
                             newBestRun: end.newBestRun,
                         };
                     }
-                    bank = null;
+                } else {
+                    runTotal = runPayFor(record, run.id)?.paid ?? 0;
                 }
             }
             // Quests and milestones (§16.4) ride the same mutation as the
@@ -239,13 +252,15 @@ export class RestaurantRecordsService {
                 record = milestones.record;
                 earned = milestones.earned;
             }
-            const paid = (run ? (runPaid?.pay ?? 0) : day.share) + stale;
+            const paid = dayPay + stale;
+            record = owePoke(record, owedId, paid);
             const result: RestaurantPayout = {
                 share: day.share,
                 capped: day.capped,
                 fresh: day.fresh,
                 paid,
-                bank,
+                runTotal,
+                rate: run ? survivalMult(run.day, run.status === 'complete') : null,
                 run: runPaid,
                 stale,
                 starItem: day.starItem,
@@ -268,7 +283,13 @@ export class RestaurantRecordsService {
             });
         }
         this.grantMilestoneFurniture(payout.earned);
-        if (payout.payout.paid > 0) await this.save.earnMoney(payout.payout.paid);
+        // The day is on the ledger whatever happens here, so a credit that
+        // fails is late, not lost: the results say so, and the next café
+        // payment or walk in delivers it.
+        const landed = await this.deliverOwed().then(() => true, (error: unknown) => {
+            this.crashReports.reportRejection('restaurant/deliver-owed')(error);
+            return false;
+        });
         if (payout.payout.starItem) {
             // Not interactive: the results dialog is about to open, and an
             // item with nowhere to go is owed and re-offered at the next drain.
@@ -279,7 +300,7 @@ export class RestaurantRecordsService {
                 source: 'restaurant',
             });
         }
-        return payout.payout;
+        return landed || payout.payout.paid === 0 ? payout.payout : { ...payout.payout, late: true };
     }
 
     /** A Weekly Shift Dev tools touched: no pay, no best, and the week's paid try still unspent. */
@@ -291,7 +312,8 @@ export class RestaurantRecordsService {
             capped: 0,
             fresh: false,
             paid: 0,
-            bank: null,
+            runTotal: null,
+            rate: null,
             run: null,
             stale: 0,
             starItem: null,
@@ -303,38 +325,40 @@ export class RestaurantRecordsService {
     }
 
     /**
-     * Walking into the café (§16.4): pay every bank `staleBankDays` game
-     * days old at ×1.0, the rule a day's settle applies, so a run the player
-     * walked away from pays without cooking another day first. Before this
-     * only a settle checked it, and a player who stopped cooking mid-run
-     * never saw that bank again (Discord #bugs 2026-12-18). A bank still
-     * young is left for its run's end, or for the next different run's first
-     * day. Returns the Poké paid, 0 when nothing was stale.
+     * Walking into the café (§16.4): pay everything the save is still owed.
+     * That is every bank from before each day paid as it closed, whatever its
+     * age; the rest of a run left behind `staleBankDays` ago; and a payment
+     * whose credit never landed. Returns the Poké paid, 0 when nothing was
+     * owed.
      */
-    async payWalkedAwayBanks(): Promise<number> {
+    async payOwed(): Promise<number> {
         const dayKey = gameDayKey(this.serverClock.now());
-        const { record, pay } = await this.save.mutateTownRecords(current => {
+        const owedId = mintId('cafe-');
+        const record = await this.save.mutateTownRecords(current => {
             const was = restaurantRecordOf(current.restaurant);
-            const paid = payStaleBanks(was, null, dayKey);
-            return { patch: paid.record === was ? {} : { restaurant: paid.record }, result: paid };
+            const earlier = payEarlierRuns(was, null, dayKey);
+            const next = owePoke(earlier.record, owedId, earlier.pay);
+            return { patch: next === was ? {} : { restaurant: next }, result: next };
         });
         this._record.set(record);
-        if (pay > 0) await this.save.earnMoney(pay);
-        return pay;
+        return this.deliverOwed();
     }
 
     /**
      * A run that ended outside a day's settle — *Close the café* in planning
-     * (`status: 'retired'`): its bank pays at the multiplier for the days
-     * served (§13.1). Idempotent: a paid run has no bank left to pay.
+     * (`status: 'retired'`). Its days are paid already, so this adds nothing
+     * but an old bank not yet paid, records the run and takes its checkpoint
+     * off the Continue row. Idempotent.
      */
-    async settleRetired(state: KitchenState, now = new Date()): Promise<RestaurantRetirePayout> {
+    async settleRetired(state: KitchenState, now = this.serverClock.now()): Promise<RestaurantRetirePayout> {
         const run = state.run;
-        const none: RestaurantRetirePayout = { pay: 0, banked: 0, mult: 1, newBestRun: false, milestones: [] };
+        const none: RestaurantRetirePayout = { total: 0, earned: 0, mult: 1, newBestRun: false, milestones: [] };
         if (!run || run.status !== 'retired') return none;
-        const { pay, record, result, earned } = await this.save.mutateTownRecords(current => {
-            const end = payRun(
-                restaurantRecordOf(current.restaurant),
+        const owedId = mintId('cafe-');
+        const { record, result, earned } = await this.save.mutateTownRecords(current => {
+            const earlier = payOldBanks(restaurantRecordOf(current.restaurant));
+            const end = endRun(
+                earlier.record,
                 {
                     runId: run.id,
                     daysPlayed: run.ledger.length,
@@ -343,28 +367,61 @@ export class RestaurantRecordsService {
                 },
                 now,
             );
-            // Only a run that still had a bank is settled here: a second call
-            // finds none, and must not award again.
-            const had = end.banked > 0 || end.pay > 0;
-            const milestones = had
+            // Only a run whose pay was still open is settled here: a second
+            // call finds none, and must not award again.
+            const milestones = end.settled
                 ? awardMilestones(end.record, milestoneFactsOf(state))
                 : { record: end.record, earned: [] as MilestoneDef[] };
             const retired: RestaurantRetirePayout = {
-                pay: end.pay,
-                banked: end.banked,
+                total: end.total,
+                earned: end.earned,
                 mult: end.mult,
                 newBestRun: end.newBestRun,
                 milestones: milestones.earned.map(m => m.id),
             };
-            return {
-                patch: { restaurant: milestones.record },
-                result: { pay: end.pay, record: milestones.record, result: retired, earned: milestones.earned },
-            };
+            const next = owePoke(milestones.record, owedId, earlier.pay + end.pay);
+            return { patch: { restaurant: next }, result: { record: next, result: retired, earned: milestones.earned } };
         });
         this._record.set(record);
-        if (pay > 0) await this.save.earnMoney(pay);
+        await this.deliverOwed().catch(this.crashReports.reportRejection('restaurant/deliver-owed'));
         this.grantMilestoneFurniture(earned);
         return result;
+    }
+
+    /** Café payments on their way to the wallet, one at a time (`deliverOwed`). */
+    private deliveries: Promise<unknown> = Promise.resolve();
+
+    /**
+     * Put every payment the ledger owes in the wallet, and take it off the
+     * ledger. Three writes, and a tab closed after any of them is safe: the
+     * credit carries a receipt, the ledger row goes only after it, and the
+     * receipt goes only after the row. One at a time, so no delivery reads
+     * the ledger while another is between the last two. Resolves to the Poké
+     * that reached the wallet now.
+     */
+    private deliverOwed(): Promise<number> {
+        const run = async (): Promise<number> => {
+            const owed = restaurantRecordOf((await this.save.getTownRecords()).restaurant).owed ?? [];
+            if (owed.length === 0) return 0;
+            const credited = await this.save.creditOwedPoke(owed);
+            const ids = owed.map(row => row.id);
+            // The Poké is in the wallet: a failure from here on is only a row
+            // the next delivery clears.
+            await this.clearDelivered(ids).catch(this.crashReports.reportRejection('restaurant/clear-owed'));
+            return credited;
+        };
+        const queued = this.deliveries.then(run, run);
+        this.deliveries = queued.catch(() => undefined);
+        return queued;
+    }
+
+    private async clearDelivered(ids: readonly string[]): Promise<void> {
+        const record = await this.save.mutateTownRecords(current => {
+            const next = owedPaid(restaurantRecordOf(current.restaurant), ids);
+            return { patch: { restaurant: next }, result: next };
+        });
+        this._record.set(record);
+        await this.save.dropOwedPokeReceipts(ids);
     }
 
     /** A milestone's furniture, each piece under its own pay-once grant id. */

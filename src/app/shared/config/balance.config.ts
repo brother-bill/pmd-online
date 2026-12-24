@@ -10185,8 +10185,10 @@ export const BALANCE = {
             lostToFailBase: 3,
             lostToFailPerChef: 1,
             /**
-             * The run's banked pay × this when it ends (D5): by the last day
+             * What a run pays of its days' shares (D5): by the last day
              * played (index = day − 1), and `complete` for surviving the last.
+             * Each day pays the run up to its row as it closes, so the rows
+             * must never fall from one day to the next.
              */
             survivalMult: {
                 byDay: [0.8, 0.85, 0.9, 0.95, 1, 1, 1, 1, 1, 1],

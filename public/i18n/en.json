@@ -11168,13 +11168,11 @@
                 "tips": "Tips",
                 "takings": "Takings",
                 "alreadyPaid": "This day was already paid.",
-                "banked": "Spinda holds {{share}} Poké for you until the run ends. It is not in your wallet yet.",
                 "paid": "You earned {{money}} Poké.",
                 "capped": "{{capped}} Poké went to Spinda's daily limit. Half pay above it.",
                 "split": "Takings split between {{chefs}} chefs, with a party bonus.",
-                "bank": "Spinda holds {{bank}} Poké for you this run.",
-                "runPaid": "The run pays {{money}} Poké ({{banked}} banked × {{mult}}).",
-                "stale": "Your bank from an earlier run paid {{money}} Poké.",
+                "runPaid": "The whole run paid {{money}} Poké.",
+                "stale": "Spinda also paid {{money}} Poké she still owed you from an earlier run.",
                 "starItem": "Three stars! Spinda hands you a {{item}}.",
                 "levelUp": "The café reached level {{level}}!",
                 "newBest": "A new best day on this layout!",
@@ -11185,8 +11183,11 @@
                 "saveLeave": "Save & leave",
                 "leave": "Leave the café",
                 "unlocked": "New at this level: {{list}}.",
-                "whenPaid": "A run pays when you lose a day, finish day 10, or pick Close the café while planning. Save & leave keeps the run, and its pay waits with it.",
-                "lastShare": "Today's {{share}} Poké goes into the run's pay."
+                "whenPaid": "Each day pays when it closes. Save & leave keeps the run, and you keep the pay. Finishing day 10 adds a bonus.",
+                "paidRun": "{{money}} Poké went into your wallet.",
+                "rate": "Today's share is {{share}} Poké. After day {{day}}, a run pays ×{{mult}} of every share so far, minus what it already paid.",
+                "runSoFar": "This run has paid you {{money}} Poké so far.",
+                "late": "Your save could not take {{money}} Poké just now. Spinda pays it the next time you walk in."
             },
             "tutorial": {
                 "resultsTitle": "Your first shift",
@@ -11262,12 +11263,12 @@
                 "bestCombo": "Best combo",
                 "mult": "Survival bonus",
                 "pay": "Your pay: {{money}} Poké",
-                "payWhy": "{{banked}} Poké banked × {{mult}}",
-                "nothingBanked": "Nothing was banked on this run.",
+                "payWhy": "{{earned}} Poké earned × {{mult}}, paid as each day closed",
                 "quests": "Quests completed",
                 "claimAtBoard": "(claim it at Spinda's board)",
                 "milestones": "Milestones",
-                "continue": "Continue"
+                "continue": "Continue",
+                "nothingOwed": "Nothing more to pay for this run."
             },
             "reward": {
                 "boardTitle": "Spinda's Board",
@@ -11337,8 +11338,8 @@
                 "lookAround": "Look around",
                 "badCheckpoint": "That saved run couldn't be read, so it was set aside. Start a new run instead!",
                 "juiceBar": "Juice Bar",
-                "held": "Spinda holds {{money}} Poké for it",
-                "walkedAwayPaid": "Spinda hands you {{money}} Poké she was holding from a run you left."
+                "paidSoFar": "Paid so far: {{money}} Poké",
+                "owedPaid": "Spinda hands you {{money}} Poké she still owed you."
             },
             "daycard": {
                 "hint": "Press any key or tap to start.",
@@ -11397,7 +11398,7 @@
                 "walk": "Walk the room",
                 "retire": "Close the café",
                 "retireTitle": "Close the café?",
-                "retireBody": "The run ends here and pays for the days you served. Losing a day never pays less than closing before it.",
+                "retireBody": "The run ends here. The days you served are already paid. Losing a day never pays less than closing before it.",
                 "retireYes": "Close for good",
                 "retireNo": "Keep going",
                 "ready": "Ready",

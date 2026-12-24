@@ -132,7 +132,7 @@ export function lostLimitReached(lost: number, chefs: number, relaxed = false): 
 }
 
 /**
- * The bank's multiplier when a run ends for you (D5, §16.4): by the last day
+ * What a run pays of its days' shares when it ends for you (D5, §16.4): by the last day
  * played, and `complete` for surviving the last day.
  */
 export function survivalMult(daysPlayed: number, completed: boolean): number {
@@ -142,7 +142,7 @@ export function survivalMult(daysPlayed: number, completed: boolean): number {
 }
 
 /**
- * One chef's banked share of a day under D5's Poké budget: the D2 split
+ * One chef's share of a day under D5's Poké budget: the D2 split
  * (÷ chefs × the party bonus), paid in full until the game day's café
  * Poké reaches `fullPayPokePerDay` and at `softCapPayMult` above — a share
  * straddling the line is split at it.

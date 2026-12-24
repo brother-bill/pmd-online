@@ -20,7 +20,7 @@ describe('RestaurantSummaryComponent milestone rewards', () => {
             survived: 10,
             takings: 900,
             bestCombo: null,
-            pay: { pay: 100, banked: 100, mult: 1, newBestRun: false },
+            pay: { total: 100, earned: 100, mult: 1, newBestRun: false },
             quests: [],
             milestones: [
                 { id: 'runs_10', furniture: [{ itemId: 'stump_table_indoors', qty: 2 }], accessories: [] },

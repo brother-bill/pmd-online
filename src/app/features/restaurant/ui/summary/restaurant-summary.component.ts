@@ -48,7 +48,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
                 <dl class="tally">
                     <div><dt>{{ t('story.restaurant.summary.survived') }}</dt><dd>{{ d.survived }}</dd></div>
-                    <div><dt>{{ t('story.restaurant.summary.takings') }}</dt><dd>{{ d.takings }}</dd></div>
+                    <div><dt>{{ t('story.restaurant.summary.takings') }}</dt><dd><span class="coin" aria-hidden="true">💰</span>{{ d.takings }}</dd></div>
                     @if (d.bestCombo) {
                         <div><dt>{{ t('story.restaurant.summary.bestCombo') }}</dt><dd>{{ d.bestCombo }}</dd></div>
                     }
@@ -57,7 +57,12 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
                 <div class="pay" role="status">
                     @for (line of payLines(); track $index) {
-                        <p>{{ line }}</p>
+                        <p>
+                            @if (line.poke) {
+                                <span class="coin" aria-hidden="true">💰</span>
+                            }
+                            {{ line.text }}
+                        </p>
                     }
                 </div>
 
@@ -210,6 +215,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 opacity: 0.8;
                 margin-left: 6px;
             }
+            /* The shops' Poké icon, beside the word it stands for. */
+            .coin {
+                margin-right: 4px;
+            }
             /* Decoration beside the item's name, on the text's own line. */
             .item-icon {
                 display: inline-flex;
@@ -251,16 +260,17 @@ export class RestaurantSummaryComponent {
 
     protected readonly payLines = computed(() => {
         const pay = this.d.pay;
-        const lines: string[] = [];
-        if (pay.banked === 0 && pay.pay === 0) {
-            lines.push(this.t('story.restaurant.summary.nothingBanked'));
+        const lines: { text: string; poke?: true }[] = [];
+        if (pay.total === 0) {
+            lines.push({ text: this.t('story.restaurant.summary.nothingOwed') });
         } else {
-            lines.push(this.t('story.restaurant.summary.pay', { money: pay.pay }));
-            lines.push(
-                this.t('story.restaurant.summary.payWhy', { banked: pay.banked, mult: pay.mult.toFixed(2) }),
-            );
+            lines.push({ text: this.t('story.restaurant.summary.pay', { money: pay.total }), poke: true });
+            // An old bank paid in full can be more than its run came to: no sum to show then.
+            if (pay.total === Math.round(pay.earned * pay.mult)) {
+                lines.push({ text: this.t('story.restaurant.summary.payWhy', { earned: pay.earned, mult: pay.mult.toFixed(2) }), poke: true });
+            }
         }
-        if (pay.newBestRun) lines.push(this.t('story.restaurant.results.newBestRun'));
+        if (pay.newBestRun) lines.push({ text: this.t('story.restaurant.results.newBestRun') });
         return lines;
     });
 

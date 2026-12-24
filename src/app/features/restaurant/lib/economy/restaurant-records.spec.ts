@@ -1,16 +1,17 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
-    bankDay,
-    bankTotal,
     cafeLevel,
     emptyRestaurantRecord,
+    endRun,
     healRestaurantRecord,
     levelUnlocks,
-    payRun,
-    payStaleBanks,
+    payLeftRuns,
+    payOldBanks,
+    payRunDay,
     renameCafe,
     restaurantRecordForDay,
     restaurantRecordOf,
+    runPayFor,
     setZosmaPreset,
     settleDay,
     settleWeekly,
@@ -24,7 +25,8 @@ import { RECIPES } from '../../../../shared/config/cafe/recipes.config';
 import { BLUEPRINTS } from '../../config/restaurant/blueprints';
 import { RESTAURANT_RECORD_TRACKS } from '../../../../shared/config/music-registry';
 import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';
-import { UPGRADE_IDS, upgradeRow } from '../kitchen/kitchen-run';
+import { mulberry32 } from '@singularity/pmd-contracts';
+import { UPGRADE_IDS, survivalMult, upgradeRow } from '../kitchen/kitchen-run';
 import { ownsCafeCosmetic } from './restaurant-rewards';
 import type { RestaurantDayOutcome } from './restaurant-records';
 import type { PmdRestaurantRecord } from './restaurant-records';
@@ -122,38 +124,99 @@ describe('restaurant records (doc 45 §7.3, §16.4)', () => {
         expect(record.paidServices.at(-1)).toBe(`ck${R.run.paidKeysKept + 4}`);
     });
 
-    it('banks run days and pays them once at the end, × the survival multiplier', () => {
+    it('pays each run day as it closes, up to the run’s multiplier so far, and its end adds nothing for a lost day', () => {
         let record = emptyRestaurantRecord();
+        const paid: number[] = [];
         for (const day of [1, 2, 3]) {
             const settled = settleDay(record, outcome({ key: `rnA:${day}`, takings: 500 }), DAY);
-            record = bankDay(settled.record, 'rnA', day, settled.share, DAY);
+            const today = payRunDay(settled.record, 'rnA', day, settled.share, DAY);
+            record = today.record;
+            paid.push(today.pay);
         }
-        expect(bankTotal(record, 'rnA')).toBe(1500);
+        const [one, two, three] = R.run.survivalMult.byDay;
+        expect(paid).toEqual([500 * one, 1000 * two - 500 * one, 1500 * three - 1000 * two]);
 
-        const end = payRun(record, { runId: 'rnA', daysPlayed: 3, completed: false, takings: 1500 }, new Date(0));
-        expect(end.pay).toBe(Math.round(1500 * R.run.survivalMult.byDay[2]));
-        expect(end.newBestRun).toBe(true);
-        expect(bankTotal(end.record, 'rnA')).toBe(0);
+        const end = endRun(record, { runId: 'rnA', daysPlayed: 3, completed: false, takings: 1500 }, new Date(0));
+        expect(end).toMatchObject({ pay: 0, earned: 1500, total: 1500 * three, newBestRun: true, settled: true });
+        expect(runPayFor(end.record, 'rnA')).toBeNull();
 
-        const twice = payRun(reload(end.record), { runId: 'rnA', daysPlayed: 3, completed: false, takings: 1500 }, new Date(0));
-        expect(twice.pay).toBe(0);
+        const twice = endRun(reload(end.record), { runId: 'rnA', daysPlayed: 3, completed: false, takings: 1500 }, new Date(0));
+        expect(twice).toMatchObject({ pay: 0, settled: false });
     });
 
-    it('pays a completed run at the completion multiplier and counts it', () => {
-        const record = bankDay(emptyRestaurantRecord(), 'rnB', 10, 1000, DAY);
-        const end = payRun(record, { runId: 'rnB', daysPlayed: 10, completed: true, takings: 9000 }, new Date(0));
-        expect(end.pay).toBe(Math.round(1000 * R.run.survivalMult.complete));
+    it('a completed run’s end pays only the bonus, and counts it', () => {
+        const last = payRunDay(emptyRestaurantRecord(), 'rnB', 10, 1000, DAY);
+        expect(last.pay).toBe(1000);
+        const end = endRun(last.record, { runId: 'rnB', daysPlayed: 10, completed: true, takings: 9000 }, new Date(0));
+        expect(end.pay).toBe(Math.round(1000 * R.run.survivalMult.complete) - 1000);
         expect(end.record.runsCompleted).toBe(1);
     });
 
-    it('pays a walked-away bank at ×1.0 on joining another run, or once it is stale', () => {
-        const record = bankDay(emptyRestaurantRecord(), 'rnOld', 2, 300, '2026-09-01');
-        expect(payStaleBanks(record, 'rnOld', '2026-09-02').pay).toBe(0);
-        expect(payStaleBanks(record, 'rnNew', '2026-09-02').pay).toBe(300);
-        expect(payStaleBanks(record, null, '2026-09-07').pay).toBe(0);
-        const stale = payStaleBanks(record, null, '2026-09-08');
-        expect(stale.pay).toBe(300);
-        expect(stale.record.bank).toEqual([]);
+    it('pays a run left behind the rest, up to ×1.0, on joining another run or once it is stale', () => {
+        const { record, pay } = payRunDay(emptyRestaurantRecord(), 'rnOld', 2, 300, '2026-09-01');
+        expect(payLeftRuns(record, 'rnOld', '2026-09-02').pay).toBe(0);
+        expect(payLeftRuns(record, 'rnNew', '2026-09-02').pay).toBe(300 - pay);
+        expect(payLeftRuns(record, null, '2026-09-07').pay).toBe(0);
+        const stale = payLeftRuns(record, null, '2026-09-08');
+        expect(stale.pay).toBe(300 - pay);
+        expect(stale.record.runPay).toEqual([]);
+    });
+
+    it('pays every old bank in full whatever its age, once, and leaves the run open with those days paid', () => {
+        const old = restaurantRecordOf({ v: 1, bank: [
+            { runId: 'rnA', since: DAY, days: [{ day: 1, share: 300 }, { day: 2, share: 200 }] },
+            { runId: 'rnB', since: '2026-01-01', days: [{ day: 1, share: 70 }] },
+        ] });
+        const paid = payOldBanks(old);
+        expect(paid.pay).toBe(570);
+        expect(runPayFor(paid.record, 'rnA')).toEqual({ runId: 'rnA', since: DAY, earned: 500, paid: 500 });
+        expect(payOldBanks(reload(paid.record)).pay).toBe(0);
+        // Lost on the next day: nothing back, and the base not paid again.
+        expect(payRunDay(paid.record, 'rnA', 3, 0, DAY).pay).toBe(0);
+    });
+
+    /** What a run paid before 2026-12-24: every share banked, the sum × the multiplier at the end. */
+    const paidAtTheEnd = (shares: readonly number[], completed: boolean): number =>
+        Math.round(shares.reduce((sum, share) => sum + share, 0) * survivalMult(shares.length, completed));
+
+    it('a run pays exactly what it paid at its end before, over any days and any way out, and no day takes Poké back', () => {
+        const next = mulberry32(20261224);
+        for (let trial = 0; trial < 2000; trial++) {
+            const days = 1 + Math.floor(next() * R.run.days);
+            const completed = days === R.run.days && next() < 0.5;
+            const shares = Array.from({ length: days }, () => Math.floor(next() * 1200));
+            let record = emptyRestaurantRecord();
+            let wallet = 0;
+            shares.forEach((share, at) => {
+                const day = payRunDay(reload(record), 'rn', at + 1, share, DAY);
+                expect(day.pay).toBeGreaterThanOrEqual(0);
+                record = day.record;
+                wallet += day.pay;
+            });
+            const end = endRun(record, { runId: 'rn', daysPlayed: days, completed, takings: 0 }, new Date(0));
+            expect(end.pay).toBeGreaterThanOrEqual(0);
+            wallet += end.pay;
+            expect(end.total).toBe(wallet);
+            expect(wallet, JSON.stringify({ shares, completed })).toBe(paidAtTheEnd(shares, completed));
+        }
+    });
+
+    it('the multiplier never falls as the days go by, which is what lets each day be paid at once', () => {
+        const rows = Array.from({ length: R.run.days }, (_, i) => survivalMult(i + 1, false));
+        expect([...rows].sort((a, b) => a - b)).toEqual(rows);
+        expect(survivalMult(R.run.days, true)).toBeGreaterThanOrEqual(rows[rows.length - 1]);
+    });
+
+    it('a run left behind and taken up again pays what it did before', () => {
+        // Two days, left; another run's day pays the rest; then a third day, lost.
+        let step = payRunDay(emptyRestaurantRecord(), 'rn', 1, 400, DAY);
+        let wallet = step.pay;
+        step = payRunDay(step.record, 'rn', 2, 300, DAY);
+        wallet += step.pay;
+        const left = payLeftRuns(step.record, 'other', DAY);
+        expect(wallet + left.pay).toBe(700);
+        const back = payRunDay(left.record, 'rn', 3, 100, DAY);
+        expect(back.pay).toBe(Math.round(100 * survivalMult(3, false)));
     });
 
     it('reads a malformed record as empty, field by field', () => {

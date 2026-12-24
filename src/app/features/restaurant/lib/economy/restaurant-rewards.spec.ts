@@ -1,7 +1,7 @@
 import { MILESTONES } from '../../config/restaurant-quests.config';
 import type { KitchenState } from '../kitchen/kitchen-machine';
 import type { DayResult } from '../kitchen/kitchen-run';
-import { bankDay, emptyRestaurantRecord, payRun, restaurantRecordOf, settleDay } from './restaurant-records';
+import { emptyRestaurantRecord, endRun, payRunDay, restaurantRecordOf, settleDay } from './restaurant-records';
 import type { PmdRestaurantRecord } from './restaurant-records';
 import {
     addCafeCosmetic,
@@ -32,22 +32,26 @@ const runState = (day: number, status: 'on' | 'lost' | 'complete', stars: number
         run: { id: 'rnA', day, status, remix, ledger: stars.map((s, i) => row(i + 1, s)) },
     }) as unknown as KitchenState;
 
-/** Settle and bank each day of a run, then pay it — the records service's order, pure. */
+/** Settle and pay each day of a run, then end it — the records service's order, pure; `pay` is all of it. */
 function playRun(record: PmdRestaurantRecord, days: number, status: 'lost' | 'complete') {
+    let pay = 0;
     for (let day = 1; day <= days; day++) {
         const settled = settleDay(record, { key: `rnA:${day}`, blueprintId: 'diner', takings: 500, stars: 2, chefs: 1 }, DAY);
-        record = settled.fresh ? bankDay(settled.record, 'rnA', day, settled.share, DAY) : settled.record;
+        const today = settled.fresh ? payRunDay(settled.record, 'rnA', day, settled.share, DAY) : { record: settled.record, pay: 0 };
+        record = today.record;
+        pay += today.pay;
     }
-    return payRun(record, { runId: 'rnA', daysPlayed: days, completed: status === 'complete', takings: days * 500 }, new Date());
+    const end = endRun(record, { runId: 'rnA', daysPlayed: days, completed: status === 'complete', takings: days * 500 }, new Date());
+    return { ...end, pay: pay + end.pay };
 }
 
 describe('restaurant rewards (doc 45 §16.4)', () => {
     it('pays a lost day-3 run exactly once across a reload', () => {
         const first = playRun(emptyRestaurantRecord(), 3, 'lost');
         expect(first.pay).toBeGreaterThan(0);
-        const again = payRun(reload(first.record), { runId: 'rnA', daysPlayed: 3, completed: false, takings: 1500 }, new Date());
+        const again = endRun(reload(first.record), { runId: 'rnA', daysPlayed: 3, completed: false, takings: 1500 }, new Date());
         expect(again.pay).toBe(0);
-        // Re-settling the same days after the reload banks nothing new either.
+        // Re-settling the same days after the reload pays nothing new either.
         const replay = playRun(reload(first.record), 3, 'lost');
         expect(replay.pay).toBe(0);
     });
