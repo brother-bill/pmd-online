@@ -8,7 +8,7 @@
  *   pnpm --filter @singularity/pmd-capture run build
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-cafe-screens.cjs [--base http://localhost:4201] [--out dir]
- *       [--size 1920x1080,844x390,390x844] [--lang en] [--only title,lobby,…] [--fast]
+ *       [--size 1920x1080,844x390,390x844] [--lang en] [--only title,lobby,…] [--fast] [--title]
  *
  * Writes `<size>-<screen>.png` to `--out` (default
  * `records/review/cafe-screens`). A dialog that scrolls is taken a screen at a
@@ -18,7 +18,8 @@
  * The day is cooked by the crew bot with the page's clock running fast (the
  * runner drops what it cannot keep up with, so it is the same service). `--only`
  * names what to photograph; what comes before it is still walked, and `--fast`
- * skips the cooked day (no results).
+ * skips the cooked day (no results). `--title` takes the title card alone:
+ * without a run (`title-new`), then with one.
  *
  * It also MEASURES each screen, one JSON line each (`fit`): text under 12 CSS
  * px, words cut off, controls under 24 px (44 on a touch screen), text whose
@@ -39,8 +40,12 @@ const option = (name, fallback) => {
 const BASE = option('base', 'http://localhost:4201');
 const OUT = path.resolve(option('out', recordsDir('review', 'cafe-screens')));
 const LANG = option('lang', 'en');
-const ONLY = option('only', '').split(',').filter(Boolean);
-const FAST = process.argv.includes('--fast');
+/** Stop once the title card is taken: with nothing to continue, then with a run. */
+const TITLE_ONLY = process.argv.includes('--title');
+const ONLY = TITLE_ONLY ? ['title'] : option('only', '').split(',').filter(Boolean);
+/** `--sign <name>`: the café's own name, to see a long one. */
+const SIGN = option('sign', '');
+const FAST = TITLE_ONLY || process.argv.includes('--fast');
 const phone = (width, height) => ({ viewport: { width, height }, isMobile: true, hasTouch: true });
 const SIZES = {
     '1920x1080': { viewport: { width: 1920, height: 1080 } },
@@ -225,6 +230,7 @@ async function capture(browser, size) {
         for (const species of ['Pikachu', 'Eevee', 'Machop']) await api.recruit(species, 12);
     });
 
+    if (wants('title')) await screens(page, name('title-new'));
     if (wants('records')) {
         await title.locator('button[data-choice=records]').click();
         await page.locator('app-restaurant-records-board').waitFor();
@@ -290,10 +296,18 @@ async function capture(browser, size) {
     await title.waitFor({ state: 'detached' });
     const run = await page.evaluate(async () => (await window.__pmdTestApi.exportSave()).townRecords[0].restaurant.runs?.[0] ?? null);
     if (!run) throw new Error(`${size}: day 1 left no run to continue`);
-    await patchCafe(page, { runs: [{ ...run, day: 7, till: 320, ledger: LEDGER }] });
+    await patchCafe(page, {
+        runs: [{ ...run, day: 7, till: 320, ledger: LEDGER }],
+        runPay: [{ runId: run.runId, earned: LEDGER.reduce((sum, day) => sum + day.takings, 0) }],
+        ...(SIGN ? { cafeName: SIGN } : {}),
+    });
     await page.evaluate(() => void window.__pmdTestApi.restaurantRoom('open'));
     await title.waitFor({ timeout: WAIT_MS });
     if (wants('title')) await screens(page, name('title'));
+    if (TITLE_ONLY) {
+        await context.close();
+        return;
+    }
 
     await title.locator('button[data-choice=continue]').click();
     const planning = page.locator('app-restaurant-planning');
