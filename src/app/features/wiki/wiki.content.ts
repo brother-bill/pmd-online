@@ -256,6 +256,7 @@ function splitMoves(): MoveSupportSplit {
 export const MOVE_SUPPORT: MoveSupportSplit = splitMoves();
 
 export const BLOCKED_MOVES: WikiTable = {
+    wholeWords: true,
     caption: 'Moves the game never teaches or uses, and why',
     headings: ['Reason', 'How many', 'Moves'],
     rows: BLOCKED_REASON_ORDER
@@ -273,6 +274,7 @@ export const BLOCKED_MOVES: WikiTable = {
  * so a retuned number changes the page with it.
  */
 export const MOVE_RANK_TABLE: WikiTable = {
+    wholeWords: true,
     caption: 'Move ranks: the points each rank needs, and what it adds in total',
     headings: ['Rank', 'Points to reach it', 'Power', 'Accuracy (some moves)', 'Max PP'],
     rows: BALANCE.moveRanks.thresholds.map((points, i) => {
@@ -2771,6 +2773,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Range', paragraphs: [
                 `Each move has a reach on the grid: the tile in front, the three tiles in front, up to ${MOVE_RANGE_TILES['front-2']} tiles ahead, a fan ${MOVE_RANGE_TILES['front-area']} rows deep, a line of up to ${MOVE_RANGE_TILES['front-10']} tiles, a piercing line of up to ${MOVE_RANGE_TILES['front-10-piercing']} tiles, a line that runs to the wall, the eight tiles around you, everything within ${MOVE_RANGE_TILES['around-2']} tiles, the whole room, yourself, or the whole floor.`,
                 'A line stops at the first body in the way, your partner included. An area hits everything in it.',
+                `A move that reaches ${MOVE_RANGE_TILES['front-2']} tiles ahead and is aimed at a foe, such as Quick Attack, passes through the user’s teammates and hits the foe behind them. A confused user hits the first Pokémon in the way instead. Wild Pokémon follow the same rule.`,
                 `Pollen Puff stops at the first Pokémon in its line, friend or foe. A foe takes the hit; a teammate gets back ${percent(BALANCE.pollenPuffAllyHealShare)} of its max HP instead.`,
                 'The move cards, the Moves page and a move’s details each show its reach, with the tile count where it has one.',
                 'At a wall corner, the regular attack and moves aimed at the tile in front cannot hit diagonally past it, unless the move cuts corners, as Ember does. Two-tile moves such as Quick Attack, lines and thrown items always can. Wild Pokémon and partners aim a two-tile move past a corner only when it cuts corners, as Vine Whip does.',

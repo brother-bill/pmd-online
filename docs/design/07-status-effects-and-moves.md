@@ -15,7 +15,7 @@ PMD semantics (turn-based durations, not battle-based):
 
 | Status | Effect per turn | Duration | Cure |
 |---|---|---|---|
-| Sleep | Skip turn; wake early if hit (50%) | 3–6 turns | Chesto Berry, Heal Seed, Lum Berry, wake |
+| Sleep | Skip turn; wake early if hit (50%) | 3–6 turns; no timer on a wild Pokémon asleep since the floor began, which wakes when approached or hurt (doc 02 §5.2) | Chesto Berry, Heal Seed, Lum Berry, wake |
 | Poison | −2 HP at the end of the next turn, then every 20 turns (EoS); no natural regen | until cured/floor end | Pecha Berry, Heal Seed, Lum Berry |
 | Bad Poison | −6 HP at the end of the next turn, then every 5 turns (EoS), flat, never escalates; no natural regen | until cured | Pecha Berry, Heal Seed, Lum Berry |
 | Burn | −6 HP at the end of the next turn, then every 50 turns (EoS); every hit it lands, physical or special, ×204/256 (about ×0.8, EoS), except a Guts holder's | until cured | Rawst Berry, Heal Seed, Lum Berry |
@@ -159,7 +159,14 @@ Board rules implemented in `RangeResolver`:
   only where the corner rule allows (`RangeResolver.findAiTargetsInRange`),
   so a wild Pokémon never dashes round a corner unless the move cuts
   corners (Vine Whip). Spec: `range-resolver-corners.spec.ts`.
-- **Lines** stop at the first target; `-piercing` continues through.
+- **Lines** stop at the first body, a teammate included (2026-12-20,
+  #3144); `-piercing` continues through.
+- **2-tile moves** (`front-2`) aimed at a foe pass their user's own side and
+  hit the first foe within the two tiles, as in the original games (owner
+  2026-12-24). A teammate on the way takes nothing. A confused user hits the
+  first body instead. The rule is the same for the leader, a partner and a
+  wild Pokémon, and the AI aims by it. A calm shopkeeper is on no one's
+  side, so he still stops the move.
 - **Room moves in hallways** reach only a 2-tile pocket around the user
   (canon), instead of flooding the corridor. The pocket is every tile
   within 2 steps over open ground, room tiles included: Explorers of Sky
@@ -176,7 +183,10 @@ Board rules implemented in `RangeResolver`:
   overlay29; pret/pmd-sky `src/dungeon_range.c`), which from a room tests
   the room's rectangle grown by one tile on every side, and from a hallway
   the visibility range above. So the user's neighbors are never out of a
-  room move, either way. Orbs follow it too: an orb is a move in EoS
+  room move, either way. The room is taken whole, whatever its size
+  (owner 2026-12-24): until then the search stopped after 100 tiles, so in
+  a larger room the tiles farthest from the user were missed, for the
+  player and the AI alike. Orbs follow it too: an orb is a move in EoS
   (`MOVE_TOTTER`, `MOVE_PETRIFY`, ...) and shares the resolver here.
 
 ### Area moves resolve one target at a time (2026-10-30, #3268)
@@ -191,7 +201,8 @@ the next target is hit.
   Bodies at the same distance go clockwise round that ring, starting from
   the tile the attacker faces (`DIR_ORDER`). The sort (`sortAreaTargets`)
   is integer-only, so every client agrees. `party` keeps the user first.
-  Line ranges are unchanged: they stop at the first body, nearest first.
+  Line ranges are unchanged: they stop at the first body, nearest first
+  (a 2-tile move at the first foe, above).
 - **The per-target unit.** `CombatResolver.resolveStrike` runs each target
   as one unit: its announce line ("used X on Y", the ranged form, or the
   regular attack's line), then `resolveSingleTarget` (damage, secondaries,
