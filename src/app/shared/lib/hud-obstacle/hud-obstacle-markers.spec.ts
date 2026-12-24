@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HUD_OBSTACLE_ATTR } from './hud-obstacle';
+import { HUD_OBSTACLE_ATTR, WHEEL_AVOID_ATTR } from './hud-obstacle';
 
 /**
  * Every HUD piece a floating panel must never cover wears `HUD_OBSTACLE_ATTR`
@@ -26,8 +26,8 @@ const MARKED: readonly { piece: string; file: string; tag: RegExp }[] = [
     { piece: 'the leader panel and party column', file: 'features/dungeon/ui/hud/dungeon-hud-overlay.component.ts', tag: /class="side-wrap"/ },
     { piece: 'the requests card', file: 'features/dungeon/ui/hud/dungeon-mission-tracker.component.ts', tag: /class="tracker"/ },
     { piece: 'the ground menu', file: 'features/dungeon/ui/hud/dungeon-ground-menu.component.ts', tag: /class="ground-menu[\s"]/ },
-    { piece: 'the move wheel', file: 'features/dungeon/ui/hud/dungeon-move-wheel.component.ts', tag: /class="wheel"/ },
-    { piece: 'the quick item wheel', file: 'features/dungeon/ui/hud/dungeon-item-wheel.component.ts', tag: /class="wheel"/ },
+    { piece: 'a move wheel card', file: 'features/dungeon/ui/hud/dungeon-move-wheel.component.ts', tag: /class="spoke / },
+    { piece: 'a quick item wheel card', file: 'features/dungeon/ui/hud/dungeon-item-wheel.component.ts', tag: /class="spoke / },
     { piece: 'the touch deck in portrait', file: 'features/dungeon/ui/touch-controls/touch-controls.component.ts', tag: /class="deck"/ },
     { piece: 'the touch deck\'s shoulders, ! and START', file: 'features/dungeon/ui/touch-controls/touch-controls.component.ts', tag: /class="pill / },
     { piece: 'the touch deck\'s stick', file: 'features/dungeon/ui/touch-controls/touch-controls.component.ts', tag: /class="stick-base"/ },
@@ -58,6 +58,29 @@ describe('HUD obstacle markers', () => {
 
     it('the chat widget never wears it: it is the panel being placed', () => {
         expect(read('features/multiplayer/ui/chat/chat-widget.component.ts')).not.toContain(HUD_OBSTACLE_ATTR);
+    });
+
+    /** What an open quick wheel is told of beside them (quick-wheel-fit.ts, owner 2026-12-24). */
+    const WHEEL_ONLY: readonly { piece: string; file: string; tag: RegExp }[] = [
+        { piece: 'the bottom bar', file: 'features/dungeon/ui/hud/dungeon-hud-overlay.component.ts', tag: /class="bottom-bar"/ },
+        { piece: 'the floor banner', file: 'features/dungeon/ui/hud/dungeon-floor-banner.component.ts', tag: /class="floor-banner"/ },
+        { piece: 'the log\'s name tab', file: 'features/multiplayer/ui/chat/chat-widget.component.ts', tag: /class="log-title"/ },
+        { piece: 'the log\'s channel switch', file: 'features/multiplayer/ui/chat/chat-widget.component.ts', tag: /class="channel-group"/ },
+        { piece: 'the log\'s handles', file: 'features/multiplayer/ui/chat/chat-widget.component.ts', tag: /class="log-handle / },
+        { piece: 'the log\'s fold arrow', file: 'features/multiplayer/ui/chat/chat-widget.component.ts', tag: /class="log-fold"/ },
+    ];
+    for (const { piece, file, tag } of WHEEL_ONLY) {
+        it(`${piece} wears ${WHEEL_AVOID_ATTR}`, () => {
+            const tags = openingTags(read(file), tag);
+            expect(tags.length, `${file}: no tag matching ${tag}`).toBeGreaterThan(0);
+            for (const text of tags) expect(text, file).toMatch(/\sdata-wheel-avoid\b/);
+        });
+    }
+
+    it('no wheel wears it round its cards: that box is the whole screen', () => {
+        for (const file of ['features/dungeon/ui/hud/dungeon-move-wheel.component.ts', 'features/dungeon/ui/hud/dungeon-item-wheel.component.ts']) {
+            for (const text of openingTags(read(file), /class="wheel"/)) expect(text, file).not.toContain(HUD_OBSTACLE_ATTR);
+        }
     });
 
     it('no backdrop wears it: a full-screen layer would leave no spot clear', () => {

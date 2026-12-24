@@ -34,10 +34,10 @@ import { installVirtualPad, restoreVirtualPad } from '../helpers/kitchen-input';
  *   `phoneMoveWheel` in `helpers/move-wheel.ts`.
  * - **The quick item wheel** (RT, #6105) shares this wheel's stylesheet but
  *   not its layout: eight spokes on two diamonds, the d-pad's on the left
- *   half and the face buttons' on the right. So each pass also holds RT on
+ *   side and the face buttons' on the right. So each pass also holds RT on
  *   a virtual pad (`installVirtualPad`, the pad behind
  *   `navigator.getGamepads` the restaurant's specs use) and checks the
- *   eight fit: on the screen, clear of each other, inside their halves.
+ *   eight fit: on the screen, clear of each other, each on its side.
  */
 
 /**
@@ -63,8 +63,8 @@ async function openWheel(page: Page): Promise<void> {
 
 
 /**
- * The size probe: the wheel fills the game screen and its text is magnified
- * by the one model.
+ * The size probe: the wheel has the whole game screen to stand on, covers no
+ * HUD panel, and its text is magnified by the one model.
  *
  * The owner's 2026-09-21 report, in full: "the UI for the move wheel (when
  * holding LT with controller or keyboard equivalent). The squares and text
@@ -87,11 +87,16 @@ async function openWheel(page: Page): Promise<void> {
  *   in the component now, so a label's computed size is the thing to measure
  *   and the setting is the thing it must track.
  *
- * Two passes rather than one: a size that ignores the setting scores a ratio
- * of 1.0 here, which is the regression itself, and the 2x pass is also the
- * top of the preference range (WCAG 2.2 SC 1.4.4's 200%) — the size at which
- * "it fills the screen" and "nothing is clipped off it" are hardest to hold
- * at once. The bottom of the range is the legibility floor and is measured by
+ * Since 2026-12-24 the cards stand together between the HUD's panels and
+ * cover none of them (owner: "it needs to fit within the HUD and not cover
+ * the other UI elements"; `quick-wheel-fit.ts`). The box is still the whole
+ * screen, and the text shrinks only when the room between the panels needs
+ * it, never under 20px for a name.
+ *
+ * Two passes rather than one: at 1x there is room for the full size, so the
+ * name is held to the model's own number, and the 2x pass is the top of the
+ * preference range (WCAG 2.2 SC 1.4.4's 200%), where the HUD leaves the
+ * least room. The bottom of the range is the legibility floor and is measured by
  * the phone check in `ui-scale-probe.spec.ts`, which runs at it.
  *
  * This is also the desktop compass guard — the reported bug was spokes
@@ -125,6 +130,8 @@ interface WheelMeasurement {
     keyFontPx: number;
     ppFontPx: number;
     hintFontPx: number;
+    /** The marked HUD pieces a card or the hint overlaps, by class. */
+    covered: string[];
     spokes: (Rect & { dir?: string })[];
 }
 
@@ -155,7 +162,7 @@ async function holdRt(page: Page, down: boolean): Promise<void> {
  * it opens (it opens on the player's turn only, like the move wheel),
  * measure its eight spokes, let go.
  */
-async function measureItemWheel(page: Page): Promise<(SpokeBox & { side: string })[]> {
+async function measureItemWheel(page: Page): Promise<SpokeBox[]> {
     await page.keyboard.up('q');
     await expect(page.locator('app-dungeon-move-wheel .wheel')).toHaveCount(0, { timeout: 5_000 });
     const wheel = page.locator('app-dungeon-item-wheel .wheel');
@@ -175,7 +182,6 @@ async function measureItemWheel(page: Page): Promise<(SpokeBox & { side: string 
                 return {
                     x: r.x, y: r.y, w: r.width, h: r.height,
                     dir: `slot ${(el as HTMLElement).dataset['quickSlot']}`,
-                    side: el.closest('.diamond')?.classList.contains('face') ? 'face' : 'dpad',
                 };
             }),
         );
@@ -239,7 +245,18 @@ async function measureWheel(page: Page, scalePref: number): Promise<WheelMeasure
             const el = document.querySelector(selector);
             return el ? Number.parseFloat(getComputedStyle(el).fontSize) : 0;
         };
+        // What a wheel keeps off (quick-wheel-fit.ts), its own cards aside.
+        const wheel = document.querySelector('.wheel')!;
+        const parts = [...wheel.querySelectorAll('.spoke, .hint')].map(rect);
+        const covered = [...document.querySelectorAll('[data-hud-obstacle], [data-screen-notice-avoid], [data-wheel-avoid]')]
+            .filter(el => !wheel.contains(el) && getComputedStyle(el).visibility !== 'hidden')
+            .filter(el => {
+                const r = rect(el);
+                return r.w > 0 && r.h > 0 && parts.some(p => p.x < r.x + r.w && r.x < p.x + p.w && p.y < r.y + r.h && r.y < p.y + p.h);
+            })
+            .map(el => el.className);
         return {
+            covered,
             magnification: Number.parseFloat(
                 getComputedStyle(document.documentElement).getPropertyValue(
                     '--ui-magnification',
@@ -262,7 +279,7 @@ async function measureWheel(page: Page, scalePref: number): Promise<WheelMeasure
 }
 
 test.describe('move wheel size', () => {
-    test('fills the game screen and magnifies its text with the setting', async ({ game }) => {
+    test('stands between the HUD panels and magnifies its text with the setting', async ({ game }) => {
         await game.skipWithoutAssets();
         const { page } = game;
         // The fixture puts the shared page's own size back for the next test.
@@ -271,7 +288,7 @@ test.describe('move wheel size', () => {
 
         const found = await page.evaluate(() => (window as any).__pmdTestApi.uiScale() as number);
         const passes: Record<number, WheelMeasurement> = {};
-        const itemPasses: Record<number, (SpokeBox & { side: string })[]> = {};
+        const itemPasses: Record<number, SpokeBox[]> = {};
         await installVirtualPad(page);
         try {
             for (const pref of PROBE_PREFS) {
@@ -324,11 +341,10 @@ test.describe('move wheel size', () => {
             expect(wheel.y + wheel.h).toBeLessThanOrEqual(PROBE_VIEWPORT.height);
 
             // ── the text: readable, and every spoke still clear ───────────
-            // 24px is not a design token; it is the smallest the model can
-            // put a 14px label at on this viewport (fit 0.667 x 3 = 2.0
-            // magnification -> 28px) with room for rounding. A label that
-            // stops tracking lands at 19px or below, which is the bug.
-            expect(moveFontPx, `${label}: move name too small to read`).toBeGreaterThanOrEqual(24);
+            // BALANCE.quickWheel.minFontPx, and never over the model's own size.
+            expect(moveFontPx, `${label}: move name too small to read`).toBeGreaterThanOrEqual(20);
+            expect(moveFontPx, `${label}: move name over the model`).toBeLessThanOrEqual(14 * magnification + 0.5);
+            expect(passes[pref].ppFontPx, `${label}: PP too small to read`).toBeGreaterThanOrEqual(14);
             expect(spokes).toHaveLength(4);
             for (const s of spokes) {
                 expect(s.x, `${label}: ${s.dir} clipped left`).toBeGreaterThanOrEqual(0);
@@ -348,18 +364,8 @@ test.describe('move wheel size', () => {
                     ).toBe(false);
                 }
             }
-            // The spokes must reach the edges of the box — that is what
-            // "uses the whole screen" means geometrically. Opposite centres
-            // more than half the box apart on their own axis.
-            const by = Object.fromEntries(spokes.map(s => [s.dir!, s]));
-            expect(
-                (by['down'].y + by['down'].h / 2) - (by['up'].y + by['up'].h / 2),
-                `${label}: the compass is not using the height`,
-            ).toBeGreaterThan(wheel.h * 0.5);
-            expect(
-                (by['right'].x + by['right'].w / 2) - (by['left'].x + by['left'].w / 2),
-                `${label}: the compass is not using the width`,
-            ).toBeGreaterThan(wheel.w * 0.5);
+            // ── between the HUD's panels, on none of them (owner 2026-12-24) ──
+            expect(passes[pref].covered, `${label}: what the wheel covers`).toEqual([]);
         }
 
         // ── the item wheel (RT): eight spokes, two diamonds, all clear ────
@@ -370,15 +376,17 @@ test.describe('move wheel size', () => {
                 `${label}: ` + spokes.map(s => `${s.dir} ${s.w.toFixed(0)}x${s.h.toFixed(0)}`).join('  '),
             );
             expect(spokes, `${label}: eight spokes`).toHaveLength(8);
+            // Laid out like the pad: each d-pad card left of its twin on the
+            // face diamond (slots 5-8 of 1-4), wherever the wheel stands.
+            const centre = (slot: number) => spokes.filter(s => s.dir === `slot ${slot}`).map(s => s.x + s.w / 2)[0];
+            for (const slot of [1, 2, 3, 4]) {
+                expect(centre(slot + 4), `${label}: slot ${slot + 4} is not left of slot ${slot}`).toBeLessThan(centre(slot));
+            }
             for (const s of spokes) {
                 expect(s.x, `${label}: ${s.dir} clipped left`).toBeGreaterThanOrEqual(0);
                 expect(s.y, `${label}: ${s.dir} clipped top`).toBeGreaterThanOrEqual(0);
                 expect(s.x + s.w, `${label}: ${s.dir} clipped right`).toBeLessThanOrEqual(PROBE_VIEWPORT.width);
                 expect(s.y + s.h, `${label}: ${s.dir} clipped bottom`).toBeLessThanOrEqual(PROBE_VIEWPORT.height);
-                // Laid out like the pad: the d-pad's diamond on the left half, the face buttons' on the right.
-                const centre = s.x + s.w / 2;
-                if (s.side === 'dpad') expect(centre, `${label}: ${s.dir} off the d-pad side`).toBeLessThan(PROBE_VIEWPORT.width / 2);
-                else expect(centre, `${label}: ${s.dir} off the face side`).toBeGreaterThan(PROBE_VIEWPORT.width / 2);
             }
             for (let i = 0; i < spokes.length; i++) {
                 for (let j = i + 1; j < spokes.length; j++) {
@@ -388,16 +396,8 @@ test.describe('move wheel size', () => {
         }
 
         // ── the regression itself: a size that ignores the setting ────────
-        // Every length is an `em` multiple of one magnified font-size, so
-        // 2x the preference is 2x the text. The old vmin clamps scored 1.0.
-        for (const key of ['moveFontPx', 'keyFontPx', 'ppFontPx', 'hintFontPx'] as const) {
-            const ratio = passes[2][key] / passes[1][key];
-            expect(
-                ratio,
-                `${key} did not follow the UI-scale setting ` +
-                    `(${passes[1][key]}px -> ${passes[2][key]}px)`,
-            ).toBeGreaterThan(1.9);
-            expect(ratio).toBeLessThan(2.1);
-        }
+        // At 1x there is room for the model's full size. The old vmin clamps
+        // stopped at 19px whatever the model said.
+        expect(passes[1].moveFontPx, 'the move name did not follow the UI-scale setting').toBeCloseTo(14 * passes[1].magnification, 0);
     });
 });

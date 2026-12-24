@@ -284,7 +284,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                      Settings, Controls it is one slim row of the same
                      buttons. Hidden, not removed: a connected keyboard's or
                      pad's keys still press it. -->
-                <div class="bottom-bar" [hidden]="barAway()">
+                <div class="bottom-bar" data-wheel-avoid [hidden]="barAway()">
                     <app-dungeon-move-cards
                         class="bar-cell"
                         [slim]="layout.sideways()"

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import type { ElementRef} from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DOCUMENT } from '@angular/common';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
@@ -14,6 +15,8 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
 import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
+import { keepQuickWheelInHud } from './quick-wheel-fit';
+import { itemWheelShapes } from './quick-wheel-layout';
 import { quickCellLabel, quickCells, quickItemName, quickSlotKey, type QuickCell } from './quick-items';
 
 /** A spoke's place on its diamond. */
@@ -109,7 +112,8 @@ interface Spoke {
  * Looks, sits, sizes and magnifies exactly as the move wheel does: the two
  * share `quick-wheel.scss` whole (the screen-space font rule, the one
  * opacity fade, the panel), and this file adds only the two diamonds and
- * what an item spoke holds.
+ * what an item spoke holds. On a computer both are pulled into the room
+ * between the HUD's panels too (`keepQuickWheelInHud`).
  */
 @Component({
     selector: 'app-dungeon-item-wheel',
@@ -126,9 +130,10 @@ interface Spoke {
             [class.tappable]="tapMode()"
             (pointerdown)="onBackdrop($event)"
             (touchstart)="$event.preventDefault()">
-            <!-- A HUD piece a floating panel never covers (#6128), as the
-                 move wheel's is; the backdrop is not. -->
-            <div class="wheel" data-hud-obstacle role="dialog" [attr.aria-label]="t('dungeon.hud.item_wheel.aria')">
+            <!-- Each spoke is a HUD piece a floating panel never covers
+                 (#6128), as the move wheel's are; the box round them and the
+                 backdrop are not. -->
+            <div #wheel class="wheel" role="dialog" [attr.aria-label]="t('dungeon.hud.item_wheel.aria')">
                 @for (side of sides(); track side.key) {
                 <div class="diamond {{ side.key }}">
                     @for (spoke of side.spokes; track spoke.dir) {
@@ -137,6 +142,7 @@ interface Spoke {
                         libGameBtn
                         variant="card"
                         class="spoke {{ spoke.dir }}"
+                        data-hud-obstacle
                         [class.empty]="spoke.cell.kind === 'empty'"
                         [class.spent]="spoke.cell.kind === 'spent'"
                         [attr.data-quick-slot]="spoke.cell.slot + 1"
@@ -206,6 +212,22 @@ interface Spoke {
                     bottom: calc(50% + 0.5em);
                 }
             }
+            /* Placed by quick-wheel-fit.ts, in px of the whole wheel's box:
+               the diamonds are no box of their own then. */
+            .wheel.fitted .diamond {
+                position: static;
+            }
+            /* The short card (a low window at the largest text): the glyph,
+               the icon and the count on one line, the name under them. */
+            .wheel.compact .spoke {
+                flex-flow: row wrap;
+                justify-content: center;
+                gap: 0.15em 0.4em;
+            }
+            .wheel.compact .name {
+                order: 1;
+                flex-basis: 100%;
+            }
             /* An empty slot is a control (it opens the bag to choose one),
                so it is not dimmed as the move wheel's empty slot is: the
                dashed frame says "nothing here yet", as on the bar. */
@@ -269,6 +291,7 @@ export class DungeonItemWheelComponent {
     private readonly language = inject(PAGE_LANGUAGE);
 
     protected readonly open = signal(false);
+    private readonly wheel = viewChild<ElementRef<HTMLElement>>('wheel');
     /** One pick per hold: set by a pick, cleared by the next open. */
     private picked = false;
     /** RT (or the R pill) is down: what a pick that opened nothing holds the flag until. */
@@ -303,6 +326,16 @@ export class DungeonItemWheelComponent {
     });
 
     constructor() {
+        keepQuickWheelInHud(this.wheel, this.sides, measure =>
+            itemWheelShapes({
+                hint: measure.hint,
+                cards: (width, compact) => {
+                    // The order the template draws them in: the face diamond, then the d-pad's.
+                    const [up, right, down, left, dUp, dRight, dDown, dLeft] = measure.cards(width, compact);
+                    return { face: { up, right, down, left }, dpad: { up: dUp, right: dRight, down: dDown, left: dLeft } };
+                },
+            }),
+        );
         // The ground menu (or a dialog) took the pick: it owns the input now,
         // and it answers nothing while a wheel holds the flag.
         effect(() => {

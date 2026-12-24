@@ -14,6 +14,12 @@
  * A compass is `.spoke.up/.right/.down/.left` anchored to the edges of its
  * containing block: the whole `.wheel` for the move wheel, and each of the
  * item wheel's two `.diamond` boxes, so its percentages are of that box.
+ *
+ * That compass on the screen's edges is where a wheel starts, and what a
+ * phone and a very small window keep. On a computer `quick-wheel-fit.ts`
+ * then pulls the cards together into the room between the HUD's panels and
+ * sets `.fitted` (the last block here), so they cover none of them (owner
+ * 2026-12-24).
  */
 @use 'sass:math';
 @use './dungeon-hud-chrome' as chrome;
@@ -154,7 +160,17 @@
        brand button's. The rest rules above outweigh the button's base. */
     --lib-game-btn-bg: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
     --lib-game-btn-border-color: var(--dhud-frame-soft);
+    /* Solid under the mouse too: the cards stand mid-screen, where the
+       pointer rests, and the library's wash let the floor through the text. */
+    --lib-game-btn-bg-hover: var(--dhud-panel-top);
+    --lib-game-btn-bg-active: var(--dhud-panel-top);
     --lib-game-btn-min-height: 0px;
+}
+/* A card opens where it stands. The button eases its transform, which here is
+   the card's anchor, so the fit's change of anchor slid the cards into place
+   over the wheel's first frames. Two classes, to outweigh the button's own. */
+.wheel .spoke {
+    transition: none;
 }
 .spoke.empty {
     border-color: rgba(255, 255, 255, 0.25);
@@ -208,4 +224,18 @@
     line-height: 1.25;
     color: rgba(255, 255, 255, 0.75);
     text-align: center;
+}
+/* Placed by quick-wheel-fit.ts: each card and the hint by its middle, in px
+   of the wheel's box (inline left and top), at the widths it chose. */
+.wheel.fitted .spoke,
+.wheel.fitted .hint {
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+}
+.wheel.fitted .spoke {
+    width: var(--wheel-card-w);
+}
+.wheel.fitted .hint {
+    width: var(--wheel-hint-w);
 }

@@ -8903,6 +8903,31 @@ export const BALANCE = {
         largeStepPx: 64,
     },
 
+    /**
+     * An open quick wheel kept between the HUD's panels on a computer (owner
+     * 2026-12-24, `quick-wheel-layout.ts`).
+     *
+     * - `marginPx`: the gap kept from every HUD piece, real CSS px. The
+     *   floating chat's own (`chatFloat.marginPx`), so the chat, which stays
+     *   off the wheel in turn, never moves when one opens.
+     * - `minFontPx`: the smallest a move's name may shrink to. The smallest
+     *   line on a card is 0.7 of it ("Hits allies"), so 20 keeps every line
+     *   at 14px or more.
+     * - `fontStep`: each size tried is this share of the one before.
+     * - `offCenterCost`: what standing one screen height off the middle of
+     *   the screen costs, as a share of the text's natural size. Higher keeps
+     *   the wheel nearer the middle, with smaller text.
+     * - `leaderCost`: the most text size, the same share, given up to leave
+     *   the leader (and so the way a move will go) in sight.
+     */
+    quickWheel: {
+        marginPx: 16,
+        minFontPx: 20,
+        fontStep: 0.93,
+        offCenterCost: 0.5,
+        leaderCost: 0.25,
+    },
+
     // ─── Emotes (doc 23 §11, W7b) ───
     /**
      * Wheel slots. Eight is the ask's number, and it is also the radial
