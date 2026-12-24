@@ -351,6 +351,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                                 [species]="ally.speciesName"
                                 [forme]="ally.formeSpecies"
                                 [shiny]="!!ally.isShiny"
+                                [looks]="ally.looks"
                                 [down]="ally.stats.hp <= 0" />
                             @if (ringed(ally)) {
                             <app-dungeon-hud-exp-ring [id]="'dhud-exp-' + ally.id" [exp]="expOf(ally)" [label]="expLabel(ally)" />
@@ -384,6 +385,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                             [species]="peer.species"
                             [forme]="peerForme(peer)"
                             [shiny]="peer.shiny === 1"
+                            [looks]="peer"
                             [down]="isDown(peer.peerId)" />
                         <span class="sr-only" [id]="'dhud-card-' + peer.peerId">{{ peer.name }}</span>
                         <span
@@ -420,6 +422,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                                 [species]="ally.speciesName"
                                 [forme]="ally.formeSpecies"
                                 [shiny]="!!ally.isShiny"
+                                [looks]="ally.looks"
                                 [down]="ally.stats.hp <= 0" />
                             @if (ringed(ally)) {
                             <app-dungeon-hud-exp-ring [id]="'dhud-exp-' + ally.id" [exp]="expOf(ally)" [label]="expLabel(ally)" />
@@ -481,6 +484,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                     [species]="peer.species"
                     [forme]="peerForme(peer)"
                     [shiny]="peer.shiny === 1"
+                    [looks]="peer"
                     [down]="isDown(peer.peerId)" />
                 <div class="card-body">
                 <!-- One line, always: the name gives way (ellipsis) to the

@@ -536,6 +536,7 @@ import {
     spriteVariantKey,
 } from '../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import { portraitLooksOf } from '../../../shared/lib/portraits/species-portrait';
 import { leaderSpeciesName } from '../lib/dungeon-player/leader-species-name';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
@@ -4309,6 +4310,9 @@ export class DungeonScene extends BaseScene {
         adapter.megaForme = leaderMegaForme?.forme;
         adapter.formeSpecies = leaderForme;
         adapter.nickname = this.leaderEntry?.nickname;
+        // Its face's coat, arrived form and look, for the HUD.
+        adapter.isShiny = this.leaderEntry?.shiny === true;
+        adapter.looks = this.leaderEntry ? portraitLooksOf(this.leaderEntry) : undefined;
         // The sprite in hand may be one built before this body (a floor
         // advance and a dungeon switch keep it): redrawn when its coat is
         // not the one this body's forme wants.
@@ -11241,6 +11245,7 @@ export class DungeonScene extends BaseScene {
         ally.isAlly = true;
         ally.isRosterMember = true;
         ally.isShiny = entry.shiny === true;
+        ally.looks = portraitLooksOf(entry);
         ally.formeSpecies = forme;
         ally.megaForme = mega?.forme;
         ally.nickname = entry.nickname;

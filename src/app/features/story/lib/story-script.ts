@@ -4,6 +4,7 @@ import type {
     StorySpeaker,
 } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
+import { speciesFormVariant } from '../../../shared/lib/sprites/sprite-variant';
 
 /** What the script needs to know about anyone who speaks. */
 export interface StorySpeakerInfo {
@@ -24,12 +25,14 @@ export interface StorySpeakerInfo {
 
 /**
  * A cast member as the box's speaker: a shiny one speaks with the shiny
- * portrait, the same coat `spriteVariantFor` draws their body in. Exported
+ * portrait and a forme (a Meowstic-F) with its own, the same coat
+ * `spriteVariantFor` draws their body in. An NPC's fixed coat wins. Exported
  * for a line whose words are not one of our keys (a player's own story,
  * doc 90 §1.3), which `StoryScript` never builds.
  */
 export function speakerOf(who: StorySpeakerInfo, emotion: string, castId?: string): StorySpeaker {
-    const coat: PortraitCoat = { ...who.variant, ...(who.shiny ? { shiny: true } : {}) };
+    const form = speciesFormVariant(who.species);
+    const coat: PortraitCoat = { ...(form ? { variantId: form } : {}), ...who.variant, ...(who.shiny ? { shiny: true } : {}) };
     return {
         dexNo: who.dexNo,
         name: who.name,

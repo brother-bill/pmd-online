@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
-import { SPRITE_STILL_ORIGIN, fakeSpriteFetch } from '../../../dungeon/lib/dungeon-player/sprite-still.testing';
+import { SPRITE_STILL_CDN, SPRITE_STILL_ORIGIN, fakeSpriteFetch } from '../../../dungeon/lib/dungeon-player/sprite-still.testing';
 import {
     SENTRY_SILHOUETTE_INK,
     loadSentrySilhouette,
@@ -125,6 +125,26 @@ describe('loadSentrySilhouette', () => {
         const { create } = fakeCanvasFactory(bodyAt12);
         await loadSentrySilhouette({ resolveUrl, fetchJson: fakeSpriteFetch, loadImage, createCanvas: create }, 'Ivysaur');
         expect(loadImage).toHaveBeenCalledWith(`${SPRITE_STILL_ORIGIN}sprites/0002/0000/Walk-Anim.png`);
+    });
+
+    it("is the shape of the species' own form: a regional form's, a female forme's", async () => {
+        const sheet = SPRITE_STILL_CDN['sprites/0001/manifest.json'] as { variants: Record<string, { animations: unknown }> };
+        const { animations } = sheet.variants['0000'];
+        const row = (path: string) => ({ animations, metadata: { id: path, name: path, path } });
+        const manifest = {
+            default_variant: '0000',
+            variants: { '0000': row('0000'), '0001': row('0001'), '0000/0000/0002': row('0000_0000_0002') },
+        };
+        const fetchJson = async (url: string) =>
+            url.endsWith('manifest.json') ? manifest : SPRITE_STILL_CDN['sprites/0001/0000/Idle-Anim.json'];
+        const sheetOf = async (species: string) => {
+            const loadImage = vi.fn(async (url: string) => ({ url }));
+            await loadSentrySilhouette({ resolveUrl, fetchJson, loadImage, createCanvas: fakeCanvasFactory(bodyAt12).create }, species);
+            return loadImage.mock.calls[0]?.[0];
+        };
+        expect(await sheetOf('Wormadam-Sandy')).toBe(`${SPRITE_STILL_ORIGIN}sprites/0413/0001/Idle-Anim.png`);
+        expect(await sheetOf('Meowstic-F')).toBe(`${SPRITE_STILL_ORIGIN}sprites/0678/0000_0000_0002/Idle-Anim.png`);
+        expect(await sheetOf('Meowstic')).toBe(`${SPRITE_STILL_ORIGIN}sprites/0678/0000/Idle-Anim.png`);
     });
 
     it('is the blank shape (null) for a species with no sprite, without a fetch', async () => {

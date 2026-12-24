@@ -205,7 +205,9 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import {
     peerSpriteIdentity,
     peerSpriteVariant,
+    spriteVariantFor,
 } from '../../../../shared/lib/sprites/sprite-variant';
+import { portraitCoatOf } from '../../../../shared/lib/portraits/portrait-face';
 import { getPMDSpriteInfo, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
@@ -3876,7 +3878,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 dexNo: recruit.dexNo,
                 name: this.storyState.speciesName(recruit.species),
                 emotion: 'Worried',
-                ...(recruit.shiny ? { variant: { shiny: true } } : {}),
+                variant: portraitCoatOf(spriteVariantFor(recruit)),
             };
             const params = {
                 name: recruit.species,

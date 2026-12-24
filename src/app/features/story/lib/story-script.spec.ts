@@ -1,4 +1,4 @@
-import { StoryScript } from './story-script';
+import { StoryScript, speakerOf } from './story-script';
 import type { StoryScriptCast, StoryTranslator } from './story-script';
 
 /** ngx-translate semantics: missing keys resolve to the key itself. */
@@ -112,5 +112,17 @@ describe('StoryScript (doc 14 §3 keyed say pipeline)', () => {
                 { key: 'nothing', label: 'Nothing.' },
             ],
         });
+    });
+
+    it('a cast member in a forme of its own speaks with that forme\'s face', () => {
+        const who = (species: string, dexNo: number, more: object = {}) => ({ species, dexNo, name: species, ...more });
+        for (const [species, dexNo] of [['Meowstic-F', 678], ['Indeedee-F', 876], ['Basculegion-F', 902], ['Oinkologne-F', 916]] as const) {
+            expect(speakerOf(who(species, dexNo), 'Normal').variant).toEqual({ variantId: '0000/0000/0002' });
+            expect(speakerOf(who(species, dexNo, { shiny: true }), 'Normal').variant)
+                .toEqual({ variantId: '0000/0000/0002', shiny: true });
+        }
+        expect(speakerOf(who('Meowstic', 678), 'Normal')).not.toHaveProperty('variant');
+        // An NPC's fixed coat is still its own.
+        expect(speakerOf(who('Kecleon', 352, { variant: { variantId: '0001' } }), 'Normal').variant).toEqual({ variantId: '0001' });
     });
 });

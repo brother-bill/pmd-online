@@ -186,6 +186,7 @@ import { PlayerCardService, type PlayerCardOpenedBy, type PlayerCardOpenOptions 
 import { ownCardTargetOf, playerCardTargetOf } from '../../services/player-card/player-card-target';
 import { snapshotFigure } from '../../../../shared/lib/pokemon-sprite/figure-snapshot';
 import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import { portraitLooksOf } from '../../../../shared/lib/portraits/species-portrait';
 import { formatAccessoryLook } from '../../../../shared/config/accessories.config';
 import { roomBoxToClient } from '../../../home/lib/piece-toolbar-anchor-2d';
 import { townGhostLabel, visibleTownPeers } from './town-peers';
@@ -3507,6 +3508,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             nickname: leader.nickname,
             species: leader.species,
             shiny: leader.shiny === true,
+            looks: portraitLooksOf(leader),
             origin: leader.origin,
         });
         const variant = spriteVariantFor(leader, 'held-stone');

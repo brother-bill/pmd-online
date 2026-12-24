@@ -23,6 +23,8 @@ import { CAMP_TALK_LINES, isFriendAreaSlug, type FriendAreaSlug } from '../../..
 import { campGroundOf } from '../../../home/lib/camps/camp-layout';
 import { campSwims } from '../../../../shared/lib/camp-housing/camp-housing';
 import { CampsService } from '../../../home/services/camps.service';
+import { portraitCoatOf } from '../../../../shared/lib/portraits/portrait-face';
+import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { inject } from '@angular/core';
@@ -226,7 +228,8 @@ export class ZoneScene extends DistrictScene {
                     dexNo: entry.dexNo,
                     name: residentName,
                     emotion: 'Happy',
-                    ...(entry.shiny ? { variant: { shiny: true } } : {}),
+                    // The face of the body standing there: its coat, form and look.
+                    variant: portraitCoatOf(spriteVariantFor(entry)),
                 };
                 const party = await this.save.getParty();
                 const ally = party.find(member => member.partySlot > 0);
