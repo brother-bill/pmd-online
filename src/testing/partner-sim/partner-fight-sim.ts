@@ -22,7 +22,8 @@
  * What it models on top, and how:
  *
  * - A board is ASCII (`parseBoard`): `#` wall, `.` floor, `@` the leader,
- *   `P` the partner, `1`-`9` the foes in order, `^` a revealed trap, `v` a
+ *   `P` the partner, `Q` a second partner (a team of three), `1`-`9` the
+ *   foes in order, `^` a revealed trap, `v` a
  *   hidden one (both of the scenario's `trapType`), `>` the leader's goal
  *   for `walk-away`. Rooms and corridors are told apart the way the AI
  *   does (`BALANCE.roomNeighborThreshold` walkable neighbors), and each
@@ -49,6 +50,13 @@
  *   (`escaped`), whether or not the foes are down. A fainted partner is
  *   out; the leader carries on.
  * - No XP, levels, items, belly, hunger or weather.
+ *
+ * A team of three (`team-of-three.ts`) is the same loop with a second
+ * partner on `Q`. The partners act front to back (`alliesFrontToBack`), and
+ * a leader with no way round his own team trades places with the partner in
+ * the way, which spends that partner's turn, as on a real floor. The metrics
+ * here stay the FIRST partner's; whoever measures more watches the actions
+ * (`PartnerSimOptions.watch`).
  */
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../app/shared/config/balance.config';
@@ -56,6 +64,7 @@ import { trapDef, TrapType } from '../../app/shared/config/trap-table';
 import { CombatResolver } from '../../app/features/dungeon/lib/turn-system/combat-resolver';
 import type { CombatResult } from '../../app/features/dungeon/lib/turn-system/combat-result';
 import { EnemyAI } from '../../app/features/dungeon/lib/turn-system/enemy-ai';
+import { alliesFrontToBack } from '../../app/features/dungeon/lib/turn-system/ally-order';
 import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
 import { createEntityStats, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../app/features/dungeon/lib/turn-system/entity-types';
@@ -90,6 +99,8 @@ export interface SimBodySpec {
     moves?: readonly string[];
     /** HP at the start as a share of max (default 1). */
     hpShare?: number;
+    /** Its moves cost no PP, so two kits differ only in what they are compared on. */
+    freePp?: boolean;
 }
 
 export interface PartnerScenario {
@@ -103,6 +114,8 @@ export interface PartnerScenario {
         /** Moves the player switched off for the partner's AI. */
         switchedOff?: readonly string[];
     };
+    /** The third team member, matched to the board's `Q`. */
+    partner2?: SimBodySpec;
     /** The foes, matched to the board's `1`, `2`, … in order. */
     foes: readonly SimBodySpec[];
     policy: LeaderPolicy;
@@ -110,6 +123,16 @@ export interface PartnerScenario {
     trapType?: TrapType;
     /** Rounds before it is called (default 60). */
     turnCap?: number;
+    /**
+     * Each seed puts the foes on its own room tiles, at least this far from
+     * everyone on the team, instead of on the board's digits. The draw has
+     * its own stream, so one seed starts every kit on the same board.
+     */
+    scatterFoes?: number;
+    /** The foes choose as wild Pokémon do on a real floor (`eosMoveDraw`), not with the tuned picker. */
+    wildDraw?: boolean;
+    /** The floor's DL, which caps the power of the foes' moves (default 1). */
+    dungeonLevel?: number;
 }
 
 export interface ParsedBoard {
@@ -118,6 +141,7 @@ export interface ParsedBoard {
     walkable: (pos: GridPosition) => boolean;
     leader: GridPosition;
     partner: GridPosition;
+    partner2: GridPosition | null;
     foes: GridPosition[];
     traps: { pos: GridPosition; revealed: boolean }[];
     goal: GridPosition | null;
@@ -145,6 +169,7 @@ export function parseBoard(rows: readonly string[]): ParsedBoard {
     const open = new Uint8Array(width * height);
     let leader: GridPosition | null = null;
     let partner: GridPosition | null = null;
+    let partner2: GridPosition | null = null;
     let goal: GridPosition | null = null;
     const foes: GridPosition[] = [];
     const traps: ParsedBoard['traps'] = [];
@@ -155,6 +180,7 @@ export function parseBoard(rows: readonly string[]): ParsedBoard {
             open[y * width + x] = 1;
             if (ch === '@') leader = pos;
             else if (ch === 'P') partner = pos;
+            else if (ch === 'Q') partner2 = pos;
             else if (ch === '>') goal = pos;
             else if (ch === '^' || ch === 'v') traps.push({ pos, revealed: ch === '^' });
             else if (/[1-9]/.test(ch)) foes[Number(ch) - 1] = pos;
@@ -203,6 +229,7 @@ export function parseBoard(rows: readonly string[]): ParsedBoard {
         walkable,
         leader,
         partner,
+        partner2,
         foes: foes.filter(Boolean),
         traps,
         goal,
@@ -566,7 +593,35 @@ export interface PartnerSimOptions {
     tactic?: AllyTactic;
     /** Every action, for a probe. */
     trace?: (line: string) => void;
+    /** Someone else measuring the fight (`team-of-three.ts`). */
+    watch?: FightWatcher;
 }
+
+/** The bodies and the board of a running fight, as a watcher sees them. */
+export interface FightView {
+    leader: DungeonEntity;
+    /** The partners, `P` first. */
+    partners: readonly DungeonEntity[];
+    board: ParsedBoard;
+    context: TurnEngineContext;
+    turn: () => number;
+}
+
+export interface FightWatcher {
+    start?: (view: FightView) => void;
+    /** The order a partner follows this turn, when not the run's own (a rule being tried out). */
+    order?: (entity: DungeonEntity) => AllyTactic | undefined;
+    /**
+     * A partner's decision, before it is played. What it returns is played
+     * in its place: a rule being tried out, never one the game has.
+     */
+    decided?: (entity: DungeonEntity, action: SimAction) => SimAction;
+    /** What one attack did: the HP every body on the floor had before it, by id. */
+    struck?: (attacker: DungeonEntity, from: GridPosition, before: ReadonlyMap<string, number>) => void;
+}
+
+/** An `EntityAction`, or a partner trading places with a teammate (no such order exists in the game). */
+export type SimAction = EntityAction | { type: 'trade'; withId: string };
 
 interface Body {
     entity: DungeonEntity;
@@ -611,6 +666,7 @@ interface ScenarioSetup {
     board: ParsedBoard;
     leaderKit: readonly string[];
     partnerKit: readonly string[];
+    partner2Kit: readonly string[];
     foeKits: readonly (readonly string[])[];
 }
 
@@ -637,9 +693,10 @@ async function buildScenarioSetup(scenario: PartnerScenario): Promise<ScenarioSe
     const board = parseBoard(scenario.board);
     const leaderKit = await kitFor(scenario.leader);
     const partnerKit = await kitFor(scenario.partner);
+    const partner2Kit = scenario.partner2 ? await kitFor(scenario.partner2) : [];
     const foeKits: (readonly string[])[] = [];
     for (const spec of scenario.foes) foeKits.push(await kitFor(spec));
-    return { board, leaderKit, partnerKit, foeKits };
+    return { board, leaderKit, partnerKit, partner2Kit, foeKits };
 }
 
 export class PartnerFightSim {
@@ -657,6 +714,11 @@ export class PartnerFightSim {
     private readonly context: TurnEngineContext;
     private leader!: DungeonEntity;
     private partner!: DungeonEntity;
+    private partner2: DungeonEntity | null = null;
+    /** Bodies whose moves cost no PP (`SimBodySpec.freePp`). */
+    private readonly freePp = new Set<string>();
+    /** Partners the leader traded places with this round: that was their turn. */
+    private readonly traded = new Set<string>();
     private route: GridPosition[] = [];
     private turn = 0;
     private vacated: GridPosition | null = null;
@@ -720,13 +782,48 @@ export class PartnerFightSim {
         }
         this.leader = this.add(makeEntity('player', this.scenario.leader, [...kits.leaderKit], 'team', b.leader), 'team');
         this.partner = this.add(makeEntity('ally-1', this.scenario.partner, [...kits.partnerKit], 'team', b.partner), 'team');
-        for (const [i, spec] of this.scenario.foes.entries()) {
-            this.add(makeEntity(`foe-${i + 1}`, spec, [...kits.foeKits[i]!], 'wild', b.foes[i]!), 'wild');
+        if (this.scenario.partner2) {
+            if (!b.partner2) throw new Error(`${this.scenario.id}: a second partner needs a Q on the board`);
+            this.partner2 = this.add(makeEntity('ally-2', this.scenario.partner2, [...kits.partner2Kit], 'team', b.partner2), 'team');
         }
+        const foesAt = this.foeStarts();
+        for (const [i, spec] of this.scenario.foes.entries()) {
+            this.add(makeEntity(`foe-${i + 1}`, spec, [...kits.foeKits[i]!], 'wild', foesAt[i]!), 'wild');
+        }
+        const { leader, partner, partner2, foes } = this.scenario;
+        if (leader.freePp) this.freePp.add('player');
+        if (partner.freePp) this.freePp.add('ally-1');
+        if (partner2?.freePp) this.freePp.add('ally-2');
+        foes.forEach((spec, i) => spec.freePp && this.freePp.add(`foe-${i + 1}`));
+        this.options.watch?.start?.({
+            leader: this.leader,
+            partners: this.partner2 ? [this.partner, this.partner2] : [this.partner],
+            board: b,
+            context: this.context,
+            turn: () => this.turn,
+        });
         if (this.scenario.policy === 'walk-away') {
             if (!b.goal) throw new Error(`${this.scenario.id}: walk-away needs a > on the board`);
             this.route = this.path(this.leader, b.leader, p => p.x === b.goal!.x && p.y === b.goal!.y, false) ?? [];
         }
+    }
+
+    /** Where the foes start: the board's digits, or this seed's room tiles (`scatterFoes`). */
+    private foeStarts(): GridPosition[] {
+        const b = this.board;
+        const gap = this.scenario.scatterFoes;
+        if (gap === undefined) return b.foes;
+        const team = this.living('team').map(e => e.position);
+        const free: GridPosition[] = [];
+        for (let y = 0; y < b.height; y++) {
+            for (let x = 0; x < b.width; x++) {
+                const pos = { x, y };
+                if (b.roomIndex(pos) !== ROOM_NONE && team.every(t => chebyshev(t, pos) >= gap)) free.push(pos);
+            }
+        }
+        if (free.length < b.foes.length) throw new Error(`${this.scenario.id}: no room for ${b.foes.length} foes ${gap} tiles off`);
+        const draw = mulberry32((this.options.seed * 7919) | 0);
+        return b.foes.map(() => free.splice(Math.floor(draw() * free.length), 1)[0]!);
     }
 
     private add(entity: DungeonEntity, side: Body['side']): DungeonEntity {
@@ -795,21 +892,45 @@ export class PartnerFightSim {
     private playRound(): void {
         this.turn++;
         this.vacated = null;
-        const order = [this.leader, this.partner, ...this.living('wild')];
+        this.traded.clear();
+        this.playPhase([this.leader]);
+        if (this.leader.stats.hp <= 0) return;
+        // Sorted after the leader's step, as the engine's ally phase is.
+        const partners = this.partner2 ? alliesFrontToBack([this.partner, this.partner2], this.leader.position) : [this.partner];
+        this.playPhase([...partners, ...this.living('wild')]);
+        if (this.leader.stats.hp <= 0) return;
+        this.endRound();
+    }
+
+    private playPhase(order: readonly DungeonEntity[]): void {
         for (const entity of order) {
-            if (entity.stats.hp <= 0 || !this.grid.isIndexed(entity)) continue;
+            if (entity.stats.hp <= 0 || !this.grid.isIndexed(entity) || this.traded.has(entity.id)) continue;
             // The team keeps walking with nothing left to fight (a walk-away); a foe stops with no one to fight.
             if (!entity.isPlayer && !entity.isAlly && this.living('team').length === 0) break;
             if (!this.status.canAct(entity)) {
                 if (entity === this.partner) this.m.actions.none++;
                 continue;
             }
-            const action = entity === this.leader
+            let action: SimAction = entity === this.leader
                 ? this.leaderAction()
                 : this.chargedRelease(entity) ?? EnemyAI.decide(entity, this.context, false);
-            this.act(entity, action);
+            if (entity.isAlly && this.options.watch?.decided) action = this.options.watch.decided(entity, action);
+            if (action.type === 'trade') this.trade(entity, action.withId);
+            else this.act(entity, action);
             if (this.leader.stats.hp <= 0) return;
         }
+    }
+
+    /** Two teammates change places; the one traded with has had its turn. */
+    private trade(entity: DungeonEntity, withId: string): void {
+        const mate = this.bodies.find(b => b.entity.id === withId)?.entity;
+        if (!mate || mate.stats.hp <= 0 || chebyshev(entity.position, mate.position) !== 1) return;
+        this.options.trace?.(`t${this.turn} ${entity.id} trades places with ${mate.id}`);
+        this.grid.swapEntities(entity, mate);
+        this.traded.add(mate.id);
+    }
+
+    private endRound(): void {
         for (const body of this.bodies) {
             const e = body.entity;
             if (e.stats.hp <= 0) continue;
@@ -843,7 +964,7 @@ export class PartnerFightSim {
 
     // ─── The leader's script ───
 
-    private leaderAction(): EntityAction {
+    private leaderAction(): SimAction {
         const leader = this.leader;
         const charged = this.chargedRelease(leader);
         if (charged) return charged;
@@ -863,7 +984,15 @@ export class PartnerFightSim {
         const nearFoe = (p: GridPosition) => foes.some(f => chebyshev(f.position, p) === 1 && movementCornersClear(p, f.position, q => !this.board.walkable(q)));
         const path = this.path(leader, leader.position, nearFoe, true);
         const next = path?.[0];
-        return next ? this.stepTo(leader, next) : { type: 'wait' };
+        if (next) return this.stepTo(leader, next);
+        // Boxed in by his own team: he walks into the partner in the way.
+        const through = this.partner2 ? this.path(leader, leader.position, nearFoe, true, true)?.[0] : undefined;
+        const mate = through && this.livingAt(through);
+        if (!mate) return { type: 'wait' };
+        const from = { ...leader.position };
+        this.vacated = from;
+        extendLeaderRoute(this.leaderTrail, from);
+        return { type: 'trade', withId: mate.id };
     }
 
     private stepTo(entity: DungeonEntity, to: GridPosition): EntityAction {
@@ -878,9 +1007,16 @@ export class PartnerFightSim {
      * The leader's shortest path (BFS, 8 ways, corners respected) from
      * `from` to the first tile `done` accepts, around revealed traps unless
      * it floats or there is no other way. `aroundBodies` treats living
-     * bodies as walls. Null when nothing is reachable.
+     * bodies as walls, `throughTeam` all but his own partners. Null when
+     * nothing is reachable.
      */
-    private path(entity: DungeonEntity, from: GridPosition, done: (p: GridPosition) => boolean, aroundBodies: boolean): GridPosition[] | null {
+    private path(
+        entity: DungeonEntity,
+        from: GridPosition,
+        done: (p: GridPosition) => boolean,
+        aroundBodies: boolean,
+        throughTeam = false,
+    ): GridPosition[] | null {
         const floats = isAirborne(entity.stats.types, [entity.stats.ability]);
         const groundTrap = trapDef(this.trapType)?.ground === true;
         const avoidTraps = !(floats && groundTrap);
@@ -898,7 +1034,8 @@ export class PartnerFightSim {
                     const n = { x: at.x + off.x, y: at.y + off.y };
                     if (prev.has(key(n)) || !this.board.walkable(n)) continue;
                     if (!movementCornersClear(at, n, q => !this.board.walkable(q))) continue;
-                    if (aroundBodies && this.livingAt(n) && this.livingAt(n) !== entity) continue;
+                    const body = aroundBodies ? this.livingAt(n) : undefined;
+                    if (body && body !== entity && !(throughTeam && body.isAlly)) continue;
                     if (avoid && this.trapAt.get(key(n))?.revealed) continue;
                     prev.set(key(n), at);
                     queue.push(n);
@@ -997,10 +1134,11 @@ export class PartnerFightSim {
                 if (isPartner) this.m.actions.wait++;
                 return;
             }
-            this.pp.deductPP(entity.id, moveName);
+            if (!this.freePp.has(entity.id)) this.pp.deductPP(entity.id, moveName);
             if (isPartner) this.m.ppSpent++;
         }
         this.logKeys = [];
+        const from = { ...entity.position };
         const results = CombatResolver.resolve(entity, { ...action, moveName }, this.context);
         const why = isPartner ? dudReason(kind, results, this.logKeys) : null;
         if (isPartner) {
@@ -1010,6 +1148,7 @@ export class PartnerFightSim {
         this.options.trace?.(`t${this.turn} ${name} ${moveName ?? 'regular attack'} ${action.direction ?? ''}${why ? ` (wasted: ${why})` : ''}: ` +
             this.bodies.filter(b => before.has(b.entity.id) && before.get(b.entity.id) !== b.entity.stats.hp)
                 .map(b => `${b.entity.speciesName} ${before.get(b.entity.id)}→${b.entity.stats.hp}`).join(', '));
+        this.options.watch?.struck?.(entity, from, before);
         this.settle(entity, before);
     }
 
@@ -1064,7 +1203,8 @@ export class PartnerFightSim {
             // The foes are the control in a measurement of the PARTNER: the
             // tuned picker its before-and-after table was measured on, never
             // the wild draw (owner 2026-12-09), which would move both halves.
-            enemyMovePicker: 'tuned',
+            // A scenario about the foes themselves asks for it (`wildDraw`).
+            enemyMovePicker: this.scenario.wildDraw ? undefined : 'tuned',
             captureCombatEvent: () => undefined,
             getEntityAt: pos => this.livingAt(pos),
             canMoveTo: (_e, pos) => walkable(pos) && !this.livingAt(pos),
@@ -1078,12 +1218,16 @@ export class PartnerFightSim {
             canEntityUseMove: (id, move) =>
                 this.pp.canUseMove(id, move) && !(id === this.partner.id && this.switchedOff.has(move)),
             isMoveSwitchedOff: (id, move) => id === this.partner.id && this.switchedOff.has(move),
-            getAllyTactic: id => (id === this.partner.id ? this.tactic : undefined),
+            getAllyTactic: id => {
+                const ally = byId(id);
+                if (!ally?.isAlly) return undefined;
+                return this.options.watch?.order?.(ally) ?? this.tactic;
+            },
             leaderVacatedTile: () => this.vacated,
             leaderRoute: () => this.leaderTrail,
             getEntitiesById: id => byId(id),
             getRoomIndex: pos => this.board.roomIndex(pos),
-            getDungeonLevel: () => 1,
+            getDungeonLevel: () => this.scenario.dungeonLevel ?? 1,
             getWeather: () => null,
             getAllEnemies: () => this.living('wild'),
             getAllAllies: () => this.living('team').filter(e => !e.isPlayer),
