@@ -13,9 +13,10 @@
  * `pages/wiki-sections/` writes, with what each really does.
  *
  * Each item is one table row, anchored by its id (`/wiki/items/seed/#warp_seed`):
- * - its icon, the first link of `itemIconChain` on the asset CDN. A static
- *   page runs no script, so it cannot walk the chain on a 404 the way
- *   `ItemIconComponent` does; the first link is the best picture there is.
+ * - its icon, the first link of `itemIconChain` that is on the asset CDN. A
+ *   static page runs no script, so it cannot walk the chain on a 404 the way
+ *   `ItemIconComponent` does: a link still waiting on its upload
+ *   (`PENDING_UPLOAD`) is passed over here.
  *   A `strip` icon (one row of square frames) is cropped to frame 0 with
  *   `object-fit` and `object-position` in a square box;
  * - its name and what it does, `describeItem` word for word;
@@ -33,6 +34,7 @@ import { describeItem, isLookalike, ITEM_REGISTRY, type ItemCategoryId, type Ite
 import { itemIconChain, type ItemIcon } from '../../../../src/app/shared/lib/items/item-icon.ts';
 import { isTradeable, TRADE_CATEGORY_RULES } from '../../../../src/app/shared/lib/items/item-trade.ts';
 import { environment } from '../../../../src/environments/environment.prod.ts';
+import { PENDING_UPLOAD } from '../../../assets/asset-refs.ts';
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
@@ -158,9 +160,9 @@ export function categoryItems(category: PageCategory): ItemDef[] {
         .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id));
 }
 
-/** The icon a row shows: the chain's first link, or none. */
+/** The icon a row shows: the chain's first link the CDN has, or none. */
 export function rowIcon(itemId: string): ItemIcon | undefined {
-    return itemIconChain(itemId)[0];
+    return itemIconChain(itemId).find(icon => !Object.hasOwn(PENDING_UPLOAD, icon.path));
 }
 
 /** An icon's absolute URL on the CDN. */

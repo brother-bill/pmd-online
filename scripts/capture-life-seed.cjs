@@ -1,9 +1,11 @@
 /**
- * The Life Seed's picture, previews only (docs/art/orders/2026-12-04-berry-seed-icons.md,
+ * The Life Seed's picture, the previews (docs/art/orders/2026-12-04-berry-seed-icons.md,
  * row 15): the seed sprite it could take from the art we have, and three
- * recolors, on one sheet at 1x, at 3x and in the bag's own rows. Nothing in
- * the game changes: the bag rows are the built game's, with the Life Seed
- * row's `<img>` pointed at the candidate in the page.
+ * recolors, on one sheet at 1x, at 3x and in the bag's own rows. The owner
+ * picked D, the rose, on 2026-12-24; it is staged as
+ * `docs/art/life-seed/cdn/item/Seed_Life.None.png`. The bag rows are the
+ * built game's, with the Life Seed row's `<img>` pointed at the candidate in
+ * the page.
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &     # 4201
  *   node scripts/capture-life-seed.cjs [http://localhost:4201]

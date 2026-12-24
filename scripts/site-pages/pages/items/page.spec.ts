@@ -9,6 +9,7 @@ import { EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../..
 import { describeItem, isLookalike, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
 import { itemIconChain } from '../../../../src/app/shared/lib/items/item-icon.ts';
 import { TRADE_CATEGORY_RULES } from '../../../../src/app/shared/lib/items/item-trade.ts';
+import { PENDING_UPLOAD } from '../../../assets/asset-refs.ts';
 import { buildSite } from '../../core/build.ts';
 import { parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
@@ -128,9 +129,9 @@ test('rows are in name order on each page', () => {
     }
 });
 
-test('every icon is itemIconChain’s first link on the CDN, square, sized and with alt text', () => {
+test('every icon is itemIconChain’s first link that is on the CDN, never one waiting on its upload, square, sized and with alt text', () => {
     for (const item of nonFurniture) {
-        const chain = itemIconChain(item.id);
+        const chain = itemIconChain(item.id).filter(icon => !Object.hasOwn(PENDING_UPLOAD, icon.path));
         const img = rowOf(item.id).querySelector('img');
         if (chain.length === 0) {
             assert.equal(img, null, `${item.id} has no icon`);
