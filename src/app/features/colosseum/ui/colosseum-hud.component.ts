@@ -12,6 +12,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadService } from '@singularity/ngx-ui';
@@ -95,8 +96,12 @@ const PAD_HOLDER = 'colosseum-hud';
  * under the canvas (`colosseum-sheet.scss`), outside this overlay's box: the
  * input claim and the focus go with them (`sheets`). One is up at a time: the
  * kit or the log is in front of the others until it closes, and the hop-in or
- * the item panel, which the bout waits on, closes them as it opens. The top
- * bar, the pause card and the scoreboard stay over the picture.
+ * the item panel, which the bout waits on, closes them as it opens. Nothing of
+ * the overlay is left over the picture (#7634's follow-up: 20px buttons in the
+ * strip): the top bar is a row of its own between the deck's L / START / R and
+ * the sheets, its buttons first and its readouts after them in the scroll, and
+ * a playing bout's scoreboard is a sheet too, with the pause card under it. It
+ * steps aside for a panel or a prompt, which have the room it stood in.
  *
  * Input is the lib's (owner 2026-10-26: one focus fix for every screen):
  * every control is a lib button or range, the overlay claims the pad and the
@@ -110,6 +115,7 @@ const PAD_HOLDER = 'colosseum-hud';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        NgTemplateOutlet,
         LibGameButtonDirective,
         LibGameScrollStripComponent,
         ColosseumPhasePanelComponent,
@@ -130,7 +136,13 @@ const PAD_HOLDER = 'colosseum-hud';
     template: `
         @if (store.active()) {
             <div #root class="hud lib-game-focus-strong" data-testid="colosseum-hud" [class.side-open]="columnOpen() && !upright()">
-                <header class="topbar strip">
+                <ng-template [appPmdBandSheet]="upright()">
+                <header #bar class="topbar strip"
+                    [class.colosseum-bar]="upright()"
+                    [class.pmd-band-sheet]="upright()"
+                    [class.lib-game-focus-strong]="upright()"
+                    [attr.data-screen-notice-avoid]="upright() ? '' : null"
+                    [attr.data-hud-obstacle]="upright() ? '' : null">
                     <!-- One line that scrolls when it runs out of room (a phone), with
                          an arrow at each end to page it; no arrows when it fits. -->
                     <lib-game-scroll-strip
@@ -231,6 +243,7 @@ const PAD_HOLDER = 'colosseum-hud';
                         }
                     </lib-game-scroll-strip>
                 </header>
+                </ng-template>
 
                 @if (columnOpen()) {
                     <ng-template [appPmdBandSheet]="upright()">
@@ -297,14 +310,19 @@ const PAD_HOLDER = 'colosseum-hud';
                     </div>
                 }
 
-                @if (store.stage() === 'watching' && store.paused()) {
-                    <section class="paused panel" data-testid="colosseum-paused" aria-labelledby="colosseum-paused-title">
-                        <p id="colosseum-paused-title" class="paused-title">{{ t('story.colosseum.pause.title') }}</p>
-                        <p class="paused-hint">{{ t('story.colosseum.pause.hint', { key: hotkeyName(pauseAction) }) }}</p>
-                        <button type="button" #resume libGameBtn data-testid="colosseum-resume" (click)="setPaused(false)">
-                            {{ t('story.colosseum.pause.resumeButton') }}
-                        </button>
-                    </section>
+                <ng-template #pauseCard>
+                    @if (store.stage() === 'watching' && store.paused()) {
+                        <section class="paused" [class.panel]="!upright()" data-testid="colosseum-paused" aria-labelledby="colosseum-paused-title">
+                            <p id="colosseum-paused-title" class="paused-title">{{ t('story.colosseum.pause.title') }}</p>
+                            <p class="paused-hint">{{ t('story.colosseum.pause.hint', { key: hotkeyName(pauseAction) }) }}</p>
+                            <button type="button" #resume libGameBtn data-testid="colosseum-resume" (click)="setPaused(false)">
+                                {{ t('story.colosseum.pause.resumeButton') }}
+                            </button>
+                        </section>
+                    }
+                </ng-template>
+                @if (!upright()) {
+                    <ng-container [ngTemplateOutlet]="pauseCard" />
                 }
 
                 @if (prompt(); as asking) {
@@ -326,7 +344,16 @@ const PAD_HOLDER = 'colosseum-hud';
                 }
 
                 @if (store.stage() === 'watching' && store.watch(); as w) {
-                    <section class="scoreboard strip" data-testid="colosseum-scoreboard" [attr.aria-label]="w.title">
+                    <ng-template [appPmdBandSheet]="upright()">
+                    <div #boutBox class="bout"
+                        [class.panel]="upright()"
+                        [class.colosseum-sheet]="upright()"
+                        [class.pmd-band-sheet]="upright()"
+                        [class.lib-game-focus-strong]="upright()"
+                        [class.away]="upright() && (store.panel() !== null || prompt() !== null)"
+                        [attr.data-screen-notice-avoid]="upright() ? '' : null"
+                        [attr.data-hud-obstacle]="upright() ? '' : null">
+                    <section class="scoreboard" [class.strip]="!upright()" data-testid="colosseum-scoreboard" [attr.aria-label]="w.title">
                         @for (side of store.screenSides(); track side; let first = $first) {
                             <div class="team" [class]="'team ' + side + (first ? ' west' : ' east')" [attr.data-testid]="'colosseum-team-' + side">
                                 <div class="team-head">
@@ -375,6 +402,11 @@ const PAD_HOLDER = 'colosseum-hud';
                             }
                         }
                     </section>
+                    @if (upright()) {
+                        <ng-container [ngTemplateOutlet]="pauseCard" />
+                    }
+                    </div>
+                    </ng-template>
                 }
                 <p class="sr-only" aria-live="polite">{{ announce() }}</p>
                 <!-- What a move does, beside whichever move list it was asked from.
@@ -450,6 +482,27 @@ const PAD_HOLDER = 'colosseum-hud';
             .topbar .lib-game-btn {
                 line-height: 1;
                 padding: 8px 14px;
+            }
+            /* The row under the deck's L / START / R (colosseum-sheet.scss):
+               about four buttons wide, so the buttons come first and what
+               only reads (the bout, the hearts, the money, the venue) after
+               them. None of it takes focus, so the Tab order is unchanged. */
+            .topbar.colosseum-bar .topbar-items {
+                --lib-game-scroll-strip-gap: 8px;
+                --lib-game-scroll-strip-padding: 4px;
+                --lib-game-scroll-strip-arrow-width: 44px;
+            }
+            .topbar.colosseum-bar .lib-game-btn {
+                padding: 8px 10px;
+            }
+            .topbar.colosseum-bar .lib-game-scroll-strip__grow {
+                display: none;
+            }
+            .topbar.colosseum-bar :is(.chip, .hearts, .money) {
+                order: 1;
+            }
+            .topbar.colosseum-bar .venue {
+                order: 2;
             }
             .venue {
                 color: var(--pmd-gold, #f8d030);
@@ -566,6 +619,48 @@ const PAD_HOLDER = 'colosseum-hud';
                 padding: 0 18px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.1;
+            }
+            /* The bout's sheet: as tall as the scoreboard and the pause card,
+               so the stick and the face buttons under it stay whole. A phone
+               without that much room (its deck starts higher) gives it the
+               band, as every other sheet has. */
+            .bout.colosseum-sheet.pmd-band-sheet {
+                bottom: auto;
+                max-height: calc(100% - var(--colosseum-sheet-top));
+                overflow-y: auto;
+                padding-bottom: 8px;
+            }
+            @media (max-height: 799px) {
+                .bout.colosseum-sheet.pmd-band-sheet {
+                    bottom: 0;
+                }
+            }
+            /* The two sides next to each other, and what is between them
+               under both, the width of the sheet. */
+            .colosseum-sheet .scoreboard {
+                position: static;
+                height: auto;
+                padding: 0;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                align-items: start;
+                gap: 12px 16px;
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+            }
+            .colosseum-sheet .centre {
+                grid-column: 1 / -1;
+                grid-row: 2;
+            }
+            .colosseum-sheet .team-head {
+                flex-wrap: wrap;
+                gap: 4px 8px;
+            }
+            .colosseum-sheet .standing {
+                order: 1;
+                flex: 1 0 100%;
+            }
+            .colosseum-sheet .speeds .lib-game-btn {
+                min-width: 48px;
             }
             .side-open .scoreboard,
             .side-open .hop-wrap {
@@ -718,6 +813,27 @@ const PAD_HOLDER = 'colosseum-hud';
                 padding: 14px 28px 16px;
                 text-align: center;
             }
+            /* Under the scoreboard in its sheet: the words, and Resume beside them. */
+            .colosseum-sheet .paused {
+                position: static;
+                transform: none;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                gap: 6px 12px;
+                margin-top: 12px;
+                padding: 12px 0 0;
+                border-top: 1px solid rgba(255, 255, 255, 0.35);
+                text-align: left;
+            }
+            .colosseum-sheet .paused-hint {
+                grid-row: 2;
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+            }
+            .colosseum-sheet .paused .lib-game-btn {
+                grid-column: 2;
+                grid-row: 1 / span 2;
+                align-self: center;
+            }
             .side-open .paused {
                 left: calc((100% - var(--col-w) - var(--edge)) / 2);
             }
@@ -804,6 +920,8 @@ export class ColosseumHudComponent {
     private readonly armyPicker = viewChild(ColosseumArmyPickerComponent);
     private readonly column = viewChild<ElementRef<HTMLElement>>('column');
     private readonly promptBox = viewChild<ElementRef<HTMLElement>>('promptBox');
+    private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
+    private readonly boutBox = viewChild<ElementRef<HTMLElement>>('boutBox');
 
     /** The manual (the wiki's Colosseum section) is open over the arena. */
     protected readonly manualOpen = signal(false);
@@ -870,12 +988,12 @@ export class ColosseumHudComponent {
     /** The sheets out of this overlay's box, the one in front first; none off a phone held upright. */
     private sheets(): HTMLElement[] {
         if (!this.upright()) return [];
-        return [this.column(), this.promptBox(), this.armyPicker()?.panel()].flatMap(box => (box ? [box.nativeElement] : []));
+        return [this.column(), this.promptBox(), this.armyPicker()?.panel(), this.boutBox()].flatMap(box => (box ? [box.nativeElement] : []));
     }
 
     /** Is this element the HUD's: in the overlay, or in a sheet under it? */
     private holds(el: HTMLElement): boolean {
-        return !!this.root()?.nativeElement.contains(el) || this.sheets().some(sheet => sheet.contains(el));
+        return [this.root(), this.bar()].some(box => box?.nativeElement.contains(el)) || this.sheets().some(sheet => sheet.contains(el));
     }
 
     /** The army as it stands, one card a Pokémon, at the next bout's level. */
@@ -1031,9 +1149,14 @@ export class ColosseumHudComponent {
                 releaseClaim = null;
             }
             if (el && !releaseClaim) {
+                // A phone turned moves the top bar in or out of the overlay
+                // under the same claim.
+                const box = () => untracked(() => (this.upright() ? this.bar()?.nativeElement : null) ?? el);
                 releaseClaim = this.dialogs.claimInput({
-                    element: el,
-                    // The top bar in the strip, then the sheet under it.
+                    get element() {
+                        return box();
+                    },
+                    // The top bar, then the sheet under it.
                     also: () => untracked(() => this.sheets()[0] ?? null),
                     cancel: () => this.cancel(),
                     guardConfirm: guard !== null,
@@ -1172,6 +1295,22 @@ export class ColosseumHudComponent {
             if (watching === lastWatching) return;
             lastWatching = watching;
             if (watching && !untracked(this.dialogs.hasOpenDialogs)) pauseIfUnfocused();
+        });
+
+        // A phone turned while a bout plays draws the top bar, the speeds and
+        // the pause card anew in the other place, which drops their focus.
+        let lastTurn = untracked(this.upright);
+        afterRenderEffect(() => {
+            const upright = this.upright();
+            if (upright === lastTurn) return;
+            lastTurn = upright;
+            untracked(() => {
+                if (!this.store.active() || this.store.stage() !== 'watching') return;
+                if (this.store.panel() !== null || this.prompt() !== null || this.dialogs.hasOpenDialogs()) return;
+                const active = this.documentRef.activeElement;
+                if (active && active !== this.documentRef.body && active.isConnected) return;
+                (this.resumeButton() ?? this.pauseToggle())?.nativeElement.focus({ preventScroll: true });
+            });
         });
 
         // Pausing puts focus on Resume, unless the player is in a panel or
