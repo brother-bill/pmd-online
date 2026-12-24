@@ -820,11 +820,7 @@
                 "haul": "superar mazmorras de {{biomes}}",
                 "line": "Cómo conseguirlo: {{sources}}",
                 "shop": "el mostrador de Kecleon",
-                "workshop": "el estante del taller de Kecleon",
-                "dungeons": "superar {{dungeons}}",
-                "more": "y {{more}} más",
-                "fewer": "Ver menos",
-                "locked": "({{count}} aún sin desbloquear)"
+                "workshop": "el estante del taller de Kecleon"
             },
             "kind": {
                 "cosmetic": "Pieza de vestuario",

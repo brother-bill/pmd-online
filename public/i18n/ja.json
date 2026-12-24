@@ -820,11 +820,7 @@
                 "haul": "{{biomes}}の ダンジョンを クリア",
                 "line": "てにいれかた：{{sources}}",
                 "shop": "カクレオンの カウンター",
-                "workshop": "カクレオンの こうぼうの たな",
-                "dungeons": "{{dungeons}}を クリア",
-                "more": "ほか {{more}}かしょ",
-                "fewer": "すくなく ひょうじ",
-                "locked": "（まだ いけない ばしょ {{count}}）"
+                "workshop": "カクレオンの こうぼうの たな"
             },
             "kind": {
                 "cosmetic": "アクセサリー",

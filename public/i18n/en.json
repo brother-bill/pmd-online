@@ -2056,11 +2056,7 @@
                 "workshop": "Kecleon's workshop shelf",
                 "shop": "Kecleon's counter",
                 "dungeon": "dungeon floors",
-                "garden": "your garden",
-                "dungeons": "clears in {{dungeons}}",
-                "more": "and {{more}} more",
-                "fewer": "Show fewer",
-                "locked": "({{count}} not unlocked yet)"
+                "garden": "your garden"
             },
             "biomes-more": "{{list}} and {{more}} more",
             "biome": {

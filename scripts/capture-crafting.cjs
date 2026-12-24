@@ -166,7 +166,14 @@ function measure(page) {
         if (actions && (actions.bottom > innerHeight + 1 || actions.top < 0)) faults.push(`the amount and Craft are off the screen (${Math.round(actions.top)} to ${Math.round(actions.bottom)} of ${innerHeight})`);
         const buttons = [...root.querySelectorAll('.actions button')].map(el => { const b = el.getBoundingClientRect(); return `${(el.getAttribute('aria-label') || el.textContent).trim()} ${Math.round(b.width)}x${Math.round(b.height)}`; });
         const bars = [...root.querySelectorAll('.pmd-scrollbar')].map(el => el.getAttribute('aria-controls'));
-        return { zoom: getComputedStyle(root.closest('.pmd-dialog-pane')).zoom, sizes, faults: [...new Set(faults)], buttons, bars: bars.length, rows: root.querySelectorAll('.recipe').length };
+        // Material rows shown whole, and the two controls of one height.
+        const about = pick.about.getBoundingClientRect();
+        const whole = [...root.querySelectorAll('.need')].map(el => el.getBoundingClientRect()).filter(box => box.top >= about.top - 1 && box.bottom <= about.bottom + 1).length;
+        const craft = root.querySelector('.craft')?.getBoundingClientRect();
+        const step = root.querySelector('.stepper button')?.getBoundingClientRect();
+        if (craft && step && Math.abs(craft.height - step.height) > 1) faults.push(`Craft is ${craft.height.toFixed(1)}px tall beside a ${step.height.toFixed(1)}px stepper`);
+        if (matchMedia('(pointer: coarse)').matches) for (const box of [craft, step]) if (box && Math.min(box.width, box.height) < 43.5) faults.push(`a ${box.width.toFixed(0)}x${box.height.toFixed(0)}px target under a finger`);
+        return { whole, zoom: getComputedStyle(root.closest('.pmd-dialog-pane')).zoom, sizes, faults: [...new Set(faults)], buttons, bars: bars.length, rows: root.querySelectorAll('.recipe').length };
     });
 }
 
@@ -325,8 +332,9 @@ async function main() {
             mark('  measured');
             const file = `${PREFIX}-${size.tag}-${name}`;
             if (picture) await page.screenshot({ path: path.join(OUT, `${file}.png`) });
-            const lines = [`${file}: zoom ${found.zoom}, ${found.rows} rows, ${found.bars} bars, ${found.buttons.join(' | ')}`];
+            const lines = [`${file}: zoom ${found.zoom}, ${found.rows} rows, ${found.bars} bars, ${found.whole} whole material and tool rows, ${found.buttons.join(' | ')}`];
             if (VERBOSE) for (const [what, line] of Object.entries(found.sizes)) lines.push(`    ${what.padEnd(12)} ${line}`);
+            if (size.tag === '844x390' && name === 'many-materials' && found.whole < 2) found.faults.push('fewer than two material rows show whole');
             for (const fault of found.faults) lines.push(`    FAULT ${fault}`);
             if (found.faults.length) faulty = true;
             console.log(lines.join('\n'));
@@ -365,9 +373,6 @@ async function main() {
                 await row.click();
                 await page.mouse.move(2, 2);
                 await check(size, name);
-                if (name !== 'many-materials' || !(await page.locator('.more-places').count())) continue;
-                await page.locator('.more-places').first().click();
-                await check(size, 'every-dungeon');
             }
             mark(size.tag);
         }

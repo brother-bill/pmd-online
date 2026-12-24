@@ -7,12 +7,10 @@ import { CraftingService } from '../../../../../core/services/craft-bench/crafti
 import type { CraftResult } from '../../../../../core/services/craft-bench/crafting.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CRAFT_RECIPES, getCraftRecipe, starterCraftRecipeIds } from '../../../../../shared/config/craft-recipes.config';
 import type { CraftRecipeDef, CraftTableLevel } from '../../../../../shared/config/craft-recipes.config';
 import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
-import { dungeonsGiving } from '../../../../../shared/lib/material-haul/haul-dungeons';
 import { CraftingDialogComponent } from './crafting-dialog.component';
 import type { CraftingDialogData } from '../../../../../core/dialogs/crafting.dialog';
 import { enNode } from '../../../../../../testing/en-pack';
@@ -66,8 +64,6 @@ describe('CraftingDialogComponent', () => {
     let restoreVisibility: () => void;
     /** The table's level: the top one, except where a test is about levels. */
     let level: ReturnType<typeof signal<CraftTableLevel>>;
-    /** The dungeons this player may enter; none, except where a test is about them. */
-    let unlocked: ReturnType<typeof signal<ReadonlySet<string>>>;
 
     beforeEach(() => {
         pad = new Subject();
@@ -95,7 +91,6 @@ describe('CraftingDialogComponent', () => {
         });
         restoreVisibility = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
         level = signal<CraftTableLevel>(3);
-        unlocked = signal<ReadonlySet<string>>(new Set());
         known = signal<ReadonlySet<string>>(new Set(starterCraftRecipeIds()));
         TestBed.configureTestingModule({
             providers: [
@@ -109,7 +104,6 @@ describe('CraftingDialogComponent', () => {
                         getStorageCaps: async () => ({ kangaskhan: storageCap, home: storageCap, materials: storageCap }),
                     },
                 },
-                { provide: ProgressService, useValue: { unlockedIds: unlocked } },
                 { provide: CrashReportService, useValue: { reportRejection: (where: string) => (error: unknown) => reported(where, error) } },
                 { provide: TranslationService, useValue: { instant } },
                 {
@@ -549,19 +543,19 @@ describe('CraftingDialogComponent', () => {
             expect(document.querySelector('.needs')!.textContent).toContain('2 of 2');
         });
 
-        it('says where every input and a missing tool come from, the kind of place while no dungeon is unlocked', async () => {
+        it('says where a short input and a missing tool come from: the kind of place, never a dungeon', async () => {
             await open();
             // Plank: Wood is short and the Saw is missing.
             expect(from('Wood')).toBe("Get it: clears in forest, jungle, mountain, spooky dungeons; fishing at the pond; Kecleon's workshop shelf");
             expect(from('Saw')).toBe("Get it: craft it under Woodwork; Kecleon's workshop shelf");
+            for (const dungeon of DUNGEON_REGISTRY) expect(document.querySelector('.detail')!.textContent).not.toContain(dungeon.displayName);
         });
 
-        it('says it for an input the player has enough of, and not for a tool they own', async () => {
+        it('says nothing of the sort for an input the player has enough of, or a tool they own', async () => {
             bag = [{ itemId: 'wood', qty: 9 }, { itemId: 'saw', qty: 1 }];
             await open();
             expect(need('Wood').textContent).not.toContain('Short');
-            expect(from('Wood')).toContain('fishing at the pond');
-            expect(from('Saw')).toBeUndefined();
+            expect(document.querySelector('.from')).toBeNull();
         });
 
         it('crafts several at once, up to what the materials cover', async () => {
@@ -630,45 +624,7 @@ describe('CraftingDialogComponent', () => {
         });
     });
 
-    describe('which dungeons give a material (owner 2026-12-23)', () => {
-        const wood = dungeonsGiving('wood');
-        const moreButton = () => need('Wood').querySelector<HTMLButtonElement>('.more-places');
-const named = () => /clears in (.*?)(?: and \d+ more| Show fewer| \(|;)/.exec(from('Wood')!)![1].split(', ').map(name => DUNGEON_REGISTRY.find(dungeon => dungeon.displayName === name)!.id);
-
-        it('names the unlocked ones, nearest to the start first, and only counts the rest', async () => {
-            unlocked.set(new Set([wood[1].id, wood[0].id]));
-            await open();
-            expect(from('Wood')).toContain(`Get it: clears in ${wood[0].displayName}, ${wood[1].displayName} (${wood.length - 2} not unlocked yet);`);
-            expect(named()).toEqual([wood[0].id, wood[1].id]);
-            expect(moreButton()).toBeNull();
-        });
-
-        it('lists three, and the rest on a press of "and N more", which keeps the focus', async () => {
-            unlocked.set(new Set(wood.slice(0, 7).map(dungeon => dungeon.id)));
-            await open();
-            expect(named()).toEqual(wood.slice(0, 3).map(dungeon => dungeon.id));
-            const button = moreButton()!;
-            expect(button.textContent!.trim()).toBe('and 4 more');
-            expect(button.getAttribute('aria-expanded')).toBe('false');
-            expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent!.trim()).toBe('Wood');
-            button.focus();
-            pad.next({ type: 'down', action: 'pmdDialogConfirm' });
-            await settle();
-            expect(named()).toEqual(wood.slice(0, 7).map(dungeon => dungeon.id));
-            expect(document.activeElement).toBe(moreButton());
-            expect(moreButton()!.getAttribute('aria-expanded')).toBe('true');
-            expect(moreButton()!.textContent!.trim()).toBe('Show fewer');
-            key(moreButton(), 'Enter');
-            await settle();
-            expect(named()).toHaveLength(3);
-        });
-
-        it('never names a dungeon the player has not unlocked', async () => {
-            unlocked.set(new Set([wood[0].id]));
-            await open();
-            for (const locked of wood.slice(1)) expect(document.querySelector('.detail')!.textContent, locked.id).not.toContain(locked.displayName);
-        });
-
+    describe('a material that is crafted', () => {
         it('goes to the recipe that makes a material, on its station, with focus on its row', async () => {
             await open();
             need('Saw').querySelector<HTMLButtonElement>('.to-recipe')!.click();

@@ -22,9 +22,7 @@ import { craftability, craftCountLimit, craftCounts, recipeNeeds } from '../../.
 import type { Craftability, CraftCountLimit } from '../../../../../shared/lib/craft-resolver/craft-resolver';
 import { CRAFT_CATEGORIES, craftCategory, materialSources } from '../../../../../shared/lib/craft-resolver/craft-catalog';
 import type { CraftCategory, MaterialSource } from '../../../../../shared/lib/craft-resolver/craft-catalog';
-import { dungeonName, type ThemeTag } from '../../../../../shared/config/dungeon-registry';
-import { haulPlaces } from '../../../../../shared/lib/material-haul/haul-dungeons';
-import { ProgressService } from '../../../../../core/services/progress/progress.service';
+import type { ThemeTag } from '../../../../../shared/config/dungeon-registry';
 import { grantDestination, readGrantSpace } from '../../../../../core/services/grant/grant-space';
 import type { GrantSpace } from '../../../../../core/services/grant/grant-space';
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
@@ -55,15 +53,13 @@ interface RecipeRow {
 /** The filter above the list: every category, or one. */
 type CategoryFilter = CraftCategory | 'all';
 
-/** One place a material comes from, as its "Get it" line draws it. */
+/** One place a short material comes from, as its "Get it" line draws it. */
 type FromPart =
     | { readonly kind: 'text'; readonly text: string }
     /** Made at a station: a button that goes to the recipe. */
-    | { readonly kind: 'recipe'; readonly text: ''; readonly label: string; readonly recipeId: string }
-    /** Dungeons by name: the first few, how many more are open, how many are still locked. */
-    | { readonly kind: 'dungeons'; readonly text: string; readonly more: number; readonly open: boolean; readonly locked: number };
+    | { readonly kind: 'recipe'; readonly text: string; readonly recipeId: string };
 
-/** One have/need line of the detail pane, with everywhere the material comes from. */
+/** One have/need line of the detail pane; `from` is where a short input comes from. */
 interface NeedLine {
     itemId: string;
     name: string;
@@ -80,9 +76,6 @@ interface ToolLine {
     owned: boolean;
     from: readonly FromPart[];
 }
-
-/** Dungeons a line names before it says "and N more". */
-const DUNGEONS_LISTED = 3;
 
 /**
  * Under this much height (the panel's own px) the list and the recipe no
@@ -146,13 +139,10 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
  *   `craftCountLimit`: the inputs on hand, one stack of the output, and the
  *   room `grantDestination` finds. One craft is always offered, because an
  *   output with no room is owed, never lost.
- * - Every input, short or not, and a missing tool name where they come from
- *   (`materialSources`): a station (a button that goes to that recipe), the
- *   pond, a shelf, the garden, and the DUNGEONS whose clears give it
- *   (`haulPlaces`, the pool the haul itself draws from). Only dungeons the
- *   player has unlocked are named, nearest to the start first, three and then
- *   "and N more"; the rest are counted, so the line gives no place away. With
- *   none unlocked it says the kind of place instead.
+ * - A short input or a missing tool names where it comes from
+ *   (`materialSources`): a station (a button that goes to that recipe), a haul
+ *   biome, the pond, a shelf, the garden. The kind of place, never a dungeon's
+ *   name (owner 2026-12-23).
  *
  * ## What scrolls (owner 2026-12-23)
  *
@@ -220,25 +210,19 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 } @else { ? }
             </span>
         </ng-template>
-        <!-- Everywhere a material comes from, in one running line. Its two
-             buttons sit in the words: the rest of the dungeons, and the
-             recipe that makes it. -->
+        <!-- Where a short material or a missing tool comes from, in one running
+             line; "craft it under ..." is a button that goes to the recipe.
+             Each part ends on its own last character, so the semicolon after
+             it stands against it. -->
         <ng-template #from let-line let-nameId="nameId">
             @if (line.from.length > 0) {
             <p class="from">{{ fromLead() }}
                 @for (part of line.from; track $index) {
-                <!-- Each part ends on its own last character, so the
-                     semicolon after it stands against it. -->
-                <span class="part">{{ part.text }}@if (part.kind === 'dungeons') {@if (part.more > 0) {&ngsp;<button
+                <span class="part">@if (part.kind === 'recipe') {<button
                     type="button"
-                    libGameBtn variant="secondary" class="inline more-places"
-                    [attr.aria-expanded]="part.open"
+                    libGameBtn variant="secondary" class="to-recipe"
                     [attr.aria-describedby]="nameId"
-                    (click)="toggleDungeons(line.itemId)">{{ part.open ? t('story.crafting.from.fewer') : t('story.crafting.from.more', { more: part.more }) }}</button>}@if (part.locked > 0) { {{ t('story.crafting.from.locked', { count: part.locked }) }}}}@if (part.kind === 'recipe') {<button
-                    type="button"
-                    libGameBtn variant="secondary" class="inline to-recipe"
-                    [attr.aria-describedby]="nameId"
-                    (click)="goToRecipe(part.recipeId)">{{ part.label }}</button>}{{ $last ? '' : '; ' }}</span>
+                    (click)="goToRecipe(part.recipeId)">{{ part.text }}</button>} @else {{{ part.text }}}{{ $last ? '' : '; ' }}</span>
                 }
             </p>
             }
@@ -742,7 +726,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
 
             /* In the words, so it is as tall as them for a mouse; a finger
                gets ngx-ui's touch floor. */
-            .inline {
+            .to-recipe {
                 --lib-game-btn-min-height: var(--ui-target-min);
                 --lib-game-btn-padding: 1px var(--lib-game-ring-clearance);
                 vertical-align: middle;
@@ -779,12 +763,17 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 font-size: var(--craft-note);
             }
 
+            /* As wide as its words, down to a size that still reads as THE
+               button, and as tall as the stepper beside it (ngx-ui's own
+               24px, and its touch floor under a finger). */
             .craft {
-                flex: 1 1 80px;
+                flex: none;
+                box-sizing: border-box;
+                min-width: 84px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 --lib-game-btn-min-height: 24px;
-                --lib-game-btn-padding: var(--lib-game-ring-clearance) var(--ui-space-5);
+                --lib-game-btn-padding: 1px var(--ui-space-5);
             }
 
             /* Room for a reason and the last result, so neither moves the
@@ -837,15 +826,78 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 }
             }
 
-            /* A phone on its side: the picture gives its height to the materials. */
+            /* A phone on its side: the height goes to the materials. The filter
+               stands over the list alone, the piece is one line, and why
+               Craft refuses is said beside it, not under it. */
             @media (max-height: 500px) {
-                .output {
-                    --craft-thumb: 34px;
-                    padding-block: 3px;
-                }
+                @container (min-width: 401px) {
+                    .tab-panel:not(.cramped) .stage {
+                        display: grid;
+                        grid-template: auto minmax(0, 1fr) / minmax(0, 2fr) minmax(0, 3fr);
+                        column-gap: var(--ui-space-5);
+                    }
 
-                .output .thumb {
-                    padding: 2px;
+                    .tab-panel:not(.cramped) .layout {
+                        display: contents;
+                    }
+
+                    .tab-panel:not(.cramped) .pane {
+                        grid-area: 2 / 1;
+                    }
+
+                    .tab-panel:not(.cramped) .detail {
+                        grid-area: 1 / 2 / 3 / 3;
+                        gap: var(--ui-space-2);
+                    }
+
+                    .tab-panel:not(.cramped) .about-body {
+                        gap: 3px;
+                    }
+
+                    .output {
+                        --craft-thumb: 20px;
+                        padding-block: 1px;
+                    }
+
+                    .output .thumb {
+                        padding: 0;
+                    }
+
+                    .output-lines {
+                        flex-direction: row;
+                        align-items: baseline;
+                        gap: var(--ui-space-4);
+                    }
+
+                    .output-name {
+                        flex: none;
+                    }
+
+                    .tab-panel:not(.cramped) .actions {
+                        flex-flow: row wrap;
+                        align-items: center;
+                        gap: var(--ui-space-2) var(--ui-space-4);
+                        padding-top: var(--ui-space-2);
+                    }
+
+                    .tab-panel:not(.cramped) .make {
+                        flex: none;
+                        gap: var(--ui-space-4);
+                    }
+
+                    .tab-panel:not(.cramped) .said {
+                        flex: 1 1 130px;
+                        min-height: 0;
+                    }
+
+                    /* The stepper says it to a screen reader. */
+                    .tab-panel:not(.cramped) .amount-label {
+                        display: none;
+                    }
+
+                    .tab-panel:not(.cramped) .craft {
+                        min-width: 64px;
+                    }
                 }
             }
 
@@ -900,7 +952,6 @@ export class CraftingDialogComponent {
     private readonly crafting = inject(CraftingService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
-    private readonly progress = inject(ProgressService);
     private readonly injector = inject(Injector);
 
     private readonly list = viewChild<PmdCursorListDirective<RecipeRow>>(PmdCursorListDirective);
@@ -1012,12 +1063,6 @@ export class CraftingDialogComponent {
         computation: () => 1,
     });
 
-    /** The materials whose every open dungeon is listed; none again for another recipe. */
-    private readonly allDungeons = linkedSignal<string | undefined, ReadonlySet<string>>({
-        source: () => this.selected()?.recipe.id,
-        computation: () => new Set<string>(),
-    });
-
     /** How many the next press crafts: the asked amount, held inside the picker's range. */
     protected readonly count = computed(() => Math.min(Math.max(1, this.quantity()), this.maxCount()));
 
@@ -1037,7 +1082,7 @@ export class CraftingDialogComponent {
         return [...recipeNeeds(row.recipe, this.count())].map(([itemId, need]) => {
             const have = counts?.get(itemId) ?? 0;
             const short = have < need;
-            return { itemId, name: this.itemName(itemId), have, need, short, from: this.fromParts(itemId) };
+            return { itemId, name: this.itemName(itemId), have, need, short, from: short ? this.fromParts(itemId) : [] };
         });
     });
 
@@ -1241,17 +1286,23 @@ export class CraftingDialogComponent {
         return this.t('story.crafting.from.line', { sources: '' }).trim();
     }
 
-    /** Everywhere an ingredient or a tool comes from; empty when nothing supplies it. */
+    /** Where an ingredient or a tool comes from; empty when nothing supplies it. */
     private fromParts(itemId: string): readonly FromPart[] {
-        return materialSources(itemId).flatMap(source => {
-            if (source.kind === 'craft') return this.craftParts(itemId, source.stations);
-            if (source.kind === 'haul') return [this.dungeonPart(itemId, source.tags)];
-            return [{ kind: 'text', text: this.sourceText(source) } as const];
-        });
+        return materialSources(itemId).map(source =>
+            source.kind === 'craft'
+                ? { kind: 'recipe', text: this.sourceText(source), recipeId: this.recipeMaking(itemId) }
+                : { kind: 'text', text: this.sourceText(source) },
+        );
     }
 
-    private sourceText(source: Exclude<MaterialSource, { kind: 'craft' | 'haul' }>): string {
+    private sourceText(source: MaterialSource): string {
         switch (source.kind) {
+            case 'craft':
+                return this.t('story.crafting.from.craft', {
+                    stations: source.stations.map(station => this.t(`story.crafting.station.${station}`)).join(', '),
+                });
+            case 'haul':
+                return this.t('story.crafting.from.haul', { biomes: this.biomeList(source.tags) });
             case 'fishing':
                 return this.t('story.crafting.from.fishing');
             case 'workshop':
@@ -1265,42 +1316,11 @@ export class CraftingDialogComponent {
         }
     }
 
-    /** One part a station that makes it, each leading to its recipe there: a known one before one still to learn. */
-    private craftParts(itemId: string, stations: readonly CraftStationId[]): FromPart[] {
+    /** The recipe that makes a craftable item: a known one before one still to learn. */
+    private recipeMaking(itemId: string): string {
         const known = this.crafting.known();
-        return stations.map(station => {
-            const makes = CRAFT_RECIPES.filter(recipe => recipe.station === station && recipe.output.kind === 'item' && recipe.output.id === itemId);
-            const label = this.t('story.crafting.from.craft', { stations: this.t(`story.crafting.station.${station}`) });
-            return { kind: 'recipe', text: '', label, recipeId: (makes.find(recipe => known.has(recipe.id)) ?? makes[0]).id };
-        });
-    }
-
-    /**
-     * The dungeons whose clears give it, by name: only ones this player has
-     * unlocked, nearest to the start first. The others are a number. With
-     * none unlocked it says what kind of place to look for.
-     */
-    private dungeonPart(itemId: string, tags: readonly ThemeTag[]): FromPart {
-        const { open, locked } = haulPlaces(itemId, this.progress.unlockedIds());
-        if (open.length === 0) return { kind: 'text', text: this.t('story.crafting.from.haul', { biomes: this.biomeList(tags) }) };
-        const all = this.allDungeons().has(itemId);
-        const named = all ? open : open.slice(0, DUNGEONS_LISTED);
-        return {
-            kind: 'dungeons',
-            text: this.t('story.crafting.from.dungeons', { dungeons: named.map(dungeon => dungeonName(key => this.t(key), dungeon)).join(', ') }),
-            more: open.length - Math.min(open.length, DUNGEONS_LISTED),
-            open: all,
-            locked,
-        };
-    }
-
-    /** "And N more", and back. */
-    protected toggleDungeons(itemId: string): void {
-        this.allDungeons.update(set => {
-            const next = new Set(set);
-            if (!next.delete(itemId)) next.add(itemId);
-            return next;
-        });
+        const makes = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'item' && recipe.output.id === itemId);
+        return (makes.find(recipe => known.has(recipe.id)) ?? makes[0]).id;
     }
 
     /** Go to the recipe that makes a material: its station, every category, focus on its row. */
