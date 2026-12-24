@@ -1420,9 +1420,10 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         expect(rule('.palette-frame')).toMatch(new RegExp(`bottom:\\s*${reserve.source}`));
         expect(EDITOR_SOURCE).not.toMatch(/bottom:\s*96px/);
         expect(EDITOR_SOURCE).not.toMatch(/@container pmd-editor-box \(max-height: 700px\)/);
-        // A touch landscape screen anchors the dock top-right, so the
+        // A touch landscape screen anchors the dock top-right while its
+        // touch buttons are up (TouchDeckService.corners), so the
         // reserve moves to the panel's top there.
-        const landscape = /@media \(hover: none\) and \(pointer: coarse\) and \(orientation: landscape\) \{\s*\.palette-frame \{([^}]*)\}/.exec(
+        const landscape = /@media \(hover: none\) and \(pointer: coarse\) and \(orientation: landscape\) \{\s*:host\(\.deck-corners\) \.palette-frame \{([^}]*)\}/.exec(
             EDITOR_SOURCE,
         );
         expect(landscape, 'no touch landscape rule').not.toBeNull();

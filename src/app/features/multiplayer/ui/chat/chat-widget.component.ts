@@ -1870,7 +1870,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 /* Half its own height up (its min-height, above), by 'top'
                    rather than a transform: the button's press offset is a
                    transform, which would replace this one mid-click. */
-                top: calc(max(24px, 1.1em) / -2);
+                top: calc(var(--chat-strip-btn, max(24px, 1.1em)) / -2);
                 pointer-events: auto;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
             }
@@ -1880,7 +1880,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             .chat-panel.tabbed .channel-group {
-                right: calc(#{design-em(14px)} + max(24px, 1.1em) + #{design-em(6px)});
+                right: calc(#{design-em(14px)} + var(--chat-strip-btn, max(24px, 1.1em)) + #{design-em(6px)});
                 margin-left: 0;
             }
 
@@ -1944,8 +1944,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             /*
              * The strip with the handles: from the corner in, the Resize
              * grip, the fold arrow and Move, each one button wide, then the
-             * channel switch, a gap apart. Only on a desktop, so only in the dock's
-             * corner or floating (.tabbed).
+             * channel switch, a gap apart. Only where the panel may be moved, so only
+             * in the dock's bottom-left corner or floating (.tabbed).
              */
             .chat-panel .chat-move {
                 cursor: move;
@@ -1957,15 +1957,30 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             .chat-panel.with-handles .log-fold {
-                right: calc(max(24px, 1.1em) + #{design-em(6px)});
+                right: calc(var(--chat-strip-btn, max(24px, 1.1em)) + #{design-em(6px)});
             }
 
             .chat-panel.with-handles .chat-move {
-                right: calc(2 * max(24px, 1.1em) + #{design-em(12px)});
+                right: calc(2 * var(--chat-strip-btn, max(24px, 1.1em)) + #{design-em(12px)});
             }
 
             .chat-panel.with-handles .channel-group {
-                right: calc(3 * max(24px, 1.1em) + #{design-em(18px)});
+                right: calc(3 * var(--chat-strip-btn, max(24px, 1.1em)) + #{design-em(18px)});
+            }
+
+            /* The strip on a touch screen (a tablet with its touch buttons
+               hidden): its buttons are a finger's 44px, so the spacing above
+               counts in those, and the transcript starts under the half of
+               them that hangs into the panel. */
+            @media (hover: none) and (pointer: coarse) {
+                .chat-panel.tabbed {
+                    --chat-strip-btn: 44px;
+                    padding-top: 26px;
+                }
+
+                .chat-panel.tabbed .log-handle.lib-game-btn {
+                    min-width: 44px;
+                }
             }
 
             @media (prefers-reduced-motion: no-preference) {

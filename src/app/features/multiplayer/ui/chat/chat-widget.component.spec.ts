@@ -311,6 +311,8 @@ async function setup(
         ],
     });
 
+    // The touch buttons on screen, whatever the last input was.
+    if (touch) TestBed.inject(UiSettingsService).setOnScreenControls('always');
     const chat = TestBed.inject(ChatService);
     // Let the service's lazy EventBus import land INSIDE the test, or vitest
     // tears the environment down under it (see ChatService.busReady).
@@ -2945,38 +2947,55 @@ describe('ChatWidgetComponent — the HUD dock is where it lives', () => {
         expect(ui.panel()?.classList).toContain('resting');
     });
 
-    it('on a touch screen, rests in the dock\'s other corner and composes in screen space', async () => {
-        const ui = await setup();
-        (TestBed.inject(TouchDeviceService) as unknown as { isTouchDevice: ReturnType<typeof signal<boolean>> })
-            .isTouchDevice.set(true);
-        ui.detect();
-        expect(inDock(ui.panel())).toBe(true);
+    it('on a touch screen on its side, rests and composes in the top-left lane in town (owner 2026-12-23)', async () => {
+        const ui = await setup(Scenes.HubWorld, { touch: true });
+        const lane = () => ui.root.querySelector('app-hud-dock .hud-dock-start');
+        expect(lane()?.contains(ui.panel()!)).toBe(true);
+        expect(ui.panel()?.classList).toContain('dock-left');
         expect(ui.panel()?.classList).not.toContain('dock-start');
         expect(ui.panel()?.classList).not.toContain('tabbed');
 
         ui.pill()!.click();
         ui.detect();
-        expect(inWidget(ui.panel())).toBe(true);
-        expect(ui.panel()?.classList).not.toContain('in-dock');
-        expect(ui.root.querySelector('app-hud-dock')?.children).toHaveLength(0);
+        expect(lane()?.contains(ui.panel()!), 'opened where it stood').toBe(true);
+        expect(ui.panel()?.classList).not.toContain('resting');
 
         ui.press('Escape');
         expect(inDock(ui.panel())).toBe(true);
+    });
+
+    it('takes the desktop\'s bottom-left corner while the touch buttons are hidden (owner 2026-12-23)', async () => {
+        const ui = await setup(Scenes.HubWorld, { touch: true });
+        TestBed.inject(UiSettingsService).setTouchButtonsHidden(true);
+        ui.detect();
+        expect(ui.panel()?.classList).toContain('dock-start');
+        expect(ui.panel()?.classList).toContain('tabbed');
+        expect(ui.panel()?.classList).not.toContain('deck-corners');
+        ui.store.startDungeon();
+        ui.detect();
+        expect(ui.panel()?.classList, 'on a floor too').toContain('dock-start');
+    });
+
+    it('held upright, composes in screen space, out of the dock', async () => {
+        const ui = await setup(Scenes.Dungeon, { touch: true, portrait: true });
+        ui.pill()!.click();
+        ui.detect();
+        expect(inWidget(ui.panel())).toBe(true);
+        expect(ui.panel()?.classList).not.toContain('in-dock');
+        expect(ui.root.querySelector('app-hud-dock')?.children).toHaveLength(0);
     });
 
     /*
      * Owner 2026-12-09: top-right, sideways, the floor's log sat over the
      * minimap and pushed it down. On a floor it takes the dock's start lane,
      * which the dock's touch landscape rule places top-left between the party
-     * column and HP / Belly; upright it stays in the band under the canvas,
-     * and off a floor the dock's corner keeps it (no minimap there).
+     * column and HP / Belly; upright it stays in the band under the canvas.
      */
     it('on a touch screen on its side, rests a floor\'s log in the start lane, never the minimap\'s corner', async () => {
         const ui = await setup(Scenes.Dungeon, { touch: true, short: true });
         const lane = () => ui.root.querySelector('app-hud-dock .hud-dock-start');
-        // Off a floor: the dock's corner, as before (resting as its icon on
-        // a screen this short).
-        expect(lane()).toBeNull();
+        // Off a floor: the same lane, resting as its icon on a screen this short.
+        expect(lane()?.querySelector('.chat-icon')).not.toBeNull();
         expect(ui.root.querySelector('.chat-panel.dock-left')).toBeNull();
 
         ui.store.startDungeon();
@@ -3285,7 +3304,7 @@ describe('ChatWidgetComponent — the floor log takes what the bar leaves (owner
     it('keeps the fold arrow out of the transcript, on the panel top edge', () => {
         // .tabbed: docked in the corner (.dock-start) or moved (.floating).
         const fold = rule('.chat-panel.tabbed .log-fold');
-        expect(fold).toMatch(/top:\s*calc\(max\(24px, 1\.1em\) \/ -2\);/);
+        expect(fold).toMatch(/top:\s*calc\(var\(--chat-strip-btn, max\(24px, 1\.1em\)\) \/ -2\);/);
         // Not a transform: the button press offset is one, and would undo it.
         expect(fold).not.toMatch(/transform:/);
         expect(fold).toMatch(/pointer-events:\s*auto;/);
@@ -3603,9 +3622,9 @@ describe('ChatWidgetComponent — a taller log, within limits (owner 2026-11-10)
 
     it('lets the transcript take the deck’s whole room on a touch screen on its side', () => {
         const landscape = '@media (hover: none) and (pointer: coarse) and (orientation: landscape) {';
-        const at = source.indexOf(`${landscape}\n                .chat-panel.in-dock .chat-log {`);
+        const at = source.indexOf(`${landscape}\n                .chat-panel:where(.deck-corners).in-dock .chat-log {`);
         expect(at).toBeGreaterThan(-1);
-        expect(source.slice(at, at + 200)).toMatch(/\.chat-panel\.in-dock \.chat-log \{\s*max-height:\s*none;/);
+        expect(source.slice(at, at + 200)).toMatch(/\.in-dock \.chat-log \{\s*max-height:\s*none;/);
     });
 
     it('raises the transcript caps off the desktop dock too', () => {
@@ -3642,12 +3661,13 @@ describe('ChatWidgetComponent — a taller log, within limits (owner 2026-11-10)
  * The landscape pass (owner 2026-11-30, an iPhone 13 Pro held sideways, at
  * 844x390 and about 844x300 with Safari's tabs: "the chat bar takes up no
  * height"). On a touch screen that short, off a floor, the chat rests as its
- * icon in the dock's corner and opens as a side panel the screen's full
- * height. It replaced the operator's one row (2026-11-23), whose composer
+ * icon top left and opens beside L and the stick, from the top down to START
+ * (owner 2026-12-23; a full-height side panel on the right before that). It
+ * replaced the operator's one row (2026-11-23), whose composer
  * kept the transcript to nothing. The browser half (a usable height at
  * 844x300, the safe area) is `e2e/tests/camp-phone-layout.spec.ts`.
  */
-describe('ChatWidgetComponent — a phone on its side: the icon, then a side panel', () => {
+describe('ChatWidgetComponent — a phone on its side: the icon, then the panel beside L', () => {
     const icon = (ui: Awaited<ReturnType<typeof setup>>) =>
         ui.root.querySelector<HTMLButtonElement>('app-hud-dock button.chat-icon');
     const corner = (ui: Awaited<ReturnType<typeof setup>>) =>
@@ -3660,14 +3680,14 @@ describe('ChatWidgetComponent — a phone on its side: the icon, then a side pan
         expect(icon(ui)!.getAttribute('aria-label')).toBeTruthy();
     });
 
-    it('opens the composer from the icon as the side panel, and the corner arrow puts it back to the icon', async () => {
+    it('opens the composer from the icon in the same lane, and the corner arrow puts it back to the icon', async () => {
         const ui = await setup(Scenes.Plot, { touch: true, short: true });
         icon(ui)!.click();
         ui.detect();
         expect(ui.chat.panelOpen()).toBe(true);
         const panel = ui.panel()!;
-        expect(panel.classList.contains('side-panel')).toBe(true);
-        expect(panel.classList.contains('in-dock')).toBe(false);
+        expect(panel.classList.contains('dock-left')).toBe(true);
+        expect(ui.root.querySelector('app-hud-dock .hud-dock-start')?.contains(panel)).toBe(true);
         // The transcript is there to read, not folded away.
         expect(panel.querySelector('.chat-log')).not.toBeNull();
         expect(corner(ui)!.getAttribute('aria-expanded')).toBe('true');
@@ -3680,17 +3700,11 @@ describe('ChatWidgetComponent — a phone on its side: the icon, then a side pan
 
     it('is only for a short touch screen off a floor', async () => {
         const tall = await setup(Scenes.HubWorld, { touch: true });
-        expect(tall.panel()!.classList.contains('side-panel')).toBe(false);
+        expect(tall.panel()).not.toBeNull();
         expect(icon(tall)).toBeNull();
-        tall.pill()!.click();
-        tall.detect();
-        expect(tall.panel()!.classList.contains('side-panel')).toBe(false);
         TestBed.resetTestingModule();
         const desk = await setup(Scenes.Plot, { short: true });
         expect(icon(desk)).toBeNull();
-        desk.pill()!.click();
-        desk.detect();
-        expect(desk.panel()!.classList.contains('side-panel')).toBe(false);
         TestBed.resetTestingModule();
         const floor = await setup(Scenes.Dungeon, { touch: true, short: true });
         floor.store.startDungeon();
@@ -3701,25 +3715,17 @@ describe('ChatWidgetComponent — a phone on its side: the icon, then a side pan
         expect(floor.root.querySelector('.log-rest')).not.toBeNull();
     });
 
-    it('stands the side panel inside the safe area at the screen\'s full height, over the deck', () => {
+    it('stands the opened chat right of L and the stick, down to START', () => {
         const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
-        const css = readFileSync(
-            join(appRoot, 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts'),
-            'utf8',
-        ).replace(/\/\*[\s\S]*?\*\//g, '');
-        const at = css.indexOf('.chat-panel.side-panel.with-keyboard {');
+        const read = (path: string) => readFileSync(join(appRoot, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        const dock = read('src/app/shared/components/overlays/hud-dock/hud-dock.component.ts');
+        const at = dock.indexOf('.hud-dock-start:has(.chat-panel:not(.resting, .in-dungeon)) {');
         expect(at).toBeGreaterThan(-1);
-        // Inside the touch landscape query.
-        expect(css.lastIndexOf('@media (hover: none) and (pointer: coarse) and (orientation: landscape) {', at)).toBeGreaterThan(-1);
-        const rule = css.slice(at, css.indexOf('}', at));
-        expect(rule).toMatch(/top: calc\(8px \+ env\(safe-area-inset-top\)\);/);
-        expect(rule).toMatch(/bottom: calc\(8px \+ env\(safe-area-inset-bottom\)\);/);
-        expect(rule).toMatch(/right: calc\(8px \+ env\(safe-area-inset-right\)\);/);
-        expect(rule).toMatch(/max-height: none;/);
-        expect(rule).toMatch(/z-index: var\(--pmd-z-side-panel\);/);
-        expect(css).toMatch(/\.chat-panel\.side-panel \.chat-log \{[^}]*flex: 1 1 auto;[^}]*max-height: none;/);
-        // The one row is gone with the mode it drew.
-        expect(css).not.toContain('one-row');
+        const rule = dock.slice(at, dock.indexOf('}', at));
+        expect(rule).toMatch(/left: max\(0px, calc\(var\(--pmd-touch-bar-left, 0px\) - var\(--hud-dock-host-left\)\)\);/);
+        expect(rule).toMatch(/--lane-room: calc\(100dvh - var\(--hud-dock-host-top\) - var\(--pmd-touch-bar-bottom, 0px\)\);/);
+        const chat = read('src/app/features/multiplayer/ui/chat/chat-widget.component.ts');
+        expect(chat).toMatch(/\.dock-left:not\(\.resting, \.in-dungeon\) \{\s*max-height: var\(--lane-room, 48dvh\);/);
     });
 });
 

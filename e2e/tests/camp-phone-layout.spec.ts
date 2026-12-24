@@ -21,9 +21,9 @@ import { waitForPlayerControl } from '../helpers/walk';
  * What a browser has to say, in numbers:
  * - no two HUD controls overlap, none stands under an inset, and every one
  *   is a 44 px target;
- * - the chat, opened by touch, has a usable height: on its side it is the
- *   side panel, the safe area's full height, its transcript at least
- *   `MIN_LOG_PX` tall, on top where it stands;
+ * - the chat, opened by touch, has a usable height, its transcript at least
+ *   `MIN_LOG_PX` tall, on top where it stands; on its side it opens top left,
+ *   beside L and the stick and over none of the deck's buttons;
  * - decorating in 3D (owner 2026-12-01), at each screen and at Safari's
  *   390x664 upright: no header bar; the sheet inside the safe area, the
  *   bottom half at 390x844 and full screen everywhere else; Done, the tabs
@@ -116,7 +116,7 @@ function readHud(page: Page): Promise<Box[]> {
             }
             return r;
         };
-        const panel = document.querySelector('app-chat-widget .chat-panel:not(.resting)');
+        const panel = document.querySelector('.chat-panel:not(.resting)');
         for (const host of document.querySelectorAll(hosts)) {
             if (fullView) continue;
             for (const el of host.querySelectorAll('button, input, .stick-base')) {
@@ -253,7 +253,7 @@ test('the base camp on a phone: no HUD control overlaps another or stands under 
     }
 });
 
-test('the chat opened by touch has a usable height on every screen, as a full-height side panel on its side', async ({ game }) => {
+test('the chat opened by touch has a usable height on every screen, clear of the deck on its side', async ({ game }) => {
     const { page } = game;
     await game.skipWithoutAssets();
     const restore = page.viewportSize();
@@ -270,7 +270,7 @@ test('the chat opened by touch has a usable height on every screen, as a full-he
                 : page.locator('app-hud-dock .chat-panel.resting').locator('.talk-input, .talk-open').first();
             await expect(wayIn, `the chat's way in at ${shape.name}`).toBeVisible();
             await tap(cdp, wayIn);
-            const panel = page.locator('app-chat-widget .chat-panel:not(.resting)');
+            const panel = page.locator('.chat-panel:not(.resting)');
             await expect(panel).toBeVisible();
             await settled(page);
             const read = await panel.evaluate(el => {
@@ -283,17 +283,18 @@ test('the chat opened by touch has a usable height on every screen, as a full-he
                 // around it (an empty or short log is content-sized).
                 const cap = (value: string) => (value === 'none' ? Infinity : Number.parseFloat(value));
                 const grow = Math.min(cap(getComputedStyle(logEl).maxHeight), cap(getComputedStyle(el).maxHeight) - (r.height - log.height), innerHeight);
-                return { x: r.x, y: r.y, w: r.width, h: r.height, log: Math.max(log.height, Number.isFinite(grow) ? grow : log.height), onTop: !!hit && el.contains(hit), side: el.classList.contains('side-panel') };
+                return { x: r.x, y: r.y, w: r.width, h: r.height, log: Math.max(log.height, Number.isFinite(grow) ? grow : log.height), onTop: !!hit && el.contains(hit) };
             });
             const { insets, width, height } = shape;
             expect(read.log, `the open transcript's room at ${shape.name} is ${read.log.toFixed(0)} px`).toBeGreaterThanOrEqual(MIN_LOG_PX);
             expect(read.onTop, `the open chat is on top at ${shape.name}`).toBe(true);
             expect(faults([{ name: 'the open chat panel', ...read }], shape), `the open chat at ${shape.name}`).toEqual([]);
             if (sideways) {
-                expect(read.side, `the side panel at ${shape.name}`).toBe(true);
-                // The safe area's full height, less its 8 px margins.
-                expect(read.h, `the side panel's height at ${shape.name}`).toBeGreaterThanOrEqual(height - insets.top - insets.bottom - 16 - 1);
-                expect(read.x + read.w, `the side panel keeps to the right at ${shape.name}`).toBeGreaterThan(width - insets.right - 16);
+                const deck = (await readHud(page)).filter(b => b.name.startsWith('app-touch-controls'));
+                expect(deck.length, `the deck is up at ${shape.name}`).toBeGreaterThan(0);
+                const covered = deck.filter(b => b.x < read.x + read.w && read.x < b.x + b.w && b.y < read.y + read.h && read.y < b.y + b.h);
+                expect(covered.map(b => b.name), `the deck's buttons under the open chat at ${shape.name}`).toEqual([]);
+                expect(read.x + read.w / 2, `the open chat keeps to the left at ${shape.name}`).toBeLessThan(width / 2);
             }
             // The corner arrow puts it away, by touch, back to the way in.
             await tap(cdp, panel.locator('.log-fold'));
