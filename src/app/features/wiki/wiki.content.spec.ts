@@ -7,7 +7,7 @@ import {
 } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, ABILITY_UNBUILT_EOS, abilityGapSentence, STAT_STAGES,
-    BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES,
+    BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES, COLOSSEUM_OWN_SIZES,
     COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE, CRAFT_WEARABLE_NAMES,
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
@@ -96,6 +96,7 @@ import { OFFERED_KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
 import { hopInBell } from '../colosseum/lib/colosseum-hop-in';
 import { FINAL_BOUT, ladderRowFor } from '../colosseum/lib/colosseum-opponents';
 import { prizeFor, runCeiling } from '../colosseum/lib/colosseum-army-run';
+import { ownSizeLimit } from '../colosseum/lib/colosseum-own';
 import { colosseumTurnLimit } from '../colosseum/lib/colosseum-sim';
 import { EVENTS_WIKI_SECTION } from '../dungeon/ui/dialog/set-out-dialog/detail/event-panel';
 import { PLANTING_GUIDE_WIKI_SECTION } from '../home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
@@ -1405,6 +1406,30 @@ describe('Marowak’s Colosseum manual', () => {
         expect(text).not.toMatch(/hop-in|bell rings/i);
         expect(text).toContain(`Your kit holds ${C.kitSlots} pieces`);
         expect(text).not.toMatch(/\bodds\b|multiplier/i);
+    });
+
+    it('says when one of your own can come, and what it brings, as the rules have it (doc 64 §15)', () => {
+        expect(C.ownPokemonOpen).toBe(true);
+        expect(C.ownPerRun).toBe(1);
+        const topic = section('colosseum').topics.find(t => t.title === 'Building your army');
+        const text = topic?.paragraphs?.join(' ') ?? '';
+        expect(text).toContain('Once a run, you may bring one of your own Pokémon');
+        expect(text).toContain(`press ${enText('story.colosseum.own.title')}`);
+        expect(text).toContain(COLOSSEUM_OWN_SIZES);
+        // The sentence, against the rule asked at each pick: bout 0 is the starter's.
+        const limits = Array.from({ length: C.bouts }, (_, bout) => ownSizeLimit(bout));
+        expect(limits).toEqual([C.ownSizeBelow.small, C.ownSizeBelow.mid, C.ownSizeBelow.mid, null, null, null]);
+        expect(COLOSSEUM_OWN_SIZES).toBe(
+            `under ${C.ownSizeBelow.small} as your starter, under ${C.ownSizeBelow.mid} before bouts 2 and 3, and any size from bout 4`,
+        );
+        expect(text).toContain('Legendary and Mythical Pokémon cannot come');
+        expect(text).toContain('its own moves, at your army’s level');
+        expect(text).toContain('held item stays home');
+        expect(text).toContain('gains nothing and loses nothing');
+        expect(text).toContain('The moves of Marowak’s Pokémon are set for you');
+        expect(prose('colosseum')).not.toMatch(/own team stays home|Moves are set for you/);
+        const daily = section('colosseum').topics.find(t => t.title === 'The Daily Card');
+        expect(daily?.paragraphs?.join(' ')).toContain('You cannot bring your own Pokémon to the Daily Card');
     });
 
     it('explains the Daily Card on the normal money rule (doc 64 §16)', () => {

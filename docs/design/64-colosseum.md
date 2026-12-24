@@ -2874,7 +2874,7 @@ orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
 opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'a3d31e2f' }, // the opponents the gaps were last checked on (§13.2)
-ownPokemonOpen: false, ownPerRun: 1, ownSizeBelow: { small: 340, mid: 470 }, // 2026-12-24, your own Pokémon (§15); off until its launch ticket
+ownPokemonOpen: true, ownPerRun: 1, ownSizeBelow: { small: 340, mid: 470 }, // 2026-12-24, your own Pokémon (§15); switched on the same day (§15.10)
 // opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.8)
 ```
 
@@ -3056,7 +3056,7 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
    2026-12-22* in §16 (#6469); the run core is built, the screen is not.
 4. Roster mode (v1 §5, the Grand Exhibition at 20 species owned) fits v2 as
    "your own Pokémon in the draft". That is a later lane, not #3120.
-   *Designed 2026-12-22, not built* (§15).
+   *Designed 2026-12-22, built and open since 2026-12-24* (§15).
 5. Renown (v1 §1.5: cosmetics only, never power) is unbuilt and stays
    so until the owner answers §17.2. *Designed 2026-12-22* (§17).
 
@@ -3064,9 +3064,9 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 
 _Planned 2026-12-22 for #6470 by fleet job 11242, after the owner unfroze it
 that day ("unfrozen, go ahead. Plan it"). The owner answered §15.2 the same
-day, every question as recommended, which is what the rest is written to. The
-core, the looks and the screen are built and switched off (§15.7–§15.9), and
-it is measured (§15.5); players see none of it yet._
+day, every question as recommended, which is what the rest is written to.
+Built (§15.7–§15.9), measured (§15.5) and open to players since 2026-12-24
+(§15.10)._
 
 **Owner** (v1's brief): *"a battle mode that uses or fights the Pokémon
 you've gathered on adventures, e.g. a final-battle level that unlocks at 20+
@@ -3159,8 +3159,8 @@ Decided by this plan, given the recommended answers:
 - **After it joins,** its species is left out of the offers, as any member's
   is. The seat uses up the pick it is taken at: the army still grows by one a
   bout.
-- **The switch** is `BALANCE.colosseum.ownPokemonOpen`, `false` until the
-  launch ticket, so the parts before it can merge in any order.
+- **The switch** is `BALANCE.colosseum.ownPokemonOpen`. It was `false` until
+  the launch (§15.10), so the parts before it could merge in any order.
 - **A save edited by hand** can claim any four real moves. That is doc 38's
   trust limit, unchanged; the run's ceiling and the daily cap bound it.
 - **The Daily Card** (#6469) should not take own Pokémon: a card everyone
@@ -3235,7 +3235,7 @@ The table above and the notes below are the first measurement's.
   time at all the order is the same (703 against 3,063, and 3,801 against
   19,540).
 - **Nothing was tuned.** `ownSizeBelow` stays at 340 and 470, and
-  `ownPokemonOpen` stays off.
+  `ownPokemonOpen` was off while this was measured.
 - **No existing target missed, before or after.** The same command on the
   code before the bots passed all 13, and the bots that bring nobody play the
   same runs since: their numbers did not move.
@@ -3278,7 +3278,7 @@ through `ownRefusal` and `chooseArmyOwn`):
 | 2. Screen (built, §15.9) | Bring your own in the picker, and the roster dialog | 1 |
 | 3. Looks (built, §15.8) | its form, alternate colors and spots in the arena, 2D and 3D | 1 |
 | 4. Measure (done, §15.5) | the two bots, and the size limits if they need it | 1 |
-| 5. Launch | the switch, the start panel's words and the manual | 2, 3, 4 |
+| 5. Launch (done, §15.10) | the switch, the start panel's words and the manual | 2, 3, 4 |
 
 Tickets 2, 3 and 4 share no file, so they can run side by side.
 
@@ -3341,6 +3341,20 @@ Tickets 2, 3 and 4 share no file, so they can run side by side.
   that is refused because the Pokémon can no longer come, its card goes.
 - The card's face has its form, colors and spots; the fighter in the arena
   gets them too (§15.8).
+
+### §15.10 As built: the launch (2026-12-24)
+
+- `ownPokemonOpen` is `true`. The farm check passes on the bank and
+  `simVersion` the game ships (§15.5, the second measurement), so the size
+  limits stay at 340 and 470.
+- The start panel (`story.colosseum.start.lede`) says that for one pick a run
+  you may bring one of your own instead.
+- The manual's "Building your army" has the rule: one a run, the sizes by
+  bout, no legendaries, its own moves at the army's level, its held item at
+  home, and a copy that gains and loses nothing. The sizes are read from
+  `BALANCE` (`COLOSSEUM_OWN_SIZES`), and the wiki spec holds them to
+  `ownSizeLimit`. "The Daily Card" says it takes none of yours.
+- Closing it again is the one switch. A run that already took one plays on.
 
 ---
 
@@ -3970,10 +3984,10 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #7613, #7614, #7615 **Friends see each other's Daily Card results in a
   ranking** (the owner's change to Q-D5, 2026-12-22). Planned in §16.7; the
   owner approved its three questions as recommended on 2026-12-22.
-- #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
+- #6470 done **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
   designed 2026-12-22; the owner approved every recommended answer in §15.2
-  that day. The core, the looks and the screen are built, switched off
-  (§15.7–§15.9), and it is measured (§15.5); the launch is left (§15.6).
+  that day. Built, measured (§15.5) and open to players since 2026-12-24
+  (§15.7–§15.10).
 - #6471 **Renown**, cosmetics only, never power (§14 call 5, v1
   §1.5). Unfrozen by the owner and designed 2026-12-22 (§17); the
   owner approved every recommended answer in §17.2 that day.
