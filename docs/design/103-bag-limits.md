@@ -1,22 +1,33 @@
 # 103. Bag limits: a limit for each item, a bigger bag early on, and a restock in the Pit
 
-_Provenance: **a plan written by an automated job** (fleet job 11698,
-2026-12-24), not yet approved; nothing here is built. The direction is the
-owner's (2026-12-23 and 24, from a Discord thread): different limits for
+_Provenance: **approved by the owner on 2026-12-24, all six recommendations**
+("these all look good, go with recommended"); nothing here is built yet. A
+plan written by an automated job (fleet job 11698, 2026-12-24). The direction
+is the owner's (2026-12-23 and 24, from a Discord thread): different limits for
 different items, starting with what most players hold a lot of; storage keeps
 its stacks; "increase bag inventory size for lower tiers, but lower the
 amount of items you can stack"; and "maybe restocking every 100F would be
-fair". Every number below is this job's proposal. The code was read at
+fair". The numbers were this job's proposal and are now approved. Data from
+real saves (§9) may still change a single limit. The code was read at
 pmd-online `1b8ff0338`. This replaces the poll #7088._
 
-## §1 Questions for the owner
+## §1 What the owner decided
 
-| # | Question | Recommendation | The other choice |
+Yes to every recommendation (2026-12-24). The owner added four rules for the
+build:
+
+- The Pit has no last floor, so the restock comes after **every** 100th floor,
+  without end.
+- Every limit sits in **one table**, so one number can change later.
+- No player loses an item.
+- The owner sees all new text before it is merged.
+
+| # | Question | Decided | Not taken |
 |---|---|---|---|
 | Q1 | Is the limit for the whole bag, or for each slot? | **The whole bag.** One limit and one slot for each item: "Reviver Seed, 10 at most". | For each slot: an 11th Reviver Seed opens a second slot. A 56-slot bag could then still hold 560 of them. |
 | Q2 | Are the limits in §3 right? | **Yes:** 10 Reviver Seeds, 10 Max Elixirs, 20 Oran and 20 Sitrus Berries, 3 Escape Orbs, 5 Keys. | Change any row. Reviver Seeds matter most (§5). |
 | Q3 | Are the new bag sizes in §4 right? | **Yes:** 28 slots at Normal (16 today), and the same 56 at Guildmaster. | 24 at Normal. |
-| Q4 | How often does the Pit restock? | **Once every 100 floors**, as you suggested: on the first rest floor after floor 100, 200 and so on. | Every 50 floors. In the simulator, 49 of 60 runs reached that one, against 9 of 60 for every 100 (§5). |
+| Q4 | How often does the Pit restock? | **Once every 100 floors, without end:** on the first rest floor after floor 100, 200, 300 and so on. | Every 50 floors. In the simulator, 49 of 60 runs reached that one, against 9 of 60 for every 100 (§5). |
 | Q5 | Should resuming a parked Pit run stop bringing in the town bag? | **Yes, in the Pit only.** Today a player can Save & leave on any floor, fill the bag in town and resume. With that open, a restock every 100 floors changes nothing. | Leave it open, and skip the restock floor. |
 | Q6 | What happens to a run parked with more than the new limits? | **It keeps what it has.** Nothing is taken away, and nothing can be added to a pile that is over. | Send the extra to storage when the run is resumed. |
 
@@ -158,8 +169,8 @@ tool.
   same teams about 180 floors further than the proposed limits do.
 - **Reviver Seeds decide it.** Going from 5 to 10 is worth about 10 floors.
 - **A restock at floor 100 only helps those who get there:** 9 of the 60 runs
-  reached it. That is the case for every 50 (Q4). The case for 100 is your
-  rule that the Pit is supposed to be hard.
+  reached it. That was the case for every 50 (Q4). The owner chose 100: the
+  Pit is supposed to be hard.
 - **Read the rows against each other, not as real depths.** The simulator
   fights well, but it uses no seeds, orbs or thrown items, never retreats,
   and does not count Belly. It refills on the 12th floor after each 50 or
@@ -170,9 +181,10 @@ averages floor 51, so the limits still leave plenty to pack for.
 
 ## §6 The Pit restock
 
-- **Where:** the first rest floor (doc 97 §1) below floor 100, 200, 300 and
-  so on. Rest floors are 20 to 25 apart, so it is always between the 1st and
-  the 24th floor after the hundred. The run's seed picks it, so every player,
+- **Where:** the first rest floor (doc 97 §1) after floor 100, 200, 300 and
+  so on, without end. Rest floors are 20 to 25 apart, so it is always between
+  the 1st and the 24th floor after the hundred (checked on 12 seeds down to
+  floor 2,000). The run's seed picks it, so every player,
   reload and late joiner agrees with nothing sent.
 - **Who:** Kangaskhan, in the room with Electivire.
 - **What she does:** each player takes items out of **their own** storage, up
@@ -226,8 +238,18 @@ are already 10.
 
 - **One number is used for two things today.** `BALANCE.itemStackCap` (99)
   sizes bag slots, storage spaces, party messages, trades and crafting.
-  Only the bag may change. A new `bagLimitFor(itemId)` reads a `bagLimit` on
-  the item's row, and a lookalike reads its original's.
+  Only the bag may change.
+- **One table holds every limit:** a new `shared/config/bag-limits.config.ts`,
+  item id to limit, read only through `bagLimitFor(itemId)`. A lookalike has
+  no row and reads its original's. A test fails when an item that stacks has
+  no limit, so a new item cannot be forgotten. The bag, the item tiles, the
+  wiki and the Pit simulator all read this table. The item registry carries
+  no limit.
+- **One switch turns it all on:** `BALANCE.bagLimits.enabled`, off until the
+  last ticket. While it is off, the bag works exactly as today. It covers the
+  limits, the move to storage, the Pit restock and the Pit's resume rule, so
+  none of them can go live without the others. The bigger bags do not wait
+  for it.
 
 | Uses the new limit | Keeps 99 |
 |---|---|
@@ -241,6 +263,9 @@ are already 10.
   the cap at 5, using one of 99 Reviver Seeds left 5, and 93 were gone (run
   on the real function). A pile over its limit must be left alone, with a
   test, before any limit goes live.
+- **Reports to the server keep rows of 99 at most.** A pile over its limit is
+  one slot in the bag, but it is split into rows of 99 when the run is
+  reported (`runItemRows`). The server still expects 99 to a row.
 - **Stuck copies** (a Sticky Trap) keep a slot of their own and count toward
   the item's limit.
 - **The save format does not change.** The restock's "already used" mark goes
@@ -254,8 +279,9 @@ are already 10.
   §5.1). The flag is the same. The chat line is new, since today's says
   "to choose a move".
 - **Player text:** the bag tile and the item's details say "10 at most".
-  New keys in en, es and ja. One existing line would become false and needs
-  the owner's yes. The wiki says "A stackable item fills a slot up to 99."
+  New keys in en, es and ja, and the owner sees each one before merge. One
+  existing line would become false, so its new wording needs the owner's yes.
+  The wiki says "A stackable item fills a slot up to 99."
   Proposed: "Each item has a limit, and all copies of it share one slot. The
   item tables show the limits."
 
@@ -340,30 +366,35 @@ What to look for:
 
 - **First table:** `saves_over` for `bag` is how many players the limits
   touch, and `p90` is what a well-stocked player carries. If `p90` in the bag
-  is under a limit, that limit only touches hoarders.
-- **Second table:** how deep parked Pit runs are. If few are past floor 100,
-  Q4's "every 50" looks better.
+  is under a limit, that limit only touches hoarders. A limit is changed in
+  the one table (§8).
+- **Second table:** how deep parked Pit runs are, and so how many players the
+  first restock reaches.
 - **Third table:** how many different items a bag holds at each rank, against
   §4. It counts items, not slots, so held items and TMs read low.
 
 ## §10 The order to build it
 
-Each step is its own ticket and safe to ship alone.
+Ten tickets. The server goes first. pmd-contracts does not change: it holds
+neither the bag sizes nor the limits.
 
-| # | What | Needs |
+| Key | What | Needs |
 |---|---|---|
-| 1 | The server learns the new bag sizes | none |
-| 2 | Bigger bags (§4) | 1 |
-| 3 | The bag's limit and storage's 99 become two numbers, all still 99; a pile over its limit is never cut; deliveries can split | none |
-| 4 | The limits (§3), the town bag's move to storage, the message, the bag tile, the wiki | 2, 3 |
-| 5 | The Pit: the restock floor, and a resume that leaves the town bag in town | 4 |
-| 6 | `pnpm sim:pit` learns bags and the restock, and is run with the final numbers; the query again two weeks later | 5 |
+| `server-bag` | The server learns the new bag sizes (§4) | none |
+| `bigger-bags` | The game's new bag sizes. Live as soon as it ships | `server-bag` |
+| `bag-rule` | The table (§3), the switch, the counting, and a pile over its limit is never cut | none |
+| `deliveries` | Rewards, trades, purchases and a run's bag split between the bag and storage | `bag-rule` |
+| `floor-pickups` | What happens at a limit on a dungeon floor | `bag-rule` |
+| `town-and-text` | The town bag's move to storage and its message, "10 at most", the wiki | `deliveries` |
+| `pit-rules` | Where the restock is, the once-only move out of storage, and a resume that leaves the town bag in town | `deliveries` |
+| `restock-room` | Kangaskhan, her dialog and the party's wait | `pit-rules` |
+| `pit-sim` | `pnpm sim:pit` learns bags, limits and the restock | `pit-rules` |
+| `switch-on` | The final simulator numbers and any limit the data changed go to the owner, then the switch goes on | all of them |
 
-Steps 4 and 5 ship together, so the Pit is never without both the old bag and
-the restock.
+Only `bigger-bags` changes anything for players before `switch-on`.
 
 ## Open items
 
-- none (this is a plan: the six steps of §10 become tickets once the owner answers §1)
+- none (approved, not built: §10's ten tickets were proposed on 2026-12-24 with this doc, and each replaces its part of this line with its number when it lands)
 - none (outside this plan, proposed as a ticket of its own: a Pit run parked past floor 999 is left out when a cloud save is restored, bag included, because `RUN_LOADOUT_LIMITS.maxFloor` is 999)
 - #7533: the server's copy of the 99, once the runs parked before the change have ended (§8).
