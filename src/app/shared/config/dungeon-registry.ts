@@ -157,6 +157,15 @@ export function bossAttackKit(
 }
 
 /**
+ * What a body fighting with its row's `attackKit` deals, as a factor on the
+ * boss damage scalar (`BALANCE.attackKitDamageScale`): Deoxys's Attack Forme
+ * is eased, and every other body, or one off its kit (a Pit trial), is 1.
+ */
+export function bossAttackKitDamageScale(...args: Parameters<typeof bossAttackKit>): number {
+    return bossAttackKit(...args) ? BALANCE.attackKitDamageScale[args[1]] ?? 1 : 1;
+}
+
+/**
  * Whether Perish Song reaches a boss floor's body (`BossDef.hearsPerishSong`,
  * read only here). A story crew standing in the arena is not the guardian,
  * so it keeps the boss default, which is to resist the song.

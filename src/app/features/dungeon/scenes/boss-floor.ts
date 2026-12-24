@@ -20,7 +20,7 @@ import { bossWaveId, bossWaveOf, bossWavePlan, waveFall, type BossWavePlan } fro
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
-import { bossAttackKit, bossFixedKit, bossHearsPerishSong, bossUsesLevelKit, dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
+import { bossAttackKit, bossAttackKitDamageScale, bossFixedKit, bossHearsPerishSong, bossUsesLevelKit, dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { heldBonuses } from '../lib/turn-system/held-item-gate';
 import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
@@ -1460,6 +1460,7 @@ export class BossFloor {
                 position: carried ? carried.position : changeTile ?? arena.bossSpawns[i],
                 hearsPerishSong: bossHearsPerishSong(def.boss, { crew: !!crew }),
                 ignoresPowerCap: !fixedKit(i) && !!attackKitFor(species),
+                damageScale: fixedKit(i) ? 1 : bossAttackKitDamageScale(def.boss, species, { pit: this.host.run.isPit() }),
                 alive: active,
             });
             if (!active()) { boss?.destroy(); return discard(); }
@@ -1527,6 +1528,8 @@ export class BossFloor {
         hearsPerishSong: boolean;
         /** Its moves are its row's `attackKit`, which the boss power cap does not bind. */
         ignoresPowerCap?: boolean;
+        /** Its own factor on the boss damage scalar (`bossAttackKitDamageScale`). */
+        damageScale?: number;
         /** Still this visit? Asked once the sprite has loaded, before a body is built. */
         alive: () => boolean;
     }): Promise<EnemyEntity | null> {
@@ -1566,6 +1569,7 @@ export class BossFloor {
         boss.isShiny = opts.shiny;
         boss.hearsPerishSong = opts.hearsPerishSong;
         boss.ignoresPowerCap = opts.ignoresPowerCap ?? false;
+        boss.bossDamageScale = opts.damageScale ?? 1;
         boss.direction = 'down';
         // A guardian with no sprite on the CDN stands as the Substitute
         // doll: its name goes over it, so the player knows who they
@@ -1705,6 +1709,7 @@ export class BossFloor {
             // never gives a crew any), so no crew is standing here.
             hearsPerishSong: bossHearsPerishSong(def?.boss, { crew: false }),
             ignoresPowerCap: !!attacks,
+            damageScale: def ? bossAttackKitDamageScale(def.boss, species, { pit: this.host.run.isPit() }) : 1,
             alive: active,
         });
         if (!boss) return;

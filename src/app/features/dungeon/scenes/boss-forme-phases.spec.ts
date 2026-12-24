@@ -4,6 +4,7 @@ import type { BossFloor } from './boss-floor';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { EnemyEntity } from '../lib/turn-system/enemy-entity';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { DEOXYS_BOSS_KIT, getDungeonById, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { bossFormeChange } from '../config/boss-encounters.config';
 import { TurnEngine } from '../lib/turn-system/turn-engine';
@@ -131,6 +132,9 @@ describe('Deoxys\'s three formes (owner R82)', () => {
         expect(attack.stats.hp).toBe(attack.stats.maxHp);
         // Each forme fights with the row's two attacks, past the boss power cap (owner 2026-12-24).
         for (const forme of [defense, attack]) expect(forme).toMatchObject({ moves: [...DEOXYS_BOSS_KIT], ignoresPowerCap: true });
+        // Only the Attack Forme's hits are eased.
+        expect(attack.bossDamageScale).toBe(BALANCE.attackKitDamageScale['Deoxys-Attack']);
+        expect(defense.bossDamageScale).toBe(1);
         // Same HP formula: every Deoxys forme has base 50 HP.
         expect(attack.stats.maxHp).toBe(defenseMax);
         expect(attack.isBoss).toBe(true);
@@ -142,7 +146,7 @@ describe('Deoxys\'s three formes (owner R82)', () => {
         expect(h.floor.holdForNextForme()).toBe(true);
         await settle(h.floor);
         expect(h.board.map(e => [e.id, e.speciesName])).toEqual([['boss-0-forme-2', 'Deoxys-Speed']]);
-        expect(h.board[0]).toMatchObject({ moves: [...DEOXYS_BOSS_KIT], ignoresPowerCap: true });
+        expect(h.board[0]).toMatchObject({ moves: [...DEOXYS_BOSS_KIT], ignoresPowerCap: true, bossDamageScale: 1 });
 
         h.fall(h.board[0]);
         expect(h.floor.holdForNextForme()).toBe(false);
