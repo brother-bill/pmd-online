@@ -19,6 +19,7 @@ import { STATUS_META } from './status-engine';
 import { hitLogGroups } from './replicated-hits';
 import { TurnEngine, type PlayerStrike } from './turn-engine';
 import { printedParams } from '../../../../../testing/log-text';
+import { specFloorTileAt } from '../../../../../testing/spec-rooms';
 
 /**
  * An area move's hits, played one target at a time (doc 07 §3.5, #3268):
@@ -111,7 +112,7 @@ function harness(
             hud.push({ at: at(), hp: Object.fromEntries(snapshots.map(s => [s.id, s.stats.hp])) });
         }),
     };
-    const tiles = { getTileAt: () => ({ type: 1, roomIndex: 0 }) };
+    const tiles = { getTileAt: specFloorTileAt };
     const engine = new TurnEngine(store as never, grid, tiles as never, player as never, {} as never);
     engine.setEnemies(foes);
     engine.localPeerId = () => 'self';
