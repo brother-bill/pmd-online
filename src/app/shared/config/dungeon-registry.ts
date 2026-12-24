@@ -90,6 +90,14 @@ export interface BossDef {
      */
     kit?: 'level' | readonly string[];
     /**
+     * The moves this guardian fights with as a boss, in its own dungeon and
+     * as a Pit trial, in place of `getBossMoveset`: for one whose learnset
+     * holds no attack the game plays (owner 2026-12-24, Cosmog and Cosmoem).
+     * One that joins the team keeps its own moves. Set with `attackKit`,
+     * read only through `bossAttackKit`.
+     */
+    attackKit?: readonly string[];
+    /**
      * Perish Song reaches this guardian. Bosses resist the song by default
      * (owner 2026-12-07: "bosses resisting Perish Song is the norm"), so
      * this is the per-boss opt-out, set on no boss yet: the owner picks
@@ -125,6 +133,15 @@ export function bossUsesLevelKit(
  */
 export function bossFixedKit(boss: Pick<BossDef, 'kit' | 'species'>, species: string): readonly string[] | undefined {
     return typeof boss.kit === 'object' && species === boss.species ? boss.kit : undefined;
+}
+
+/**
+ * The attacks `species` fights with as a boss in place of its guardian kit
+ * (`BossDef.attackKit`), or undefined where the guardian kit stands: for a
+ * boss with no such row, and for any body but the guardian itself.
+ */
+export function bossAttackKit(boss: Pick<BossDef, 'attackKit' | 'species'>, species: string): readonly string[] | undefined {
+    return species === boss.species ? boss.attackKit : undefined;
 }
 
 /**
@@ -635,6 +652,11 @@ export function levelKit(dungeon: DungeonDef, moves?: readonly string[]): Dungeo
     return { ...dungeon, boss: { ...dungeon.boss, kit: moves ?? 'level' } };
 }
 
+/** Wrap a registry row with the attacks its guardian fights with wherever it is the boss (`BossDef.attackKit`), as `darkened` does darkness. */
+export function attackKit(dungeon: DungeonDef, moves: readonly string[]): DungeonDef {
+    return { ...dungeon, boss: { ...dungeon.boss, attackKit: moves } };
+}
+
 /**
  * Wrap a registry row with deeper tileset stretches (`DungeonDef.tilesetSections`),
  * as `darkened` does darkness. Each stretch starts after `after: [n, of]`, n
@@ -764,6 +786,17 @@ function def(
 export const WESTERN_CAVE_MEWTWO_KIT: readonly string[] = ['Disable', 'Confusion', 'Barrier'];
 
 /**
+ * What Cosmog and Cosmoem fight with as bosses (`attackKit`'s list; owner
+ * 2026-12-24). Cosmog learns only Splash, which the game does not play, and
+ * Teleport, and Cosmoem only Teleport and Cosmic Power, none of which the
+ * boss AI casts, so they had nothing but the Tackle fallback beside their
+ * target. These are four attacks Lunala, which they grow into, learns by
+ * level. Shadow Ball flies down a line, Night Daze hits the tiles around, and
+ * Psychic and Moonblast hit the tile in front (doc 03 §1).
+ */
+export const COSMOG_LINE_BOSS_KIT: readonly string[] = ['Psychic', 'Moonblast', 'Shadow Ball', 'Night Daze'];
+
+/**
  * Doc 02 §4 — the full boss ↔ dungeon mapping, strict National Dex order.
  *
  * `deepSections` rows (#7034): each dungeon whose tileset family has a
@@ -858,8 +891,8 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(57, 'Joyous Tower', 'JoyousTower', 'Tapu Lele', 786, ['meadow', 'forest']),
     def(58, 'Grass Maze', 'GrassMaze', 'Tapu Bulu', 787, ['grass']),
     def(59, 'Water Maze', 'WaterMaze', 'Tapu Fini', 788, ['water']),
-    def(60, 'Sky Peak 7th Pass', 'SkyPeak7thPass', 'Cosmog', 789, ['sky', 'mountain'], undefined, 'flee-and-chase'),
-    def(61, 'Spacial Cliffs', 'SpacialCliffs', 'Cosmoem', 790, ['space']),
+    attackKit(def(60, 'Sky Peak 7th Pass', 'SkyPeak7thPass', 'Cosmog', 789, ['sky', 'mountain'], undefined, 'flee-and-chase'), COSMOG_LINE_BOSS_KIT),
+    attackKit(def(61, 'Spacial Cliffs', 'SpacialCliffs', 'Cosmoem', 790, ['space']), COSMOG_LINE_BOSS_KIT),
     def(62, 'Solar Cave', 'SolarCave1', 'Solgaleo', 791, ['cave', 'space']),
     def(63, 'Moonlit Courtyard', 'MoonlitCourtyard', 'Lunala', 792, ['ruin', 'space']),
     def(64, 'Poison Maze', 'PoisonMaze', 'Nihilego', 793, ['poison']),

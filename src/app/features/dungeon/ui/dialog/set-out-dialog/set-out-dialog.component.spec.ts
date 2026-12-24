@@ -23,6 +23,8 @@ import { InputDeviceService } from '../../../../../core/services/input/input-dev
 import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, dungeonLevel, dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { PIT_NAME } from '../../../../../shared/config/pit-config';
+import { raidDungeonDef } from '../../../../../shared/config/raid-config';
+import { haulPool } from '../../../../../shared/lib/material-haul/material-haul';
 import { availableStoryQuests } from '../../../../story/config/story-quests';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
 import { WorldRosterDialogComponent } from '../../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
@@ -349,7 +351,7 @@ describe('SetOutDialogComponent', () => {
     const pickedRegion = () => pane().querySelector('[data-set-out-region][aria-pressed="true"]')?.getAttribute('data-set-out-region') ?? null;
     const visitButton = () => pane().querySelector<HTMLButtonElement>('[data-set-out-visit]');
     const detailTitle = () => pane().querySelector('.banner-title')?.textContent?.trim() ?? '';
-    /** One of the detail's sections that open (#6365 item 2): Requests, Local wildlife, Rules. */
+    /** One of the detail's sections that open (#6365 item 2): Requests, Local wildlife, Materials, Rules. */
     const detailSection = (name: string) => pane().querySelector<HTMLElement>(`app-set-out-detail [data-set-out-section="${name}"]`);
     /** Opens a detail section by its header, as a press would, and lets it render. */
     async function openSection(name: string): Promise<HTMLElement> {
@@ -2838,6 +2840,54 @@ describe('SetOutDialogComponent', () => {
             );
             const wildlife = section.querySelector('app-set-out-wildlife')!;
             expect(wildlife.querySelectorAll('.tier').length).toBeGreaterThan(0);
+        });
+
+        it('a place lists the materials a clear brings home in a closed section that Enter and Space open', async () => {
+            await openFree();
+            row(/tiny woods/i).focus();
+            await settle();
+            const pool = haulPool(TINY_WOODS.themeTags).map(entry => entry.itemId);
+            const header = () => detailSection('materials')!.querySelector<HTMLButtonElement>('button.lib-expansion-panel__header')!;
+            expect(header().getAttribute('aria-expanded')).toBe('false');
+            expect(header().textContent).toContain(`(${pool.length})`);
+            expect(pane().querySelector('app-set-out-materials')).toBeNull();
+            for (const key of ['Enter', ' '] as const) {
+                pressActivationKey(header(), key);
+                await settle();
+                const listed = [...detailSection('materials')!.querySelectorAll('[data-material]')];
+                expect(listed.map(chip => chip.getAttribute('data-material')).sort()).toEqual(pool);
+                pressActivationKey(header(), key);
+                await settle();
+                expect(pane().querySelector('app-set-out-materials')).toBeNull();
+            }
+        });
+
+        it('the raid lists its source dungeon’s materials; the Pit and the seeded runs bring none and have no section', async () => {
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            for (const kind of ['pit', 'daily', 'weekly']) {
+                pane().querySelector<HTMLButtonElement>(`.place-list button[data-kind="${kind}"]`)!.click();
+                await settle();
+                expect(detailTitle(), kind).not.toBe('');
+                expect(detailSection('materials'), kind).toBeNull();
+            }
+            row(/kyogre/i).click();
+            await settle();
+            const section = await openSection('materials');
+            const raid = raidDungeonDef({ boss: 'Kyogre', dexNo: 382, sourceDungeonId: TINY_WOODS.id })!;
+            expect([...section.querySelectorAll('[data-material]')].map(chip => chip.getAttribute('data-material')).sort()).toEqual(
+                haulPool(raid.themeTags).map(entry => entry.itemId),
+            );
+        });
+
+        it('a shut place gives nothing away: no Materials section, as with Local wildlife', async () => {
+            await openFree();
+            rowButtons().find(b => b.getAttribute('data-kind') === 'dungeon' && b.classList.contains('locked'))!.focus();
+            await settle();
+            expect(pane().querySelector('app-set-out-detail')!.textContent).toContain(enText('set_out.detail.kicker.locked'));
+            expect(detailSection('wildlife')).toBeNull();
+            expect(detailSection('materials')).toBeNull();
         });
 
         it('while the spawn tables load the section says so, then fills in place', async () => {

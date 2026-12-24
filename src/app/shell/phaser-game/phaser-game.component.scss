@@ -176,5 +176,7 @@ app-camp-3d-walk-host {
     --view3d-safe-top: env(safe-area-inset-top, 0px);
     --view3d-safe-right: env(safe-area-inset-right, 0px);
     --view3d-safe-bottom: env(safe-area-inset-bottom, 0px);
-    --view3d-safe-left: env(safe-area-inset-left, 0px);
+    /* Past the chat too, while that has the top left (HUD_DOCK_TOP_START_VAR):
+       the camera row stands beside it. */
+    --view3d-safe-left: max(env(safe-area-inset-left, 0px), var(--hud-dock-top-start, 0px));
 }

@@ -108,7 +108,7 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
     random change. Pay for each floor walked falls with depth (44 RP a floor
     at B5F, 19 at B98F), so a deep job is never the quicker way to rank up.
     Player rescues read the same bonus. The vault Post credit is a quarter of
-    the Poké, so it grows too: doc 100 §1.9 has what one account can claim.
+    the Poké, so it grows too.
 - Completion: client marks done → syncs `POST /api/pmd/board/complete`
   (idempotent, one completion per mission per user per day).
 - **Claim window** (api-time #549, 2026-11-10): the server accepts a
@@ -298,6 +298,15 @@ Specs: **W** is `core/services/save/sos-wallet.spec.ts`, **P** is
 `features/town/scenes/hub-world/sos-wallet-paths.spec.ts`, **C** is
 `core/services/sync/sos-wallet-cloud.spec.ts`; the test's name starts with the
 row's number.
+
+What the player reads (owner 2026-12-24) names everything the run holds, the
+wallet and the Poké found on the run together (`parkedRunPoke`): the SOS
+window, the give-up and withdrawal questions, the expired and withdrawn
+boxes, "Holding … Poké" on the expedition board, and the notice on a resume
+that banked something (`SosWalletReturnService`). An SOS that holds nothing,
+one from before v23 (S31), and one whose run is not on this device keep the
+older lines, which name no amount and do not call the purse safe
+(`sosPokeAtStake`).
 
 | # | What happens | Purse | Bank | Held | Spec |
 |---|---|---|---|---|---|

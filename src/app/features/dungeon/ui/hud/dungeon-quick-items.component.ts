@@ -34,6 +34,7 @@ import { DragPage } from '../../../../shared/lib/input/drag-page';
 import { WheelPage } from '../../../../shared/lib/input/wheel-page';
 import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
+import { heldBagRows } from './bag-held-rows';
 import { HudAnnouncerService } from './hud-announcer.service';
 import {
     QUICK_SLOT_COLUMNS,
@@ -132,6 +133,7 @@ import {
             #strip
             class="strip"
             data-hud-obstacle
+            data-screen-notice-avoid
             data-hud-group="items"
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
@@ -718,9 +720,9 @@ export class DungeonQuickItemsComponent {
         return slim ? this.cells().slice(slim).filter(cell => cell.kind !== 'empty').length : 0;
     });
 
-    /** "R +4" while the touch deck and its R are up; a pad prints its own button. */
+    /** "R +4" while the touch deck and its R are up; hidden, or on a pad, the pad's own button. */
     protected slimMoreMark(): string {
-        const r = touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch())
+        const r = touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch(), this.uiSettings.touchButtonsHidden())
             ? 'R'
             : this.inputDevice.padGlyph(LibGamepadButton.RT);
         return `${r} +${this.slimMore()}`;
@@ -771,8 +773,11 @@ export class DungeonQuickItemsComponent {
         this.store.inventory().reduce((sum, stack) => sum + Math.max(0, stack.count), 0),
     );
 
-    /** Nothing in the bag: Bag is disabled rather than opening the main menu. */
-    readonly bagEmpty = computed(() => this.store.inventory().length === 0);
+    /**
+     * Nothing for the Items page to list, neither a stack nor an item the
+     * team holds: Bag is disabled rather than opening the main menu.
+     */
+    readonly bagEmpty = computed(() => this.store.inventory().length === 0 && heldBagRows(this.store).length === 0);
 
     /** Bag, unless it is empty (the button is disabled then; a key cannot get round it). */
     pressBag(): void {

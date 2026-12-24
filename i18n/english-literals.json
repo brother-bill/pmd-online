@@ -558,6 +558,10 @@
             "count": 1,
             "reason": "dev-only 1: DEFAULT_STAGE_TEAM team name for dev story staging (story browser) when the save has none"
         },
+        "src/app/features/town/ui/dialog/crafting-dialog/crafting-dialog.component.ts": {
+            "count": 1,
+            "reason": "stays-english 1: ARIA aria-keyshortcuts value: KeyboardEvent key names are a machine code the spec requires in English"
+        },
         "src/app/features/town/ui/dialog/persian-bank-dialog/persian-bank-dialog.component.ts": {
             "count": 1,
             "reason": "internal 1: an i18n KEY template (story.home.deed.benefit*, registered in i18n-keys.spec FAMILIES), not prose"
@@ -588,6 +592,10 @@
         },
         "src/app/features/wiki/lib/friend-area-words.ts": {
             "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/lib/move-facts.ts": {
+            "count": 14,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/region-names.ts": {
@@ -643,7 +651,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1561,
+            "count": 1555,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -667,8 +675,8 @@
             "reason": "data-known 16: move name: moves stay English"
         },
         "src/app/shared/config/dungeon-registry.ts": {
-            "count": 102,
-            "reason": "internal 102: English source of dungeon.name.<id> (already translated en/es/ja); displayName is the no-pack fallback, rea…"
+            "count": 104,
+            "reason": "internal 104: 2 move names (move names stay English); English source of dungeon.name.<id> (already translated en/es/ja); displayName is the no-pack fallback, rea…"
         },
         "src/app/shared/config/exclusive-item-art.config.ts": {
             "count": 4,

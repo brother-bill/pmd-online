@@ -579,6 +579,16 @@
             "trials": "Trials",
             "seeded": "Seeded"
         },
+        "materials": {
+            "heading": "Materials",
+            "count_one": "1 material",
+            "count_many": "{{count}} materials",
+            "band": {
+                "common": "Common",
+                "uncommon": "Less common",
+                "rare": "Rare"
+            }
+        },
         "wildlife": {
             "heading": "Local wildlife",
             "tier": {
@@ -1723,10 +1733,13 @@
             "status-cancelled": "Canceled",
             "withdraw-title": "Withdraw your SOS?",
             "withdraw-body": "Your SOS will be withdrawn and the collapse penalty applies.",
+            "withdraw-body-held": "Your SOS will be withdrawn. You lose the {{money}} Poké your team is holding and half of each item stack in its bag. The Poké in your purse and in the bank is safe.",
             "withdraw-claimed": "{{name}} is on their way. Your SOS will be withdrawn and the collapse penalty applies.",
+            "withdraw-claimed-held": "{{name}} is on their way. Your SOS will be withdrawn. You lose the {{money}} Poké your team is holding and half of each item stack in its bag. The Poké in your purse and in the bank is safe.",
             "withdraw": "Withdraw SOS",
             "withdraw-unavailable": "Your SOS could not be withdrawn, because the guild couldn't be reached. Your team is still waiting and nothing was lost. Try again.",
             "keep-waiting": "Keep waiting",
+            "wallet-back": "Your {{banked}} Poké from town is safe in the Persian Bank. The {{held}} Poké your team went down with is back in your purse.",
             "unavailable": "The rescue could not be confirmed. Try again.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
             "claim-expired": "This rescue claim expired. No rescue reward is available.",
@@ -1802,7 +1815,9 @@
             "sos": {
                 "title": "Send an SOS?",
                 "body-board": "Your team collapsed on B{{floor}}F of {{dungeon}}. Post an SOS on the bulletin board so another player can come and save you? Abandoning applies the normal collapse penalty.",
+                "body-board-held": "Your team collapsed on B{{floor}}F of {{dungeon}}. Post an SOS on the bulletin board so another player can come and save you? The {{money}} Poké you carry stays with your team. You get it back when you resume after a rescue, and lose it if you give up or no one comes. Abandoning now loses it, and half of each item stack in your bag.",
                 "body-guest": "Your team collapsed on B{{floor}}F of {{dungeon}}. The rescue board needs you signed in, so your SOS goes out as a code instead: give it to a friend with the game and they can come and get you. Abandoning applies the normal collapse penalty.",
+                "body-guest-held": "Your team collapsed on B{{floor}}F of {{dungeon}}. The rescue board needs you signed in, so your SOS goes out as a code instead: give it to a friend with the game and they can come and get you. The {{money}} Poké you carry stays with your team. You get it back when you resume after a rescue, and lose it if you give up. Abandoning now loses it, and half of each item stack in your bag.",
                 "post": "Post SOS",
                 "code": "Get a rescue code",
                 "abandon": "Abandon run",
@@ -1827,8 +1842,10 @@
             "ended": {
                 "expired-title": "No rescue came…",
                 "expired-body": "The SOS expired. Your team was carried home, and the collapse penalty applies.",
+                "expired-body-held": "The SOS expired. Your team was carried home without the {{money}} Poké it was holding and half of each item stack in its bag.",
                 "withdrawn-title": "SOS withdrawn",
                 "withdrawn-body": "Your SOS was withdrawn. Your team was carried home, and the collapse penalty applies.",
+                "withdrawn-body-held": "Your SOS was withdrawn. Your team was carried home without the {{money}} Poké it was holding and half of each item stack in its bag.",
                 "offer-back": "Your offer, {{item}}, is back in storage.",
                 "ok": "OK",
                 "close": "Close"
@@ -2044,7 +2061,7 @@
                 "material": "material"
             },
             "learn": {
-                "scroll-haul": "You have not learned this recipe yet. Kecleon's workshop shelf sells its recipe scroll, and a clear in {{biomes}} dungeons can turn one up.",
+                "scroll-haul": "You have not learned this recipe yet. The Workshop shelf at Sudowoodo Wares sells its recipe scroll, and a clear in {{biomes}} dungeons can turn one up.",
                 "rank": "You have not learned this recipe yet. You learn it on reaching {{rank}} rank.",
                 "story": "You have not learned this recipe yet. You learn it as the story goes on."
             },
@@ -2053,10 +2070,11 @@
                 "craft": "craft it under {{stations}}",
                 "haul": "clears in {{biomes}} dungeons",
                 "fishing": "fishing at the pond",
-                "workshop": "Kecleon's workshop shelf",
+                "workshop": "the Workshop shelf at Sudowoodo Wares",
                 "shop": "Kecleon's counter",
                 "dungeon": "dungeon floors",
-                "garden": "your garden"
+                "garden": "your garden",
+                "wares": "Sudowoodo Wares"
             },
             "biomes-more": "{{list}} and {{more}} more",
             "biome": {
@@ -2457,7 +2475,7 @@
                     "body": "You have a parked expedition there (B{{floor}}F). Following banks its carried items to storage first.",
                     "confirm": "Send items to storage & follow",
                     "cancel": "Stay behind",
-                    "money": "The {{money}} Poké it found goes to your wallet."
+                    "money": "The {{money}} Poké it carries goes to your wallet."
                 },
                 "raid_week": {
                     "1": "Your teammate is raiding a different week than your game shows.",
@@ -2489,7 +2507,7 @@
                     "unknown": "Your expedition in {{dungeon}} cannot continue in this version of the game.",
                     "spent": "Your expedition in {{dungeon}} is over: its story has already played.",
                     "items": "The items it carried ({{count}}) are back in your bag, and anything that did not fit went to storage.",
-                    "money": "The {{money}} Poké it found is in your wallet."
+                    "money": "The {{money}} Poké it carried is in your wallet."
                 }
             },
             "rescue": {
@@ -8270,6 +8288,11 @@
                     "stick": "Stick",
                     "dpad": "D-pad"
                 },
+                "touchButtons": {
+                    "show": "Show buttons",
+                    "shown": "Touch buttons shown",
+                    "hidden": "Touch buttons hidden"
+                },
                 "faceLayout": {
                     "label": "Touch button layout",
                     "hint": "Where X, Y, A and B sit on the touch buttons. Each button keeps its letter and what it does.",
@@ -9012,7 +9035,8 @@
             },
             "row": {
                 "town": "Usable",
-                "town_aria": "usable in town"
+                "town_aria": "usable in town",
+                "held_by": "Held by {{name}}"
             }
         },
         "shop": {
@@ -12010,7 +12034,8 @@
                 "dungeonBag": "Open the bag",
                 "bagSort": "Sort the bag",
                 "audioMute": "Mute or unmute all sound",
-                "performanceOverlay": "Show or hide performance"
+                "performanceOverlay": "Show or hide performance",
+                "touchButtons": "Show or hide the touch buttons"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -13609,6 +13634,22 @@
                     "defeated": "Defeated foe",
                     "own": "Yours",
                     "opponent": "Opponent"
+                }
+            },
+            "own": {
+                "title": "Bring your own",
+                "count": "{{count}} can come now",
+                "hint": "One a run. A copy of it fights at your army's level with its own moves, and your Pokémon risks nothing.",
+                "nobody": "None of your Pokémon can come at this pick.",
+                "failed": "Your Pokémon couldn't be read. Close this and try again.",
+                "refusal": {
+                    "spent": "This run already has one of yours",
+                    "legend": "Legendary and Mythical Pokémon can't come",
+                    "size": "Too big for this pick; bigger ones can come later in the run",
+                    "army": "One like it is already in your army",
+                    "card": "One like it is already on this card",
+                    "sprite": "It has no sprites to fight with yet",
+                    "moves": "It knows no attack it would use here"
                 }
             },
             "hearts": "Hearts {{n}} of {{max}}",
@@ -18807,6 +18848,7 @@
             "floor": "B{{floor}}F",
             "pit-level": "Lv {{level}} copies",
             "belly": "belly {{belly}}",
+            "poke": "Holding {{money}} Poké",
             "awaiting": "🆘 awaiting rescue",
             "rescued": "💖 rescued!",
             "rescued-by": "💖 rescued by {{name}}!",
@@ -18951,6 +18993,7 @@
             "use": "Use…",
             "use-aria": "Use the {{item}} on a Pokémon",
             "menu_hint": "Tap, Enter or Ⓐ to use it on a Pokémon.",
+            "menu_hint_take": "Tap, Enter or Ⓐ to take it back into the bag.",
             "in-party": "(party)",
             "no-roster": "No Pokémon on your team yet.",
             "left": {
@@ -21105,6 +21148,8 @@
                 "stranded": "Nobody on your team is left standing in the dungeon. Your team was sent back...",
                 "awaiting-return": "{{name}} lost connection. Your run waits up to {{minutes}} minutes for your team to come back...",
                 "caught-up": "You caught up with your team!",
+                "fell-behind": "{{name}} fell behind, and will catch up with you on the next floor.",
+                "went-home": "{{name}} went back to town. In a party, each player brings only their leader.",
                 "peer-defeated": "A teammate defeated {{name}}!",
                 "strike-lost": "{{name}}'s move didn't go through!",
                 "throw-lost": "{{name}}'s {{item}} throw didn't go through!",
@@ -22807,6 +22852,8 @@
             "colliderMarkersHint": "Outlines every collider (physics bodies, map placeholders) and logs map clicks. Applies on the next map entry.",
             "netcodeLog": "Netcode log",
             "netcodeLogHint": "Prints the [MPSync] lines to the console. window.__mpDebug in the console overrides it.",
+            "yardPieces": "Yard decorating",
+            "yardPiecesHint": "Furnish the yard with the art packs' pieces. Visitors do not see them yet. Reload the page to see it.",
             "classicCamp": "Old art",
             "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it."
         },
@@ -23267,7 +23314,8 @@
                 "startOver": "Start over",
                 "take": "Pick up / put down",
                 "save": "Save",
-                "discard": "Discard"
+                "discard": "Discard",
+                "done": "Done"
             },
             "page": "Page {{page}} of {{pages}}",
             "partOf": "Part of: {{set}}",
@@ -23290,7 +23338,8 @@
             "body": "You changed this room and have not saved it.",
             "save": "Save",
             "discard": "Discard",
-            "stay": "Keep decorating"
+            "stay": "Keep decorating",
+            "yardBody": "You changed your yard and have not saved it."
         },
         "wares": {
             "open": "Open Sudowoodo Wares (preview)",
@@ -23577,6 +23626,17 @@
                 }
             }
         },
+        "yard": {
+            "name": "Your yard",
+            "tab": "Garden",
+            "garden": "Move garden beds",
+            "gardenInfo": "Flower and berry beds, and the outdoor pieces you had before, are moved in the garden editor. New pieces can't stand on them.",
+            "indoors": "{{name}} needs a wall or a ceiling, so it can't go outside.",
+            "choose": "Choose a piece in your yard to see it here.",
+            "whole": "The whole yard",
+            "track": "Track this yard",
+            "trackInfo": "Everything in your yard that Sudowoodo sells is marked in the shop, and the shop tells you how much of it is for sale each day."
+        },
         "stay": {
             "title": "Your home",
             "tab": "At home",
@@ -23612,6 +23672,11 @@
         "visit": {
             "title": "{{team}}'s home",
             "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter uses what is in front, Q and E turn the view, plus and minus zoom."
+        },
+        "titlePlace": "Decorating: {{name}}. Choose another place",
+        "discard": {
+            "title": "Discard all changes?",
+            "body": "Everything you changed since the last save goes back to how it was. You can't undo this."
         }
     },
     "site_home": {

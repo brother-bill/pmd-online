@@ -266,7 +266,7 @@ import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
 import { addTimedTravelSpeed, raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
 import { predictStrikeVfx } from './predicted-strike';
-import { EnemySpawner } from './enemy-spawner';
+import { EnemySpawner, spawnArtDeadline } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
 import { moveRankPpBonus, moveRankPpBonuses } from './body-move-ranks';
@@ -1948,6 +1948,11 @@ export class TurnEngine implements TurnEngineContext {
         const loader = this.spawnerLoader;
         const pool = this.spawnerPool;
         if (!scene || !loader || !pool?.length) return;
+        // The stand-in first: it is what a spawn wears when the CDN is slow,
+        // which is the worst time to start asking for it.
+        void loader
+            .loadPokemon(scene, DecoyEntity.SPRITE_ID, DecoyEntity.SPECIES, { animations: DECOY_ANIMATIONS })
+            .catch(() => undefined);
         for (const species of pool) {
             void loader
                 .loadPokemon(scene, species.id, species.name, {
@@ -2211,6 +2216,7 @@ export class TurnEngine implements TurnEngineContext {
                 // MP round lockstep: allowance spent, or a replay holds input
                 // — sleep until the gate opens or a world round arrives. Out
                 // of round step (`suspendRounds`), until the floor resyncs.
+                this.endRoundWatch();
                 await this.waitForTurnGate();
                 continue;
             } else if (
@@ -2252,6 +2258,7 @@ export class TurnEngine implements TurnEngineContext {
                 // Confusion is rolled inside the prompt (playerConfusionRedirect),
                 // before the sprite commits to a step or a swing.
                 this.atStage('player-prompt');
+                this.endRoundWatch();
                 playerAction = await this.playerAdapter.waitForAction(this);
                 if (this.running && !playerAction.synthetic) this.onPlayerInput?.({ kind: 'action', action: playerAction });
                 // The round is timed from the action, not from however long
@@ -2259,6 +2266,7 @@ export class TurnEngine implements TurnEngineContext {
                 roundFrame = this.playerAdapter.frameNumber?.() ?? null;
             }
             this.atStage(`player-action:${playerAction.type}`);
+            this.watchRound();
 
             if (!this.running) break;
 
@@ -3624,6 +3632,7 @@ export class TurnEngine implements TurnEngineContext {
     halt(): void {
         this.running = false;
         this.halted = true;
+        this.endRoundWatch();
         // The floor's Neutralizing Gas does not follow its bodies off it: a
         // body carried to the next floor still points at this cloud until
         // the next engine settles it.
@@ -4111,7 +4120,7 @@ export class TurnEngine implements TurnEngineContext {
             this.spawnerLoader &&
             this.spawnerPool
         ) {
-            const newEnemy = await EnemySpawner.spawnSingleEnemy(
+            const newEnemy = await this.tracked('reinforcement', EnemySpawner.spawnSingleEnemy(
                 this.spawnerScene,
                 this.spawnerTiles,
                 this.entityGrid,
@@ -4120,7 +4129,12 @@ export class TurnEngine implements TurnEngineContext {
                 this.playerAdapter.position,
                 this.enemies.length,
                 this.spawnerOptions,
-            );
+            ));
+            // The floor ended while its sprite loaded: too late to join it.
+            if (this.halted) {
+                newEnemy?.destroy();
+                return false;
+            }
 
             if (newEnemy && this.addEnemy(newEnemy)) {
                 this.addMessage('dungeon.log.floor.reinforcement');
@@ -4128,7 +4142,7 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
-        if (this.onWorldPhaseEnd) await this.onWorldPhaseEnd();
+        if (this.onWorldPhaseEnd) await this.tracked('world-phase-end', Promise.resolve(this.onWorldPhaseEnd()));
         return true;
     }
 
@@ -6543,6 +6557,35 @@ export class TurnEngine implements TurnEngineContext {
         return work;
     }
 
+    /**
+     * A round has run `BALANCE.roundHoldReportMs` past the leader's action,
+     * and again each time it passes that: whoever listens says what held it
+     * (`loopDiagnostics`). A prompt inside the round (a revive, a move to
+     * replace) is a wait on the player, which only the listener can tell.
+     */
+    onRoundHeld?: () => void;
+    private roundWatch: ReturnType<typeof setTimeout>[] = [];
+
+    /** Time the round from the leader's action to the next prompt; nothing here moves the round. */
+    private watchRound(): void {
+        this.endRoundWatch();
+        if (!this.running) return;
+        const report = () => {
+            this.roundWatch.push(setTimeout(report, BALANCE.roundHoldReportMs));
+            this.onRoundHeld?.();
+        };
+        this.roundWatch = [
+            setTimeout(() => this.store.setRoundHeld?.(true), BALANCE.roundHoldMenuMs),
+            setTimeout(report, BALANCE.roundHoldReportMs),
+        ];
+    }
+
+    private endRoundWatch(): void {
+        for (const timer of this.roundWatch) clearTimeout(timer);
+        this.roundWatch = [];
+        if (this.store.roundHeld?.()) this.store.setRoundHeld(false);
+    }
+
     /** A copy of the loop's state, for a probe that has stopped getting prompts. */
     loopDiagnostics() {
         const now = performance.now();
@@ -7268,9 +7311,11 @@ export class TurnEngine implements TurnEngineContext {
 
         let spawned = 0;
         const consumed: { x: number; y: number; itemKey: string; count: number }[] = [];
+        // One bound for the whole summon, not one a body.
+        const artBy = spawnArtDeadline();
         for (const target of targets) {
             if (this.enemies.length >= BALANCE.maxEnemiesAfterReinforcements) break;
-            const enemy = await EnemySpawner.spawnEnemyNear(
+            const enemy = await this.tracked('trap-summon', EnemySpawner.spawnEnemyNear(
                 scene,
                 tiles,
                 this.entityGrid,
@@ -7283,7 +7328,12 @@ export class TurnEngine implements TurnEngineContext {
                 target.item
                     ? undefined
                     : tile => (tile.x === pos.x && tile.y === pos.y) || this.hasTrapAt(tile),
-            );
+                artBy,
+            ));
+            if (this.halted) {
+                enemy?.destroy();
+                return;
+            }
             if (!enemy || !this.addEnemy(enemy)) continue;
             spawned++;
             // The item is consumed by the Pokémon it became. NOT reported as

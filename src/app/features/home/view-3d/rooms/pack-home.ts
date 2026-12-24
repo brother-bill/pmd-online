@@ -1,6 +1,7 @@
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import { HOME_PLAN_START, type HomePlan } from './home-plan';
 import { parseDecor, type DecorPiece } from './pack-room-decor';
+import { YARD_ID } from './pack-yard';
 
 /**
  * The home of the art packs, as the save holds it: one record in the home's
@@ -17,7 +18,12 @@ const PACK_HOME_ID = 'pack-home';
  * to one player, and a new mark in the shop takes the oldest one's place.
  * `pack-home.spec.ts` weighs it all full.
  */
-export const PACK_HOME_MOST = { pieces: 500, wares: 2000, tracked: 300, designs: 12, designWares: 120 } as const;
+export const PACK_HOME_MOST = { pieces: 500, yardPieces: 140, wares: 2000, tracked: 300, designs: 12, designWares: 120 } as const;
+
+/** How many pieces a room may hold; the yard, which the camp draws all the time, holds fewer. */
+export function mostPieces(room: string): number {
+    return room === YARD_ID ? PACK_HOME_MOST.yardPieces : PACK_HOME_MOST.pieces;
+}
 
 /** A room as it is kept: how it is built, and what stands in it. */
 export interface KeptRoom {
@@ -57,7 +63,7 @@ export function readPackHome(placed: readonly Record<string, unknown>[] | undefi
     for (const [id, room] of Object.entries(isRecord(raw['rooms']) ? raw['rooms'] : {})) {
         if (!isRecord(room)) continue;
         const pieces = parseDecor(room['pieces']);
-        rooms[id] = { ...(room['plan'] ? { plan: room['plan'] as HomePlan } : {}), ...(pieces ? { pieces: pieces.slice(0, PACK_HOME_MOST.pieces) } : {}) };
+        rooms[id] = { ...(room['plan'] ? { plan: room['plan'] as HomePlan } : {}), ...(pieces ? { pieces: pieces.slice(0, mostPieces(id)) } : {}) };
     }
     const owned = Object.entries(isRecord(raw['owned']) ? raw['owned'] : {})
         .filter((each): each is [string, number] => Number.isInteger(each[1]) && (each[1] as number) > 0)

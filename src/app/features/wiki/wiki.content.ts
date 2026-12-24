@@ -75,6 +75,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { boardDepthLines } from './lib/board-depth';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
+import { blockedReason } from './lib/move-facts';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
 import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
@@ -211,27 +212,7 @@ export const MIDDLE_COST_WORDS =
 
 // ─── Moves ───
 
-/**
- * Why a move is withheld. The gate is `isMoveImplemented`; these buckets only
- * explain its answer, from the dex entry.
- */
-function blockedReason(move: {
-    sideCondition?: unknown;
-    terrain?: unknown;
-    pseudoWeather?: unknown;
-    slotCondition?: unknown;
-    selfSwitch?: unknown;
-    forceSwitch?: unknown;
-    volatileStatus?: unknown;
-}): string {
-    if (move.sideCondition) return 'Team-wide field effect';
-    if (move.terrain || move.pseudoWeather) return 'Battlefield rule';
-    if (move.slotCondition) return 'Delayed wish';
-    if (move.selfSwitch || move.forceSwitch) return 'Switching a Pokémon out';
-    if (move.volatileStatus) return 'A condition the engine has no state for';
-    return 'Something else the engine does not model';
-}
-
+/** `blockedReason`'s buckets, in the order the table lists them. */
 const BLOCKED_REASON_ORDER: readonly string[] = [
     'Team-wide field effect',
     'Battlefield rule',
@@ -1312,7 +1293,7 @@ export const SOS_HOURS = BALANCE.rescueJobLifetimeMs / 3_600_000;
 export const RESCUE_ITEM_TEXT = `${listAnd([...new Set(RESCUE_REWARD_ITEMS)].map(itemName))}, better the further into the game the dungeon is. In the earliest dungeons the Reviver Seed comes one rescue in ${BALANCE.reviverSeedSupply.rescueSeedOneIn}, and a ${itemName(BALANCE.reviverSeedSupply.rescueStandInItem)} otherwise.`;
 
 /** What collapsing costs once no rescue comes: `collapseMoneyLossPct` and `collapseItemLossPct`. */
-export const COLLAPSE_COST_TEXT = `${BALANCE.collapseMoneyLossPct >= 1 ? 'all the Poké you carry' : `${percent(BALANCE.collapseMoneyLossPct)} of the Poké you carry`} and ${percent(BALANCE.collapseItemLossPct)} of every stack in the bag, rounded against you. What is left of the bag goes to storage`;
+export const COLLAPSE_COST_TEXT = `${BALANCE.collapseMoneyLossPct >= 1 ? 'all the Poké you carried when it fell' : `${percent(BALANCE.collapseMoneyLossPct)} of the Poké you carried when it fell`} and ${percent(BALANCE.collapseItemLossPct)} of every stack in the bag, rounded against you. What is left of the bag goes to storage`;
 
 /** An SOS on the board, from the collapse to the revived team (`maybePostRescue`, the bulletin board, `resolveRescueStatus`). */
 export const SOS_STEPS = {
@@ -1334,10 +1315,10 @@ export const RESCUE_SIDES_TABLE: WikiTable = {
     headings: ['When', 'The fallen team', 'The rescuer'],
     rows: [
         ['While the SOS is up',
-            'The bag stays as it was and nothing is lost yet. An item you offered is set aside and cannot be used.',
+            'The bag and the Poké you carried stay with your team, and nothing is lost yet. An item you offered is set aside and cannot be used.',
             'Must set out soon after taking the SOS, or it goes back on the board. Once they set out, the claim lasts some hours. Giving it up puts it back for someone else, and they cannot take that SOS again.'],
         ['When the rescue lands',
-            'Your team carries on from the floor where it fell, rested, with its bag.',
+            'Your team carries on from the floor where it fell, rested, with its bag and the Poké it went down with. Poké you earned meanwhile goes to the Persian Bank when you resume.',
             `Rank points by how deep your team fell (${RESCUE_RP_RULE}), the item you offered, and one item more: ${RESCUE_ITEM_TEXT} No Poké.`],
         ['After the rescue',
             `You may send a thank-you as well: one item, or up to ${commas(RESCUE_THANKS_POKE_CAP)} Poké.`,

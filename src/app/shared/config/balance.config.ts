@@ -2758,6 +2758,25 @@ export const BALANCE = {
     },
 
     /**
+     * On Auto, a touch on a control brings the touch buttons back once its
+     * click is over (`TouchDeckService`). A touch that ends with no click (a
+     * drag, a scroll) waits this long for one.
+     */
+    touchDeckTapSettleMs: 300,
+
+    /**
+     * The "Show buttons" button a tap offers while the touch buttons are
+     * hidden by their shortcut (`TouchButtonsShortcutComponent`, owner
+     * 2026-12-23). Its gaps are `screenNotice.marginPx`.
+     */
+    showTouchButtons: {
+        /** How long it stays after the last tap. Focus in it stops the count (WCAG 2.2.1). */
+        showMs: 5000,
+        /** How long it takes to fade after that; a tap or focus brings it back. */
+        fadeMs: 400,
+    },
+
+    /**
      * The player counter (#3524): the heartbeat that says "I am playing",
      * the "1,234 rescue teams · 37 playing now" counts on the title and
      * in the Zosma row, and the square's "37 playing now" badge
@@ -5865,6 +5884,27 @@ export const BALANCE = {
      * when its sprites do, as it always did.
      */
     monsterHouseWaveHoldMs: 4000,
+
+    /**
+     * A Pokémon that joins mid-floor (a reinforcement, a trap's summon, a
+     * boss's wave) is awaited inside the round, so its sprite may hold the
+     * turn this long in all, ms, however many bodies one call brings. In that
+     * time a failed load is asked for again, `spawnSpriteTries` asks at most,
+     * `spawnSpriteRetryMs` apart; then the body stands as the Substitute with
+     * its own stats and moves (owner, 2026-12-24).
+     */
+    spawnSpriteHoldMs: 4000,
+    spawnSpriteTries: 3,
+    spawnSpriteRetryMs: 250,
+
+    /**
+     * A round still running this long after the leader's action, ms, lets the
+     * ground menu open on it (`DungeonTurnStore.menuOpensInHold`): a round
+     * that never ended used to leave the player no way to the menu either.
+     */
+    roundHoldMenuMs: 1500,
+    /** …and this long in, ms, it is reported with what it is waiting on (`TurnEngine.onRoundHeld`), and again each time it passes. */
+    roundHoldReportMs: 10_000,
 
     /**
      * The ambush drop-in (`monster-house-drop.ts`): the wave falls into the

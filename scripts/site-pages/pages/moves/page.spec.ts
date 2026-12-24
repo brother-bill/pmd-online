@@ -4,6 +4,17 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 
 import { isMoveImplemented } from '../../../../src/app/features/dungeon/lib/turn-system/move-support.ts';
+import {
+    accuracyText,
+    inGameText,
+    learnedMoves,
+    MOVE_TYPES,
+    moveAnchor,
+    moveByName,
+    moveFacts,
+    RANGE_MEANINGS,
+    RULE_POWER,
+} from '../../../../src/app/features/wiki/lib/move-facts.ts';
 import { BLOCKED_MOVES, MOVE_SUPPORT } from '../../../../src/app/features/wiki/wiki.content.ts';
 import { getPMDMove, moveDetails, pmdGenerations } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-adapter.ts';
 import { PMD_MOVE_DATA } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-data.generated.ts';
@@ -21,22 +32,7 @@ import { pages as dungeonPages } from '../dungeons/page.ts';
 import { wikiData } from '../dungeons/wiki-data.ts';
 import { pages as pokemonPages, EVOLVING_LEVEL, LEARNED, SKIPPED } from '../pokemon/page.ts';
 import { pages as sectionPages, sectionPath } from '../wiki-sections/page.ts';
-import {
-    accuracyText,
-    inGameText,
-    learnedMoves,
-    MOVE_TYPES,
-    moveByName,
-    moveFacts,
-    moveAnchor,
-    moveHref,
-    PARENT_PATH,
-    pages,
-    rangeLabel,
-    RANGE_MEANINGS,
-    RULE_POWER,
-    typePath,
-} from './page.ts';
+import { moveHref, PARENT_PATH, pages, rangeLabel, typePath } from './page.ts';
 
 const dirs: string[] = [];
 after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
