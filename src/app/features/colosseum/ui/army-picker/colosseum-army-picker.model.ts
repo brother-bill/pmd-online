@@ -4,8 +4,9 @@ import type { ColosseumFighterSpec } from '../../lib/colosseum-types';
 
 /**
  * Where a card came from: a member's own source (`ArmyMemberSource`: the
- * starter, a recruit from the offers, or a defeated foe), or a fighter of
- * the next opponent, which the player sees but never picks.
+ * starter, a recruit from the offers, a defeated foe, or one of the
+ * player's own), or a fighter of the next opponent, which the player sees
+ * but never picks.
  */
 export type ArmyPickerSource = ArmyMemberSource | 'opponent';
 
@@ -101,6 +102,7 @@ export const ARMY_PICKER_SOURCE_KEYS: Readonly<Record<ArmyPickerSource, string>>
     starter: 'story.colosseum.picker.source.starter',
     recruit: 'story.colosseum.picker.source.recruit',
     defeated: 'story.colosseum.picker.source.defeated',
+    own: 'story.colosseum.picker.source.own',
     opponent: 'story.colosseum.picker.source.opponent',
 };
 
