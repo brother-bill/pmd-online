@@ -111,7 +111,7 @@ the Pit and the Colosseum). None of them links to the wiki.
 | Who learns it, by level, TM or tutor | The game knows all three | Shown on no page |
 | Links from Pokémon | Level-up moves link to the row | TM and egg moves |
 | Links from TMs and the in-game move info | None | Both |
-| Discuss links (#7321) | `/wiki/open-moves/` already gives each of its rows a discussion key | The links. This job could not read #7321, only the note in the code that expects it |
+| Discuss links (#7321) | On each row of the type pages, `/wiki/open-moves/` and the abilities table (`core/discuss-link.ts`) | On the page for each move, when there is one |
 
 ## §4 The new structure
 
@@ -210,7 +210,7 @@ On a phone each move is a short block, so nothing scrolls sideways:
 - **How to get it:** by level, by TM, from Electivire, or as an egg move. A
   long list is folded: one TM move works on 967 Pokémon.
 - **Links:** its type, its TM, each Pokémon, the damage calculator, its
-  Bulbapedia page, and Discuss (#7321) when that lands.
+  Bulbapedia page, and Discuss (#7321).
 
 ### The wiki's start
 
@@ -288,10 +288,10 @@ Each is one pull request. 1 and 2 need no answer from the owner.
 | 12 | **My team** in that list | It agrees with what a TM and Electivire really accept | Q4, 11 |
 | 13 | **Open the wiki from the game.** "Read more in the wiki" at Electivire's counter, on a TM in the bag and in the Team box; a Wiki row in the dungeon menu | Each opens on that move, and closing it goes back to where you were | Q5, 11 |
 
-The Discuss links are #7321's own work. If it lands first, ticket 8 carries
-its link over from `/wiki/open-moves/`. If it lands later, it adds the link
-to the move page. Either way the discussion key is the one that page already
-makes, `move:flamethrower`.
+The Discuss links are #7321's own work, and landed first: ticket 8 carries
+the link over to the move page with `discussLink`
+(`scripts/site-pages/core/discuss-link.ts`). The discussion key stays the one
+`/wiki/open-moves/` makes, `move:flamethrower`.
 
 **Left out (decided):** Spanish and Japanese pages. The public wiki is
 English only today, and this plan does not change that.
@@ -312,4 +312,5 @@ English only today, and this plan does not change that.
 - none (tickets 3 and 4 wait for the owner's answer to Q1)
 - none (tickets 6, 7 and 11 follow ticket 5)
 - none (tickets 8 and 10 wait for Q2, ticket 9 for Q3, ticket 12 for Q4 and ticket 13 for Q5)
-- #7321 the Discuss links, which join the move pages of ticket 8
+- #7321 done: the Discuss links on every move row, every ability row and every
+  open-moves row; ticket 8 carries them to the move pages

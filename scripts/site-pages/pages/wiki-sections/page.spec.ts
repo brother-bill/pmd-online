@@ -3,7 +3,7 @@ import { cpSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { OPEN_MOVES_URL, WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
+import { ABILITY_TABLE, OPEN_MOVES_URL, WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
 import { WIKI_MEDIA, wikiMediaLoop, wikiMediaStill } from '../../../../src/app/features/wiki/wiki-media.ts';
 import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
@@ -16,11 +16,12 @@ import {
 } from '../../../../src/app/features/wiki/lib/floor-generation.ts';
 import { buildSite } from '../../core/build.ts';
 import { parseHtml } from '../../core/check.ts';
+import { DISCUSS_HEADING } from '../../core/discuss-link.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { APP_ROOT, PAGES_DIR, SITE_ORIGIN, spaLinkTargets } from '../../core/site.ts';
-import { fixtureBuild } from '../../core/spec-fixtures.ts';
+import { discussLinks, fixtureBuild } from '../../core/spec-fixtures.ts';
 import { pages as contentsPages } from '../contents/page.ts';
-import { OPEN_MOVES_PATH } from '../open-moves/page.ts';
+import { OPEN_MOVES_PATH, openTopics } from '../open-moves/page.ts';
 import { PATCH_NOTES_PATH } from '../patch-notes/page.ts';
 import {
     COMMUNITY_LINKS_CONFIG,
@@ -132,13 +133,16 @@ test('every table renders its caption, scoped headings and every row', () => {
         assert.equal(rendered.length, tables.length, section.id);
         tables.forEach((table, i) => {
             const element = rendered[i];
+            // The Abilities table alone has a column the wiki's content does not: the Discuss links.
+            const discuss = table === ABILITY_TABLE;
+            const headings = [...table.headings, ...(discuss ? [DISCUSS_HEADING] : [])];
             assert.equal(text(element.querySelector('caption')), table.caption);
-            assert.deepEqual([...element.querySelectorAll('thead th')].map(th => th.getAttribute('scope')), table.headings.map(() => 'col'));
-            assert.deepEqual([...element.querySelectorAll('thead th')].map(text), [...table.headings]);
+            assert.deepEqual([...element.querySelectorAll('thead th')].map(th => th.getAttribute('scope')), headings.map(() => 'col'));
+            assert.deepEqual([...element.querySelectorAll('thead th')].map(text), headings);
             const rows = [...element.querySelectorAll('tbody tr')];
             assert.equal(rows.length, table.rows.length, `${section.id}: ${table.caption}`);
             rows.forEach((row, r) => {
-                assert.deepEqual([...row.children].map(text), table.rows[r].map(cell => cell.replace(/\s+/g, ' ').trim()));
+                assert.deepEqual([...row.children].map(text), [...table.rows[r].map(cell => cell.replace(/\s+/g, ' ').trim()), ...(discuss ? ['Discuss'] : [])]);
                 assert.equal(row.children[0].getAttribute('scope'), 'row');
             });
         });
@@ -198,6 +202,20 @@ test('the moves and abilities pages link the generated open-moves page on this o
         const hrefs = [...docOf(id).querySelectorAll('main a')].map(a => a.getAttribute('href'));
         assert.ok(hrefs.includes(OPEN_MOVES_URL), `/wiki/${id}/ links ${OPEN_MOVES_URL}`);
     }
+});
+
+test('the Abilities table has a Discuss link on every row, and no other table of any section has one', async () => {
+    const doc = docOf('abilities');
+    const links = discussLinks(doc);
+    assert.deepEqual(links.map(link => link.row), ABILITY_TABLE.rows.map(row => row[0]));
+    assert.equal(new Set(links.map(link => link.key)).size, links.length, 'one topic per ability');
+    const table = [...doc.querySelectorAll('main table')].find(node => text(node.querySelector('caption')) === ABILITY_TABLE.caption)!;
+    assert.equal(discussLinks(doc).length, table.querySelectorAll('tbody td:last-child a').length, 'all in that table');
+    assert.equal(table.querySelectorAll('thead th').length, table.querySelectorAll('tbody tr:first-child > *').length);
+    // An ability on both pages is one topic: the same id from either.
+    const keys = new Map(links.map(link => [link.row, link.key]));
+    for (const topic of await openTopics()) if (keys.has(topic.name) && topic.kind === 'ability') assert.equal(keys.get(topic.name), topic.key);
+    for (const section of WIKI_SECTIONS) if (section.id !== 'abilities') assert.equal(discussLinks(docOf(section.id)).length, 0, section.id);
 });
 
 test('Co-op turns shows the Journal lines from en.json with the reader params', () => {

@@ -25,7 +25,7 @@ import { buildSite } from '../../core/build.ts';
 import { parseHtml, releaseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { APP_ROOT, spaLinkTargets } from '../../core/site.ts';
-import { fixtureBuild } from '../../core/spec-fixtures.ts';
+import { discussLinks, fixtureBuild } from '../../core/spec-fixtures.ts';
 import { pages as aboutPages } from '../about/page.ts';
 import { pages as contentsPages } from '../contents/page.ts';
 import { pages as dungeonPages } from '../dungeons/page.ts';
@@ -137,7 +137,7 @@ test('PP and a sure hit are the generated Explorers of Sky data where no hand ov
 test('the description is this game’s own line where it has one', () => {
     let own = 0;
     for (const dex of dexMoves) {
-        const cell = text(rowOf(dex.name).children[6]);
+        const cell = text(rowOf(dex.name).children[6]).replace(/ ?Discuss$/, '');
         assert.equal(cell, (moveDetails(dex.name).description ?? '').replace(/\s+/g, ' ').trim(), dex.name);
         const line = PMD_MOVE_OVERRIDES[dex.id]?.pmdDescription ?? PMD_MOVE_DESCRIPTIONS[dex.id];
         if (line) {
@@ -170,6 +170,16 @@ test('the implemented and withheld split is the engine’s, with the wiki’s re
         BLOCKED_MOVES.rows.map(row => [...row]).sort(),
     );
     assert.equal(inGameText({ implemented: true, withheldReason: undefined }), 'Works');
+});
+
+test('every row has the Discuss link to its own move, under what the move does and in no column of its own', () => {
+    for (const [path, doc] of docs) {
+        const shown = [...doc.querySelectorAll('main tbody tr')];
+        assert.deepEqual(discussLinks(doc), shown.map(row => ({ key: `move:${row.id}`, row: text(row.children[0]) })), path);
+        for (const row of shown) assert.equal(text(row.children[6].lastElementChild), 'Discuss', row.id);
+        // A ninth column makes the page scroll sideways at 1024px (page.ts).
+        assert.equal(doc.querySelectorAll('main thead th').length, 8, path);
+    }
 });
 
 test('each page explains the range words it uses and links every other type', () => {

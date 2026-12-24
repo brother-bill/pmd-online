@@ -25,6 +25,9 @@
  *   The `floor-generation` finder is the reader's own table of the floor
  *   generator's settings by dungeon level, drawn from the same rows
  *   (`features/wiki/lib/floor-generation.ts`) in English.
+ * - the Abilities table (`ABILITY_TABLE`, that table alone) ends each row
+ *   with a Discuss link to the ability's Discord post, by the id the
+ *   open-moves page gives it (`abilityId`).
  * The reader's "Code sources" disclosure is left out. Every page ends
  * with where to talk about the game (the Discord #feedback forum, which
  * replaced the wiki's comments on 2026-12-09) and a link to the patch notes.
@@ -37,7 +40,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 
 import { DANGER_RANGE_TILES } from '../../../../src/app/features/multiplayer/lib/floor-state.ts';
-import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
+import { ABILITY_TABLE, WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
 import {
     COMMUNITY_LINKS_CONFIG,
     DISCORD_FEEDBACK_FORUM_URL,
@@ -63,6 +66,8 @@ import {
 } from '../../../../src/app/features/wiki/lib/floor-generation.ts';
 import { dungeonPath, portraitRow, portraitUrl, speciesPath } from '../dungeons/wiki-data.ts';
 import { ICON_SIZE, iconUrl, rowIcon } from '../items/page.ts';
+import { abilityId } from '../open-moves/page.ts';
+import { DISCUSS_HEADING, discussLink } from '../../core/discuss-link.ts';
 import { articleNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
@@ -224,13 +229,14 @@ export function renderArt(art: WikiArt, size: number = ICON_SIZE): Html | null {
 }
 
 function renderTable(table: WikiTable): Html {
+    const abilities = table === ABILITY_TABLE;
     return html`<table>
 <caption>${table.caption}</caption>
-<thead><tr>${table.headings.map(heading => html`<th scope="col">${heading}</th>`)}</tr></thead>
+<thead><tr>${table.headings.map(heading => html`<th scope="col">${heading}</th>`)}${abilities && html`<th scope="col">${DISCUSS_HEADING}</th>`}</tr></thead>
 <tbody>
 ${table.rows.map((row, r) => html`<tr>${row.map((cell, i) => (i === 0
         ? html`<th scope="row">${(table.rowArt?.[r] ?? []).map(art => html`${renderArt(art)} `)}${cell}</th>`
-        : html`<td>${cell}</td>`))}</tr>
+        : html`<td>${cell}</td>`))}${abilities && html`<td>${discussLink('ability', abilityId(row[0]), row[0])}</td>`}</tr>
 `)}</tbody>
 </table>
 `;
