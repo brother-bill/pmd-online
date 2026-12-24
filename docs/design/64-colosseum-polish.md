@@ -57,8 +57,21 @@ the result, the Kit and the Log, the placement, taking control and the items are
 sheets too (`ui/colosseum-sheet.scss`), and the arena has the strip's whole
 width. Rows are 44 px or more and text is 14 px or more. While a fighter is moved
 on the grid, the sheet is short, so the stick and A under it still work, and it
-has a Back of its own. The top bar, the pause card and the scoreboard are still
-in the strip.*
+has a Back of its own.*
+
+*Built 2026-12-24, the last of it: only a move's card is drawn over the picture
+now, and only when a finger asks for it. It stops above the top bar.
+The top bar is a row of its own between L / START / R and the sheets, its buttons
+first and its readouts (the bout, hearts, purse) after them in the scroll. While
+a bout plays, the scoreboard with its speed buttons is a sheet too, with the
+pause card under it, and it steps aside for the Kit, the Log, taking control and
+the items. On a tall phone it stops above the stick and the face buttons; under
+800 px tall it takes the band. Buttons that were 20 to 27 px tall are 44 px or
+more, and text is 14 px or more.*
+
+![The bar, the scoreboard and the pause card at 390 × 844, before and after](previews/colosseum-polish/13-upright-bar-390x844.png)
+
+![The same at 360 × 640, before and after](previews/colosseum-polish/14-upright-bar-360x640.png)
 
 ### 2. Phone sideways: the on-screen pad covers the buttons (small)
 
@@ -336,6 +349,3 @@ Small choices the owner's answer did not spell out:
 
 - none (filed as tickets by the run that recorded the owner's answer, under the
   names in the table above; their numbers did not exist when this was written)
-- none (finding 1, on an upright phone: the top bar, the pause card and the
-  scoreboard with its speed buttons are still drawn small in the strip. They
-  were not in the approved list; the `portrait-panels` run proposed a ticket)

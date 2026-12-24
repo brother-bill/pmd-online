@@ -639,7 +639,10 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
     describe('on a phone held upright, the steps and the picker are sheets under the canvas (doc 64 polish, finding 1)', () => {
         const portrait = signal(true);
         const phone = { provide: TouchDeviceService, useValue: { isPortraitTouch: portrait, isPhoneSideways: signal(false), isTouchDevice: signal(true) } };
-        const sheet = () => document.querySelector<HTMLElement>('.pmd-band-sheet-pane');
+        const panes = () => [...document.querySelectorAll<HTMLElement>('.pmd-band-sheet-pane')];
+        /** The top bar is a row of its own over the sheet (`.colosseum-bar`). */
+        const bar = () => panes().find(p => p.querySelector('.colosseum-bar'))!;
+        const sheet = () => panes().find(p => !p.querySelector('.colosseum-bar')) ?? null;
         const inSheet = (id: string) => q<HTMLButtonElement>(sheet()!, id)!;
         beforeEach(() => portrait.set(true));
 
@@ -686,7 +689,7 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
             const down = () => (by === 'arrows' ? press('ArrowDown') : m.pad.next({ type: 'down', action: 'pmdDialogDown' }));
             await walkTo(m, down, at('army-picker-confirm'), 80);
             await walkTo(m, down, at('colosseum-leave'), 80);
-            expect(m.root.contains(active())).toBe(true);
+            expect(bar().contains(active())).toBe(true);
             await walkTo(m, down, at('army-picker-offer-o0'), 80);
             expect(sheet()!.contains(active())).toBe(true);
         });
