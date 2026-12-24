@@ -20,7 +20,7 @@ const PACK_HOME_ID = 'pack-home';
  * on top), and a new mark in the shop takes the oldest one's place.
  * `pack-home.spec.ts` weighs it all full.
  */
-export const PACK_HOME_MOST = { pieces: 500, yardPieces: 140, wares: 2000, tracked: 300, designs: 12, designWares: 120, converted: 400 } as const;
+export const PACK_HOME_MOST = { pieces: 500, yardPieces: 140, wares: 2000, tracked: 300, designs: 8, designWares: 120, converted: 400 } as const;
 
 /** How many pieces a room may hold; the yard, which the camp draws all the time, holds fewer. */
 export function mostPieces(room: string): number {

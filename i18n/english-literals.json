@@ -558,6 +558,10 @@
             "count": 1,
             "reason": "dev-only 1: DEFAULT_STAGE_TEAM team name for dev story staging (story browser) when the save has none"
         },
+        "src/app/features/town/ui/dialog/crafting-dialog/crafting-dialog.component.ts": {
+            "count": 1,
+            "reason": "stays-english 1: ARIA aria-keyshortcuts value: KeyboardEvent key names are a machine code the spec requires in English"
+        },
         "src/app/features/town/ui/dialog/persian-bank-dialog/persian-bank-dialog.component.ts": {
             "count": 1,
             "reason": "internal 1: an i18n KEY template (story.home.deed.benefit*, registered in i18n-keys.spec FAMILIES), not prose"

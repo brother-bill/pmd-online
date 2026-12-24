@@ -109,6 +109,19 @@ const SCROLLING_CARD_TEXT = new Set<string>([
 ]);
 
 /**
+ * A chooser that SCROLLS beside prose that scrolls (doc 29 §8a, owner
+ * 2026-12-23: the crafting window's list and right side could not be
+ * scrolled). Its list is `pageSize="all"` in a marked region of its own, and
+ * the prose is a second; each stands in its scroll shell, and the frame still
+ * scrolls nothing. A region bound to a condition is one the panel swaps to
+ * when it is too short for both. Named rather than inferred, so a windowed
+ * dialog that grows a scroller by accident still fails.
+ */
+const SCROLLING_CHOOSER = new Set<string>([
+    'features/town/ui/dialog/crafting-dialog/crafting-dialog.component.ts',
+]);
+
+/**
  * The sources of the components a dialog imports from its own folder, or a
  * folder under it, that window rows themselves: an embedded windowed list is
  * the dialog's windowed list, and its host has to tell the frame so all the
@@ -244,6 +257,21 @@ describe('dialog scroll ownership', () => {
                     expect(source.match(new RegExp(VERTICAL_SCROLLER.source, 'g'))?.length).toBe(1);
                     expect(STATIC_CHILD_SCROLL.test(source)).toBe(true);
                     expect(MARKS_SCROLL_REGION.test(source)).toBe(true);
+                });
+                continue;
+            }
+            if (SCROLLING_CHOOSER.has(name)) {
+                it(`${name}: a list that scrolls beside prose that scrolls (doc 29 §8a), each a marked region in its own shell`, () => {
+                    expect(source).toMatch(/pageSize="all"/);
+                    expect(source).toMatch(/\sscroll="none"/);
+                    const marked = source.match(/<div class="[\w-]+"[^>]*?\bappPmdDialogScroll\b[^>]*>/g) ?? [];
+                    expect(marked.map(tag => /class="([\w-]+)"/.exec(tag)![1])).toEqual(['stage', 'recipe-scroll', 'about-body']);
+                    for (const tag of marked) {
+                        const before = source.slice(0, source.indexOf(tag));
+                        expect(before.slice(before.lastIndexOf('<app-pmd-scroll-shell')), tag).toMatch(/^<app-pmd-scroll-shell[^>]*>\s*$/);
+                    }
+                    // A shell inside the panel never takes the bleed the frame hands down for its own edge.
+                    expect(source).toMatch(/\.tab-panel \{[^}]*--pmd-scroll-shell-bleed: 0px;/);
                 });
                 continue;
             }
