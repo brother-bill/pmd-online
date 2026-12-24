@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, output, viewChild } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { HUD_HOP_PANEL_PX, HUD_SCOREBOARD_PX, HUD_SIDE_PANEL_PX, HUD_TOP_PX, PLACEMENT_PANEL_PX } from '../scenes/colosseum.scene';
+import { hudRoom } from '../scenes/colosseum-hud-room';
 import { AssetService } from '../../../core/services/asset.service';
 import { ColosseumHudStore } from '../services/colosseum-hud.store';
 import { ColosseumPlacementStore } from '../services/colosseum-placement.store';
 import { Colosseum3dViewService } from '../services/colosseum-3d-view.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { PhaserLoopPark } from '../../../shared/lib/three/phaser-park';
 import { ThreeQualitySettingService, type ThreeQuality } from '../../../shared/lib/three/three-quality.service';
@@ -64,6 +65,7 @@ export class Colosseum3dViewComponent {
     private readonly assets = inject(AssetService);
     private readonly crashReports = inject(CrashReportService);
     private readonly ui = inject(UiSettingsService);
+    private readonly touchDevice = inject(TouchDeviceService);
     private readonly qualityService = inject(ThreeQualitySettingService);
     private readonly trans = inject(TranslationService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -173,15 +175,15 @@ export class Colosseum3dViewComponent {
      */
     private viewRect(): ViewRect {
         const stage = this.stage();
-        let rect: { x: number; y: number; w: number; h: number };
-        if (stage === 'placing') {
-            rect = { x: 0, y: HUD_TOP_PX, w: DESIGN_W - PLACEMENT_PANEL_PX, h: DESIGN_H - HUD_TOP_PX - 16 };
-        } else {
-            const watching = stage === 'watching';
-            const side = !watching || this.hud.panel() !== null ? HUD_SIDE_PANEL_PX : 0;
-            const bottom = watching ? HUD_SCOREBOARD_PX + (this.hud.hop() ? HUD_HOP_PANEL_PX : 0) : 16;
-            rect = { x: 0, y: HUD_TOP_PX, w: DESIGN_W - side, h: DESIGN_H - HUD_TOP_PX - bottom };
-        }
+        const rect = hudRoom(
+            {
+                stage: stage === 'placing' || stage === 'watching' ? stage : 'ready',
+                panel: this.hud.panel() !== null,
+                hop: this.hud.hop() !== null,
+                upright: this.touchDevice.isPortraitTouch(),
+            },
+            { w: DESIGN_W, h: DESIGN_H },
+        );
         const el = this.host.nativeElement;
         const cw = Math.max(1, el.clientWidth);
         const ch = Math.max(1, el.clientHeight);

@@ -25,7 +25,11 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
         </app-pmd-dialog-frame>
     `,
     styles: [`
-        :host { display: block; width: min(1100px, 94vw, var(--pmd-dialog-room-w, 94vw)); --ui-dialog-zoom-inv: 1; }
+        :host { display: block; width: min(1100px, 94vw, var(--pmd-dialog-room-w, 94vw)); --ui-dialog-zoom-inv: 1;
+            /* The wiki reads in one plain face (owner, 2026-12-24), this
+               window's title and edition line with it. app-wiki sets the
+               same face for itself; no other dialog changes. */
+            --font-family-base: system-ui, sans-serif; }
         app-pmd-dialog-frame.size-full { width: 100%; height: var(--pmd-dialog-room-h, 92dvh); max-height: var(--pmd-dialog-room-h, 92dvh); }
         /* A phone's screen: the frame is the whole safe area, and a host
            still capped to the room above would size the pane narrower than

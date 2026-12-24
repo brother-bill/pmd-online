@@ -144,7 +144,8 @@ const panelPhase = (root: HTMLElement) => q(root, 'colosseum-panel')?.getAttribu
 
 /** Start a run from the start panel (it then waits on the starter pick). */
 async function enter(m: Mounted): Promise<void> {
-    q<HTMLButtonElement>(m.root, 'colosseum-start')!.click();
+    // On a phone held upright it is in a sheet, outside the HUD.
+    q<HTMLButtonElement>(document.body, 'colosseum-start')!.click();
     await m.settle();
 }
 
@@ -635,7 +636,7 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(m.run.receipt()!.daily).toBeDefined();
     });
 
-    describe('on a phone held upright, the picker is a sheet under the canvas (doc 64 polish, finding 1)', () => {
+    describe('on a phone held upright, the steps and the picker are sheets under the canvas (doc 64 polish, finding 1)', () => {
         const portrait = signal(true);
         const phone = { provide: TouchDeviceService, useValue: { isPortraitTouch: portrait, isPhoneSideways: signal(false), isTouchDevice: signal(true) } };
         const sheet = () => document.querySelector<HTMLElement>('.pmd-band-sheet-pane');
@@ -644,7 +645,9 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
 
         it('the starter and the recruit are both picked and confirmed there, focus on the first offer', async () => {
             const m = await mount(777, false, [phone]);
-            expect(sheet()).toBeNull();
+            expect(panelPhase(m.root)).toBeNull();
+            expect(panelPhase(sheet()!)).toBe('start');
+            expect(active()).toBe(inSheet('colosseum-start'));
             await enter(m);
             expect(q(m.root, 'colosseum-army-picker')).toBeNull();
             expect(active()).toBe(inSheet('army-picker-offer-o0'));
@@ -656,10 +659,13 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
             m.fixture.detectChanges();
             inSheet('army-picker-confirm').click();
             await m.settle();
-            expect(sheet()).toBeNull();
+            expect(q(document.body, 'colosseum-army-picker')).toBeNull();
             expect(m.run.receipt()!.run.army).toEqual([{ species: starter, from: 'starter' }]);
-            expect(panelPhase(m.root)).toBe('place');
-            expect(m.root.querySelector('app-move-preview')).not.toBeNull();
+            expect(panelPhase(sheet()!)).toBe('place');
+            expect(active()).toBe(inSheet('colosseum-to-sand'));
+            // The scouted moves' card is this sheet's now.
+            expect(document.querySelectorAll('app-move-preview')).toHaveLength(1);
+            expect(sheet()!.querySelector('app-move-preview')).not.toBeNull();
 
             await fightOffScreen(m);
             expect(sheet()!.querySelector('[data-mode="recruit"]')).not.toBeNull();
@@ -668,7 +674,7 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
             m.fixture.detectChanges();
             inSheet('army-picker-confirm').click();
             await m.settle();
-            expect(sheet()).toBeNull();
+            expect(q(document.body, 'colosseum-army-picker')).toBeNull();
             expect(m.run.receipt()!.run.army).toHaveLength(2);
         });
 

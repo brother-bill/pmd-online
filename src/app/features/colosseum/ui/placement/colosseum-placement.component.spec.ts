@@ -1,10 +1,13 @@
-import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { ColosseumPlacementStore } from '../../services/colosseum-placement.store';
 import { openFormation } from '../../lib/colosseum-formation';
 import { frontColumn } from '../../lib/colosseum-sim';
 import { ColosseumPlacementComponent } from './colosseum-placement.component';
+import { TestBed } from '@angular/core/testing';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { ColosseumHudStore } from '../../services/colosseum-hud.store';
 import { driveInputDevice } from '../../../../../testing/input-device-drive';
 
 /**
@@ -19,10 +22,14 @@ import { driveInputDevice } from '../../../../../testing/input-device-drive';
 const pit = { w: 18, h: 12 };
 const mounted: HTMLElement[] = [];
 
-async function setup(opts: { finalBet?: number; confirm?: boolean; items?: boolean } = {}) {
+async function setup(opts: { finalBet?: number; confirm?: boolean; items?: boolean; upright?: boolean } = {}) {
+    const upright = signal(opts.upright ?? false);
     await TestBed.configureTestingModule({
         imports: [ColosseumPlacementComponent],
-        providers: [{ provide: TranslationService, useValue: { instant: (key: string) => key } }],
+        providers: [
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: TouchDeviceService, useValue: { isPortraitTouch: upright } },
+        ],
     }).compileComponents();
     const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(opts.confirm ?? true);
     const store = TestBed.inject(ColosseumPlacementStore);
@@ -36,14 +43,14 @@ async function setup(opts: { finalBet?: number; confirm?: boolean; items?: boole
     fixture.detectChanges();
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    const items = () => [...el.querySelectorAll<HTMLButtonElement>('.placement-menu button')];
+    const items = () => [...document.querySelectorAll<HTMLButtonElement>('.placement-menu button')];
     /** A key pressed where the focus is, as a browser sends it. */
     const key = (k: string) => {
         const target = document.activeElement ?? document.body;
         target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
         target.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true }));
     };
-    return { store, fixture, el, items, key, outcome, confirm };
+    return { store, fixture, el, items, key, outcome, confirm, upright };
 }
 
 describe('ColosseumPlacementComponent', () => {
@@ -195,5 +202,65 @@ describe('ColosseumPlacementComponent', () => {
         drive.keyDown();
         fixture.detectChanges();
         expect(keys()).toBe('story.colosseum.place.gridKeys');
+    });
+
+    describe('on a phone held upright, a sheet under the canvas (doc 64 polish, finding 1)', () => {
+        const sheet = () => document.querySelector<HTMLElement>('.pmd-band-sheet-pane [data-testid="colosseum-placement"]');
+        const inSheet = (id: string) => sheet()!.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+        it('holds the menu, Start focused, and steps behind an open Kit or Log', async () => {
+            const { el, items, fixture } = await setup({ upright: true });
+            await new Promise(r => setTimeout(r));
+            expect(el.querySelector('[data-testid="colosseum-placement"]')).toBeNull();
+            expect(sheet()!.contains(items()[0]!)).toBe(true);
+            expect(document.activeElement).toBe(items()[0]);
+            const hud = TestBed.inject(ColosseumHudStore);
+            hud.togglePanel('kit');
+            fixture.detectChanges();
+            expect(sheet()!.classList).toContain('away');
+        });
+
+        it('the grid leaves the stick and the buttons clear, and Back does what B does: the fighter down, then the menu', async () => {
+            const { items, store, key, fixture } = await setup({ upright: true });
+            items()[1]!.click();
+            fixture.detectChanges();
+            expect(sheet()!.classList).toContain('short');
+            expect(items()).toHaveLength(0);
+            const back = () => inSheet('colosseum-place-grid-back')!;
+            // The press never takes the focus, so the arrows stay the grid's.
+            const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+            back().dispatchEvent(press);
+            expect(press.defaultPrevented).toBe(true);
+            key('Enter');
+            expect(store.edit()!.held).not.toBeNull();
+            back().click();
+            expect(store.edit()!.held).toBeNull();
+            expect(store.mode()).toBe('grid');
+            back().click();
+            fixture.detectChanges();
+            await new Promise(r => setTimeout(r));
+            expect(store.mode()).toBe('menu');
+            expect(sheet()!.classList).not.toContain('short');
+            expect(document.activeElement).toBe(items()[0]);
+        });
+
+        it('a finger reads the pad\'s line there, since the stick and A are what it has', async () => {
+            const { items, fixture } = await setup({ upright: true });
+            const drive = driveInputDevice();
+            drive.touch();
+            items()[1]!.click();
+            fixture.detectChanges();
+            expect(inSheet('colosseum-placement-keys')?.textContent?.trim()).toBe('story.colosseum.place.gridPad');
+        });
+
+        it('turning the phone moves it, with the focus on Start', async () => {
+            const { el, items, fixture, upright } = await setup({ upright: true });
+            upright.set(false);
+            fixture.detectChanges();
+            await new Promise(r => setTimeout(r));
+            expect(sheet()).toBeNull();
+            expect(el.contains(items()[0]!)).toBe(true);
+            expect(document.activeElement).toBe(items()[0]);
+        });
     });
 });
