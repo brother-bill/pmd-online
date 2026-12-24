@@ -3304,7 +3304,8 @@ describe('ChatWidgetComponent — the floor log takes what the bar leaves (owner
     it('keeps the fold arrow out of the transcript, on the panel top edge', () => {
         // .tabbed: docked in the corner (.dock-start) or moved (.floating).
         const fold = rule('.chat-panel.tabbed .log-fold');
-        expect(fold).toMatch(/top:\s*calc\(var\(--chat-strip-btn, max\(24px, 1\.1em\)\) \/ -2\);/);
+        expect(fold).toMatch(/top:\s*calc\(var\(--chat-strip-btn\) \/ -2\);/);
+        expect(rule('.chat-panel.tabbed')).toMatch(/--chat-strip-btn:\s*max\(24px, 1\.1em\);/);
         // Not a transform: the button press offset is one, and would undo it.
         expect(fold).not.toMatch(/transform:/);
         expect(fold).toMatch(/pointer-events:\s*auto;/);

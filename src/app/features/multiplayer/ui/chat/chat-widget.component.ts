@@ -391,6 +391,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.resting]="!chat.panelOpen()"
             [class.in-dungeon]="store.dungeonActive()"
             [class.log-folded]="logFolded() && !resizeUnfolded()"
+            [class.bar]="logPlacement() === 'left' && logFolded() && !resizeUnfolded()"
+            [class.duo]="inDock && twoRows()"
             [class.deck-corners]="logPlacement() === 'left'"
             [class.dock-start]="inDock && cornerPanel()"
             [class.dock-left]="inDock && (logPlacement() === 'left' || compactRest())"
@@ -1534,24 +1536,24 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  * tab order with it, which is what the arrow's
                  * aria-expanded="false" says.
                  */
-                .chat-panel:where(.deck-corners).log-folded {
+                .bar.bar {
                     flex-direction: row;
                     align-items: center;
                 }
 
-                .chat-panel:where(.deck-corners).log-folded .chat-log,
-                .chat-panel:where(.deck-corners).log-folded .log-title {
+                .bar.bar .chat-log,
+                .bar.bar .log-title {
                     display: none;
                 }
 
-                .chat-panel:where(.deck-corners).log-folded .input-row {
+                .bar.bar .input-row {
                     flex: 1 1 auto;
                     min-width: 0;
                     padding-top: 0;
                     border-top-color: transparent;
                 }
 
-                .chat-panel:where(.deck-corners).log-folded .log-head {
+                .bar.bar .log-head {
                     order: 1;
                     flex: none;
                     min-height: 0;
@@ -1575,15 +1577,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                    canvas box) rather than the viewport's. */
                 width: min(30em, 100%);
                 max-width: 100%;
-            }
-
-            /* A touch screen on its side docks it along the top, where the
-               full measure ran over the floor pill: there it takes ~40% of
-               the screen. */
-            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                .chat-panel:where(.deck-corners).in-dock {
-                    width: min(30em, 42vw);
-                }
             }
 
             /*
@@ -1615,16 +1608,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 }
             }
 
-            /* On its side the transcript has no cap of its own: it takes the
-               whole room the deck publishes (owner 2026-12-06: "taller when
-               the screen has room"), not the 14em / 36dvh a phone held
-               upright keeps, and the panel still stops at that room. */
-            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                .chat-panel:where(.deck-corners).in-dock .chat-log {
-                    max-height: none;
-                }
-            }
-
             /*
              * ── On its side: the left (owner 2026-12-09, 2026-12-23) ──────
              *
@@ -1641,7 +1624,15 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
              * row's, whose first control is R. Placement is
              * PhoneLayoutService.chatLogPlacement's.
              */
+            /* The transcript has no cap of its own there: it takes the whole
+               room the deck publishes (owner 2026-12-06: "taller when the
+               screen has room"), not the 14em / 36dvh a phone held upright
+               keeps, and the panel still stops at that room. */
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                .chat-panel:where(.deck-corners).in-dock .chat-log {
+                    max-height: none;
+                }
+
                 .chat-panel.in-dock.dock-left {
                     width: 100%;
                     min-width: 0;
@@ -1654,13 +1645,18 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                not three, so the transcript gets the height: the lines, then
                the footer with the corner arrow (and the channels) at its
                end. The head comes first in the document and so in the Tab
-               order; the dense flow puts it after the footer in its row. */
-            @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon) {
+               order; the dense flow puts it after the footer in its row.
+               An open panel is .dock-left only on a touch screen on its side
+               with its buttons up, so the height is all there is to ask.
+               .duo is the two-row panel (twoRows), written four times to
+               weigh what .chat-panel.in-dock.dock-left and its state did,
+               and .bar above twice: the sheet has a hard size limit. */
+            @media (max-height: 500px) {
+                .chat-panel.in-dock.dock-left:not(.resting, .in-dungeon) {
                     max-height: var(--lane-room, 48dvh);
                 }
 
-                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon, .tall) {
+                .duo.duo.duo.duo {
                     display: grid;
                     grid-template-columns: minmax(0, 1fr) auto;
                     grid-template-rows: minmax(0, 1fr);
@@ -1670,23 +1666,23 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     gap: 6px;
                 }
 
-                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon, .tall) > * {
+                .duo.duo.duo.duo > * {
                     grid-column: 1 / -1;
                 }
 
-                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon, .tall) > .chat-log {
+                .duo.duo.duo.duo > .chat-log {
                     grid-row: 1;
                     align-self: stretch;
                     min-height: 0;
                 }
 
-                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon, .tall) > .log-head {
+                .duo.duo.duo.duo > .log-head {
                     grid-column: 2;
                     order: 1;
                     min-height: 0;
                 }
 
-                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon, .tall) > .input-row {
+                .duo.duo.duo.duo > .input-row {
                     grid-column: 1;
                     order: 1;
                     min-width: 0;
@@ -1694,7 +1690,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     border-top: 0;
                 }
 
-                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon, .tall) .log-title {
+                .duo.duo.duo.duo .log-title {
                     display: none;
                 }
             }
@@ -1874,6 +1870,11 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             /* The desktop panel's head and body, docked in the corner
                (.dock-start) or moved by the player (.floating, below): both
                wear .tabbed, so these are written once for the two. */
+            .chat-panel.tabbed {
+                /* One button of the strip. The em is the reader's own. */
+                --chat-strip-btn: max(24px, 1.1em);
+            }
+
             .chat-panel.tabbed .log-head {
                 position: absolute;
                 inset: 0 0 auto 0;
@@ -1913,7 +1914,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 /* Half its own height up (its min-height, above), by 'top'
                    rather than a transform: the button's press offset is a
                    transform, which would replace this one mid-click. */
-                top: calc(var(--chat-strip-btn, max(24px, 1.1em)) / -2);
+                top: calc(var(--chat-strip-btn) / -2);
                 pointer-events: auto;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
             }
@@ -1923,7 +1924,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             .chat-panel.tabbed .channel-group {
-                right: calc(#{design-em(14px)} + var(--chat-strip-btn, max(24px, 1.1em)) + #{design-em(6px)});
+                right: calc(#{design-em(14px)} + var(--chat-strip-btn) + #{design-em(6px)});
                 margin-left: 0;
             }
 
@@ -2000,15 +2001,15 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             .chat-panel.with-handles .log-fold {
-                right: calc(var(--chat-strip-btn, max(24px, 1.1em)) + #{design-em(6px)});
+                right: calc(var(--chat-strip-btn) + #{design-em(6px)});
             }
 
             .chat-panel.with-handles .chat-move {
-                right: calc(2 * var(--chat-strip-btn, max(24px, 1.1em)) + #{design-em(12px)});
+                right: calc(2 * var(--chat-strip-btn) + #{design-em(12px)});
             }
 
             .chat-panel.with-handles .channel-group {
-                right: calc(3 * var(--chat-strip-btn, max(24px, 1.1em)) + #{design-em(18px)});
+                right: calc(3 * var(--chat-strip-btn) + #{design-em(18px)});
             }
 
             /* The strip on a touch screen (a tablet with its touch buttons
@@ -2222,6 +2223,15 @@ export class ChatWidgetComponent {
      */
     protected readonly tallContent = computed(
         () => this.quickOpen() || this.actionsFor() !== null || this.keyboardOpen() || this.friendsChannel(),
+    );
+
+    /** Open top left, off a floor, with nothing taller than its lines: on a phone, two rows (`.duo`). */
+    protected readonly twoRows = computed(
+        () =>
+            this.logPlacement() === 'left' &&
+            this.chat.panelOpen() &&
+            !this.store.dungeonActive() &&
+            !this.tallContent(),
     );
 
     /** The docked panel is the bottom-left corner's own, with its tab and strip (`.dock-start`). */
