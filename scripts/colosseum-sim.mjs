@@ -10,7 +10,8 @@
  *   calibrate  re-measure the bank on fresh seeds + mirror fairness
  *   items      report: what one seed or orb stack, and one kit piece, adds to an army's win share, per bout
  *   runs       the army bots over whole runs through the receipt, every bout really simulated;
- *              --check fails when a §13.2 target is missed
+ *              --check names every §13.2 target missed and exits 1; when all pass it prints
+ *              the `opponentLevelGapCheckedOn` line to paste into balance.config.ts
  *   curve      the reference army's win share per bout at army levels around `armyLevel`, and the
  *              opponent gap each bout's target share wants (the tuning aid for `opponentLevelGap`)
  *   roster     species per side, and repeats per run over real cards (one process)
@@ -22,7 +23,8 @@
  *
  * Reports land in node_modules/.cache/colosseum/*.txt (COLOSSEUM_OUT overrides).
  * `runs` reads COLOSSEUM_RUNS (2000 a bot), COLOSSEUM_ORACLE_RUNS (300) and
- * COLOSSEUM_BOTS (a comma list) from the environment.
+ * COLOSSEUM_BOTS (a comma list) from the environment. COLOSSEUM_ORACLE_RUNS=0
+ * cuts the check from about 3 hours to 8 minutes and still checks every target.
  */
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -99,6 +101,16 @@ async function run(cmd) {
     }
     process.stdout.write(`\n== ${cmd} (${((Date.now() - t0) / 1000).toFixed(0)}s, ${SHARDED.has(cmd) ? shards : 1} process(es)) ==\n`);
     process.stdout.write(readFileSync(join(out, `${cmd}.txt`), 'utf8'));
+    if (cmd === 'runs' && check) {
+        const missed = JSON.parse(readFileSync(join(out, 'runs.json'), 'utf8')).checks.filter(c => !c.pass);
+        if (missed.length > 0) {
+            throw new Error(
+                `\nruns --check missed ${missed.length} target(s):\n` +
+                    missed.map(c => `  ${c.name}: ${c.value} (target ${c.target})`).join('\n') +
+                    '\nIf this was a full check, tune opponentLevelGap (doc 64 §13.2) and run it again; leave opponentLevelGapCheckedOn as it is.',
+            );
+        }
+    }
 }
 
 const order = command === 'all' ? ['bank', 'calibrate', 'items', 'runs', 'bench'] : [command];

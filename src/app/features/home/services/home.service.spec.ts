@@ -39,7 +39,10 @@ import {
 class FakeAuth {
     accountVersion = 0;
     signedIn = false;
+    account = 7;
     isSignedIn(): boolean { return this.signedIn; }
+    resolving(): boolean { return false; }
+    user() { return this.signedIn ? { id: this.account, email: '' } : null; }
     async renewSession(): Promise<boolean> {
         return false;
     }
@@ -858,6 +861,8 @@ function sessionHome(signedIn = true) {
     const auth = {
         accountVersion: 0,
         isSignedIn: () => state(),
+        resolving: () => false,
+        user: () => (state() ? { id: 7, email: '' } : null),
         renewSession: async () => false,
         retire: () => state.set(false),
     };

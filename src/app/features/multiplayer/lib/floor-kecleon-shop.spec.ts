@@ -237,6 +237,32 @@ describe('co-op Kecleon shop authority', () => {
         ]);
     });
 
+    // In-game report 2026-12-23: a ware thrown off the carpet, stepped onto
+    // and put back (`TurnEngine.returnWares`), as the host's ledger hears it.
+    it.each([GUEST, HOST])('a ware %s threw off the carpet can be taken back up and returned', shopper => {
+        const DOOR: GridPos = { x: 4, y: 5 };
+        const host = new FloorHost(3);
+        let state = shopState();
+        state = send(host, state, shopper, { kind: 'claimItem', at: WARE, itemKey: 'oran_berry' }).state;
+        state = send(host, state, shopper, { kind: 'dropItem', at: DOOR, itemKey: 'oran_berry', count: 1 }).state;
+        expect(shopDebtFor(state, shopper)).toHaveLength(1);
+        // The player's own stack came to rest on the empty shelf tile
+        state = send(host, state, shopper, { kind: 'dropItem', at: WARE, itemKey: 'iron_thorn', count: 3 }).state;
+
+        state = send(host, state, shopper, { kind: 'claimItem', at: DOOR, itemKey: 'oran_berry' }).state;
+        state = send(host, state, shopper, {
+            kind: 'kecleonCheckout', action: 'returned', items: [WARE], transactionId: 1,
+        }).state;
+        // …and is laid beside it once the ware is back
+        state = send(host, state, shopper, { kind: 'dropItem', at: { x: 3, y: 5 }, itemKey: 'iron_thorn', count: 3 }).state;
+
+        expect(shopDebtFor(state, shopper)).toEqual([]);
+        expect(floorItemAt(state, WARE)).toMatchObject({ itemKey: 'oran_berry', shopPrice: 120, by: undefined });
+        expect(floorItemAt(state, DOOR)?.by).toBe(shopper);
+        expect(floorItemAt(state, { x: 3, y: 5 })).toMatchObject({ itemKey: 'iron_thorn', count: 3 });
+        expect(host.validate(state, shopper, { kind: 'kecleonTheft', cause: 'unpaid' })).toEqual([]);
+    });
+
     it('allows an assault without debt but refuses a fabricated unpaid theft', () => {
         const host = new FloorHost(3);
         const state = shopState();

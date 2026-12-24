@@ -1140,13 +1140,15 @@ describe('player wiki lines the #5448 audits corrected', () => {
         expect(recruiting).toContain('one from the weekly raid or a trial of the Pit');
         expect(recruiting).toContain('the log tells the one who was passed over why');
         expect(recruiting).toContain('A beaten boss that is not shiny can join only on a later visit');
-        expect(recruiting).toContain('A swarm boss never asks to join');
+        expect(recruiting).toContain('A boss that fights as a group (Tiny Woods’ Bidoof, Mt. Steel’s Meltan) asks to join only if it is shiny. A shiny one always asks.');
+        expect(recruiting).not.toMatch(/swarm boss/i);
         const bossRow = SHINY_TABLE.rows[1][2];
         expect(bossRow).not.toContain('One of each boss species');
         expect(bossRow).toContain('always asks to join');
         expect(bossRow).toContain('even if you already have that boss');
         expect(bossRow).toContain('In a party, a teammate who already has it is not asked');
-        expect(bossRow).toContain('Never a swarm boss');
+        expect(bossRow).toContain('In a group boss, only the shiny ones ask.');
+        expect(bossRow).not.toMatch(/swarm boss/i);
         // A shiny boss asks on the first clear too (owner 2026-12-23)
         expect(recruiting).toContain('A shiny boss always asks');
         expect(bossRow).toContain('Yes. A shiny boss you beat always asks to join');
@@ -1369,6 +1371,25 @@ describe('Marowak’s Colosseum manual', () => {
         for (const word of ['run', 'card', 'army', 'Placing', 'control', 'Kit', 'Seeds and orbs', 'Prizes']) {
             expect(titles).toContain(word);
         }
+    });
+
+    it('opens on a summary of at most 90 words, its numbers from BALANCE (doc 64, finding 11)', () => {
+        const topic = section('colosseum').topics[0]!;
+        expect(topic.title).toBe('In short');
+        // Bullets only: a table, a note or a figure would push the rest of the page down.
+        expect(Object.keys(topic).sort()).toEqual(['bullets', 'title']);
+        const text = topic.bullets!.join(' ');
+        expect(`${topic.title} ${text}`.split(/\s+/).length).toBeLessThanOrEqual(90);
+        expect(text).toContain(`Pay ${C.entryFee.toLocaleString('en')} Poké and pick one of ${C.starterOffers} starters`);
+        expect(text).toContain(`Fight ${C.bouts} bouts`);
+        expect(text).toContain('take one more Pokémon');
+        expect(text).toContain(`You have ${C.hearts} hearts`);
+        expect(text).toContain('cash out to keep it');
+        expect(text).toContain(`the Final’s ${C.finalPrize.toLocaleString('en')} P prize`);
+        // "Any bout" holds only while control is not rationed; the button is named as the HUD names it.
+        expect(text).toContain(`press Take control, from turn ${C.hopInBellTurns[1]} of any bout`);
+        expect(C.hopInPerRun).toBeGreaterThanOrEqual(C.bouts);
+        expect(enText('story.colosseum.control.take')).toMatch(/^Take control\b/);
     });
 
     it('names the run’s numbers from BALANCE', () => {

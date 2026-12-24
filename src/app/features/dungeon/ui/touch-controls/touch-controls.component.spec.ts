@@ -17,6 +17,9 @@ import { claimCanvasTouches, virtualGamepad } from '../../../../shared/lib/input
 import {
     NOTCH_VECTORS,
     applyStickDeadZone,
+    dpadArm,
+    dpadChord,
+    dpadNotch,
     snapStickToNotch,
     stickNotch,
     STICK_DEAD_ZONE,
@@ -756,6 +759,388 @@ describe('TouchControlsComponent face layout', () => {
                 expect(presses, `${layout} ${key}`).toEqual([expected[key].index]);
             }
         }
+    });
+});
+
+/**
+ * Settings, Touch controls: D-pad (player request #7600). A fixed cross in
+ * the stick's box: a plain tap is a step, a hold is a real pad's held d-pad
+ * button (ngx-ui's repeat, 250 / 250), and gameplay reads the left stick at
+ * full tilt, so walking, turning and running keep the stick's rules.
+ */
+describe('TouchControlsComponent D-pad', () => {
+    /** The drawn pad on a phone on its side: 110px, its center at (79, 317). */
+    const PAD = { left: 24, top: 262, size: 110 };
+    const CENTER = { x: 79, y: 317 };
+    const { DPAD_UP, DPAD_RIGHT, DPAD_DOWN, DPAD_LEFT } = LibGamepadButton;
+
+    let fixture: ComponentFixture<TouchControlsComponent>;
+    let root: HTMLElement;
+    let base: HTMLElement;
+    let canvas: HTMLCanvasElement;
+    let settings: UiSettingsService;
+    /** What the UI world heard, in order: +button, -button. */
+    let events: string[];
+    let uiStick: [number, number];
+    let menuSteps: number;
+    /** Frames the game has asked for; `frame()` draws one. */
+    let frames: Map<number, FrameRequestCallback>;
+    const frame = () => {
+        const due = [...frames.values()];
+        frames.clear();
+        for (const callback of due) callback(0);
+    };
+
+    function create(gamepad?: object): void {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: enInstant } },
+                { provide: IssueReportInputService, useValue: { open: () => true } },
+                { provide: DialogService, useValue: { hasOpenDialogs: signal(false) } },
+                ...(gamepad ? [{ provide: LibGamepadService, useValue: gamepad }] : []),
+            ],
+        });
+        settings = TestBed.inject(UiSettingsService);
+        settings.setTouchPad('dpad');
+        fixture = TestBed.createComponent(TouchControlsComponent);
+        fixture.detectChanges();
+        root = fixture.nativeElement as HTMLElement;
+        base = root.querySelector<HTMLElement>('.stick-base')!;
+        vi.spyOn(base, 'getBoundingClientRect').mockReturnValue(new DOMRect(PAD.left, PAD.top, PAD.size, PAD.size));
+        canvas = document.createElement('canvas');
+        document.body.append(root, canvas);
+    }
+
+    beforeEach(() => {
+        events = [];
+        uiStick = [0, 0];
+        menuSteps = 0;
+        frames = new Map();
+        let id = 0;
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => (frames.set(++id, callback), id));
+        vi.stubGlobal('cancelAnimationFrame', (handle: number) => frames.delete(handle));
+    });
+
+    afterEach(() => {
+        fixture.destroy();
+        canvas.remove();
+        root.remove();
+        vi.unstubAllGlobals();
+        TestBed.resetTestingModule();
+    });
+
+    const stub = () => ({
+        setVirtualButton: (b: number, p: boolean) => events.push(`${p ? '+' : '-'}${b}`),
+        setVirtualStick: (x: number, y: number) => (uiStick = [x, y]),
+    });
+    const axes = () => virtualGamepad()!.axes.slice(0, 2);
+    /** A pointer `dx`, `dy` px from the pad's center. */
+    const pointer = (type: string, dx: number, dy: number, target: EventTarget = base, pointerId = 1) => {
+        const event = new PointerEvent(type, {
+            bubbles: true, cancelable: true, clientX: CENTER.x + dx, clientY: CENTER.y + dy, pointerId,
+        });
+        target.dispatchEvent(event);
+        fixture.detectChanges();
+        return event;
+    };
+    const litArms = () => [...root.querySelectorAll('.arm')].map((arm, i) => (arm.classList.contains('on') ? i : -1)).filter(i => i >= 0);
+
+    it('draws the cross in the stick box, and swaps with the stick at once', () => {
+        create(stub());
+        expect(base.classList.contains('dpad')).toBe(true);
+        expect(root.querySelectorAll('.arm')).toHaveLength(4);
+        expect(root.querySelector('.stick-knob')).toBeNull();
+        expect(base.getAttribute('aria-label')).toBe('Move');
+        settings.setTouchPad('stick');
+        fixture.detectChanges();
+        expect(root.querySelector('.cross')).toBeNull();
+        expect(root.querySelector('.stick-knob')).not.toBeNull();
+        expect(root.querySelector('.stick-base')).toBe(base);
+    });
+
+    it('steps on a plain tap, with no swipe, and does not move to the finger', () => {
+        create(stub());
+        const down = pointer('pointerdown', 0, 40);
+        expect(down.defaultPrevented).toBe(true);
+        expect(events).toEqual([`+${DPAD_DOWN}`]);
+        expect(axes()).toEqual([0, 1]);
+        expect(uiStick).toEqual([0, 1]);
+        expect(base.classList.contains('planted')).toBe(false);
+        expect(base.style.left).toBe('');
+        expect(litArms()).toEqual([2]);
+        frame();
+        frame();
+        pointer('pointerup', 0, 40);
+        expect(events).toEqual([`+${DPAD_DOWN}`, `-${DPAD_DOWN}`]);
+        expect(axes()).toEqual([0, 0]);
+        expect(uiStick).toEqual([0, 0]);
+        expect(litArms()).toEqual([]);
+    });
+
+    it('keeps a tap shorter than a frame on the pad until gameplay has polled it, and no longer', () => {
+        create(stub());
+        pointer('pointerdown', 40, 0);
+        pointer('pointerup', 40, 0);
+        expect(events).toEqual([`+${DPAD_RIGHT}`, `-${DPAD_RIGHT}`]);
+        expect(axes()).toEqual([1, 0]);
+        frame();
+        expect(axes()).toEqual([1, 0]);
+        frame();
+        expect(axes()).toEqual([0, 0]);
+        // Two quick taps: the second press owns the pad, not the first's release.
+        pointer('pointerdown', 40, 0);
+        pointer('pointerup', 40, 0);
+        pointer('pointerdown', -40, 0);
+        frame();
+        frame();
+        expect(axes()).toEqual([-1, 0]);
+        pointer('pointerup', -40, 0);
+        expect(axes()).toEqual([0, 0]);
+    });
+
+    it('repeats a held arm in a menu like a real pad: 250ms, then every 250ms', () => {
+        vi.useFakeTimers();
+        try {
+            create();
+            const pad = TestBed.inject(LibGamepadService);
+            pad.registerAction('menuDown', { gamepad: { buttons: [DPAD_DOWN] } });
+            pad.onAction('menuDown').subscribe(() => menuSteps++);
+            vi.advanceTimersByTime(1000); // past any confirm grace
+            pointer('pointerdown', 0, 40);
+            expect(menuSteps).toBe(1);
+            vi.advanceTimersByTime(249);
+            expect(menuSteps).toBe(1);
+            vi.advanceTimersByTime(1);
+            expect(menuSteps).toBe(2);
+            vi.advanceTimersByTime(500);
+            expect(menuSteps).toBe(4);
+            pointer('pointerup', 0, 40);
+            vi.advanceTimersByTime(2000);
+            expect(menuSteps).toBe(4);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('slides from one arm to the next without lifting, off the pad included', () => {
+        create(stub());
+        pointer('pointerdown', 0, -40);
+        pointer('pointermove', 40, 0);
+        expect(events).toEqual([`+${DPAD_UP}`, `-${DPAD_UP}`, `+${DPAD_RIGHT}`]);
+        expect(axes()).toEqual([1, 0]);
+        pointer('pointermove', 300, 20, document.body);
+        expect(axes()).toEqual([1, 0]);
+        expect(events).toHaveLength(3);
+        pointer('pointermove', -40, 0);
+        expect(events.slice(3)).toEqual([`-${DPAD_RIGHT}`, `+${DPAD_LEFT}`]);
+    });
+
+    it('walks diagonally from a corner, lighting both arms, while a menu gets one arm', () => {
+        create(stub());
+        pointer('pointerdown', 45, 40);
+        expect(axes()[0]).toBeCloseTo(Math.SQRT1_2);
+        expect(axes()[1]).toBeCloseTo(Math.SQRT1_2);
+        expect(litArms()).toEqual([1, 2]);
+        expect(events).toEqual([`+${DPAD_RIGHT}`]);
+        pointer('pointerup', 45, 40);
+        // Sliding from an arm into the corner beside it is no extra step.
+        events = [];
+        pointer('pointerdown', 0, 40);
+        pointer('pointermove', 45, 40);
+        expect(events).toEqual([`+${DPAD_DOWN}`]);
+    });
+
+    // [notch, dx sign, dy sign, the two arms lit, the two menu buttons]
+    const CORNERS = [
+        ['up-right', 1, -1, [0, 1], [DPAD_UP, DPAD_RIGHT]],
+        ['down-right', 1, 1, [1, 2], [DPAD_RIGHT, DPAD_DOWN]],
+        ['down-left', -1, 1, [2, 3], [DPAD_DOWN, DPAD_LEFT]],
+        ['up-left', -1, -1, [0, 3], [DPAD_UP, DPAD_LEFT]],
+    ] as const;
+
+    // 18px off each way is right between two arrows, inside the middle third; 60 is past the drawn cross.
+    it.each(CORNERS)('goes %s from a tap between the two arrows, lights both, and steps a menu once', (_, sx, sy, arms, buttons) => {
+        create(stub());
+        for (const reach of [18, 40, 60]) {
+            events = [];
+            expect(pointer('pointerdown', sx * reach, sy * reach, reach > 55 ? canvas : base).defaultPrevented).toBe(true);
+            expect(axes().map(Math.sign), `${reach}px`).toEqual([sx, sy]);
+            expect(axes().every(axis => Math.abs(axis) > 0.3)).toBe(true); // `padDirection`'s threshold, each axis
+            expect(litArms(), `${reach}px`).toEqual(arms);
+            frame();
+            frame();
+            pointer('pointerup', sx * reach, sy * reach);
+            expect(axes()).toEqual([0, 0]);
+            expect(litArms()).toEqual([]);
+            expect(events).toHaveLength(2);
+            expect(buttons.map(button => `+${button}`)).toContain(events[0]);
+            expect(events[1]).toBe(events[0].replace('+', '-'));
+        }
+    });
+
+    it.each(CORNERS)('goes %s from a finger on each arm, and back to one arm when either lets go', (_, sx, sy, arms) => {
+        create(stub());
+        for (const [first, second] of [[[sx * 40, 0], [0, sy * 40]], [[0, sy * 40], [sx * 40, 0]]]) {
+            for (const lifted of [1, 2]) {
+                events = [];
+                pointer('pointerdown', first[0], first[1], base, 1);
+                const before = [...events];
+                expect(pointer('pointerdown', second[0], second[1], base, 2).defaultPrevented).toBe(true);
+                expect(axes().map(Math.sign)).toEqual([sx, sy]);
+                expect(litArms()).toEqual(arms);
+                expect(events).toEqual(before); // a menu took its step from the first finger
+                frame();
+                frame();
+                const [gone, left] = lifted === 1 ? [first, second] : [second, first];
+                pointer('pointerup', gone[0], gone[1], base, lifted);
+                expect(axes()).toEqual(left.map(Math.sign));
+                expect(litArms()).toHaveLength(1);
+                // The finger left does not resend its place as a menu step.
+                pointer('pointermove', left[0], left[1], base, 3 - lifted);
+                expect(events.filter(event => event.startsWith('+'))).toEqual(before);
+                pointer('pointerup', left[0], left[1], base, 3 - lifted);
+                expect(axes()).toEqual([0, 0]);
+                expect(events).toEqual([before[0], before[0].replace('+', '-')]);
+            }
+        }
+    });
+
+    it('steps a menu again when the finger left turns, or a new one lands', () => {
+        create(stub());
+        const chordThenRight = () => {
+            events = [];
+            pointer('pointerdown', 0, -40, base, 1);
+            pointer('pointerdown', 40, 0, base, 2);
+            pointer('pointerup', 0, -40, base, 1);
+            expect(events).toEqual([`+${DPAD_UP}`, `-${DPAD_UP}`]);
+        };
+        chordThenRight();
+        pointer('pointermove', 0, 40, base, 2);
+        expect(events.slice(2)).toEqual([`+${DPAD_DOWN}`]);
+        pointer('pointerup', 0, 40, base, 2);
+        chordThenRight();
+        pointer('pointerdown', 0, -40, base, 3);
+        expect(events.slice(2)).toEqual([`+${DPAD_UP}`]);
+        expect(axes().map(Math.sign)).toEqual([1, -1]);
+        pointer('pointerup', 40, 0, base, 2);
+        pointer('pointerup', 0, -40, base, 3);
+        expect(events.slice(2)).toEqual([`+${DPAD_UP}`, `-${DPAD_UP}`]);
+    });
+
+    it('keeps a second finger tapped within a frame as a diagonal until gameplay has polled it', () => {
+        create(stub());
+        pointer('pointerdown', 0, -40, base, 1);
+        frame();
+        frame();
+        pointer('pointerdown', 40, 0, base, 2);
+        pointer('pointerup', 40, 0, base, 2);
+        expect(axes().map(Math.sign)).toEqual([1, -1]);
+        frame();
+        frame();
+        expect(axes()).toEqual([0, -1]);
+    });
+
+    it('draws no disc behind the cross and keeps the box square to a touch', () => {
+        create(stub());
+        // Read as CSS (jsdom lays nothing out): one two-class rule clears the
+        // disc, and no other rule for the D-pad brings one back.
+        const css = readFileSync(
+            join((globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '',
+                'src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts'), 'utf8',
+        ).replace(/\/\*[\s\S]*?\*\//g, '');
+        const rules = [...css.matchAll(/\.stick-base\.dpad[^{]*\{([^}]*)\}/g)];
+        expect(rules).toHaveLength(1);
+        for (const line of ['border-color: transparent', 'border-radius: 0', 'background: none', 'box-shadow: none']) {
+            expect(rules[0][1]).toContain(`${line};`);
+        }
+        expect(root.querySelector('.cross-halo')).not.toBeNull();
+        expect(root.querySelector('.cross-body')).not.toBeNull();
+    });
+
+    it('takes an arm of 44px though a phone on its side draws 110px, and leaves the rest to the game', () => {
+        create(stub());
+        const edge = (3 * BALANCE.touchDpad.armMinPx) / 2;
+        expect(BALANCE.touchDpad.armMinPx).toBeGreaterThanOrEqual(44);
+        const past = pointer('pointerdown', edge - 1, 0, canvas); // past the drawn rim, on the canvas
+        expect(past.defaultPrevented).toBe(true);
+        expect(axes()).toEqual([1, 0]);
+        frame();
+        frame();
+        pointer('pointerup', edge - 1, 0, canvas);
+        for (const [dx, dy, target] of [[edge + 2, 0, canvas], [0, -edge - 2, canvas], [edge + 2, 0, base.parentElement!]] as const) {
+            expect(pointer('pointerdown', dx, dy, target).defaultPrevented).toBe(false);
+            expect(axes()).toEqual([0, 0]);
+        }
+        // A HUD button drawn over the rim keeps its own tap.
+        const hud = document.createElement('button');
+        document.body.append(hud);
+        expect(pointer('pointerdown', edge - 1, 0, hud).defaultPrevented).toBe(false);
+        hud.remove();
+    });
+
+    it('lets go of a held arm when the setting changes or the deck goes away', () => {
+        create(stub());
+        pointer('pointerdown', 0, 40);
+        settings.setTouchPad('stick');
+        fixture.detectChanges();
+        expect(events).toEqual([`+${DPAD_DOWN}`, `-${DPAD_DOWN}`]);
+        expect(axes()).toEqual([0, 0]);
+        settings.setTouchPad('dpad');
+        fixture.detectChanges();
+        // A tap gameplay has not read yet does not stay held either.
+        pointer('pointerdown', 40, 0);
+        pointer('pointerup', 40, 0);
+        settings.setTouchPad('stick');
+        fixture.detectChanges();
+        expect(axes()).toEqual([0, 0]);
+        settings.setTouchPad('dpad');
+        fixture.detectChanges();
+        pointer('pointerdown', 40, 0);
+        fixture.destroy();
+        expect(events.at(-1)).toBe(`-${DPAD_RIGHT}`);
+        expect(virtualGamepad()).toBeNull();
+    });
+});
+
+describe('dpadNotch / dpadArm', () => {
+    it('gives the arms their sides, and the corners and the way to them to the diagonals', () => {
+        const cells: [number, number, number | null][] = [
+            [0, -0.9, 0], [0.9, -0.9, 1], [0.9, 0, 2], [0.9, 0.9, 3], [0, 0.9, 4], [-0.9, 0.9, 5], [-0.9, 0, 6], [-0.9, -0.9, 7],
+            [0.3, 0.1, 2], [-0.1, -0.3, 0],
+            [0.3, -0.3, 1], [0.3, 0.2, 3], [-0.27, -0.27, 7], [0.36, -0.5, 1], // between two arrows, the middle included
+            [0.2, -0.64, 0], [0.64, 0.2, 2], // an arrow's own edge is its arm
+            [0, 0, null], [0.05, 0.05, null],
+            [0.32, -0.9, 0], [0.35, -0.9, 1], // an arm is a third of the pad wide
+            [6, 1, 2], [6, 6, 3], // slid off the pad
+        ];
+        for (const [x, y, notch] of cells) expect(dpadNotch(x, y), `${x},${y}`).toBe(notch);
+    });
+
+    it('adds up several fingers as buttons do, the newer of two opposite arms winning', () => {
+        expect(dpadChord([])).toBeNull();
+        expect(dpadChord([null, 2])).toBe(2);
+        expect(dpadChord([0, 2])).toBe(1);
+        expect(dpadChord([6, 4])).toBe(5);
+        expect(dpadChord([0, 1])).toBe(1);
+        expect(dpadChord([0, 4])).toBe(4);
+        expect(dpadChord([4, 0])).toBe(0);
+        expect(dpadChord([2, 0, 6])).toBe(7);
+    });
+
+    it('holds a direction a little past its line, so a resting thumb does not flicker', () => {
+        expect(dpadNotch(0.36, -0.9)).toBe(1);
+        expect(dpadNotch(0.36, -0.9, 0)).toBe(0);
+        expect(dpadNotch(0.5, -0.9, 0)).toBe(1);
+        expect(dpadNotch(0.31, -0.9, 1)).toBe(1);
+    });
+
+    it('steps a menu by the arm already held on a diagonal, or the one further along', () => {
+        expect(dpadArm(4, 0, 1, null)).toBe(4);
+        expect(dpadArm(3, 0.9, 0.5, 4)).toBe(4);
+        expect(dpadArm(3, 0.9, 0.5, 0)).toBe(2);
+        expect(dpadArm(3, 0.5, 0.9, null)).toBe(4);
+        expect(dpadArm(7, -0.5, -0.9, null)).toBe(0);
+        expect(dpadArm(7, -0.9, -0.5, null)).toBe(6);
     });
 });
 

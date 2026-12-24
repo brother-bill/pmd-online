@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import {
+    ROSTER_ROWS,
     ROSTER_ROW_ERRORS,
     RosterChangesRequestSchema,
     rosterEntryHash,
@@ -12,6 +13,7 @@ import {
 import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
+import type { SaveApiRequest } from '../../../../../testing/fake-pmd-save';
 import type { PmdApiAnswer } from '../../../../../testing/pmd-api-testing';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DatabaseService, saveCollections } from '../../database/database.service';
@@ -27,7 +29,7 @@ addRxPlugin(RxDBMigrationSchemaPlugin);
 
 type Entry = PmdSaveBlob['roster'][number];
 
-/** One slot's rows, answering `POST /pmd/roster/changes` as the contract says (`roster-rows.ts`). */
+/** One slot's rows, answering both `/pmd/roster` routes as the contract says (`roster-rows.ts`). */
 export class FakeRosterServer {
     generation = 0;
     cap = 1_000;
@@ -38,7 +40,53 @@ export class FakeRosterServer {
     readonly refuse: (PmdApiAnswer | 'offline')[] = [];
     /** Holds each answer back until it resolves. */
     gate: Promise<unknown> | null = null;
-    private seq = 0;
+    /** The highest `seq` the slot holds. */
+    seq = 0;
+
+    /** The account the session's cookies are for. */
+    account = 696;
+    /** Rows to a page, whatever the request allows: a spec's roster is small. */
+    pageSize: number = ROSTER_ROWS.maxPage;
+    /** Tombstones below this are swept: a `since` under it is answered 410. */
+    floorSeq = 0;
+    /** The `since` of every page asked for, answered or not. */
+    readonly pulls: number[] = [];
+    /** Answers instead of the rules, one per page, while there are any. */
+    readonly refusePulls: (PmdApiAnswer | 'offline' | null)[] = [];
+    /** Runs once a page has been read and before it is answered. */
+    pageRead: (() => unknown) | null = null;
+
+    /** What every save answer says of the rows. */
+    get said() {
+        return { generation: this.generation, seq: this.seq };
+    }
+
+    respond({ method, url, body }: SaveApiRequest): Promise<PmdApiAnswer | 'offline'> {
+        return method === 'GET' ? this.page(new URL(url, 'https://api.test').searchParams) : this.answer(body);
+    }
+
+    private async page(query: URLSearchParams): Promise<PmdApiAnswer | 'offline'> {
+        const since = Number(query.get('since') ?? 0);
+        const limit = Math.min(this.pageSize, Number(query.get('limit') ?? ROSTER_ROWS.maxPage));
+        this.pulls.push(since);
+        const refusal = this.refusePulls.shift();
+        if (refusal) return refusal;
+        if (Number(query.get('generation')) !== this.generation) {
+            return { status: 409, body: { code: 'save.superseded', generation: this.generation } };
+        }
+        if (since > 0 && since < this.floorSeq) return { status: 410, body: { code: ROSTER_ROW_ERRORS.sinceTooOld } };
+        const after = [...this.rows.values()].filter(row => row.seq > since).sort((a, b) => a.seq - b.seq);
+        const read = after.slice(0, limit);
+        const body = {
+            slot: 1, generation: this.generation, accountId: this.account,
+            rows: read.filter(row => since > 0 || row.entry),
+            nextSince: read.at(-1)?.seq ?? since,
+            hasMore: after.length > read.length,
+            floorSeq: this.floorSeq,
+        };
+        await this.pageRead?.();
+        return { body };
+    }
 
     get changes(): RosterRowChange[] {
         return this.batches.flatMap(batch => batch.changes);

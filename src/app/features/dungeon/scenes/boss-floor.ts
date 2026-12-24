@@ -170,6 +170,14 @@ const RAID_NO_CREDIT_KEYS: Readonly<Partial<Record<string, string>>> = {
     'daily-cap': 'story.register.prize.no-credit.daily-cap',
 };
 
+/** One shiny of a boss that fights as a group, as it joins. */
+export interface BossGroupMember {
+    /** Its spawn slot. */
+    readonly slot: number;
+    /** Every other shiny of its group has already joined on this run. */
+    readonly last: boolean;
+}
+
 /**
  * What the boss floor borrows from `DungeonScene` (doc 03 §1). The scene
  * builds it as live getters over its own fields (`DungeonScene.bossFloorHost`),
@@ -280,10 +288,10 @@ export interface BossFloorHost {
     initTurnSystem(playerSpawnX: number, playerSpawnY: number, freshEntry?: boolean): Promise<void>;
     advanceFloor(): Promise<void>;
     seedFloorSyncEnemies(): void;
-    /** This floor's boss is joining, or its Pit trial paying: on the run and, durably, its parked row and the save; false takes it back. */
-    noteBossTaken(taken: boolean): Promise<void>;
-    /** Did this floor's boss already join on this run, or its Pit trial already pay? */
-    bossTaken(): Promise<boolean>;
+    /** This floor's boss is joining, or its Pit trial paying: on the run and, durably, its parked row and the save; false takes it back. `member`: one shiny of a group boss. */
+    noteBossTaken(taken: boolean, member?: BossGroupMember): Promise<void>;
+    /** Did this floor's boss (or, of a group boss, the member in `slot`) already join on this run, or its Pit trial already pay? */
+    bossTaken(slot?: number): Promise<boolean>;
     refreshLeaderSwitchLock(): void;
     resyncPlayerGrid(from: GridPosition): void;
     /** Warm the speakers' portraits, waiting at most `BALANCE.cutsceneAssets.portraitWaitMs`. */
@@ -434,14 +442,22 @@ export class BossFloor {
     private waveMercy: readonly number[] = [];
     private waveChange: Promise<void> | null = null;
     /**
-     * Whether this arena's guardian (spawn 0) rolled the shiny coat: a pure
-     * hash of the shared run seed, so every party member holds the same
-     * answer. A shiny guardian always asks to join, and joins shiny (owner,
-     * 2026-12-06, #5810), on the player's first clear too (owner,
-     * 2026-12-23). `DungeonScene.returnToHub` reads it for that gate, so the
-     * coat is never rolled a second time there.
+     * The spawn slots of this arena whose boss rolled the shiny coat and may
+     * ask to join: slot 0 for a single guardian, any of them for a boss that
+     * fights as a group (Tiny Woods' Bidoof), none for a story crew of
+     * several. The coat is a pure hash of the shared run seed, so every party
+     * member holds the same answer.
      */
-    guardianShiny = false;
+    shinySlots: readonly number[] = [];
+    /**
+     * Whether a boss of this arena is shiny. A shiny one always asks to join,
+     * and joins shiny (owner, 2026-12-06, #5810), on the player's first clear
+     * too (owner, 2026-12-23). `DungeonScene.returnToHub` reads it for that
+     * gate, so the coat is never rolled a second time there.
+     */
+    get guardianShiny(): boolean {
+        return this.shinySlots.length > 0;
+    }
     private formeChange: Promise<void> | null = null;
     /**
      * Dev tools' "Defeat every enemy" is felling the whole fight
@@ -989,7 +1005,7 @@ export class BossFloor {
         this.bossRewardOwed = this.decideBossRewardOwed();
         this.storyRewardPaid = 0;
         this.bossPassedWithoutFight = false;
-        this.guardianShiny = false;
+        this.shinySlots = [];
         this.bossEncounterState = null;
         this.resultsHeading = null;
     }
@@ -1371,6 +1387,13 @@ export class BossFloor {
             for (const boss of bosses) { grid.remove(boss); boss.destroy(); }
             return [];
         };
+        // A group's shinies (`maybeRecruitBoss`), on the roll each body below
+        // is built with. Read for every slot, so a member already beaten when
+        // the floor is rebuilt still asks. A story crew is not the dungeon's
+        // boss, and none of it asks.
+        if (isSwarm) {
+            this.shinySlots = crew ? [] : arena.bossSpawns.map((_, i) => i).filter(i => this.rollBossShiny(i, def.boss.species, isRaid));
+        }
         for (let i = 0; i < arena.bossSpawns.length; i++) {
             const forme = formeOf(i);
             const wave = waveOf(i);
@@ -1390,9 +1413,9 @@ export class BossFloor {
             // A wave rolls under its place in the whole crew, so the waves
             // after the first never share the first one's roll.
             const bossShiny = this.rollBossShiny(wave !== null ? crewIndexAt(i) : i, speciesAt(i), isRaid);
-            // The coat the recruit offer reads (`maybeRecruitBoss`): only a
-            // single guardian can ask, and that is spawn 0.
-            if (i === 0) this.guardianShiny = bossShiny;
+            // The coat a single guardian's offer reads (`maybeRecruitBoss`);
+            // a group's are read above.
+            if (!isSwarm && i === 0) this.shinySlots = bossShiny ? [0] : [];
             // A shiny boss is announced as the fight opens, with the wild
             // shiny's cue (`DungeonScene.watchShinySightings`): fetched now,
             // so its sound lands on the sparkle.
@@ -3620,11 +3643,20 @@ export class BossFloor {
      *
      * Never twice on one run (owner, 2026-12-23): a boss that joined and was
      * then met again on a resume of its floor asks nothing (`payBossOnce`).
+     *
+     * A boss that fights as a group (Tiny Woods' Bidoof, Mt. Steel's Meltan;
+     * owner, 2026-12-23): only its shiny members ask, each once and with no
+     * roll. A plain one never does, on any visit.
      */
     async maybeRecruitBoss(def: DungeonDef): Promise<void> {
-        if ((def.boss.count ?? 1) > 1) return; // swarm gimmicks aren't recruitable
-        if (await this.host.bossTaken()) return;
         const shiny = this.guardianShiny;
+        const group = (def.boss.count ?? 1) > 1;
+        if (group && !shiny) return;
+        // Who may ask: a group's shinies by slot, or the one guardian.
+        const candidates: readonly (number | undefined)[] = group ? this.shinySlots : [undefined];
+        const asking: (number | undefined)[] = [];
+        for (const slot of candidates) if (!(await this.host.bossTaken(slot))) asking.push(slot);
+        if (asking.length === 0) return;
         const profile = await this.host.saveService.getProfile();
         const leader = await this.host.saveService.getLeader();
         const mods = {
@@ -3642,7 +3674,11 @@ export class BossFloor {
         // boss would otherwise have asked. "In a party" is the run's
         // entrants, the list the boss HP scaling reads.
         const inParty = this.host.session.isActive() && entrantPeers(this.host.session.peers()).length > 0;
-        const owned = await this.host.saveService.hasBossRecruit(def.boss.species);
+        // Read once, before the first offer, and not at all when a shiny of
+        // this group already joined on this run (a resume): the first of two
+        // shinies joining does not stop the second from asking.
+        const joinedBefore = asking.length < candidates.length;
+        const owned = !joinedBefore && (await this.host.saveService.hasBossRecruit(def.boss.species));
         if (!bossOfferOpen({ owned, inParty })) {
             this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.boss-owned-party', {
                 name: def.boss.species,
@@ -3650,6 +3686,19 @@ export class BossFloor {
             return;
         }
 
+        let left = asking.length;
+        for (const slot of asking) {
+            const answer = await this.offerBoss(def, shiny, slot === undefined ? undefined : { slot, last: left === 1 });
+            if (answer === 'full') return; // said once, not once a member
+            if (answer === 'joined') left--;
+        }
+    }
+
+    /**
+     * One boss's offer to join: the roster cap, the question, and the
+     * hand-over. `member` names a group boss's shiny, for its own mark.
+     */
+    private async offerBoss(def: DungeonDef, shiny: boolean, member?: BossGroupMember): Promise<'joined' | 'declined' | 'full'> {
         // Roster cap (doc 28 §4). Refused BEFORE the offer, and the offer is
         // not consumed: declining writes nothing, so a boss that couldn't fit
         // today can still ask on a later revisit once there's room.
@@ -3658,7 +3707,7 @@ export class BossFloor {
                 'story.register.cap.boss',
                 { species: def.boss.species, cap: BALANCE.rosterCap },
             );
-            return;
+            return 'full';
         }
 
         // The player decides, same as a wild recruit (doc 03 §3): a legendary
@@ -3679,7 +3728,7 @@ export class BossFloor {
             this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.boss-declined', {
                 name: def.boss.species,
             });
-            return;
+            return 'declined';
         }
 
         const level = this.host.run.bossLevel();
@@ -3691,7 +3740,7 @@ export class BossFloor {
             isBossRecruit: true,
             ...(shiny ? { shiny: true } : {}),
             origin: 'boss',
-        }));
+        }), member);
         const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
             {
@@ -3702,6 +3751,7 @@ export class BossFloor {
             },
         );
         await firstValueFrom(ref.closed);
+        return 'joined';
     }
 
     /**
@@ -3711,14 +3761,15 @@ export class BossFloor {
      * floor is saved, so a reload in between resumes this very fight. Marked
      * first, no reload can find the Pokémon in the save and the boss still
      * on offer (owner 2026-12-23). A hand-over that fails gives the mark
-     * back: nothing joined, so the resume may ask again.
+     * back: nothing joined, so the resume may ask again. A group boss's
+     * shinies (`member`) are each marked on their own.
      */
-    private async payBossOnce(handOver: () => Promise<unknown>): Promise<void> {
+    private async payBossOnce(handOver: () => Promise<unknown>, member?: BossGroupMember): Promise<void> {
         try {
-            await this.host.noteBossTaken(true);
+            await this.host.noteBossTaken(true, member);
             await handOver();
         } catch (error) {
-            await this.host.noteBossTaken(false).catch(this.host.crashReports.reportRejection('dungeon/boss-taken-back'));
+            await this.host.noteBossTaken(false, member).catch(this.host.crashReports.reportRejection('dungeon/boss-taken-back'));
             throw error;
         }
     }
