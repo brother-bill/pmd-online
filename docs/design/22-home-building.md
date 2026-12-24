@@ -750,6 +750,29 @@ Routes, in the `PmdController` under its class-level `JwtAuthGuard`
   confirm a home exists).
 - `DELETE /api/pmd/homes/mine` — go private.
 
+**The visitor setting is retried until the server has it** (2026-12-24).
+`HomeService.setVisibility` notes the change for the account before it sends
+anything (`features/home/lib/visitor-setting.ts`), and only the answer to
+that very change clears the note. `HomeVisitorRetryService` sends an
+unconfirmed one again:
+
+- at a start, a sign-in and a return to online, and after a try with no
+  answer three times more (`BALANCE.homeVisitorRetry`), then not until the
+  next of those. A confirmed setting sends nothing.
+- The note is in localStorage, one key per account, not in the save: it is
+  about the account's copy on the server, and a save can be restored, reset
+  or swapped for another account's while the note has to stay. It holds the
+  setting, an id per change, the save slot and whether it is still owed.
+- Writes to the server's copy go one at a time, so a publish still out
+  cannot land after the take-down that followed it.
+- A removal needs only the account's session. A home is published only from
+  that account's own reconciled save, in the slot the change was made in.
+- When another save has taken the place of the one the change was made in
+  and the two disagree, the setting that lets in fewer people stands, in the
+  note and in the save.
+- An account with no note yet whose save says private sends one take-down,
+  and its confirmed note keeps later starts quiet.
+
 Client: the road sign's **Directory** tab (sign-in gated for the *friends*
 filter, public browse open to guests) lists homes; picking one loads the
 layout into `PlotScene` in visitor mode, identical to §6.1 with the owner

@@ -80,6 +80,7 @@ import { deviceReportInterceptor } from './core/services/device-report/device-re
 import { provideRosterRows } from './core/services/sync/roster-rows/roster-rows.service';
 import { provideDeviceReport } from './core/services/device-report/device-report.providers';
 import { provideDeviceReportView } from './features/home/services/device-report-view.provider';
+import { provideHomeVisitorRetry } from './features/home/services/home-visitor-retry.service';
 import { provideHome2dOnlyDevice } from './features/home/services/view-2d-only.service';
 import { provideNoSnippetOverlayContainer } from './core/services/dialog/no-snippet-overlay-container';
 import { provideOnlineUnavailableDialog } from './shared/components/dialog/online-unavailable-dialog/online-unavailable-dialog.component';
@@ -187,6 +188,8 @@ export const appConfig: ApplicationConfig = {
         providePlayerStoryShelf(),
         // The lantern wall's queue sends the player's lantern after each landed save push (doc 92 §7).
         provideLanternWall(),
+        // The visitor setting is sent again until the server has it (doc 22 §6.2).
+        provideHomeVisitorRetry(),
         // Every dialog's container carries data-nosnippet: no search snippet
         // quotes a dialog raised during boot (no-snippet-overlay-container.ts).
         provideNoSnippetOverlayContainer(),

@@ -8103,6 +8103,17 @@ export const BALANCE = {
      * checkpoint window (doc 09 §2). Never a write per placement.
      */
     homePublishThrottleMs: 5 * 60 * 1000,
+    /**
+     * Sending a change of who may visit again until the server confirms it
+     * (`HomeVisitorRetryService`). After a try that got no answer the next
+     * ones wait `waitsMs` in turn, and then stop until the next start,
+     * sign-in or return to online. A connection that comes and goes asks at
+     * most once per `onlineGapMs`.
+     */
+    homeVisitorRetry: {
+        waitsMs: [60_000, 5 * 60_000, 15 * 60_000],
+        onlineGapMs: 30_000,
+    },
     /** One wallpaper or floor swatch, any theme (doc 22 §5.3). */
     wallpaperPrice: 300,
     /** Swatches sell back for a fraction of their price (registry ratio). */
