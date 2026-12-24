@@ -118,7 +118,9 @@ function measure(page, phone) {
         const go = screen.querySelector('[data-testid=colosseum-continue]');
         if (document.activeElement !== go) faults.push('Continue has no focus');
         if (box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1) faults.push('the screen leaves the window');
-        if (screen.scrollHeight > screen.clientHeight + 1) faults.push(`the screen scrolls (${screen.scrollHeight} in ${screen.clientHeight})`);
+        // An upright phone under 844 px tall may scroll it: Continue stays in view, which is checked below.
+        const short = innerHeight > innerWidth && innerHeight < 844;
+        if (!short && screen.scrollHeight > screen.clientHeight + 1) faults.push(`the screen scrolls (${screen.scrollHeight} in ${screen.clientHeight})`);
         for (const el of screen.querySelectorAll('h2, p, .name, dt, dd')) {
             if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') faults.push(`"${el.textContent}" is cut off`);
         }

@@ -120,6 +120,13 @@ or drawn Final keeps the result box.
 
 ![The Champion screen after a Final won with the bet](previews/colosseum-champion/with-bet-1920x1080.png)
 
+*As shipped, an upright phone's sheet starts 52 px lower than in those pictures,
+under the top bar's own row (finding 1)*:
+[390 × 844](previews/colosseum-champion/shipped-with-bet-390x844.png). *On a phone
+too short for the whole screen the portraits are smaller, the payout scrolls and
+Continue stays at the foot*:
+[360 × 640](previews/colosseum-champion/shipped-with-bet-360x640.png).
+
 ### 4. Fights end before you can watch or do anything (small)
 
 Bouts play at 3× by default. In one timed run bout 1 lasted **1.1 s**, bout 2

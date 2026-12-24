@@ -262,7 +262,6 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                 padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
                 display: flex;
                 flex-direction: column;
-                justify-content: space-between;
                 gap: 10px;
                 font-size: calc(17px * var(--ui-font-scale, 1));
                 overscroll-behavior: contain;
@@ -280,6 +279,8 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
             .sheet .team {
                 grid-template-columns: repeat(3, minmax(0, 1fr));
                 gap: 8px;
+                /* The room left over, half above the team and half under it. */
+                margin-block: auto;
             }
             .sheet .portrait {
                 border-width: 2px;
@@ -287,13 +288,23 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
             .sheet .lines {
                 gap: 4px;
             }
+            /* A short phone's band is shorter than the screen, which scrolls
+               there. Continue stays at its foot, so it is a child of the
+               scrolling box: inside the payout it could only stick that far. */
+            .sheet .payout {
+                display: contents;
+            }
             .sheet .go-on {
+                position: sticky;
+                bottom: 0;
+                flex: none;
                 align-self: stretch;
                 min-height: 44px;
+                margin-top: 4px;
             }
             @media (max-height: 700px) {
                 .champion.sheet {
-                    --portrait: 60px;
+                    --portrait: 40px;
                 }
             }
         `,
