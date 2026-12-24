@@ -342,11 +342,32 @@ export function frontmostFaceX(facing: number): number {
         : Math.ceil(art.pivot.x - art.near.x);
 }
 
+/**
+ * Seats set by eye where the reading is wrong, per body, slot and sheet row: Exeggutor's middle
+ * face is read as its crown and its leaves as its eyes, and Pidgeot's breast as its eye in profile.
+ */
+const EXEGGUTOR: HandSeats = {
+    hat: { 0: { x: 0, y: -14 }, 1: { x: -4, y: -12 }, 2: { x: -5, y: -13 }, 6: { x: 5, y: -13 }, 7: { x: 4, y: -12 } },
+    face: { 2: { x: -4, y: -2 }, 6: { x: 4, y: -2 } },
+};
+type HandSeats = Readonly<Partial<Record<AccessorySlot, Readonly<Record<number, Point>>>>>;
+export const HAND_SEATS: Readonly<Record<string, HandSeats>> = {
+    '0018': { face: { 0: { x: 0, y: -5 }, 2: { x: -3, y: 0 }, 6: { x: 3, y: 0 } } },
+    '0103': EXEGGUTOR,
+    '0103:0002': EXEGGUTOR,
+};
+
+export function withHandSeats(key: string, fit: CosmeticBodyFit): CosmeticBodyFit {
+    const hand = HAND_SEATS[key];
+    if (!hand) return fit;
+    return Object.fromEntries(FIT_SLOTS.map(slot => [slot, Array.from({ length: 8 }, (_, facing) => hand[slot]?.[facing] ?? fit[slot]?.[facing] ?? null)]));
+}
+
 export function measureBody(body: BodyRef, frames: AuditFrame[], offsets: Map<string, OffsetData>): BodyResult {
     const byFacing = Array.from({ length: 8 }, (_, facing) => frames.filter(f => f.facing === facing));
     const reading = readBody(byFacing);
     const seats = seatsOf(reading, facing => DEFAULT_SLOT_SEATS.face[PMD_DIRECTIONS[facing]].x, frontmostFaceX);
-    const fit = fitOf(seats);
+    const fit = withHandSeats(body.key, fitOf(seats));
     const cases: Case[] = [];
     for (let facing = 0; facing < 8; facing++) {
         const list = byFacing[facing];

@@ -432,6 +432,9 @@ export class EmoteStage {
     private performEmoji(speakerId: string, def: EmoteDef): void {
         this.hooks.bubble(speakerId, def.glyph);
         if (def.sheet) this.hooks.playParticle?.(speakerId, def.sheet);
+        // A plain glyph's body gesture goes with the bubble; one with no body here to do it is the bubble alone.
+        const gesture = this.hooks.driver(speakerId) && resolveEmoteAnimation(def, name => this.hooks.hasAnimation(speakerId, name));
+        if (gesture && gesture !== 'Idle') this.performAnim(speakerId, def, def.glyph);
     }
 }
 

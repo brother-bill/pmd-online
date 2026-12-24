@@ -73,7 +73,7 @@ export type EmotePreviewArt = 'loading' | 'portrait' | 'sprite' | 'particle' | '
             [strip]="strip"
             [room]="mode() === 'stage' && def()?.kind === 'anim' ? 40 : 28"
             [ground]="mode() === 'stage'"
-            [still]="def()?.kind === 'anim' ? null : 0" />
+            [still]="def()?.anim ? null : 0" />
         }
     `,
     imports: [EmoteStripComponent, PmdSpeechBubbleComponent],
@@ -215,7 +215,7 @@ export class EmotePreviewComponent {
             body: EmoteStrip | null;
             particle: EmoteStrip | null;
         }> => {
-            const chain = def.anim ? [def.anim.animation, ...def.anim.degradeTo] : stage ? ['Idle'] : null;
+            const chain = def.anim && (stage || def.kind === 'anim') ? [def.anim.animation, ...def.anim.degradeTo] : stage ? ['Idle'] : null;
             const [portrait, body, particle] = await Promise.all([
                 def.kind === 'portrait' && speaker
                     ? this.art.portraitUrl(speaker, def.portrait?.emotion ?? PORTRAIT_FALLBACK_EMOTION)

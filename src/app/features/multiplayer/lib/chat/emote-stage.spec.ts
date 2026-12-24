@@ -548,6 +548,15 @@ describe('EmoteStage — emoji (doc 23 §11.3)', () => {
         expect(h.particles).toEqual([]);
     });
 
+    it('has the body act a plain glyph out under the one bubble, and rest after', () => {
+        const h = harness();
+        const zzz = getEmoteDef('emoji.zzz')!;
+        h.stage.perform('self', zzz, 'Zzz');
+        expect(h.bubbles.map(b => b.text)).toEqual([zzz.glyph]);
+        expect(h.played.map(p => p.anim)).toEqual(['Sleep']);
+        expect(h.timers.map(t => t.ms)).toEqual([BALANCE.emoteAnimHoldMs]);
+    });
+
     it('still bubbles on a surface with no particle layer', () => {
         const bubbles: Harness['bubbles'] = [];
         const stage = new EmoteStage({
