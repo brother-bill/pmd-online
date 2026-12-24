@@ -61,6 +61,7 @@ function sceneOn(state: DungeonStateManager, over: { pit?: boolean } = {}) {
     const saveRunState = vi.fn();
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         auth: { isSignedIn: () => false },
+        saveService: { holdSosWallets: async () => {} }, crashReports: { reportRejection: () => () => undefined },
         nameText: (key: string) => key,
         trans: { instant: (key: string) => key },
         dialogService: { confirm: async () => true, open: () => ({ closed: of(undefined) }) },

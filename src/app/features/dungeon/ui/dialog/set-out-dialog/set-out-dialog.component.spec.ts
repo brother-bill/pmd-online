@@ -35,7 +35,7 @@ import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import type { JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { CAMPAIGN_ROUTE } from '../../../../story/lib/campaigns/campaign-route';
-import { REGIONS } from '../../../../../shared/config/regions/regions.config';
+import { REGIONS, placementFor } from '../../../../../shared/config/regions/regions.config';
 import { EVENSONG_PLACE_ID, STORY_PLACE_IDS } from '../../../../../shared/config/regions/story-places';
 import { Scenes } from '../../../../../shared/enums/scenes';
 import { RASCAL_CHASE_ID, STORY_RUNS, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
@@ -93,6 +93,7 @@ describe('SetOutDialogComponent', () => {
     let partyLevel = 20;
     /** The home wallet the save holds (`profile.money`). */
     let wallet = 0;
+    let heldWallet = 0;
     let cleared = true;
     /** Every dungeon unlocked, not Tiny Woods alone (`ProgressService.isUnlocked`). */
     let unlockAll = false;
@@ -136,11 +137,13 @@ describe('SetOutDialogComponent', () => {
     const spawnTables = signal<DungeonSpawnTables | null>(DUNGEON_SPAWN_TABLES);
     let loadSpawnTables: () => Promise<DungeonSpawnTables> = async () => DUNGEON_SPAWN_TABLES;
     const reported = vi.fn();
+    const armConfirmGrace = vi.fn();
 
     beforeEach(() => {
         now = OPENED;
         partyLevel = 20;
         wallet = 0;
+        heldWallet = 0;
         cleared = true;
         unlockAll = false;
         peers = [];
@@ -178,6 +181,7 @@ describe('SetOutDialogComponent', () => {
                         registerAction: () => undefined,
                         unregisterAction: () => undefined,
                         buttonEvents: () => buttons.asObservable(),
+                        armConfirmGrace,
                         // On a pad device the gate draws pad glyphs (the rail's shoulders) in the pad's family.
                         deviceFamily: () => 'xbox',
                     },
@@ -207,6 +211,7 @@ describe('SetOutDialogComponent', () => {
                     useValue: {
                         getProfile: async () => ({ rankPoints: 0, storyFlags: {}, story: { v: 3, beats: storyBeats } }),
                         findProfile: async () => ({ money: wallet }),
+                        heldSosWallet: async () => heldWallet,
                         getParty: async () => [
                             { id: 'a', species: 'Piplup', level: partyLevel, partySlot: 0, moves: ['Bubble'] },
                             { id: 'b', species: 'Turtwig', level: 2, partySlot: 1, moves: ['Tackle'] },
@@ -987,6 +992,143 @@ describe('SetOutDialogComponent', () => {
             visitButton()!.click();
             await settle();
             expect(closed).toHaveBeenCalledWith({ kind: 'visit', regionId: SEALED.id, sceneKey: SEALED.mapSceneKey });
+        });
+
+        describe('opened on the dungeon last entered (owner 2026-12-23)', () => {
+            const THUNDER = DUNGEON_REGISTRY.find(d => d.id === 'mt-thunder')!;
+            const ACT_1 = CAMPAIGN_ROUTE[0];
+            async function openLast(lastDungeon: string): Promise<DialogRef<SetOutResult, SetOutDialogComponent>> {
+                const ref = service.open<SetOutDialogComponent, SetOutDialogData, SetOutResult>(SetOutDialogComponent, {
+                    data: { lastDungeon },
+                });
+                await settle();
+                return ref;
+            }
+            const cursorRow = () => allRows().find(b => b.getAttribute('tabindex') === '0')!;
+            const nameIn = (el: Element | null) => el?.querySelector('.name')?.textContent?.trim();
+            /** Act 2 under way, with a scene waiting in one of its places: the gate opens on Story. */
+            function sceneWaitsInActTwo(): void {
+                unlockAll = true;
+                unplayed = new Set([CAMPAIGN_ROUTE[1].completionBeat]);
+                litDungeons = new Set([CAMPAIGN_ROUTE[1].dungeonIds[0]]);
+            }
+
+            it('Free Exploration: its region over the remembered one, the cursor, the detail and focus on its row', async () => {
+                unlockAll = true;
+                arrivedRegions = new Set(['the-hometown-wilds', SEALED.id]);
+                localStorage.setItem('pmd:gate-region', SEALED.id);
+                await openLast(THUNDER.id);
+                expect(selectedTab().textContent).toContain(enText('set_out.tab.free.name'));
+                expect(pickedRegion()).toBe('the-hometown-wilds');
+                expect(nameIn(cursorRow())).toBe(THUNDER.displayName);
+                expect(detailTitle()).toBe(THUNDER.displayName);
+                expect(document.activeElement).toBe(cursorRow());
+                // The player did not pick it on the strip: the device's pick stays.
+                expect(localStorage.getItem('pmd:gate-region')).toBe(SEALED.id);
+            });
+
+            it('keyboard and pad go on from that row', async () => {
+                unlockAll = true;
+                await openLast(THUNDER.id);
+                const at = allRows().indexOf(cursorRow());
+                key('ArrowUp');
+                await settle();
+                expect(allRows().indexOf(cursorRow())).toBe(at - 1);
+                expect(document.activeElement).toBe(cursorRow());
+                pad('pmdDialogDown', 'down');
+                await settle();
+                expect(nameIn(document.activeElement)).toBe(THUNDER.displayName);
+            });
+
+            it('a walk key still held from stepping onto the gate does not move it; let go and pressed, it does', async () => {
+                unlockAll = true;
+                await openLast(THUNDER.id);
+                const held = (k: string) =>
+                    document.activeElement!.dispatchEvent(
+                        new KeyboardEvent('keydown', { key: k, repeat: true, bubbles: true, cancelable: true }),
+                    );
+                for (const k of ['ArrowUp', 'w', 'd']) held(k);
+                await settle();
+                expect(nameIn(document.activeElement)).toBe(THUNDER.displayName);
+                // The d-pad's half is the gamepad service's own hold.
+                expect(armConfirmGrace).toHaveBeenCalledWith(
+                    ['pmdDialogUp', 'pmdDialogDown', 'pmdDialogLeft', 'pmdDialogRight'],
+                    { graceMs: 0 },
+                );
+                key('ArrowUp');
+                held('ArrowUp');
+                await settle();
+                expect(nameIn(document.activeElement)).not.toBe(THUNDER.displayName);
+            });
+
+            it('a story scene waiting still opens on Story: a finished act that lists it is unfolded, and only that one', async () => {
+                sceneWaitsInActTwo();
+                expect(ACT_1.dungeonIds).toContain(TINY_WOODS.id);
+                await openLast(TINY_WOODS.id);
+                expect(selectedTab().textContent).toContain(enText('set_out.tab.story.name'));
+                const acts = groupButtons().filter(b => b.getAttribute('data-kind') === 'act');
+                expect(acts[0].getAttribute('aria-expanded')).toBe('true');
+                expect(nameIn(cursorRow())).toBe(TINY_WOODS.displayName);
+                expect(document.activeElement).toBe(cursorRow());
+                // It folds like any other act.
+                acts[0].click();
+                await settle();
+                expect(groupButtons()[0].getAttribute('aria-expanded')).toBe('false');
+            });
+
+            it('a scene waiting, but no act lists the dungeon: Free Exploration, where it is', async () => {
+                sceneWaitsInActTwo();
+                const listed = new Set(CAMPAIGN_ROUTE.flatMap(act => act.dungeonIds));
+                const off = DUNGEON_REGISTRY.find(d => !listed.has(d.id) && placementFor(d.id))!;
+                const regionId = placementFor(off.id)!.regionId;
+                arrivedRegions.add(regionId);
+                await openLast(off.id);
+                expect(selectedTab().textContent).toContain(enText('set_out.tab.free.name'));
+                expect(pickedRegion()).toBe(regionId);
+                expect(nameIn(document.activeElement)).toBe(off.displayName);
+            });
+
+            it.each([
+                ['locked', 'mt-thunder'],
+                ['gone', 'a-dungeon-no-longer-here'],
+            ])('one that is %s changes nothing: the remembered region, the first row, focus where the dialog puts it', async (_why, id) => {
+                arrivedRegions = new Set(['the-hometown-wilds', SEALED.id]);
+                localStorage.setItem('pmd:gate-region', SEALED.id);
+                await openLast(id);
+                expect(pickedRegion()).toBe(SEALED.id);
+                expect(cursorRow()).toBe(allRows()[0]);
+                expect(pane().querySelector('.place-list')!.contains(document.activeElement)).toBe(false);
+            });
+
+            it('"Has requests" stays on when it hides the dungeon: its region, the first row', async () => {
+                unlockAll = true;
+                arrivedRegions = new Set(['the-hometown-wilds', SEALED.id]);
+                localStorage.setItem('pmd:gate-region', SEALED.id);
+                localStorage.setItem('pmd:gate-notices-only', '1');
+                missions = [{ id: 'm1', status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } }];
+                const crater = DUNGEON_REGISTRY.find(d => d.id === 'deep-dark-crater')!;
+                await openLast(crater.id);
+                expect(chip('requests')!.getAttribute('aria-pressed')).toBe('true');
+                expect(pickedRegion()).toBe('the-hometown-wilds');
+                expect(rowButtons().map(nameIn)).not.toContain(crater.displayName);
+                expect(cursorRow()).toBe(allRows()[0]);
+            });
+
+            it('what the player does while the list still loads wins', async () => {
+                unlockAll = true;
+                let answer = (_: boolean) => undefined as void;
+                vi.spyOn(TestBed.inject(StoryStateService), 'hasBeat').mockReturnValue(
+                    new Promise<boolean>(resolve => { answer = resolve; }),
+                );
+                await openLast(THUNDER.id);
+                expect(nameIn(document.activeElement)).toBe(THUNDER.displayName);
+                tab('set_out.tab.events.name').click();
+                await settle();
+                answer(true);
+                await settle();
+                expect(selectedTab().textContent).toContain(enText('set_out.tab.events.name'));
+                expect(cursorRow()).toBe(allRows()[0]);
+            });
         });
 
         describe('Evensong, a story place at the strip\'s end (#6491, doc 71 §16.1, §28)', () => {
@@ -2024,6 +2166,21 @@ describe('SetOutDialogComponent', () => {
                 await settle();
                 warningButton('set_out.carried_money.go').click();
                 await settle();
+                expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+            });
+
+            // Doc 05 §4 table, S34 (owner 2026-12-23): the purse goes to the
+            // bank and the held Poké goes in.
+            it('S34 names the wallet a rescued run hands back, not the purse that will be banked', async () => {
+                wallet = 5000;
+                heldWallet = 3000;
+                await chooseAndEnter();
+                expect(warning()!.textContent).toContain(enInstant('set_out.carried_money.body', { money: 3000 }));
+                service.closeAll();
+
+                heldWallet = BALANCE.dungeonMoneyWarnThreshold;
+                const closed = await chooseAndEnter();
+                expect(warning()).toBeNull();
                 expect(closed).toHaveBeenCalledWith(TINY_WOODS);
             });
 

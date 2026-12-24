@@ -54,6 +54,7 @@ function visit(contentsSeed: number, row?: PmdRunState) {
         fakeTileScene('atlas', dtefAtlasFrames()).scene as unknown as object,
         {
             auth: { isSignedIn: () => false },
+            saveService: { holdSosWallets: async () => {} }, crashReports: { reportRejection: () => () => undefined },
             nameText: (key: string) => key,
             trans: { instant: (key: string) => key },
             dialogService: {
