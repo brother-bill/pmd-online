@@ -3222,6 +3222,13 @@ oracle was left out, as §13.2 says a check may: no target reads it.
 | Net a minute, playing on | 294.7 | 261.9 | 975.3 |
 | Net a minute, cashing out after bout 2 | 43.1 (`restart2`) | **44.7** (`ownerR2`) | **103.0** (`ownerMaxR2`) |
 
+**Measured again the same day** on the rebuilt bank `a3d31e2f` with §9.8's
+gaps (+1, 0, +2, +6, +10, +4), the same command: every target passes.
+`owner` reaches the Final in 36.4% of runs, wins it in 15.8% and nets 762;
+`ownerMax` 98.8%, 74.9% and 3,382. A minute, playing on earns `owner` 269.1
+and `ownerMax` 963.4, against 50.0 and 107.6 for cashing out after bout 2.
+The table above and the notes below are the first measurement's.
+
 - **The farm check passes, by about six times for `owner` and nine for
   `ownerMax`.** Two won bouts net 150 at most, so stopping there cannot keep
   up. The minutes assume 30 s of menus a bout and 20 s a run. With no menu
