@@ -40,7 +40,7 @@ const RELEASE = 'k8s/platform/apps/pmd-turn/release.yaml';
 
 export function infraDir(): string {
     const dir = process.env[INFRA_DIR_ENV];
-    if (!dir) throw new Error(`${INFRA_DIR_ENV} is not set: the coturn rows need a checkout of the infrastructure repository that holds ${CHART}`);
+    if (!dir) throw new Error(`${INFRA_DIR_ENV} is not set: the coturn rows need a checkout of the infrastructure repository that holds ${CHART}. Without it they skip on a contributor's machine and fail under CI`);
     if (!existsSync(path.join(dir, CHART, 'Chart.yaml'))) throw new Error(`${INFRA_DIR_ENV}=${dir} has no ${CHART}`);
     return dir;
 }
