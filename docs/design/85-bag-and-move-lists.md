@@ -300,6 +300,14 @@ The choices made while building it:
 Every picture, desktop and phone, is in
 [`previews/bag-held/`](previews/bag-held/).
 
+Where the held rows stand is the owner's to choose (#7749). Built: after the
+bag's own stacks. The other order puts them first. The same bag as it opens:
+
+| | After the stacks (A, built) | Before them (B) |
+|---|---|---|
+| Desktop | ![A, desktop](previews/bag-held/choice-a-after-desktop.png) | ![B, desktop](previews/bag-held/choice-b-before-desktop.png) |
+| Phone | ![A, phone](previews/bag-held/choice-a-after-phone.png) | ![B, phone](previews/bag-held/choice-b-before-phone.png) |
+
 - The art's sizes are Q2's answer (§9): the dungeon Items and Throw rows
   draw the sprite in a fixed 16 design px box (`BAG_ROW_ART_PX` in
   `list-rows.config.ts`, `app-bag-row`'s `artPx`), and the town Bag at the
@@ -654,3 +662,5 @@ wiki's pictures in `public/wiki-media/` do:
 - none (not decided: it needs a save schema bump nobody has asked for) the
   town Bag's sorted order across a reload; today it lasts the session (§9,
   "What persists").
+- #7749: the owner picks where the held items stand in the bag lists, after
+  the stacks (built) or before them (§4).
