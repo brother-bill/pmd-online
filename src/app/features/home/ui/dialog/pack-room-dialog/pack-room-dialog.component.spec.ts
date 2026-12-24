@@ -126,6 +126,19 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
 }
 
 describe('the furnished rooms dialog', () => {
+    it('keeps the walk\'s keys after a mouse press on a view button, and the focus after a keyboard\'s', async () => {
+        const { root } = await mount();
+        const walk = root.querySelector('[data-testid="pack-room-walk"]');
+        for (const id of ['pack-room-zoom-in', 'room-light']) {
+            const button = root.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+            button.focus();
+            button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+            expect(document.activeElement, id).toBe(button);
+            button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+            expect(document.activeElement, id).toBe(walk);
+        }
+    });
+
     it('opens on the first home, and goes to the next or to any picked from the pictures', async () => {
         const { root, stage, status, click, pick } = await mount();
         expect(stage.show).toHaveBeenLastCalledWith(PACK_ROOM_SETS[0]);

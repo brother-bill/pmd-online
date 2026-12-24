@@ -401,8 +401,8 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                             </label>
                                             @if (compact()) {
                                                 <div class="acts camera" libRovingToolbar [attr.aria-label]="t('packRooms.tools.label')" data-testid="room-tools">
-                                                    <app-view-buttons prefix="pack-room" (turned)="view()?.stage?.turn($event)" (zoomed)="view()?.stage?.zoom($event)" (wasReset)="view()?.stage?.reset()" />
-                                                    <app-light-buttons [time]="view()?.time() ?? 'day'" (picked)="view()?.setTime($event)" />
+                                                    <app-view-buttons prefix="pack-room" (click)="view()?.handBack($event)" (turned)="view()?.stage?.turn($event)" (zoomed)="view()?.stage?.zoom($event)" (wasReset)="view()?.stage?.reset()" />
+                                                    <app-light-buttons (click)="view()?.handBack($event)" [time]="view()?.time() ?? 'day'" (picked)="view()?.setTime($event)" />
                                                 </div>
                                             }
                                             <app-room-controls />

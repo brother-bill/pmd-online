@@ -152,8 +152,8 @@ const PAD_BACK = 1;
                 <lib-game-scroll-strip [prevLabel]="t('packRooms.decor.actsBack')" [nextLabel]="t('packRooms.decor.actsOn')">
                     <span class="lib-game-scroll-strip__grow"></span>
                     <ng-content select="[roomViewTools]" />
-                    <app-view-buttons prefix="pack-room" (turned)="stage?.turn($event)" (zoomed)="stage?.zoom($event)" (wasReset)="stage?.reset()" />
-                    <app-light-buttons [time]="time()" (picked)="setTime($event)" />
+                    <app-view-buttons prefix="pack-room" (click)="handBack($event)" (turned)="stage?.turn($event)" (zoomed)="stage?.zoom($event)" (wasReset)="stage?.reset()" />
+                    <app-light-buttons (click)="handBack($event)" [time]="time()" (picked)="setTime($event)" />
                 </lib-game-scroll-strip>
             </div>
             }
@@ -293,6 +293,16 @@ export class RoomViewComponent {
 
     focusKeys(): void {
         this.keys().nativeElement.focus();
+    }
+
+    /**
+     * A button over the room pressed with a mouse or a finger gives the room
+     * its keys back, or the walk stops and Space presses that button again
+     * (the old rooms' stuck player, 2026-12-24). A keyboard's or a pad's
+     * press carries no `detail`, and stays where it is.
+     */
+    handBack(event: MouseEvent): void {
+        if (event.detail > 0) this.focusKeys();
     }
 
     /** Show a room; answers whether it is now the one on show. `begun` hears the stage before its first room. */
