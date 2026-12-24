@@ -14,6 +14,7 @@ import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-s
 import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_SETS, planOf, type PackRoomResult, type PackRoomSet } from '../../../view-3d/rooms/pack-room';
 import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
 import { NO_LOOKS } from '../../../view-3d/rooms/home-looks';
+import { NATURE_FILE, YARD_ID } from '../../../view-3d/rooms/pack-yard';
 import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
 import { DECOR_IDLE, type DecorPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
 import { homeSave } from '../../../../../../testing/fakes/home-save';
@@ -26,7 +27,7 @@ import { RoomSyncService } from '../../../services/room-sync.service';
 import { usePacks } from '../../../../../shared/config/pack-assets';
 // Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
 import '../../../../../shared/config/model-registry';
-import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, PACK_ROOM_STAGE_LOADER } from '../../rooms/room-view/room-view.component';
+import { HOME_LOOKS_LOADER, NATURE_CATALOG_LOADER, PACK_ROOM_CATALOG_LOADER, PACK_ROOM_STAGE_LOADER } from '../../rooms/room-view/room-view.component';
 import { LeaveDecoratingDialogComponent } from '../leave-decorating-dialog/leave-decorating-dialog.component';
 import { PackRoomDialogComponent, type HomeStay } from './pack-room-dialog.component';
 
@@ -44,6 +45,7 @@ const CATALOG = [
     { name: 'R2_Lamp_2', file: 2, label: 'Lamp 2', kind: 'lamp', size: [0.3, 0.3, 0.5], picture: 'R2_Lamp_1', repeat: true },
     ...Array.from({ length: 60 }, (_, i) => ({ name: `R3_Jar_${i + 1}`, file: 3, label: `Jar ${i + 1}`, kind: 'jar', size: [0.1, 0.1, 0.2], picture: `R3_Jar_${i + 1}`, repeat: false })),
 ];
+const FENCE = { name: 'fence-1', file: NATURE_FILE, label: 'Fence 1', kind: 'fence', size: [1, 0.2, 0.8] as const, picture: 'fence-1', repeat: false };
 const LAMP: DecorState = {
     ...DECOR_IDLE, chosen: 'Lamp', piece: { id: 'R2_Lamp_1', file: 2, name: 'R2_Lamp_1' }, fits: true, canUndo: true, changed: true, unsaved: true,
 };
@@ -55,7 +57,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
     const stage = {
         show: vi.fn(async () => result), setTime: vi.fn(), setSpecies: vi.fn(), setBodies: vi.fn(), setStock: vi.fn(), setEffects: vi.fn(), setFollow: vi.fn(),
         turn: vi.fn(), zoom: vi.fn(), reset: vi.fn(), use: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
-        setDecorating: vi.fn(), setFine: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async () => true),
+        setDecorating: vi.fn(), setFine: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async (): Promise<boolean | 'indoors'> => true),
         setBrowsing: vi.fn(), showPiece: vi.fn(() => true), suggest: vi.fn(async (_room?: number) => true),
         keepIdea: vi.fn(), dropIdea: vi.fn(), pieces: vi.fn((): readonly DecorPiece[] => []), standing: vi.fn((): readonly DecorPiece[] => []), reshape: vi.fn(async (_set: PackRoomSet) => true), markWall: vi.fn(), choosePiece: vi.fn(), usePiece: vi.fn(), actionOf: vi.fn((): string | null => null),
     };
@@ -69,6 +71,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
         providers: [
             { provide: PACK_ROOM_STAGE_LOADER, useValue: load },
             { provide: PACK_ROOM_CATALOG_LOADER, useValue: async () => CATALOG },
+            { provide: NATURE_CATALOG_LOADER, useValue: async () => [FENCE] },
             { provide: HOME_LOOKS_LOADER, useValue: async () => ({ ...NO_LOOKS, walls: [{ file: 4, kind: 'paint' }, { file: 9, kind: 'paint' }] }) },
             { provide: SaveService, useValue: save },
             { provide: DIALOG_DATA, useValue: stay },
@@ -446,6 +449,27 @@ describe('the player\'s own home', () => {
         const { root, stage } = await mount(true, SHOWN, stay(), save as never);
         expect(stage.show).not.toHaveBeenCalled();
         expect(root.textContent).toContain('could not be read');
+    });
+
+    it('furnishes the yard with what is left of theirs, nature pieces too, and leaves its beds to the garden editor', async () => {
+        const save = saved({ owned: { '1/R1_Chair_1': 2, 'nature/fence-1': 3 }, rooms: { [BIG_HOME.id]: { pieces: [CHAIR] } } });
+        const { root, stage, create, settle, tab, click, close } = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [] } }), save);
+        expect((stage.show.mock.calls[0] as unknown as [PackRoomSet])[0].id).toBe(YARD_ID);
+        expect(root.querySelector('h2')?.textContent).toBe('Your yard');
+        const text = () => root.querySelector('app-ware-aisles')?.textContent ?? '';
+        // One of the two chairs stands in the home.
+        expect(text()).toContain('1 left');
+        expect(text()).toContain('3 left');
+        expect(root.querySelector('[data-testid="pack-room-shuffle"]')).toBeNull();
+        stage.addPiece.mockResolvedValueOnce('indoors');
+        await click('[data-piece="fence-1"]');
+        expect(root.textContent).toContain("Fence 1 needs a wall or a ceiling, so it can't go outside.");
+        create.mock.calls[0][0].kept.write(YARD_ID, [CHAIR]);
+        await settle();
+        expect(save.state.placed[0]).toMatchObject({ rooms: { [BIG_HOME.id]: { pieces: [{ id: 'a' }] }, [YARD_ID]: { pieces: [{ id: 'a' }] } } });
+        await tab('Garden');
+        await click('[data-stay="garden"]');
+        expect(close).toHaveBeenCalledWith('garden');
     });
 
     it('does what is done at home: over the room, or by leaving it', async () => {

@@ -26,6 +26,7 @@ import { activeGamepad } from '../../../../../shared/lib/input/gamepad-poll';
 import { HOME_KIT_URL, NO_LOOKS, readLooks, type HomeLooks } from '../../../view-3d/rooms/home-looks';
 import { PACK_ROOM_LOCAL_GAME, type PackRoomAction, type PackRoomSet, type PackRoomStage, type RoomSpot } from '../../../view-3d/rooms/pack-room';
 import { PACK_ROOM_CATALOGS, PACK_ROOM_CATALOG_URL, readCatalog, type CatalogPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
+import { NATURE_CATALOG_URL, readNature } from '../../../view-3d/rooms/pack-yard';
 import type { PieceAnchor, PackRoomStageDeps, PackRoomStageFactory } from '../../../view-3d/rooms/pack-room-stage';
 import { LightButtonsComponent } from '../light-buttons/light-buttons.component';
 import { ViewButtonsComponent } from '../view-buttons/view-buttons.component';
@@ -45,6 +46,15 @@ export const PACK_ROOM_CATALOG_LOADER = new InjectionToken<() => Promise<Catalog
             return response.ok ? readCatalog(await response.json()) : [];
         }));
         return lists.flat();
+    },
+});
+
+/** Lists the nature models, which only their owners are shown. A token for the same reason. */
+export const NATURE_CATALOG_LOADER = new InjectionToken<() => Promise<CatalogPiece[]>>('NATURE_CATALOG_LOADER', {
+    providedIn: 'root',
+    factory: () => async () => {
+        const response = await fetch(NATURE_CATALOG_URL);
+        return response.ok ? readNature(await response.json()) : [];
     },
 });
 
@@ -73,7 +83,7 @@ export function roomLabel(t: (key: string, params?: Record<string, unknown>) => 
 
 /** The picture taken of a room, or '' for one that is built to a plan. */
 export function roomPicture({ id, parts, picture }: PackRoomSet): string {
-    return parts[0].home && !picture ? '' : `${PACK_ROOM_CATALOG_URL}pictures/${picture ?? id}.webp`;
+    return (parts[0].home || parts[0].yard) && !picture ? '' : `${PACK_ROOM_CATALOG_URL}pictures/${picture ?? id}.webp`;
 }
 
 /** Something of the room was pressed, and where over the view, CSS px. */

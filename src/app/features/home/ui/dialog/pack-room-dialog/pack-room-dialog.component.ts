@@ -42,7 +42,8 @@ import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
 import { DECOR_IDLE, catalogEntry, type CatalogPiece, type DecorPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
 import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
 import { wareId, warePrice, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
-import { PACK_HOME_MOST, countWares, lookWare, startPlan } from '../../../view-3d/rooms/pack-home';
+import { NATURE_FILE, YARD_ID, natureOf, yardSet, type YardPlot } from '../../../view-3d/rooms/pack-yard';
+import { countWares, lookWare, mostPieces, startPlan } from '../../../view-3d/rooms/pack-home';
 import { packSetEffect, packSets, setsIn, type PackSet } from '../../../view-3d/rooms/pack-sets';
 import type { RoomEffect } from '../../../view-3d/rooms/pack-set-effect';
 import { packsOn } from '../../../../../shared/config/pack-assets';
@@ -57,7 +58,7 @@ import { RoomControlsComponent } from '../../rooms/room-controls/room-controls.c
 import { PieceCardComponent } from '../../rooms/piece-card/piece-card.component';
 import { RoomIconComponent, type RoomIconName } from '../../rooms/room-icon/room-icon.component';
 import { RoomSwitcherComponent } from '../../rooms/room-switcher/room-switcher.component';
-import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, RoomViewComponent, roomLabel, type RoomPress } from '../../rooms/room-view/room-view.component';
+import { HOME_LOOKS_LOADER, NATURE_CATALOG_LOADER, PACK_ROOM_CATALOG_LOADER, RoomViewComponent, roomLabel, type RoomPress } from '../../rooms/room-view/room-view.component';
 import { WareAislesComponent } from '../../rooms/ware-aisles/ware-aisles.component';
 import { LeaveDecoratingDialogComponent, type LeaveDecorating } from '../leave-decorating-dialog/leave-decorating-dialog.component';
 
@@ -85,7 +86,7 @@ const ACT_ICONS: Readonly<Record<(typeof PACK_ROOM_PIECE_ACTS)[number], HudIconN
     turnLeft: 'turn-left', turnRight: 'turn-right', take: 'move', putAway: 'bag',
 };
 
-type Tab = 'home' | 'plan' | 'pieces' | 'options';
+type Tab = 'home' | 'garden' | 'plan' | 'pieces' | 'options';
 
 /** Something to do at home besides furnishing: with `run` it is done over the room, without it the room is left and answers its key. */
 export interface HomeAct {
@@ -105,6 +106,10 @@ export interface HomeStay {
     readonly leader: RoomBody;
     readonly others: readonly RoomBody[];
     readonly acts: readonly HomeAct[];
+    /** The ground outside, which is furnished in here too; none where the camp has no yard to show. */
+    readonly yard?: YardPlot;
+    /** Which of the two it opens on. */
+    readonly start?: 'home' | 'yard';
 }
 
 /** A home as it was before a change, and after it: undone, the furniture goes back too unless it was touched since. */
@@ -175,8 +180,8 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
         WareAislesComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="t(heading)" size="screen" scroll="child">
-            <h2 class="title" pmdDialogHeader>{{ t(heading) }}</h2>
+        <app-pmd-dialog-frame [label]="t(heading())" size="screen" scroll="child">
+            <h2 class="title" pmdDialogHeader>{{ t(heading()) }}</h2>
 
             @if (!allowed) {
                 <p class="note" role="status" data-testid="pack-room-locked">{{ t('packRooms.locked') }}</p>
@@ -222,7 +227,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                             <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-testid="pack-room-fine" [attr.aria-label]="t('packRooms.decor.fine')" [libTooltip]="t('packRooms.decor.fineInfo')" libTooltipPosition="above" [attr.aria-pressed]="fine()" (click)="setFine(!fine())">
                                                 <app-hud-icon name="fine" />
                                             </button>
-                                            @if (entry(); as ware) {
+                                            @if (sold(); as ware) {
                                                 <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-testid="pack-room-track" [attr.aria-label]="t('packRooms.wares.track')" [libTooltip]="t('packRooms.wares.trackInfo')" libTooltipPosition="above" [attr.aria-pressed]="tracked.has(ware)" (click)="tracked.toggle(ware)">
                                                     <app-room-icon name="track" />
                                                 </button>
@@ -245,9 +250,11 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
 
                         <div splitPanel class="panel">
                             <div class="top">
+                                @if (!outside()) {
                                 <button type="button" libGameBtn class="wide" data-testid="pack-room-shuffle" [attr.aria-disabled]="shuffling() || null" (click)="shuffle()">
                                     <app-room-icon name="wand" />{{ t(shuffling() ? 'packRooms.decor.shuffling' : 'packRooms.decor.shuffle') }}
                                 </button>
+                                }
                                 <button type="button" libGameBtn variant="secondary" data-act="save" [attr.aria-disabled]="!unsaved() || null" (click)="perform('save')"><app-room-icon name="save" />{{ t(actKey('save')) }}</button>
                                 <button type="button" libGameBtn variant="secondary" data-act="undo" [attr.aria-disabled]="!canUndo() || null" (click)="undo()"><app-room-icon name="undo" />{{ t(actKey('undo')) }}</button>
                                 <button type="button" libGameBtn variant="secondary" data-act="discard" [attr.aria-disabled]="!unsaved() || null" (click)="discard()"><app-room-icon name="discard" />{{ t(actKey('discard')) }}</button>
@@ -278,6 +285,14 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                                 <p class="note" data-testid="home-sets-none">{{ t('packRooms.sets.none') }}</p>
                                             }
                                         </app-panel-section>
+                                    </div>
+                                }
+                                @case ('garden') {
+                                    <div class="list" appPmdDialogScroll>
+                                        <p class="note">{{ t('packRooms.yard.gardenInfo') }}</p>
+                                        <div class="stay">
+                                            <button type="button" libGameBtn variant="secondary" data-stay="garden" (click)="doAct({ key: 'garden' })"><app-room-icon name="kind" />{{ t('packRooms.yard.garden') }}</button>
+                                        </div>
                                     </div>
                                 }
                                 @case ('plan') {
@@ -388,6 +403,7 @@ export class PackRoomDialogComponent {
     private readonly ref = inject<DialogRef<unknown>>(DialogRef);
     private readonly leftOff = inject(LeftOffService);
     private readonly loadPieces = inject(PACK_ROOM_CATALOG_LOADER);
+    private readonly loadNature = inject(NATURE_CATALOG_LOADER);
     private readonly translations = inject(TranslationService);
     /** Whoever of the party is in the same room is seen here, with what they open, light and turn. */
     private readonly together = inject(RoomSyncService);
@@ -396,7 +412,7 @@ export class PackRoomDialogComponent {
     /** The gate, read once: a closed one renders the notice and builds nothing. */
     protected readonly allowed = packsOn();
     protected readonly stay = inject<HomeStay | null>(DIALOG_DATA, { optional: true });
-    protected readonly heading = this.stay ? 'packRooms.stay.title' : 'packRooms.title';
+    protected readonly heading = computed(() => (this.outside() ? 'packRooms.yard.name' : this.stay ? 'packRooms.stay.title' : 'packRooms.title'));
     private readonly homes = inject(PackHomeService);
     private readonly crashes = inject(CrashReportService);
     /** The developers' rooms stay in this browser; a player's are in the save. */
@@ -406,10 +422,10 @@ export class PackRoomDialogComponent {
     } : KEPT;
     protected readonly speciesList = PACK_ROOM_SPECIES;
     protected readonly rooms = this.stay
-        ? [setIn(BIG_HOME, startPlan(this.stay.rooms)), ...DESIGN_ROOMS]
+        ? [setIn(BIG_HOME, startPlan(this.stay.rooms)), ...(this.stay.yard ? [yardSet(this.stay.yard)] : []), ...DESIGN_ROOMS]
         : [BIG_HOME, ...DESIGN_ROOMS, ...PACK_ROOM_SETS, ...PACK_ROOM_EXTRAS];
 
-    protected readonly selected = signal<PackRoomSet>(this.stay ? this.rooms[0] : this.rooms.find(({ id }) => id === this.leftOff.get('room', '')) ?? PACK_ROOM_SETS[0]);
+    protected readonly selected = signal<PackRoomSet>(this.stay ? this.rooms.find(({ id }) => id === (this.stay?.start === 'yard' ? YARD_ID : BIG_HOME.id)) ?? this.rooms[0] : this.rooms.find(({ id }) => id === this.leftOff.get('room', '')) ?? PACK_ROOM_SETS[0]);
     protected readonly species = signal<PackRoomSpecies>(PACK_ROOM_SPECIES[0]);
     protected readonly follow = signal(false);
 
@@ -419,7 +435,7 @@ export class PackRoomDialogComponent {
     private readonly split = viewChild(PanelSplitComponent);
     protected readonly tab = signal<Tab>('pieces');
     protected readonly tabs = computed<readonly PmdTab<Tab>[]>(() => [
-        ...(this.stay ? [{ key: 'home', label: this.t('packRooms.stay.tab') } as const] : []),
+        ...(this.outside() ? [{ key: 'garden', label: this.t('packRooms.yard.tab') } as const] : this.stay ? [{ key: 'home', label: this.t('packRooms.stay.tab') } as const] : []),
         ...(this.plan() ? [{ key: 'plan', label: this.t('packRooms.home.tab') } as const] : []),
         { key: 'pieces', label: this.t('packRooms.panel.pieces') },
         { key: 'options', label: this.t('packRooms.panel.options') },
@@ -433,7 +449,8 @@ export class PackRoomDialogComponent {
     private readonly catalog = signal<readonly CatalogPiece[] | null>(null);
     /** A design room and the player's home have what the shop has; any other, also what is only on show. */
     protected readonly stock = computed(() => {
-        const sold = (this.catalog() ?? []).filter(({ file }) => !this.plan() || waresRoom(file));
+        const own = this.living();
+        const sold = (this.catalog() ?? []).filter(({ file }) => (own && file === NATURE_FILE) || !(own || this.plan()) || waresRoom(file));
         if (!this.living()) return sold;
         // One of each ware with any left: several pieces of a room may be the same one.
         const seen = new Set<string>();
@@ -443,7 +460,9 @@ export class PackRoomDialogComponent {
         });
     });
     /** Whether the player's own home is on show, where only what they have can be put. */
-    protected readonly living = computed(() => this.stay !== null && this.selected().id === BIG_HOME.id);
+    protected readonly living = computed(() => this.stay !== null && (this.selected().id === BIG_HOME.id || this.outside()));
+    /** Whether the ground outside is on show. */
+    protected readonly outside = computed(() => this.selected().id === YARD_ID);
     protected readonly most = computed(() => (this.living() ? this.stay!.rooms : Infinity));
     /** What of each ware stands in the room now. */
     private readonly standing = computed(() => {
@@ -451,6 +470,8 @@ export class PackRoomDialogComponent {
         this.shown();
         return countWares(this.view()?.stage?.standing() ?? [], piece => this.wareOf(piece));
     });
+    /** What of each ware stands in the other of the home and the yard, as saved. */
+    private readonly elsewhere = computed(() => countWares(this.homes.home().rooms[this.outside() ? BIG_HOME.id : YARD_ID]?.pieces ?? [], piece => this.wareOf(piece)));
     private readonly shown = signal(0);
     private readonly packSets = computed(() => packSets(this.catalog() ?? []));
     /** The sets each room of the player's home has something of, by the room. */
@@ -523,6 +544,12 @@ export class PackRoomDialogComponent {
         const { piece } = this.decor();
         return piece ? this.view()?.stage?.actionOf(piece.id) ?? null : null;
     });
+    /** The same if the shop has it: only that can be marked there. */
+    protected readonly sold = computed(() => {
+        const ware = this.entry();
+        return ware && waresRoom(ware.file) ? ware : undefined;
+    });
+
     /** The set it is of, and its size. */
     protected readonly chosenDetails = computed(() => {
         const { piece } = this.decor();
@@ -583,7 +610,7 @@ export class PackRoomDialogComponent {
         if (!this.destroyed) await this.enter(this.selected());
     }
 
-    protected async doAct({ key, run }: HomeAct): Promise<void> {
+    protected async doAct({ key, run }: Pick<HomeAct, 'key' | 'run'>): Promise<void> {
         if (!run) {
             this.leavingTo = key;
             this.ref.close(key);
@@ -599,7 +626,12 @@ export class PackRoomDialogComponent {
     }
 
     private leftOf(ware: string): number {
-        return this.homes.count(ware) - (this.standing().get(ware) ?? 0);
+        return this.toFurnish(ware) - (this.standing().get(ware) ?? 0);
+    }
+
+    /** How many of a ware the player has for the room on show. */
+    private toFurnish(ware: string): number {
+        return this.homes.count(ware) - (this.elsewhere().get(ware) ?? 0);
     }
 
     protected t(key: string, params?: Record<string, unknown>): string {
@@ -651,7 +683,7 @@ export class PackRoomDialogComponent {
         this.spot.set({ room: plan?.rooms[0].id ?? 1, wall: null });
         this.trouble.set(null);
         // Room after room opens on the list that was open: a home's own, and every other room's.
-        if (this.stay) this.tab.set(this.living() ? 'home' : 'plan');
+        if (this.stay) this.tab.set(this.outside() ? 'pieces' : this.living() ? 'home' : 'plan');
         else {
             this.tab.set(this.leftOff.get<Tab>(`room-tab:${plan ? 'home' : 'room'}`, plan ? 'plan' : 'pieces'));
             this.leftOff.set('room', set.id);
@@ -784,13 +816,15 @@ export class PackRoomDialogComponent {
     protected async add(piece: CatalogPiece): Promise<void> {
         this.trouble.set(null);
         if (this.living() && this.leftOf(wareId(piece)) < 1) return;
-        if ((this.view()?.stage?.pieces().length ?? 0) >= PACK_HOME_MOST.pieces) {
-            this.trouble.set(this.t('packRooms.decor.full', { most: PACK_HOME_MOST.pieces }));
+        const most = mostPieces(this.selected().id);
+        if ((this.view()?.stage?.pieces().length ?? 0) >= most) {
+            this.trouble.set(this.t('packRooms.decor.full', { most }));
             return;
         }
         const added = await this.view()?.stage?.addPiece(piece.file, piece.name);
         if (this.destroyed) return;
-        if (added) this.view()?.focusKeys();
+        if (added === true) this.view()?.focusKeys();
+        else if (added) this.trouble.set(this.t('packRooms.yard.indoors', { name: piece.label }));
         else this.trouble.set(this.t('packRooms.decor.notAdded', { name: piece.label }));
     }
 
@@ -817,7 +851,7 @@ export class PackRoomDialogComponent {
         try {
             this.view()?.stage?.setStock(this.living() ? {
                 wareOf: piece => this.wareOf(piece),
-                count: ware => this.homes.count(ware),
+                count: ware => this.toFurnish(ware),
                 files: [...new Set(Object.keys(this.homes.owned()).map(ware => Number(ware.split('/')[0])).filter(Number.isFinite))],
             } : null);
             const done = await this.view()?.stage?.suggest(this.plan() ? this.spot().room : undefined);
@@ -858,6 +892,12 @@ export class PackRoomDialogComponent {
         this.catalog.set(null);
         const pieces = await this.loadPieces().catch(() => []);
         if (!this.destroyed) this.catalog.set(pieces);
+        // The nature models' own list, for who has any: nothing sells them, so nobody else is shown it.
+        if (!this.stay || !pieces.length) return;
+        const { owned } = await this.homes.load().catch(() => this.homes.home());
+        if (!natureOf(Object.keys(owned)).length) return;
+        const nature = await this.loadNature().catch(() => []);
+        if (!this.destroyed) this.catalog.set([...pieces, ...nature]);
     }
 
     private async choose(set: PackRoomSet): Promise<void> {

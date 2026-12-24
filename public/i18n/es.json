@@ -23208,6 +23208,13 @@
                 }
             }
         },
+        "yard": {
+            "name": "Tu patio",
+            "tab": "Jardín",
+            "garden": "Mover los arriates",
+            "gardenInfo": "Los arriates de flores y bayas, y los objetos de exterior que ya tenías, se mueven en el editor del jardín. Los objetos nuevos no se pueden colocar encima.",
+            "indoors": "{{name}} necesita una pared o un techo, así que no puede ir fuera."
+        },
         "stay": {
             "title": "Tu casa",
             "tab": "En casa",

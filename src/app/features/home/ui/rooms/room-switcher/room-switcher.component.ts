@@ -100,7 +100,7 @@ export class RoomSwitcherComponent {
             const label = this.label(set).toLowerCase();
             if (!words.every(word => label.includes(word))) continue;
             // The homes and the design rooms are the player's own: together, first.
-            const key = set.parts[0].home && !set.picture ? 'packRooms.own' : set.parts.length > 1 ? 'packRooms.joined' : set.labelKey;
+            const key = (set.parts[0].home || set.parts[0].yard) && !set.picture ? 'packRooms.own' : set.parts.length > 1 ? 'packRooms.joined' : set.labelKey;
             kinds.set(key, [...(kinds.get(key) ?? []), set]);
         }
         return [...kinds].map(([key, sets]) => ({ key, name: this.t(key), sets }));
