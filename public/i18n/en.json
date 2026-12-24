@@ -8287,6 +8287,11 @@
                     "stick": "Stick",
                     "dpad": "D-pad"
                 },
+                "touchButtons": {
+                    "show": "Show buttons",
+                    "shown": "Touch buttons shown",
+                    "hidden": "Touch buttons hidden"
+                },
                 "faceLayout": {
                     "label": "Touch button layout",
                     "hint": "Where X, Y, A and B sit on the touch buttons. Each button keeps its letter and what it does.",
@@ -12027,7 +12032,8 @@
                 "dungeonBag": "Open the bag",
                 "bagSort": "Sort the bag",
                 "audioMute": "Mute or unmute all sound",
-                "performanceOverlay": "Show or hide performance"
+                "performanceOverlay": "Show or hide performance",
+                "touchButtons": "Show or hide the touch buttons"
             },
             "key": {
                 "arrowUp": "Up Arrow",

@@ -47,6 +47,7 @@ import { HomeEditorBagComponent } from './bag/home-editor-bag.component';
 import type { BagTab } from './bag/home-editor-bag.component';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { View3dPhoneService } from '../../services/view-3d-phone.service';
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
@@ -176,6 +177,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.docked]': 'docked()',
+        '[class.deck-corners]': 'corners()',
         '(document:keydown)': 'onKeydown($event)',
     },
     imports: [LibToolTipDirective, LibGameButtonDirective, LibIconComponent,
@@ -748,15 +750,16 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                dock's reach, which is 0 whenever the dock sits outside the
                canvas and the dock's real height whenever it sits inside. */
             /* A touch landscape screen anchors the dock to the TOP right
-               instead (the virtual diamond owns the bottom-right), so the
+               instead while its touch buttons are up (the virtual diamond owns
+               the bottom-right, TouchDeckService.corners), so the
                reserve moves to this panel's top, and its reach is measured
                from that edge. Same query as TOUCH_DEVICE_QUERY. */
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                .palette-frame {
+                :host(.deck-corners:not(.docked)) .palette-frame {
                     top: calc(16px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
                     bottom: calc(16px + env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
                 }
-                .palette-frame.bag-shut {
+                :host(.deck-corners:not(.docked)) .palette-frame.bag-shut {
                     bottom: auto;
                 }
             }
@@ -787,6 +790,14 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     max-height: none;
                     border-top-right-radius: 0;
                     border-bottom-right-radius: 0;
+                }
+            }
+            /* The same sheet with the touch buttons hidden: the dock is
+               under it then, not over it. */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) and (min-width: 601px) {
+                :host(:not(.docked):not(.deck-corners)) .palette-frame:not(.bag-shut) {
+                    top: calc(8px / var(--ui-scale, 1));
+                    bottom: max(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1), var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
                 }
             }
             /* A phone held upright (ticket 5245, the iPhone 13 Pro's
@@ -1022,6 +1033,8 @@ export class HomeEditorComponent {
     /** A phone on its side: the 2D Bag is the right-edge side sheet (the landscape pass, 2026-11-30). */
     protected readonly phoneShape = inject(View3dPhoneService);
     private readonly deckYield = inject(TouchDeckYieldService);
+    /** The touch buttons are up over the bottom corners, so the HUD dock hangs from the top right. */
+    protected readonly corners = inject(TouchDeckService).corners;
     private readonly portraitTouch = inject(TouchDeviceService).isPortraitTouch;
     /** Per copy: the 2D editor and the docked one are in the DOM together. */
     protected readonly legendId = `home-editor-legend-${++legendIds}`;

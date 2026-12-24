@@ -3,7 +3,7 @@ import { LibGameGlyphComponent } from '@singularity/ngx-ui';
 
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService, TOUCH_DECK_FAMILY, boundPromptLabel } from '../../../../core/services/input/input-device.service';
-import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
+import { provideWorldPromptGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PmdSpeechBubbleComponent } from '../../../../shared/components/speech-bubble/pmd-speech-bubble.component';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -36,7 +36,7 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
  *   off (`boundPromptLabel`) and the key is drawn as ngx-ui's
  *   `lib-game-glyph` instead: a key cap on keys and mouse, the pad's own
  *   button on a pad, always for the device the player used last
- *   (`provideInputGlyphDevice`). On touch it is the touch deck's button
+ *   (`provideWorldPromptGlyphDevice`). On touch it is the touch deck's button
  *   for the action, lettered as the deck letters it (`TOUCH_DECK_FAMILY`),
  *   since the label is not itself something to tap (operator 2026-11-23:
  *   a phone's camp said "[E] To Pokémon Square"). The action is
@@ -63,8 +63,9 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
     selector: 'app-view-3d-label',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameGlyphComponent, PmdSpeechBubbleComponent],
-    // The glyph follows InputDeviceService (touch draws none), in a spec too.
-    providers: [provideInputGlyphDevice()],
+    // The glyph follows InputDeviceService (touch draws none, or the key
+    // while the touch buttons are hidden by their shortcut), in a spec too.
+    providers: [provideWorldPromptGlyphDevice()],
     host: {
         'aria-hidden': 'true',
         '[attr.data-kind]': 'kind()',
@@ -82,7 +83,7 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
         } @else {
             <app-pmd-speech-bubble class="panel" tone="dark">
                 @if (kind() === 'prompt') {
-                    @if (device.isTouch()) {
+                    @if (device.promptDevice() === 'touch') {
                         <lib-game-glyph class="key" data-touch decorative [button]="buttons()[0]" [family]="deckFamily" />
                     } @else {
                         <lib-game-glyph class="key" decorative [keys]="keys()" [buttons]="buttons()" />

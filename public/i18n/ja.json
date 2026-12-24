@@ -6342,6 +6342,11 @@
                     "stick": "スティック",
                     "dpad": "十字キー"
                 },
+                "touchButtons": {
+                    "show": "ボタンを表示",
+                    "shown": "タッチボタンを表示しました",
+                    "hidden": "タッチボタンをかくしました"
+                },
                 "faceLayout": {
                     "label": "タッチボタンの配置",
                     "hint": "タッチボタンのX・Y・A・Bの並び方です。どのボタンも、文字と役割はそのままです。",
@@ -10167,7 +10172,8 @@
                 "dungeonBag": "バッグを開く",
                 "bagSort": "バッグを整理する",
                 "audioMute": "すべての音をミュート／ミュート解除",
-                "performanceOverlay": "パフォーマンス表示の切り替え"
+                "performanceOverlay": "パフォーマンス表示の切り替え",
+                "touchButtons": "タッチボタンの表示を切り替える"
             },
             "key": {
                 "arrowUp": "上矢印",

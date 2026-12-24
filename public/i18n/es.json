@@ -6342,6 +6342,11 @@
                     "stick": "Stick",
                     "dpad": "Cruceta"
                 },
+                "touchButtons": {
+                    "show": "Mostrar botones",
+                    "shown": "Botones táctiles visibles",
+                    "hidden": "Botones táctiles ocultos"
+                },
                 "faceLayout": {
                     "label": "Disposición de los botones táctiles",
                     "hint": "Dónde se colocan X, Y, A y B en los botones táctiles. Cada botón conserva su letra y lo que hace.",
@@ -10167,7 +10172,8 @@
                 "dungeonBag": "Abrir la bolsa",
                 "bagSort": "Ordenar la bolsa",
                 "audioMute": "Silenciar o activar todo el sonido",
-                "performanceOverlay": "Mostrar u ocultar el rendimiento"
+                "performanceOverlay": "Mostrar u ocultar el rendimiento",
+                "touchButtons": "Mostrar u ocultar los botones táctiles"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
