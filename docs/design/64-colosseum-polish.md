@@ -281,7 +281,12 @@ the manual: 1,416 words, about seven screens, inside the wiki.
 **Fix:** on each card, add a short line such as "Strong against Vigoroth" or
 "Weak to Vigoroth", in words and not as odds. Before a bout, show both teams side
 by side as faces and types, with moves on demand. Open the manual on a half-page
-summary. *Built 2026-12-24: the manual's summary.*
+summary. *Built 2026-12-24: the manual's summary, and both teams side by side:
+your army on the left, the opponent on the right, one row a Pokémon, and a press
+opens its moves, one Pokémon at a time. The Final's six against six is 773 px
+long at 1920 × 1080, in the same 863 px. On an upright phone the teams stack.*
+
+![The Final's panel with both teams side by side](previews/colosseum-polish/11-both-teams.jpg)
 
 ### 12. Scoreboard and header words that mislead (small)
 

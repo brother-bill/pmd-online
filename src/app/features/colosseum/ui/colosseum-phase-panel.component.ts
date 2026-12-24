@@ -25,17 +25,16 @@ import { PmdScrollShellComponent } from '../../../shared/components/scrollbar/pm
 import { PmdDialogScrollDirective } from '../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { ColosseumDailyCardComponent } from './colosseum-daily-card.component';
 import { ColosseumPieceComponent } from './colosseum-piece.component';
-import { TypeChipComponent } from '../../../shared/components/type-chip/type-chip.component';
+import { ColosseumScoutComponent } from './colosseum-scout.component';
 import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
-import { MovePreviewDirective } from '../../../shared/components/move-details/move-preview.directive';
-import { affixLines, colosseumT, kitHitsCap, kitLineParams, kitTotalLines, pct, reinforceNote, scoutSide } from './colosseum-hud.model';
+import { affixLines, colosseumT, kitHitsCap, kitLineParams, kitTotalLines, pct, reinforceNote } from './colosseum-hud.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The run's current step, down the right of the screen between bouts (doc
  * 64 v2 §1): the start (the entry fee, the Daily Card, §16, and Marowak's
- * How does this work? into the manual, §10.6), the next bout (both sides scouted,
- * the prize, what the kit adds, To the sand, or Cash out once the purse
+ * How does this work? into the manual, §10.6), the next bout (both teams side
+ * by side, `ColosseumScoutComponent`, the prize, what the kit adds, To the sand, or Cash out once the purse
  * holds something, which asks first), the Spoils and
  * Kecleon's stall. The recruit after each bout is the army picker's
  * (`ColosseumArmyPickerComponent`), which the HUD mounts in this panel's
@@ -45,14 +44,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * Built from the lib only: every choice is `libGameBtn` (a piece:
  * `libGameBtn variant="card"`), chosen ones bind `aria-pressed`, and the body
  * is a lib scroll region (`app-pmd-scroll-shell` + `appPmdDialogScroll`), so
- * a 30-a-side scouting report scrolls by wheel, touch, and the arrow keys or
- * d-pad on its bar, and never runs off the screen. The step's primary action
+ * a long step scrolls by wheel, touch, and the arrow keys or d-pad on its
+ * bar, and never runs off the screen. The step's primary action
  * sits in the footer, outside the scroll, where it is always reachable, and
  * a refusal is said right above it.
- * Each scouted species' moves are `libGameBtn`s with `appMovePreview`, so
- * pointing, focus or a tap shows what a move does (`app-move-preview`). In a
- * sheet under a portrait phone's canvas (`sheet`) that card is this panel's
- * own, held to the scrolling body: it never lies over the footer's buttons.
+ * In a sheet under a portrait phone's canvas (`sheet`) the card that says what
+ * a scouted move does (`app-move-preview`) is this panel's own, held to the
+ * scrolling body: it never lies over the footer's buttons.
  */
 @Component({
     selector: 'app-colosseum-phase-panel',
@@ -61,15 +59,14 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     host: { '[attr.data-phase]': 'phaseKey()', '[class.in-sheet]': 'sheet()' },
     imports: [
         NgTemplateOutlet,
-        TypeChipComponent,
         LibGameButtonDirective,
         PmdScrollShellComponent,
         PmdDialogScrollDirective,
         ColosseumPieceComponent,
         ColosseumDailyCardComponent,
+        ColosseumScoutComponent,
         ItemIconComponent,
         MovePreviewComponent,
-        MovePreviewDirective,
     ],
     template: `
         <app-pmd-scroll-shell class="body-shell">
@@ -119,9 +116,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     @case ('place') {
                         <h2 class="panel-title">{{ boutName() }}</h2>
                         <p class="note" data-testid="colosseum-prize">{{ prizeLine() }}</p>
-                        @if (scout(); as s) {
-                            <ng-container [ngTemplateOutlet]="sideTpl" [ngTemplateOutletContext]="{ title: t('story.colosseum.scout.opponent'), groups: s.opponent, count: s.opponentCount, side: 'blue' }" />
-                            <ng-container [ngTemplateOutlet]="sideTpl" [ngTemplateOutletContext]="{ title: t('story.colosseum.scout.army'), groups: s.army, count: s.armyCount, side: 'red' }" />
+                        @if (run.nextMatchup(); as matchup) {
+                            <app-colosseum-scout [matchup]="matchup" [sheet]="sheet()" />
                         } @else {
                             <p class="lede">{{ t('story.colosseum.book.closed') }}</p>
                         }
@@ -221,44 +217,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
         </app-pmd-scroll-shell>
 
-        <ng-template #sideTpl let-title="title" let-groups="groups" let-count="count" let-side="side">
-            <section class="side" [attr.data-testid]="'colosseum-scout-' + side">
-                <h3 class="side-head">
-                    <span class="badge" [class]="'badge ' + side">{{ title }}</span>
-                    <span class="count">{{ fighters(count) }}</span>
-                </h3>
-                @for (g of groups; track g.species) {
-                    <div class="group" [attr.data-species]="g.species">
-                        <span>{{ t('story.colosseum.scout.group', { species: g.species, count: g.count, level: g.levels }) }}</span>
-                        @if (g.types.length > 0) {
-                            <span class="types"
-                                role="img"
-                                [attr.aria-label]="t('story.colosseum.scout.types', { types: g.types.join(' / ') })"
-                                [attr.data-testid]="'colosseum-types-' + side">
-                                @for (type of g.types; track type) {
-                                    <app-type-chip [type]="type" />
-                                }
-                            </span>
-                        }
-                        <ul class="moves" data-move-list [attr.aria-label]="t('story.colosseum.picker.moves', { species: g.species })">
-                            @for (move of g.moves; track move) {
-                                <li>
-                                    <button type="button"
-                                        libGameBtn variant="secondary"
-                                        class="move"
-                                        lang="en"
-                                        [attr.data-move]="move"
-                                        [appMovePreview]="move">
-                                        {{ move }}
-                                    </button>
-                                </li>
-                            }
-                        </ul>
-                    </div>
-                }
-            </section>
-        </ng-template>
-
         <ng-template #slotsTpl>
             @if (kitFull()) {
                 <p class="note">{{ t('story.colosseum.kit.replace') }}</p>
@@ -337,7 +295,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     }
                 }
                 @case ('place') {
-                    @if (scout()) {
+                    @if (run.nextMatchup()) {
                         <div class="actions">
                             <button type="button"
                                 #primary
@@ -445,64 +403,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 flex-direction: column;
                 gap: 12px;
             }
-            .side {
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-                padding: 8px 10px;
-                border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
-                border-radius: 6px;
-            }
-            .side-head {
-                margin: 0;
-                display: flex;
-                align-items: center;
-                gap: 12px;
-                font-weight: normal;
-                font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1)));
-                line-height: 1.25;
-            }
-            .badge {
-                padding: 3px 10px;
-                border-radius: 4px;
-                color: #fff;
-            }
-            .badge.red {
-                background: #b8322a;
-            }
-            .badge.blue {
-                background: #2d5fc4;
-            }
-            .count {
-                flex: 1;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                color: #c9d4e8;
-            }
-            .group {
-                display: flex;
-                flex-direction: column;
-                gap: 2px;
-                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
-            }
-            .types {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 6px;
-                margin: 2px 0;
-            }
-            .moves {
-                list-style: none;
-                margin: 2px 0 0;
-                padding: 0;
-                display: flex;
-                flex-wrap: wrap;
-                gap: 4px;
-            }
-            .move {
-                padding: 3px 8px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
-            }
             .price {
                 color: var(--pmd-gold, #f8d030);
             }
@@ -535,6 +435,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .pouch-line {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.1;
             }
             .foot {
                 flex: none;
@@ -549,6 +450,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .kit-line {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.1;
             }
             .cap,
             .note.short {
@@ -620,12 +522,6 @@ export class ColosseumPhasePanelComponent {
         return bout >= FINAL_BOUT ? this.t('story.colosseum.place.prizeFinal', { amount }) : this.t('story.colosseum.place.prize', { amount });
     });
 
-    protected readonly scout = computed(() => {
-        const m = this.run.nextMatchup();
-        if (!m) return null;
-        return { army: scoutSide(m.red), opponent: scoutSide(m.blue), armyCount: m.red.length, opponentCount: m.blue.length };
-    });
-
     /** Carried Poké covers the entry fee. */
     protected readonly canPay = computed(() => this.run.money() >= this.rules.entryFee);
 
@@ -682,10 +578,6 @@ export class ColosseumPhasePanelComponent {
 
     protected fmt(n: number): string {
         return Math.round(n).toLocaleString('en-US');
-    }
-
-    protected fighters(n: number): string {
-        return n === 1 ? this.t('story.colosseum.scout.fighterOne') : this.t('story.colosseum.scout.fighters', { n });
     }
 
     protected pieceSummary(piece: KitPiece): string {
