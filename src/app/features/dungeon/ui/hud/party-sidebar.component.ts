@@ -806,6 +806,7 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
 
             :host(.compact) .turn-banner {
                 align-items: center;
+                max-width: 100%;
                 min-height: 0;
                 --hud-icon-size: 1.4em;
             }
