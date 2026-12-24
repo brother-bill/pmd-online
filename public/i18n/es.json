@@ -19665,6 +19665,7 @@
             "grid_candidates": "Todos los Pokémon con los que puedes empezar",
             "suggested": "Recomendado para ti",
             "grid_back": "Volver",
+            "gender": "¿Macho o hembra?",
             "male": "Macho",
             "female": "Hembra"
         }

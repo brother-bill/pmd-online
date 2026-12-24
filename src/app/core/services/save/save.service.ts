@@ -1146,8 +1146,9 @@ export class SaveService {
      * hero's nature, `profile.quizNature`. Retakes add starters but never
      * re-anchor the story, and never touch the hero's nature.
      *
-     * `gender` is the one the starter choice showed, which the nature decides
-     * (owner 2026-12-02, `starterGender`). Omitted, or one the species cannot
+     * `gender` is the one the starter choice showed: the nature's
+     * (`starterGender`), or the player's own from the full list (owner
+     * 2026-12-23). Omitted, or one the species cannot
      * have, it is rolled from the species' ratio as every other recruit's is.
      *
      * A retake at `BALANCE.rosterCap` throws `RosterFullError` before it
