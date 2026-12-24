@@ -27,6 +27,8 @@ const INSIDE = 0.15;
 /** Of nine points across a piece's underside, this many rest on something, give or take a cushion. */
 const HELD_UP = 4;
 const SPREAD = 0.7;
+/** What of a piece is its foot, meters up. */
+const FOOT = 0.5;
 const GIVE = 0.12;
 /** A piece lifted by its handle settles on a surface this close under it. */
 const CATCH = 0.12;
@@ -665,7 +667,7 @@ export class PackRoomEditor {
         const stands = !this.falling && (on !== null || (pose.y > STEPPED && this.host.pieces().ways(this.held()!).mount === 'stand'));
         const home = this.homeAt(pose, NEAR_HOME);
         const crowded = Math.max(lift.crowded, home ? this.crowding(home) : 0);
-        this.fits = this.loose || this.crowding(pose) <= Math.max(INSIDE, crowded + 0.02) && (!stands || (!!home && home.y === pose.y) || this.isHeldUp(pose));
+        this.fits = this.loose || !this.onTaken(pose) && this.crowding(pose) <= Math.max(INSIDE, crowded + 0.02) && (!stands || (!!home && home.y === pose.y) || this.isHeldUp(pose));
         if (this.fits && !this.falling) this.good = this.pieces;
         this.tell();
     }
@@ -730,6 +732,19 @@ export class PackRoomEditor {
             if (lift.filled.has(cellOf(at.x, at.y, at.z))) inside++;
         }
         return asked ? inside / asked : 0;
+    }
+
+    /** Whether its foot is on ground something else has; its branches may hang over that. */
+    private onTaken(pose: DecorPose): boolean {
+        const at = new THREE.Vector3();
+        const matrix = poseMatrix(pose);
+        let [asked, taken] = [0, 0];
+        for (const cell of this.lift?.cells ?? []) {
+            if (at.copy(cell).applyMatrix4(matrix).y > FOOT) continue;
+            asked++;
+            if (this.host.set().isTaken(at.x, at.z)) taken++;
+        }
+        return taken > asked * INSIDE;
     }
 
     /** Build the room round what was moved. */

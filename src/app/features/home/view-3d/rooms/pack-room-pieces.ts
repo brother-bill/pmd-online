@@ -5,6 +5,7 @@ import { floorLevel } from './floor-level';
 import { ROOM_PLOT, ROOM_PLOT_D, ROOM_PLOT_W, type PackRoomPart } from './pack-room';
 import type { ArrangedPiece, FloorRect } from './pack-room-arrange';
 import { isShell, namesFor, unringed, type DecorMount, type DecorPiece } from './pack-room-decor';
+import { NATURE_FILE, type YardPlot } from './pack-yard';
 
 /** The pack is glazed a little, and the game's models are matte. */
 const GLAZE = { maxMetalness: 0, minRoughness: 0.5 } as const;
@@ -63,7 +64,7 @@ interface FileOfPieces {
     readonly file: number;
     readonly floorY: number;
     readonly shell: readonly THREE.Object3D[];
-    readonly sources: ReadonlyMap<string, Source>;
+    readonly sources: Map<string, Source>;
 }
 
 /** Marks a built node with the piece it is, and how it was turned, for `PackSet`. */
@@ -114,6 +115,11 @@ export class PackPieces {
         return this.library.has(file);
     }
 
+    /** Is the file a piece is in here? */
+    holds({ file, name }: Pick<DecorPiece, 'file' | 'name'>): boolean {
+        return file === NATURE_FILE ? this.has(file, name) : this.hasFile(file);
+    }
+
     /** Stand a home's furniture in its walls as they now are; what they were is freed by whoever built them. */
     reshape(home: LoadedRoom): THREE.Object3D[] {
         const spent = this.rooms.flatMap(({ from }) => [...from.shell]);
@@ -135,8 +141,12 @@ export class PackPieces {
         });
     }
 
-    /** Offer another room file's pieces. */
-    addFile(file: number, root: THREE.Object3D): void {
+    /** Offer another room file's pieces, or the one nature model of that name. */
+    addFile(file: number, root: THREE.Object3D, name = ''): void {
+        if (file === NATURE_FILE) {
+            this.addModel(name, root);
+            return;
+        }
         if (this.library.has(file)) return;
         this.library.set(file, this.takeApart(root, file));
     }
@@ -245,6 +255,22 @@ export class PackPieces {
             ...this.loaded.map(({ root }) => root),
             ...[...this.rooms.map(({ from }) => from), ...this.library.values()].flatMap(({ shell, sources }) => [...shell, ...[...sources.values()].map(({ node }) => node)]),
         ];
+    }
+
+    /** A file that is one model, whatever is in it: it stands on the ground by its lowest point. */
+    private addModel(name: string, root: THREE.Object3D): void {
+        if (this.has(NATURE_FILE, name)) return;
+        matteModel(root, GLAZE);
+        const node = new THREE.Group();
+        node.name = name;
+        node.add(root);
+        node.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(node, true);
+        const middle = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const models = this.library.get(NATURE_FILE) ?? { file: NATURE_FILE, floorY: 0, shell: [], sources: new Map<string, Source>() };
+        models.sources.set(name, { node, anchor: new THREE.Vector3(middle.x, box.min.y, middle.z), mount: 'stand', faces: 0, standoff: size.z / 2, size, on: null });
+        this.library.set(NATURE_FILE, models);
     }
 
     private source(file: number, name: string): Source | undefined {
@@ -359,4 +385,20 @@ function readSource(node: THREE.Object3D, boxes: ReadonlyMap<THREE.Object3D, THR
     const reach = (wall.faces === 0 ? size.z : size.x) / 2;
     const behind = struck(middle, wall.faces === 0 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(-1, 0, 0), reach + 0.05, other => !isShell(other.name) && volume(boxes.get(other)!) > volume(box));
     return { ...rest, mount: 'wall', on: behind && /board|rack|rail|shelf|grid/i.test(behind.node.name) ? behind.node.name : null };
+}
+
+/** The yard as a room file would have it: a floor to walk and to stand things on, in two so that neither is taken for the whole file. It is seen only where the camp is not drawn round it. */
+export function yardGround({ w, d, around }: YardPlot): THREE.Group {
+    const root = new THREE.Group();
+    const lawn = new THREE.MeshStandardMaterial({ name: 'pack-yard-lawn', color: 0x7fae5a, roughness: 1, visible: !around });
+    for (const half of [0, 1]) {
+        const floor = new THREE.Group();
+        floor.name = `Yard_Floor_${half + 1}`;
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d / 2).rotateX(-Math.PI / 2), lawn);
+        mesh.name = 'mesh_0';
+        mesh.position.set(ROOM_PLOT.minX + w / 2, 0, ROOM_PLOT.minZ + (d * (2 * half + 1)) / 4);
+        floor.add(mesh);
+        root.add(floor);
+    }
+    return root;
 }

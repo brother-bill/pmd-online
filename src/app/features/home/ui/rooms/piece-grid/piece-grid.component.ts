@@ -7,7 +7,8 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
-import { PACK_ROOM_CATALOG_URL, type CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
+import type { CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
+import { piecePicture } from '../../../view-3d/rooms/pack-yard';
 import { waresRoom } from '../../../view-3d/rooms/pack-room-wares';
 import { LeftOffService } from '../../../services/left-off.service';
 import { WaresTrackedService } from '../../../services/wares-tracked.service';
@@ -35,7 +36,7 @@ const PAGE = 60;
                     [attr.aria-label]="tip(piece)"
                     [attr.aria-pressed]="chosen() === undefined ? null : chosen() === piece.name"
                     (click)="picked.emit(piece)">
-                    <img alt="" loading="lazy" decoding="async" width="64" height="64" [src]="thumbs + piece.picture + '.webp'" />
+                    <img alt="" loading="lazy" decoding="async" width="64" height="64" [src]="pictureOf(piece)" />
                     <span class="line">{{ kind(piece) }}</span>
                     @if (note()?.(piece); as extra) {
                         <span class="line extra">{{ extra }}</span>
@@ -76,7 +77,7 @@ export class PieceGridComponent {
     readonly picked = output<CatalogPiece>();
 
     protected readonly tracked = inject(WaresTrackedService);
-    protected readonly thumbs = `${PACK_ROOM_CATALOG_URL}thumbs/`;
+    protected readonly pictureOf = piecePicture;
     /** Names the list, so it opens again on the page it was left at. */
     readonly place = input('');
     /** The chosen one's page, else the one it was left at. */

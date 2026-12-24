@@ -4,6 +4,7 @@ import type { DecorPiece } from './pack-room-decor';
 import type { RoomEffect } from './pack-set-effect';
 import type { SharedRoomStage } from './pack-room-together';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
+import type { YardPlot } from './pack-yard';
 import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { SQUARE_ROOMS } from './pack-room-squares';
 
@@ -44,6 +45,8 @@ export interface PackRoomPart {
     readonly placed?: readonly DecorPiece[];
     /** Whoever keeps the shop stands at a counter in this room, the file's own. */
     readonly keeper?: { readonly room: number; readonly file: number; readonly register: string };
+    /** The ground outside, in place of a file. */
+    readonly yard?: YardPlot;
 }
 
 /** One thing the list offers: a single room, or several joined into a home. */
@@ -280,8 +283,8 @@ export interface PackRoomStage extends SharedRoomStage {
     actionOf(id: string): PackRoomAction | null;
     /** Use what a piece does: open it, light it, sit on it. */
     usePiece(id: string): void;
-    /** Bring in a piece of the pack; false when its file would not load. */
-    addPiece(file: number, name: string): Promise<boolean>;
+    /** Bring in a piece of the pack; false when its file would not load, and `indoors` for one that needs a wall or a ceiling where there is none. */
+    addPiece(file: number, name: string): Promise<boolean | 'indoors'>;
     /** Device px, and the ratio they were measured at. */
     resize(width: number, height: number, dpr: number): void;
     dispose(): void;

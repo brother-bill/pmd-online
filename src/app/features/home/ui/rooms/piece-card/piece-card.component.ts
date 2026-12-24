@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { PACK_ROOM_CATALOG_URL, type CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
+import type { CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
+import { waresRoom } from '../../../view-3d/rooms/pack-room-wares';
+import { piecePicture } from '../../../view-3d/rooms/pack-yard';
 import { WaresTrackedService } from '../../../services/wares-tracked.service';
 import { RoomIconComponent } from '../room-icon/room-icon.component';
 
@@ -16,7 +18,7 @@ import { RoomIconComponent } from '../room-icon/room-icon.component';
         <div class="card">
             <span class="picture">
                 @if (piece(); as ware) {
-                    <img alt="" width="64" height="64" [src]="thumbs + ware.picture + '.webp'" />
+                    <img alt="" width="64" height="64" [src]="pictureOf(ware)" />
                 }
             </span>
             <div class="facts">
@@ -35,7 +37,7 @@ import { RoomIconComponent } from '../room-icon/room-icon.component';
             <div class="does">
                 <ng-content />
                 @if (piece() || !name()) {
-                    @let ware = piece();
+                    @let ware = sold();
                     <span class="pair">
                         <button type="button" libGameBtn variant="secondary" data-testid="piece-track" [attr.aria-pressed]="!!ware && tracked.has(ware)" [attr.aria-disabled]="!ware || null" (click)="ware && tracked.toggle(ware)">
                             <app-room-icon name="track" /> {{ t(ware && tracked.has(ware) ? 'packRooms.wares.tracked' : 'packRooms.wares.track') }}
@@ -66,7 +68,7 @@ import { RoomIconComponent } from '../room-icon/room-icon.component';
     ],
 })
 export class PieceCardComponent {
-    /** As the packs' list has it; without one there is no picture and nothing to track. */
+    /** As the packs' list has it; without one there is no picture, and only what the shop has can be tracked. */
     readonly piece = input<CatalogPiece | null>(null);
     /** Empty while nothing is chosen: the hint is shown in its place. */
     readonly name = input.required<string>();
@@ -74,8 +76,12 @@ export class PieceCardComponent {
     readonly price = input('');
     readonly details = input<readonly string[]>([]);
 
+    protected readonly sold = computed(() => {
+        const piece = this.piece();
+        return piece && waresRoom(piece.file) ? piece : null;
+    });
     protected readonly tracked = inject(WaresTrackedService);
-    protected readonly thumbs = `${PACK_ROOM_CATALOG_URL}thumbs/`;
+    protected readonly pictureOf = piecePicture;
     private readonly translations = inject(TranslationService);
 
     protected t(key: string, params?: Record<string, unknown>): string {
