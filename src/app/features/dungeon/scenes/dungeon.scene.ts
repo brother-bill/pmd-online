@@ -332,7 +332,7 @@ import { isGroundAt, spawnRingWalkable, standableNear } from '../lib/party-tiles
 import { heldBackCopy, heldBackVitals, waitingCarry, type HeldBackAlly } from '../lib/held-back';
 import { spawnRankIds } from '../../multiplayer/lib/run-entrants';
 import type { EscortLiveState, FloorSimState, ShopDebtEntry } from '../../multiplayer/lib/floor-state';
-import { participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
+import { ownDefeat, participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
 import { isEmptyRepair, planEnemyRosterRepair } from '../../multiplayer/lib/enemy-roster';
 import type { SharedEnemyRoster } from '../../multiplayer/lib/enemy-roster';
 import { mplog, sid } from '../../multiplayer/lib/mp-debug';
@@ -629,6 +629,9 @@ const SEALED_STAIRS_TINT = 0x8899aa;
  * language (doc 30 §1.7).
  */
 const A_TEAMMATE = logLine('dungeon.log.party.a-teammate');
+
+/** A wild our leader beat, as its question to join names it (`DungeonScene.recruitAskOf`). */
+type BeatenFoe = Pick<PmdRecruitAsk, 'species' | 'level' | 'moves' | 'spotSeed'> & { position: GridPosition };
 
 /** One of our strikes waiting on the floor host (`DungeonScene.ownStrikes`). */
 interface OwnStrike {
@@ -5695,10 +5698,12 @@ export class DungeonScene extends BaseScene {
             this.pollRequestLeaveOffer();
         };
         // A shiny whose question was still open when the run was parked asks
-        // again, once the floor is up. Alone, before the first turn; in a
-        // party the round goes on around the question, as it does for a kill.
+        // again, once the floor is up, and so does one of ours that the
+        // party's floor told us of while ours was going up. Alone, before the
+        // first turn; in a party the round goes on around the question, as it
+        // does for a kill.
         const engine = this.turnEngine;
-        if (freshEntry && (this.run.recruitAsks?.().length ?? 0) > 0) {
+        if (this.run.hasUnaskedRecruits?.()) {
             engine.onFloorReady = async () => {
                 const answered = this.askOpenRecruits();
                 if (this.mayFieldLocalAllies()) await answered;
@@ -10900,14 +10905,16 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Ask again for every beaten shiny the run was parked with unanswered:
-     * the same Pokémon, on the tile it fell on when that is this floor and
-     * still free, otherwise beside the leader. One that did join before the
-     * page closed is settled without a word.
+     * Ask for every beaten shiny whose question this visit has not put yet:
+     * one the run was parked with unanswered, or one of our own knockouts
+     * that only a catch-up told us of (`adoptSharedFloor`). The same Pokémon,
+     * on the tile it fell on when that is this floor and still free,
+     * otherwise beside the leader. One that did join before the page closed
+     * is settled without a word.
      */
     private async askOpenRecruits(): Promise<void> {
         try {
-            for (const ask of [...this.run.recruitAsks()]) {
+            for (const ask of this.run.takeUnaskedRecruits()) {
                 const { species, level, moves, spotSeed, floor, draw } = ask;
                 const met = this.shinyMet(ask);
                 if (met && (await this.saveService.hasShinyJoined(met, species))) {
@@ -11482,7 +11489,7 @@ export class DungeonScene extends BaseScene {
         }
         for (const enemyId of state.defeatedEnemies) {
             // Before the body goes, and for one that never stood here at all
-            this.noteShinyKnockedOut(enemyId);
+            this.catchUpOnKnockout(state, enemyId);
             // At any HP: a body zeroed by its KO's HP waits here for a
             // defeat report this snapshot is standing in for
             const enemy = this.turnEngine?.findEnemyBody(enemyId);
@@ -11519,6 +11526,41 @@ export class DungeonScene extends BaseScene {
         const pos = this.playerAdapter?.position;
         if (pos) this.floorSync.reportMove({ x: pos.x, y: pos.y }, this.roomIndexAt(pos));
         this.dungeonTurnStore.addMessage('dungeon.log.party.caught-up');
+        this.askCaughtUpRecruits();
+    }
+
+    /**
+     * A knockout the party's floor lists. A shiny is recorded as knocked out,
+     * whoever landed it (`noteShinyKnockedOut`), and one that was our own, as
+     * this page or as the one before a reload, has its question opened: its
+     * ordered report, which would have asked, is never coming.
+     */
+    private catchUpOnKnockout(state: FloorSimState, enemyId: string): void {
+        const ours = ownDefeat(state, enemyId, [this.session.selfId, ...(recallParty()?.peerIds ?? [])]);
+        const engine = this.turnEngine;
+        const unplaced = ours && !engine?.findEnemyBody(enemyId) ? this.floorSync.announcedReinforcement(enemyId) : undefined;
+        if (!unplaced?.shiny) {
+            this.noteShinyKnockedOut(enemyId, ours, { caughtUp: true });
+            return;
+        }
+        // A reinforcement that never stood on this page: who it was is the
+        // host's announcement, and its moves are rolled as its body's are.
+        const { species, level, at } = unplaced;
+        const seeded = this.sharedSpawnSeed();
+        void this.sharedEnemyMoves(species, level, enemyId, seeded)
+            .then(moves => {
+                if (this.turnEngine !== engine) return;
+                const spotSeed = wildSpotSeed(species, enemyId, seeded);
+                const foe = { species, level, moves, position: at, ...(spotSeed !== undefined ? { spotSeed } : {}) };
+                this.noteShinyKnockedOut(enemyId, true, { caughtUp: true, foe });
+                this.askCaughtUpRecruits();
+            })
+            .catch(this.crashReports.reportRejection('dungeon/caught-up-shiny'));
+    }
+
+    /** Raise what catching up opened, on a floor that is up; the floor build raises it on one that is not yet. */
+    private askCaughtUpRecruits(): void {
+        if (this.run.hasUnaskedRecruits() && this.turnEngine?.isLive()) void this.askOpenRecruits();
     }
 
     /**
@@ -12725,7 +12767,8 @@ export class DungeonScene extends BaseScene {
      * Aftermath splash, which no solo player recruits from either), our copy
      * of the enemy is still on the board (at any HP: the KO's HP landed
      * first), and it was not settled already. `ownKillsSettled` makes it
-     * once per enemy per floor; the snapshot back-stop never comes here.
+     * once per enemy per floor. The snapshot back-stop never comes here: it
+     * opens a shiny's question (`catchUpOnKnockout`) and rolls nothing.
      */
     private ownOrderedKill(
         enemyId: string,
@@ -13644,6 +13687,31 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /** What the host rolled this floor's bodies on, or undefined off a run. */
+    private sharedSpawnSeed(): { movesetSeed: number; hallucination: boolean } | undefined {
+        if (!this.run.isActive()) return undefined;
+        return {
+            movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
+            hallucination: this.seededModifier() === 'hallucination',
+        };
+    }
+
+    /**
+     * The moves of a body the shared roster names, the host's own: it rolled
+     * them off this floor's seed and this id. A mission outlaw is no wild:
+     * it is what `spawnOutlaw` staged.
+     */
+    private sharedEnemyMoves(
+        species: string,
+        level: number,
+        enemyId: string,
+        seeded: { movesetSeed: number } | undefined,
+    ): Promise<string[]> {
+        return enemyId.startsWith('outlaw-')
+            ? getDefaultMoveset(species, level)
+            : spawnMovesetFor(species, level, enemyId, seeded);
+    }
+
     /**
      * Build and place one body the shared roster names: a host-announced
      * reinforcement, or the roster repair's spawn or re-species. A local
@@ -13681,20 +13749,11 @@ export class DungeonScene extends BaseScene {
         this.enemyBodiesLoading.add(spawn.enemyId);
         try {
             const sprite = getPMDSpriteInfo(spawn.species);
-            const seeded = this.run.isActive()
-                ? {
-                      movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
-                      hallucination: this.seededModifier() === 'hallucination',
-                  }
-                : undefined;
+            const seeded = this.sharedSpawnSeed();
             // Same order as the host's own spawn path: moveset first, because
-            // it names the animations this enemy can play. Same moves too:
-            // the host rolled them off this floor's seed and this id. A
-            // mission outlaw is no wild: it is what `spawnOutlaw` staged.
+            // it names the animations this enemy can play.
             const outlaw = spawn.enemyId.startsWith('outlaw-');
-            const moves = outlaw
-                ? await getDefaultMoveset(spawn.species, spawn.level)
-                : await spawnMovesetFor(spawn.species, spawn.level, spawn.enemyId, seeded);
+            const moves = await this.sharedEnemyMoves(spawn.species, spawn.level, spawn.enemyId, seeded);
             const shopEnemy = isKecleonShopEnemy(spawn.enemyId);
             const stats = shopEnemy
                 ? createKecleonStats()
@@ -13821,14 +13880,25 @@ export class DungeonScene extends BaseScene {
      * Its question is written with the mark, in one write, and stays until
      * it is answered (`offerWildRecruit`): a reload before that asks again
      * instead of losing both.
+     *
+     * `caughtUp`: the kill is read off the party's floor, not heard of as it
+     * happened, so no faint raises the question (`askCaughtUpRecruits`). A
+     * shiny this run already has down as knocked out was asked about then,
+     * and a floor taken twice lists it twice: it opens nothing. `foe` stands
+     * in for a body that never stood here.
      */
-    private noteShinyKnockedOut(entityId: string, ours = false): void {
+    private noteShinyKnockedOut(
+        entityId: string,
+        ours = false,
+        { caughtUp = false, foe }: { caughtUp?: boolean; foe?: BeatenFoe } = {},
+    ): void {
         const draw = this.shinyCoatDraw(entityId);
         if (draw === undefined) return;
         const floor = this.dungeonTurnStore.floorNumber();
+        const heardOf = caughtUp && this.run.coatsTakenOn(floor).includes(draw);
         this.run.noteCoatTaken(floor, draw);
-        const ask = ours ? this.recruitAskOf(entityId, { floor, draw }) : null;
-        if (ask) this.run.openRecruitAsk(ask);
+        const ask = ours && !heardOf ? this.recruitAskOf(foe ?? this.beatenFoe(entityId), { floor, draw }) : null;
+        if (ask) this.run.openRecruitAsk(ask, caughtUp);
         const id = this.parkedRowId();
         if (id === null) return;
         this.db
@@ -13836,18 +13906,26 @@ export class DungeonScene extends BaseScene {
             .catch(this.crashReports.reportRejection('dungeon/coat-taken'));
     }
 
-    /** The question a shiny our leader just beat is about to ask, or null where nobody recruits. */
-    private recruitAskOf(entityId: string, coat: ShinyCoat): PmdRecruitAsk | null {
-        const foe = this.turnEngine?.onWildRecruit && this.turnEngine.findEnemyBody(entityId);
+    /** A body we beat, as its question names it, or null for one that never joins (a boss, a decoy). */
+    private beatenFoe(entityId: string): BeatenFoe | null {
+        const foe = this.turnEngine?.findEnemyBody(entityId);
         if (!foe || foe.isBoss || foe.isDecoy) return null;
+        const { speciesName: species, stats, moves, position, spotSeed } = foe;
+        return { species, level: stats.level, moves, position, ...(spotSeed !== undefined ? { spotSeed } : {}) };
+    }
+
+    /** The question a shiny our leader just beat is about to ask, or null where nobody recruits. */
+    private recruitAskOf(foe: BeatenFoe | null, coat: ShinyCoat): PmdRecruitAsk | null {
+        if (!foe || !this.turnEngine?.onWildRecruit) return null;
+        const { species, level, moves, position: { x, y }, spotSeed } = foe;
         return {
             ...coat,
-            species: foe.speciesName,
-            level: Math.min(MAX_LEVEL, foe.stats.level),
-            moves: foe.moves.slice(0, RECRUIT_ASK_MOVES_MAX),
-            x: foe.position.x,
-            y: foe.position.y,
-            ...(foe.spotSeed !== undefined ? { spotSeed: foe.spotSeed } : {}),
+            species,
+            level: Math.min(MAX_LEVEL, level),
+            moves: moves.slice(0, RECRUIT_ASK_MOVES_MAX),
+            x,
+            y,
+            ...(spotSeed !== undefined ? { spotSeed } : {}),
         };
     }
 

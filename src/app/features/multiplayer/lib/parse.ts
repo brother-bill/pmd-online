@@ -2301,6 +2301,8 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
             list(entry, MAX_PEERS_IN_SNAPSHOT, peer => id(peer)),
         ),
     );
+    // Who landed each kill: a client that missed its own reads it here.
+    const enemyDefeatedBy = optional(raw['enemyDefeatedBy'], v => map(v, MAX_ENEMY_IDS, peer => id(peer)));
     // The regular-only EXP ledger (2026-12-07): a migrated host carries on
     // from it, and a client that missed an `enemyDefeated` reads the frozen
     // verdict here. An HP, or 'mixed'.
@@ -2341,6 +2343,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (bad(weather) || bad(spawnedDrops)) return null;
     if (
         bad(enemyParticipants) ||
+        bad(enemyDefeatedBy) ||
         bad(enemyRegularOnly) ||
         bad(rangedThreats) ||
         bad(traps) ||
@@ -2382,6 +2385,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (escorts !== undefined) state.escorts = escorts;
     if (carriedEscorts !== undefined) state.carriedEscorts = carriedEscorts;
     if (enemyParticipants !== undefined) state.enemyParticipants = enemyParticipants;
+    if (enemyDefeatedBy !== undefined) state.enemyDefeatedBy = enemyDefeatedBy;
     if (enemyRegularOnly !== undefined) state.enemyRegularOnly = enemyRegularOnly;
     if (rangedThreats !== undefined && Object.keys(rangedThreats).length > 0) state.rangedThreats = rangedThreats;
     if (teams !== undefined) state.teams = teams;
