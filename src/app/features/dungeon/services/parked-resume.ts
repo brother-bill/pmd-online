@@ -1,4 +1,5 @@
 import type { CafeMealRun } from '../../../shared/lib/cafe-meal/cafe-meal';
+import type { PmdRecruitAsk } from '../../../shared/lib/recruit-ask/recruit-ask';
 import type { PmdPitPartyMember, PmdRunState, PmdRunStoryGuest } from '../../../core/services/database/database.service';
 
 /** Quicksave payload handed to the scene on a resumed run (doc 05 §4). */
@@ -59,6 +60,8 @@ export interface RunResume {
     coatsTaken?: number[];
     /** The boss floor whose boss already joined, or whose Pit trial already paid: neither happens again. Absent = none. */
     bossTakenFloor?: number;
+    /** Beaten shinies whose question to join was still open at the park, on whatever floor: they ask again. Absent = none. */
+    recruitAsks?: PmdRecruitAsk[];
 }
 
 /**
@@ -95,5 +98,6 @@ export function parkedRunResume(state: PmdRunState, floor: number): RunResume {
         ...(state.coatSalt !== undefined ? { coatSalt: state.coatSalt } : {}),
         ...(state.coatsTaken?.length ? { coatsTaken: state.coatsTaken } : {}),
         ...(state.bossTakenFloor !== undefined ? { bossTakenFloor: state.bossTakenFloor } : {}),
+        ...(state.recruitAsks?.length ? { recruitAsks: state.recruitAsks } : {}),
     };
 }

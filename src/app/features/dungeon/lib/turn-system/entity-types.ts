@@ -643,6 +643,8 @@ export interface DungeonEntity {
     isRaidBoss?: boolean;
     /** Wears the shiny coat (BALANCE.shiny* rolls); recruits keep it. */
     isShiny?: boolean;
+    /** The floor's coat draw that made it shiny (`EnemyEntity.coatDraw`), which names it on this run. */
+    coatDraw?: number;
     /**
      * A wild Spinda's spot seed (doc 94 §7, `wildSpotSeed`), off the floor's
      * seed and its id; a recruit keeps it as its roster `spotSeed`. Absent

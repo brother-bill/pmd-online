@@ -11,6 +11,7 @@ import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { RUN_COATS_TAKEN_MAX } from '../../../core/services/database/database.schema';
 import { sharedFloorTaken, type FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
+import { withRecruitAsk, withoutRecruitAsk, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { parkedRunResume, type RunResume } from './parked-resume';
 import { MoveRankLedger } from '../lib/progression/move-rank-ledger';
 import { RUN_IN_PLAY, type RunInPlay } from '../../../core/services/sync/run-in-play';
@@ -360,6 +361,19 @@ export class DungeonRunService implements RunInPlay {
     private _bossTakenFloor: number | null = null;
 
     /**
+     * Beaten shinies the player has not answered yet (`openRecruitAsk`): a
+     * park records them, so its resume asks again (`PmdRunState.recruitAsks`).
+     */
+    private _recruitAsks: PmdRecruitAsk[] = [];
+
+    /**
+     * The shinies of this run that already joined this save, as the save
+     * tells it (`setShiniesJoined`): they come back plain on every floor,
+     * also on a visit that has no parked row to say so.
+     */
+    private _shiniesJoined: readonly ShinyCoat[] = [];
+
+    /**
      * What the run had taken on the floor it was resumed on, as the whole
      * party is told it (`RunStartPayload.floorTaken`), or null.
      */
@@ -572,6 +586,8 @@ export class DungeonRunService implements RunInPlay {
         this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._bossTakenFloor = null;
+        this._recruitAsks = [];
+        this._shiniesJoined = [];
         this._floorTaken = null;
         this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
@@ -1134,6 +1150,26 @@ export class DungeonRunService implements RunInPlay {
         return this._bossTakenFloor === floor;
     }
 
+    /** A beaten shiny is about to ask to join: open until `closeRecruitAsk`, whatever happens in between. */
+    openRecruitAsk(ask: PmdRecruitAsk): void {
+        this._recruitAsks = withRecruitAsk(this._recruitAsks, ask);
+    }
+
+    /** The player answered that shiny, or it will not ask after all. */
+    closeRecruitAsk(coat: ShinyCoat): void {
+        this._recruitAsks = withoutRecruitAsk(this._recruitAsks, coat);
+    }
+
+    /** The beaten shinies still waiting for an answer, oldest first. */
+    recruitAsks(): readonly PmdRecruitAsk[] {
+        return this._recruitAsks;
+    }
+
+    /** What the save says of this run's shinies (`SaveService.shiniesTaken`), read once as the visit starts. */
+    setShiniesJoined(coats: readonly ShinyCoat[]): void {
+        this._shiniesJoined = coats;
+    }
+
     /** A follower with no parked copy of the run takes the starter's record (`RunStartPayload.floorTaken`). */
     setFloorTaken(floor: number, taken: FloorTaken | null): void {
         this._floorTaken = taken && { floor, taken };
@@ -1146,21 +1182,24 @@ export class DungeonRunService implements RunInPlay {
 
     /** The coat draws spent on `floor`, ascending; none for any other floor. */
     coatsTakenOn(floor: number): number[] {
-        if (this._coatsTaken?.floor !== floor) return [];
-        return [...this._coatsTaken.draws].sort((a, b) => a - b);
+        const draws = new Set(this._coatsTaken?.floor === floor ? this._coatsTaken.draws : []);
+        for (const coat of this._shiniesJoined) if (coat.floor === floor) draws.add(coat.draw);
+        return [...draws].sort((a, b) => a - b).slice(0, RUN_COATS_TAKEN_MAX);
     }
 
     /**
      * What a park of `floor` records of its coats (`PmdRunState.coatSalt`,
      * `coatsTaken`), so its resume rolls the same ones: nothing of them on a
      * run whose contents replay (no salt). With it, salt or none, the boss
-     * already taken (`bossTakenFloor`), until the run is past its floor.
+     * already taken (`bossTakenFloor`), until the run is past its floor, and
+     * the beaten shinies still waiting for an answer (`recruitAsks`).
      */
-    coatRecord(floor: number): Pick<PmdRunState, 'coatSalt' | 'coatsTaken' | 'bossTakenFloor'> {
+    coatRecord(floor: number): Pick<PmdRunState, 'coatSalt' | 'coatsTaken' | 'bossTakenFloor' | 'recruitAsks'> {
+        const asks = this._recruitAsks.length > 0 ? { recruitAsks: [...this._recruitAsks] } : {};
         const boss = this._bossTakenFloor !== null && this._bossTakenFloor >= floor ? { bossTakenFloor: this._bossTakenFloor } : {};
         const salt = this.coatSalt();
-        if (salt === null) return boss;
-        return { coatSalt: salt, coatsTaken: this.coatsTakenOn(floor), ...boss };
+        if (salt === null) return { ...boss, ...asks };
+        return { coatSalt: salt, coatsTaken: this.coatsTakenOn(floor), ...boss, ...asks };
     }
 
     /**
@@ -1233,6 +1272,8 @@ export class DungeonRunService implements RunInPlay {
         this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._bossTakenFloor = null;
+        this._recruitAsks = [];
+        this._shiniesJoined = [];
         this._floorTaken = null;
         this._resume = null;
         this._followingParty = false;
@@ -1259,6 +1300,7 @@ export class DungeonRunService implements RunInPlay {
             ? { floor: resume.floor, draws: new Set(resume.coatsTaken) }
             : null;
         this._bossTakenFloor = resume.bossTakenFloor ?? null;
+        this._recruitAsks = [...(resume.recruitAsks ?? [])];
         // A row parked before the ledger says nothing, and so do we
         this.setFloorTaken(resume.floor, resume.lootedTiles || resume.trapUses ? sharedFloorTaken(resume) : null);
         this._doughEatenOn = null;

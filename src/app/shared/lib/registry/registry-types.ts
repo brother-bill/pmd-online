@@ -122,7 +122,14 @@ export type QueuedRegistration = QueuedRegistryWrite<RegistrationRequest>;
  * roster entry, so no queue entry can ask the register to seal a Pokémon
  * the server did not grant first (§3.1.12).
  */
-export type QueuedAcquisition = QueuedRegistryWrite<AcquisitionSlotGrant>;
+export type QueuedAcquisition = QueuedRegistryWrite<AcquisitionSlotGrant> & {
+    /**
+     * The recruit's roster id from before the grant: it was written the
+     * moment the player said yes, and the granted entry replaces it
+     * (`SaveService.takeGrantedIdentity`).
+     */
+    replaces?: string;
+};
 export type QueuedRelease = QueuedRegistryWrite<ReleaseRequest>;
 export type QueuedRunReport = QueuedRegistryWrite<RunStartReport | RunEndReport> & {
     phase: 'start' | 'end';
