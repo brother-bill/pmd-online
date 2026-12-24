@@ -42,6 +42,7 @@ function arena({ end = { k: 'end', winner: 'red', reason: 'ko' } as { winner: st
         order.push('settle');
         return save.promise;
     });
+    const openBoutPlan = vi.fn(() => ({ matchup: {}, opening: [], sides: { red: [], blue: [] }, turns: [] }));
     const presenter = {
         lastFall: () => fall.promise,
         celebrate: vi.fn(() => order.push('celebrate')),
@@ -56,7 +57,7 @@ function arena({ end = { k: 'end', winner: 'red', reason: 'ko' } as { winner: st
         hud,
         presenter,
         runService: {
-            openBoutPlan: () => ({ matchup: {} }),
+            openBoutPlan,
             openLiveBout: () => null,
             hopInBellTurn: () => null,
             receipt: () => ({ boutRecord: { seed: 7, bout: 0 }, last: { outcome: 'win' } }),
@@ -70,7 +71,7 @@ function arena({ end = { k: 'end', winner: 'red', reason: 'ko' } as { winner: st
     let done = false;
     const playing = (Reflect.get(ColosseumScene.prototype, 'playSealedBout') as () => Promise<void>).call(scene).then(() => (done = true));
     return {
-        order, hud, settle, presenter, timers, playing,
+        order, hud, settle, openBoutPlan, presenter, timers, playing,
         done: () => done,
         press: () => scene.cutHold?.(),
         /** The slice of `onShutdown` that ends the hold, run from the real method up to its next step. */
@@ -108,9 +109,12 @@ describe('the arena holds on the winners after the last blow', () => {
         a.timers[0]!.run();
         await a.playing;
         expect(a.order).toEqual(['settle', 'celebrate', 'settled']);
-        expect(a.hud.setSettled).toHaveBeenCalledExactlyOnceWith({ outcome: 'win' });
+        expect(a.hud.setSettled).toHaveBeenCalledExactlyOnceWith({ outcome: 'win' }, null);
         expect(a.hud.holding).toBe(false);
         expect(a.settle).toHaveBeenCalledExactlyOnceWith(7);
+        // Read to play it and again once it is fought, for the summary: both before the settle clears it.
+        expect(a.openBoutPlan).toHaveBeenCalledTimes(2);
+        expect(a.openBoutPlan.mock.invocationCallOrder[1]).toBeLessThan(a.settle.mock.invocationCallOrder[0]!);
     });
 
     it('a press skips the wait, and the bout is still settled once', async () => {
