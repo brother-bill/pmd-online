@@ -9,7 +9,7 @@ import {
     type KeeperCondition,
     type KeeperSceneSpec,
 } from './keeper-scene';
-import { MEWTWO_HEARD, MEWTWO_PAYOFF, MEWTWO_REVISIT } from './keeper-scenes.act1';
+import { MEWTWO_HEARD, MEWTWO_PAYOFF, MEWTWO_REVISIT, ZAPDOS_FIRST } from './keeper-scenes.act1';
 import { GIRATINA_REVISIT } from './keeper-scenes.act3';
 import { PECHARUNT_FIRST } from './keeper-scenes.act4';
 
@@ -20,13 +20,26 @@ import { PECHARUNT_FIRST } from './keeper-scenes.act4';
 
 const keysOf = (beats: readonly KeeperBeat[]) => beats.filter(entry => !isKeeperDirection(entry)).map(entry => ('key' in entry ? entry.key : ''));
 
-async function holdsFor(spec: KeeperSceneSpec, beats: string[]): Promise<(condition: KeeperCondition) => boolean> {
+async function holdsFor(spec: KeeperSceneSpec, beats: string[], cleared: string[] = []): Promise<(condition: KeeperCondition) => boolean> {
     return readKeeperConditions(
         spec,
         { getChoice: async () => null, getStoryFlag: async () => false, hasBeat: async beat => beats.includes(beat) },
-        () => false,
+        id => cleared.includes(id),
     );
 }
+
+describe('Keeper lines that quote another Keeper', () => {
+    // Player report 2026-12-23: a team sent to Mt. Thunder straight from Tiny
+    // Woods heard the partner quote Articuno, whom it had not met.
+    it('Zapdos and the partner speak of Articuno only once Frosty Forest is cleared', async () => {
+        const intro = async (cleared: string[]) => keysOf(resolveKeeperBlock(ZAPDOS_FIRST.intro, await holdsFor(ZAPDOS_FIRST, [], cleared)));
+        const line = (n: number) => `story.keeper.zapdos.first.intro.${n}`;
+        const early = await intro(['tiny-woods']);
+        expect(early).toEqual([1, 4, 5, 6, 7].map(line));
+        for (const key of early) expect(enNode(key), key).not.toContain('Articuno');
+        expect(await intro(['tiny-woods', 'frosty-forest'])).toEqual([1, 2, 3, 4, 5, 6, 7].map(line));
+    });
+});
 
 describe('Keeper lines that pay off a setup (R34)', () => {
     it('Mewtwo hears who called the hero in its own pay-off, and the revisit still asks before the well', async () => {

@@ -562,6 +562,34 @@ describe('embedded Journal wiki', () => {
         fixture.destroy();
     }, 30_000);
 
+    it('How to play opens at the top of the Colosseum section, with the summary first (doc 64, finding 11)', async () => {
+        TestBed.configureTestingModule({ imports: [WikiComponent], providers: [
+            { provide: TranslationService, useValue: keyEchoTranslation() },
+            { provide: PatchNotesService, useValue: { listNotes: vi.fn(), firstPageInHand: vi.fn(() => null) } },
+            { provide: PlantingGuideService, useValue: { show: vi.fn() } },
+        ] });
+        const fixture = TestBed.createComponent(WikiComponent);
+        drawOnly(fixture, 'colosseum');
+        fixture.componentRef.setInput('embedded', true);
+        fixture.componentRef.setInput('section', 'colosseum');
+        const region = document.createElement('div');
+        region.setAttribute('data-pmd-scroll-region', '');
+        document.body.append(region); region.append(fixture.nativeElement);
+        onTestFinished(() => region.remove());
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            return this.id === 'colosseum' ? new DOMRect(0, 300, 100, 44) : new DOMRect();
+        });
+        fixture.detectChanges(); await fixture.whenStable();
+        const heading = document.activeElement!;
+        expect(heading.id).toBe('colosseum');
+        expect(region.scrollTop).toBe(300);
+        const [first, second] = heading.closest('section')!.querySelectorAll('h3');
+        expect(first!.textContent).toBe('In short');
+        expect(first!.nextElementSibling!.querySelectorAll('li').length).toBeGreaterThan(0);
+        expect(second!.textContent).toBe('The run');
+        fixture.destroy();
+    }, 30_000);
+
     it('opens on its section in layout px while the dialog is still scaling in', async () => {
         // The Journal's first render lands inside pmd-dialog-in's first frame,
         // scale(0.96): every rect shrinks, scrollTop does not (CI run 39254168907).

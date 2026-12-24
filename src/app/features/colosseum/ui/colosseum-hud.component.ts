@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DOCUMENT,
     DestroyRef,
     type ElementRef,
     afterRenderEffect,
@@ -20,6 +21,8 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { HANDBOOK } from '../../../core/services/handbook/handbook';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { TouchDeckYieldService } from '../../../core/services/touch-device/touch-deck-yield.service';
+import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { COLOSSEUM_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -38,10 +41,13 @@ import { ColosseumArmyPickerComponent } from './army-picker/colosseum-army-picke
 import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
 import type { ArmyPickerCard, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
 import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
+import { listenForAnyPress } from './colosseum-any-press';
 
 /** The picker's card id for a starter or recruit offer, and a defeated foe. */
 const OFFER_ID = 'o';
 const DEFEATED_ID = 'f:';
+/** The HUD's name on the touch deck's holds (`TouchDeckYieldService`). */
+const PAD_HOLDER = 'colosseum-hud';
 
 /**
  * Marowak's Colosseum overlay (doc 64 v2): DOM over the arena, in DESIGN
@@ -68,6 +74,9 @@ const DEFEATED_ID = 'f:';
  *   of the total, a total-HP bar with its percentage, and the knock-outs it
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
  *   shares, the momentum of the last few turns, and the speed.
+ * - **The hold on the winners** (owner 2026-12-22): after the last blow the
+ *   scoreboard stays a moment before the result. Any key, pad button or tap
+ *   skips it, and does nothing else (`listenForAnyPress`).
  * - **Hop-in** (above the scoreboard, while the bout waits on it).
  * - **Move previews**: every list of a Pokémon's moves (the picker's cards,
  *   the scouting report, the hop-in's order) shows what a move does when it
@@ -218,6 +227,9 @@ const DEFEATED_ID = 'f:';
                             <section class="result" [class.away]="store.panel() !== null" data-testid="colosseum-result" [attr.aria-label]="t('story.colosseum.result.label')">
                                 <h2 class="result-title">{{ resultHeading(s) }}</h2>
                                 <p data-testid="colosseum-result-line">{{ resultLine(s) }}</p>
+                                @if (topDamage(); as top) {
+                                    <p data-testid="colosseum-result-top-damage">{{ t('story.colosseum.result.topDamage', { species: top.label, amount: fmt(top.amount) }) }}</p>
+                                }
                                 @if (s.prize > 0) {
                                     <p data-testid="colosseum-result-prize">{{ t('story.colosseum.result.prize', { amount: fmt(s.prize) }) }}</p>
                                 }
@@ -723,6 +735,9 @@ export class ColosseumHudComponent {
     private readonly bindings = inject(InputBindingsService);
     private readonly device = inject(InputDeviceService);
     private readonly journal = inject(HANDBOOK);
+    private readonly deckYield = inject(TouchDeckYieldService);
+    private readonly phoneSideways = inject(TouchDeviceService).isPhoneSideways;
+    private readonly documentRef = inject(DOCUMENT);
     protected readonly t = colosseumT(this.trans);
 
     protected readonly speeds = [1, 2, 3] as const;
@@ -749,6 +764,19 @@ export class ColosseumHudComponent {
         const stage = this.store.stage();
         return this.store.panel() !== null || (stage === 'ready' && !this.picker()) || stage === 'settled';
     });
+
+    /**
+     * On a phone held sideways the on-screen pad's R, face buttons, START
+     * and ! lie over this HUD (doc 64 polish, finding 2), so they step aside
+     * while it has anything up. Past loading it always has: a run's panel or
+     * the picker, the placement menu, the bout's scoreboard and prompts, the
+     * result. The short walks onto the sand between them count too, so the
+     * pad does not blink back for a second under a thumb. While loading only
+     * the Kit or the Log can be open.
+     */
+    private readonly padAside = computed(
+        () => this.phoneSideways() && this.store.active() && (this.store.stage() !== 'loading' || this.store.panel() !== null),
+    );
 
     /** The kit goes on the army (Red) in the next bout, or the one playing. */
     protected readonly kitMatchup = computed(() => this.run.nextMatchup());
@@ -913,15 +941,44 @@ export class ColosseumHudComponent {
         // The pad and the arrow keys walk this overlay while it is up: one
         // claim for the whole surface, the lib's own seam (`full-view`).
         let releaseClaim: (() => void) | null = null;
+        // The result appears under whatever the player was pressing, so its
+        // Continue asks for a fresh press (`guardConfirm`): a key held through
+        // the hold does not run on into it. Not taken again under an open
+        // dialog, which would lose the pad to it.
+        let guarded = false;
         afterRenderEffect(() => {
             const el = this.root()?.nativeElement ?? null;
-            if (el && !releaseClaim) {
-                releaseClaim = this.dialogs.claimInput({ element: el, cancel: () => this.cancel() });
-            } else if (!el && releaseClaim) {
+            const guard = this.store.stage() === 'settled';
+            if (releaseClaim && (!el || (guard !== guarded && !this.dialogs.hasOpenDialogs()))) {
                 releaseClaim();
                 releaseClaim = null;
             }
+            if (el && !releaseClaim) {
+                releaseClaim = this.dialogs.claimInput({ element: el, cancel: () => this.cancel(), guardConfirm: guard });
+                guarded = guard;
+            }
         });
+
+        // The hold on the winners: the next press skips it.
+        effect(onCleanup => {
+            if (!this.store.holding()) return;
+            onCleanup(
+                listenForAnyPress(this.documentRef, this.gamepad, {
+                    listening: () => !this.dialogs.hasOpenDialogs(),
+                    onPress: () => this.store.act()?.skipHold(),
+                }),
+            );
+        });
+
+        const holdPad = (held: boolean): void => {
+            this.deckYield.holdEnd(PAD_HOLDER, held);
+            this.deckYield.holdStart(PAD_HOLDER, held);
+        };
+        effect(() => {
+            const held = this.padAside();
+            untracked(() => holdPad(held));
+        });
+        destroyRef.onDestroy(() => holdPad(false));
 
         // The two panels on the pad, for as long as the overlay is up.
         let registered = false;
@@ -1112,6 +1169,12 @@ export class ColosseumHudComponent {
     protected resultLine(s: ArmySettled): string {
         return this.t(`story.colosseum.result.${s.outcome}`, { hearts: this.receipt()?.run.hearts ?? 0, max: this.rules.hearts });
     }
+
+    /** Who did the most damage, after bouts 1 to 5 (the Final has its own ending). */
+    protected readonly topDamage = computed(() => {
+        const s = this.store.settled();
+        return s && s.bout < FINAL_BOUT ? this.store.topDamage() : null;
+    });
 
     /** How the run ended and what it paid (set once it has). */
     protected endLine(): string {

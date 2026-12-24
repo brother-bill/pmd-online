@@ -27,7 +27,7 @@ export type SaveApiServer = (request: SaveApiRequest) => PmdApiReply | Promise<P
 /**
  * The routes {@link provideFakePmdSave} answers, as sent under the specs'
  * `/api` base: the paths of pmd-contracts' `pmdSave` route definitions (and
- * the roster rows' push, which is the save's too), the same ones the
+ * the roster rows' two, which are the save's too), the same ones the
  * services send.
  */
 const SAVE_ROUTES: ReadonlySet<string> = new Set(
@@ -36,6 +36,7 @@ const SAVE_ROUTES: ReadonlySet<string> = new Set(
         pmdSave.pmdPutSave,
         pmdSave.pmdClearSuspendedRun,
         pmdSave.pmdRecordUnlocks,
+        pmdRoster.pmdGetRoster,
         pmdRoster.pmdPushRosterChanges,
     ].map(route => `/api${route.path}`),
 );

@@ -1799,7 +1799,8 @@
                 "2": "¡Los ahorros de toda la vida de {{species}}!",
                 "3": "({{money}} Poké)",
                 "4": "Pues muy bien...",
-                "empty": "...¡nada! Los ahorros de {{species}} ya fueron tuyos en tu primera superación."
+                "empty": "...¡nada! Los ahorros de {{species}} ya fueron tuyos en tu primera superación.",
+                "kept": "...¡nada! Dejaste que {{species}} se quedara con sus ahorros en tu primera superación."
             },
             "voice": {
                 "magma-cavern-pit": {
@@ -6283,7 +6284,8 @@
                         "gamepad": "Stick izquierdo / cruceta",
                         "keyboard": "Flechas / WASD",
                         "label": "Moverse",
-                        "touch": "Stick en pantalla"
+                        "touch": "Stick en pantalla",
+                        "touchDpad": "Cruceta en pantalla"
                     },
                     "quickMoves": {
                         "gamepad": "Mantén LT → stick / cruceta / Ⓐ Ⓑ Ⓧ Ⓨ",
@@ -6322,6 +6324,12 @@
                     "hint": "Automático oculta los botones táctiles mientras juegas con un mando o un teclado, y los vuelve a mostrar en cuanto tocas la pantalla. Siempre los mantiene visibles.",
                     "auto": "Automático",
                     "always": "Siempre"
+                },
+                "touchPad": {
+                    "label": "Control táctil",
+                    "hint": "El stick aparece donde apoyas el pulgar. La cruceta se queda fija: toca una flecha para dar un paso, o mantenla pulsada para seguir.",
+                    "stick": "Stick",
+                    "dpad": "Cruceta"
                 },
                 "faceLayout": {
                     "label": "Disposición de los botones táctiles",
@@ -11423,7 +11431,8 @@
                     "lose": "Derrota",
                     "draw": "¡Empate!"
                 },
-                "prize": "+{{amount}} P a la bolsa."
+                "prize": "+{{amount}} P a la bolsa.",
+                "topDamage": "{{species}} fue quien más daño hizo: {{amount}}."
             },
             "refusal": {
                 "liveRun": "Ya tienes una partida en curso.",
@@ -19665,6 +19674,7 @@
             "grid_candidates": "Todos los Pokémon con los que puedes empezar",
             "suggested": "Recomendado para ti",
             "grid_back": "Volver",
+            "gender": "¿Macho o hembra?",
             "male": "Macho",
             "female": "Hembra"
         }
@@ -22795,6 +22805,46 @@
             "failed": "No se cargó el archivo de habitación {{file}}."
         },
         "walk": "Caminar",
+        "tap": {
+            "open": "Abrir: toca",
+            "close": "Cerrar: toca",
+            "turn": "Girar: toca",
+            "sit": "Sentarse: toca",
+            "lie": "Acostarse: toca",
+            "rise": "Levantarse: toca el suelo",
+            "seated": "Mirar alrededor: arrastra. Levantarse: toca el suelo",
+            "face": "Mirar a otro lado: toca. Levantarse: toca el suelo",
+            "lightOn": "Encender la luz: toca",
+            "lightOff": "Apagar la luz: toca",
+            "pick": "Elegir: toca",
+            "place": "Déjalo: toca",
+            "blocked": "Ahí no cabe",
+            "drag": "Muévela: arrástrala, o arrastra una de sus flechas",
+            "look": "Ver el precio: toca",
+            "slide": "Deslízala: arrastra, o toca para un paso",
+            "spin": "Gírala: arrastra, o toca para un paso",
+            "talk": "Hablar: toca"
+        },
+        "pad": {
+            "open": "Abrir: {{use}}",
+            "close": "Cerrar: {{use}}",
+            "turn": "Girar: {{use}}",
+            "sit": "Sentarse: {{use}}",
+            "lie": "Acostarse: {{use}}",
+            "rise": "Levantarse: {{use}}, o camina",
+            "seated": "Mirar alrededor: stick izquierdo. Levantarse: {{use}}",
+            "face": "Mirar a otro lado: stick izquierdo. Levantarse: {{use}}",
+            "lightOn": "Encender la luz: {{use}}",
+            "lightOff": "Apagar la luz: {{use}}",
+            "pick": "Elegir: {{use}}",
+            "place": "Déjalo: {{use}}. Devolverlo: {{back}}",
+            "blocked": "Ahí no cabe",
+            "drag": "Muévela: stick izquierdo",
+            "look": "Ver el precio: {{use}}",
+            "slide": "Deslízala: {{use}}",
+            "spin": "Gírala: {{use}}",
+            "talk": "Hablar: {{use}}"
+        },
         "use": {
             "open": "Abrir: haz clic o pulsa Intro",
             "close": "Cerrar: haz clic o pulsa Intro",
