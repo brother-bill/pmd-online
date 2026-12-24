@@ -216,7 +216,7 @@ the manual: 1,416 words, about seven screens, inside the wiki.
 **Fix:** on each card, add a short line such as "Strong against Vigoroth" or
 "Weak to Vigoroth", in words and not as odds. Before a bout, show both teams side
 by side as faces and types, with moves on demand. Open the manual on a half-page
-summary.
+summary. *Built 2026-12-24: the manual's summary.*
 
 ### 12. Scoreboard and header words that mislead (small)
 

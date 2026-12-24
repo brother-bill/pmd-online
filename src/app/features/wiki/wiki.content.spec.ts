@@ -1371,6 +1371,25 @@ describe('Marowak’s Colosseum manual', () => {
         }
     });
 
+    it('opens on a summary of at most 90 words, its numbers from BALANCE (doc 64, finding 11)', () => {
+        const topic = section('colosseum').topics[0]!;
+        expect(topic.title).toBe('In short');
+        // Bullets only: a table, a note or a figure would push the rest of the page down.
+        expect(Object.keys(topic).sort()).toEqual(['bullets', 'title']);
+        const text = topic.bullets!.join(' ');
+        expect(`${topic.title} ${text}`.split(/\s+/).length).toBeLessThanOrEqual(90);
+        expect(text).toContain(`Pay ${C.entryFee.toLocaleString('en')} Poké and pick one of ${C.starterOffers} starters`);
+        expect(text).toContain(`Fight ${C.bouts} bouts`);
+        expect(text).toContain('take one more Pokémon');
+        expect(text).toContain(`You have ${C.hearts} hearts`);
+        expect(text).toContain('cash out to keep it');
+        expect(text).toContain(`the Final’s ${C.finalPrize.toLocaleString('en')} P prize`);
+        // "Any bout" holds only while control is not rationed; the button is named as the HUD names it.
+        expect(text).toContain(`press Take control, from turn ${C.hopInBellTurns[1]} of any bout`);
+        expect(C.hopInPerRun).toBeGreaterThanOrEqual(C.bouts);
+        expect(enText('story.colosseum.control.take')).toMatch(/^Take control\b/);
+    });
+
     it('names the run’s numbers from BALANCE', () => {
         const text = prose('colosseum');
         expect(text).toContain(`Entry costs ${C.entryFee.toLocaleString('en')} Poké`);
