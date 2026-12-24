@@ -12,6 +12,7 @@
 
 import { SLEEP_POSE_ANIMATIONS } from '../app/shared/config/sprite-animation-sets';
 import { missingDirections } from '../app/shared/lib/pokemon-sprite/drawn-direction';
+import type { Direction8 } from '../app/shared/types/grid';
 import { classifyForm, formWords, recolorKind } from './sprite-form-classes';
 import type { LookKind } from './sprite-form-classes';
 
@@ -38,20 +39,24 @@ export function coreGaps(animationNames: Iterable<string>): string[] {
         .map(([core]) => core);
 }
 
+/** The manifest names of every animation a core one accepts. */
+export const CORE_SHEETS: readonly string[] = [...new Set(Object.values(CORE_SPRITE_ANIMATIONS).flat())];
+
 /**
  * The core animations (by manifest name: `Idle`, `Walk`, `Sleep`…) whose
- * sheet lacks a direction, each with the directions it lacks. A sheet drawn
- * in one direction only lacks nothing (every Sleep sheet is `down`-only);
- * the driver draws such a gap through `drawnDirection`.
+ * sheet lacks a direction, each with the directions it lacks. `drawn` is
+ * what each sheet's picture draws (`pictureDirections`), never the
+ * manifest's `available_directions`: until 2026-12-24 this read that list,
+ * and recorded 271 gaps no sheet has. A sheet drawn in one direction only
+ * lacks nothing (every Sleep sheet is `down`-only); the driver draws a real
+ * gap through `drawnDirection`.
  */
 export function coreDirectionGaps(
-    animations: Readonly<Record<string, { available_directions?: readonly string[] } | undefined>>,
+    drawn: Readonly<Record<string, readonly Direction8[] | undefined>>,
 ): Record<string, string[]> {
     const gaps: Record<string, string[]> = {};
-    for (const name of new Set(Object.values(CORE_SPRITE_ANIMATIONS).flat())) {
-        const entry = animations[name];
-        if (!entry) continue;
-        const lacks = missingDirections(entry.available_directions);
+    for (const name of CORE_SHEETS) {
+        const lacks = missingDirections(drawn[name]);
         if (lacks.length > 0) gaps[name] = lacks;
     }
     return gaps;
@@ -67,8 +72,7 @@ export interface SpriteSetEntry {
     gaps?: Record<string, string[]>;
     /**
      * Manifest key → core animation → the directions its sheet lacks
-     * (`coreDirectionGaps`); absent when no variant lacks one. Farigiraf's
-     * Idle has no `left` or `right` (player report 2026-12-13).
+     * (`coreDirectionGaps`, off the pictures); absent when no variant lacks one.
      */
     directionGaps?: Record<string, Record<string, string[]>>;
 }
@@ -77,6 +81,8 @@ export interface SpriteSets {
     source: string;
     /** The `CORE_SPRITE_ANIMATIONS` keys the gaps were measured against. */
     animations: string[];
+    /** How many core sheets' pictures the direction gaps were read off. */
+    sheets: number;
     /** By padded dex id, '0001'..'1025'. */
     sprites: Record<string, SpriteSetEntry>;
     /** Dex ids with no manifest on the CDN. */
