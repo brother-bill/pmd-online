@@ -95,6 +95,7 @@ import {
             [attr.data-screen-notice-avoid]="portraitDeck() ? '' : null"
             [attr.data-hud-obstacle]="portraitDeck() ? '' : null"
             [class.end-yielded]="deckYield.endYielded()"
+            [class.start-yielded]="deckYield.startYielded()"
             (contextmenu)="$event.preventDefault()"
             (touchstart)="$event.preventDefault()">
             <div class="top-row">
@@ -667,13 +668,19 @@ import {
                 .deck.end-yielded :is(.shoulder-r, .diamond) {
                     visibility: hidden;
                 }
+
+                /* The same for the pair at the middle of the foot, under
+                   the Colosseum's picker and scoreboard. */
+                .deck.start-yielded :is(.start, .report) {
+                    visibility: hidden;
+                }
             }
         `,
     ],
 })
 export class TouchControlsComponent {
     protected readonly reports = inject(IssueReportInputService);
-    /** A right-edge sheet holding R and the face buttons aside (landscape only). */
+    /** Who holds R and the face buttons, or START and !, aside (landscape only). */
     protected readonly deckYield = inject(TouchDeckYieldService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly trans = inject(TranslationService);
