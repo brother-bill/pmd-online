@@ -3,13 +3,12 @@ import {
     RosterChangesResponseSchema,
     canonicalJson,
     pmdRoster,
-    rosterEntryHash,
     type RosterChangeResult,
     type RosterRow,
     type RosterRowChange,
     type SaveSlotId,
 } from '@singularity/pmd-contracts';
-import type { RxCollection, WithDeleted } from 'rxdb';
+import { getAssumedMasterState, type RxCollection, type RxStorageInstanceReplicationState, type WithDeleted } from 'rxdb';
 import { RxReplicationState } from 'rxdb/plugins/replication';
 import { filter, firstValueFrom, race, Subject, take, timer } from 'rxjs';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -19,10 +18,24 @@ import { retryAfterDelayMs } from '../../../../shared/lib/http/retry-after';
 import type { PmdRosterEntry } from '../../database/database.service';
 import { isAccountMismatch } from '../save-account';
 import { isSuperseded } from '../save-revision';
-import { RosterBases, batchChanges, planChange, settle, wireEntry, type RosterDoc, type RosterWrite } from './roster-row-changes';
+import { rosterEntryDoc } from '../../save/roster-entry-doc';
+import {
+    RosterBases,
+    batchChanges,
+    mergeRoster,
+    planChange,
+    sameText,
+    settle,
+    wireEntry,
+    type RosterDoc,
+    type RosterWrite,
+} from './roster-row-changes';
+import { pullRosterRows, type RosterRowsRead } from './roster-rows-read';
+import type { RosterMerge, WireRoster } from './roster-rows-sync';
 
 /**
- * The roster's push, over RxDB's replication plugin (doc 96 §6.1): a chunk of
+ * The roster's push and its incremental pull, over RxDB's replication plugin
+ * (doc 96 §6.1, §13): a chunk of
  * its own, fetched the first time a signed-in player meets a server that
  * keeps rows, so the plugin never reaches the boot chunk. `RosterRowsService`
  * decides when it runs; this is one run of it.
@@ -30,7 +43,10 @@ import { RosterBases, batchChanges, planChange, settle, wireEntry, type RosterDo
  * RxDB finds the changed documents (its checkpoint is a document's last write
  * time and id), keeps the state the server last had of each one, retries, and
  * writes an adopted row into the collection. The handler here turns a batch
- * into `POST /pmd/roster/changes` and the answers back.
+ * into `POST /pmd/roster/changes` and the answers back. The other way, `pull`
+ * reads what other devices changed (`GET /pmd/roster`), and RxDB writes it
+ * into the collection unless the Pokémon has a change here that is not up
+ * yet: the push settles that one (`settle`).
  *
  * Three things are arranged around the plugin:
  *
@@ -61,14 +77,28 @@ export interface RosterRowsHost {
     full(count: number): void;
     /** These left the slot elsewhere: take them off the roster. Answers the ids the save keeps all the same. */
     drop(rows: readonly RosterRow[]): Promise<readonly string[]>;
-    /** The server's rows replaced these entries. */
-    adopted(pairs: readonly { before: RosterDoc; after: PmdRosterEntry }[]): Promise<void>;
+    /** The server's rows were written into the roster: over `before`, or as a new Pokémon (null). */
+    adopted(pairs: readonly RosterAdoption[]): Promise<void>;
+    /** Has the server said it holds rows after `since`? */
+    behind(since: number): boolean;
+    /** Rows are about to change the roster (`RosterRowsListener.pulling`). */
+    pulling(): Promise<(merge: RosterMerge) => void>;
+    /**
+     * Keep the save from being replaced until `written` settles, so rows of one
+     * save are never written into the next. False when it already was.
+     */
+    holdSave(written: Promise<unknown>): Promise<boolean>;
     /**
      * This run is over, by an answer: the session is not ours (`signed-out`),
      * the slot was replaced (`superseded`), the server keeps no rows
      * (`unsupported`), or something this build cannot mend (`broken`).
      */
     ended(why: RosterRowsEnd, error?: unknown): void;
+}
+
+export interface RosterAdoption {
+    readonly before: PmdRosterEntry | null;
+    readonly after: PmdRosterEntry;
 }
 
 export type RosterRowsEnd = 'signed-out' | 'superseded' | 'unsupported' | 'broken';
@@ -82,12 +112,24 @@ export interface RosterRowsRun {
     readonly generation: number;
     /** A first start: forget what an earlier run wrote down about the server. */
     readonly fresh: boolean;
+    /** A first start: the roster on the device is the server's as read up to here. 0: it may not be. */
+    readonly since: number;
     readonly agreed: ReadonlyMap<string, string>;
     readonly unbacked: ReadonlySet<string>;
     /** Local ids re-keyed to a register id: their delete says `adopted`. */
     readonly rekeyed: ReadonlySet<string>;
     readonly host: RosterRowsHost;
 }
+
+/** RxDB's pull checkpoint: the last row read (`RosterPage.nextSince`). */
+interface RosterCheckpoint {
+    readonly since: number;
+}
+
+type ProtocolState = RxStorageInstanceReplicationState<PmdRosterEntry>;
+
+/** How often one pull starts over because a push of this device's crossed it. */
+const PULL_TRIES = 3;
 
 /** Thrown at the plugin for a batch to be sent again; never reported. */
 class RosterRowsRetry extends Error {
@@ -101,7 +143,7 @@ type Sent =
     | { readonly kind: 'end'; readonly why: RosterRowsEnd; readonly error?: unknown };
 
 export class RosterRowsReplication {
-    private readonly state: RxReplicationState<PmdRosterEntry, never>;
+    private readonly state: RxReplicationState<PmdRosterEntry, RosterCheckpoint>;
     private readonly bases: RosterBases;
     private readonly unbacked: Set<string>;
     private closed = false;
@@ -112,17 +154,39 @@ export class RosterRowsReplication {
     private window: { readonly opened: Promise<void>; readonly open: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
     /** How many flushes are running: nothing waits for company then. */
     private flushing = 0;
-    private readonly adoptions: { before: RosterDoc; after: PmdRosterEntry }[] = [];
+    private readonly adoptions: RosterAdoption[] = [];
     private adopting: Promise<void> = Promise.resolve();
+    /** Every row up to here is on this device. */
+    private since: number;
+    /** The next pull asks, whether or not the server is known to hold more. */
+    private asked = false;
+    /** One more at each push request's start and at its end. */
+    private pushes = 0;
+    /**
+     * RxDB's push queue as it was last seen empty. Its `active` flag alone can
+     * say false with a batch on its way: a wait for company that ends after
+     * another pass took its change finds nothing to do, and says so.
+     */
+    private quiet: Promise<unknown> | null = null;
+    /** This build cannot read what the server answers a pull with. The push goes on. */
+    private unreadable = false;
 
     constructor(private readonly run: RosterRowsRun) {
         this.unbacked = new Set(run.unbacked);
+        this.since = run.since;
         this.bases = new RosterBases(run.agreed, this.unbacked);
-        this.state = new RxReplicationState<PmdRosterEntry, never>(
+        this.state = new RxReplicationState<PmdRosterEntry, RosterCheckpoint>(
             `pmd-roster-rows-${run.account}-${run.slot}-${run.generation}`,
             run.collection as RxCollection<PmdRosterEntry, unknown, unknown, unknown>,
             '_deleted',
-            undefined,
+            {
+                // `pull` reads to the end by itself. A full batch would make
+                // RxDB ask again at once, inside the hold on the save.
+                batchSize: Number.MAX_SAFE_INTEGER,
+                handler: checkpoint => this.pull(checkpoint),
+                // Kept by RxDB with the push's own: a later run goes on from it.
+                ...(run.fresh ? { initialCheckpoint: { since: run.since } } : {}),
+            },
             { batchSize: BALANCE.rosterRows.batchSize, handler: rows => this.push(rows as unknown as RosterWrite[]) },
             true,
             BALANCE.rosterRows.retryMs[0],
@@ -151,9 +215,20 @@ export class RosterRowsReplication {
                     this.adoptions.push({ before: input.newDocumentState as RosterDoc, after: plainEntry(output as RosterDoc) });
                 }
             });
+            internal.events.active.up.pipe(filter(active => !active)).subscribe(() => {
+                const { up } = internal.streamQueue;
+                void up.then(() => (this.quiet = up));
+            });
+            internal.events.processed.down.subscribe(({ previous, document }) => {
+                if (document._deleted) return;
+                const before = previous && !previous._deleted ? plainEntry(previous as RosterDoc) : null;
+                this.adoptions.push({ before, after: plainEntry(document as RosterDoc) });
+            });
             internal.events.active.up.pipe(filter(active => !active)).subscribe(() => this.tellAdopted());
-            const begun = this.state.awaitInitialReplication().then(() => true);
-            return await Promise.race([begun, this.whenClosed()]);
+            internal.events.active.down.pipe(filter(active => !active)).subscribe(() => this.tellAdopted());
+            // The push's half of it: the first pull may wait on a slow link
+            // without making a save PUT wait with it.
+            return await this.weighed(internal);
         } catch (error) {
             if (!this.closed) this.end('broken', error);
             return false;
@@ -168,7 +243,13 @@ export class RosterRowsReplication {
     /** Nothing is waiting to be sent, and nothing being sent. */
     idle(): boolean {
         const internal = this.state.internalReplicationState;
-        return !this.closed && this.failures === 0 && !!internal && !internal.events.active.up.getValue();
+        return (
+            !this.closed &&
+            this.failures === 0 &&
+            !!internal &&
+            !internal.events.active.up.getValue() &&
+            this.quiet === internal.streamQueue.up
+        );
     }
 
     /** Send what is waiting now. True once every change is up, false when that took over `ms`, or cannot be done. */
@@ -184,6 +265,7 @@ export class RosterRowsReplication {
             while (!this.closed && this.failures === 0) {
                 const quiet = firstValueFrom(internal.events.active.up.pipe(filter(active => !active)), { defaultValue: true });
                 if (!(await Promise.race([quiet.then(() => true), expired]))) return false;
+                if ((await Promise.race([internal.streamQueue.up, expired])) === false) return false;
                 // Adopted rows can move party slots, which is a change too.
                 await Promise.race([this.adopting, expired]);
                 if (this.idle()) return true;
@@ -194,12 +276,25 @@ export class RosterRowsReplication {
         }
     }
 
+    /**
+     * Read what other devices changed: when the server is known to hold more
+     * than this device has read, or in any case when `asked`.
+     */
+    catchUp(asked = false): void {
+        // RxDB looks for changes to push at the same time, and those wait too.
+        if (this.closed || !this.state.internalReplicationState || this.run.host.busy()) return;
+        if (!asked && !this.run.host.behind(this.since)) return;
+        this.asked ||= asked;
+        this.state.reSync();
+    }
+
     /** End the run. Nothing leaves from this call on; its checkpoint stays for the next one. */
     close(): Promise<void> {
         if (!this.closed) {
             this.closed = true;
             // A batch in its retry wait looks again at once, and finds it over.
-            this.state.retryTime = 0;
+            // Not 0: RxDB throws on that, outside its own error handling.
+            this.state.retryTime = 1;
             this.trouble.next();
             this.trouble.complete();
             this.window?.open();
@@ -209,6 +304,11 @@ export class RosterRowsReplication {
 
     private whenClosed(): Promise<false> {
         return firstValueFrom(this.trouble.pipe(filter(() => this.closed)), { defaultValue: undefined }).then(() => false as const);
+    }
+
+    /** Every Pokémon was weighed against the server once (true), or the run is over. */
+    private weighed(internal: ProtocolState): Promise<boolean> {
+        return Promise.race([firstValueFrom(internal.firstSyncDone.up.pipe(filter(done => done))), this.whenClosed()]);
     }
 
     private end(why: RosterRowsEnd, error?: unknown): void {
@@ -334,6 +434,15 @@ export class RosterRowsReplication {
     }
 
     private async request(batch: readonly RosterRowChange[]): Promise<Sent> {
+        this.pushes++;
+        try {
+            return await this.post(batch);
+        } finally {
+            this.pushes++;
+        }
+    }
+
+    private async post(batch: readonly RosterRowChange[]): Promise<Sent> {
         const { http, session, account, slot, generation } = this.run;
         const res = await pmdRoute(
             pmdRoster.pmdPushRosterChanges,
@@ -382,7 +491,7 @@ export class RosterRowsReplication {
             this.unbacked.delete(id);
             if (settled.kind === 'drop' && !sent.get(id)?._deleted) gone.push(settled.row);
             if (settled.kind !== 'adopt') continue;
-            this.bases.adopted(settled.doc, settled.server, await rosterEntryHash(settled.server));
+            await this.bases.adopted(settled.doc, settled.server);
             // The same Pokémon in the server's spelling: nothing to write, and
             // RxDB would forget the answer if it were handed over as a conflict.
             const local = sent.get(id);
@@ -397,6 +506,148 @@ export class RosterRowsReplication {
         if ([...this.unbacked].sort().join() !== before) this.run.host.unbackedChanged(this.unbacked);
         if (full > 0) this.run.host.full(full);
         return winners;
+    }
+
+    // ─── the pull ───
+
+    /**
+     * RxDB's pull handler: the rows after `checkpoint`, and where the next pull
+     * starts. Nothing, when there is nothing to ask or no answer: the push must
+     * not wait on a pull, and the next `catchUp` asks again.
+     *
+     * RxDB writes a pulled row only over a Pokémon whose last write the server
+     * is known to have, so the first pull waits until the push has weighed
+     * every Pokémon.
+     */
+    private async pull(checkpoint: RosterCheckpoint | undefined): Promise<{ checkpoint: RosterCheckpoint | undefined; documents: WithDeleted<PmdRosterEntry>[] }> {
+        const { host } = this.run;
+        const nothing = { checkpoint, documents: [] };
+        const internal = this.state.internalReplicationState as ProtocolState;
+        if (!(await this.weighed(internal))) throw new RosterRowsRetry('over');
+        this.since = Math.max(this.since, checkpoint?.since ?? 0);
+        const { asked } = this;
+        this.asked = false;
+        if (this.unreadable || host.busy() || !(asked || host.behind(this.since))) return nothing;
+        for (let tries = 0; tries < PULL_TRIES; tries++) {
+            const { pushes } = this;
+            // A read from 0 leaves tombstones out: what the server had and
+            // does not answer with is gone.
+            let had = this.since === 0 ? await this.backed(internal) : null;
+            let read = await pullRosterRows(this.run, this.since);
+            if (read.kind === 'too-old') {
+                had = await this.backed(internal);
+                read = await pullRosterRows(this.run, 0);
+            }
+            if (this.closed || !host.current()) {
+                void this.close();
+                throw new RosterRowsRetry('over');
+            }
+            if (read.kind !== 'read') {
+                this.notPulled(read.kind);
+                return nothing;
+            }
+            // Read before a change of this device's own landed: an older word
+            // about that Pokémon than the one just given.
+            if (this.pushes === pushes) return this.deliver(internal, read, had);
+        }
+        return nothing;
+    }
+
+    private notPulled(why: Exclude<RosterRowsRead['kind'], 'read'>): void {
+        if (why === 'superseded') this.end('superseded');
+        else if (why === 'signed-out' || why === 'not-ours') this.end('signed-out');
+        else if (why === 'unreadable') this.unreadable = true;
+    }
+
+    /** The Pokémon here that the server is known to hold. */
+    private async backed(internal: ProtocolState): Promise<string[]> {
+        const ids = (await this.run.collection.find().exec()).map(doc => doc.id);
+        const assumed = await getAssumedMasterState(internal, ids);
+        return ids.filter(id => assumed[id] && !assumed[id]!.docData._deleted && !this.unbacked.has(id));
+    }
+
+    private async deliver(
+        internal: ProtocolState,
+        read: Extract<RosterRowsRead, { kind: 'read' }>,
+        had: readonly string[] | null,
+    ): Promise<{ checkpoint: RosterCheckpoint; documents: WithDeleted<PmdRosterEntry>[] }> {
+        const { host, collection, slot, generation } = this.run;
+        const absent = (had ?? []).filter(id => !read.rows.has(id));
+        const here = await collection.findByIds([...read.rows.keys(), ...absent]).exec();
+        const assumed = await getAssumedMasterState(internal, [...here.keys()]);
+        /** Is the Pokémon here with nothing about it still to send? The push asks the server about any other. */
+        const settled = (id: string) => {
+            const local = here.get(id);
+            const known = assumed[id]?.docData;
+            const [own, theirs] = [local && wireEntry(local.toJSON()), known && !known._deleted ? wireEntry(known) : null];
+            return !!own && !!theirs && sameText(own, theirs);
+        };
+        const before = [...this.unbacked].sort().join();
+
+        const arrived: WireRoster = [];
+        const documents: WithDeleted<PmdRosterEntry>[] = [];
+        const gone: RosterRow[] = [];
+        let changed = false;
+        for (const row of read.rows.values()) {
+            if (row.entry) {
+                const doc = rosterEntryDoc(row.entry);
+                await this.bases.adopted(doc, row.entry);
+                this.unbacked.delete(row.id);
+                documents.push({ ...doc, _deleted: false });
+                const theirs = wireEntry(doc);
+                const own = here.get(row.id);
+                const ours = own ? wireEntry(own.toJSON()) : null;
+                if (!theirs || (ours && sameText(ours, theirs))) continue;
+                changed = true;
+                arrived.push(theirs);
+            } else if (settled(row.id)) {
+                // Another account's (or slot's): it stays, as beside a PUT (`settle`).
+                if (row.deletedReason === 'foreign') this.unbacked.add(row.id);
+                else gone.push(row);
+            }
+        }
+        for (const id of absent) {
+            if (!settled(id)) continue;
+            // The register still knows a sealed one, so the server is asked
+            // about it with its next change instead.
+            if (here.get(id)?.registered) this.unbacked.add(id);
+            else gone.push({ id, slot, generation, seq: read.since, entry: null });
+        }
+
+        const pulled = changed || gone.length > 0 ? await host.pulling() : null;
+        // Through the save, which fills a vacated leader slot.
+        for (const { id } of gone) this.bases.gone(id);
+        const stay = gone.length > 0 ? await host.drop(gone) : [];
+        for (const id of stay) this.unbacked.add(id);
+        if ([...this.unbacked].sort().join() !== before) host.unbackedChanged(this.unbacked);
+
+        // Tombstones of what is not here: nothing to write, but a pull that
+        // hands RxDB no document at all does not move its checkpoint.
+        const tombstones = [...read.rows.values()].filter(row => !row.entry).map(row => row.id);
+        for (const doc of await collection.storageInstance.findDocumentsById(tombstones, true)) {
+            if (doc._deleted) documents.push({ ...plainEntry(doc as RosterDoc), _deleted: true });
+        }
+
+        const written = firstValueFrom(internal.events.active.down.pipe(filter(active => !active)), { defaultValue: false }).then(() =>
+            // Ended meanwhile: a write already on its way still lands.
+            internal.events.canceled.getValue() ? internal.streamQueue.down : undefined,
+        );
+        if (!(await host.holdSave(written)) || this.closed) {
+            void this.close();
+            throw new RosterRowsRetry('over');
+        }
+        this.since = Math.max(this.since, read.since);
+        if (pulled) {
+            const left = new Set(gone.map(row => row.id).filter(id => !stay.includes(id)));
+            void written.then(() => {
+                if (this.closed) return;
+                pulled(roster => mergeRoster(roster, arrived, left));
+                // Have the push see those deletes now, as nothing to send: only
+                // this page knows (`RosterBases.gone`), and the next would send them.
+                if (left.size > 0) this.window?.open();
+            });
+        }
+        return { checkpoint: { since: read.since }, documents };
     }
 
     private tellAdopted(): void {

@@ -1,13 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, provideAppInitializer, type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
-import { REGISTER_CONFIG, SaveResponseSchema, type RosterRow, type SaveRosterRowsMarker } from '@singularity/pmd-contracts';
+import { REGISTER_CONFIG, SaveResponseSchema, type RosterRow, type SaveRosterRows, type SaveRosterRowsMarker } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { trackBackgroundChunkLoad } from '../../../../shared/lib/util/background-chunk-loads';
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import { mintId } from '../../../../shared/lib/util/mint-id';
 import { PmdAuthService } from '../../auth/pmd-auth.service';
 import { CrashReportService } from '../../crash-report/crash-report.service';
-import { DatabaseService, type PmdRosterEntry } from '../../database/database.service';
+import { DatabaseService } from '../../database/database.service';
 import { pmdRosterSchema } from '../../database/database.schema';
 import { MapPreviewStateService } from '../../dev-state/map-preview-state.service';
 import { StoryDevStateService } from '../../dev-state/story-dev-state.service';
@@ -17,9 +17,18 @@ import { activeSaveSlot } from '../../save-slots/save-slot-pointer';
 import { TransferNoticeService } from '../../transfer/transfer-notice.service';
 import { AWAY_NOTICES } from '../away-notices';
 import { RUN_IN_PLAY } from '../run-in-play';
-import type { RosterRowsEnd, RosterRowsHost, RosterRowsReplication } from './roster-rows-replication';
+import { byRosterId, pullRosterRows } from './roster-rows-read';
+import type { RosterAdoption, RosterRowsEnd, RosterRowsHost, RosterRowsReplication } from './roster-rows-replication';
 import { clearRosterRows, readRosterRows, rosterRowsKey, writeRosterRows, type RosterRowsRecord } from './roster-rows-record';
-import { ROSTER_ROWS_SYNC, type PutEnd, type RosterAgreement, type RosterRowsSync } from './roster-rows-sync';
+import {
+    ROSTER_ROWS_SYNC,
+    type PutEnd,
+    type RosterAgreement,
+    type RosterRead,
+    type RosterRowsListener,
+    type RosterRowsSync,
+    type WireRoster,
+} from './roster-rows-sync';
 
 /** The banner lines for Pokémon the server's full roster had no row for. */
 export const ROSTER_ROWS_FULL_NOTICES = {
@@ -38,8 +47,28 @@ interface Run {
     over: boolean;
 }
 
+/** A start of the push from a save both sides agree on. */
+interface Start {
+    readonly agreement: RosterAgreement;
+    /** The highest row the server had said it holds by then. */
+    readonly seq: number;
+}
+
+/** The server's whole roster as last read (`RosterRowsService.readRoster`). */
+interface RosterCopy {
+    readonly account: number;
+    readonly generation: number;
+    readonly since: number;
+    readonly entries: ReadonlyMap<string, WireRoster[number]>;
+}
+
+/** How often one read of the whole roster starts over from 0. */
+const READ_TRIES = 3;
+
 /**
- * The roster's changes, pushed as rows (doc 96 §6.1, §9 step 6; #7237).
+ * The roster as rows (doc 96 §6.1, §9 steps 6 and 7; #7237): this device's
+ * changes pushed, other devices' pulled, and the whole roster read for a
+ * restore (`readRoster`).
  *
  * A Pokémon caught, released or leveled goes up as one change to
  * `POST /pmd/roster/changes`, beside the save PUT, which still carries the
@@ -63,6 +92,10 @@ interface Run {
  *   (`DatabaseService.onSaveReplaced`), every send asks for it again, and the
  *   next run starts from no checkpoint, where a delete of a Pokémon that run
  *   never saw is nothing (`planChange`).
+ * - **A pull comes between pushes** (`RosterRowsReplication.catchUp`): after a
+ *   save PUT or a reconcile whose answer names a higher row than this device
+ *   has read, and when the page is looked at again. Like a push, never during
+ *   floor play or from a hidden page.
  */
 @Injectable({ providedIn: 'root' })
 export class RosterRowsService implements RosterRowsSync {
@@ -82,7 +115,7 @@ export class RosterRowsService implements RosterRowsSync {
     private readonly slot = activeSaveSlot();
     private started = false;
     /** What the last save answer said this server keeps, and for whom. */
-    private server: { readonly account: number; readonly generation: number } | null = null;
+    private server: { readonly account: number; readonly generation: number; readonly seq: number } | null = null;
     private run: Run | null = null;
     /** The last run's teardown: the next one opens the same bookkeeping. */
     private closing: Promise<unknown> = Promise.resolve();
@@ -92,6 +125,15 @@ export class RosterRowsService implements RosterRowsSync {
     private broken = false;
     /** Local ids re-keyed to a register id by this page (`RosterIdentityService.adoptions`). */
     private readonly rekeyed = new Set<string>();
+    private readonly listeners = new Set<RosterRowsListener>();
+    /** The roster as last read whole, so the next read asks only for what changed since. */
+    private copy: RosterCopy | null = null;
+    /** This build cannot read this server's rows: whole saves until the page reloads. */
+    private unreadable = false;
+    /** The generation a "superseded" was last told for: the same one twice is not news. */
+    private supersededAt: string | null = null;
+    /** When a page looked at again last asked for other devices' changes. */
+    private askedAt = 0;
 
     start(): void {
         if (this.started) return;
@@ -103,22 +145,74 @@ export class RosterRowsService implements RosterRowsSync {
             if (event.key === rosterRowsKey() && this.run && readRosterRows()?.epoch !== this.run.record.epoch) this.pause();
         };
         window.addEventListener('storage', onStorage);
+        const onVisibility = () => this.lookedAt();
+        document.addEventListener('visibilitychange', onVisibility);
         this.destroyRef.onDestroy(() => {
             adoptions.unsubscribe();
             replaced();
             window.removeEventListener('storage', onStorage);
+            document.removeEventListener('visibilitychange', onVisibility);
             this.pause();
         });
     }
 
     // ─── RosterRowsSync ───
 
+    listen(listener: RosterRowsListener): () => void {
+        this.listeners.add(listener);
+        return () => { this.listeners.delete(listener); };
+    }
+
+    reads(): boolean {
+        return this.started && !this.unreadable;
+    }
+
+    /**
+     * The whole roster, all pages or nothing: a restore never starts on half
+     * of one. The first read of a page is whole; a later one of the same
+     * account and generation asks for the rows after it (every reconcile
+     * reads the save, at most once a minute), and starts over from 0 when the
+     * server says those are not all there is (410).
+     */
+    async readRoster(account: number, { generation, seq }: SaveRosterRows): Promise<RosterRead> {
+        const { copy } = this;
+        // A sequence that went back is a server put back to an older state.
+        let from = copy?.account === account && copy.generation === generation && copy.since <= seq ? copy : null;
+        for (let tries = 0; tries < READ_TRIES; tries++) {
+            if (from?.since === seq) return { kind: 'read', roster: rosterOf(from), since: seq };
+            const read = await pullRosterRows(
+                { http: this.http, session: this.auth, account, slot: this.slot, generation },
+                from?.since ?? 0,
+            );
+            if (read.kind === 'too-old') {
+                from = null;
+                continue;
+            }
+            if (read.kind !== 'read') {
+                if (read.kind === 'unreadable') {
+                    this.unreadable = true;
+                    this.crashReports.reportRejection('sync/roster-rows-read')(new Error('roster rows could not be read'));
+                }
+                return { kind: read.kind };
+            }
+            const entries = new Map(from?.entries);
+            for (const { id, entry } of read.rows.values()) {
+                if (entry) entries.set(id, entry);
+                else entries.delete(id);
+            }
+            const whole: RosterCopy = { account, generation, since: read.since, entries };
+            this.copy = whole;
+            return { kind: 'read', roster: rosterOf(whole), since: read.since };
+        }
+        return { kind: 'unanswered' };
+    }
+
     serverSaid(account: number, body: unknown): void {
         // An answer whose body did not read says nothing either way.
         if (!this.started || !isRecord(body)) return;
         const parsed = SaveResponseSchema.pick({ rosterRows: true }).safeParse(body);
         const rows = parsed.success ? parsed.data.rosterRows : undefined;
-        this.server = rows ? { account, generation: rows.generation } : null;
+        this.server = rows ? { account, ...rows } : null;
         // No rows any more, or another generation's: what was recorded about
         // them is not true of the next ones.
         const record = readRosterRows();
@@ -141,7 +235,7 @@ export class RosterRowsService implements RosterRowsSync {
             unbacked: [],
         };
         this.pause();
-        if (writeRosterRows(next)) this.open(next, agreement);
+        if (writeRosterRows(next)) this.open(next, { agreement, seq: this.server.seq });
     }
 
     beforePut(account: number, whole: boolean): Promise<SaveRosterRowsMarker | undefined> | null {
@@ -154,6 +248,13 @@ export class RosterRowsService implements RosterRowsSync {
     }
 
     afterPut(end: PutEnd): void {
+        this.release(end);
+        // Its answer named the highest row there is.
+        this.run?.replication?.catchUp();
+    }
+
+    /** The unmarked PUT that held every batch back is over (`hold`). */
+    private release(end: PutEnd): void {
         const held = this.held;
         if (!held) return;
         this.held = null;
@@ -205,15 +306,27 @@ export class RosterRowsService implements RosterRowsSync {
 
     private resume(record: RosterRowsRecord): void {
         const { run } = this;
-        if (run?.record.epoch === record.epoch && !run.over && !run.replication?.over) return;
+        if (run?.record.epoch === record.epoch && !run.over && !run.replication?.over) {
+            run.replication?.catchUp();
+            return;
+        }
         this.pause();
         this.open(record, null);
     }
 
-    private open(record: RosterRowsRecord, agreement: RosterAgreement | null): void {
+    /** The page is looked at again: another device may have been played meanwhile. */
+    private lookedAt(): void {
+        if (document.visibilityState !== 'visible' || !this.run?.replication) return;
+        const now = Date.now();
+        if (now - this.askedAt < BALANCE.rosterRows.gapMs) return;
+        this.askedAt = now;
+        this.run.replication.catchUp(true);
+    }
+
+    private open(record: RosterRowsRecord, start: Start | null): void {
         const run: Run = { record, replication: null, begun: Promise.resolve(false), over: false };
         this.run = run;
-        run.begun = this.begin(run, agreement).catch((error: unknown) => {
+        run.begun = this.begin(run, start).catch((error: unknown) => {
             // The chunk did not load, say: PUTs stay whole, and the next one tries again.
             this.crashReports.reportRejection('sync/roster-rows')(error);
             this.endRun(run);
@@ -221,12 +334,12 @@ export class RosterRowsService implements RosterRowsSync {
         });
     }
 
-    private async begin(run: Run, agreement: RosterAgreement | null): Promise<boolean> {
+    private async begin(run: Run, start: Start | null): Promise<boolean> {
         const { record } = run;
         const [{ RosterRowsReplication }, { agreedHashes }] = await trackBackgroundChunkLoad(
             Promise.all([import('./roster-rows-replication'), import('./roster-row-changes')]),
         );
-        const agreed = agreement ? await agreedHashes(agreement.server, agreement.device) : new Map<string, string>();
+        const agreed = start ? await agreedHashes(start.agreement.server, start.agreement.device) : new Map<string, string>();
         const { pmdRoster } = await this.db.collections();
         await this.closing;
         if (!this.isCurrent(run)) return false;
@@ -237,7 +350,8 @@ export class RosterRowsService implements RosterRowsSync {
             account: record.account,
             slot: this.slot,
             generation: record.generation,
-            fresh: agreement !== null,
+            fresh: start !== null,
+            since: start ? readUpTo(start, agreed.size) : 0,
             agreed,
             unbacked: new Set(record.unbacked),
             rekeyed: this.rekeyed,
@@ -282,6 +396,9 @@ export class RosterRowsService implements RosterRowsSync {
             full: count => this.tellFull(count),
             drop: rows => this.drop(run, rows),
             adopted: pairs => this.adopted(run, pairs),
+            behind: since => this.server !== null && this.fits(run.record) && this.server.seq > since,
+            pulling: () => this.pulling(),
+            holdSave: written => this.holdSave(run, written),
             ended: (why, error) => this.ended(run, why, error),
         };
     }
@@ -352,14 +469,43 @@ export class RosterRowsService implements RosterRowsSync {
             this.pause();
             return;
         }
-        // The slot was replaced: the next PUT is refused for the same reason,
-        // and the server's save adopted.
         this.forget();
+        if (why === 'superseded') this.tellSuperseded(run);
         if (why === 'unsupported') this.server = null;
         if (why === 'broken') {
             this.broken = true;
             this.crashReports.reportRejection('sync/roster-rows')(error);
         }
+    }
+
+    /**
+     * The slot was replaced: its new save, roster and all, is read and adopted
+     * now rather than at the next PUT's refusal. Told once a generation, so a
+     * server whose two routes disagree is not asked in a circle.
+     */
+    private tellSuperseded({ record }: Run): void {
+        const told = `${record.account}:${record.generation}`;
+        if (this.supersededAt === told) return;
+        this.supersededAt = told;
+        for (const listener of this.listeners) listener.superseded();
+    }
+
+    private async pulling(): ReturnType<RosterRowsListener['pulling']> {
+        const done = await Promise.all([...this.listeners].map(listener => listener.pulling()));
+        return merge => { for (const written of done) written(merge); };
+    }
+
+    /** `RosterRowsHost.holdSave`: `written` as one of the save's own operations, which a replacement waits for. */
+    private holdSave(run: Run, written: Promise<unknown>): Promise<boolean> {
+        return new Promise(resolve => {
+            const over = () => resolve(false);
+            void this.db
+                .withSaveMutation(this.db.saveGeneration, () => this.isCurrent(run), async () => {
+                    resolve(true);
+                    await written;
+                })
+                .then(over, over);
+        });
     }
 
     private tellFull(count: number): void {
@@ -385,13 +531,13 @@ export class RosterRowsService implements RosterRowsSync {
         return rows.filter(row => !left.has(row.id)).map(row => row.id);
     }
 
-    /** Server rows replaced local entries: the party's slots put right, and bodies on screen told. */
-    private async adopted(run: Run, pairs: readonly { before: PmdRosterEntry; after: PmdRosterEntry }[]): Promise<void> {
+    /** Server rows were written into the roster: the party's slots put right, and bodies on screen told. */
+    private async adopted(run: Run, pairs: readonly RosterAdoption[]): Promise<void> {
         if (!this.isCurrent(run)) return;
         try {
             await this.save.settlePartySlots(pairs.map(pair => pair.after.id));
             for (const { before, after } of pairs) {
-                if (LOOKS.some(field => before[field] !== after[field])) this.identity.publish({ before, after });
+                if (before && LOOKS.some(field => before[field] !== after[field])) this.identity.publish({ before, after });
             }
         } catch (error) {
             this.crashReports.reportRejection('sync/roster-rows-adopted')(error);
@@ -401,6 +547,20 @@ export class RosterRowsService implements RosterRowsSync {
 
 /** What a Pokémon's body is drawn from (`RosterIdentityService`). */
 const LOOKS = ['species', 'forme', 'look', 'shiny'] as const;
+
+/**
+ * How far into the server's rows a new start already is. Only a roster that is
+ * the server's to the last Pokémon counts as read (`alike` entries are the
+ * same on both sides); from any other the pull reads the whole roster.
+ */
+function readUpTo({ agreement, seq }: Start, alike: number): number {
+    if (alike !== agreement.server.length || alike !== agreement.device.length) return 0;
+    return agreement.stored ? seq : (agreement.since ?? 0);
+}
+
+function rosterOf({ entries }: RosterCopy): WireRoster {
+    return [...entries.values()].sort(byRosterId);
+}
 
 /** Hashing needs WebCrypto, which a page outside a secure context does not have. */
 function canHash(): boolean {
@@ -414,7 +574,7 @@ async function within(work: Promise<boolean>, ms: number): Promise<boolean> {
     return Promise.race([work, late]).finally(() => clearTimeout(timeout));
 }
 
-/** The roster's row push, on the sync service's seam and started at boot. Called in `app.config.ts`. */
+/** The roster's rows, on the sync service's seam and started at boot. Called in `app.config.ts`. */
 export function provideRosterRows(): EnvironmentProviders {
     return makeEnvironmentProviders([
         { provide: ROSTER_ROWS_SYNC, useExisting: RosterRowsService },

@@ -11,6 +11,7 @@ import {
 } from '@singularity/pmd-contracts';
 import type { PmdRosterEntry } from '../../database/database.service';
 import { rosterEntryDoc } from '../../save/roster-entry-doc';
+import { byRosterId } from './roster-rows-read';
 import type { WireRoster } from './roster-rows-sync';
 
 /**
@@ -39,7 +40,7 @@ export function wireEntry(doc: object): WireEntry | null {
     return parsed.success ? (JSON.parse(JSON.stringify(parsed.data)) as WireEntry) : null;
 }
 
-const sameText = (a: WireEntry, b: WireEntry) => canonicalJson(a) === canonicalJson(b);
+export const sameText = (a: WireEntry, b: WireEntry) => canonicalJson(a) === canonicalJson(b);
 
 /**
  * What the push knows about the server's rows beyond the state RxDB keeps
@@ -51,6 +52,8 @@ export class RosterBases {
      * (`rosterEntryDoc`): the server's hash, by the local entry it became.
      */
     private readonly respelled = new Map<string, { readonly as: string; readonly hash: string }>();
+    /** Pokémon taken off this device because the server said they are gone: their delete is no news to it. */
+    private readonly left = new Set<string>();
 
     constructor(
         /** At the push's start: the hash of every entry both sides hold alike. */
@@ -60,16 +63,24 @@ export class RosterBases {
     ) {}
 
     /** The server's row was adopted as `doc`. */
-    adopted(doc: PmdRosterEntry, server: WireEntry, hash: string): void {
+    async adopted(doc: PmdRosterEntry, server: WireEntry): Promise<void> {
+        this.left.delete(doc.id);
         const local = wireEntry(doc);
-        if (local && !sameText(local, server)) this.respelled.set(doc.id, { as: canonicalJson(local), hash });
+        if (local && !sameText(local, server)) this.respelled.set(doc.id, { as: canonicalJson(local), hash: await rosterEntryHash(server) });
         else this.respelled.delete(doc.id);
+    }
+
+    /** The server's tombstone took `id` off this device. */
+    gone(id: string): void {
+        this.left.add(id);
     }
 
     /** The `baseHash` of a change to `write`'s Pokémon: null when the server is not known to hold it. */
     async of(write: RosterWrite): Promise<string | null> {
-        const { id } = write.newDocumentState;
-        if (this.unbacked.has(id)) return null;
+        const { id, _deleted } = write.newDocumentState;
+        // Back on this device since: its next delete is a release.
+        if (!_deleted) this.left.delete(id);
+        if (this.unbacked.has(id) || (_deleted && this.left.has(id))) return null;
         const assumed = write.assumedMasterState;
         if (!assumed) return this.agreed.get(id) ?? null;
         // A tombstone is not an entry to have seen: what comes back over one
@@ -176,4 +187,11 @@ export async function agreedHashes(server: WireRoster, device: WireRoster): Prom
         if (theirs && ours && sameText(theirs, ours)) hashes.set(row.id, await rosterEntryHash(theirs));
     }
     return hashes;
+}
+
+/** `roster` once `arrived` were written into it and `gone` taken off, as the save lists it. */
+export function mergeRoster(roster: WireRoster, arrived: readonly WireEntry[], gone: ReadonlySet<string>): WireRoster {
+    const entries = new Map(roster.filter(entry => !gone.has(entry.id)).map(entry => [entry.id, entry]));
+    for (const entry of arrived) entries.set(entry.id, entry);
+    return [...entries.values()].sort(byRosterId);
 }
