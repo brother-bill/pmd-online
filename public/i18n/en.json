@@ -22825,6 +22825,8 @@
             "colliderMarkersHint": "Outlines every collider (physics bodies, map placeholders) and logs map clicks. Applies on the next map entry.",
             "netcodeLog": "Netcode log",
             "netcodeLogHint": "Prints the [MPSync] lines to the console. window.__mpDebug in the console overrides it.",
+            "yardPieces": "Yard decorating",
+            "yardPiecesHint": "Furnish the yard with the art packs' pieces. Visitors do not see them yet. Reload the page to see it.",
             "classicCamp": "Old art",
             "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it."
         },
@@ -23285,7 +23287,8 @@
                 "startOver": "Start over",
                 "take": "Pick up / put down",
                 "save": "Save",
-                "discard": "Discard"
+                "discard": "Discard",
+                "done": "Done"
             },
             "page": "Page {{page}} of {{pages}}",
             "partOf": "Part of: {{set}}",
@@ -23308,7 +23311,8 @@
             "body": "You changed this room and have not saved it.",
             "save": "Save",
             "discard": "Discard",
-            "stay": "Keep decorating"
+            "stay": "Keep decorating",
+            "yardBody": "You changed your yard and have not saved it."
         },
         "wares": {
             "open": "Open Sudowoodo Wares (preview)",
@@ -23595,6 +23599,17 @@
                 }
             }
         },
+        "yard": {
+            "name": "Your yard",
+            "tab": "Garden",
+            "garden": "Move garden beds",
+            "gardenInfo": "Flower and berry beds, and the outdoor pieces you had before, are moved in the garden editor. New pieces can't stand on them.",
+            "indoors": "{{name}} needs a wall or a ceiling, so it can't go outside.",
+            "choose": "Choose a piece in your yard to see it here.",
+            "whole": "The whole yard",
+            "track": "Track this yard",
+            "trackInfo": "Everything in your yard that Sudowoodo sells is marked in the shop, and the shop tells you how much of it is for sale each day."
+        },
         "stay": {
             "title": "Your home",
             "tab": "At home",
@@ -23630,6 +23645,11 @@
         "visit": {
             "title": "{{team}}'s home",
             "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter uses what is in front, Q and E turn the view, plus and minus zoom."
+        },
+        "titlePlace": "Decorating: {{name}}. Choose another place",
+        "discard": {
+            "title": "Discard all changes?",
+            "body": "Everything you changed since the last save goes back to how it was. You can't undo this."
         }
     },
     "site_home": {

@@ -4,6 +4,7 @@ import { homePart, makeRoom, type HomePlan } from './home-plan';
 import { PACK_ROOM_ROOMS, type PackRoomSet } from './pack-room';
 import { sortOf } from './pack-room-arrange';
 import type { CatalogPiece } from './pack-room-decor';
+import { NATURE_FILE, natureWare } from './pack-yard';
 import { WARES_DEPARTMENTS, departmentOf, type WaresDepartment } from './wares-departments';
 
 /** The pack sold as Sudowoodo's wares: what a piece costs, and what goes with it. Free of three.js. */
@@ -62,7 +63,7 @@ export function warePrice(piece: Pick<CatalogPiece, 'size'>): number {
 
 /** A piece by what a buyer sees of it: one of several just alike in a room is the same ware. */
 export function wareId({ file, picture }: Pick<CatalogPiece, 'file' | 'picture'>): string {
-    return `${file}/${picture}`;
+    return file === NATURE_FILE ? natureWare(picture) : `${file}/${picture}`;
 }
 
 /** Every department with what it sells, the biggest of each first; one piece of each look, its picture the department's. */

@@ -27,6 +27,8 @@ const INSIDE = 0.15;
 /** Of nine points across a piece's underside, this many rest on something, give or take a cushion. */
 const HELD_UP = 4;
 const SPREAD = 0.7;
+/** What of a piece is its foot, meters up. */
+const FOOT = 0.5;
 const GIVE = 0.12;
 /** A piece lifted by its handle settles on a surface this close under it. */
 const CATCH = 0.12;
@@ -111,6 +113,8 @@ export class PackRoomEditor {
     /** What an arrangement being looked at would replace. */
     private base: readonly DecorPiece[] | null = null;
     private readonly undos: (readonly DecorPiece[])[] = [];
+    /** Steps since the last save, below nothing once they are undone past it. */
+    private edits = 0;
     private told = '';
 
     constructor(private readonly host: EditorHost) {}
@@ -130,6 +134,7 @@ export class PackRoomEditor {
         this.following = false;
         this.fits = true;
         this.undos.length = 0;
+        this.edits = 0;
         this.tell();
     }
 
@@ -335,7 +340,9 @@ export class PackRoomEditor {
             return;
         }
         const before = this.undos.pop();
-        if (before) this.replace(before);
+        if (!before) return;
+        this.edits--;
+        this.replace(before);
     }
 
     /** The pack's own arrangement again. */
@@ -403,6 +410,7 @@ export class PackRoomEditor {
         this.settle();
         this.accept();
         this.saved = this.pieces;
+        this.edits = 0;
         this.host.onKeep(this.changed ? this.pieces : null);
         this.tell();
     }
@@ -412,6 +420,7 @@ export class PackRoomEditor {
         if (this.following) this.cancel();
         this.settle();
         this.undos.length = 0;
+        this.edits = 0;
         this.base = null;
         this.chosen = null;
         if (this.unsaved) this.replace(this.saved);
@@ -665,7 +674,7 @@ export class PackRoomEditor {
         const stands = !this.falling && (on !== null || (pose.y > STEPPED && this.host.pieces().ways(this.held()!).mount === 'stand'));
         const home = this.homeAt(pose, NEAR_HOME);
         const crowded = Math.max(lift.crowded, home ? this.crowding(home) : 0);
-        this.fits = this.loose || this.crowding(pose) <= Math.max(INSIDE, crowded + 0.02) && (!stands || (!!home && home.y === pose.y) || this.isHeldUp(pose));
+        this.fits = this.loose || !this.onTaken(pose) && this.crowding(pose) <= Math.max(INSIDE, crowded + 0.02) && (!stands || (!!home && home.y === pose.y) || this.isHeldUp(pose));
         if (this.fits && !this.falling) this.good = this.pieces;
         this.tell();
     }
@@ -732,6 +741,19 @@ export class PackRoomEditor {
         return asked ? inside / asked : 0;
     }
 
+    /** Whether its foot is on ground something else has; its branches may hang over that. */
+    private onTaken(pose: DecorPose): boolean {
+        const at = new THREE.Vector3();
+        const matrix = poseMatrix(pose);
+        let [asked, taken] = [0, 0];
+        for (const cell of this.lift?.cells ?? []) {
+            if (at.copy(cell).applyMatrix4(matrix).y > FOOT) continue;
+            asked++;
+            if (this.host.set().isTaken(at.x, at.z)) taken++;
+        }
+        return taken > asked * INSIDE;
+    }
+
     /** Build the room round what was moved. */
     private settle(): void {
         const { lift } = this;
@@ -758,6 +780,7 @@ export class PackRoomEditor {
 
     private remember(before: readonly DecorPiece[]): void {
         this.undos.push(before);
+        this.edits++;
         if (this.undos.length > UNDO) this.undos.shift();
     }
 
@@ -794,6 +817,7 @@ export class PackRoomEditor {
             // Told once it is put down: while it moves this would be asked at every step.
             changed: this.lift ? true : this.changed,
             unsaved: this.lift ? true : this.unsaved,
+            edits: Math.abs(this.edits) + (this.lift ? 1 : 0),
         };
         const told = JSON.stringify(state);
         if (told === this.told) return;
