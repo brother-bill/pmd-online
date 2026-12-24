@@ -46,6 +46,7 @@ import type {
     ColosseumHit,
     ColosseumItemEffect,
     ColosseumKits,
+    ColosseumLooks,
     ColosseumMatchup,
     ColosseumReaction,
     ColosseumReactions,
@@ -99,8 +100,13 @@ export interface ColosseumSimOptions {
 /** Placed tiles per side, fighter i at `tiles[i]`. */
 export type ColosseumFormation = Partial<Record<ColosseumSide, readonly GridPosition[]>>;
 
+/** A fighter's body: the dungeon's, plus the looks an own Pokémon is drawn in. No rule reads them. */
+export interface ColosseumBody extends DungeonEntity {
+    readonly looks?: ColosseumLooks;
+}
+
 interface Fighter {
-    entity: DungeonEntity;
+    entity: ColosseumBody;
     side: ColosseumSide;
     regenPct: number;
     /**
@@ -240,7 +246,7 @@ export function reinforcementTiles(
     return out;
 }
 
-function makeFighter(spec: ColosseumFighterSpec, side: ColosseumSide, index: number, pos: GridPosition): DungeonEntity {
+function makeFighter(spec: ColosseumFighterSpec, side: ColosseumSide, index: number, pos: GridPosition): ColosseumBody {
     // A mega fights on its mega forme's stats and types (the dex entry,
     // "Charizard-Mega-X"); the sprite is the base species' mega coat.
     const stats = createEntityStats(spec.mega ? `${spec.species}-${spec.mega}` : spec.species, spec.level);
@@ -252,6 +258,7 @@ function makeFighter(spec: ColosseumFighterSpec, side: ColosseumSide, index: num
         direction: side === 'red' ? 'right' : 'left',
         ...(spec.mega ? { megaForme: spec.mega } : {}),
         ...(spec.shiny ? { isShiny: true } : {}),
+        ...(spec.looks ? { looks: spec.looks } : {}),
         stats,
         moves: [...spec.moves],
         heldItem: spec.heldItem ?? null,
@@ -463,7 +470,7 @@ export class ColosseumSim {
     }
 
     /** Every fighter, fainted included, for the presenter and the specs. */
-    get entities(): readonly DungeonEntity[] {
+    get entities(): readonly ColosseumBody[] {
         return this.fighters.map(f => f.entity);
     }
 

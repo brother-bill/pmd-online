@@ -57,6 +57,11 @@ export function isStandingPiece(def: FurnitureDef): boolean {
     return !isFlowerRow(def.id) && cropOf(def.id) === undefined;
 }
 
+/** A path or a rug: something may stand on it. A bed of flowers or of crops lies as low, and keeps its ground. */
+export function liesFlat(furnitureId: string): boolean {
+    return getFurnitureDef(furnitureId)?.layer === 'floor' && !isFlowerRow(furnitureId) && cropOf(furnitureId) === undefined;
+}
+
 /** The structure a plot stands, as its colliders read it: its 2D art, and its model's ground when it has one. */
 export type PlotHouse = Pick<HouseDef, 'art' | 'footprint'> & Partial<Pick<HouseDef, 'doorX'>> & {
     /** The 3D model's ground footprint (`houseModelFootprintPx`); absent or null, the older foot box. */
@@ -127,6 +132,8 @@ export interface PlotPropColliderInput {
     house: PlotHouse | null;
     /** The yard's pieces, in save order — that order decides who yields. */
     placed: readonly PlacedItem[];
+    /** Boxes of what stands there besides, by the same rule: one that would cut a route is walked through. */
+    besides?: readonly MapRect[];
     /** The yard grid's top-left (`yardOrigin`). */
     origin: MapPoint;
     /** The camp's own collision and size. */
@@ -210,6 +217,7 @@ export function plotPropColliders(input: PlotPropColliderInput): PlotPropCollide
         const box = yardPieceBox(item, input.origin);
         if (box) candidates.push({ instanceId: item.instanceId, box });
     }
+    input.besides?.forEach((box, index) => candidates.push({ instanceId: `besides:${index}`, box }));
 
     // Boxes only ever close routes, so "what the house leaves open" is the
     // bare camp's set whenever the house is kept at all.

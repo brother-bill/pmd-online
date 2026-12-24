@@ -289,7 +289,7 @@ function heapBytes(): number | null {
  */
 export class Camp3dScene {
     private readonly renderer: THREE.WebGLRenderer;
-    private readonly scene = new THREE.Scene();
+    readonly scene = new THREE.Scene();
     /** The sun's shadow map, drawn again only when a caster or the sun moved. */
     private readonly shadows: StaticShadows;
     private readonly camera = new THREE.PerspectiveCamera(
@@ -316,7 +316,7 @@ export class Camp3dScene {
     private readonly uniforms = foliageUniforms();
     private readonly textures: PmdAssetTextures;
     private readonly sprites: PmdSpriteSheets;
-    private readonly field: CampHeightfield;
+    readonly field: CampHeightfield;
     private readonly facts: PlotFacts;
     private readonly world: CampWorld;
     private readonly look: CampLook;
@@ -355,7 +355,7 @@ export class Camp3dScene {
      * it piece by piece (`Camp3dProps.restage`, doc 77 §2.2, A3), so the
      * house and every unchanged piece stay up.
      */
-    private readonly props: Camp3dProps;
+    readonly props: Camp3dProps;
     /** The walk's click ray (`walkPick`, `groundAt`) and its NDC point: scratch. */
     private readonly walkRay = new THREE.Raycaster();
     private readonly walkNdc = new THREE.Vector2();

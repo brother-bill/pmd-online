@@ -981,6 +981,13 @@ open:**
 - **Local wildlife**: §4.1 unchanged. **Proposed:** the faces load when the
   section is first opened, not when the place is selected, so moving the
   cursor down a list fetches nothing.
+- **Materials** (**Owner**, 2026-12-23): the crafting materials a clear of the
+  place can bring home, each a chip with its icon and name, under Common,
+  Less common and Rare (the wiki's words). The head carries the count,
+  "Materials (3)". The list is the haul's own pool (`haulPoolByBand` over
+  `BALANCE.crafting.haul.table`), so it cannot name a material a clear never
+  pays; no odds. A raid lists its source dungeon's. No section where a clear
+  brings nothing (the Pit, the seeded runs) or on a shut place.
 - **Rules**: the place's rules and flags (Recruiting, Monster House, "The
   story moves on when you clear it", the party cap note).
 

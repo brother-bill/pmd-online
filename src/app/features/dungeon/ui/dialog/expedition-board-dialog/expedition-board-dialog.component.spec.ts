@@ -4,6 +4,7 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { Subject } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { esInstant } from '../../../../../../testing/es-pack';
+import { enInstant } from '../../../../../../testing/en-pack';
 import { ExpeditionBoardDialogComponent } from './expedition-board-dialog.component';
 import type { ExpeditionRow } from './expedition-board-dialog.component';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -209,9 +210,9 @@ describe('live expedition rescue summary', () => {
 
 // #6130 part 1: each row shows what its run carries.
 describe('expedition held items', () => {
-    function render(inventory: PmdRunState['inventory'], instant: typeof esInstant = translate) {
+    function render(inventory: PmdRunState['inventory'], instant: typeof esInstant = translate, poke: Partial<PmdRunState> = {}) {
         TestBed.configureTestingModule({ imports: [ExpeditionBoardDialogComponent], providers: [
-            { provide: DIALOG_DATA, useValue: { rows: [{ state: { ...state, status: 'active', rescueJobId: undefined, inventory, money: 900 } }] } },
+            { provide: DIALOG_DATA, useValue: { rows: [{ state: { ...state, status: 'active', rescueJobId: undefined, inventory, ...poke } }] } },
             { provide: DialogRef, useValue: { close: vi.fn(), closed: new Subject<void>() } },
             { provide: DialogService, useValue: { confirm: vi.fn() } },
             { provide: RescueService, useValue: { cancel: vi.fn(), release: vi.fn(), listMine: vi.fn() } },
@@ -247,8 +248,17 @@ describe('expedition held items', () => {
         const [oran] = items(h.el);
         expect(oran.querySelector('.sr-only')!.textContent).toBe('story.expeditions.held-item(Oran Berry,3)');
         expect(oran.querySelector('.held-count')!.getAttribute('aria-hidden')).toBe('true');
-        // Run money is never shown.
-        expect(h.el.textContent).not.toContain('900');
+        h.fixture.destroy();
+    });
+
+    // Owner 2026-12-24: a run that holds Poké says how much.
+    it.each([
+        [{ money: 900 }, 'Holding 900 Poké'],
+        [{ money: 30, walletAtCollapse: 200 }, 'Holding 230 Poké'],
+        [{ money: 0, walletAtCollapse: 0 }, undefined],
+    ])('says the Poké a run holds: %o', (poke, line) => {
+        const h = render([], enInstant, poke);
+        expect(h.el.querySelector('.poke')?.textContent).toBe(line);
         h.fixture.destroy();
     });
 
