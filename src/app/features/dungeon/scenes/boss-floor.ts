@@ -88,6 +88,7 @@ import type { SheetLoaderService } from '../../../core/services/sheet-loader/she
 import {
     EnemyEntity,
     EnemySpawner,
+    spawnArtDeadline,
     createEntityStats,
     getBossMoveset,
     getDefaultMoveset,
@@ -2038,6 +2039,8 @@ export class BossFloor {
                 // here produced different species/tiles on each screen)
                 if (this.host.session.isActive() && !this.host.floorSync.isHosting()) continue;
                 let called = 0;
+                // One bound for both: this is awaited inside the round.
+                const artBy = spawnArtDeadline();
                 for (let i = 0; i < 2; i++) {
                     const wave = await EnemySpawner.spawnSingleEnemy(
                         this.host.stage,
@@ -2048,7 +2051,12 @@ export class BossFloor {
                         this.host.playerAdapter.position,
                         this.host.enemies.length,
                         spawnOptions,
+                        artBy,
                     );
+                    if (engine.isHalted()) {
+                        wave?.destroy();
+                        return;
+                    }
                     // Announced only once it is really on OUR board: a wave
                     // `addEnemy` refused would otherwise stand on every
                     // screen but the host's (doc 51 §3 C).

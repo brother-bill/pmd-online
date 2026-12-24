@@ -231,6 +231,9 @@ pnpm generate:portrait-forms
 # the core animations each one lacks. src/app/sprite-sets.spec.ts then checks
 # that every gift, spawn, recruit and starter species draws a complete sprite,
 # and lists the gaps it knows of; art that closes one drops its row there.
+# Which directions a core sheet lacks is read off its picture and atlas (about
+# 18,000 sheets, a minute), never off the manifest's available_directions,
+# which leaves out rows that are drawn (sheet-directions.ts)
 # It also rewrites src/app/shared/lib/pokemon-data/altcolor-looks.generated.ts
 # from that fixture: each species' SpriteCollab recolors (rule class `look`:
 # `Altcolor`, `Original`), the looks Chansey's desk offers

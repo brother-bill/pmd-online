@@ -2023,9 +2023,14 @@ export class DungeonGroundMenuComponent {
         return true;
     }
 
+    /** On the player's turn, or in a round that is held up (`menuOpensInHold`). */
+    private mayOpen(): boolean {
+        return this.store.isPlayerTurn() || this.store.menuOpensInHold();
+    }
+
     private toggleMenu(): void {
         if (this.menuState() === 'closed') {
-            if (this.store.isPlayerTurn()) {
+            if (this.mayOpen()) {
                 this.returnStack.length = 0;
                 this.chatRow.set(this.floorChat.menuOffered());
                 this.menuState.set('main');
@@ -2237,7 +2242,7 @@ export class DungeonGroundMenuComponent {
     offerMoveRestore(moveName: string, { returnFocus }: { returnFocus?: () => void } = {}): boolean {
         if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return false;
         if (!this.moveSlots().some(slot => slot.name === moveName)) return false;
-        if (this.menuState() === 'closed' && !this.store.isPlayerTurn()) return false;
+        if (this.menuState() === 'closed' && !this.mayOpen()) return false;
         if (!this.canOfferRestore(moveName)) return false;
         if (this.menuState() === 'closed') {
             this.toggleMenu();

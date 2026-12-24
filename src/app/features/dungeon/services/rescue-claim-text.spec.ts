@@ -1,4 +1,4 @@
-import { posterClaimText, rescuerClaimText } from './rescue-claim-text';
+import { posterClaimText, rescuerClaimText, withdrawSosText } from './rescue-claim-text';
 
 /** Renders the key and its params, so a test reads which line was chosen. */
 const t = (key: string, params?: Record<string, string | null | undefined>) =>
@@ -30,5 +30,19 @@ describe('a claimed rescue, read from the server fields', () => {
         expect(posterClaimText(passed, now, t)).toContain('story.rescue.revalidate');
         expect(rescuerClaimText(passed, now, t)).toBe('story.rescue.revalidate{"time":"0m"}');
         expect(rescuerClaimText({ ...waiting, claimExpiresAt: null }, now, t)).toBe('story.rescue.time-unavailable{}');
+    });
+});
+
+describe('what withdrawing an SOS costs (owner 2026-12-24)', () => {
+    it('names all the Poké the run holds: the wallet and what it found', () => {
+        expect(withdrawSosText(null, { walletAtCollapse: 200, money: 30 }, t)).toBe('story.rescue.withdraw-body-held{"money":"230"}');
+        expect(withdrawSosText('Bree', { walletAtCollapse: 200 }, t)).toBe('story.rescue.withdraw-claimed-held{"name":"Bree","money":"200"}');
+    });
+
+    it('names no amount for an SOS from before v23, whose purse is not safe, an empty one, or a run on another device', () => {
+        for (const run of [{ money: 30 }, { walletAtCollapse: 0, money: 0 }, undefined]) {
+            expect(withdrawSosText(null, run, t)).toBe('story.rescue.withdraw-body{}');
+            expect(withdrawSosText('Bree', run, t)).toBe('story.rescue.withdraw-claimed{"name":"Bree"}');
+        }
     });
 });

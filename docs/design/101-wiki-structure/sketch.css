@@ -1,0 +1,54 @@
+/* The three sketches' look: the static wiki's colors and font (scripts/site-pages/core/site.css), copied small. */
+:root { --bg: #0b1422; --panel: #101830; --text: #fff; --gold: #ffd76a; --rule: rgba(255, 255, 255, 0.35); color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 1.0625rem/1.6 system-ui, 'Segoe UI', Roboto, Arial, sans-serif; }
+.wrap { max-width: 60rem; margin: 0 auto; padding: 0 1rem; }
+header { background: var(--panel); border-bottom: 2px solid var(--gold); }
+header .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding-block: 0.75rem; }
+header b { font-size: 1.3rem; color: var(--gold); }
+header nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; }
+a { color: var(--gold); text-underline-offset: 0.15em; }
+a:focus, input:focus, select:focus, button:focus, summary:focus { outline: 3px solid var(--gold); outline-offset: 3px; }
+[aria-current] { font-weight: 700; text-decoration-thickness: 3px; }
+h1 { font-size: 2.25rem; line-height: 1.25; margin: 0.5em 0 0.4em; }
+h2 { font-size: 1.5rem; line-height: 1.25; margin: 1.4em 0 0.5em; padding-bottom: 0.25em; border-bottom: 2px solid var(--gold); }
+h3 { font-size: 1.15rem; line-height: 1.25; margin: 0 0 0.3em; }
+p, ul { margin: 0 0 1em; }
+.crumbs { margin: 1rem 0 0; font-size: 0.95rem; }
+.note { padding: 0.5rem 0.75rem; border: 1px dashed var(--rule); font-size: 0.95rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.75rem; padding: 0; list-style: none; }
+.tiles li { background: var(--panel); border-left: 4px solid var(--gold); padding: 0.75rem 1rem; }
+.tiles h3 a { font-size: 1.25rem; }
+.tiles p { margin: 0; }
+.tiles .big { grid-column: 1 / -1; }
+.groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0 2rem; }
+.groups ul { padding-left: 1.1rem; }
+.groups h2 { font-size: 1.2rem; }
+form.search { display: flex; gap: 0.5rem; margin: 0 0 1rem; }
+form.search label { flex: 1; }
+input, select, button { width: 100%; min-height: 44px; padding: 0.4em 0.6em; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; }
+button { width: auto; background: #7a4a16; border: 2px solid #e8b84a; border-radius: 6px; padding-inline: 1em; }
+.filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; padding: 1rem; margin: 0 0 1rem; background: var(--panel); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin: 0 0 1em; }
+caption { text-align: left; font-weight: 600; padding-bottom: 0.4em; }
+th, td { padding: 0.4em 0.6em; border: 1px solid var(--rule); text-align: left; vertical-align: top; }
+th { background: var(--panel); }
+td.n, th.n { text-align: right; }
+summary { min-height: 44px; padding: 0.6rem 0; color: var(--gold); cursor: pointer; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.5rem; margin: 0 0 1rem; }
+.facts div { background: var(--panel); padding: 0.5rem 0.75rem; }
+.facts dt { font-size: 0.9rem; }
+.facts dd { margin: 0; font-weight: 700; font-size: 1.15rem; }
+/* The phone: a row is a short block, so nothing scrolls sideways. */
+@media (max-width: 40rem) {
+    h1 { font-size: 1.85rem; }
+    .filters { grid-template-columns: 1fr 1fr; }
+    table.moves, .moves tbody { display: block; }
+    .moves thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    .moves tr { display: flex; flex-wrap: wrap; gap: 0 0.9rem; padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--rule); }
+    .moves caption { display: block; }
+    .moves th, .moves td { border: 0; padding: 0; background: none; }
+    .moves th { flex: 1 0 100%; font-size: 1.1rem; }
+    .moves td::before { content: attr(data-l) ' '; opacity: 0.8; }
+}
