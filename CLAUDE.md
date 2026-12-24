@@ -32,7 +32,7 @@ pnpm exec eslint <changed files>          # the files you changed; whole-app `pn
                                           # eslint-rules/ or a renamed/removed export (the bump gate lints everything)
 pnpm run typecheck                        # tsc --noEmit, all five projects (incremental): ~33s warm
 pnpm run test:dir <dir>                   # the specs under each folder you changed, seconds not minutes
-NODE_OPTIONS=--max-old-space-size=6144 pnpm exec ng test --watch=false --include='<dir>/**/*.spec.ts'
+NODE_OPTIONS=--max-old-space-size=6144 node scripts/ng-test.mjs --watch=false --include='<dir>/**/*.spec.ts'
                                           # ONLY when you changed a template: AOT template check for that folder
 pnpm run test                             # full suite ONLY for src/testing, test configs, setup files, the lockfile
                                           # or a cross-app shared API; the pointer-bump gate runs it before main
@@ -97,11 +97,14 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   6 GiB heap allowance explicitly:
 
   ```bash
-  NODE_OPTIONS=--max-old-space-size=6144 pnpm exec ng test --watch=false --include='src/app/features/**/*.spec.ts'
+  NODE_OPTIONS=--max-old-space-size=6144 node scripts/ng-test.mjs --watch=false --include='src/app/features/**/*.spec.ts'
   ```
 
-  A bare `ng test` does not inherit the heap flag from `pnpm run test` and
-  can exhaust Node's default heap while compiling the spec program. 4 GiB
+  Go through `scripts/ng-test.mjs`, as `pnpm run test` does, never a bare
+  `ng test`: the builder's own compile keeps one type checker for the whole
+  spec program and needs an 8 GiB heap (2026-12-24), where the wrapper's
+  replaces it as it goes and fits 6 GiB. It also does not inherit the heap
+  flag and can exhaust Node's default heap. 4 GiB
   is no longer enough either (2026-11-20, `features/home/**`): the build
   died with "Ineffective mark-compacts near heap limit", or, with the
   compile on its worker thread, with the opaque "The expression evaluated
