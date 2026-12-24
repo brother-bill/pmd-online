@@ -608,7 +608,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
         pmdDescription: 'Hits the target. Sometimes traps it in a squeeze for three to five turns, so it cannot walk away.',
     },
     thundercage: {
-        pmdDescription: 'Hits a target from range. Sometimes traps it in a squeeze for three to five turns, so it cannot walk away.',
+        pmdDescription: 'Hits the target. Sometimes traps it in a squeeze for three to five turns, so it cannot walk away.',
     },
     // `cappedHitCount`: doc 83 §4.4's cap of five strikes.
     populationbomb: { pmdDescription: 'Strikes the target five times in one turn.' },
