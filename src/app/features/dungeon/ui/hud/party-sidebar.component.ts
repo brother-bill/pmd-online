@@ -1113,6 +1113,12 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
                 padding-left: 0;
             }
 
+            /* Closer together than full cards: seven of them stand under the
+               whole head on a 16:9 screen. */
+            .card.small + .card.small {
+                margin-top: -3px;
+            }
+
             .card.small .portrait {
                 width: chrome.$member-face-line;
                 height: chrome.$member-face-line;

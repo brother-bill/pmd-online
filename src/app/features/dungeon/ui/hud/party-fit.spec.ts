@@ -3,7 +3,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { PARTY_FITS, firstPartyFit, nextPartyFit, partyColumnSpan, type PartyListRoom } from './party-fit';
 
 /** A list of `cards` rows 56 apart in `view`, with `extra` under the last of them. */
-const list = (view: number, cards = 7, extra = 0): PartyListRoom => ({ view, content: cards * 56 + extra, row: 56, cards });
+const list = (view: number, cards = 7, extra = 0): PartyListRoom => ({ view, content: cards * 56 - 8 + extra, row: 56, gap: 8, cards });
 
 /** Every step taken, from the first for the team until it holds. */
 function settle(view: number, cards = 7): number {
@@ -31,7 +31,8 @@ describe('party-fit: how a big party fits the panel (owner 2026-12-24)', () => {
         // Full cards that would scroll turn small first
         expect(nextPartyFit(0, list(3 * 56, 4))).toBe(1);
         // Three small cards in view is a list worth scrolling
-        expect(settle(3 * 56)).toBe(1);
+        expect(settle(3 * 56 - 8)).toBe(1);
+        expect(settle(3 * 56 - 9)).toBeGreaterThan(1);
         // Under that the head gives, a step at a time, and stops at its last
         expect(nextPartyFit(1, list(100))).toBe(2);
         expect(nextPartyFit(2, list(100))).toBe(3);
@@ -39,7 +40,8 @@ describe('party-fit: how a big party fits the panel (owner 2026-12-24)', () => {
     });
 
     it('leaves the head alone when every teammate of a small team is in view and only the buttons scroll', () => {
-        expect(nextPartyFit(2, list(60, 1, 80))).toBe(2);
+        expect(nextPartyFit(2, list(48, 1, 80))).toBe(2);
+        expect(nextPartyFit(2, list(46, 1))).toBe(3);
         expect(nextPartyFit(2, list(60, 2, 80))).toBe(3);
     });
 

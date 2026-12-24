@@ -1148,8 +1148,17 @@ export class DungeonHudOverlayComponent {
         const step = this.partyStep();
         if (step === first) this.partyWants = panel.scrollHeight + list.scrollHeight - list.clientHeight;
         const cards = list.querySelectorAll<HTMLElement>('.cards > *');
-        const row = cards.length > 1 ? cards[1].offsetTop - cards[0].offsetTop : (cards[0]?.offsetHeight ?? 0);
-        this.partyStep.set(nextPartyFit(step, { view: list.clientHeight, content: list.scrollHeight, row, cards: cards.length }));
+        const card = cards[0]?.offsetHeight ?? 0;
+        const row = cards.length > 1 ? cards[1].offsetTop - cards[0].offsetTop : card;
+        this.partyStep.set(
+            nextPartyFit(step, {
+                view: list.clientHeight,
+                content: list.scrollHeight,
+                row,
+                gap: Math.max(0, row - card),
+                cards: cards.length,
+            }),
+        );
     }
 
     /** On a phone, where the party column starts and stops (`partyColumnSpan`), design px from the frame's top. */

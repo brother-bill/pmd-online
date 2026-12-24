@@ -43,6 +43,8 @@ export interface PartyListRoom {
     readonly content: number;
     /** From one card's top to the next one's. */
     readonly row: number;
+    /** The part of that which is the gap: the last card in view needs none under it. */
+    readonly gap: number;
     /** How many cards it holds. */
     readonly cards: number;
 }
@@ -56,8 +58,7 @@ export function firstPartyFit(teammates: number): number {
 export function nextPartyFit(step: number, list: PartyListRoom): number {
     if (list.content - list.view <= 1 || step >= PARTY_FITS.length - 1) return step;
     if (step === 0) return 1;
-    // A hair of tolerance: the last card in view needs no gap under it.
-    const rows = list.row > 0 ? list.view / list.row + 0.2 : 0;
+    const rows = list.row > 0 ? (list.view + list.gap) / list.row : 0;
     return rows < Math.min(BALANCE.partyListMinRows, list.cards) ? step + 1 : step;
 }
 
