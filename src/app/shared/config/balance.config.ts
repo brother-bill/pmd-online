@@ -7125,6 +7125,22 @@ export const BALANCE = {
         /** A stall stack's price in Poké, from the purse, by family (§4.4). */
         stallStackPrices: { seed: 80, orb: 150 },
 
+        // ─── The player's own Pokémon in the draft (doc 64 §15), `colosseum-own.ts` ───
+        /**
+         * The launch switch (`ColosseumRunService.ownOpen`), off until the
+         * launch ticket. A run that already took one plays on either way.
+         */
+        ownPokemonOpen: false as boolean,
+        /** How many of their own a run may take (RM-2). Asked at the pick only, so lowering it breaks no run in progress. */
+        ownPerRun: 1,
+        /**
+         * The base stat total its species must be under, by the tier
+         * Marowak's recruits come from at that pick (`recruitTierFrom`,
+         * RM-3): small at the start, then mid, then any size. The knob if
+         * bringing one makes the run a farm (§15.5).
+         */
+        ownSizeBelow: { small: 340, mid: 470 },
+
         // ─── Renown (doc 64 §17): looks, never power, never Poké ───
         /**
          * The switch, off until the launch ticket: while it is off nothing is
