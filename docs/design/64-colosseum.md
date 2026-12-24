@@ -2017,6 +2017,10 @@ the HUD button calls `openJournal('colosseum')`.
   `openHowTo`, so one Journal is up at a time whichever button asked, and
   focus returns to the button that opened it. Reading it pays nothing and
   starts nothing.
+- The section opens on **In short** (2026-12-24, polish finding 11): six
+  bullets, at most 90 words, on the fee, the starter, the bouts, the new
+  Pokémon after each, the hearts, cashing out or the Final, and Take control.
+  Everything else stays below it.
 - Specs: `wiki.content.spec.ts` (Marowak's Colosseum manual),
   `colosseum-hud-how-to.component.spec.ts`, and Marowak's line in
   `colosseum-hud-run.component.spec.ts`.

@@ -3578,6 +3578,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/colosseum/lib/colosseum-opponents.ts',
         ],
         topics: [
+            // What How to play opens on (doc 64, finding 11): at most 90 words, held by the spec.
+            { title: 'In short', bullets: [
+                `Pay ${commas(COLOSSEUM.entryFee)} Poké and pick one of ${COLOSSEUM.starterOffers} starters.`,
+                `Fight ${COLOSSEUM.bouts} bouts. The last one is the Final.`,
+                'After each bout before the Final, take one more Pokémon.',
+                `You have ${COLOSSEUM.hearts} hearts. A loss costs one, and the run ends when they are gone.`,
+                `Each win adds to your purse. Between bouts, cash out to keep it, or go on for the Final’s ${commas(COLOSSEUM.finalPrize)} P prize.`,
+                `Your army fights by itself. To order a fighter yourself, press Take control, from turn ${COLOSSEUM.hopInBellTurns[1]} of any bout.`,
+            ] },
             { title: 'The run', paragraphs: [
                 'The Colosseum is on the Guild Grounds. The dojo must be open to you first.',
                 `Entry costs ${commas(COLOSSEUM.entryFee)} Poké from the money you carry. Pick one of ${COLOSSEUM.starterOffers} starters, then fight a card of ${COLOSSEUM.bouts} bouts, the last one the Final. After each bout one more Pokémon joins, so your army grows from 1 to ${COLOSSEUM.teamCap}.`,
