@@ -94,6 +94,22 @@ describe('the version a migration empties is deleted', () => {
     });
 });
 
+describe('every removed database is named', () => {
+    it('the version a migration leaves and the migration\'s own bookkeeping', async () => {
+        const name = uniqueDbName('removed');
+        await todaysSave(name);
+        const today = creators()[PROFILE].schema.version;
+        const collections = withTestSchemaBump(creators(), PROFILE);
+        const removed: string[] = [];
+        const storage = retireMigratedStorage(saveTestStorage(), versionsOf(collections), async () => undefined, dexieName => removed.push(dexieName));
+        const db = await openSaveDatabase({ name, storage, collections, lock: noLock, multiInstance: false });
+        expect(removed).toContain(dexieDatabaseName(name, today, PROFILE));
+        expect(removed.some(dexieName => dexieName.includes('rx-migration-state-meta'))).toBe(true);
+        expect(removed).not.toContain(dexieDatabaseName(name, today + 1, PROFILE));
+        await db.close();
+    });
+});
+
 describe('dexieDatabaseName', () => {
     it("is RxDB's Dexie storage's name, which the old tab's report reads back", () => {
         const name = dexieDatabaseName('pmd_online_db', 6, PROFILE);
