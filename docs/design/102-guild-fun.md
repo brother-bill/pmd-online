@@ -1,12 +1,11 @@
 # 102. Guilds: eight ideas to make a guild fun to be in
 
-_Provenance: **a proposal, nothing in it is approved** (fleet job 11570,
-2026-12-24). The owner asked for it the same day: "We need the guild to feel
-more fun to use". Those words are the only owner decision here. **Nothing is
-built without the owner's yes.** "Today" was read in pmd-online `a10ba2007`
+_Provenance: **approved by the owner on 2026-12-24, all eight ideas in this
+order** (fleet job 11570). The owner asked for it the same day: "We need the guild to feel
+more fun to use". Those words are the only owner decision here. Nothing is
+built yet. "Today" was read in pmd-online `a10ba2007`
 and in the guild contract of `libs/pmd-shared` `879bb77`. api-time's own code
-was not in this checkout, so what the server does is taken from that contract
-and from [doc 100](100-fair-play.md), which did read it._
+was not in this checkout, so what the server does is taken from that contract._
 
 ## §1 In one screen
 
@@ -131,12 +130,6 @@ the emblem's art, player cards and home visits all exist.
 ("played this week", a yes or no) would let it prefer members who are
 around.
 
-**How it could be abused.** Little. Names are already filtered. The lead
-species comes from the player's save, so an edited save could show a
-legendary there, which hurts nobody. A muted or blocked player is never
-drawn. The stand-in shows the ordinary form and colors, because the card
-carries only the species.
-
 ### 2. Five lamps a week
 
 ![Sketch of the guild's card: five lamps, three lit by named members, and the banner with a row of pennants](102-guild-fun/2-lamps.png)
@@ -165,13 +158,6 @@ one gets no lamps, only a line about inviting a friend.
 **Size:** L. **Server:** yes, to count the lamps and keep finished weeks.
 **Migration:** yes, one table with a row for each guild and week.
 
-**How it could be abused.** Extra accounts could light lamps, and the server
-takes a board job or a rescue largely on the game's word (doc 100 §2). That
-is why the prize is a picture only your own guild's members and visitors to
-its card see. It cannot be sold, traded or ranked. Only things done after
-joining count, so nobody can be hired for an evening's old rescues. The
-fixed row means a leader gains nothing by removing quiet members.
-
 ### 3. A Guild channel, and who is around
 
 ![Sketch: the chat box with a fourth channel, Guild, and the roster saying where each member is](102-guild-fun/3-chat.png)
@@ -193,17 +179,6 @@ server would sign one more fact, the guild a player is in.
 **Size:** L. **Server:** yes, api-time and the town server. **Migration:**
 no, since no message is stored. It starts after Friends chat is live.
 
-**How it could be abused.** This is the idea with real risk: up to 30 people
-who may not know each other, in a game children play.
-
-- Off until the member turns it on, as Friends chat is.
-- Every line is filtered, and can be reported. A blocked player is not heard,
-  in either direction.
-- A removed member stops hearing it within 15 minutes, which is how long the
-  server's signed list lasts, and at once when their own game refreshes it.
-- "Who is around" shows only members who turned the channel on. It gives
-  words, never a clock time or a last-seen date.
-
 ### 4. Guildmates' calls for help come first
 
 **What a member sees and does.** When a guildmate's team goes down and they
@@ -219,12 +194,6 @@ down every week.
 friends-only SOS, which already tells the server to look at who is asking.
 
 **Size:** S. **Server:** yes, one mark on each SOS. **Migration:** no.
-
-**How it could be abused.** Guildmates could take turns fainting for the
-reward. The server's limits already cover that, and they do not change: five
-paid rescues a day, and a limit for each pair of players. **No guild-only
-SOS:** hiding a call from everybody else would leave stranded players
-waiting longer.
 
 ### 5. Wear the Guild's mark
 
@@ -244,15 +213,6 @@ names.
 **Size:** M. **Server:** yes: the player card, and a stamped mark in the
 town ticket. **Migration:** no.
 
-**How it could be abused.**
-
-- A tag with a hidden meaning gets a far larger audience. So the admin's tag
-  reset (§3) ships first, and the emblem's report button stays.
-- Tags are not unique, so two guilds can share one. The emblem and the full
-  name are always one press away.
-- The mark comes from the server, never from a player's own game, so nobody
-  can wear a guild they are not in.
-
 ### 6. The home of the week
 
 **What a member sees and does.** Each week one member's home is the guild's
@@ -270,10 +230,6 @@ emblem.
 
 **Size:** M. **Server:** yes, one route: the open homes of my guild.
 **Migration:** no, since the week's number picks the turn.
-
-**How it could be abused.** Hardly. A closed home stays closed and its turn
-is skipped. A friends-only home stays friends-only, guildmate or not. There
-is nothing to type, so the only message is furniture.
 
 ### 7. Guild night
 
@@ -295,11 +251,6 @@ hold eight, so a bigger night splits into several.
 **Size:** M. **Server:** yes, the evening and who is coming. **Migration:**
 yes, one small table.
 
-**How it could be abused.** The activity and the hour come from lists, so
-there is nothing to write. It changes at most once a day, so it cannot be
-used to nag. The list shows who is coming, never who is not. It is worth
-building only when idea 3 lets people talk on the night.
-
 ### 8. The Guild's book
 
 **What a member sees and does.** A book on the corner's floor, with a page
@@ -318,35 +269,27 @@ log.
 **Size:** M. **Server:** yes, one route that reads a week. **Migration:**
 no, as long as a page is worked out from what is already stored.
 
-**How it could be abused.** It says what members did, so only members can
-read it. It names days and never hours. A member who leaves disappears from
-it, as their rescues already leave the card.
-
 ## §5 What is not proposed
 
 | Not proposed | Why |
 |---|---|
 | A guild bank or shared storage | Decided against in doc 87 §6.2: a second way to hand goods around, outside the checked market |
 | Guild levels, or perks such as more Poké | Power for being in a guild, and pressure on those who are not |
-| A guild ranking, or guild against guild | It rewards the largest guild and extra accounts. The server cannot check what it would rank (doc 100 §2) |
+| A guild ranking, or guild against guild | It rewards the largest guild, not the one that plays together |
 | A room of its own for each guild | The owner decided there is one hall. Idea 1 is the home that fits that |
 | A message of the day, or a guild description | Free text from one person, kept and shown to strangers, which somebody would have to moderate |
 
 ## Open items
 
-No ticket exists for any of these yet. Each waits for the owner's answer to
-§1.
+The owner approved all of these on 2026-12-24.
 
-- none (idea, not approved: §4, idea 1) your Guild's corner in the hall.
-- none (idea, not approved: §4, idea 2; one migration) five lamps a week.
-- none (idea, not approved: §4, idea 3; after Friends chat, #7144) a Guild channel,
-  and who is around.
-- none (idea, not approved: §4, idea 4) guildmates' calls for help first.
-- none (idea, not approved: §4, idea 5; after the tag reset of §3) the Guild's
-  mark on cards and in town.
-- none (idea, not approved: §4, idea 6) the home of the week.
-- none (idea, not approved: §4, idea 7; one migration) Guild night.
-- none (idea, not approved: §4, idea 8) the Guild's book.
-- none (small repairs, not approved: §3) a notice for invites and answers;
-  the leader's rename button; changing the tag, the emblem and "Open to new
-  players"; an admin's tag reset.
+- #7803 (idea 1): the Guild's corner in the hall.
+- #7806, #7807 (idea 2; one migration): five lamps a week.
+- #7813, #7808 (idea 3; after Friends chat, #7144): a Guild channel, and who is around.
+- #7804, #7805 (idea 4): guildmates' calls for help first.
+- #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town.
+- #7814 (idea 6): the home of the week.
+- #7810 (idea 7; one migration): Guild night.
+- #7811 (idea 8): the Guild's book.
+- #7802, #7812 (§3): the four small repairs.
+- #7816, #7817 (owner, from a player, 2026-12-24): when each guildmate was last online.
