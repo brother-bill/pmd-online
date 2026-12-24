@@ -113,6 +113,7 @@ import {
     EntityGrid,
     PlayerEntityAdapter,
     EnemySpawner,
+    spawnArtDeadline,
     spawnMovesetFor,
     wildSpotSeed,
     DungeonTurnStore,
@@ -566,6 +567,7 @@ import { rescueRewardGone, rescuesToRecheck } from '../lib/rescue-reward/rescue-
 import { RescueConfirmService } from '../services/rescue-confirm.service';
 import { offerRescueReclaim } from '../services/rescue-reclaim';
 import { RescueCodeService } from '../services/rescue-code.service';
+import { SosWalletReturnService } from '../services/sos-wallet-return.service';
 import { RescueCodeDialogComponent } from '../ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import {
     RescueOfferDialogComponent,
@@ -834,6 +836,7 @@ export class DungeonScene extends BaseScene {
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
+    private readonly sosWallet = inject(SosWalletReturnService);
     private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly testApi = inject(TestApiHooks);
@@ -5536,6 +5539,7 @@ export class DungeonScene extends BaseScene {
             this.pollRequestLeaveOffer();
         };
         const engine = this.turnEngine;
+        engine.onRoundHeld = () => this.reportHeldRound(engine);
         engine.run().catch(error => {
             this.crashReports.reportRejection('dungeon/turn-loop')(error);
             if (this.turnEngine === engine && this.session.isActive()) {
@@ -8622,6 +8626,23 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A round that will not end (Discord 2026-12-24, five minutes): what it
+     * is waiting on, on the console and in the crash reports, once a session
+     * per await (`captureDegradation` dedupes on the message, which the
+     * player's own bug report carries too). Not while the game waits on the
+     * player or plays a scene, nor in a background tab, whose frames stop.
+     */
+    private reportHeldRound(engine: TurnEngine): void {
+        if (this.turnEngine !== engine || this.cutsceneActive || this.tutorialSpeaking ||
+            this.dialogService.hasOpenDialogs() || document.visibilityState === 'hidden') return;
+        const loop = engine.loopDiagnostics();
+        // Labels without the ids after their colon, so one await is one message.
+        const held = [loop.stage, ...loop.awaiting].map(({ label }) => label.split(':')[0]).join(' > ');
+        console.warn(`[turn] a round is held at ${held}`, loop);
+        this.crashReports.captureDegradation('dungeon/round-held', `A dungeon round is held at ${held}`, {}, 'warning', { loop });
+    }
+
+    /**
      * Everything that decides whether the leader gets a prompt, in one read:
      * the engine's loop (`TurnEngine.loopDiagnostics`: its stage and the
      * awaits it is inside), who holds input, the tutorial coach, and the
@@ -8804,6 +8825,9 @@ export class DungeonScene extends BaseScene {
                 this, tiles, grid, this.pokemonLoader,
                 [{ id: getPMDSpriteInfo(species).spriteId, name: species }],
                 pos, 0, enemies.length, { levelMin: level, levelMax: level },
+                undefined,
+                // The floor is still being built, no turn waits: a file's whole budget.
+                spawnArtDeadline(BALANCE.spriteRequestTimeoutMs),
             );
             if (enemy) {
                 grid.add(enemy);
@@ -13696,10 +13720,7 @@ export class DungeonScene extends BaseScene {
             if (decision === 'adopt' && !this.run.isFollowingParty()) {
                 // A way back in like the board's, so the wallet it holds
                 // comes out the same way (`save/sos-wallet.ts`).
-                if (saved.walletAtCollapse) {
-                    const account = this.auth.accountVersion;
-                    await this.saveService.resumeSosWallet(saved, () => this.auth.accountVersion === account);
-                }
+                if (saved.walletAtCollapse) await this.sosWallet.handBack(saved);
                 this.run.resumeSaved(saved);
                 return null;
             }
@@ -13810,15 +13831,23 @@ export class DungeonScene extends BaseScene {
         const floor = this.dungeonTurnStore.floorNumber();
         const say = (key: string, params?: Record<string, string>) => String(this.trans.instant(key, params));
         const where = { floor: String(floor), dungeon: dungeonName(this.nameText, def) };
+        // Everything the freeze takes and an Abandon loses: the wallet and
+        // what the run found. With none, or a wallet that cannot be read,
+        // the prompt names no amount.
+        const wallet = await this.saveService.getProfile().then(profile => profile.money, () => null);
+        const poke = wallet === null ? 0 : wallet + this.dungeonTurnStore.runMoney();
+        const held = { ...where, money: String(poke) };
         // Signed in, the board prompt also asks who may answer (Friends
         // only, #5810). Signed out, the body says why the SOS will be a code
         // and not a board post, at the one moment it matters (owner
         // 2026-12-02); a code has no board to narrow, so no Friends only.
         const sos = online
-            ? await askBoardSos(this.dialogService, { body: say('story.rescue.sos.body-board', where) })
+            ? await askBoardSos(this.dialogService, {
+                  body: poke > 0 ? say('story.rescue.sos.body-board-held', held) : say('story.rescue.sos.body-board', where),
+              })
             : (await this.dialogService.confirm({
                   title: say('story.rescue.sos.title'),
-                  body: say('story.rescue.sos.body-guest', where),
+                  body: poke > 0 ? say('story.rescue.sos.body-guest-held', held) : say('story.rescue.sos.body-guest', where),
                   confirmLabel: say('story.rescue.sos.code'),
                   cancelLabel: say('story.rescue.sos.abandon'),
               }))
