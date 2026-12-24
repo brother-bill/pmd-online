@@ -1,14 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mulberry32 } from '@singularity/pmd-contracts';
 import { DungeonScene } from './dungeon.scene';
 import type { BossFloor } from './boss-floor';
+import { EnemyAI } from '../lib/turn-system/enemy-ai';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
-import type { EnemyEntity } from '../lib/turn-system/enemy-entity';
+import { EnemyEntity } from '../lib/turn-system/enemy-entity';
+import type { DungeonEntity, TurnEngineContext } from '../lib/turn-system/entity-types';
+import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
+import type { GridPosition } from '../../../shared/types/grid';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
-    bossPitKit,
+    bossAttackKit,
+    bossLevel,
     bossUsesLevelKit,
-    COSMOG_PIT_KIT,
+    COSMOG_LINE_BOSS_KIT,
     DUNGEON_REGISTRY,
     dungeonBossLevel,
     dungeonLevel,
@@ -19,9 +25,10 @@ import {
 import { pitBossLevel, pitDungeonLevel, pitSegmentDef, PIT_BOSS_INTERVAL } from '../../../shared/config/pit-config';
 import { levelUpLearnset } from '../../../shared/lib/pokemon-data/pmd-learnset';
 import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
-import { getBossMoveset, getDefaultMoveset } from '../lib/turn-system/entity-stats-factory';
+import { createEntityStats, getBossMoveset, getDefaultMoveset } from '../lib/turn-system/entity-stats-factory';
 import { isMoveImplemented } from '../lib/turn-system/move-support';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
+import { STORY_DESCENTS, storyDescentLevel } from '../../story/config/story-descents.config';
 import { CHIME_BELL_MOVES, SKYREACH_BELL_ID, STORY_RUNS, storyRun } from '../../story/config/story-runs.config';
 
 /**
@@ -47,7 +54,7 @@ const FROSTY = getDungeonById('frosty-forest')!;
 const LEVEL = dungeonBossLevel(FROSTY);
 
 /** `spawnBosses` on a stand-in scene, as `boss-spawn-lifecycle.spec.ts` drives it. */
-function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean; level?: number; loadPokemon?: ReturnType<typeof vi.fn> } = {}): Promise<EnemyEntity[]> {
+function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean; level?: number; slots?: number; loadPokemon?: ReturnType<typeof vi.fn> } = {}): Promise<EnemyEntity[]> {
     vi.spyOn(PMDAnimationDriver.prototype, 'initSprites').mockImplementation(() => {
         const sprite = { scene: {}, destroy: vi.fn() };
         const shadow = { scene: {}, destroy: vi.fn() };
@@ -59,7 +66,7 @@ function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean; level?: 
         scene: { isActive: () => true },
         player: {},
         entityGrid: new EntityGrid(),
-        bossArena: { bossSpawns: [{ x: 4, y: 4 }] },
+        bossArena: { bossSpawns: Array.from({ length: where.slots ?? 1 }, (_, i) => ({ x: 4 + i, y: 4 })) },
         run: {
             dungeon: () => def,
             runInstanceId: () => 'run-1',
@@ -184,10 +191,84 @@ describe('Moltres fights with its modern level kit (#6785), Mewtwo with its Expl
     });
 });
 
-describe('every Pit trial has an attack (owner 2026-12-24)', () => {
-    afterEach(() => vi.restoreAllMocks());
+describe('every story boss and every Pit guardian has an attack its AI uses (owner 2026-12-24)', () => {
+    afterEach(() => {
+        resetGameplayRng();
+        vi.restoreAllMocks();
+    });
 
-    const isAttack = (move: string) => getPMDMove(move).category !== 'Status' && isMoveImplemented(move);
+    interface Fight {
+        name: string;
+        species: string;
+        moves: readonly string[];
+        level: number;
+        dl: number;
+    }
+
+    /** The kit attacks the boss AI picks beside a target, over 120 turns of a fixed roll sequence. */
+    function attacksUsed({ species, moves, level, dl }: Fight): string[] {
+        const body = (id: string, over: Partial<DungeonEntity>): DungeonEntity => ({
+            id,
+            speciesName: species,
+            pokemonId: '0000',
+            position: { x: 5, y: 5 },
+            direction: 'right',
+            stats: createEntityStats(over.speciesName ?? species, level),
+            moves: [...moves],
+            isPlayer: false,
+            isAlly: false,
+            waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+            executeAction: () => Promise.resolve(),
+            destroy: () => undefined,
+            ...over,
+        });
+        const boss = body('boss-0', { isBoss: true });
+        const target = body('player', { speciesName: 'Charizard', position: { x: 6, y: 5 }, isPlayer: true, moves: ['Tackle'] });
+        const grid = new EntityGrid();
+        grid.add(boss);
+        grid.add(target);
+        const context = {
+            isWalkable: () => true,
+            isWalkableFor: () => true,
+            getEntityAt: (at: GridPosition) => grid.getAt(at),
+            getEntitiesById: (id: string) => [boss, target].find(e => e.id === id),
+            getDungeonLevel: () => dl,
+            canMoveTo: (_entity: DungeonEntity, at: GridPosition) => !grid.getAt(at),
+            canEntityUseMove: () => true,
+            getRoomIndex: () => 0,
+        } as unknown as TurnEngineContext;
+        setGameplayRng(mulberry32(7));
+        const used = new Set<string>();
+        for (let turn = 0; turn < 120; turn++) {
+            const action = EnemyAI.decide(boss, context);
+            const move = action.type === 'attack' ? action.moveName : undefined;
+            if (move && moves.includes(move) && getPMDMove(move).category !== 'Status' && isMoveImplemented(move)) used.add(move);
+        }
+        return [...used];
+    }
+
+    const withoutAttack = (fights: readonly Fight[]): string[] =>
+        fights.filter(fight => attacksUsed(fight).length === 0).map(fight => fight.name);
+
+    /** `spawnBosses`' own body or bodies for a registry row or a story run. */
+    async function stand(def: DungeonDef, dl: number, level: number, where: { pit?: boolean; slots?: number } = {}): Promise<Fight[]> {
+        // A forme's tint and nameplate need a real sprite; its kit does not.
+        vi.spyOn(EnemyEntity.prototype, 'dressAsForme').mockImplementation(() => {});
+        const bosses = await spawn(def, { ...where, level });
+        expect(bosses.length, def.id).toBeGreaterThan(0);
+        return bosses.map(boss => ({ name: `${def.id}: ${boss.speciesName}`, species: boss.speciesName, moves: boss.moves, level, dl }));
+    }
+
+    /**
+     * Bosses that still have none. Each Deoxys forme's attacks at Lv 28 are
+     * Knock Off (65) and Psyshock (80), over the 60 a boss may pick at Meteor
+     * Cave's depth, so it swings the Tackle fallback. Its moves are the
+     * owner's call; a fix takes the rows off here.
+     */
+    const STILL_WITHOUT = ['meteor-cave: Deoxys-Defense', 'meteor-cave: Deoxys-Attack', 'meteor-cave: Deoxys-Speed'];
+
+    const COSMOG = getDungeonById('sky-peak-7th-pass')!;
+    const COSMOEM = getDungeonById('spacial-cliffs')!;
     /** The first floor each registry dungeon's guardian is a trial on; the Pit repeats them from there. */
     const trials = new Map<string, { def: DungeonDef; floor: number }>();
     for (let n = 1; n <= DUNGEON_REGISTRY.length; n++) {
@@ -195,46 +276,104 @@ describe('every Pit trial has an attack (owner 2026-12-24)', () => {
         const def = pitSegmentDef(floor);
         if (!trials.has(def.id)) trials.set(def.id, { def, floor });
     }
-    const COSMOG = getDungeonById('sky-peak-7th-pass')!;
 
-    it('names a Pit kit for exactly the trials whose own kit holds no attack', async () => {
-        const without: string[] = [];
-        for (const { def, floor } of trials.values()) {
-            const level = pitBossLevel(floor);
-            const cap = Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(pitDungeonLevel(floor)));
-            const kit = bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: true })
-                ? await getDefaultMoveset(def.boss.species, level)
-                : await getBossMoveset(def.boss.species, level, 9, cap);
-            if (!kit.some(isAttack)) without.push(def.boss.species);
+    it('in every dungeon of the registry, each forme included, bar the listed Deoxys', async () => {
+        const fights: Fight[] = [];
+        for (const def of DUNGEON_REGISTRY) {
+            const level = dungeonBossLevel(def);
+            const dl = dungeonLevel(def.index);
+            fights.push(...(await stand(def, dl, level)));
+            for (const forme of (def.boss.phases ?? []).slice(1)) {
+                const moves = await getBossMoveset(forme, level, 9, Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(dl)));
+                fights.push({ name: `${def.id}: ${forme}`, species: forme, moves, level, dl });
+            }
         }
-        const named = [...trials.values()].filter(({ def }) => bossPitKit(def.boss, def.boss.species, { pit: true }));
-        expect(without).toEqual(['Cosmog']);
-        expect(named.map(({ def }) => def.boss.species)).toEqual(without);
+        expect(fights.length).toBeGreaterThan(DUNGEON_REGISTRY.length);
+        expect(withoutAttack(fights)).toEqual(STILL_WITHOUT);
     });
 
-    it('Cosmog stands on floor 300 with its Pit kit', async () => {
+    it('in every story run and story descent, each crew member included', async () => {
+        const fights: Fight[] = [];
+        for (const run of Object.values(STORY_RUNS)) {
+            const stood = await stand(run.def, dungeonLevel(run.def.index), dungeonBossLevel(run.def), { slots: run.crew.length });
+            expect(stood.map(fight => fight.species)).toEqual(run.crew.map(member => member.species));
+            fights.push(...stood);
+        }
+        for (const descent of STORY_DESCENTS) {
+            const dl = storyDescentLevel(descent);
+            const level = bossLevel(dl);
+            const guardian = getDungeonById(descent.dungeonId)!.boss.species;
+            for (const species of descent.crew?.map(member => member.species) ?? [guardian]) {
+                const moves = await getBossMoveset(species, level, 9, Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(dl)));
+                fights.push({ name: `${descent.beat}: ${species}`, species, moves, level, dl });
+            }
+        }
+        expect(withoutAttack(fights)).toEqual([]);
+    });
+
+    it('on every Pit trial', async () => {
+        const fights: Fight[] = [];
+        for (const { def, floor } of trials.values()) {
+            fights.push(...(await stand(def, pitDungeonLevel(floor), pitBossLevel(floor), { pit: true })));
+        }
+        expect(withoutAttack(fights)).toEqual([]);
+    });
+
+    it('names the attacks for exactly the guardians whose own kit gives them none', async () => {
+        const without: Fight[] = [];
+        for (const def of DUNGEON_REGISTRY) {
+            if (bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: false })) continue;
+            const { species } = def.boss;
+            const level = dungeonBossLevel(def);
+            const dl = dungeonLevel(def.index);
+            const moves = await getBossMoveset(species, level, 9, Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(dl)));
+            const fight = { name: species, species, moves, level, dl };
+            if (attacksUsed(fight).length === 0) without.push(fight);
+        }
+        const named = DUNGEON_REGISTRY.filter(def => bossAttackKit(def.boss, def.boss.species)).map(def => def.boss.species);
+        expect(without.map(fight => fight.name)).toEqual(['Cosmog', 'Cosmoem']);
+        expect(named).toEqual(['Cosmog', 'Cosmoem']);
+    });
+
+    it('Cosmog and Cosmoem use all four attacks, in their own dungeons and in the Pit', async () => {
         const trial = trials.get(COSMOG.id)!;
         expect(trial.floor).toBe(300);
-        const [boss] = await spawn(COSMOG, { pit: true, level: pitBossLevel(trial.floor) });
-        expect(boss.speciesName).toBe('Cosmog');
-        expect(boss.moves).toEqual([...COSMOG_PIT_KIT]);
+        expect(trials.has(COSMOEM.id)).toBe(false); // no trial floor lands on its segment
+        const fights = [
+            ...(await stand(COSMOG, dungeonLevel(COSMOG.index), dungeonBossLevel(COSMOG))),
+            ...(await stand(COSMOEM, dungeonLevel(COSMOEM.index), dungeonBossLevel(COSMOEM))),
+            ...(await stand(COSMOG, pitDungeonLevel(trial.floor), pitBossLevel(trial.floor), { pit: true })),
+        ];
+        expect(fights.map(fight => fight.species)).toEqual(['Cosmog', 'Cosmoem', 'Cosmog']);
+        for (const fight of fights) {
+            expect(fight.moves, fight.name).toEqual([...COSMOG_LINE_BOSS_KIT]);
+            expect(attacksUsed(fight).sort(), fight.name).toEqual([...COSMOG_LINE_BOSS_KIT].sort());
+        }
     });
 
-    it('keeps the kit out of its own dungeon and off any other body', async () => {
-        const [boss] = await spawn(COSMOG, { level: dungeonBossLevel(COSMOG) });
-        expect(boss.moves).toEqual(['Teleport']);
-        expect(bossPitKit(COSMOG.boss, 'Cosmog', { pit: false })).toBeUndefined();
-        expect(bossPitKit(COSMOG.boss, 'Cosmoem', { pit: true })).toBeUndefined();
+    it('changes only their moves: level and stats are the species\' own, and one that joins keeps its own moves', async () => {
+        for (const def of [COSMOG, COSMOEM]) {
+            const level = dungeonBossLevel(def);
+            const [boss] = await spawn(def, { level });
+            const plain = createEntityStats(def.boss.species, level);
+            for (const stat of ['level', 'atk', 'def', 'spAtk', 'spDef'] as const) expect(boss.stats[stat], stat).toBe(plain[stat]);
+            // What `offerBoss` and the Pit's prize hand the roster.
+            const joins = await getDefaultMoveset(def.boss.species, level);
+            expect(joins).toContain('Teleport');
+            for (const move of COSMOG_LINE_BOSS_KIT) expect(joins).not.toContain(move);
+        }
+        expect(bossAttackKit(COSMOG.boss, 'Cosmoem')).toBeUndefined();
     });
 
-    it('is four attacks the game plays that Lunala learns by level, at least one of them ranged', async () => {
+    it('are four attacks the game plays that Lunala learns by level, at least one of them ranged', async () => {
         const lunala = (await levelUpLearnset('Lunala')).map(([, move]) => move);
-        expect(COSMOG_PIT_KIT).toHaveLength(4);
-        for (const move of COSMOG_PIT_KIT) {
-            expect(isAttack(move), move).toBe(true);
+        expect(COSMOG_LINE_BOSS_KIT).toHaveLength(4);
+        for (const move of COSMOG_LINE_BOSS_KIT) {
+            expect(getPMDMove(move).category, move).not.toBe('Status');
+            expect(isMoveImplemented(move), move).toBe(true);
             expect(lunala, move).toContain(move);
         }
-        expect(COSMOG_PIT_KIT.some(move => getPMDMove(move).range === 'front-10')).toBe(true);
+        expect(COSMOG_LINE_BOSS_KIT.some(move => getPMDMove(move).range === 'front-10')).toBe(true);
     });
 });
 

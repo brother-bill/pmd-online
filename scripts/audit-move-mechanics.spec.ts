@@ -77,7 +77,7 @@ test('bossKits gives a swarm the level kit and a lone guardian the boss kit', ()
         { species: 'Bidoof', level: 8, kit: 'default', boss: true },
     ]);
     assert.deepEqual(bossKits(['Articuno'], 12, false, 70), [{ species: 'Articuno', level: 12, kit: 'boss', bpCap: 70, boss: true }]);
-    // A row's own list replaces the guardian kit too (a Pit trial's `bossPitKit`).
+    // A row's own list replaces the guardian kit too (`bossAttackKit`).
     assert.deepEqual(bossKits(['Cosmog'], 100, false, 70, () => ['Psychic']), [
         { species: 'Cosmog', level: 100, kit: 'named', moves: ['Psychic'], boss: true },
     ]);

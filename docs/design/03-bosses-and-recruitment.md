@@ -38,15 +38,17 @@ combat starts on the same turn engine.
   flee-and-chase (boss teleports across arena at HP thresholds), or
   add-waves. Defined per-entry via an optional `bossScript` field in the
   registry.
-- **A Pit trial with no attack gets a fixed kit** (owner 2026-12-24). Of the
-  52 guardians the Pit's trials reach, one learns no attack the game plays:
-  Cosmog (floor 300), whose moves are Splash (not built) and Teleport (the
-  boss AI never casts it), so it only swung the Tackle fallback at a target
-  beside it. In the Pit it fights with `COSMOG_PIT_KIT`: Psychic, Moonblast,
-  Shadow Ball and Night Daze, all on Lunala's level-up list
-  (`BossDef.pitKit`, read through `bossPitKit`). Sky Peak 7th Pass's own
-  Cosmog keeps its kit, and so does the Cosmog that joins the team.
-  `boss-level-kit.spec.ts` fails when a trial has no attack.
+- **Cosmog and Cosmoem fight with fixed attacks** (owner 2026-12-24).
+  Neither learns an attack the game plays: Cosmog has Splash (not built) and
+  Teleport, Cosmoem has Teleport and Cosmic Power, and the boss AI casts none
+  of them, so they only swung the Tackle fallback at a target beside them. As
+  bosses (Sky Peak 7th Pass, Spacial Cliffs, and the Pit's floor 300 for
+  Cosmog) they fight with `COSMOG_LINE_BOSS_KIT`: Psychic, Moonblast, Shadow
+  Ball and Night Daze, all on Lunala's level-up list (`BossDef.attackKit`,
+  read through `bossAttackKit`). Their levels and stats are unchanged, and
+  one that joins the team keeps its own moves. `boss-level-kit.spec.ts` holds
+  every story boss and Pit trial to an attack its AI uses, bar the one listed
+  under Open items.
 - **Which scene plays** (owner brief 2026-10-13) is a keyed table,
   `BOSS_ENCOUNTERS` in `features/dungeon/config/boss-encounters.config.ts`:
   dungeon id → `{ first, revisit }`, each an encounter script (an `intro`
@@ -366,3 +368,6 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - none (built: every box in the Definition of done shipped,
   and the 2026-12-03 odds audit, #5448, holds §2, §3 and §5 to the code in
   `odds-claims.spec.ts`)
+- none (proposed in the handoff of PR #3483, no ticket filed): Meteor Cave's
+  Deoxys has no attack its AI uses. Each forme's attacks, Knock Off (65) and
+  Psyshock (80), are over the 60-power cap at that depth.
