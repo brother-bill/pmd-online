@@ -72,8 +72,7 @@ export interface QuizNewcomer {
  * Nature → its newcomer, a first partner of generations 5 to 9 (owner
  * 2026-12-22, `docs/implementation/personality-quiz-length.md`, "Generation 5
  * to 9 starters"). The same table as the register's `NATURE_NEWCOMERS`.
- * Data only for now: no choice offers a newcomer until it is on
- * `CHOOSABLE_STARTER_SPECIES`.
+ * The starter choice shows it as the third card, after the pair.
  */
 export const QUIZ_NEWCOMERS: Readonly<Record<string, QuizNewcomer>> = QUIZ_CONFIG.nature_to_newcomer;
 
@@ -89,36 +88,42 @@ export function isQuizStarterFor(nature: string, species: string): boolean {
 }
 
 /**
- * Every species a player can start as, A to Z: the pairs' two columns, once
- * each (nineteen). "Neither, let me choose" opens all of them (owner
- * 2026-12-02: "lets people pick their starters if they don't like what they
- * got from the quiz … should be available to everyone right away"), so the
- * nature's pair is a suggestion and this list is what the choice accepts.
+ * The pairs' two columns, once each, A to Z (nineteen). "None of these, let
+ * me choose" opens them with the newcomers and the extras
+ * (`CHOOSABLE_STARTER_SPECIES`; owner 2026-12-02: "lets people pick their
+ * starters if they don't like what they got from the quiz … should be
+ * available to everyone right away"), so the nature's cards are a suggestion.
  */
 export const QUIZ_STARTER_SPECIES: readonly string[] = [...new Set(Object.values(QUIZ_STARTERS).flat())].sort();
 
 /**
- * Starters from outside Explorers of Sky's table, offered ONLY in "Neither,
- * let me choose" (owner 2026-12-06, players' request): no nature names them,
+ * Starters from outside Explorers of Sky's table, offered ONLY in "None of
+ * these, let me choose" (owner 2026-12-06, players' request): no nature names them,
  * so the quiz never suggests one and its results, its fairness simulation
  * and the register's `NATURE_STARTERS` are the table's alone. A hero chosen
- * from here carries no nature, like any pick outside the verdict's pair, and
- * its gender is rolled from the species (`starterGender`, a species the
- * table never names). The deviation is written up in
+ * from here carries no nature, like any pick outside the verdict's three, and
+ * the gender its tile starts on is rolled from the species (`starterGender`, a
+ * species the table never names). The deviation is written up in
  * `docs/implementation/personality-quiz-length.md`, "Starters outside the
  * table".
  */
 export const EXTRA_STARTER_SPECIES: readonly string[] = ['Klefki'];
 
-/**
- * Everything "Neither, let me choose" opens, A to Z: the table's nineteen and
- * the extras. This is the list the choice accepts.
- */
-export const CHOOSABLE_STARTER_SPECIES: readonly string[] = [
-    ...new Set([...QUIZ_STARTER_SPECIES, ...EXTRA_STARTER_SPECIES]),
+/** The fifteen newcomers, once each, A to Z (Grookey is two natures' newcomer). */
+export const NEWCOMER_STARTER_SPECIES: readonly string[] = [
+    ...new Set(Object.values(QUIZ_NEWCOMERS).map(newcomer => newcomer.species)),
 ].sort();
 
-/** True for any species the starter choice offers, the nature's pair or the full list. */
+/**
+ * Everything "None of these, let me choose" opens, A to Z: the table's
+ * nineteen, the fifteen newcomers and the extras. This is the list the choice
+ * accepts.
+ */
+export const CHOOSABLE_STARTER_SPECIES: readonly string[] = [
+    ...new Set([...QUIZ_STARTER_SPECIES, ...NEWCOMER_STARTER_SPECIES, ...EXTRA_STARTER_SPECIES]),
+].sort();
+
+/** True for any species the starter choice offers, the nature's three or the full list. */
 export function isQuizStarter(species: string): boolean {
     return CHOOSABLE_STARTER_SPECIES.includes(species);
 }

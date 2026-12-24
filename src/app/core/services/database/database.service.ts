@@ -1138,8 +1138,25 @@ export class DatabaseService {
         return operation;
     }
 
+    /** Told, before anything is written, that the local save is about to be replaced (`onSaveReplaced`). */
+    private readonly replaceListeners = new Set<() => void>();
+
+    /**
+     * Hear every wholesale replacement of the local save (a restore, an
+     * import, a reset, a recreate), synchronously and before the first of its
+     * writes. For what must not take those writes for play: the roster rows'
+     * push, which would send an import's wipe as a release of every Pokémon
+     * (doc 96 §6.3). Returns the unsubscribe.
+     */
+    onSaveReplaced(listener: () => void): () => void {
+        this.replaceListeners.add(listener);
+        return () => { this.replaceListeners.delete(listener); };
+    }
+
     replaceSave<T>(replace: () => Promise<T>): Promise<T> {
         this.saveEpoch.set(this.saveGeneration + 1);
+        // (`?.`: the specs' constructor-less doubles have no field.)
+        this.replaceListeners?.forEach(listener => listener());
         const operation = (this.saveOperations ?? Promise.resolve()).then(replace);
         this.saveOperations = operation.then(() => undefined, () => undefined);
         return operation;
@@ -1206,6 +1223,7 @@ export class DatabaseService {
             ) as RxStorage<unknown, unknown>,
             saveStorageVersions(this.collectionCreators),
             name => this.retireDatabase(name),
+            name => this.reopen.connectionRemoved(name),
         ),
         () => this.closedSave.writable(),
         (instance, unguarded) => this.reopen.track(instance, unguarded),
@@ -1473,10 +1491,8 @@ export class DatabaseService {
      */
     private saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}, dexieName?: string, connection?: SaveConnection): void {
         // This tab's own delete of a version it has just migrated out of
-        // (`retireDatabase`). RxDB's Dexie storage never closes a connection
-        // (its ref count is kept under the wrong key, so `remove()` leaves
-        // the Dexie open), so the delete reaches this tab's own connection to
-        // that database as well as the old tab's. It is neither the save
+        // (`retireDatabase`). A connection this tab still had to that
+        // database hears it as well as the old tab's. It is neither the save
         // closing under the tab nor the browser deleting it mid-open, in any
         // state; read as the latter, the open failed and `ready` never came.
         if (dexieName !== undefined && this.retiringDatabases.has(dexieName)) return;
@@ -2099,6 +2115,7 @@ export class DatabaseService {
         }
         const database = this.database;
         if (database) {
+            this.replaceListeners.forEach(listener => listener());
             // Not open while it is removed: its closes are this tab's own.
             this.database = null;
             this.openCollections = null;

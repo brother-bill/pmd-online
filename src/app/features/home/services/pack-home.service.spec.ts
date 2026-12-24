@@ -6,6 +6,7 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { PACK_HOME_MOST } from '../view-3d/rooms/pack-home';
+import { HomeService } from './home.service';
 import { PackHomeService } from './pack-home.service';
 
 const OTHER = { id: 'someone-else', x: 1 };
@@ -13,14 +14,16 @@ const HOME = { id: 'pack-home', rooms: {}, owned: { '1/Chair': 2 }, tracked: ['1
 
 function setup(save = homeSave({ money: 500, placed: [OTHER, HOME] })) {
     const markDirty = vi.fn();
+    const published = vi.fn();
     TestBed.configureTestingModule({
         providers: [
             { provide: SaveService, useValue: save },
             { provide: SyncService, useValue: { markDirty } },
+            { provide: HomeService, useValue: { markDirty: published } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
         ],
     });
-    return { save, markDirty, homes: TestBed.inject(PackHomeService) };
+    return { save, markDirty, published, homes: TestBed.inject(PackHomeService) };
 }
 
 describe('PackHomeService', () => {
@@ -30,6 +33,16 @@ describe('PackHomeService', () => {
         expect(save.state.placed).toEqual([OTHER, { ...HOME, tracked: ['1/Lamp', '2/Sofa'] }]);
         expect(homes.count('1/Chair')).toBe(2);
         expect(markDirty).toHaveBeenCalledOnce();
+    });
+
+    it('gives visitors the home anew once a change to it is in the save, and not for a design room', async () => {
+        const { save, homes, published } = setup();
+        published.mockImplementation(() => expect(save.state.placed[1]).toMatchObject({ rooms: { 'home-1': { pieces: [] } } }));
+        homes.keepRoom('design-1', { pieces: [] });
+        homes.keepRoom('home-1', { pieces: [] });
+        await vi.waitFor(() => expect(published).toHaveBeenCalledOnce());
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(published).toHaveBeenCalledOnce();
     });
 
     it('loses none of several changes made at once', async () => {

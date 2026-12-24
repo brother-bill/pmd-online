@@ -263,10 +263,6 @@ const SCENARIOS = [
     { name: 'mismatch', a: PINNED, b: PINNED, otherRoom: true, expectPair: false },
     { name: 'signalling-blocked', a: PINNED, b: PINNED, blockB: true, expectPair: false },
     { name: 'ice-blocked', a: PINNED, b: PINNED, rtcB: FORCED_RELAY, expectPair: false },
-    // Measure-only: Trystero's TEST-ONLY mDNS-to-loopback rewrite on both
-    // sides. Pairing here and not in `pinned` says this box cannot resolve
-    // the engine's `.local` host names; it says nothing about a phone.
-    { name: 'mdns-loopback', a: PINNED, b: PINNED, mdnsLoopback: true, measureOnly: true },
     { name: 'reload', kind: 'reload', a: PINNED, b: PINNED, expectPair: true },
     // Measured, not asserted: it demonstrates a hazard, and whether a run
     // trips it is a coin flip.
@@ -301,10 +297,13 @@ const PAGE = `<!doctype html><meta charset="utf-8">
     },
 })}</script>
 <script type="module">
-import { joinRoom, getRelaySockets, selfId } from 'trystero';
+import { getRelaySockets } from 'trystero';
+// The app's own seam over Trystero (room-transport.ts), so the probe joins the way a party does.
+import { joinRoom, readOwnPeerId } from '/transport.js';
 import { summarizeLinkStats, joinFailureCategory } from '/diag.js';
 import { observePeerConnections, emptyCandidateCounts } from '/observer.js';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const selfId = await readOwnPeerId('pmd-online-probe');
 // Every connection this page builds goes through the app's own observer
 // (ticket 1). Its snapshots are enums and counts by construction; the probe
 // keeps them, a bounded report list, and the pool's gathered types.
@@ -359,17 +358,14 @@ window.observed = () => {
         remoteApplied: { ...remoteApplied },
     };
 };
-window.runPeer = async ({ relays, roomId, timeoutMs, turnConfig, rtcConfig, lateTurn, mdnsLoopback }) => {
+window.runPeer = async ({ relays, roomId, timeoutMs, turnConfig, rtcConfig, lateTurn }) => {
     t0 = performance.now();
     wall0 = Date.now();
     const config = { appId: 'pmd-online-probe', relayConfig: { urls: relays }, rtcPolyfill: Observed };
     if (turnConfig && !lateTurn) config.turnConfig = turnConfig;
     if (rtcConfig) config.rtcConfig = rtcConfig;
-    // Trystero's own TEST-ONLY switch: rewrite every \`.local\` host candidate
-    // to 127.0.0.1, so two pages on one box pair without resolving mDNS.
-    if (mdnsLoopback) config._test_only_mdnsHostFallbackToLoopback = true;
     const joinErrors = [];
-    const room = joinRoom(config, roomId, { onJoinError: d => joinErrors.push({ t: at(), category: joinFailureCategory(d.error) }) });
+    const room = joinRoom(config, roomId, { onJoinError: d => joinErrors.push({ t: at(), category: joinFailureCategory(d.code) }) });
     // applyTurnCredentials(): a late set replaces the SAME config object.
     if (lateTurn) setTimeout(() => { config.turnConfig = turnConfig; }, lateTurn.afterMs);
     const ping = room.makeAction('ping');
@@ -485,7 +481,8 @@ const observerSource = strip('src/app/features/multiplayer/lib/observed-peer-con
     // Any depth: the feature folders moved it (src/app/shared/config since
     // the restructure), and a stale path left the page never ready.
     .replace(/from '(?:\.\.\/)+(?:shared\/)?config\/balance\.config'/, "from '/balance.js'");
-const SCRIPTS = { '/diag.js': diagSource, '/balance.js': balanceSource, '/observer.js': observerSource };
+const transportSource = strip('src/app/features/multiplayer/lib/room-transport.ts');
+const SCRIPTS = { '/diag.js': diagSource, '/transport.js': transportSource, '/balance.js': balanceSource, '/observer.js': observerSource };
 
 const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -788,9 +785,9 @@ for (const scenario of SCENARIOS) {
         const turnA = scenario.turn ? [mintTurn(`probe-${run}-a`)] : undefined;
         const turnB = scenario.turn ? [mintTurn(`probe-${run}-b`)] : undefined;
         const optsA = { relays: scenario.a, roomId, timeoutMs: CONNECT_TIMEOUT_MS, turnConfig: turnA, rtcConfig: scenario.rtcA,
-            lateTurn: scenario.lateTurnA ? { afterMs: 2000 } : undefined, mdnsLoopback: scenario.mdnsLoopback };
+            lateTurn: scenario.lateTurnA ? { afterMs: 2000 } : undefined };
         const optsB = { relays: scenario.b, roomId: scenario.otherRoom ? `${roomId}-other` : roomId, timeoutMs: CONNECT_TIMEOUT_MS,
-            turnConfig: turnB, rtcConfig: scenario.rtcB, mdnsLoopback: scenario.mdnsLoopback };
+            turnConfig: turnB, rtcConfig: scenario.rtcB };
         const runA = a.page.evaluate(opts => window.runPeer(opts), optsA);
         // turn-late: B arrives only after A's late set has replaced its config.
         if (scenario.lateTurnA) await sleep(3000);

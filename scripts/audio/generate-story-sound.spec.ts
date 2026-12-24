@@ -1,24 +1,36 @@
 /**
- * The story-sound run's table and its mastering math, offline (no ffmpeg,
- * no ElevenLabs): every story row of the two configs has a brief here,
- * each prompt is the config brief's word for word, and the gain, trim and
- * seam numbers do what `generate-story-sound.ts` says.
+ * The story-sound run's table and its mastering math, offline (no
+ * ElevenLabs): every story row of the two configs and every unshipped
+ * kitchen row has a brief here, each prompt is the config brief's word for
+ * word, and the gain, trim, cut and seam numbers do what
+ * `generate-story-sound.ts` says. One test masters a file for real and is
+ * skipped where there is no ffmpeg.
  * Run: `pnpm run test:dir scripts/audio/generate-story-sound.spec.ts` (or `test:dir scripts`).
  */
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { AMBIENCE_TRACKS } from '../../src/app/core/services/ambience/ambience-registry.ts';
+import {
+    KITCHEN_SFX,
+    KITCHEN_SFX_GAP_MS,
+} from '../../src/app/features/restaurant/config/kitchen-sfx.config.ts';
 import { STORY_SFX } from '../../src/app/features/story/config/story-sound.config.ts';
 import { battleSfxPath } from '../../src/app/shared/config/sfx-paths.config.ts';
+import { decode } from './encode-mp3.ts';
 import {
     briefIsUnshipped,
+    CUT_FADE_SECONDS,
     excerptArgs,
     firstAudibleFrame,
+    master,
     masterGainDb,
     MASTER_TARGETS,
+    oneShotFilter,
     parseArgs,
     parseLoudness,
     seamStepRatio,
@@ -29,6 +41,10 @@ import { STORY_SOUND_BRIEFS } from './story-sound-briefs.ts';
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const AMBIENCE_SOURCE = join(APP_ROOT, 'src/app/core/services/ambience/ambience-registry.ts');
 const STORY_SFX_SOURCE = join(APP_ROOT, 'src/app/features/story/config/story-sound.config.ts');
+const KITCHEN_SFX_SOURCE = join(
+    APP_ROOT,
+    'src/app/features/restaurant/config/kitchen-sfx.config.ts',
+);
 
 /** A source file's comments as one line of prose: the ` * ` margins gone, whitespace collapsed. */
 function prose(file: string): string {
@@ -61,6 +77,26 @@ test('every story loop and one-shot has a brief, under the key its config row pl
     }
 });
 
+test('every unshipped kitchen sound has a brief under its own key, and a kept one has none', () => {
+    const briefs = new Map(STORY_SOUND_BRIEFS.map(brief => [brief.id, brief]));
+    for (const [id, row] of Object.entries(KITCHEN_SFX)) {
+        const brief = briefs.get(id);
+        if (!brief) {
+            assert.ok(row.shipped, `KITCHEN_SFX.${id} is unshipped and has no brief`);
+            continue;
+        }
+        assert.equal(briefIsUnshipped(brief), !row.shipped, id);
+        assert.equal(brief.key, battleSfxPath(row.key), id);
+        assert.equal(brief.master, 'one-shot', id);
+    }
+    for (const kept of ['customerHappy', 'customerCross', 'doneness'])
+        assert.equal(briefs.has(kept), false, kept);
+    // A held chop repeats at the café's pace, so one must be over by the next.
+    const chop = briefs.get('chop');
+    assert.ok(chop?.maxSeconds && chop.maxSeconds * 1000 <= KITCHEN_SFX_GAP_MS);
+    assert.equal(briefs.get('plateClink')?.maxSeconds, 0.4);
+});
+
 test('every brief belongs to a config row, once', () => {
     const ids = STORY_SOUND_BRIEFS.map(brief => brief.id);
     assert.equal(new Set(ids).size, ids.length, 'a brief id is listed twice');
@@ -70,9 +106,11 @@ test('every brief belongs to a config row, once', () => {
 
 test("each prompt is its config brief's, word for word", () => {
     const ambience = prose(AMBIENCE_SOURCE);
-    const sfx = prose(STORY_SFX_SOURCE);
+    const story = prose(STORY_SFX_SOURCE);
+    const kitchen = prose(KITCHEN_SFX_SOURCE);
     for (const brief of STORY_SOUND_BRIEFS) {
-        const text = brief.master === 'loop' ? ambience : sfx;
+        const text =
+            brief.master === 'loop' ? ambience : brief.id in KITCHEN_SFX ? kitchen : story;
         assert.ok(
             text.includes(`"${brief.prompt}"`),
             `${brief.id}: its prompt is not quoted in its config's brief`,
@@ -164,6 +202,50 @@ test("a one-shot's head is trimmed to its first audible frame, on any channel", 
     assert.equal(firstAudibleFrame(new Float32Array(8), 2), 0);
 });
 
+test('a one-shot over its maximum is cut there after the head trim, fading to silence on its last frame', () => {
+    // 0.5 s with a 100-frame head: 0.25 s is kept from the first audible frame on.
+    assert.equal(
+        oneShotFilter(100, 22_050, 0.25),
+        'atrim=start_sample=100:end_sample=11125,asetpts=PTS-STARTPTS,afade=t=out:ss=8820:ns=2205',
+    );
+    assert.equal(2205 / 44_100, CUT_FADE_SECONDS);
+    // Short enough once its head is off, or no maximum: only the trim, and no fade.
+    assert.equal(
+        oneShotFilter(100, 11_125, 0.25),
+        'atrim=start_sample=100,asetpts=PTS-STARTPTS',
+    );
+    assert.equal(oneShotFilter(100, 22_050), 'atrim=start_sample=100,asetpts=PTS-STARTPTS');
+    assert.equal(oneShotFilter(0, 22_050), null);
+});
+
+test(
+    "a mastered take is no longer than its brief's maximum, and a short one is still measured",
+    { skip: spawnSync('ffmpeg', ['-version']).status !== 0 && 'no ffmpeg here' },
+    () => {
+        const brief = STORY_SOUND_BRIEFS.find(each => each.id === 'chop');
+        assert.ok(brief);
+        const work = mkdtempSync(join(tmpdir(), 'story-sound-spec-'));
+        try {
+            // 0.5 s of 16-bit mono: 50 ms of silence, then a tone.
+            const pcm = new Int16Array(22_050);
+            for (let i = 2205; i < pcm.length; i++) pcm[i] = 8000 * Math.sin(i / 10);
+            const file = join(work, 'take.pcm');
+            writeFileSync(file, pcm);
+            const result = master(brief, { file, format: 'pcm_44100' }, work);
+            assert.deepEqual(result.problems, []);
+            assert.match(result.line, /cut to 0\.25 s/);
+            const mastered = decode(join(work, brief.key));
+            assert.equal(mastered.length, 0.25 * 44_100);
+            assert.ok(Math.abs(mastered[mastered.length - 1]) < 0.01, 'the cut ends in silence');
+            // Under 0.4 s ffmpeg alone reads -70 LUFS, and the gain would run to the ceiling.
+            const lufs = Number(/(-?[\d.]+) LUFS/.exec(result.line)?.[1]);
+            assert.ok(Math.abs(lufs - MASTER_TARGETS['one-shot'].lufs) < 0.5, `${lufs} LUFS`);
+        } finally {
+            rmSync(work, { recursive: true, force: true });
+        }
+    },
+);
+
 test('the seam check tells a seamless loop from one that clicks', () => {
     const n = 44_100;
     const seamless = new Float32Array(n);
@@ -188,4 +270,8 @@ test('arguments: a sourced recording, a re-roll, and a row that does not exist',
     assert.equal(options.remaster, true);
     assert.throws(() => parseArgs(['--only', 'churchBell']), /not a row/);
     assert.throws(() => parseArgs(['--format', 'wav']), /--format/);
+    assert.equal(options.audition, null);
+    assert.equal(parseArgs(['--audition', '/tmp/kitchen.html']).audition, '/tmp/kitchen.html');
+    assert.throws(() => parseArgs(['--audition']), /needs a value/);
+    assert.throws(() => parseArgs(['--audition', 'a.html', '--only', 'chop']), /--out alone/);
 });

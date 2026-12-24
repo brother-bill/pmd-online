@@ -3,20 +3,20 @@ import { DOCUMENT } from '@angular/common';
 import { SwUpdate } from '@angular/service-worker';
 import type { NavigationError } from '@angular/router';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { isCodeDownloadMessage } from '../../../shared/lib/util/code-download-failure';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
 import { compareBuilds, type BuildIdentity, type BuildVerdict } from '../build-version/build-identity';
 import { recordWorkerFailedBuild, workerRetiredFor } from './worker-registration';
 
 /**
- * A lazy chunk that did not load, as each engine words it: Chromium's
- * "Failed to fetch dynamically imported module", Firefox's "error loading
- * dynamically imported module", Safari's "Importing a module script failed".
+ * A lazy chunk that did not load, as each engine words it, or as Angular does
+ * for a `@defer` block's (NG0750): `code-download-failure.ts` has the words.
  * After a deploy, an old tab asks for chunk names the server no longer has
  * (Sentry PMD-ONLINE-7).
  */
 export function isStaleChunkError(error: unknown): boolean {
     const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-    return /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(message);
+    return isCodeDownloadMessage(message);
 }
 
 /**

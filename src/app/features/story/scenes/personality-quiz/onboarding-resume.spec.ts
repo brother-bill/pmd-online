@@ -3,7 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { NEVER, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PersonalityQuizScene } from './personality-quiz.scene';
-import { QUIZ_STARTERS } from './quiz-sitting';
+import { QUIZ_NEWCOMERS, QUIZ_STARTERS } from './quiz-sitting';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
@@ -19,7 +19,7 @@ import { onboardingOwed } from '../../../../shared/lib/save-repair/onboarding-ow
 import { mulberry32 } from '@singularity/pmd-contracts';
 import EN from '../../../../../../public/i18n/en.json';
 import type { MenuOption } from '../../../../shared/components/menu/menu-option.model';
-import { CHOOSABLE_STARTER_SPECIES, QUIZ_LENGTHS, QUIZ_NATURES, QUIZ_STARTER_SPECIES, quizQuestionCount } from './quiz-sitting';
+import { CHOOSABLE_STARTER_SPECIES, NEWCOMER_STARTER_SPECIES, QUIZ_LENGTHS, QUIZ_NATURES, QUIZ_STARTER_SPECIES, quizQuestionCount } from './quiz-sitting';
 import type { QuizLength } from './quiz-sitting';
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 
@@ -36,6 +36,9 @@ vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock'
 type Row = Record<string, unknown>;
 const NATURE = 'Hardy';
 const STARTER = QUIZ_STARTERS[NATURE][0];
+/** True for the three `nature` offers: its pair and its newcomer. */
+const suitsNature = (nature: string, species: string) =>
+    QUIZ_STARTERS[nature].includes(species) || QUIZ_NEWCOMERS[nature].species === species;
 const PARTNER = 'Pikachu';
 
 /** The real question pool, as the scene reads it from the English pack. */
@@ -70,14 +73,16 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
     /**
      * A fresh scene: what a page load (or a reload) builds. `choose` is the
      * pair index the player picks, or a species named outright (one taken
-     * from the full list after "Neither, let me choose"); `gender` is the one
-     * the dialog's card showed, omitted for a result that carries none.
+     * from the full list after "None of these, let me choose"); `gender` is the one
+     * the dialog's card showed, omitted for a result that carries none, and
+     * `genderChosen` says the player chose it in the full list.
      */
     const scene = (opts: {
         /** How each partner pick ends, in order: answered, still open at a reload, or closed with no pick. */
         partnerPick?: 'answer' | 'reload' | readonly ('answer' | 'reload' | 'close')[];
         choose?: 0 | 1 | 'reload' | { species: string };
         gender?: 'M' | 'F';
+        genderChosen?: true;
         questions?: 'pack';
     } = {}) => {
         const { partnerPick = 'answer', choose = 0 } = opts;
@@ -104,7 +109,11 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
                         const pair = (config?.data as StarterChoiceData).pair;
                         if (choose === 'reload') return { closed: NEVER };
                         const species = typeof choose === 'number' ? pair[choose] : choose.species;
-                        const result: StarterChoiceResult = opts.gender ? { species, gender: opts.gender } : { species };
+                        const result: StarterChoiceResult = {
+                            species,
+                            ...(opts.gender ? { gender: opts.gender } : {}),
+                            ...(opts.genderChosen ? { genderChosen: true } : {}),
+                        };
                         return { closed: of(result) };
                     }
                     if (component === PartnerSelectDialogComponent) {
@@ -384,17 +393,18 @@ describe('the starter is the one the player chose of the nature\'s two', () => {
 });
 
 /**
- * A starter chosen outside the verdict's pair is the player's own pick, and
- * carries no nature: the verdict named two other Pokémon, and showing it
+ * A starter chosen outside the verdict's three is the player's own pick, and
+ * carries no nature: the verdict named three other Pokémon, and showing it
  * beside this one is the report of 2026-12-02 ("Pikachu as Sassy"). It is
  * filed with the register all the same, with no nature, and the register
  * picks one that suits it (#5850): a hero unsealed beside a sealed Partner
  * was the report of 2026-12-06.
  */
-describe('"Neither, let me choose": any of the nineteen or Klefki, a nature only where it suits (owner 2026-12-02)', () => {
-    it('lists the nineteen starters and Klefki, the one extra (owner 2026-12-06)', () => {
+describe('"None of these, let me choose": any of the thirty-five, a nature only where it suits (owner 2026-12-02)', () => {
+    it('lists the nineteen starters, the fifteen newcomers and Klefki, the one extra', () => {
         expect(QUIZ_STARTER_SPECIES).toHaveLength(19);
-        expect(CHOOSABLE_STARTER_SPECIES).toEqual([...QUIZ_STARTER_SPECIES, 'Klefki'].sort());
+        expect(NEWCOMER_STARTER_SPECIES).toHaveLength(15);
+        expect(CHOOSABLE_STARTER_SPECIES).toEqual([...QUIZ_STARTER_SPECIES, ...NEWCOMER_STARTER_SPECIES, 'Klefki'].sort());
     });
 
     it.each(CHOOSABLE_STARTER_SPECIES.map(species => [species]))('first run: %s from the grid on a Hardy verdict', async species => {
@@ -408,8 +418,8 @@ describe('"Neither, let me choose": any of the nineteen or Klefki, a nature only
         const hero = roster.find(r => r.id === profile.heroRosterId);
         expect(hero?.species).toBe(species);
         expect(hero?.partySlot).toBe(0);
-        const suits = QUIZ_STARTERS[NATURE].includes(species);
-        // The verdict's nature only on one of its own two; never beside another species.
+        const suits = suitsNature(NATURE, species);
+        // The verdict's nature only on one of its own three; never beside another species.
         expect(profile.quizNature).toBe(suits ? NATURE : null);
         expect(hero?.quizNature).toBe(suits ? NATURE : undefined);
         expect(await f.save.heroNature()).toBe(suits ? NATURE : null);
@@ -419,7 +429,7 @@ describe('"Neither, let me choose": any of the nineteen or Klefki, a nature only
         expect(s.stand.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro);
     });
 
-    it('tent retakes: every one of the nineteen and Klefki joins from the grid, with no partner pick', async () => {
+    it('tent retakes: every one of the thirty-five joins from the grid, with no partner pick', async () => {
         let now = Date.UTC(2026, 11, 2);
         vi.spyOn(Date, 'now').mockImplementation(() => now++);
         try {
@@ -434,11 +444,11 @@ describe('"Neither, let me choose": any of the nineteen or Klefki, a nature only
                 expect(s.opened, species).not.toContain(PartnerSelectDialogComponent);
                 expect(s.stand.guildRegistry.register, species).toHaveBeenCalledWith(
                     expect.objectContaining({ species }), 'quiz',
-                    QUIZ_STARTERS['Calm'].includes(species) ? { nature: 'Calm' } : {});
+                    suitsNature('Calm', species) ? { nature: 'Calm' } : {});
             }
             const roster = await f.save.getRoster();
             const joined = roster.filter(r => r.origin === 'quiz').map(r => r.species);
-            // The first quiz's starter, then each of the twenty once.
+            // The first quiz's starter, then each of the full list once.
             expect(joined.slice().sort()).toEqual([STARTER, ...CHOOSABLE_STARTER_SPECIES].sort());
             const profile = await f.save.getProfile();
             expect(roster.find(r => r.id === profile.heroRosterId)?.species).toBe(STARTER);
@@ -447,7 +457,7 @@ describe('"Neither, let me choose": any of the nineteen or Klefki, a nature only
             expect(profile.quizNature).toBe(NATURE);
             for (const entry of roster.filter(r => r.origin === 'quiz' && r.id !== profile.heroRosterId)) {
                 expect(await f.save.natureOf(entry), entry.species)
-                    .toBe(QUIZ_STARTERS['Calm'].includes(entry.species) ? 'Calm' : null);
+                    .toBe(suitsNature('Calm', entry.species) ? 'Calm' : null);
             }
         } finally {
             vi.restoreAllMocks();
@@ -470,7 +480,7 @@ describe('"Neither, let me choose": any of the nineteen or Klefki, a nature only
         const hero = (await f.save.getRoster()).find(r => r.id === profile.heroRosterId);
         // Riolu sits in the table's male column (Sassy's first): male, whatever the result said.
         expect(hero).toEqual(expect.objectContaining({ species: 'Riolu', gender: 'M' }));
-        // Hardy suits Torchic and Treecko: the Riolu has no nature, and the
+        // Hardy suits Torchic, Treecko and Popplio: the Riolu has no nature, and the
         // pending verdict is gone with the choice.
         expect(profile.quizNature).toBeNull();
         expect(await f.save.heroNature()).toBeNull();
@@ -509,7 +519,7 @@ describe('the gender the card showed is the one registered (owner 2026-12-02)', 
     afterEach(() => vi.restoreAllMocks());
 
     /** One sitting won by `NATURE`, the dialog answering `choose` / `gender`; the hero it saved. */
-    async function sitting(opts: { choose: 0 | 1 | { species: string }; gender?: 'M' | 'F' }) {
+    async function sitting(opts: { choose: 0 | 1 | { species: string }; gender?: 'M' | 'F'; genderChosen?: true }) {
         TestBed.resetTestingModule();
         const f = fixture();
         const s = f.scene(opts);
@@ -530,6 +540,41 @@ describe('the gender the card showed is the one registered (owner 2026-12-02)', 
             expect.objectContaining({ gender }), 'quiz', { nature: NATURE });
     });
 
+    it.each(QUIZ_NATURES.map(nature => [nature]))('%s\'s newcomer is a hero with the table\'s nature and gender, on the first quiz and on a retake', async nature => {
+        const { species, gender } = QUIZ_NEWCOMERS[nature];
+        // A roll that would give the other gender, and a result that carries it: the row wins over both.
+        const other = gender === 'M' ? 'F' : 'M';
+        vi.spyOn(Math, 'random').mockReturnValue(gender === 'M' ? 0.99 : 0.01);
+        const f = fixture();
+        const first = f.scene({ choose: { species }, gender: other });
+        await first.init();
+        expect(first.choiceData()).toBeUndefined();
+        first.stand['natureScores'] = { [nature]: 4 };
+        await first.stand['processQuizResults']();
+        expect(first.choiceData()).toEqual(expect.objectContaining({ pair: QUIZ_STARTERS[nature], newcomer: QUIZ_NEWCOMERS[nature] }));
+        const profile = await f.save.getProfile();
+        const hero = (await f.save.getRoster()).find(r => r.id === profile.heroRosterId)!;
+        expect(hero).toEqual(expect.objectContaining({ species, gender, quizNature: nature, partySlot: 0 }));
+        expect(profile.quizNature).toBe(nature);
+        expect(await f.save.heroNature()).toBe(nature);
+
+        // The tent: another sitting, the same verdict, a second starter beside the hero.
+        TestBed.resetTestingModule();
+        const g = fixture();
+        await g.save.completeQuiz('Brave', 'Pikachu');
+        await g.save.recruitPartner('Meowth');
+        const retake = g.scene({ choose: { species }, gender });
+        await retake.init({ returnTo: { scene: Scenes.DistrictNorth, spawn: Scenes.PersonalityQuiz } });
+        retake.stand['natureScores'] = { [nature]: 4 };
+        await retake.stand['processQuizResults']();
+        const joined = (await g.save.getRoster()).find(r => r.species === species)!;
+        expect(joined).toEqual(expect.objectContaining({ gender, quizNature: nature, origin: 'quiz' }));
+        expect(await g.save.natureOf(joined)).toBe(nature);
+        expect(await g.save.heroNature()).toBe('Brave');
+        expect(retake.stand.guildRegistry.register).toHaveBeenCalledWith(
+            expect.objectContaining({ species, gender }), 'quiz', { nature });
+    });
+
     it.each(['M', 'F'] as const)('a tie from the grid keeps the dialog\'s roll: %s', async gender => {
         // Mudkip sits once in each column, so its tile showed a roll.
         vi.spyOn(Math, 'random').mockReturnValue(gender === 'M' ? 0.99 : 0.01);
@@ -546,6 +591,45 @@ describe('the gender the card showed is the one registered (owner 2026-12-02)', 
         // A species that is no starter is the pair's first, male.
         expect((await sitting({ choose: { species: 'Mewtwo' }, gender: 'F' })).hero).toEqual(
             expect.objectContaining({ species: STARTER, gender: 'M' }));
+    });
+
+    it.each([
+        ['Shinx', 'F'], ['Riolu', 'F'], ['Phanpy', 'F'], ['Eevee', 'M'], ['Skitty', 'M'], ['Vulpix', 'M'],
+    ] as const)('a %s the player made %s in the full list is saved so, on the first quiz and on a retake', async (species, gender) => {
+        const { hero, s } = await sitting({ choose: { species }, gender, genderChosen: true });
+        expect(hero).toEqual(expect.objectContaining({ species, gender }));
+        expect(s.stand.guildRegistry.register).toHaveBeenCalledWith(expect.objectContaining({ species, gender }), 'quiz', {});
+
+        TestBed.resetTestingModule();
+        const f = fixture();
+        await f.save.completeQuiz('Brave', 'Pikachu');
+        await f.save.recruitPartner('Meowth');
+        const retake = f.scene({ choose: { species }, gender, genderChosen: true });
+        await retake.init({ returnTo: { scene: Scenes.DistrictNorth, spawn: Scenes.PersonalityQuiz } });
+        retake.stand['natureScores'] = { [NATURE]: 4 };
+        await retake.stand['processQuizResults']();
+        expect((await f.save.getRoster()).find(r => r.species === species)).toEqual(
+            expect.objectContaining({ gender, origin: 'quiz' }));
+    });
+
+    it('a gender chosen after a reload on the choice is kept too', async () => {
+        const f = fixture();
+        await f.save.recordQuizVerdict(NATURE);
+        const s = f.scene({ choose: { species: 'Shinx' }, gender: 'F', genderChosen: true });
+        await s.init();
+        const { heroRosterId } = await f.save.getProfile();
+        expect((await f.save.getRoster()).find(r => r.id === heroRosterId)).toEqual(
+            expect.objectContaining({ species: 'Shinx', gender: 'F' }));
+    });
+
+    it('one of the nature\'s own three keeps a gender chosen in the list, and its nature', async () => {
+        const { hero } = await sitting({ choose: 0, gender: 'F', genderChosen: true });
+        expect(hero).toEqual(expect.objectContaining({ species: STARTER, gender: 'F', quizNature: NATURE }));
+    });
+
+    it('a chosen gender on a species that is no starter does not follow to the fallback', async () => {
+        const { hero } = await sitting({ choose: { species: 'Mewtwo' }, gender: 'F', genderChosen: true });
+        expect(hero).toEqual(expect.objectContaining({ species: STARTER, gender: 'M' }));
     });
 
     it('completeQuiz still rolls when given none, and never saves a gender the species cannot have', async () => {

@@ -20,6 +20,8 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { HANDBOOK } from '../../../core/services/handbook/handbook';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { TouchDeckYieldService } from '../../../core/services/touch-device/touch-deck-yield.service';
+import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { COLOSSEUM_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -42,6 +44,8 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
 /** The picker's card id for a starter or recruit offer, and a defeated foe. */
 const OFFER_ID = 'o';
 const DEFEATED_ID = 'f:';
+/** The HUD's name on the touch deck's holds (`TouchDeckYieldService`). */
+const PAD_HOLDER = 'colosseum-hud';
 
 /**
  * Marowak's Colosseum overlay (doc 64 v2): DOM over the arena, in DESIGN
@@ -132,7 +136,9 @@ const DEFEATED_ID = 'f:';
                             </button>
                         }
                         @if (store.stage() === 'watching' && store.control(); as c) {
-                            <span class="control" data-testid="colosseum-control-status" [attr.data-state]="controlState()">{{ controlText() }}</span>
+                            @if (controlText(); as text) {
+                                <span class="control" data-testid="colosseum-control-status" [attr.data-state]="controlState()">{{ text }}</span>
+                            }
                             @if (c.open || c.pilot) {
                                 <button type="button"
                                     libGameBtn variant="secondary"
@@ -216,6 +222,9 @@ const DEFEATED_ID = 'f:';
                             <section class="result" [class.away]="store.panel() !== null" data-testid="colosseum-result" [attr.aria-label]="t('story.colosseum.result.label')">
                                 <h2 class="result-title">{{ resultHeading(s) }}</h2>
                                 <p data-testid="colosseum-result-line">{{ resultLine(s) }}</p>
+                                @if (topDamage(); as top) {
+                                    <p data-testid="colosseum-result-top-damage">{{ t('story.colosseum.result.topDamage', { species: top.label, amount: fmt(top.amount) }) }}</p>
+                                }
                                 @if (s.prize > 0) {
                                     <p data-testid="colosseum-result-prize">{{ t('story.colosseum.result.prize', { amount: fmt(s.prize) }) }}</p>
                                 }
@@ -721,6 +730,8 @@ export class ColosseumHudComponent {
     private readonly bindings = inject(InputBindingsService);
     private readonly device = inject(InputDeviceService);
     private readonly journal = inject(HANDBOOK);
+    private readonly deckYield = inject(TouchDeckYieldService);
+    private readonly phoneSideways = inject(TouchDeviceService).isPhoneSideways;
     protected readonly t = colosseumT(this.trans);
 
     protected readonly speeds = [1, 2, 3] as const;
@@ -747,6 +758,19 @@ export class ColosseumHudComponent {
         const stage = this.store.stage();
         return this.store.panel() !== null || (stage === 'ready' && !this.picker()) || stage === 'settled';
     });
+
+    /**
+     * On a phone held sideways the on-screen pad's R, face buttons, START
+     * and ! lie over this HUD (doc 64 polish, finding 2), so they step aside
+     * while it has anything up. Past loading it always has: a run's panel or
+     * the picker, the placement menu, the bout's scoreboard and prompts, the
+     * result. The short walks onto the sand between them count too, so the
+     * pad does not blink back for a second under a thumb. While loading only
+     * the Kit or the Log can be open.
+     */
+    private readonly padAside = computed(
+        () => this.phoneSideways() && this.store.active() && (this.store.stage() !== 'loading' || this.store.panel() !== null),
+    );
 
     /** The kit goes on the army (Red) in the next bout, or the one playing. */
     protected readonly kitMatchup = computed(() => this.run.nextMatchup());
@@ -853,34 +877,27 @@ export class ColosseumHudComponent {
         const hop = this.store.hop();
         const item = this.store.item();
         if (item) return this.t('story.colosseum.items.title');
-        if (hop?.phase === 'pick') return this.t('story.colosseum.hop.bell', { side: this.sideName(this.store.watch()?.backed ?? 'red') });
+        if (hop?.phase === 'pick') return this.t('story.colosseum.hop.pickTitle', { side: this.sideName(this.store.watch()?.backed ?? 'red') });
         if (hop?.phase === 'order') return this.t('story.colosseum.hop.title', { name: hop.pilot.label });
         if (this.store.stage() === 'watching' && this.store.paused()) return this.t('story.colosseum.pause.title');
-        return this.store.control() ? this.controlText() : '';
+        return this.controlText();
     });
 
-    /** The control strip's state: under control, a request waiting, open, or not yet. */
+    /** The control strip's state: under control, a request waiting, or neither (the button says it all). */
     protected readonly controlState = computed(() => {
         const c = this.store.control();
-        if (!c) return 'none';
-        if (c.pending) return 'pending';
-        if (c.pilot) return 'pilot';
-        return c.open ? 'open' : 'closed';
+        if (c?.pending) return 'pending';
+        return c?.pilot ? 'pilot' : 'none';
     });
 
-    /** What the control strip says, naming the control key for the device in use. */
+    /** What the control strip says of a request or a pilot; nothing while the AI has the side. */
     protected controlText(): string {
         const c = this.store.control();
         if (!c) return '';
         const key = this.hotkeyName(this.controlAction);
         if (c.pending === 'take') return this.t('story.colosseum.control.taking', { key });
         if (c.pending === 'release') return this.t('story.colosseum.control.releasing', { name: c.pilot?.label ?? '', key });
-        if (c.pilot) return this.t('story.colosseum.control.pilot', { name: c.pilot.label });
-        if (c.open) return this.t('story.colosseum.control.open');
-        // No scoreboard yet (the fighters are walking in) is before turn 1.
-        const turn = this.store.watch()?.turn ?? 0;
-        if (c.bell !== null && turn < c.bell) return this.t('story.colosseum.control.bell', { n: c.bell });
-        return this.t('story.colosseum.control.spent');
+        return c.pilot ? this.t('story.colosseum.control.pilot', { name: c.pilot.label }) : '';
     }
 
     protected toggleControl(): void {
@@ -927,6 +944,16 @@ export class ColosseumHudComponent {
                 releaseClaim = null;
             }
         });
+
+        const holdPad = (held: boolean): void => {
+            this.deckYield.holdEnd(PAD_HOLDER, held);
+            this.deckYield.holdStart(PAD_HOLDER, held);
+        };
+        effect(() => {
+            const held = this.padAside();
+            untracked(() => holdPad(held));
+        });
+        destroyRef.onDestroy(() => holdPad(false));
 
         // The two panels on the pad, for as long as the overlay is up.
         let registered = false;
@@ -1117,6 +1144,12 @@ export class ColosseumHudComponent {
     protected resultLine(s: ArmySettled): string {
         return this.t(`story.colosseum.result.${s.outcome}`, { hearts: this.receipt()?.run.hearts ?? 0, max: this.rules.hearts });
     }
+
+    /** Who did the most damage, after bouts 1 to 5 (the Final has its own ending). */
+    protected readonly topDamage = computed(() => {
+        const s = this.store.settled();
+        return s && s.bout < FINAL_BOUT ? this.store.topDamage() : null;
+    });
 
     /** How the run ended and what it paid (set once it has). */
     protected endLine(): string {

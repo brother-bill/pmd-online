@@ -65,6 +65,7 @@ import { OFFERED_KIT_TEMPLATES, makePiece } from '../../app/features/colosseum/l
 import { estimateOdds, favouriteShare } from '../../app/features/colosseum/lib/colosseum-odds';
 import { FINAL_BOUT, opponentRepeats, resolveOpponents } from '../../app/features/colosseum/lib/colosseum-opponents';
 import { ColosseumSim, formationArea, frontColumn, spawnTiles, validFormation } from '../../app/features/colosseum/lib/colosseum-sim';
+import { LEVELS_CHECKED_AT, LEVELS_CHECK_COMMAND, currentLevels, levelsCheckedLine } from './levels-checked';
 import type {
     ColosseumFighterSpec,
     ColosseumMatchup,
@@ -92,7 +93,7 @@ const P = BALANCE.colosseumPresenter;
 const CMD = process.env['COLOSSEUM_CMD'] ?? 'bench';
 const [SHARD, SHARDS] = (process.env['COLOSSEUM_SHARD'] ?? '0/1').split('/').map(Number) as [number, number];
 const OUT = resolve(process.env['COLOSSEUM_OUT'] ?? 'node_modules/.cache/colosseum');
-/** `--check`: fail the merge when a §13.2 target is missed. */
+/** `--check`: end `runs` with the line that records a passed check. `scripts/colosseum-sim.mjs` fails a missed target. */
 const CHECK = process.env['COLOSSEUM_CHECK'] === '1';
 /** The app root: `scripts/colosseum-sim.mjs` runs every shard from it. */
 const APP = process.cwd();
@@ -567,7 +568,7 @@ type BotId = 'random' | 'steady' | 'typer' | 'spender' | 'oracle' | 'quitter' | 
  * - `quitter`: steady, cashing out at one heart or before the Final.
  * - `restartK`: steady, cashing out after bout K to start again (the farm).
  */
-const BOTS: BotId[] = (process.env['COLOSSEUM_BOTS']?.split(',') as BotId[] | undefined) ?? [
+const ALL_BOTS: BotId[] = [
     'random',
     'steady',
     'typer',
@@ -578,8 +579,11 @@ const BOTS: BotId[] = (process.env['COLOSSEUM_BOTS']?.split(',') as BotId[] | un
     'restart2',
     'restart3',
 ];
+const BOTS = (process.env['COLOSSEUM_BOTS']?.split(',') as BotId[] | undefined) ?? ALL_BOTS;
+/** The runs per bot a check needs before its verdict counts (doc 64 §13.2). */
+const FULL_RUNS = 2000;
 /** Runs per bot (`COLOSSEUM_RUNS`); the oracle's private sims make it ~20× dearer (`COLOSSEUM_ORACLE_RUNS`). */
-const RUNS = Number(process.env['COLOSSEUM_RUNS'] ?? 2000);
+const RUNS = Number(process.env['COLOSSEUM_RUNS'] ?? FULL_RUNS);
 const ORACLE_RUNS = Number(process.env['COLOSSEUM_ORACLE_RUNS'] ?? 300);
 /** Private sims per option the oracle spends. */
 const ORACLE_SIMS = 40;
@@ -1077,10 +1081,11 @@ function mergeRuns(): void {
             if (rk) checks.push({ name: `${k} earns less a minute than steady`, target: `< ${st.netPerMinute.toFixed(1)}/min`, value: `${rk.netPerMinute.toFixed(1)}/min`, pass: rk.netPerMinute < st.netPerMinute });
         }
     }
-    for (const k of ['restart1', 'restart2'] as const) {
-        const rk = s(k);
-        if (rk) checks.push({ name: `${k} loses Poké`, target: '< 0', value: rk.meanNet.toFixed(0), pass: rk.meanNet < 0 });
-    }
+    // Only bout 1's restart has to lose Poké. At the 100 fee two won bouts pay
+    // (250 − 100, doc 64 §5.1 E1), so `restart2` is held by the per-minute
+    // target above (owner, 2026-12-23; §9.7).
+    const r1 = s('restart1');
+    if (r1) checks.push({ name: 'restart1 loses Poké', target: '< 0', value: r1.meanNet.toFixed(0), pass: r1.meanNet < 0 });
     checks.push({ name: 'every run pays at most the ceiling', target: `≤ ${ceiling}`, value: String(bestPay), pass: bestPay <= ceiling });
     checks.push({ name: 'a run cannot reach the daily cap', target: `ceiling < ${C.dailyNetWinCap}`, value: String(ceiling), pass: ceiling < C.dailyNetWinCap });
     const drawRate = everyBout.filter(x => x.outcome === 'draw').length / Math.max(1, everyBout.length);
@@ -1094,9 +1099,15 @@ function mergeRuns(): void {
         const play = quantile(steady.map(o => o.bouts.reduce((t, b) => t + b.playMs, 0) / 60_000), 0.5);
         lines.push(`  info  steady median run length: ${minutes.toFixed(1)} min, of which ${play.toFixed(1)} min of bouts at 3× (the doc's 8–12 min was a planning estimate; menus assumed ${MENU_SECONDS_PER_BOUT} s a bout)`);
     }
+    if (CHECK) {
+        // A short run, or one without a bot a target reads, proves nothing
+        // either way. The oracle may be left out: no target is its own (§9.7).
+        const thin = ALL_BOTS.filter(b => b !== 'oracle' && of(b).length < FULL_RUNS);
+        if (thin.length) lines.push('', `Not a full check (under ${FULL_RUNS} runs: ${thin.join(', ')}), so it does not count. Run: ${LEVELS_CHECK_COMMAND}`);
+        else if (checks.every(c => c.pass)) lines.push('', `Every target passed. Paste this line over ${LEVELS_CHECKED_AT}:`, '', levelsCheckedLine(currentLevels()));
+    }
     writeJson('runs.json', { summary, checks });
     writeFileSync(join(OUT, 'runs.txt'), lines.join('\n') + '\n');
-    if (CHECK && checks.some(c => !c.pass)) throw new Error(`runs --check: ${checks.filter(c => !c.pass).map(c => c.name).join('; ')}`);
 }
 
 // ─── items: what one token or one kit piece is worth to an army ────────────

@@ -62,6 +62,22 @@ export function captureBrowserAuthCallback(): void {
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
 }
 
+/**
+ * Puts back what `captureBrowserAuthCallback` took, for a page that reloads
+ * before the app has read any of it (`core/boot/boot-code-reload.ts`): the
+ * `?auth=` result on the address bar and the marks beside it, so the reloaded
+ * page captures them again instead of losing how the sign-in went.
+ */
+export function returnBrowserAuthCallback(): void {
+    // A bare return is one flag, whichever flow set it, so one mark brings it back.
+    if (bareGoogleReturn) markGoogleRedirect();
+    if (initialCallback === null) return;
+    if (twitchReturn) markTwitchRedirect();
+    // With a result on the URL only "left for Discord" is read, not which flow.
+    if (discordReturn) markDiscordRedirect('sign-in');
+    window.history.replaceState(window.history.state, '', initialCallback);
+}
+
 export function takeBrowserAuthCallback(): string | null {
     const callback = initialCallback;
     initialCallback = null;

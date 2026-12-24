@@ -13,6 +13,9 @@ import {
     tutorialSettled,
     type StoryQuestDef,
 } from './story-quests';
+import { ACT1_DESK_LEADS } from './act1-leads.config';
+import { evaluateUnlocks } from '../lib/progression/unlock';
+import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import { ACT2_CAMPAIGN } from '../lib/campaigns/act2.campaign';
 import { KECLEON_CUSTOMER_GATE, KECLEON_MESSAGES_BEAT } from '../lib/campaigns/act2-epilogue.campaign';
 import { jirachiDayBeat } from '../lib/jirachi-week';
@@ -104,6 +107,36 @@ describe('story quests (doc 05 §3)', () => {
             storyFlags: { whismur_arc_started: true },
         });
         expect(viaFlags.map(q => q.id)).toContain('whismur-frosty-echo');
+    });
+
+    // Player report 2026-12-23: the board's second job sent a team straight
+    // from Tiny Woods to Mt. Thunder, where Zapdos beat it.
+    it.each([
+        { cleared: ['tiny-woods'], next: 'frosty-forest', outlaw: false },
+        { cleared: ['tiny-woods', 'frosty-forest'], next: 'mt-thunder', outlaw: true },
+        { cleared: ['tiny-woods', 'frosty-forest', 'mt-thunder'], next: 'mt-blaze', outlaw: true },
+    ])("sends a new team no further than the guild's next lead ($next)", ({ cleared, next, outlaw }) => {
+        expect(ACT1_DESK_LEADS.find(lead => !cleared.includes(lead.dungeonId))?.dungeonId).toBe(next);
+        const { dungeons } = evaluateUnlocks({
+            ...emptyGateSnapshot(),
+            clearedCounts: Object.fromEntries(cleared.map(id => [id, 1])),
+        });
+        // The door itself is open from Tiny Woods on, so only the job can wait.
+        expect(dungeons.has('mt-thunder')).toBe(true);
+        const offered = availableStoryQuests({
+            tutorialSettled: true,
+            clearedIds: cleared,
+            unlockedIds: [...dungeons],
+            rankTier: 1,
+            storyFlags: {},
+            beats: new Set(['act1.tutorial']),
+            claimedQuestIds: [],
+            acceptedQuestIds: [],
+        });
+        for (const quest of offered) {
+            expect(getDungeonById(quest.mission.dungeonId)!.index, quest.id).toBeLessThanOrEqual(getDungeonById(next)!.index);
+        }
+        expect(offered.some(quest => quest.id === 'poochyena-outlaw')).toBe(outlaw);
     });
 
     it('offers nothing until the tutorial rescue is finished or skipped', () => {

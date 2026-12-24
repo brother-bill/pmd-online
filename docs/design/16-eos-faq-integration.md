@@ -186,10 +186,12 @@ entry spawns on; absent → whole dungeon). Backward-compatible: existing `{spec
 entries behave exactly as before. `buildEnemyPool(floor)` filters by band; the enemy
 spawner uses `entry.level ?? rollLevel(options)`.
 
-`generate-spawn-tables.ts` populates it: the 39 of our 104 dungeons whose names match an
+`generate-spawn-tables.ts` populates it, and hand edits go on top (doc 02 §5.1): the 39 of our 104 dungeons whose names match an
 Explorers-of-Sky dungeon get that dungeon's **faithful per-floor bands** (species + level +
 %→weight) as the CORE (A), plus a small type-matched **newer-gen tail** (floorless, weight 1)
-for gen 5+ coverage (B). The other 65 dungeons stay procedural. Storylines/playthroughs layer
+for gen 5+ coverage (B). Five short ones (Craggy Coast, Tiny Meadow, Deep Dusk Forest, Rock
+Path, Side Path) have part of that tail raised to weight 10 to 15 by hand (2026-12-23, doc 02
+§5.1), with every Explorers row as it was. The other 65 dungeons stay procedural. Storylines/playthroughs layer
 on top via the existing story system (dungeons are data the story references).
 
 Netcode: spawn data is a build-time generated constant; `%`→weight and band filtering are

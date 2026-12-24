@@ -1371,6 +1371,25 @@ describe('Marowak’s Colosseum manual', () => {
         }
     });
 
+    it('opens on a summary of at most 90 words, its numbers from BALANCE (doc 64, finding 11)', () => {
+        const topic = section('colosseum').topics[0]!;
+        expect(topic.title).toBe('In short');
+        // Bullets only: a table, a note or a figure would push the rest of the page down.
+        expect(Object.keys(topic).sort()).toEqual(['bullets', 'title']);
+        const text = topic.bullets!.join(' ');
+        expect(`${topic.title} ${text}`.split(/\s+/).length).toBeLessThanOrEqual(90);
+        expect(text).toContain(`Pay ${C.entryFee.toLocaleString('en')} Poké and pick one of ${C.starterOffers} starters`);
+        expect(text).toContain(`Fight ${C.bouts} bouts`);
+        expect(text).toContain('take one more Pokémon');
+        expect(text).toContain(`You have ${C.hearts} hearts`);
+        expect(text).toContain('cash out to keep it');
+        expect(text).toContain(`the Final’s ${C.finalPrize.toLocaleString('en')} P prize`);
+        // "Any bout" holds only while control is not rationed; the button is named as the HUD names it.
+        expect(text).toContain(`press Take control, from turn ${C.hopInBellTurns[1]} of any bout`);
+        expect(C.hopInPerRun).toBeGreaterThanOrEqual(C.bouts);
+        expect(enText('story.colosseum.control.take')).toMatch(/^Take control\b/);
+    });
+
     it('names the run’s numbers from BALANCE', () => {
         const text = prose('colosseum');
         expect(text).toContain(`Entry costs ${C.entryFee.toLocaleString('en')} Poké`);
@@ -1380,7 +1399,8 @@ describe('Marowak’s Colosseum manual', () => {
         expect(text).toContain(`${C.dailyNetWinCap.toLocaleString('en')} Poké a game day`);
         expect(text).toContain(`${COLOSSEUM_RUN_CEILING.toLocaleString('en')} P`);
         expect(text).toContain(`${C.itemsPerBout} a bout`);
-        expect(text).toContain(`${C.hopInPerRun} hop-ins a run`);
+        expect(text).toContain('take control of one of your fighters in every bout, from turn 1');
+        expect(text).not.toMatch(/hop-in|bell rings/i);
         expect(text).toContain(`Your kit holds ${C.kitSlots} pieces`);
         expect(text).not.toMatch(/\bodds\b|multiplier/i);
     });
@@ -1409,16 +1429,13 @@ describe('Marowak’s Colosseum manual', () => {
         expect(COLOSSEUM_BREAK_EVEN).toBe(won);
     });
 
-    it('lays the card out bout by bout, with the hop-in bell the run core rings', () => {
+    it('lays the card out bout by bout, and control opens on turn 1 of each, as the manual says', () => {
         expect(COLOSSEUM_CARD_TABLE.rows).toHaveLength(C.bouts);
         expect(COLOSSEUM_CARD_TABLE.rows[FINAL_BOUT]![0]).toBe('The Final');
         const seeds = Array.from({ length: 40 }, (_, i) => i * 7919 + 1);
         COLOSSEUM_CARD_TABLE.rows.forEach((row, bout) => {
-            const bells = seeds.map(seed => hopInBell(seed, ladderRowFor(bout)));
-            const cell = row[6];
-            if (cell === 'never') expect(bells.every(b => b === null)).toBe(true);
-            else if (cell === 'always') expect(bells.every(b => b !== null)).toBe(true);
-            else expect(bells.some(b => b !== null) && bells.some(b => b === null)).toBe(true);
+            expect(seeds.every(seed => hopInBell(seed, ladderRowFor(bout)) === 1)).toBe(true);
+            expect(row).toHaveLength(COLOSSEUM_CARD_TABLE.headings.length);
             expect(row[5]).toBe(`${C.pits[bout]![0]} × ${C.pits[bout]![1]}`);
         });
     });

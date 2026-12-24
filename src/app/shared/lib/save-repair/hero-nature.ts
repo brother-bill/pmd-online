@@ -9,7 +9,7 @@
  * sitting alone. A first quiz that gave Pikachu (Brave) and a retake that
  * scored Sassy left a Pikachu hero, a Riolu on the roster and "Sassy" as the
  * hero's nature. Since #2171 a player may also pick a starter outside the
- * nature's pair ("Neither, let me choose"), which could pair Pikachu with
+ * nature's pair ("None of these, let me choose"), which could pair Pikachu with
  * Sassy on the very first quiz.
  *
  * So, from now on:

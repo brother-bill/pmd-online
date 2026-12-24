@@ -20,7 +20,7 @@ import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { ConfirmGrace } from '../../../shared/lib/input/confirm-grace';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { DialogPageInputService, PMD_PAGE_OWNER_ATTR } from '../input/dialog-page-input.service';
-import { DIALOG_REGISTRATIONS } from './dialog-key';
+import { DIALOG_REGISTRATIONS, loadedDialog } from './dialog-key';
 import type { DialogKey, DialogRegistration, KeyedDialogArgs } from './dialog-key';
 import { InputBindingsService } from '../input/input-bindings.service';
 
@@ -476,9 +476,13 @@ export class DialogService {
     }
 
     private registrationOf<D, R>(key: DialogKey<D, R>): DialogRegistration {
-        const registration = this.keyed.get(key as DialogKey<unknown, unknown>);
+        const known = key as DialogKey<unknown, unknown>;
+        const registration = this.keyed.get(known) ?? loadedDialog(known);
         if (!registration) {
-            throw new Error(`No dialog is registered for '${key.name}': call its provider in app.config.ts (or in the spec).`);
+            throw new Error(
+                `No dialog is registered for '${key.name}': call its provider in app.config.ts (or in the spec), ` +
+                    `or register it in shell/world-dialogs.ts.`,
+            );
         }
         return registration;
     }
@@ -736,6 +740,17 @@ export class DialogService {
 
     drivesInput(element: Element | null): boolean {
         return !!element && (this.topPane()?.contains(element) ?? false);
+    }
+
+    /**
+     * Is a yes/no prompt waiting that only its own answers close
+     * (`confirm()`)? A tap on its backdrop does nothing, so the touch deck
+     * takes a finger on its own controls back from it, as it does from a
+     * story question's (`TouchControlsComponent`).
+     */
+    promptWaiting(): boolean {
+        const top = this.openRefs[this.openRefs.length - 1];
+        return !!top && !this.claimOnTop() && this.confirmGraces.has(top) && top.config.disableClose === true;
     }
 
     /**

@@ -52,8 +52,9 @@ closes with. The caller writes `dialogs.openDialog(STORAGE_DIALOG, { data })`
 and does not import the component; the compiler checks the data and the
 result against the key. The component names its key (`static readonly
 dialogKey`), reads its data and ref through it (`injectDialogData`,
-`injectDialogRef`), and is registered by a `provideStorageDialog()` beside
-it that `app.config.ts` calls. A key nobody registered throws by name when
+`injectDialogRef`), and is registered by a `provideSettingsDialog()` beside
+it that `app.config.ts` calls, or, when only a scene opens it, by
+`shell/world-dialogs.ts`, which ships with the scenes. A key nobody registered throws by name when
 opened. A dialog opened only inside its own feature needs no key.
 
 Above both sits the shell, `src/app/shell/`: the composition root, the few

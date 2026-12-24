@@ -115,9 +115,13 @@
 }
 <!-- The story browser's dev save slot (Dev tools → Story → Story
      browser): up while the real save is parked, with the panel, the next
-     point and Restore. Renders nothing outside the slot. -->
+     point and Restore. Deferred until the slot is up (PMD-04, ~100 KB of
+     story tables with it): a player never downloads it. Fetched as soon as
+     the developer gate opens, so it is there when a jump parks the save. -->
 @if (uiOverlayReady()) {
-    <app-story-dev-banner></app-story-dev-banner>
+    @defer (when storyDevSlot(); prefetch when devToolsMountable()) {
+        <app-story-dev-banner></app-story-dev-banner>
+    }
 }
 <!-- A Team Log scene ledger replay: which scene is staged, and Leave
      replay. Up only while a replay's throwaway save is in use. -->

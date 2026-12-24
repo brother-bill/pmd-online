@@ -40,6 +40,8 @@ export class RestaurantSessionService {
     /** The session runs over the party room, not the loopback. */
     private overParty = false;
     private openCount = 0;
+    /** This session was driven by something other than a player (`devTouched`). */
+    private touched = false;
     /**
      * ONE party transport for the service's life: the party holds one
      * handler slot per channel and each transport claims it, so a second
@@ -82,6 +84,20 @@ export class RestaurantSessionService {
      */
     get partyKitchen(): boolean {
         return this.session !== null && this.overParty;
+    }
+
+    /**
+     * Dev tools spawned a group or closed this service, or the crew bot
+     * cooked in it: a Weekly Shift so touched is not kept (doc 45 §20.2).
+     * False again with the next session, a restart's included.
+     */
+    get devTouched(): boolean {
+        return this.touched;
+    }
+
+    /** The crew bot was attached to this session. It presses intents, so `host` never sees it. */
+    noteAutopilot(): void {
+        this.touched = true;
     }
 
     /** The running session, for the café's kitchen driver (`CafeKitchenSeat`). */
@@ -212,6 +228,7 @@ export class RestaurantSessionService {
         this.session?.dispose();
         this.session = null;
         this.overParty = false;
+        this.touched = false;
         this.appliedHooks.clear();
         this._state.set(null);
         this._stats.set(null);
@@ -242,7 +259,9 @@ export class RestaurantSessionService {
      * on the host (the panel and the results say "waiting for the host").
      */
     host(input: KitchenHostInput): boolean {
-        return this.session?.host(input) ?? false;
+        const sent = this.session?.host(input) ?? false;
+        if (sent && (input.kind === 'devSpawn' || input.kind === 'devClose')) this.touched = true;
+        return sent;
     }
 
     /** Solo pause (§12). A party cannot pause; this is a no-op there. */

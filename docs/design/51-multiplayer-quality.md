@@ -440,6 +440,19 @@ go through `awaitAnimation` too. `coop-catch-up.spec.ts` covers both reports
 with animations that never end: 18 rounds missed on a dropped link, and a
 sped-up guest on a link that never drops.
 
+**A lost animation, named** (player report 2026-12-23, same build, #7664:
+"after defeating a pokemon using trailblaze my pokemon freezes"). A move that
+raises its user's Speed lands the raise at its own hit frame, and
+`DungeonPlayer.playSpeedUpAnim` played the `Double` pose there, over the swing.
+The pose could not end the swing either: it runs 600 ms, and the method idles
+over it at 500. So every such cast lost its swing, solo or in a party: one 2 s
+stall solo, and on that build one more for every round queued behind it. A
+guest whose fight had just ended, with the host playing on, never got its turn
+back. The pose is now never played over a swing, nor idled over one that
+started during it, as the hurt pose already was. `self-boost-swing.spec.ts`
+casts every damaging move that changes its user's stats through the real body,
+adapter and turn loop.
+
 ## §4 Chat "T" does nothing for the non-host
 
 - The widget renders only while `chat.chatEnabled()`

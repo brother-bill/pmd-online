@@ -108,3 +108,87 @@ describe('spriteVariantKey — the look', () => {
         expect(spriteVariantKey({ form: '0001' })).not.toBe(spriteVariantKey({ look: '0001' }));
     });
 });
+
+/**
+ * Original colors and the Mega (owner 2026-12-19): the coat carries over
+ * (Original + Shiny draws Original/0001), a Mega wins over the look, and a
+ * Mega's own recolor in that look ('Original_Mega', which SpriteCollab lists
+ * with no sprite yet) is drawn the day the CDN carries it, with no change.
+ */
+describe('original colors — Magearna', () => {
+    /** Magearna (0801) as sprite-sets.json lists it today: Original and its shiny, no Mega art. */
+    const MAGEARNA = [
+        v('0000', '0000'),
+        v('0000/0001', 'Shiny'),
+        v('0001', 'Original'),
+        v('0001/0001', 'Original_Shiny'),
+    ];
+    /** The same once SpriteCollab draws its Mega and Original_Mega (0002, 0003). */
+    const MAGEARNA_WITH_MEGA = [
+        ...MAGEARNA,
+        v('0002', 'Mega'),
+        v('0002/0001', 'Mega_Shiny'),
+        v('0003', 'Original_Mega'),
+        v('0003/0001', 'Original_Mega_Shiny'),
+    ];
+    const manifest = (variants: readonly PokemonVariant[]) => ({
+        default_variant: '0000',
+        variants: Object.fromEntries(variants.map(variant => [variant.id, { animations: {}, metadata: variant }])),
+    });
+
+    it('a Magearna with the Original look draws Original', () => {
+        expect(spriteVariantFor(entry('Magearna', { look: 1 }))).toEqual({ look: '0001' });
+        expect(drawnVariantId(manifest(MAGEARNA), spriteVariantFor(entry('Magearna', { look: 1 })))).toBe('0001');
+    });
+
+    it('a shiny Magearna with the Original look draws Original/0001', () => {
+        const want = spriteVariantFor(entry('Magearna', { look: 1, shiny: true }));
+        expect(want).toEqual({ shiny: true, look: '0001' });
+        expect(drawnVariantId(manifest(MAGEARNA), want)).toBe('0001/0001');
+    });
+
+    it('a Mega with the look draws what the Mega rule draws while Original_Mega has no art', () => {
+        expect(drawnVariantId(manifest(MAGEARNA), { look: '0001', mega: 'Mega' })).toBe('0000');
+        expect(drawnVariantId(manifest(MAGEARNA), { look: '0001', mega: 'Mega', shiny: true })).toBe('0000/0001');
+    });
+
+    it('lights up Original_Mega once the CDN carries it, in its own coat', () => {
+        const withMega = manifest(MAGEARNA_WITH_MEGA);
+        expect(drawnVariantId(withMega, { look: '0001', mega: 'Mega' })).toBe('0003');
+        expect(drawnVariantId(withMega, { look: '0001', mega: 'Mega', shiny: true })).toBe('0003/0001');
+        // No look: the Mega itself; no Mega: the look itself.
+        expect(drawnVariantId(withMega, { mega: 'Mega' })).toBe('0002');
+        expect(drawnVariantId(withMega, { look: '0001' })).toBe('0001');
+    });
+
+    it('a shiny Mega with the look never draws the plain Mega recolor', () => {
+        const plainOnly = manifest([...MAGEARNA, v('0002', 'Mega'), v('0002/0001', 'Mega_Shiny'), v('0003', 'Original_Mega')]);
+        expect(drawnVariantId(plainOnly, { look: '0001', mega: 'Mega', shiny: true })).toBe('0002/0001');
+    });
+});
+
+describe('a Mega in an altcolor look', () => {
+    /** Chimecho (0358) as sprite-sets.json lists it: Mega_Altcolor in both coats. */
+    const CHIMECHO = [
+        v('0000', '0000'),
+        v('0000/0001', 'Shiny'),
+        v('0001', 'Mega'),
+        v('0001/0001', 'Mega_Shiny'),
+        v('0002', 'Altcolor'),
+        v('0003', 'Mega_Altcolor'),
+        v('0003/0001', 'Mega_Altcolor_Shiny'),
+        v('0004', 'Cutscene'),
+    ];
+
+    it('draws the Mega_Altcolor, whichever order SpriteCollab writes the words in', () => {
+        expect(pickSpriteVariant(CHIMECHO, { look: '0002', mega: 'Mega' })?.id).toBe('0003');
+        const swapped = CHIMECHO.map(variant => (variant.id === '0003' ? v('0003', 'Altcolor_Mega') : variant));
+        expect(pickSpriteVariant(swapped, { look: '0002', mega: 'Mega' })?.id).toBe('0003');
+    });
+
+    it('takes no Mega in another letter, and no recolor of another kind', () => {
+        expect(pickSpriteVariant(CHIMECHO, { look: '0002', mega: 'Mega-X' })).toBeUndefined();
+        const original = CHIMECHO.map(variant => (variant.id === '0003' ? v('0003', 'Original_Mega') : variant));
+        expect(pickSpriteVariant(original, { look: '0002', mega: 'Mega' })?.id).toBe('0001');
+    });
+});

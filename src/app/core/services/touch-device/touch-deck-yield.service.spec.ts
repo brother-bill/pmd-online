@@ -38,6 +38,30 @@ describe('TouchDeckYieldService', () => {
         expect(deck.endYielded()).toBe(false);
     });
 
+    it('holds the START pair apart from the end cluster, by the same rules', () => {
+        const deck = TestBed.inject(TouchDeckYieldService);
+        deck.holdStart('a', true);
+        deck.holdStart('a', true);
+        deck.holdStart('b', true);
+        expect([deck.startYielded(), deck.endYielded()]).toEqual([true, false]);
+        deck.holdStart('a', false);
+        expect(deck.startYielded()).toBe(true);
+        deck.holdEnd('b', true);
+        deck.holdStart('b', false);
+        expect([deck.startYielded(), deck.endYielded()]).toEqual([false, true]);
+    });
+
+    it('the deck hides START and ! in landscape only while the pair is held', () => {
+        const deck = readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts'), 'utf-8');
+        expect(deck).toContain('[class.start-yielded]="deckYield.startYielded()"');
+        const rule = '.deck.start-yielded :is(.start, .report) {';
+        expect(deck.split(rule)).toHaveLength(2);
+        const at = deck.indexOf(rule);
+        expect(at).toBeGreaterThan(deck.lastIndexOf('@media (orientation: landscape) {'));
+        expect(deck.lastIndexOf('@media (orientation: landscape) {')).toBeGreaterThan(deck.lastIndexOf('@media (orientation: portrait) {'));
+        expect(deck.slice(at, deck.indexOf('}', at))).toContain('visibility: hidden;');
+    });
+
     it('the deck hides R and the diamond, in landscape only, while yielded; the 2D editor holds it for its side sheet', () => {
         const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
         const deck = read('src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts');

@@ -114,7 +114,7 @@ import {
     type RankUp,
 } from '../../../shared/lib/rank/rank-rewards';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
-import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
+import { MAX_PARTY_SLOT, nextPartySlot, partySlotRepairs } from './party-slots';
 import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
 import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
 import { eggRecordOf, withEggPlace } from '../../../shared/lib/records/egg-records';
@@ -150,6 +150,7 @@ import { countActiveRescues, isPlayerRescueMissionId } from '../../../shared/lib
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
 import { hasSpotPattern, isSpotSeed, rollSpotSeed, spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
+import { rosterEntryDoc } from './roster-entry-doc';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
@@ -1145,8 +1146,9 @@ export class SaveService {
      * hero's nature, `profile.quizNature`. Retakes add starters but never
      * re-anchor the story, and never touch the hero's nature.
      *
-     * `gender` is the one the starter choice showed, which the nature decides
-     * (owner 2026-12-02, `starterGender`). Omitted, or one the species cannot
+     * `gender` is the one the starter choice showed: the nature's
+     * (`starterGender`), or the player's own from the full list (owner
+     * 2026-12-23). Omitted, or one the species cannot
      * have, it is rolled from the species' ratio as every other recruit's is.
      *
      * A retake at `BALANCE.rosterCap` throws `RosterFullError` before it
@@ -1765,6 +1767,19 @@ export class SaveService {
     }
 
     /**
+     * Put the party back in order after server rows replaced local ones (doc
+     * 96 §4.1): each row brings its own `partySlot`, so one can leave the team
+     * without a leader, or put two Pokémon in one slot. `adopted` are the ids
+     * whose rows just arrived; they keep their slots (`partySlotRepairs`).
+     */
+    async settlePartySlots(adopted: readonly string[]): Promise<void> {
+        const [roster, profile] = await Promise.all([this.getRoster(), this.findProfile()]);
+        for (const { id, partySlot } of partySlotRepairs(roster, profile?.heroRosterId ?? null, adopted)) {
+            await this.updateRosterEntry(id, { partySlot });
+        }
+    }
+
+    /**
      * Adopt the register's uuid for a roster entry (doc 28 §1). RxDB primary
      * keys are immutable, so this is a remove + insert of the same document
      * under the new id — and the cast anchors move with it, or the hero would
@@ -1811,6 +1826,9 @@ export class SaveService {
             registeredAt,
         };
         if (serverId !== localId) {
+            // Before the remove, so the roster rows' push knows this delete for
+            // a re-key and not a release (doc 96 §4.4).
+            this.rosterIdentity.publishAdoption(localId);
             await doc.remove();
             await collections.pmdRoster.insert(next);
             // Both anchors are read and rewritten in one mutation: an empty
@@ -4216,23 +4234,11 @@ export class SaveService {
             await wipe(collections.pmdProfile);
             await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
         });
-        await wipe(collections.pmdRoster);
+        await this.replaceRoster(collections.pmdRoster, blob.roster);
         await wipe(collections.pmdBag);
         await wipe(collections.pmdStorage);
         await wipe(collections.pmdProgress);
 
-        for (const entry of blob.roster) {
-            // The contract also takes a `spotSeed` of 0, which this save's
-            // schema (1..0xFFFFFFFF) refuses, and one refused row would stop
-            // the import halfway: a seed that is not one is left off, and the
-            // Spinda derives its own (`spotSeedOf`).
-            const { spotSeed, ...rest } = entry;
-            await collections.pmdRoster.insert({
-                ...rest,
-                heldItem: entry.heldItem ?? null,
-                ...(isSpotSeed(spotSeed) ? { spotSeed } : {}),
-            });
-        }
         for (const entry of blob.bag) {
             await collections.pmdBag.insert(entry);
         }
@@ -4300,6 +4306,24 @@ export class SaveService {
         // rows are balanced like any other save's.
         await this.normalizeStorageOverflowOwned();
         return { recipesKept, playtimeRaised, runsKept };
+    }
+
+    /**
+     * The import's roster: every Pokémon off, then the blob's in, one write
+     * each. A thousand of them one by one was a thousand transactions, and as
+     * many places for a closed tab to stop between.
+     */
+    private async replaceRoster(
+        collection: Awaited<ReturnType<DatabaseService['collections']>>['pmdRoster'],
+        roster: PmdSaveBlob['roster'],
+    ): Promise<void> {
+        // One document an id: a second one would refuse the whole insert,
+        // with the old roster already gone.
+        const incoming = [...new Map(roster.map(entry => [entry.id, rosterEntryDoc(entry)])).values()];
+        const removed = await collection.bulkRemove(await collection.find().exec());
+        const inserted = removed.error.length > 0 ? null : await collection.bulkInsert(incoming);
+        const [refused] = inserted?.error ?? removed.error;
+        if (refused) throw new Error(`The save's roster was not replaced: ${refused.documentId} (${refused.status})`);
     }
 
     /**

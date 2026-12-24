@@ -5,6 +5,7 @@ import type { HopReach } from '../lib/colosseum-hop-in';
 import type { Direction8 } from '../../../shared/types/grid';
 import type { ColosseumLogLine } from '../ui/colosseum-log.model';
 import type { StrengthSample } from '../ui/colosseum-hud.model';
+import type { TopDamage } from '../ui/colosseum-top-damage';
 
 /**
  * The seam between `ColosseumScene` and its DOM overlay (the café's
@@ -86,8 +87,6 @@ export type ColosseumHopPrompt =
     | {
           phase: 'pick';
           turn: number;
-          /** Hop-ins left this run (taking the first fighter of a bout spends one). */
-          left: number;
           fighters: HopFighterView[];
           /** The fighter under control now (a switch), or null. */
           current: string | null;
@@ -122,9 +121,7 @@ export type HopOrderChoice =
  * a fighter, who they have, and a request waiting for the next turn.
  */
 export interface ColosseumControl {
-    /** The turn control opens (the bell), or null when it never does this bout. */
-    bell: number | null;
-    /** The bell has rung and the player can take (or has) a fighter. */
+    /** The player can take (or has) a fighter: from turn 1 of every bout. */
     open: boolean;
     /** The fighter under control, or null (the AI has the side). */
     pilot: HopFighterView | null;
@@ -255,6 +252,7 @@ export class ColosseumHudStore {
     private readonly _stage = signal<ColosseumStage>('loading');
     private readonly _watch = signal<ColosseumWatch | null>(null);
     private readonly _settled = signal<ArmySettled | null>(null);
+    private readonly _topDamage = signal<TopDamage | null>(null);
     private readonly _busy = signal(false);
     private readonly _log = signal<readonly ColosseumLogLine[]>([]);
     private readonly _samples = signal<readonly StrengthSample[]>([]);
@@ -271,6 +269,8 @@ export class ColosseumHudStore {
     readonly stage = this._stage.asReadonly();
     readonly watch = this._watch.asReadonly();
     readonly settled = this._settled.asReadonly();
+    /** Who on the army did the most damage in the settled bout; null when nobody did any. */
+    readonly topDamage = this._topDamage.asReadonly();
     readonly busy = this._busy.asReadonly();
     /** The current (or last) bout's battle log, oldest first. */
     readonly log = this._log.asReadonly();
@@ -308,7 +308,7 @@ export class ColosseumHudStore {
             this._active.set(false);
             this._stage.set('loading');
             this._watch.set(null);
-            this._settled.set(null);
+            this.setSettled(null);
             this._busy.set(false);
             this._log.set([]);
             this._samples.set([]);
@@ -324,8 +324,8 @@ export class ColosseumHudStore {
 
     /**
      * A new bout: an empty log, no samples, and nothing of the last bout's
-     * scoreboard or control status. The scene publishes both again once the
-     * fighters stand on the sand.
+     * scoreboard or control status. The scene publishes control again as the
+     * fighters walk in and the scoreboard once they stand on the sand.
      */
     startBout(): void {
         this._log.set([]);
@@ -381,8 +381,9 @@ export class ColosseumHudStore {
         this._watch.set(watch);
     }
 
-    setSettled(settled: ArmySettled | null): void {
+    setSettled(settled: ArmySettled | null, top: TopDamage | null = null): void {
         this._settled.set(settled);
+        this._topDamage.set(top);
     }
 
     /** The scene's handle for the overlay; null when no Colosseum is up. */

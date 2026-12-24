@@ -1,6 +1,7 @@
 import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
+import { Subject } from 'rxjs';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MODEL_HOMES } from '../config/model-homes';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
@@ -19,6 +20,15 @@ import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/home/h
 import { starterHomeTheme } from '../../../shared/config/home/starter-home.config';
 import type { StarterHomeTheme } from '../../../shared/config/home/starter-home.config';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
+import {
+    isNarrower,
+    markVisitorSetting,
+    noteVisitorSetting,
+    readVisitorSetting,
+    savedHomeOwner,
+} from '../lib/visitor-setting';
+import type { VisitorSettingNote } from '../lib/visitor-setting';
+import { activeSaveSlot } from '../../../core/services/save-slots/save-slot-pointer';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -29,6 +39,8 @@ import type { PmdHomeUpload } from '@singularity/pmd-contracts';
 import type { z } from 'zod';
 import type { PlayerCard, HomeDirectoryEntry as CanonicalHomeDirectoryEntry } from '@singularity/pmd-contracts';
 import { pmdRoute } from '../../../shared/lib/http/pmd-route';
+import type { PmdRequestResult } from '../../../shared/lib/http/pmd-request';
+import { packsOn } from '../../../shared/config/pack-assets';
 
 /**
  * Async home visiting — the account layer (design doc 22 §6.2, T2c).
@@ -88,6 +100,18 @@ export interface HomeVisitResult {
  * directory; a friends-only home is reached by the friend's account id.
  */
 export const HOME_FRIENDS_AVAILABLE = true;
+
+/**
+ * How a write to the server's copy of my home ended.
+ *
+ * - `landed`: the server has it.
+ * - `failed`: no answer, or one worth asking again for (a 5xx, a 429).
+ * - `refused`: the server said no (a 4xx, a session it no longer accepts);
+ *   the same request would be refused again.
+ * - `held`: not sent, or not settled, because the save on this device is not
+ *   (yet) the one to go by.
+ */
+export type HomeWrite = 'landed' | 'failed' | 'refused' | 'held';
 
 /** The authored rows, projected as directory cards. Always available. */
 export function modelHomeEntries(): HomeDirectoryEntry[] {
@@ -188,6 +212,8 @@ export class HomeService {
         ];
 
         const rank = rankForRp(profile.rankPoints);
+        // Fetched here: this service is part of start-up, and the rooms' planner is not.
+        const pack = packsOn() && (await import('../view-3d/rooms/pack-home-visit')).savedHomeForVisitors(home.placed, BALANCE.packHomeRoomsByTier[tier]);
         const draft: HomeSnapshot = {
             tier,
             // The ground and the structure ride the snapshot (doc 33 §3, W5a):
@@ -211,6 +237,7 @@ export class HomeService {
             rankTier: rank.tier,
             visibility: normalizeVisibility(home.visibility),
             updatedAt: home.updatedAt ?? '',
+            ...(pack && { pack }),
         };
         // Through the same gate a peer's payload goes through: one shape
         // check, one set of caps, and the send path stays a plain JSON write.
@@ -227,18 +254,155 @@ export class HomeService {
         return normalizeVisibility((await this.save.getHome()).visibility);
     }
 
+    // ─── who may visit ───
+
+    /**
+     * A change of who may visit that the server has not confirmed: sent and
+     * not answered, or not sendable yet. `HomeVisitorRetryService` listens.
+     */
+    readonly visitorSettingUnsent$ = new Subject<HomeWrite>();
+
     /**
      * Change who may walk through. Going private also asks the server to
      * forget the copy it holds — "private" that leaves a public row behind
      * is not private.
+     *
+     * The change is noted for the account before anything is sent
+     * (`visitor-setting.ts`) and stays noted until the server confirms it.
+     * It is the save's owner's change: an account whose session expired still
+     * owns the home on screen, and its change is sent when it signs in again.
      */
     async setVisibility(visibility: HomeVisibility): Promise<void> {
+        const account = savedHomeOwner() ?? this.sessionAccount();
+        const noted = account !== null && noteVisitorSetting(account, visibility) !== null;
+        // Queued in the same tick as the note, so whoever reads the home
+        // after reading the note finds this setting in it (`agreedSetting`).
         await this.save.updateHome({ visibility });
-        if (visibility === 'private') {
-            await this.goPrivate();
+        if (!noted) {
+            // Nobody to note it for, or nowhere to keep it: one try.
+            await (visibility === 'private' ? this.goPrivate() : this.publishNow());
             return;
         }
-        await this.publishNow();
+        const sent = await this.sendVisitorSetting();
+        if (sent !== 'idle' && sent !== 'landed') this.visitorSettingUnsent$.next(sent);
+    }
+
+    /** The signed-in account's note: is there a change to confirm, none, or no note at all? */
+    visitorSettingState(): 'pending' | 'confirmed' | 'unknown' {
+        const account = this.sessionAccount();
+        const note = account === null ? null : readVisitorSetting(account);
+        if (!note) return 'unknown';
+        return note.pending ? 'pending' : 'confirmed';
+    }
+
+    /**
+     * Send the signed-in account's visitor setting if the server has not
+     * confirmed it. `idle` when there is nothing to send. Never sent for
+     * another account, or for a guest.
+     *
+     * An account with no note yet, whose own save says private, gets its
+     * server copy taken down once: the confirmed note is what keeps the next
+     * start from asking again.
+     *
+     * `saveStands` is false while the save on this device may still be
+     * replaced (its reconcile has no answer, or a question about it is open).
+     * A home is then not published from it. Going private needs no save, so
+     * it is sent all the same, and stays noted until the save agrees.
+     */
+    async sendVisitorSetting(saveStands = true): Promise<HomeWrite | 'idle'> {
+        const account = this.sessionAccount();
+        if (account === null) return 'idle';
+        const failures = this.settingFailures;
+        return this.inTurn(async () => {
+            if (this.sessionAccount() !== account) return 'idle';
+            const ours = saveStands && savedHomeOwner() === account;
+            if (!readVisitorSetting(account)) {
+                if (!ours) return 'held';
+                // The stored word, not the default: a home whose door was never set was never published.
+                if ((await this.save.getHome()).visibility !== 'private') return 'idle';
+                // A change made during that read has its own note by now.
+                if (!readVisitorSetting(account) && !noteVisitorSetting(account, 'private')) return 'idle';
+            }
+            let note = readVisitorSetting(account);
+            if (!note?.pending) return 'idle';
+            const here = note.slot === activeSaveSlot();
+            if (ours && here) note = await this.agreedSetting(account);
+            if (!note?.pending) return 'idle';
+            // The same change failed while this call waited its turn: whoever sent it waits and asks again.
+            if (this.settingFailures !== failures && this.settingFailed === note.id) return 'idle';
+            const sent = note.setting === 'private' ? await this.takeDown() : ours && here ? await this.putMine() : 'held';
+            if (sent === 'failed') {
+                this.settingFailures++;
+                this.settingFailed = note.id;
+            }
+            if (sent !== 'landed' || note.setting !== 'private') return sent;
+            if (!ours && here) return 'held';
+            this.noteLanded(account, note, 'private');
+            return 'landed';
+        });
+    }
+
+    /**
+     * The account's note, once the note and its save say the same. They part
+     * when another save took this one's place before the change was sent (the
+     * cloud save chosen over this device's, played on elsewhere). Which of
+     * the two is newer cannot be told across devices, so the one that lets in
+     * fewer people stands, in both.
+     */
+    private async agreedSetting(account: number): Promise<VisitorSettingNote | null> {
+        for (;;) {
+            const note = readVisitorSetting(account);
+            if (!note) return null;
+            const saved = normalizeVisibility((await this.save.getHome()).visibility);
+            // Changed while the home was read: the two are not a pair.
+            if (readVisitorSetting(account)?.id !== note.id) continue;
+            if (saved === note.setting) return note;
+            if (isNarrower(saved, note.setting)) return noteVisitorSetting(account, saved);
+            await this.save.changeHomeIfOwned(() =>
+                readVisitorSetting(account)?.id === note.id ? { visibility: note.setting } : null);
+            return readVisitorSetting(account);
+        }
+    }
+
+    /**
+     * The server now holds `setting`, sent while `sent` was the account's
+     * note. A note that changed since is a newer setting, which this answer
+     * says nothing about. If that one was confirmed first (another tab's, its
+     * request overtaking ours), ours may have landed on top of it: owed again.
+     */
+    private noteLanded(account: number, sent: VisitorSettingNote | null, setting: HomeVisibility): void {
+        const now = readVisitorSetting(account);
+        if (!now) return;
+        if (now.id !== sent?.id) {
+            if (now.pending) return; // its own send is on the way
+            markVisitorSetting(account, now.id, true);
+            this.visitorSettingUnsent$.next('failed');
+            return;
+        }
+        // Another slot's home landing replaced the copy the note was about.
+        if (now.setting === setting || now.slot !== activeSaveSlot()) markVisitorSetting(account, now.id, false);
+    }
+
+    /** The account the server has named for this session, or null: signed out, or not known (yet, or right now). */
+    private sessionAccount(): number | null {
+        if (!this.auth.isSignedIn() || this.auth.resolving()) return null;
+        return this.auth.user()?.id ?? null;
+    }
+
+    /** How many sends of a visitor setting failed on this page, and which change the last was. */
+    private settingFailures = 0;
+    private settingFailed: string | null = null;
+
+    private writes: Promise<unknown> = Promise.resolve();
+
+    /**
+     * One write to the server's copy at a time, in the order asked: a publish
+     * still out must not land after the take-down that followed it.
+     */
+    private inTurn<T>(run: () => Promise<T>): Promise<T> {
+        const turn = this.writes.then(run);
+        this.writes = turn.catch(() => undefined);
+        return turn;
     }
 
     // ─── publishing (doc 22 §6.2) ───
@@ -265,12 +429,35 @@ export class HomeService {
      * false; a tier-0 campsite publishes its tent like any other home. A private home is simply never uploaded (doc 22 §6.2).
      */
     async publishNow(): Promise<boolean> {
+        const owns = this.sessionHeld();
+        return this.inTurn(async () => owns() && (await this.putMine()) === 'landed');
+    }
+
+    /** `DELETE /pmd/homes/mine` — take the copy down. One try. */
+    async goPrivate(): Promise<boolean> {
+        const owns = this.sessionHeld();
+        return this.inTurn(async () => owns() && (await this.takeDown()) === 'landed');
+    }
+
+    /** Is the session the one that stood when this was called, and signed in? */
+    private sessionHeld(): () => boolean {
         const accountVersion = this.auth.accountVersion;
         const signedIn = this.auth.isSignedIn();
-        const ownsSession = () => accountVersion === this.auth.accountVersion && signedIn === this.auth.isSignedIn();
-        if (!signedIn) return false;
+        return () => signedIn && accountVersion === this.auth.accountVersion && this.auth.isSignedIn();
+    }
+
+    /** The PUT itself. Only inside `inTurn`. */
+    private async putMine(): Promise<HomeWrite> {
+        const owns = this.sessionHeld();
+        if (!owns()) return 'held';
+        const account = this.sessionAccount();
+        // Read before the snapshot: a change made while it is built then has another id.
+        const note = account === null ? null : readVisitorSetting(account);
         const snapshot = await this.buildMine();
-        if (!snapshot || snapshot.visibility === 'private' || !ownsSession()) return false;
+        if (!snapshot || snapshot.visibility === 'private' || !owns()) return 'held';
+        // A save that disagrees with the change still owed is not published:
+        // `sendVisitorSetting` settles which of the two stands first.
+        if (note?.pending && note.slot === activeSaveSlot() && note.setting !== snapshot.visibility) return 'held';
         // The route's body is the contract's union of the visitor and legacy
         // layouts, whose room ids are the contract's literals; the snapshot,
         // which is the visitor layout `sanitizeHomeSnapshot` just checked,
@@ -280,29 +467,31 @@ export class HomeService {
         // exactly `{ species, shiny }` (`publishableHomeSnapshot`).
         const upload = publishableHomeSnapshot(snapshot) as unknown as z.input<typeof PmdHomeUpload>;
         // Offline is not a failure state for a house that lives locally: any
-        // refusal is a quiet false (pmdRoute never throws).
+        // refusal is a quiet one (pmdRoute never throws).
         const answer = await pmdRoute(pmdHome.pmdPutMyHome, { body: upload }, {
             http: this.http,
             timeoutMs: BALANCE.homeApiTimeoutMs,
             session: this.auth,
         });
-        if (!ownsSession()) return false;
-        if (answer.ok) this.lastPublishAt = Date.now();
-        return answer.ok;
+        if (!owns()) return 'failed';
+        if (!answer.ok) return unanswered(answer);
+        this.lastPublishAt = Date.now();
+        if (account !== null && this.sessionAccount() === account) this.noteLanded(account, note, snapshot.visibility);
+        return 'landed';
     }
 
-    /** `DELETE /pmd/homes/mine` — take the copy down. Best-effort. */
-    async goPrivate(): Promise<boolean> {
-        const accountVersion = this.auth.accountVersion;
-        const signedIn = this.auth.isSignedIn();
-        const ownsSession = () => accountVersion === this.auth.accountVersion && signedIn === this.auth.isSignedIn();
-        if (!signedIn) return false;
+    /** The DELETE itself. Only inside `inTurn`. An answer another session may have got is no answer. */
+    private async takeDown(): Promise<HomeWrite> {
+        const owns = this.sessionHeld();
+        if (!owns()) return 'held';
+        const account = this.sessionAccount();
         const answer = await pmdRoute(pmdHome.pmdDeleteMyHome, {}, {
             http: this.http,
             timeoutMs: BALANCE.homeApiTimeoutMs,
             session: this.auth,
         });
-        return ownsSession() && answer.ok;
+        if (!owns() || this.sessionAccount() !== account) return 'failed';
+        return answer.ok ? 'landed' : unanswered(answer);
     }
 
     // ─── reading (doc 22 §6.2 — @Public, so guests browse) ───
@@ -381,6 +570,11 @@ export class HomeService {
         if (!owner.success || String(owner.data.userId) !== userId || !snapshot) return null;
         return { snapshot, owner: Object.freeze(owner.data) };
     }
+}
+
+/** A write that did not land: worth asking again (`failed`), or not (`refused`). */
+function unanswered(answer: Extract<PmdRequestResult<unknown>, { ok: false }>): HomeWrite {
+    return answer.refusal === 'refused' || answer.refusal === 'signed-out' ? 'refused' : 'failed';
 }
 
 /** One validated canonical server row → the current directory render fields. */

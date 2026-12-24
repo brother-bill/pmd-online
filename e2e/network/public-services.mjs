@@ -5,7 +5,8 @@
 //
 //   - STUN and TURN on <ip>:<turnPort>, UDP and TCP (`helpers/turn-server.ts`,
 //     loaded through Node's TypeScript type stripping), [rttMs] away (0, the
-//     default: on the same wire as every router).
+//     default: on the same wire as every router). <turnPort> 0 leaves them
+//     out: the row brings its own relay (`coturn/coturn.ts`).
 //   - <ip>:<proxyPort>, a TCP forwarder to <hostProxySocket>: a Unix socket
 //     where `http-bridge.ts`, in the Playwright worker on the host's network,
 //     proxies the browsers' HTTP to the app server and the game's CDN. Unix
@@ -18,7 +19,9 @@ import process from 'node:process';
 import { startTurnServer } from '../helpers/turn-server.ts';
 
 const [ip, turnPort, proxyPort, hostProxySocket, rttMs = '0'] = process.argv.slice(2);
-const turn = await startTurnServer({ host: ip, port: Number(turnPort), tcp: true, rttMs: Number(rttMs) });
+const turn = Number(turnPort)
+    ? await startTurnServer({ host: ip, port: Number(turnPort), tcp: true, rttMs: Number(rttMs) })
+    : null;
 const proxy = net.createServer(client => {
     const host = net.connect(hostProxySocket);
     client.pipe(host);
@@ -27,10 +30,10 @@ const proxy = net.createServer(client => {
     client.on('error', () => host.destroy());
 });
 await new Promise(resolve => proxy.listen(Number(proxyPort), ip, resolve));
-process.stdout.write(`${JSON.stringify({ username: turn.username, credential: turn.credential })}\n`);
+process.stdout.write(`${JSON.stringify({ username: turn?.username, credential: turn?.credential })}\n`);
 process.stdin.resume();
 process.stdin.on('end', async () => {
     proxy.close();
-    await turn.close();
+    await turn?.close();
     process.exit(0);
 });

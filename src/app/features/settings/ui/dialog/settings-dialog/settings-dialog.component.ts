@@ -22,7 +22,7 @@ import { AccountSettingsSectionComponent } from './account-settings-section.comp
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud, type TouchFaceLayout } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud, type TouchFaceLayout, type TouchPad } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
@@ -633,6 +633,33 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                             </div>
                             <p id="on-screen-controls-hint" class="chat-hint">
                                 {{ t('story.settings.controls.onScreen.hint') }}
+                            </p>
+                            <!-- What the deck steers with (UiSettingsService.touchPad): the
+                                 floating stick by default, or a fixed D-pad in its place
+                                 (player request #7600). The deck swaps at once. -->
+                            <div class="choice-group touch-pad-row">
+                                <span id="touch-pad-label" class="group-label">{{ t('story.settings.controls.touchPad.label') }}</span>
+                                <div
+                                    class="choice-grid"
+                                    role="radiogroup"
+                                    aria-labelledby="touch-pad-label"
+                                    aria-describedby="touch-pad-hint">
+                                    @for (choice of touchPadChoices; track choice.value) {
+                                        <label libGameChoice>
+                                            <input
+                                                type="radio"
+                                                libGameRadio
+                                                name="pmd-touch-pad"
+                                                [value]="choice.value"
+                                                [checked]="choice.value === uiSettings.touchPad()"
+                                                (change)="onTouchPad(choice.value)" />
+                                            {{ t(choice.key) }}
+                                        </label>
+                                    }
+                                </div>
+                            </div>
+                            <p id="touch-pad-hint" class="chat-hint">
+                                {{ t('story.settings.controls.touchPad.hint') }}
                             </p>
                             <!-- Where the deck puts X, Y, A and B (UiSettingsService.touchFaceLayout):
                                  Nintendo by default, Xbox swaps the pairs. Each button keeps its
@@ -1363,13 +1390,19 @@ export class SettingsDialogComponent {
 
     protected controlBinding(row: ControlReferenceRow): string {
         const keyed = (key: string | null) => (key ? this.t(key) : '');
-        return this.inputDevice.choose(keyed(row.keyboard), keyed(row.gamepad), keyed(row.touch));
+        const touch = this.uiSettings.touchPad() === 'dpad' ? (row.touchDpad ?? row.touch) : row.touch;
+        return this.inputDevice.choose(keyed(row.keyboard), keyed(row.gamepad), keyed(touch));
     }
 
     /** "Read battle log aloud" choices (doc 69 §6.1), in order. */
     protected readonly onScreenControlsChoices: readonly { value: OnScreenControls; key: string }[] = [
         { value: 'auto', key: 'story.settings.controls.onScreen.auto' },
         { value: 'always', key: 'story.settings.controls.onScreen.always' },
+    ];
+    /** "Touch controls" choices, in order: Stick (the default) first. */
+    protected readonly touchPadChoices: readonly { value: TouchPad; key: string }[] = [
+        { value: 'stick', key: 'story.settings.controls.touchPad.stick' },
+        { value: 'dpad', key: 'story.settings.controls.touchPad.dpad' },
     ];
     /** "Touch button layout" choices, in order: Nintendo (the default) first. */
     protected readonly touchFaceLayoutChoices: readonly { value: TouchFaceLayout; key: string }[] = [
@@ -1547,6 +1580,11 @@ export class SettingsDialogComponent {
         this.blip();
     }
 
+    protected onTouchPad(value: TouchPad): void {
+        this.uiSettings.setTouchPad(value);
+        this.blip();
+    }
+
     protected onTouchFaceLayout(value: TouchFaceLayout): void {
         this.uiSettings.setTouchFaceLayout(value);
         this.blip();
@@ -1661,6 +1699,8 @@ interface ControlReferenceRow {
     keyboard: string;
     gamepad: string | null;
     touch: string | null;
+    /** The touch binding while the deck draws a D-pad, where it differs. */
+    touchDpad?: string;
 }
 
 const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
@@ -1669,6 +1709,7 @@ const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
         keyboard: 'story.settings.controls.ref.move.keyboard',
         gamepad: 'story.settings.controls.ref.move.gamepad',
         touch: 'story.settings.controls.ref.move.touch',
+        touchDpad: 'story.settings.controls.ref.move.touchDpad',
     },
     {
         label: 'story.settings.controls.ref.attack.label',

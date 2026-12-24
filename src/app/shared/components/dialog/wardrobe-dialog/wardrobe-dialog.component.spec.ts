@@ -1,9 +1,9 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
-import { LibGamepadService, pressActivationKey } from '@singularity/ngx-ui';
+import { Subject, type Observable } from 'rxjs';
+import { LibGamepadButton, LibGamepadService, pressActivationKey, type LibGamepadPressInterceptor } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { ACCESSORY_FIT_RULES, DEFAULT_ACCESSORY_SLOT_FIT, type AccessoryFit } from '@singularity/pmd-contracts';
+import { ACCESSORY_FIT_RULES, DEFAULT_ACCESSORY_SLOT_FIT, type AccessoryFit, type AccessoryNudge } from '@singularity/pmd-contracts';
 import { AppearanceService } from '../../../../core/services/appearance/appearance.service';
 import { FIGURE_SNAPSHOT } from '../../../../core/services/figure-snapshot/figure-snapshot';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -14,7 +14,8 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
 import { ACCESSORIES } from '../../../config/accessories.config';
 import { openWardrobe, WardrobeDialogComponent } from './wardrobe-dialog.component';
-import { WARDROBE_PREVIEW_FACINGS } from './wardrobe-preview.component';
+import type { FigurePicture } from '../../../lib/pokemon-sprite/figure-snapshot';
+import { WARDROBE_FACINGS } from './wardrobe-pictures';
 
 async function settle(): Promise<void> {
     for (let i = 0; i < 8; i++) await Promise.resolve();
@@ -57,26 +58,61 @@ async function openTab(name: 'pieces' | 'adjust'): Promise<void> {
     tab.click();
     await settle();
 }
-function center(): HTMLButtonElement {
-    return document.querySelector<HTMLButtonElement>('.pad .center')!;
+/** The large picture: the drag handle, and the keys' and the pad's way to move the piece. */
+function stage(): HTMLButtonElement {
+    return document.querySelector<HTMLButtonElement>('.picture')!;
 }
+function direction(value: string): HTMLInputElement {
+    return document.querySelector<HTMLInputElement>(`.compass input[value="${value}"]`)!;
+}
+async function pick(value: string): Promise<void> {
+    direction(value).click();
+    await settle();
+}
+function mirrorBox(): HTMLInputElement {
+    return document.querySelector<HTMLInputElement>('.mirror input')!;
+}
+/** The directions marked as having a nudge of their own. */
+function marked(): string[] {
+    return [...document.querySelectorAll('.compass .cell')].filter(cell => cell.querySelector('.mark'))
+        .map(cell => cell.querySelector('input')!.value);
+}
+function pointer(type: string, clientX: number, clientY: number): void {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY });
+    stage().dispatchEvent(Object.assign(event, { pointerId: 1, isPrimary: true }));
+}
+/** One body pixel before the picture is measured (jsdom lays nothing out). */
+const PIXEL_PX = 8;
 function arrow(dir: 'up' | 'down' | 'left' | 'right'): HTMLButtonElement {
-    return document.querySelector<HTMLButtonElement>(`.pad .arrow[aria-label="story.wardrobe.adjust.${dir}"]`)!;
+    return document.querySelector<HTMLButtonElement>(`.arrows .arrow[aria-label="story.wardrobe.adjust.${dir}"]`)!;
 }
 function where(): string {
     return document.querySelector('.where')?.textContent ?? '';
 }
-function tool(name: 'rotate-left' | 'rotate-right' | 'reset'): HTMLButtonElement {
-    return document.querySelector<HTMLButtonElement>(`.tools .${name}`)!;
+function tool(name: 'rotate-left' | 'rotate-right' | 'reset' | 'reset-direction'): HTMLButtonElement {
+    return document.querySelector<HTMLButtonElement>(`.turns .${name}`)!;
 }
 function radio(label: string): HTMLInputElement {
     const row = [...document.querySelectorAll<HTMLLabelElement>('label.option')].find(l => l.textContent?.includes(label));
     return row!.querySelector('input')!;
 }
+/** The gamepad service, as far as the dialogs and the drag handle use it. */
+function fakeGamepad(events: Observable<unknown>, intercept: { current: LibGamepadPressInterceptor | null } = { current: null }) {
+    return {
+        registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => events,
+        heldInputs: () => ({ keys: new Set(), buttons: new Set(), sticks: new Set() }),
+        interceptPresses: (onPress: LibGamepadPressInterceptor) => {
+            intercept.current = onPress;
+            return () => { if (intercept.current === onPress) intercept.current = null; };
+        },
+    };
+}
 const hatFit = (over: Partial<typeof DEFAULT_ACCESSORY_SLOT_FIT>) => ({ ...DEFAULT_ACCESSORY_SLOT_FIT, ...over });
 
 describe('wardrobe input and saving', () => {
     let pad: Subject<{ type: string; action: string }>;
+    /** What claims the pad's presses: the large picture, while it is held. */
+    const intercept: { current: LibGamepadPressInterceptor | null } = { current: null };
     let set: ReturnType<typeof vi.fn>;
     let setLook: ReturnType<typeof vi.fn>;
     let markDirty: ReturnType<typeof vi.fn>;
@@ -103,7 +139,7 @@ describe('wardrobe input and saving', () => {
             // The key, then its params, so a nested line shows what it was given.
             { provide: TranslationService, useValue: { instant: (value: string, params?: Record<string, unknown>) =>
                 params ? `${value} ${Object.values(params).join(' ')}` : value } },
-            { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad } },
+            { provide: LibGamepadService, useValue: fakeGamepad(pad, intercept) },
         ] });
         TestBed.inject(DialogService).open(WardrobeDialogComponent, { data: { rosterId: 'member-a', species: 'Pikachu' } });
         TestBed.inject(ApplicationRef).tick();
@@ -283,12 +319,12 @@ describe('wardrobe input and saving', () => {
         const slots = [...document.querySelectorAll<HTMLInputElement>('input[name$="-slots"]')];
         expect(slots.map(input => input.value)).toEqual(['hat']);
         expect(slots[0].checked).toBe(true);
-        expect(where()).toContain('story.wardrobe.adjust.where story.wardrobe.hat story.wardrobe.adjust.default');
+        expect(where()).toContain('story.wardrobe.adjust.where story.wardrobe.adjust.all_directions story.wardrobe.adjust.default');
         await openTab('pieces');
         choices()[0].click();
         await settle();
         await openTab('adjust');
-        expect(center()).toBeNull();
+        expect(stage()).toBeNull();
         expect(document.querySelector('.tab-panel')?.textContent).toContain('story.wardrobe.adjust.none_worn');
     });
 
@@ -307,69 +343,191 @@ describe('wardrobe input and saving', () => {
         expect(markDirty).toHaveBeenCalledOnce();
     });
 
-    it('keeps every pad action a visible button: four arrows that are not tab stops around one that is', async () => {
+    it('shows all 8 directions as the picker, All directions chosen, and four arrows that are not tab stops', async () => {
         await openTab('adjust');
-        const pad = document.querySelector('.pad')!;
-        expect(pad.getAttribute('role')).toBe('group');
-        expect(pad.querySelectorAll('.arrow[tabindex="-1"]')).toHaveLength(4);
-        expect(center().getAttribute('tabindex')).toBeNull();
-        expect(center().getAttribute('aria-pressed')).toBe('false');
-        expect(center().getAttribute('aria-describedby')).toMatch(/-where .*-hint$/);
+        const values = [...document.querySelectorAll<HTMLInputElement>('.compass input')].map(input => input.value);
+        expect(values).toEqual(['all', ...WARDROBE_FACINGS]);
+        expect(WARDROBE_FACINGS).toHaveLength(8);
+        expect(direction('all').checked).toBe(true);
+        expect(document.querySelector('.compass')?.getAttribute('role')).toBe('radiogroup');
+        for (const value of WARDROBE_FACINGS) {
+            expect(direction(value).labels![0].textContent).toContain(`story.wardrobe.adjust.facing.${value}`);
+        }
+        expect(document.querySelectorAll('.arrows .arrow[tabindex="-1"]')).toHaveLength(4);
+        expect(stage().getAttribute('tabindex')).toBeNull();
+        expect(stage().getAttribute('aria-label')).toContain('story.wardrobe.adjust.all_directions');
+        expect(stage().getAttribute('aria-describedby')).toMatch(/-where .*-hint$/);
     });
 
-    it('needs Enter before the arrow keys nudge, and Escape leaves the pad without closing (doc 86 §2.3)', async () => {
+    it('needs Enter before the arrow keys move the piece, and Escape stops without closing (doc 86 §2.3)', async () => {
         await openTab('adjust');
-        center().focus();
-        key(center(), 'ArrowLeft');
+        stage().focus();
+        key(stage(), 'ArrowDown');
         await settle();
         // Not opted in: the arrow walked focus on, and moved nothing.
+        expect(document.activeElement).not.toBe(stage());
         expect(where()).toContain('story.wardrobe.adjust.default');
-        center().focus();
-        pressActivationKey(center(), 'Enter');
+        stage().focus();
+        pressActivationKey(stage(), 'Enter');
         await settle();
-        expect(center().getAttribute('aria-pressed')).toBe('true');
+        expect(stage().getAttribute('aria-pressed')).toBe('true');
         expect(document.querySelector('.hint')?.textContent).toContain('story.wardrobe.adjust.hint_keys_on');
-        key(center(), 'ArrowLeft');
-        key(center(), 'ArrowDown');
-        key(center(), 'ArrowDown');
+        key(stage(), 'ArrowLeft');
+        key(stage(), 'ArrowDown');
+        key(stage(), 's');
         await settle();
-        expect(document.activeElement).toBe(center());
+        expect(document.activeElement).toBe(stage());
         expect(where()).toContain('story.wardrobe.adjust.x_left 1');
         expect(where()).toContain('story.wardrobe.adjust.y_down 2');
-        key(center(), 'Escape');
+        key(stage(), 'Escape');
         await settle();
-        expect(center().getAttribute('aria-pressed')).toBe('false');
+        // Stopped, and the piece stays where it was put.
+        expect(stage().getAttribute('aria-pressed')).toBe('false');
+        expect(where()).toContain('story.wardrobe.adjust.y_down 2');
         expect(document.querySelector('cdk-dialog-container')).not.toBeNull();
-        expect(document.activeElement).toBe(center());
-        // Space opts in too, and so it out again.
-        pressActivationKey(center(), ' ');
+        expect(document.activeElement).toBe(stage());
+        // Space opts in too, and so it out again; moving focus away stops it and keeps the piece.
+        pressActivationKey(stage(), ' ');
         await settle();
-        expect(center().getAttribute('aria-pressed')).toBe('true');
-        pressActivationKey(center(), ' ');
+        expect(stage().getAttribute('aria-pressed')).toBe('true');
+        key(stage(), 'ArrowUp');
+        saveButton().focus();
         await settle();
-        expect(center().getAttribute('aria-pressed')).toBe('false');
+        expect(stage().getAttribute('aria-pressed')).toBe('false');
+        expect(where()).toContain('story.wardrobe.adjust.y_down 1');
     });
 
-    it('nudges by pad: A opts in, the d-pad nudges, B leaves the pad and then closes', async () => {
+    it('moves by pad: A opts in, the d-pad moves, B stops and only then closes', async () => {
         await openTab('adjust');
-        center().focus();
+        stage().focus();
         pad.next({ type: 'down', action: 'pmdDialogConfirm' });
         await settle();
-        expect(center().getAttribute('aria-pressed')).toBe('true');
-        pad.next({ type: 'down', action: 'pmdDialogRight' });
-        pad.next({ type: 'down', action: 'pmdDialogUp' });
+        expect(stage().getAttribute('aria-pressed')).toBe('true');
+        const press = (button: number) => intercept.current!({ kind: 'button', button });
+        expect(press(LibGamepadButton.DPAD_RIGHT)).toBe(true);
+        expect(press(LibGamepadButton.DPAD_UP)).toBe(true);
         await settle();
         expect(where()).toContain('story.wardrobe.adjust.x_right 1');
         expect(where()).toContain('story.wardrobe.adjust.y_up 1');
-        expect(document.activeElement).toBe(center());
-        pad.next({ type: 'down', action: 'pmdDialogCancel' });
+        expect(document.activeElement).toBe(stage());
+        // The picture claims B, so the dialog under it never hears that one.
+        expect(press(LibGamepadButton.B)).toBe(true);
         await settle();
-        expect(center().getAttribute('aria-pressed')).toBe('false');
-        expect(document.querySelector('cdk-dialog-container')).not.toBeNull();
+        expect(intercept.current).toBeNull();
+        expect(stage().getAttribute('aria-pressed')).toBe('false');
+        expect(where()).toContain('story.wardrobe.adjust.x_right 1');
         pad.next({ type: 'down', action: 'pmdDialogCancel' });
         await settle();
         expect(document.querySelector('cdk-dialog-container')).toBeNull();
         expect(setLook).not.toHaveBeenCalled();
+    });
+
+    it('drags the piece a body pixel at a time, under the finger past a limit and back, and Escape puts it back', async () => {
+        await openTab('adjust');
+        pointer('pointerdown', 100, 100);
+        pointer('pointermove', 100 + 2 * PIXEL_PX, 100 - 3 * PIXEL_PX);
+        await settle();
+        expect(where()).toContain('story.wardrobe.adjust.x_right 2');
+        expect(where()).toContain('story.wardrobe.adjust.y_up 3');
+        pointer('pointermove', 100 + 50 * PIXEL_PX, 100);
+        await settle();
+        expect(where()).toContain(`story.wardrobe.adjust.x_right ${ACCESSORY_FIT_RULES.x.max}`);
+        expect(where()).toContain('story.wardrobe.adjust.limit');
+        pointer('pointermove', 100 + PIXEL_PX, 100);
+        pointer('pointerup', 100 + PIXEL_PX, 100);
+        await settle();
+        expect(where()).toContain('story.wardrobe.adjust.x_right 1');
+        expect(where()).not.toContain('story.wardrobe.adjust.limit');
+
+        pointer('pointerdown', 100, 100);
+        pointer('pointermove', 100 - 4 * PIXEL_PX, 100);
+        key(stage(), 'Escape');
+        pointer('pointerup', 100, 100);
+        await settle();
+        expect(where()).toContain('story.wardrobe.adjust.x_right 1');
+        expect(document.querySelector('cdk-dialog-container')).not.toBeNull();
+
+        // A direction that followed All directions follows it again: no mark is left behind.
+        await pick('right');
+        pointer('pointerdown', 100, 100);
+        pointer('pointermove', 100, 100 - 2 * PIXEL_PX);
+        await settle();
+        expect(marked()).toEqual(['right', 'left']);
+        pointer('pointercancel', 100, 100);
+        await settle();
+        expect(marked()).toEqual([]);
+        expect(where()).toContain('story.wardrobe.adjust.x_right 1');
+    });
+
+    it('adjusts one direction and its mirrored twin, says which in words, marks both and saves them', async () => {
+        await openTab('adjust');
+        expect(mirrorBox().checked).toBe(true);
+        await pick('down-right');
+        arrow('up').click();
+        arrow('right').click();
+        tool('rotate-right').click();
+        await settle();
+        const turn = ACCESSORY_FIT_RULES.rotation.step;
+        expect(where()).toContain('story.wardrobe.adjust.where story.wardrobe.adjust.facing.down-right');
+        expect(where()).toContain('story.wardrobe.adjust.y_up 1');
+        expect(marked()).toEqual(['down-right', 'down-left']);
+        expect(direction('down-left').labels![0].textContent).toContain('story.wardrobe.adjust.own');
+        await pick('down-left');
+        expect(where()).toContain('story.wardrobe.adjust.x_left 1');
+        expect(where()).toContain(`story.wardrobe.adjust.turn_left ${turn}`);
+        saveButton().click();
+        await settle();
+        const own: AccessoryNudge = { x: 1, y: -1, rotation: turn, layer: 'auto' };
+        expect(setLook).toHaveBeenCalledExactlyOnceWith('member-a', ['straw-hat'], {
+            hat: hatFit({ facings: { 'down-right': own, 'down-left': { ...own, x: -1, rotation: -turn } } }),
+        });
+    });
+
+    it('leaves the other side alone with Mirror off, and each side is its own', async () => {
+        await openTab('adjust');
+        mirrorBox().click();
+        await pick('right');
+        arrow('up').click();
+        await settle();
+        expect(marked()).toEqual(['right']);
+        await pick('left');
+        expect(where()).toContain('story.wardrobe.adjust.follows_all');
+        arrow('down').click();
+        await settle();
+        expect(marked()).toEqual(['right', 'left']);
+        await pick('right');
+        expect(where()).toContain('story.wardrobe.adjust.y_up 1');
+        expect(mirrorBox().checked).toBe(false);
+    });
+
+    it('keeps a direction\'s own nudge through an All directions edit, resets one direction, then the whole slot', async () => {
+        await openTab('adjust');
+        await pick('up');
+        arrow('up').click();
+        await pick('all');
+        expect(document.querySelector('.hint')?.textContent).toContain('story.wardrobe.adjust.own_kept');
+        arrow('down').click();
+        arrow('down').click();
+        await pick('right');
+        expect(where()).toContain('story.wardrobe.adjust.y_down 2');
+        await pick('up');
+        expect(where()).toContain('story.wardrobe.adjust.y_up 1');
+
+        tool('reset-direction').click();
+        await settle();
+        expect(marked()).toEqual([]);
+        expect(where()).toContain('story.wardrobe.adjust.y_down 2');
+        // Nothing left to reset here: it says so, and changes nothing.
+        tool('reset-direction').click();
+        await settle();
+        expect(where()).toContain('story.wardrobe.adjust.follows_already');
+        await pick('right');
+        expect(where()).not.toContain('story.wardrobe.adjust.follows_already');
+        arrow('up').click();
+        tool('reset').click();
+        await settle();
+        expect(marked()).toEqual([]);
+        expect(where()).toContain('story.wardrobe.adjust.default');
     });
 
     it('stops at the contract limits and says so', async () => {
@@ -395,7 +553,7 @@ describe('wardrobe input and saving', () => {
 
     it('turns from the toolbar by Enter and Space, sets the layer, and resets to the default', async () => {
         await openTab('adjust');
-        const tools = document.querySelector('.tools')!;
+        const tools = document.querySelector('.turns')!;
         expect(tools.getAttribute('role')).toBe('toolbar');
         pressActivationKey(tool('rotate-left'), 'Enter');
         pressActivationKey(tool('rotate-left'), ' ');
@@ -471,14 +629,48 @@ describe('wardrobe input and saving', () => {
         expect(document.querySelectorAll('app-wardrobe-preview .shot')).toHaveLength(1);
         expect(document.querySelector('app-wardrobe-preview .shot.portrait [role="img"]')?.getAttribute('aria-label'))
             .toBe('story.wardrobe.preview.portrait');
+        // The picker names its directions in words then, and still works.
+        await openTab('adjust');
+        expect(document.querySelectorAll('.compass .facing:not(.sr-only)')).toHaveLength(8);
+        await pick('left');
+        arrow('up').click();
+        await settle();
+        expect(where()).toContain('story.wardrobe.adjust.y_up 1');
+    });
+
+    describe('a look saved with sides that differ', () => {
+        beforeAll(() => {
+            saved = { ids: ['straw-hat'], fit: { hat: hatFit({ facings: { right: { x: 0, y: -2, rotation: 0, layer: 'auto' } } }) } };
+        });
+
+        it('starts with Mirror off, so the first press overwrites no side', async () => {
+            await openTab('adjust');
+            expect(marked()).toEqual(['right']);
+            expect(mirrorBox().checked).toBe(false);
+            await pick('right');
+            arrow('up').click();
+            await settle();
+            expect(marked()).toEqual(['right']);
+            mirrorBox().click();
+            await settle();
+            arrow('up').click();
+            await settle();
+            expect(marked()).toEqual(['right', 'left']);
+        });
     });
 });
 
-describe('wardrobe preview strip', () => {
+/** A 20px picture around the body's origin, told apart by its `url`. */
+function figure(name: string): FigurePicture {
+    const box = { x: -10, y: -10, width: 20, height: 20 };
+    return { url: `data:image/png;base64,${name}`, ...box, ink: { x: -6, y: -8, width: 12, height: 14 } };
+}
+
+describe('wardrobe pictures', () => {
     let snapshot: ReturnType<typeof vi.fn>;
 
     beforeEach(async () => {
-        snapshot = vi.fn(async (request: { facing: string }) => `data:image/png;base64,${request.facing}`);
+        snapshot = vi.fn(async (request: { facing: string }) => figure(request.facing));
         const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')!;
         Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get() { return this.parentElement; } });
         restore = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
@@ -493,7 +685,7 @@ describe('wardrobe preview strip', () => {
             { provide: PortraitLoaderService, useValue: NO_PORTRAITS },
             { provide: FIGURE_SNAPSHOT, useValue: snapshot },
             { provide: TranslationService, useValue: { instant: (value: string) => value } },
-            { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => new Subject() } },
+            { provide: LibGamepadService, useValue: fakeGamepad(new Subject()) },
         ] });
         // The title's name is a nickname: the preview must not draw it.
         TestBed.inject(DialogService).open(WardrobeDialogComponent, { data: { rosterId: 'member-a', species: 'Sparky' } });
@@ -514,8 +706,8 @@ describe('wardrobe preview strip', () => {
         expect(snapshot).not.toHaveBeenCalled();
         await debounce();
         await settle();
-        expect(snapshot).toHaveBeenCalledTimes(WARDROBE_PREVIEW_FACINGS.length);
-        expect(snapshot.mock.calls.map(([request]) => request.facing)).toEqual([...WARDROBE_PREVIEW_FACINGS]);
+        expect(snapshot).toHaveBeenCalledTimes(WARDROBE_FACINGS.length);
+        expect(snapshot.mock.calls.map(([request]) => request.facing)).toEqual([...WARDROBE_FACINGS]);
         expect(snapshot).toHaveBeenCalledWith(expect.objectContaining({
             species: 'Pikachu',
             variant: expect.objectContaining({ shiny: true }),
@@ -523,27 +715,76 @@ describe('wardrobe preview strip', () => {
             fit: { hat: hatFit({ x: 1 }) },
         }));
         const images = [...document.querySelectorAll<HTMLImageElement>('app-wardrobe-preview img')];
-        expect(images.map(img => img.getAttribute('alt'))).toEqual(WARDROBE_PREVIEW_FACINGS.map(f => `story.wardrobe.preview.${f}`));
+        expect(images.map(img => img.getAttribute('alt'))).toEqual(WARDROBE_FACINGS.map(f => `story.wardrobe.preview.${f}`));
     });
 
-    it('asks once per change, after the last press settles, with the unsaved draft', async () => {
+    it('places every picture in one shared square, so a pixel is the same size in all of them', async () => {
         await debounce();
         await settle();
-        snapshot.mockClear();
+        const styles = [...document.querySelectorAll<HTMLImageElement>('app-wardrobe-preview img')].map(img => img.getAttribute('style'));
+        expect(new Set(styles).size).toBe(1);
+        // Ink 12x14, 3 clear on each side: a square of 20, so a picture 20 wide fills it.
+        expect(styles[0]).toContain('width: 100%');
+    });
+
+    it('draws the direction in view at once, and all 8 once the presses settle, with the unsaved draft', async () => {
+        await debounce();
+        await settle();
         await openTab('adjust');
+        await pick('left');
+        snapshot.mockClear();
         arrow('right').click();
         await settle();
         arrow('right').click();
         await settle();
         arrow('down').click();
         await settle();
-        expect(snapshot).not.toHaveBeenCalled();
+        const facings = snapshot.mock.calls.map(([request]) => request.facing);
+        expect(facings.length).toBeGreaterThan(0);
+        expect(new Set(facings)).toEqual(new Set(['left']));
+        snapshot.mockClear();
         await debounce();
         await settle();
-        expect(snapshot).toHaveBeenCalledTimes(WARDROBE_PREVIEW_FACINGS.length);
-        for (const [request] of snapshot.mock.calls) expect(request.fit).toEqual({ hat: hatFit({ x: 3, y: 1 }) });
+        expect(snapshot.mock.calls.map(([request]) => request.facing)).toEqual([...WARDROBE_FACINGS]);
+        // Saved 1 right as seen from the front: 1 left on this side, then 2 right.
+        const own: AccessoryNudge = { x: 1, y: 1, rotation: 0, layer: 'auto' };
+        for (const [request] of snapshot.mock.calls) {
+            expect(request.fit).toEqual({ hat: hatFit({ x: 1, facings: { left: own, right: { ...own, x: -1 } } }) });
+        }
         await debounce();
-        expect(snapshot).toHaveBeenCalledTimes(WARDROBE_PREVIEW_FACINGS.length);
+        expect(snapshot).toHaveBeenCalledTimes(WARDROBE_FACINGS.length);
+    });
+
+    it('keeps the newest picture when an older one comes back late', async () => {
+        await debounce();
+        await settle();
+        await openTab('adjust');
+        const waiting: ((picture: FigurePicture) => void)[] = [];
+        snapshot.mockImplementation(() => new Promise(resolve => waiting.push(resolve)));
+        arrow('up').click();
+        await settle();
+        arrow('up').click();
+        await settle();
+        // One at a time: the second press waits for the first picture, then asks for the newest look.
+        expect(waiting).toHaveLength(1);
+        waiting[0](figure('first'));
+        await settle();
+        expect(waiting).toHaveLength(2);
+        waiting[1](figure('second'));
+        await settle();
+        expect(document.querySelector('.picture img')?.getAttribute('src')).toContain('second');
+    });
+
+    it('says so in words where one direction cannot be drawn', async () => {
+        snapshot.mockImplementation(async (request: { facing: string }) => request.facing === 'left' ? null : figure(request.facing));
+        await debounce();
+        await settle();
+        expect(document.querySelectorAll('app-wardrobe-preview img')).toHaveLength(7);
+        expect(document.querySelector('app-wardrobe-preview .note')?.textContent)
+            .toBe('story.wardrobe.preview.left: story.wardrobe.preview.not_drawn');
+        await openTab('adjust');
+        expect(direction('left').labels![0].textContent).toContain('story.wardrobe.preview.not_drawn');
+        expect(document.querySelectorAll('.compass .note')).toHaveLength(1);
     });
 });
 
@@ -566,7 +807,7 @@ describe('wardrobe — a bought Wares piece', () => {
                 { provide: PortraitLoaderService, useValue: NO_PORTRAITS },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
                 { provide: TranslationService, useValue: { instant: (value: string) => value } },
-                { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => new Subject() } },
+                { provide: LibGamepadService, useValue: fakeGamepad(new Subject()) },
             ] });
             TestBed.inject(DialogService).open(WardrobeDialogComponent, { data: { rosterId: 'member-a', species: 'Pikachu' } });
             TestBed.inject(ApplicationRef).tick();

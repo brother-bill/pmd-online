@@ -33,8 +33,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective } from '@singularity/ngx-ui';
 import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
-import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
-import type { Provider } from '@angular/core';
+import { injectDialogData } from '../../../../../core/services/dialog/dialog-key';
 
 
 /** A rank's name on the ladder. Every `rank` recipe's tier is a real row (`craft-recipes.config.spec.ts`). */
@@ -1159,9 +1158,4 @@ export class CraftingDialogComponent {
                 return this.t('story.crafting.refused.unknown');
         }
     }
-}
-
-/** `CRAFTING_DIALOG` is this component. Provided once, in `app.config.ts`. */
-export function provideCraftingDialog(): Provider {
-    return provideDialog(CraftingDialogComponent);
 }

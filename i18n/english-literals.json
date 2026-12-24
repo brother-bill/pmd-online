@@ -182,8 +182,16 @@
             "count": 33,
             "reason": "dev-only: developer tools"
         },
-        "src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts": {
+        "src/app/features/dungeon/config/dungeon-spawn-overrides.ts": {
+            "count": 8,
+            "reason": "internal 6: why each hand edit exists; data-known 2: species names (registry)"
+        },
+        "src/app/features/dungeon/config/dungeon-spawn-tables.base.generated.ts": {
             "count": 6,
+            "reason": "data-known: generated registry data, never shipped"
+        },
+        "src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts": {
+            "count": 4,
             "reason": "data-known: generated registry data"
         },
         "src/app/features/dungeon/config/secret-bazaar.config.ts": {
@@ -399,7 +407,7 @@
             "reason": "internal 1: Sentry report message"
         },
         "src/app/features/multiplayer/services/party-rejoin.service.ts": {
-            "count": 9,
+            "count": 6,
             "reason": "internal 7: mplog debug log; stays-english 6: event-log detail; only surfaces verbatim in the connection report event lines (untranslated by design)"
         },
         "src/app/features/multiplayer/services/party-session.service.ts": {
@@ -635,7 +643,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1556,
+            "count": 1561,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -707,7 +715,7 @@
             "reason": "data-known 346: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 402,
+            "count": 403,
             "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line, the Stamina Band's held line and the lookalikes' names, disguise lines and wiki-only truth lines (doc 06 §3.12) and the exclusive item effect's exhaustive-switch line (doc 88, EX-1a) included: the names are the English source of item_names.* (#7288), the description text is #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {

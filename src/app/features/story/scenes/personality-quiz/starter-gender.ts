@@ -7,11 +7,11 @@ import type { QuizNewcomer } from './quiz-sitting';
  * so that the gender assigned to the pokemon is based on their nature too? I
  * got bold for example, which should be male for turtwig, and female for
  * squirtle"). `nature_to_pokemon` is Explorers of Sky's table, male column
- * first, so the player never chooses a gender:
+ * first, so the quiz never asks for a gender:
  *
  * - The nature's own pair: the first is male, the second female.
  * - The nature's own newcomer (owner 2026-12-22): the gender its row gives.
- * - Any other starter (after "Neither, let me choose") takes the column it
+ * - Any other starter (after "None of these, let me choose") takes the column it
  *   sits in most often across the table. On a tie, which is most of the
  *   nineteen, it is rolled once from the species' ratio (`rollGender`), the
  *   way every other recruit's is, and that roll is what the dialog shows.
@@ -22,7 +22,10 @@ import type { QuizNewcomer } from './quiz-sitting';
  *   never offers a gender the species cannot have).
  *
  * The dialog shows the result as an icon on every card and tile before the
- * player confirms, and the saved roster entry carries exactly that.
+ * player confirms. On the nature's three cards it is final. In the full list
+ * it is only what is preselected: the confirm step offers Male and Female for
+ * a species that can be either (owner 2026-12-23), and `keptStarterGender`
+ * keeps the player's answer over this rule.
  */
 
 /** A starter's gender: the save's own spelling. */
@@ -76,3 +79,15 @@ export function starterGender(
     return wanted && options.includes(wanted) ? wanted : options[0];
 }
 
+/**
+ * The gender the player chose for `species` in the full list, or null when
+ * there is none to keep: the dialog offered no choice (`genderChosen` absent),
+ * or the species cannot have it. Null leaves the gender to `starterGender`.
+ */
+export function keptStarterGender(
+    species: string,
+    answer: { readonly gender?: StarterGender; readonly genderChosen?: true },
+): StarterGender | null {
+    if (!answer.genderChosen || !answer.gender) return null;
+    return speciesGenders(species).includes(answer.gender) ? answer.gender : null;
+}

@@ -87,13 +87,15 @@ import type {
     KitPiece,
 } from '../lib/colosseum-types';
 import type { DungeonEntity } from '../../dungeon/lib/turn-system/entity-types';
+import { ColosseumRenownService, type RenownSettle } from './colosseum-renown.service';
 
 /**
  * Marowak's army run, solo (doc 64 v2). The one door to the Colosseum's
  * Poké: every step is ONE `SaveService.mutateProfile` over the pure v2
  * receipt (`colosseum-army-receipt.ts`), so the entry fee, the payout,
- * `paid`, the day's counter and the Daily Card's record commit together,
- * followed by `SyncService.markDirty()`.
+ * `paid`, the day's counter, the Daily Card's record and the Renown a won
+ * bout earned (`ColosseumRenownService`) commit together, followed by
+ * `SyncService.markDirty()`.
  *
  * The bank is fetched once a session, by this build's sim fingerprint: a
  * bank file for another fingerprint is not this build's, and the arena stays
@@ -226,6 +228,7 @@ export class ColosseumRunService {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly clock = inject(ServerClock);
+    private readonly renown = inject(ColosseumRenownService);
 
     private readonly _receipt = signal<ArmyReceipt | null>(null);
     private readonly _money = signal(0);
@@ -348,7 +351,7 @@ export class ColosseumRunService {
     async enter(): Promise<void> {
         this.bankLoad ??= this.loadBank();
         await this.bankLoad;
-        await this.refresh();
+        await Promise.all([this.refresh(), this.renown.enter()]);
     }
 
     private async loadBank(): Promise<void> {
@@ -473,10 +476,9 @@ export class ColosseumRunService {
     }
 
     /**
-     * Tests only (`__pmdTestApi.colosseumHopBell`): ring the hop-in bell on
-     * this turn of every bout from now on, whatever the seed says, so a
-     * journey can reach the hop-in without hunting for a seed. Null puts the
-     * seed back in charge. The claim and the orders are saved exactly as in
+     * Tests only (`__pmdTestApi.colosseumHopBell`): open control before
+     * this turn of every bout from now on, not before turn 1. Null puts the
+     * seed (and `BALANCE`) back in charge. The claim and the orders are saved exactly as in
      * play, so a reload and the settle still replay them.
      */
     useTestHopBell(turn: number | null): void {
@@ -616,10 +618,17 @@ export class ColosseumRunService {
         const bank = this._bank();
         if (!plan || !bank) return this.refuse('card');
         const winner = plan.result.winner;
-        const ok = await this.step((profile, day) =>
-            settleArmyBout(this.mustRead(profile), seed, winner, bank, day, readDailyRecord(profile.settings)),
+        let renown = null as RenownSettle | null;
+        const ok = await this.step(
+            (profile, day) => settleArmyBout(this.mustRead(profile), seed, winner, bank, day, readDailyRecord(profile.settings)),
+            // In the settle's own save, so a bout that settles once earns once.
+            (profile, { receipt }) => {
+                renown = receipt.last && this.renown.settle(profile, receipt.last);
+                return renown?.settings ?? {};
+            },
         );
         if (ok) this.planCache = null;
+        if (ok && renown) this.renown.settled(renown);
         return ok;
     }
 
@@ -665,7 +674,8 @@ export class ColosseumRunService {
         return false;
     }
 
-    private commit(profile: PmdProfile, { receipt, moneyDelta, day, daily }: ArmyStep) {
+    /** `extra`: more settings to write in the same save. */
+    private commit(profile: PmdProfile, { receipt, moneyDelta, day, daily }: ArmyStep, extra: Record<string, string> = {}) {
         const money = profile.money + moneyDelta;
         if (!Number.isSafeInteger(money) || money < 0) throw new Error('Colosseum money out of range');
         const settings = { ...profile.settings };
@@ -676,6 +686,7 @@ export class ColosseumRunService {
                 money,
                 settings: {
                     ...settings,
+                    ...extra,
                     [COLOSSEUM_ARMY_RUN_KEY]: writeArmyReceipt(receipt),
                     [COLOSSEUM_DAY_KEY]: JSON.stringify(day),
                     ...(daily ? { [COLOSSEUM_DAILY_KEY]: writeDailyRecord(daily) } : {}),
@@ -692,7 +703,10 @@ export class ColosseumRunService {
         this._daily.set(result.daily);
     }
 
-    private async step(fn: (profile: PmdProfile, day: ColosseumDay) => ArmyStepResult): Promise<boolean> {
+    private async step(
+        fn: (profile: PmdProfile, day: ColosseumDay) => ArmyStepResult,
+        extra?: (profile: PmdProfile, step: ArmyStep) => Record<string, string>,
+    ): Promise<boolean> {
         const dayKey = this.clock.gameDay();
         let refusal: ArmyRefusal | 'corrupt' | null = null;
         try {
@@ -712,7 +726,7 @@ export class ColosseumRunService {
                         },
                     };
                 }
-                return this.commit(profile, outcome.step);
+                return this.commit(profile, outcome.step, extra?.(profile, outcome.step));
             });
             this.publish(result);
             this._refusal.set(refusal);

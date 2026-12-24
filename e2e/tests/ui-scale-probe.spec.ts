@@ -14,6 +14,7 @@ import {
     waitForHub,
 } from '../helpers/boot';
 import { expect, test } from '../helpers/fixtures';
+import { mirrorAssets } from '../helpers/asset-mirror';
 import { openHubMenu } from '../helpers/hub-menu';
 import { dockLayoutFaults, readDockLayout } from '../helpers/hud-dock';
 import { BAND_SHEET, phoneFloorFaultLines } from '../helpers/phone-floors';
@@ -1202,6 +1203,7 @@ test.describe('world text at every DPR (R22)', () => {
                     viewport: VIEWPORT,
                     deviceScaleFactor: dpr,
                 });
+                await mirrorAssets(context);
                 const page = await context.newPage();
                 await openApp(page);
                 test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');

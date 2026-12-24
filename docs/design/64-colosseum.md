@@ -38,9 +38,9 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 
 **Owner:** fix all 12 findings of the [polish report](64-colosseum-polish.md).
 Three of them change this design once their tickets land: fights start at 1×
-(§2.4 has 3×), control is open from turn 1 in every bout (§2.2 recommended it;
-the shipped numbers are still v1's), and `opponentLevelGap` is tuned again
-(done 2026-12-23, §9.7). Each ticket updates the section it changes.
+(§2.4 has 3×), control is open from turn 1 in every bout (§2.2, built
+2026-12-23), and `opponentLevelGap` is tuned again (done 2026-12-23, §9.7).
+Each ticket updates the section it changes.
 
 ### The starter pick (2026-10-30)
 
@@ -520,16 +520,26 @@ re-places up to 6 fighters six times).
 
 ### §2.2 Hop-in (as built)
 
-**C3 — Control.** *Recommend:* **the code stays as built** (§11.5): H, RB or
-the top bar's button taps in and out, with the pick, the order panel, facing
-and Hand back. An order is saved before its turn, and a reload replays it.
-Two **BALANCE knobs** change, with no code change:
+**C3 — Control.** H, RB or the top bar's button taps in and out, with the
+pick, the order panel, facing and Hand back (§11.5). An order is saved before
+its turn, and a reload replays it. **Control is open from turn 1 in every
+bout** (owner, 2026-12-22; built 2026-12-23):
 
-- `hopInChance` becomes **1 for every bout** and `hopInBellTurns` becomes
-  **[1, 1]**, so control is open from turn 1. In v1 the bell was rationed
-  because a hop-in was skill the book had not priced. In v2 the army is
-  yours.
-- `hopInPerRun` becomes **8**: every bout.
+- `hopInChance` is **1 for every bout** and `hopInBellTurns` is **[1, 1]**. In
+  v1 the bell was rationed because a hop-in was skill the book had not priced.
+  In v2 the army is yours.
+- `hopInPerRun` is **6**: every bout (this said 8 when a run had 8 bouts).
+- The save's turn rules took it as they were: a seed at the bell is turn 0 and
+  the order beside it turn 1, the use saved first. Two things around them did
+  not, and changed:
+  - The button is up **while the fighters walk in**. It used to appear with
+    the scoreboard, and turn 1 follows that at once. The walk is 0.7 s at 3×
+    and 1.3 s at 1×, plus any loading. Pause holds it.
+  - A bout sealed under the old numbers can reopen with turns watched and no
+    hop. `openBoutHop` keeps those turns behind the watermark. Only a bout
+    watched with an empty pouch and no bell saved no trace of it, so such a
+    bout, open across the update, can be controlled from its start, once.
+- No player text says "bell" of control, or "hop-in", or counts them.
 
 The receipt adapters (`openHopIn`, `markHopSeen`, `recordHopOrder`,
 `hopInOffer`, `hopInsLeft`) move from v1's `ColosseumBet` to v2's
@@ -1557,8 +1567,9 @@ biggest step (9.5pp).
 These are the first tables at the 100 fee and the 50 prize for bout 1
 (owner, 2026-11-04), so the net columns do not compare with §9.6's.
 
-**Targets** (§13.2, `runs --check --shards 3`): all but one pass, so the
-check **exits 1**.
+**Targets** (§13.2, `runs --check --shards 3`): all but one passed, so the
+check exited 1. The owner dropped that one, `restart2` loses Poké, later the
+same day (below), and the check exits 0 since.
 
 | Target | Before | After | |
 |---|---|---|---|
@@ -1570,7 +1581,7 @@ check **exits 1**.
 | `random` mean net below `steady`'s | 387 | 236 | pass |
 | `restart1`–`3` earn less a minute than `steady` | −64, 41, 103 against 401 | −74, 43, 123 against 295 | pass |
 | `restart1` loses Poké | −56 | −65 | pass |
-| `restart2` loses Poké | **+59** | **+62** | **miss, before and after** |
+| `restart2` loses Poké | **+59** | **+62** | **miss, before and after**; dropped 2026-12-23 |
 | a run pays at most 5,400 | 5,400 | 5,400 | pass |
 | draw rate < 3% | 0.1% | 0.0% | pass |
 
@@ -1600,8 +1611,10 @@ pass on three shards):
 - **The Final's gap is +6, not +4.** Both pass. At +4 the Final was a 3.6pp
   step, smaller than the one from bout 1 to bout 2, and §1.1 wants the Final
   to be the biggest.
-- **The `restart2` target stays as it is and stays missed.** Dropping it, or
-  changing the fee or the prizes, is the owner's call (Open items).
+- **`restart2` no longer has to lose Poké** (owner, 2026-12-23: change only
+  the check). Its target is the one it already had beside it: it earns less a
+  minute than `steady`. The fee and the prizes stay, and `restart1` must
+  still lose Poké.
 - **The full check now takes about 3 hours** on three shards, nearly all of
   it the oracle (about 135 CPU-seconds a run). `COLOSSEUM_BOTS` without the
   oracle takes about 8 minutes and checks every target.
@@ -1696,8 +1709,8 @@ run core settled that the sections above leave open:
   bouts played could pay, a payout must follow from its end reason, and a
   Final bet must stake exactly the purse.
 - **The hop-in knobs are unchanged.** `hopInChance` is read at the bout's
-  ladder row, so the v2 bell rings as v1's does until the cutover sets C3's
-  values.
+  ladder row, so the v2 bell rings as v1's does until C3's values are set
+  (2026-12-23, §2.2).
 
 ### §10.2 Army picker
 
@@ -1755,8 +1768,7 @@ cutover ticket narrowed this lane's deletes to the UI's).
 - Not in this lane: the release swap for an eleventh species (an 8-bout
   run reaches 10 species at most, so the screen offers Skip alone if the
   army is ever full), the remembered formation (C2: every bout starts on
-  the default line-up), and C3's hop-in knobs (still v1's, so bout 1's bell
-  never rings).
+  the default line-up), and C3's hop-in knobs (set on 2026-12-23, §2.2).
 
 ### §10.3a The v2.1 rules, as built (2026-10-29)
 
@@ -1919,8 +1931,8 @@ leaves `simVersion` alone.
   is shown. It moves the record's `seen` and, once the hop-in's bell has
   rung, `hop.seen` too. The scene writes it only while something could
   still reach back into that turn: the hop-in is open, or a use is still
-  possible. A bout with an empty pouch and no bell writes nothing between
-  its seal and its settle, as before. At one boundary the use is saved
+  possible. Control is open from turn 1 (§2.2), so since 2026-12-23 that is
+  every turn of every bout. At one boundary the use is saved
   first and the order second, so a hop order never comes before a use of
   the same turn.
 - **The scene** plays every run bout live (`openLiveBout`), with the uses
@@ -1981,7 +1993,8 @@ the HUD button calls `openJournal('colosseum')`.
 
 - The section is `colosseum` in `WIKI_SECTIONS`, after the dojo, public at
   `/wiki#colosseum`. Seven topics: the run, the card (a derived bout table:
-  army, opponent, levels, pit, the hop-in bell's chance, the prize),
+  army, opponent, levels, pit, the prize; the hop-in bell's chance too until
+  2026-12-23),
   building the army, placing it, watching and taking control, kit pieces
   (a table over `KIT_TEMPLATES`), seeds and orbs (a table over
   `CONSUMABLE_IDS`), and prizes with the Final bet and the daily limit (a
@@ -2004,6 +2017,10 @@ the HUD button calls `openJournal('colosseum')`.
   `openHowTo`, so one Journal is up at a time whichever button asked, and
   focus returns to the button that opened it. Reading it pays nothing and
   starts nothing.
+- The section opens on **In short** (2026-12-24, polish finding 11): six
+  bullets, at most 90 words, on the fee, the starter, the bouts, the new
+  Pokémon after each, the hearts, cashing out or the Final, and Take control.
+  Everything else stays below it.
 - Specs: `wiki.content.spec.ts` (Marowak's Colosseum manual),
   `colosseum-hud-how-to.component.spec.ts`, and Marowak's line in
   `colosseum-hud-run.component.spec.ts`.
@@ -2362,7 +2379,8 @@ and the same pits, so the budget does not move.
 for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 
 - **The bell** is `hopInBell(seed, bout)`, drawn on its own stream
-  (`mixSeed(seed, 0x4b0b)`). The battle's draws never see it. When its turn
+  (`mixSeed(seed, 0x4b0b)`). The battle's draws never see it. It rings before
+  turn 1 of every bout (§2.2), and nothing on screen mentions it. When its turn
   comes it opens control (`openHopIn` saves
   `{ at, id: null, orders: [], seen }`), and control stays open to the last
   turn.
@@ -2813,6 +2831,7 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
+opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'fded9ae3' }, // the opponents the gaps were last checked on (§13.2)
 // opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.7)
 ```
 
@@ -2843,7 +2862,7 @@ under vitest; a shard is about 1.5 GB, at most 10; on the build machine's
 | `bank` | **unchanged** (v1-shaped rows; not regenerated, §9.4), less the honest-price filter |
 | `calibrate` | the bank's rows re-measured on fresh seeds; the mirror ladder, with a 6v6 added |
 | `items` | **report only**: what one pouch of each token (used by the spender's rule) and one kit piece of each template and rarity add to steady's army, per bout; no generated file |
-| `runs` | **army bots** play whole runs through the receipt (below); `--check` fails a missed target |
+| `runs` | **army bots** play whole runs through the receipt (below); `--check` lists the missed targets and exits 1, or prints the line that records the pass |
 | `curve` | **new**: the reference army's win share per bout at army levels −6 to +8 around `armyLevel`, the opponent's mean level, and the gap each bout's target share wants. The tuning aid for `opponentLevelGap` (§9.5) |
 | `formations` | **dropped**: it existed to price placements |
 | `roster` | kept, plus opponent species repeats over army cards |
@@ -2889,7 +2908,7 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | `steady` mean net per run (payout − fee) | above 0, so a reference player's run is worth its fee |
 | `random` mean net per run | below `steady`'s |
 | `oracle` mean payout per run | **any value is acceptable** up to the 5,400 ceiling (owner: profit is fine) |
-| **Poké per minute** (E1) | `restart1`–`3` each earn less per minute than `steady` playing on, and `restart1`, `restart2` lose Poké |
+| **Poké per minute** (E1) | `restart1`–`3` each earn less per minute than `steady` playing on, and `restart1` loses Poké (~~`restart2` too~~, dropped 2026-12-23, §9.7) |
 | a run's payout | ≤ 5,400, every run |
 | P(one run reaches the daily cap) | **0** by construction (5,500 < 30,000) |
 | draw rate | < 3% |
@@ -2897,10 +2916,28 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
 Last measured on 2026-12-23 (§9.7), on `simVersion c6614ebc`, after
-`opponentLevelGap` was re-tuned: every target passes but `restart2` loses
-Poké (+62). That one cannot pass at the 100 fee, whatever the gaps (§9.7),
-so `runs --check` exits 1 until the owner settles it. Re-run `curve` and
-`runs --check` whenever `simVersion` or the starter rules move.
+`opponentLevelGap` was re-tuned: every target passes, so `runs --check`
+exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
+starter rules move.
+
+**After rebuilding the bank** (2026-12-24, finding 5 of the
+[polish report](64-colosseum-polish.md)):
+
+1. `pnpm sim:colosseum bank --shards 3` writes the new bank. Delete the old
+   file and pin the new `simVersion` in `colosseum-bank.spec.ts`.
+2. `COLOSSEUM_ORACLE_RUNS=0 pnpm sim:colosseum runs --check --shards 3`
+   checks the levels on it. It takes about 8 minutes. Without the variable
+   it also plays the oracle, about 3 hours, and no target needs that (§9.7).
+3. If every target passes, paste the line it prints over
+   `opponentLevelGapCheckedOn` in `balance.config.ts`. If it misses, it lists
+   the missed targets and exits 1: tune `opponentLevelGap` with `curve`, then
+   go back to step 2.
+
+`colosseum-levels-checked.spec.ts` fails until step 3 is done, because the
+check is too slow for the unit suite. The line holds the `simVersion` and a
+hash of the bank file: #6785 rebuilt the bank with other fighters and
+`simVersion` did not move, so the version alone would have missed it. A run
+under 2,000 runs a bot (the oracle aside) prints no line.
 
 The economy invariants that are not statistical (§5.3) are unit specs, not
 harness targets.
@@ -2966,8 +3003,8 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 1. The player-facing word for hearts. "Hearts" is the plain word; the arena
    could use Marowak's bone emblem as the icon. *Settled:* the HUD and the
    result lines say "Hearts" (`story.colosseum.hearts`).
-2. Should the Final always ring the bell? This is moot under §2.2, where
-   control is always open.
+2. Should the Final always ring the bell? *Settled:* control is open from
+   turn 1 of every bout (§2.2).
 3. Whether the Daily Card (v1 phase 7) returns as a seeded daily army run.
    It needs no server for a local best. *Designed and approved
    2026-12-22* in §16 (#6469); the run core is built, the screen is not.
@@ -3558,7 +3595,8 @@ FLEET_TICKET_END
 ## §17 Renown
 
 _Planned 2026-12-22 for #6471 by fleet job 11247, after the owner unfroze it
-that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §17.2 holds
+that day ("unfrozen, go ahead. Plan it"). The core is built and switched off
+(§17.7); nothing shows yet. §17.2 holds
 the owner's questions; the rest is written to the recommended answers, and an
 answer that differs wins over the text. §16 is kept for the Daily Card
 (#6469), written on a branch of its own._
@@ -3718,6 +3756,19 @@ This plan does not touch `colosseum-army.ts`, `colosseum-army-receipt.ts`,
 the army picker, the presenter or the harness, where most of §15 and §16 is
 built.
 
+### §17.7 As built: the core (2026-12-24)
+
+- `lib/colosseum-renown.ts` holds the pure rules, and
+  `services/colosseum-renown.service.ts` the signals the screen and the arena
+  read: `points`, `openLooks`, `nextLook`, `flags`, `fans`, `unreadable`, and
+  `gain`, what the latest settled bout earned and the look it opened.
+  `choose()` saves an arena choice.
+- The flag colors are as painted, gold, green, violet and teal
+  (`RENOWN_FLAG_COLORS`, with the tints in `RENOWN_FLAG_TINTS`). There is no
+  red and no blue, which say whose side is whose in the pit.
+- A choice shows only while its look is open, and with the switch off every
+  signal says 0 and closed.
+
 ---
 
 ## Open items
@@ -3747,10 +3798,6 @@ Checked against the code on 2026-12-12. The #3120 children are built
   first.
 - #6473 frozen **A co-op army** (§8 M3), for the same reason (owner,
   2026-12-22).
-- none (the owner's call, reported with the 2026-12-23 re-tune) **`restart2`
-  cannot lose Poké at the 100 fee** (§9.7), so `runs --check` exits 1. Either
-  the target goes, keeping "earns less a minute than `steady`", or the fee or
-  the first two prizes change.
 - none (noted, not planned, §8 M4) Versus: army against army, or an async
   ghost army that would need an api-time endpoint.
 

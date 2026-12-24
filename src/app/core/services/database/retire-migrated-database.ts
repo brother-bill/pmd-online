@@ -118,22 +118,29 @@ export function deleteRetiredDatabase(
  * `retire` gets the Dexie database's name and must not reject. It is
  * awaited, so the delete has reached every other connection before the
  * migration goes on.
+ *
+ * `removed` hears of every database a `remove()` took away, of whatever
+ * version: since rxdb 17 that is the IndexedDB database itself, for a
+ * migration's bookkeeping (`rx-migration-state-meta-*`) and a folded
+ * collection too.
  */
 export function retireMigratedStorage<Internals, Options>(
     storage: RxStorage<Internals, Options>,
     currentVersions: Readonly<Record<string, number>>,
     retire: (dexieName: string) => Promise<unknown>,
+    removed: (dexieName: string) => void = () => undefined,
 ): RxStorage<Internals, Options> {
     return Object.assign({}, storage, {
         async createStorageInstance<RxDocType>(params: RxStorageInstanceCreationParams<RxDocType, Options>) {
             const instance = await storage.createStorageInstance(params);
             const current = Object.hasOwn(currentVersions, params.collectionName) ? currentVersions[params.collectionName] : undefined;
             const version = params.schema.version;
-            if (current === undefined || version >= current) return instance;
+            const name = dexieDatabaseName(params.databaseName, version, params.collectionName);
             const remove = instance.remove.bind(instance);
             instance.remove = async () => {
                 await remove();
-                await retire(dexieDatabaseName(params.databaseName, version, params.collectionName));
+                removed(name);
+                if (current !== undefined && version < current) await retire(name);
             };
             return instance;
         },

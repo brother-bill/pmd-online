@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import { createEnvironmentInjector, EnvironmentInjector, runInInjectionContext } from '@angular/core';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import type { Mock } from 'vitest';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } from './party-vote.service';

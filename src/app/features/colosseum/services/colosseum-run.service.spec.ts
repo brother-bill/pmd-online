@@ -11,12 +11,16 @@ import {
     readArmyReceipt,
 } from '../lib/colosseum-army-receipt';
 import { COLOSSEUM_DAILY_KEY, dailyBoutSeed, dailyRunSeed, readDailyRecord } from '../lib/colosseum-daily';
+import { COLOSSEUM_RENOWN_KEY, readRenown, writeRenown } from '../lib/colosseum-renown';
 import { frontColumn } from '../lib/colosseum-sim';
+import type { ColosseumSide } from '../lib/colosseum-types';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import type { PmdProfile } from '../../../core/services/database/database.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
+import { WardrobeOwnershipService } from '../../../core/services/wardrobe/wardrobe-ownership.service';
+import { ColosseumRenownService } from './colosseum-renown.service';
 import { ColosseumRunService } from './colosseum-run.service';
 
 /**
@@ -41,6 +45,8 @@ describe('ColosseumRunService (doc 64 v2)', () => {
     /** The game day, and what the CSPRNG draws. */
     const today = signal(DAY);
     let drawn: number;
+    /** The wardrobe milestones granted, in order. */
+    let granted: string[];
 
     beforeEach(() => {
         console.debug = () => undefined;
@@ -55,6 +61,7 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         profile = { money: CARRIED, settings: discarded } as unknown as PmdProfile;
         writes = 0;
         dirty = 0;
+        granted = [];
         today.set(DAY);
         drawn = 20261026;
         configure();
@@ -77,6 +84,15 @@ describe('ColosseumRunService (doc 64 v2)', () => {
                 },
                 { provide: SyncService, useValue: { markDirty: () => dirty++ } },
                 { provide: ServerClock, useValue: { gameDay: today.asReadonly() } },
+                {
+                    provide: WardrobeOwnershipService,
+                    useValue: {
+                        grantMilestone: (milestone: string) => {
+                            granted.push(milestone);
+                            return Promise.resolve([]);
+                        },
+                    },
+                },
             ],
         });
     }
@@ -312,6 +328,39 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         expect(again.pouch()).toEqual([]);
     });
 
+    it('plays a seed at the bell and an order on turn 1 of bout 1; a reload replays both (doc 64 §2.2)', async () => {
+        const service = await started();
+        expect(await service.grantTestItems([{ item: 'blast_seed', count: 1 }])).toBe(true);
+        expect(await service.startBout()).toBe(true);
+        const seed = service.receipt()!.boutRecord!.seed;
+        const untouched = service.openBoutPlan()!;
+        expect(service.hopInBellTurn()).toBe(1);
+        const foe = untouched.opening.find(e => untouched.sides.get(e.id) === 'blue')!.id;
+        expect(await service.useItem(seed, { turn: 0, item: 'blast_seed', target: foe })).toBe(true);
+        const used = service.openBoutPlan()!;
+        expect(await service.openHopIn(seed)).toBe(true);
+        // Opening control moves nothing in the bout; the order does.
+        expect(service.openBoutPlan()!.turns).toEqual(used.turns);
+        expect(await service.saveHopOrder(seed, { turn: 1, id: 'r0', type: 'wait' })).toBe(true);
+        const plan = service.openBoutPlan()!;
+        expect(plan.turns[0]!.some(e => e.k === 'item' && e.targets[0] === foe)).toBe(true);
+        expect(plan.turns[0]!.some(e => e.k === 'step' && e.id === 'r0')).toBe(false);
+        expect(plan.turns).not.toEqual(used.turns);
+
+        const again = await reloaded();
+        expect(again.receipt()).toEqual(service.receipt());
+        const live = again.openLiveBout()!;
+        const turns: (typeof plan.turns)[number][] = [];
+        while (!live.sim.result) turns.push(live.step());
+        expect(turns).toEqual(plan.turns);
+        // Turn 1 cannot be ordered twice, and the next turn still can.
+        expect(await again.saveHopOrder(seed, { turn: 1, id: 'r0', type: 'wait' })).toBe(false);
+        expect(await again.saveHopOrder(seed, { turn: 2, id: 'r0', type: 'wait' })).toBe(true);
+        const settled = again.openBoutPlan()!;
+        expect(await again.settle(seed)).toBe(true);
+        expect(again.receipt()!.last?.winner).toBe(settled.result.winner);
+    });
+
     describe('the Daily Card (doc 64 §16.3)', () => {
         const NEXT_DAY = '2026-10-30';
 
@@ -499,6 +548,149 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             expect(service.dailyBest()).toBeNull();
             expect(await service.startDaily()).toBe(true);
             expect(service.dailyStatus()).toBe('playing');
+        });
+    });
+
+    describe('Renown (doc 64 §17.3)', () => {
+        const switchable = BALANCE.colosseum as { renownOpen: boolean };
+        const shipped = switchable.renownOpen;
+
+        beforeEach(() => {
+            switchable.renownOpen = true;
+        });
+        afterEach(() => {
+            switchable.renownOpen = shipped;
+        });
+
+        const points = (): number | undefined => readRenown(profile.settings)?.points;
+
+        function withRenown(value: string): void {
+            profile = { ...profile, settings: { ...profile.settings, [COLOSSEUM_RENOWN_KEY]: value } };
+        }
+
+        /** The open bout ends as `winner`'s for this service, whatever its seed says. */
+        function forceWinner(service: ColosseumRunService, winner: ColosseumSide | null) {
+            const plan = service.openBoutPlan()!;
+            return vi.spyOn(service, 'openBoutPlan').mockReturnValue({ ...plan, result: { ...plan.result, winner } });
+        }
+
+        /** Seal the next bout and settle it as `winner`'s. */
+        async function fightTo(service: ColosseumRunService, winner: ColosseumSide | null): Promise<void> {
+            await toPlacement(service);
+            expect(await service.startBout()).toBe(true);
+            const forced = forceWinner(service, winner);
+            expect(await service.settle(service.receipt()!.boutRecord!.seed)).toBe(true);
+            forced.mockRestore();
+        }
+
+        it('earns each bout won its own number, the Final\'s with the payout in one save', async () => {
+            const service = await started();
+            const renown = TestBed.inject(ColosseumRenownService);
+            const { bouts, renownPerBout } = BALANCE.colosseum;
+            let total = 0;
+            for (let bout = 0; bout < bouts; bout++) {
+                await toPlacement(service);
+                const [writesBefore, dirtyBefore] = [writes, dirty];
+                await fightTo(service, 'red');
+                total += renownPerBout[bout]!;
+                // The seal, and the settle with its Renown.
+                expect(writes).toBe(writesBefore + 2);
+                expect(dirty).toBe(dirtyBefore + 2);
+                expect(points()).toBe(total);
+                expect(renown.points()).toBe(total);
+                expect(renown.gain()).toEqual({ points: renownPerBout[bout], opened: total - renownPerBout[bout]! < 10 && total >= 10 ? 'flags' : null });
+            }
+            expect(total).toBe(25);
+            const r = service.receipt()!;
+            expect(r).toMatchObject({ paid: true, run: { endReason: 'champion' } });
+            expect(r.run.payout).toBeGreaterThan(0);
+            expect(profile.money).toBe(AFTER_FEE + r.run.payout!);
+        });
+
+        it('takes nothing away for a loss, a draw or a cash out', async () => {
+            const service = await started();
+            const renown = TestBed.inject(ColosseumRenownService);
+            await fightTo(service, 'red');
+            expect(points()).toBe(1);
+            await fightTo(service, 'blue');
+            expect(points()).toBe(1);
+            expect(renown.gain()).toBeNull();
+            await fightTo(service, null);
+            expect(points()).toBe(1);
+            await toPlacement(service);
+            expect(await service.cashOut()).toBe(true);
+            expect(points()).toBe(1);
+        });
+
+        it('keeps what a card called off had earned', async () => {
+            const service = await started();
+            await fightTo(service, 'red');
+            const receipt = { ...service.receipt()!, simVersion: 'another-build' };
+            profile = { ...profile, settings: { ...profile.settings, [COLOSSEUM_ARMY_RUN_KEY]: JSON.stringify(receipt) } };
+            await service.refresh();
+            expect(service.receipt()).toMatchObject({ paid: true, run: { endReason: 'calledOff' } });
+            expect(points()).toBe(1);
+        });
+
+        it('earns a bout once: a double click, a later settle and another tab add nothing', async () => {
+            const tab = await started();
+            expect(await tab.startBout()).toBe(true);
+            const { seed } = tab.receipt()!.boutRecord!;
+            const service = await reloaded();
+            forceWinner(tab, 'red');
+            forceWinner(service, 'red');
+            // Both clicks leave before either is saved.
+            expect(await Promise.all([service.settle(seed), service.settle(seed)])).toEqual([true, false]);
+            expect(points()).toBe(1);
+            expect(await service.settle(seed)).toBe(false);
+            // The other tab still shows the bout as open.
+            expect(tab.receipt()!.boutRecord?.seed).toBe(seed);
+            expect(await tab.settle(seed)).toBe(false);
+            expect(points()).toBe(1);
+        });
+
+        it('settles and pays over an unreadable record, and leaves it as it is', async () => {
+            withRenown('not json');
+            const service = await started();
+            const renown = TestBed.inject(ColosseumRenownService);
+            await fightTo(service, 'red');
+            expect(service.receipt()!.last).toMatchObject({ bout: 0, outcome: 'win' });
+            await toPlacement(service);
+            const { purse } = service.receipt()!.run;
+            expect(purse).toBeGreaterThan(0);
+            expect(await service.cashOut()).toBe(true);
+            expect(profile.money).toBe(AFTER_FEE + purse);
+            expect(profile.settings![COLOSSEUM_RENOWN_KEY]).toBe('not json');
+            expect(renown.unreadable()).toBe(true);
+            expect(renown.gain()).toBeNull();
+        });
+
+        it('grants a worn look the moment a gain opens it, and again on the next entry', async () => {
+            withRenown(writeRenown({ points: 39, flags: 'teal', fans: false }));
+            const service = await started();
+            expect(granted).toEqual([]);
+            await fightTo(service, 'red');
+            expect(TestBed.inject(ColosseumRenownService).gain()).toEqual({ points: 1, opened: 'sash' });
+            expect(readRenown(profile.settings)).toEqual({ points: 40, flags: 'teal', fans: false });
+            expect(granted).toEqual(['colosseum-sash']);
+            await reloaded();
+            expect(granted).toEqual(['colosseum-sash', 'colosseum-sash']);
+        });
+
+        it('earns, grants and writes nothing with the switch off', async () => {
+            switchable.renownOpen = false;
+            const service = await started();
+            await fightTo(service, 'red');
+            expect(service.receipt()!.last?.outcome).toBe('win');
+            expect(profile.settings).not.toHaveProperty([COLOSSEUM_RENOWN_KEY]);
+            expect(TestBed.inject(ColosseumRenownService).points()).toBe(0);
+
+            const record = writeRenown({ points: 249, flags: 'gold', fans: true });
+            withRenown(record);
+            await service.enter();
+            await fightTo(service, 'red');
+            expect(profile.settings![COLOSSEUM_RENOWN_KEY]).toBe(record);
+            expect(granted).toEqual([]);
         });
     });
 });

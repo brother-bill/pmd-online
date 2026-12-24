@@ -701,6 +701,22 @@ pattern (`party-session.service.ts:258-261`):
 - The owner leaving (or the party dropping) fades the visitor back to their
   own plot with one authored line.
 
+**The home of the furniture packs** (2026-12-23). A host who furnished it
+sends it along in the same snapshot, as `pack` (`HomePackSchema`: rooms,
+openings and pieces, 48 KB at most, and nothing else of the save). An older
+client drops the key and shows the old rooms, and so does a visitor whose
+device has no 3D. Everyone else walks into it from the host's door
+(`PackVisitDialogComponent`):
+
+- Doors, drawers, lamps and seats work for that visit only, and the party
+  members inside one home see each other and what they use
+  (`RoomSyncService`, kept apart by whose home it is). Nothing can be moved.
+- When the host saves a change, the visitor is shown it and stays where they
+  stand; one who was sitting gets up. When the host leaves, the visitor is
+  let out.
+- A host who has put no furniture in the new home is still visited in the old
+  rooms, and so are the model homes.
+
 The ordinary live visit touches no save and needs no server. A visitor who
 has never signed in can visit; a guest owner can host. Friend deeds and
 own-plot edits require the account layer (§6.4).
@@ -733,6 +749,29 @@ Routes, in the `PmdController` under its class-level `JwtAuthGuard`
   accepted friend (`pmd_friend`, doc 19 §4); otherwise 404, never 403 (do not
   confirm a home exists).
 - `DELETE /api/pmd/homes/mine` — go private.
+
+**The visitor setting is retried until the server has it** (2026-12-24).
+`HomeService.setVisibility` notes the change for the account before it sends
+anything (`features/home/lib/visitor-setting.ts`), and only the answer to
+that very change clears the note. `HomeVisitorRetryService` sends an
+unconfirmed one again:
+
+- at a start, a sign-in and a return to online, and after a try with no
+  answer three times more (`BALANCE.homeVisitorRetry`), then not until the
+  next of those. A confirmed setting sends nothing.
+- The note is in localStorage, one key per account, not in the save: it is
+  about the account's copy on the server, and a save can be restored, reset
+  or swapped for another account's while the note has to stay. It holds the
+  setting, an id per change, the save slot and whether it is still owed.
+- Writes to the server's copy go one at a time, so a publish still out
+  cannot land after the take-down that followed it.
+- A removal needs only the account's session. A home is published only from
+  that account's own reconciled save, in the slot the change was made in.
+- When another save has taken the place of the one the change was made in
+  and the two disagree, the setting that lets in fewer people stands, in the
+  note and in the save.
+- An account with no note yet whose save says private sends one take-down,
+  and its confirmed note keeps later starts quiet.
 
 Client: the road sign's **Directory** tab (sign-in gated for the *friends*
 filter, public browse open to guests) lists homes; picking one loads the

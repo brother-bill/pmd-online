@@ -43,6 +43,8 @@ interface StoredSettings {
     chatLayout?: ChatLayout;
     /** Written only while Xbox — see `touchFaceLayout`. */
     touchFaceLayout?: TouchFaceLayout;
+    /** Written only while D-pad — see `touchPad`. */
+    touchPad?: TouchPad;
     /** Written only while off — see `warnFriendlyFire`. */
     warnFriendlyFire?: boolean;
 }
@@ -107,6 +109,19 @@ export function isTouchFaceLayout(value: unknown): value is TouchFaceLayout {
 }
 
 /**
+ * Settings → Controls, "Touch controls": what the touch deck steers with
+ * (player request #7600, owner 2026-12-23). Stick, the default, floats to the
+ * thumb; D-pad is a fixed cross in its place that a plain tap steps.
+ */
+export type TouchPad = 'stick' | 'dpad';
+export const TOUCH_PAD_CHOICES: readonly TouchPad[] = ['stick', 'dpad'];
+export const TOUCH_PAD_DEFAULT: TouchPad = 'stick';
+
+export function isTouchPad(value: unknown): value is TouchPad {
+    return (TOUCH_PAD_CHOICES as readonly unknown[]).includes(value);
+}
+
+/**
  * Whether a touch screen shows its deck: always on Always, and on Auto while
  * the last input was a touch (`InputDeviceService.isTouch`). Never, on
  * either, while the player has hidden it with the shortcut
@@ -150,6 +165,7 @@ export class UiSettingsService {
     private readonly _chatUi = signal<ChatUi>(CHAT_UI_DEFAULT);
     private readonly _chatLayout = signal<ChatLayout | undefined>(undefined);
     private readonly _touchFaceLayout = signal<TouchFaceLayout>(TOUCH_FACE_LAYOUT_DEFAULT);
+    private readonly _touchPad = signal<TouchPad>(TOUCH_PAD_DEFAULT);
     private readonly _warnFriendlyFire = signal(true);
     private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
@@ -248,6 +264,9 @@ export class UiSettingsService {
      */
     readonly touchFaceLayout = this._touchFaceLayout.asReadonly();
 
+    /** What the touch deck steers with (`TouchPad`): the stick, the default, or a D-pad. */
+    readonly touchPad = this._touchPad.asReadonly();
+
     /**
      * Settings → Controls, "Warn before moves that hit my team" (owner
      * request 2026-12-09). On, the default: a move that would catch a
@@ -294,6 +313,9 @@ export class UiSettingsService {
                 this._chatLayout.set(parseChatLayout(stored.chatLayout));
                 if (isTouchFaceLayout(stored.touchFaceLayout)) {
                     this._touchFaceLayout.set(stored.touchFaceLayout);
+                }
+                if (isTouchPad(stored.touchPad)) {
+                    this._touchPad.set(stored.touchPad);
                 }
                 if (stored.warnFriendlyFire === false) {
                     this._warnFriendlyFire.set(false);
@@ -384,6 +406,12 @@ export class UiSettingsService {
         this.persist();
     }
 
+    setTouchPad(value: TouchPad): void {
+        if (!isTouchPad(value)) return;
+        this._touchPad.set(value);
+        this.persist();
+    }
+
     /** The effective dungeon HUD prefs for this layout (doc 69 §3.1). */
     dungeonHudPrefs(phone: boolean): DungeonHudPrefs {
         return resolveDungeonHudPrefs({ ...this.situationalHud(), ...this._dungeonHud() }, phone);
@@ -450,6 +478,7 @@ export class UiSettingsService {
                     ...(this._touchFaceLayout() === TOUCH_FACE_LAYOUT_DEFAULT
                         ? {}
                         : { touchFaceLayout: this._touchFaceLayout() }),
+                    ...(this._touchPad() === TOUCH_PAD_DEFAULT ? {} : { touchPad: this._touchPad() }),
                     ...(this._warnFriendlyFire() ? {} : { warnFriendlyFire: false }),
                 } satisfies StoredSettings),
             );

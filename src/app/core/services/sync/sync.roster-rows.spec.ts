@@ -1,0 +1,366 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
+import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
+import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
+import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
+import { startPmdAuth } from '../auth/pmd-auth.providers';
+import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
+import { DatabaseService } from '../database/database.service';
+import { SaveService } from '../save/save.service';
+import { readRosterRows } from './roster-rows/roster-rows-record';
+import { ROSTER_ROWS_SYNC } from './roster-rows/roster-rows-sync';
+import { RosterRowsService } from './roster-rows/roster-rows.service';
+import { FakeRosterServer, closeRosterSaves, fastRosterRows, openRosterSave } from './roster-rows/roster-rows.testing';
+import { TransferNoticeService } from '../transfer/transfer-notice.service';
+import { readLastSynced } from './last-synced';
+import { progressHash, saveContentHash } from './save-content';
+import { readParkedSave, writeSaveOwner } from './save-owner';
+import { SyncService } from './sync.service';
+
+/**
+ * The roster as rows beside the save (doc 96 §9 steps 6 and 7, #7237 R-6,
+ * R-7): its changes go up as rows while the save PUT still carries the whole
+ * roster, and a restore reads the save without it and the rows after it.
+ *
+ * The real `SyncService`, `SaveService`, `RosterRowsService` and cookie
+ * session over a real RxDB save, against an api-time that keeps rows (or does
+ * not) and applies an unmarked PUT to them, as doc 96 §5.1 says.
+ */
+
+const A = { id: 696, email: 'a@example.com' };
+
+type Put = PmdSaveBlob & { rosterRows?: string };
+
+describe('SyncService: the roster as rows', () => {
+    let auth: FakeAuthServer;
+    let api: FakeRosterServer;
+    /** Does this api-time keep rows? */
+    let keepsRows: boolean;
+    let cloud: PmdSaveBlob | null;
+    let puts: Put[];
+    let gets: string[];
+    let restore: () => void;
+    let putStatus: number;
+
+    const said = () => (keepsRows ? { rosterRows: api.said, slotRevision: api.generation } : {});
+
+    function serve({ method, url, body }: SaveApiRequest): PmdApiAnswer | 'offline' | Promise<PmdApiAnswer | 'offline'> {
+        if (url.includes('/pmd/roster')) return keepsRows ? api.respond({ method, url, body }) : { status: 404, body: {} };
+        if (!url.includes('/pmd/save')) return { body: {} };
+        if (method === 'GET') {
+            gets.push(url);
+            const asRows = new URL(url, 'https://api.test').searchParams.has('rows');
+            const roster = asRows ? [] : [...api.rows.values()].flatMap(row => (row.entry ? [row.entry] : []));
+            return { body: { blob: cloud && keepsRows ? { ...cloud, roster } : cloud, accountId: auth.user?.id, ...said() } };
+        }
+        puts.push(body as Put);
+        if (putStatus !== 200) return { status: putStatus, body: {} };
+        const { rosterRows, ...blob } = body as Put;
+        cloud = blob;
+        if (keepsRows && rosterRows === undefined) api.storeWhole(blob.roster);
+        return { body: { savedAt: blob.savedAt, accountId: auth.user?.id, ...said() } };
+    }
+
+    beforeEach(async () => {
+        localStorage.clear();
+        restore = fastRosterRows();
+        auth = { user: A, refreshStatus: 401 };
+        api = new FakeRosterServer();
+        keepsRows = true;
+        cloud = null;
+        puts = [];
+        gets = [];
+        putStatus = 200;
+        const { db } = await openRosterSave();
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([]),
+                ...provideFakeAuthSession(auth),
+                ...provideFakePmdSave(serve),
+                { provide: PAGE_RELOAD, useValue: vi.fn() },
+                { provide: DatabaseService, useValue: db },
+                { provide: ROSTER_ROWS_SYNC, useExisting: RosterRowsService },
+            ],
+        });
+        TestBed.inject(RosterRowsService).start();
+        await save().updateProfile({ teamName: 'Team 696', quizCompletedAt: '2026-11-01T10:00:00.000Z' });
+        await save().addToRoster('Pikachu', 5);
+    });
+
+    afterEach(async () => {
+        TestBed.inject(RosterRowsService).pause();
+        TestBed.resetTestingModule();
+        await closeRosterSaves();
+        restore();
+        vi.restoreAllMocks();
+        localStorage.clear();
+    });
+
+    const save = () => TestBed.inject(SaveService);
+
+    /** Signed in from boot with a save of A's own; its reconcile pushes it, the cloud being empty. */
+    async function boot(): Promise<SyncService> {
+        writeSaveOwner(A.id);
+        localStorage.setItem(LAST_USER_HINT_KEY, JSON.stringify({ id: A.id }));
+        TestBed.inject(PmdAuthService);
+        TestBed.runInInjectionContext(startPmdAuth);
+        const sync = TestBed.inject(SyncService);
+        expect(await sync.settled()).toBe(true);
+        return sync;
+    }
+
+    const started = () => vi.waitFor(() => expect(readRosterRows()?.started).toBe(true));
+
+    it('starts from an ordinary PUT, then sends each change as a row and the roster in every PUT', async () => {
+        const sync = await boot();
+        expect(puts).toHaveLength(1);
+        expect(puts[0]).not.toHaveProperty('rosterRows');
+        await started();
+        expect(api.batches).toEqual([]);
+
+        const { id } = await save().addToRoster('Vulpix', 7);
+        expect(await sync.pushSnapshot()).toBe(true);
+        // The row was up before the PUT that says so.
+        expect(api.changes.map(change => change.id)).toEqual([id]);
+        expect(puts).toHaveLength(2);
+        expect(puts[1]!.rosterRows).toBe('push');
+        expect(puts[1]!.roster.map(entry => entry.species).sort()).toEqual(['Pikachu', 'Vulpix']);
+    });
+
+    it('sends the PUT whole and unmarked when the rows do not get through, and starts over from it', async () => {
+        const sync = await boot();
+        await started();
+        const { epoch } = readRosterRows()!;
+        api.refuse.push('offline', 'offline', 'offline', 'offline', 'offline', 'offline');
+        const { id } = await save().addToRoster('Vulpix', 7);
+        expect(await sync.pushSnapshot()).toBe(true);
+        expect(puts[1]).not.toHaveProperty('rosterRows');
+        expect(api.entry(id)).toBeTruthy();
+        await vi.waitFor(() => expect(readRosterRows()).toMatchObject({ started: true }));
+        expect(readRosterRows()!.epoch).not.toBe(epoch);
+    });
+
+    it('sends no rows and marks no PUT on a server without them', async () => {
+        keepsRows = false;
+        const sync = await boot();
+        await save().addToRoster('Vulpix', 7);
+        expect(await sync.pushSnapshot()).toBe(true);
+        expect(puts).toHaveLength(2);
+        for (const put of puts) expect(put).not.toHaveProperty('rosterRows');
+        expect(api.batches).toEqual([]);
+        expect(readRosterRows()).toBeNull();
+    });
+
+    it('goes back to whole PUTs when the server is rolled back to a build without rows', async () => {
+        const sync = await boot();
+        await started();
+        keepsRows = false;
+        await save().addToRoster('Vulpix', 7);
+        expect(await sync.pushSnapshot()).toBe(true);
+        expect(puts.at(-1)).not.toHaveProperty('rosterRows');
+        expect(puts.at(-1)!.roster).toHaveLength(2);
+        expect(readRosterRows()).toBeNull();
+    });
+
+    it('sends nothing for a guest', async () => {
+        auth.user = null;
+        TestBed.inject(PmdAuthService);
+        TestBed.runInInjectionContext(startPmdAuth);
+        const sync = TestBed.inject(SyncService);
+        await sync.settled();
+        await save().addToRoster('Vulpix', 7);
+        expect(await sync.pushSnapshot()).toBe(false);
+        await new Promise(resolve => setTimeout(resolve, 60));
+        expect(puts).toEqual([]);
+        expect(api.batches).toEqual([]);
+    });
+
+    it('a restore of the cloud save pushes no deletion', async () => {
+        const sync = await boot();
+        await started();
+        const mine = (await save().getRoster())[0]!.id;
+        const theirs = { ...cloud!, roster: [{ ...cloud!.roster[0]!, id: 'from-the-cloud' }], savedAt: '2027-01-01T00:00:00.000Z' };
+        api.storeWhole(theirs.roster);
+        await sync.restoreFromServer(theirs);
+        await started();
+        await new Promise(resolve => setTimeout(resolve, 60));
+        expect((await save().getRoster()).map(entry => entry.id)).toEqual(['from-the-cloud']);
+        expect(api.batches).toEqual([]);
+        expect(mine).not.toBe('from-the-cloud');
+
+        await save().updateRosterEntry('from-the-cloud', { level: 6 });
+        await vi.waitFor(() => expect(api.entry('from-the-cloud')).toMatchObject({ level: 6 }));
+    });
+
+    it('picks the push up at the next boot that finds both sides in sync', async () => {
+        const sync = await boot();
+        await started();
+        TestBed.inject(RosterRowsService).pause();
+        const { id } = await save().addToRoster('Vulpix', 7);
+        // The cloud has the save as it was synced; this device has one Pokémon more, so it pushes.
+        expect(await sync.pushSnapshot()).toBe(true);
+        expect(api.entry(id)).toBeTruthy();
+        expect(puts.at(-1)!.rosterRows).toBe('push');
+    });
+
+    // ─── the pull (doc 96 §13) ───
+
+    const ids = async () => (await save().getRoster()).map(entry => entry.id);
+    const rowIds = () => [...api.rows.values()].filter(row => row.entry).map(row => row.id).sort();
+
+    /** Another device's save in the cloud: `count` Pokémon of its own, as rows. */
+    async function theirCloud(count: number, savedAt = '2027-01-01T00:00:00.000Z'): Promise<PmdSaveBlob> {
+        const mine = await TestBed.inject(SyncService).buildSaveBlob();
+        const roster = Array.from({ length: count }, (_, index) => ({
+            ...mine.roster[0]!, id: `cloud-${String(index).padStart(4, '0')}`, partySlot: index === 0 ? 0 : -1, level: 9,
+        }));
+        const { verifiedBase: _none, ...blob } = mine;
+        api.storeWhole(roster);
+        cloud = { ...blob, roster, savedAt };
+        return cloud;
+    }
+
+    /** A new install: nothing played here yet. */
+    async function emptyDevice(): Promise<void> {
+        await save().resetSave();
+    }
+
+    it('restores a save whose roster comes in pages, and pushes none of it back', async () => {
+        await theirCloud(7);
+        await emptyDevice();
+        api.pageSize = 3;
+        await boot();
+        expect(gets).toEqual(['/api/pmd/save?rows=true']);
+        expect(api.pulls).toHaveLength(3);
+        expect(await ids()).toEqual(rowIds());
+        await started();
+        await new Promise(resolve => setTimeout(resolve, 60));
+        expect(api.batches).toEqual([]);
+        expect(puts).toEqual([]);
+        // Read once: the push goes on from where the restore read to.
+        expect(api.pulls).toHaveLength(3);
+    });
+
+    it('restores a full roster with one write, not one a Pokémon', async () => {
+        await theirCloud(1_000);
+        await emptyDevice();
+        const { pmdRoster } = await TestBed.inject(DatabaseService).collections();
+        const bulk = vi.spyOn(pmdRoster, 'bulkInsert');
+        const single = vi.spyOn(pmdRoster, 'insert');
+        await boot();
+        expect(api.pulls).toHaveLength(10);
+        expect(await ids()).toHaveLength(1_000);
+        expect(bulk).toHaveBeenCalledTimes(1);
+        expect(single).not.toHaveBeenCalled();
+    });
+
+    it('imports a save that lists one Pokémon twice, once', async () => {
+        const blob = await TestBed.inject(SyncService).buildSaveBlob();
+        const [entry] = blob.roster;
+        await save().importBlob({ ...blob, roster: [entry!, { ...entry!, level: 12 }] });
+        expect(await save().getRoster()).toEqual([expect.objectContaining({ id: entry!.id, level: 12 })]);
+    });
+
+    it('replaces nothing when a page gets no answer, and restores at the next try', async () => {
+        await theirCloud(7);
+        await emptyDevice();
+        api.pageSize = 3;
+        api.refusePulls.push(null, 'offline');
+        const sync = await boot();
+        expect(await ids()).toEqual([]);
+        expect(puts).toEqual([]);
+        expect(await sync.readyForPlay()).toBe('ready');
+        expect(await ids()).toEqual(rowIds());
+    });
+
+    it('takes a Pokémon that changed or left between two pages as it is at the end', async () => {
+        await theirCloud(5);
+        await emptyDevice();
+        api.pageSize = 2;
+        api.pageRead = () => {
+            api.pageRead = null;
+            api.put({ ...api.entry('cloud-0000')!, level: 33 });
+            api.put(null, 'cloud-0001');
+        };
+        await boot();
+        expect(await ids()).toEqual(['cloud-0000', 'cloud-0002', 'cloud-0003', 'cloud-0004']);
+        expect((await save().getRoster())[0]).toMatchObject({ level: 33 });
+    });
+
+    it('asks for the save again when the slot is replaced between the save and its rows', async () => {
+        await theirCloud(3);
+        await emptyDevice();
+        api.refusePulls.push({ status: 409, body: { code: 'save.superseded', generation: 1 } });
+        await boot();
+        expect(gets).toHaveLength(2);
+        expect(await ids()).toEqual(rowIds());
+    });
+
+    it('asks for the whole save from a server whose rows it cannot read', async () => {
+        await theirCloud(3);
+        await emptyDevice();
+        api.refusePulls.push({ status: 404, body: {} });
+        await boot();
+        expect(gets).toEqual(['/api/pmd/save?rows=true', '/api/pmd/save']);
+        expect(await ids()).toEqual(rowIds());
+    });
+
+    it('asks for an old server\'s save once, roster and all', async () => {
+        await theirCloud(3);
+        keepsRows = false;
+        await emptyDevice();
+        await boot();
+        expect(gets).toHaveLength(1);
+        expect(api.pulls).toEqual([]);
+        expect(await ids()).toEqual(rowIds());
+    });
+
+    it('adopts the slot\'s new save, all its rows, when a row push is told it was replaced', async () => {
+        const sync = await boot();
+        await started();
+        api.rows.clear();
+        api.generation = 4;
+        await theirCloud(5);
+        await save().addToRoster('Vulpix', 7);
+        await vi.waitFor(async () => expect(await ids()).toEqual(rowIds()));
+        await sync.settled();
+        await vi.waitFor(() => expect(readRosterRows()).toMatchObject({ generation: 4, started: true }));
+        expect(TestBed.inject(TransferNoticeService).notice()?.key).toBe('transfer.sync.adopted');
+        expect(puts).toHaveLength(1);
+        // The refused batch, and nothing of the save that was replaced after it.
+        expect(api.batches).toHaveLength(1);
+    });
+
+    it('reads another account\'s rows from the start, and keeps this account\'s save whole on the device', async () => {
+        await boot();
+        await started();
+        const mine = await save().getRoster();
+        api.rows.clear();
+        await theirCloud(4);
+        api.pulls.length = 0;
+        auth.user = { id: 7, email: 'b@example.com' };
+        api.account = 7;
+        const before = api.batches.length;
+        TestBed.inject(PmdAuthService).recheckSession();
+        await vi.waitFor(async () => expect(await ids()).toEqual(rowIds()));
+        expect(api.pulls[0]).toBe(0);
+        expect((readParkedSave(A.id)!.blob as PmdSaveBlob).roster.map(entry => entry.id)).toEqual(mine.map(entry => entry.id));
+        await vi.waitFor(() => expect(readRosterRows()).toMatchObject({ account: 7, started: true }));
+        expect(api.batches).toHaveLength(before);
+    });
+
+    it('takes in what another device pushed with the next PUT, and has nothing to send for it', async () => {
+        const sync = await boot();
+        await started();
+        api.put({ ...cloud!.roster[0]!, id: 'theirs', species: 'Eevee', dexNo: 133, partySlot: -1 });
+        expect(await sync.pushSnapshot()).toBe(true);
+        await vi.waitFor(async () => expect(await ids()).toContain('theirs'));
+        await vi.waitFor(async () => {
+            const local = await sync.buildSaveBlob();
+            expect(readLastSynced()).toMatchObject({ contentHash: saveContentHash(local), progressHash: progressHash(local) });
+        });
+        expect(api.batches).toEqual([]);
+    });
+});

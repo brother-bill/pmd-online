@@ -113,8 +113,10 @@ bossRecruitChance = 20%                        // base, per user spec
   The roll is `bossRecruitRoll`, a hash of the shared run seed, so the
   whole party draws the same number.
 
-- A swarm boss (`boss.count` above 1, Tiny Woods' Bidoof ×2) never rolls,
-  and nor does a guardian the party passes without a fight.
+- A swarm boss (`boss.count` above 1: Tiny Woods' Bidoof ×2, Mt. Steel's
+  Meltan ×4) never rolls, and nor does a guardian the party passes without a
+  fight. Each member of a swarm still rolls the shiny coat and gets the
+  shiny cue, so a shiny one sparkles and then does not ask (Open items).
 - A boss that rolled shiny (§1, `BALANCE.shinyBossChance`) skips the roll:
   beaten on a first clear or a revisit, it always asks to join, and joins
   shiny (owner, 2026-12-06, #5810: a boss cannot be rescued, so a failed
@@ -340,6 +342,10 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 
 ## Open items
 
-- none (nothing left undone: every box in the Definition of done shipped,
+- none (built: every box in the Definition of done shipped,
   and the 2026-12-03 odds audit, #5448, holds §2, §3 and §5 to the code in
   `odds-claims.spec.ts`)
+- none (the owner's decision, no ticket yet) Whether a shiny member of a
+  swarm boss should ask to join. A player beat a shiny Bidoof in Tiny Woods
+  on 2026-12-23 and expected an offer. Today none comes, on any visit
+  (`BossFloor.maybeRecruitBoss`), and the wiki says so.

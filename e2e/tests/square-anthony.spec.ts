@@ -1,4 +1,4 @@
-import type { Page, Locator } from '@playwright/test';
+import type { CDPSession, Page, Locator } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { plainStoryText } from '../helpers/tutorial-story';
 import { waitForPlayerControl } from '../helpers/walk';
@@ -41,6 +41,8 @@ async function readAndClose(dialog: Locator, text: string): Promise<void> {
     await next.press('Enter');
     await expect(dialog).toBeHidden();
 }
+
+test.describe.configure({ mode: 'serial' });
 
 test('the square Anthony neighbour owns real replies, its cycle and saved answers', async ({ game }) => {
     // Retain the shared suite's original 90s/retries 0; no test timeout override,
@@ -94,5 +96,65 @@ test('the square Anthony neighbour owns real replies, its cycle and saved answer
     expect(after[LEGACY]).toBe(before[LEGACY]);
     await test.info().attach('Anthony saved choices', {
         body: JSON.stringify({ before, after }, null, 2), contentType: 'application/json',
+    });
+});
+
+/**
+ * The same question on the phone that reported it frozen (384x667, upright,
+ * 2026-12-22), answered with the on-screen buttons alone. The box's backdrop
+ * lies over the whole touch deck, so what only a browser shows is that a real
+ * finger on A or the stick still reaches it: hit testing through the
+ * backdrop, and the touch, pointer and mouse events one finger makes. The
+ * rules are `touch-deck-question.spec.ts`'s.
+ */
+test.describe('on a phone', () => {
+    // A new visit, so his first line is the question again.
+    test.use({ resetOptions: { rebuild: true } });
+
+    test('phone: the on-screen A and stick answer the question', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await page.setViewportSize({ width: 384, height: 667 });
+        const cdp: CDPSession = await page.context().newCDPSession(page);
+        const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
+            cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+        const centre = async (selector: string): Promise<{ x: number; y: number }> => {
+            const box = await page.locator(selector).boundingBox();
+            if (!box) throw new Error(`${selector} is not on screen`);
+            return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        };
+        try {
+            await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+            await expect(page.locator('app-touch-controls .face-a')).toBeVisible();
+            await waitForPlayerControl(page);
+            const dialog = page.locator('app-story-text-dialog');
+            const line = dialog.locator('.story-line:not(.story-line-sizer)');
+            const options = dialog.locator('.choice-option');
+            const pressA = async () => {
+                const at = await centre('app-touch-controls .face-a');
+                await touch('touchStart', at);
+                await touch('touchEnd');
+            };
+
+            const talk = interact(page);
+            await expect(options).toHaveCount(2);
+            await expect(options.nth(0)).toBeFocused();
+            const stick = await centre('app-touch-controls .stick-base');
+            await touch('touchStart', stick);
+            await touch('touchMove', { x: stick.x, y: stick.y + 60 });
+            await expect(options.nth(1)).toBeFocused();
+            await touch('touchEnd');
+            await pressA();
+            await expect(line).toHaveText(plainStoryText(COPY.reply.yes));
+            await expect(dialog.locator('.advance-hint')).toHaveClass(/\bready\b/);
+            await pressA();
+            await expect(dialog).toBeHidden();
+            expect(await talk).toBe(true);
+            await waitForPlayerControl(page);
+            expect((await choices(page))[CHOICE]).toBe('yes');
+        } finally {
+            await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+            await cdp.detach();
+        }
     });
 });

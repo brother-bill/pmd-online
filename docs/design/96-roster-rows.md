@@ -1,11 +1,11 @@
 # 96. The roster as server rows: the change protocol, old clients and what the migration needs
 
 _Provenance: **a design, approved by the owner on 2026-12-21 with the
-conflict rule of §4.1 (§11); nothing built yet** (fleet job 10780,
+conflict rule of §4.1 (§11); the contract (R-1), the client's push (R-6, §12) and its pull (R-7, §13) are built** (fleet job 10780,
 2026-12-20, ticket #7237: "Plan back to the owner before code").
 It builds doc 93 §6's option C, which the owner chose, on the production
 figures the owner ran on 2026-12-20 (the superproject's
-`records/fleet/2026-12-20-roster-rows-measurement.md`, #7237 step 1). **Nothing is built and nothing in production changes.** The
+`records/fleet/2026-12-20-roster-rows-measurement.md`, #7237 step 1). Nothing in production had changed when it was written. The
 code was read at api-time `origin/main` `308db357`, pmd-contracts `2747523`
 and pmd-online `b333f8400`; line numbers are from those commits and will
 drift. Choices the brief left open are marked **(decided)** and the owner
@@ -679,6 +679,98 @@ So:
   the go-ahead for R-3 (§8.1): that ticket raises its own owner gate before
   its migration merges, and running it in production is the owner's too.
 
+## §12 The client's push as built (R-6, 2026-12-22)
+
+`src/app/core/services/sync/roster-rows/`: `RosterRowsService` decides when
+the push runs, `roster-rows-replication.ts` is the push, in a chunk of its
+own. `SyncService` reaches it through the `ROSTER_ROWS_SYNC` seam, which does
+nothing without `provideRosterRows()`. The route is the contract's
+`POST /pmd/roster/changes` (§3.1 calls it `PATCH /pmd/roster`). Where the
+build says more than §6, or something else:
+
+- **A PUT is marked `rosterRows: 'push'` only when the rows are up to date.**
+  A save PUT first sends what waits, for at most
+  `BALANCE.rosterRows.putWaitMs`. When that does not get through, the PUT goes
+  unmarked, the server makes the rows from its roster (§5.1), and the push
+  starts over from that PUT. A marked PUT over rows that are behind would be a
+  save whose newest Pokémon no backup holds, since `GET` builds the roster
+  from the rows (§5.2). A fork ("Keep this device's save") is never marked.
+- **The first start sends nothing** when both sides are alike: the entries
+  the PUT or the `GET` agreed on are recorded as the server's, instead of
+  being sent to be answered `unchanged`. After a `GET`, an entry that differs
+  is sent with no base, so the server's newer row wins.
+- **A replaced save starts a new run** (§6.3's danger, which R-6 already
+  meets because a restore still wipes documents until R-7). The slot's record
+  (`pmd.sync.rosterRows`) is removed before the first document is, in every
+  tab, each send asks for it again, and a delete of a Pokémon the new run
+  never saw is not sent.
+- **No leader election.** Each tab pushes over the same bookkeeping, and the
+  server answers a change it already has `unchanged`. A leader frozen in the
+  background would hold every row back.
+- **`roster.foreign` leaves the Pokémon on the device.** The contract says to
+  drop it. A PUT that meets the same Pokémon leaves it and tells the player
+  how to reach support (owner, 2026-12-19), and until R-7 both run side by
+  side. It is kept with no row, as one over the cap is.
+- **Adopted rows can break the party's slots** (each row brings its own
+  `partySlot`), so `SaveService.settlePartySlots` leaves one Pokémon a slot
+  and always a leader.
+- **Nothing is sent during floor play** or from a hidden page, except with a
+  PUT. Otherwise a batch waits `settleMs` for company, and `gapMs` after the
+  one before it.
+
+## §13 The client's pull and restore as built (R-7, 2026-12-24)
+
+`roster-rows-read.ts` reads pages (`GET /pmd/roster`), for both of its users:
+the restore (`RosterRowsService.readRoster`) and the incremental pull
+(`RosterRowsReplication.pull`). Where the build says more than §6, or
+something else:
+
+- **The whole roster is read before anything on the device is touched**, not
+  into the emptied collection (§6.3 steps 2 to 4). `GET /pmd/save?rows=true`
+  brings the save without its roster, `readRoster` reads every page after it,
+  and only then does the reconcile weigh the save, ask about it or restore it.
+  A page with no answer makes the whole pull "no answer", which pushes and
+  replaces nothing. So every path that takes a server save (a new install, a
+  superseded slot, a reset elsewhere, a slot switch's page load, another
+  account's sign-in, the recovery screen) reads the roster the same way, and
+  `sync/save-owner.ts`'s rules did not change. No collection storage is
+  removed: §12's record already keeps a wipe from being pushed.
+- **The first read of a page is from 0; later ones ask only for what came
+  after** the copy in memory. A checkpoint older than a minute reads the save
+  again, and at the cap that was ten pages each time. Another account or
+  generation, a `seq` that went back, or a 410 reads from 0.
+- **`importBlob` writes the roster as one bulk remove and one bulk insert.**
+  The pull's checkpoint for the new run is where the restore read to, so
+  nothing restored is read again or pushed back.
+- **The incremental pull is RxDB's downstream** beside the push. It runs when
+  a save PUT's or a reconcile's answer names a higher `seq` than this device
+  has read, and when the page is looked at again (at most every `gapMs`);
+  never during floor play or from a hidden page. No answer means nothing was
+  pulled, and the push does not wait on it. A Pokémon with a change here that
+  is not up yet is left to the push, where the server's row wins (§4.1).
+- **A tombstone takes the Pokémon off through the save** (`dropAwayElsewhere`),
+  which fills the leader's slot and never removes the hero or the partner. A
+  `foreign` one leaves it, as §12 does. A read that a push of this device's
+  crossed is read again, so a Pokémon that just came home is not taken for the
+  one that had left. The delete this makes is never sent.
+- **Pulled rows are not unsent play.** The sync stamp takes them in
+  (`SyncService.rosterPulling`); otherwise a page nobody played on would find
+  its save changed and PUT its older bag over the other device's.
+- **Pulled rows are written under the save barrier** (`withSaveMutation`), so
+  a restore waits for them and they never land in the save that replaced
+  theirs.
+- **A 410 on the incremental pull reads from 0 in place** rather than into an
+  emptied roster, so a recruit that is not up yet survives. What the server
+  had and no longer answers with goes, except a sealed Pokémon: the register
+  still knows it, and the server is asked with its next change.
+- **`save.superseded` on a row route starts the reconcile at once**, rather
+  than waiting for the next PUT to be refused; during floor play it waits for
+  the run's exit PUT. Told once a generation.
+- **A server whose rows this build cannot read** (a 404, a body that does not
+  parse) is asked for the whole save until the page reloads.
+- **No new line for the player.** The title already waits on the pull
+  ("Loading your save…"), and nothing changes on the device before it is done.
+
 ## Open items
 
 - #7237 R-1, the contract (§9 step 1).
@@ -686,8 +778,8 @@ So:
 - #7237 R-3, the migration (§8.1); merged only with the owner's go-ahead.
 - #7237 R-4, the server adapter (§5, §4.3, §3.4).
 - #7237 R-5, the server readers and the stored blob without `roster` (§7.1).
-- #7237 R-6, the client's push (§6.1).
-- #7237 R-7, the client's pull and the restore without a replicated wipe (§6.3).
+- #7237 done: R-6, the client's push (§6.1), as built in §12.
+- #7237 done: R-7, the client's pull and the restore without a replicated wipe (§6.3), as built in §13.
 - #7237 R-8, the client stops sending `roster` (§5.3).
 - #7237 R-9, the generation sweep (§8.3).
 - #7237 The attestation, paged or naming a digest of the roster rows, so neither it nor a Dojo seal (`MAX_SEAL_ATTESTATION_B64`, pmd-online `src/app/features/multiplayer/lib/protocol.ts:300`) grows with the register. Proposed from this doc's pull request as an idea; its own id goes here once filed.

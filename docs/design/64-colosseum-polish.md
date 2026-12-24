@@ -59,6 +59,10 @@ move names, and START covers the scoreboard.
 **Fix:** hide the pad's face buttons, R and START while a Colosseum panel is
 open. Every panel button can be tapped directly.
 
+*Built 2026-12-24, for a phone held sideways: R, the face buttons, START and
+the ! beside it (it covered the scoreboard too) are hidden from the start panel
+until you leave. The stick and L stay.*
+
 ### 3. Winning the whole run looks like winning bout 1 (medium)
 
 I won the Final with the double-or-nothing bet on, for 5,300 P. The game showed
@@ -99,7 +103,7 @@ Pause button.
 control from turn 1 in every bout. Doc 64 §2.2 already recommends that, but the
 older numbers are still in the game (`hopInChance`, `hopInBellTurns`,
 `hopInPerRun`). It does not change the computer-played odds. Put focus on Pause
-when a bout starts.
+when a bout starts. *Built 2026-12-23: control from turn 1.*
 
 ### 5. Difficulty zigzags (small)
 
@@ -126,8 +130,13 @@ quietly again.
 
 **Done 2026-12-23** ([doc 64 §9.7](64-colosseum.md)): the levels are tuned
 again, and the reference player now wins 70, 63, 61, 60, 57 and 47% of bouts
-1 to 6. One money target of the check still fails (`restart2`). It fails
-because of the 100 Poké fee, not the levels.
+1 to 6. One money target of the check still failed (`restart2` loses Poké),
+because of the 100 Poké fee, not the levels. The owner dropped that target the
+same day, and the check passes.
+
+**Guard built 2026-12-24** (`retune-guard`): a unit test now fails when the
+opponent file changes and the check has not been run on it
+([doc 64 §13.2](64-colosseum.md)).
 
 ### 6. Cash out ends the run on one press (small)
 
@@ -207,7 +216,7 @@ the manual: 1,416 words, about seven screens, inside the wiki.
 **Fix:** on each card, add a short line such as "Strong against Vigoroth" or
 "Weak to Vigoroth", in words and not as odds. Before a bout, show both teams side
 by side as faces and types, with moves on demand. Open the manual on a half-page
-summary.
+summary. *Built 2026-12-24: the manual's summary.*
 
 ### 12. Scoreboard and header words that mislead (small)
 

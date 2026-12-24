@@ -3,7 +3,7 @@ import type { HttpEvent, HttpRequest } from '@angular/common/http';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { inject } from '@angular/core';
 import type { Provider } from '@angular/core';
-import { pmdSave } from '@singularity/pmd-contracts';
+import { pmdRoster, pmdSave } from '@singularity/pmd-contracts';
 import { Observable } from 'rxjs';
 import type { PmdApiMethod, PmdApiReply } from './pmd-api-testing';
 
@@ -26,13 +26,19 @@ export type SaveApiServer = (request: SaveApiRequest) => PmdApiReply | Promise<P
 
 /**
  * The routes {@link provideFakePmdSave} answers, as sent under the specs'
- * `/api` base: the paths of pmd-contracts' `pmdSave` route definitions, the
- * same ones the services send.
+ * `/api` base: the paths of pmd-contracts' `pmdSave` route definitions (and
+ * the roster rows' two, which are the save's too), the same ones the
+ * services send.
  */
 const SAVE_ROUTES: ReadonlySet<string> = new Set(
-    [pmdSave.pmdGetSave, pmdSave.pmdPutSave, pmdSave.pmdClearSuspendedRun, pmdSave.pmdRecordUnlocks].map(
-        route => `/api${route.path}`,
-    ),
+    [
+        pmdSave.pmdGetSave,
+        pmdSave.pmdPutSave,
+        pmdSave.pmdClearSuspendedRun,
+        pmdSave.pmdRecordUnlocks,
+        pmdRoster.pmdGetRoster,
+        pmdRoster.pmdPushRosterChanges,
+    ].map(route => `/api${route.path}`),
 );
 
 /**

@@ -308,4 +308,11 @@ describe('auditShippedNotices', () => {
     it('requires only what ships of what is declared', () => {
         expect(auditShippedNotices(['rxdb'], boundary, ['rxdb'])).toEqual({ unlisted: [], stale: [] });
     });
+
+    it('counts a package that only re-exports another as shipped when that one is, and asks for its name', () => {
+        const through = { rxdb: '@rxdb/core' };
+        expect(auditShippedNotices(['rxdb'], boundary, ['@rxdb/core'], through)).toEqual({ unlisted: [], stale: [] });
+        expect(auditShippedNotices([], boundary, ['@rxdb/core'], through)).toEqual({ unlisted: ['rxdb'], stale: [] });
+        expect(auditShippedNotices(['rxdb'], boundary, ['dexie'], through)).toEqual({ unlisted: [], stale: ['rxdb'] });
+    });
 });

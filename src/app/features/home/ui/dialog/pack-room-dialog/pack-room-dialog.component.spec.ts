@@ -1,4 +1,4 @@
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -9,6 +9,7 @@ import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
+import { InputDeviceService, type InputDevice } from '../../../../../core/services/input/input-device.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_SETS, planOf, type PackRoomResult, type PackRoomSet } from '../../../view-3d/rooms/pack-room';
 import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
@@ -19,6 +20,7 @@ import { homeSave } from '../../../../../../testing/fakes/home-save';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { HomeService } from '../../../services/home.service';
 import { PackHomeService } from '../../../services/pack-home.service';
 import { RoomSyncService } from '../../../services/room-sync.service';
 import { usePacks } from '../../../../../shared/config/pack-assets';
@@ -71,6 +73,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
             { provide: SaveService, useValue: save },
             { provide: DIALOG_DATA, useValue: stay },
             { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            { provide: HomeService, useValue: { markDirty: vi.fn() } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: RoomSyncService, useValue: { attach } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
@@ -179,6 +182,22 @@ describe('the furnished rooms dialog', () => {
         expect(hint()).toContain('Sit down');
         root.querySelector<HTMLButtonElement>('[data-testid="pack-room-walk"]')!.click();
         expect(stage.use).toHaveBeenCalledOnce();
+    });
+
+    it('says how in the words of the device in hand', async () => {
+        const { root, create, settle } = await mount();
+        const input = TestBed.inject(InputDeviceService);
+        const device = (input as unknown as { current: WritableSignal<InputDevice> }).current;
+        const [seen, said] = [':first-child', ':last-child'].map(which => () => root.querySelector(`[data-testid="pack-room-use"] > ${which}`)!.textContent!.trim());
+        create.mock.calls[0][0].onHint('sit');
+        device.set('touch');
+        await settle();
+        expect(seen()).toBe('Sit down: tap');
+        expect(said()).toBe(seen());
+        device.set('gamepad');
+        await settle();
+        expect(seen()).toBe(`Sit down: ${input.padGlyph(0)}`);
+        expect(said()).not.toContain('{{');
     });
 
     it('lists every piece a page at a time with nothing typed, and passes the buttons on', async () => {
@@ -363,17 +382,17 @@ describe('the player\'s own home', () => {
     const HOUSEMATE = { species: 'Snorlax', variant: {} };
     const CHAIR: DecorPiece = { id: 'a', file: 1, name: 'R1_Chair_1', x: 1, y: 0, z: 1, turn: 0, on: null } as DecorPiece;
     const saved = (more: Record<string, unknown> = {}) => homeSave({ placed: [{ id: 'pack-home', rooms: {}, owned: { '1/R1_Chair_1': 2 }, tracked: [], designs: [], ...more }] });
-    const stay = (more: Partial<HomeStay> = {}): HomeStay => ({ rooms: 1, leader: LEADER, others: [HOUSEMATE], acts: [], ...more });
+    const stay = (more: Partial<HomeStay> = {}): HomeStay => ({ rooms: 1, key: 'me', leader: LEADER, others: [HOUSEMATE], acts: [], ...more });
     const SHOWN: PackRoomResult = { kind: 'shown' };
 
-    it('opens on their home at the size their deeds give it, with their own Pokemon and nobody of the party', async () => {
+    it('opens on their home at the size their deeds give it, with their own Pokemon, to whoever of the party visits it', async () => {
         attach.mockClear();
         const { root, stage } = await mount(true, SHOWN, stay(), saved());
         const [[shown]] = stage.show.mock.calls as unknown as [[PackRoomSet]];
         expect(shown.id).toBe(BIG_HOME.id);
         expect(planOf(shown)!.rooms).toHaveLength(1);
         expect(stage.setBodies).toHaveBeenCalledWith(LEADER, [HOUSEMATE]);
-        expect(attach).not.toHaveBeenCalled();
+        expect(attach).toHaveBeenCalledExactlyOnceWith(stage, 'me');
         expect(root.querySelector('h2')?.textContent).toBe('Your home');
     });
 
