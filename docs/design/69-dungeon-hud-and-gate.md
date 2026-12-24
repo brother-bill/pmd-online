@@ -359,7 +359,10 @@ key cap on a keyboard (C and R also work; `aria-keyshortcuts="Z C R"`), the
 pad's own top face button once a pad is in use (Xbox's yellow **Y**,
 PlayStation's green △), nothing on touch. No conflicts:
 the floor's `dhud.*` keys are digits, M, P, L, J and F6; Y is the move
-wheel's up spoke only while the wheel is open. The glyph component is
+wheel's up spoke only while the wheel is open. Turning the toggle on also
+turns the leader to the nearest foe in sight, as the held key does
+(2026-12-24, from player feedback); the right mouse button held never does,
+because it faces the pointer. The glyph component is
 reusable for any control that wants its key drawn.
 
 ### [F] Log + chat, bottom-left (2026-11-03 pass: "one panel")
