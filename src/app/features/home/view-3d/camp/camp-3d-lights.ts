@@ -71,6 +71,8 @@ export function camp3dLampSources(
 export class Camp3dLights {
     private readonly lamps = new Home3dLamps(CAMP_LIGHT_POOL_MAX, CAMP_3D_LIGHTS.glow.max, CAMP_3D_LIGHTS.glow);
     private sources: readonly Camp3dLampSource[] = [];
+    /** The lamps among the packs' pieces in the yard (`CampYard`), which a restage leaves standing. */
+    private yard: readonly Camp3dLampSource[] = [];
     private fireLit = true;
 
     get group(): THREE.Group {
@@ -97,6 +99,11 @@ export class Camp3dLights {
     /** The yard's lit pieces (`Camp3dProps.lampSources`), again after a restage. */
     setSources(sources: readonly Camp3dLampSource[]): void {
         this.sources = sources;
+        this.handOut();
+    }
+
+    setYard(yard: readonly Camp3dLampSource[]): void {
+        this.yard = yard;
         this.handOut();
     }
 
@@ -130,6 +137,6 @@ export class Camp3dLights {
 
     /** A burning piece's light is its fire's wherever the fire lights; below that its glow stands in. */
     private handOut(): void {
-        this.lamps.setSources(this.fireLit ? this.sources.filter(source => !source.fire) : this.sources);
+        this.lamps.setSources([...this.sources, ...this.yard].filter(source => !this.fireLit || !source.fire));
     }
 }

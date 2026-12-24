@@ -385,7 +385,7 @@ export class Camp3dScene {
      * lights on the tiers that afford them, a glow on the ground below them.
      * Built once with the scene, so a restaged yard only hands the pool on.
      */
-    private readonly lamps = new Camp3dLights();
+    readonly lamps = new Camp3dLights();
     /** Scratch: an actor's tint from the glows near it. */
     private readonly actorTint = new THREE.Color(1, 1, 1);
     /** Scratch for an actor's feet: `setAnchor` copies it. */

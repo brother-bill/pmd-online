@@ -13,6 +13,7 @@ import {
 } from './pack-room';
 import { floorLevel } from './floor-level';
 import { HOME_WALL_THICK, boundsOf, nearestRoom, roomAt, stretches, type HomePlan, type HomeSide, type HomeStretch } from './home-plan';
+import { emissionReader, givesLight, lightKind, type LightKind } from './pack-room-bulb';
 import { cutAway, doorwayFrame, doorwayOf } from './pack-room-doorway';
 import { isShell } from './pack-room-decor';
 import { RoomLightGrid } from './pack-room-light';
@@ -40,10 +41,8 @@ const ALBEDO = 0.9;
 /** What a lit bulb shows of itself, and how much of its light the room takes, by day and by night. */
 const GLOW = { day: 0.8, night: 1.1 } as const;
 const LAMPLIGHT = { day: 0.35, night: 1 } as const;
-/** A white bulb is warm. */
-const WARM = new THREE.Color(0xffc083);
 /** A lamp's strength; a neon sign's or a string of lights' is spread along it. */
-const POWER = { lamp: 0.75, sign: 0.35, string: 0.25 } as const;
+const POWER: Readonly<Record<LightKind, number>> = { lamp: 0.75, sign: 0.35, string: 0.25 };
 /** One bulb's worth of a long light, meters. */
 const BULB_SPAN = 0.7;
 /** How long a part takes to open, seconds, and how long a loose lid stays up. */
@@ -804,7 +803,7 @@ export class PackSet implements Home3dDressing {
             const piece = pieceOf(node, top).uuid;
             pieceBoxes.set(piece, (pieceBoxes.get(piece) ?? new THREE.Box3()).union(placed(box)));
         }
-        const glowing = new Set(meshes.filter(({ mesh }) => /emission/i.test(materialOf(mesh).name)).map(({ node }) => pieceOf(node, top).uuid));
+        const glowing = new Set(meshes.filter(({ mesh }) => givesLight(materialOf(mesh))).map(({ node }) => pieceOf(node, top).uuid));
 
         // The walls' surfaces are apart from the rest, for only they open for a Pokémon behind them.
         const dressings = { wall: new Map<THREE.Material, THREE.Material>(), rest: new Map<THREE.Material, THREE.Material>() };
@@ -862,7 +861,7 @@ export class PackSet implements Home3dDressing {
             const isFloor = FLOOR.test(node.name);
             const isWall = !isFloor && packRoomWall(node.name, box);
 
-            if (/emission/i.test(source.name)) {
+            if (givesLight(source)) {
                 const material = this.dress(source, isWall) as THREE.MeshStandardMaterial;
                 const lamp = this.show(shape, material, `lamp-${node.name}`);
                 lamp.castShadow = false;
@@ -870,9 +869,7 @@ export class PackSet implements Home3dDressing {
                 const fixture: Fixture = { id, name: node.name, mesh: lamp, material, bulbs: [], room, wall: /wall|neon|sign|light|letter|note|decor/i.test(node.name), dim: glowShare(at), on: true };
                 this.fixtures.push(fixture);
                 roomFixtures.push(fixture);
-                const sign = /neon|sign|letter|note|star|cloud|console|mirror|flower/i.test(node.name);
-                const string = /fairy|string|lights|farland|decorate/i.test(node.name);
-                lit.push({ box: at, geometry: shape, fixture, color: paint(source as THREE.MeshStandardMaterial, shape), power: string ? POWER.string : sign ? POWER.sign : POWER.lamp });
+                lit.push({ box: at, geometry: shape, fixture, color: paint(source as THREE.MeshStandardMaterial, shape), power: POWER[lightKind(node.name)] });
                 const use = this.lampUse(piece.uuid, fixture, room, pieceBoxes.get(piece.uuid)!, uses);
                 this.solids.push({ mesh: standIn(shape, this.group), box: at, piece: piece.uuid, id, shell, wall, material, use, hides: isWall });
                 continue;
@@ -1350,37 +1347,4 @@ function bulbsAlong(geometry: THREE.BufferGeometry, box: THREE.Box3): { point: {
         sum.n++;
     }
     return sums.filter(sum => sum.n).map(({ at: { x, y, z }, n }) => ({ point: { x: x / n, y: y / n, z: z / n }, share: 1 }));
-}
-
-/** Reads the color a bulb is painted, off its emissive picture: a neon sign lights the wall its own color, a white bulb warm. */
-function emissionReader(): (material: THREE.MeshStandardMaterial, geometry: THREE.BufferGeometry) => THREE.Color {
-    const SIDE = 256;
-    const pictures = new Map<THREE.Texture, Uint8ClampedArray | null>();
-    return (material, geometry) => {
-        const map = material.emissiveMap;
-        if (!map) return WARM.clone();
-        let pixels = pictures.get(map);
-        if (pixels === undefined) {
-            const canvas = document.createElement('canvas');
-            canvas.width = canvas.height = SIDE;
-            const context = canvas.getContext('2d', { willReadFrequently: true });
-            context?.drawImage(map.image as CanvasImageSource, 0, 0, SIDE, SIDE);
-            pixels = context?.getImageData(0, 0, SIDE, SIDE).data ?? null;
-            pictures.set(map, pixels);
-        }
-        if (!pixels) return WARM.clone();
-        const uv = geometry.getAttribute('uv');
-        const sum = new THREE.Color(0, 0, 0);
-        const one = new THREE.Color();
-        const wrap = (value: number): number => Math.min(SIDE - 1, Math.floor((value - Math.floor(value)) * SIDE));
-        for (let i = 0; i < uv.count; i++) {
-            const p = (wrap(map.flipY ? 1 - uv.getY(i) : uv.getY(i)) * SIDE + wrap(uv.getX(i))) * 4;
-            sum.add(one.setRGB(pixels[p] / 255, pixels[p + 1] / 255, pixels[p + 2] / 255, THREE.SRGBColorSpace));
-        }
-        const most = Math.max(sum.r, sum.g, sum.b);
-        if (most <= 0) return WARM.clone();
-        sum.multiplyScalar(1 / most);
-        // The paler it is painted, the more it is just a warm bulb.
-        return sum.lerp(WARM, Math.min(sum.r, sum.g, sum.b));
-    };
 }

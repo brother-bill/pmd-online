@@ -2515,6 +2515,25 @@ describe('Camp3dScene — furniture lights (the camp 3D furniture lights ticket)
         scene.dispose();
     });
 
+    it('lights the lamps among the packs\' pieces with its own, and keeps them when the yard is staged again', async () => {
+        const lantern = { id: 'pack-lantern', x: 0, y: 1, z: 0, ground: 0, fire: false, light: { color: 0xffc083, intensity: 0.9, distance: 2, decay: 1, lift: 0, flicker: false } };
+        let garden = { yard: { ...litYard(), placed: [] as RoomLayout['placed'] }, day: DAY };
+        const { scene } = build({ yard: garden.yard, timeOfDay: 'night', graphics: graphicsPreset('high'), frame: () => ({ ...plotFrame(), garden }) });
+        await run(scene, 2);
+        const lit = () => scene.counts().lamps.lights.map(({ id }) => id);
+        expect(lit()).toEqual([]);
+        scene.lamps.setYard([lantern]);
+        tick!(80);
+        expect(lit()).toEqual(['pack-lantern']);
+        garden = { yard: { ...litYard(), placed: [item('lantern_stone', 2, 2)] }, day: DAY };
+        tick!(96);
+        await scene.propsSettled();
+        tick!(112);
+        expect(lit()).toHaveLength(2);
+        expect(lit()).toContain('pack-lantern');
+        scene.dispose();
+    });
+
     it('tints an actor beside a glowing piece on Low, and lights it through the pool on High', async () => {
         // The leader standing on the yard's lantern.
         const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('lantern_stone', 2, 2)] };

@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
+import { furniturePointLight } from '../../lib/furniture-light-3d';
+import { emissionReader, givesLight, lightKind, type LightKind } from '../rooms/pack-room-bulb';
 import { PackFiles } from '../rooms/pack-files';
 import type { DecorPiece } from '../rooms/pack-room-decor';
 import { PackPieces, packLayout, yardGround, type DecorMark } from '../rooms/pack-room-pieces';
 import { plainGeometry } from '../rooms/pack-room-set';
 import type { YardBox, YardScenery } from '../rooms/pack-yard-plot';
+import type { Camp3dLampSource } from './camp-3d-lights';
 import { camp3dYardOffset } from './camp-3d-props';
 import type { CampStage } from '../rooms/yard-camp-stage';
 
@@ -32,6 +35,8 @@ function yardSpot(field: CampStage['field'], yard: { readonly w: number; readonl
 const IN_THE_WAY = { from: 0.12, to: 1.4, least: 0.25 } as const;
 /** The packs' whites are painted pure white: a little under, as in their rooms (`pack-room-set.ts`). */
 const ALBEDO = 0.9;
+/** How far a light of the packs shines out here, in the camp's pixels: the camp's own lanterns' reach (`FurnitureEmissive.radius`), less for one that is spread along a sign or a string. */
+const SHINES: Readonly<Record<LightKind, number>> = { lamp: 18, sign: 12, string: 12 };
 const GROUP = 'camp-yard';
 
 /** The pieces a player put in their yard, standing in the camp. */
@@ -78,6 +83,8 @@ export class CampYard {
         const byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
         const boxes = new Map<string, THREE.Box3>();
         const scratch = new THREE.Vector3();
+        const lamps: Camp3dLampSource[] = [];
+        const paint = emissionReader();
         for (const node of root.children) {
             const mark = node.userData['decor'] as DecorMark | undefined;
             if (!mark) continue;
@@ -91,6 +98,12 @@ export class CampYard {
                 const shape = plainGeometry(mesh.geometry, mesh.matrixWorld);
                 byMaterial.set(material, [...(byMaterial.get(material) ?? []), shape]);
                 if (!steppedOver) widen(box, shape, scratch);
+                // One a piece: the camp has few lights to hand out.
+                if (lamps.at(-1)?.id === mark.id || !givesLight(material)) return;
+                shape.computeBoundingBox();
+                const { x, y, z } = this.group.position.clone().addScaledVector(shape.boundingBox!.getCenter(new THREE.Vector3()), meter);
+                const color = paint(material as THREE.MeshStandardMaterial, shape).getHex();
+                lamps.push({ id: mark.id, x, y, z, ground: at.y, fire: false, light: furniturePointLight({ color, radius: SHINES[lightKind(object.name)] }, this.camp.field.worldPerPx, 0) });
             });
             if (!box.isEmpty()) boxes.set(mark.id, box);
         }
@@ -101,18 +114,20 @@ export class CampYard {
             (material as THREE.MeshStandardMaterial).color.multiplyScalar(ALBEDO);
             const mesh = new THREE.Mesh(geometry, material);
             mesh.name = `${GROUP}-${source.name}`;
-            mesh.castShadow = !material.transparent;
+            mesh.castShadow = !material.transparent && !givesLight(material);
             mesh.receiveShadow = true;
             this.group.add(mesh);
             this.drawn.push({ geometry, material });
         }
         this.group.updateMatrixWorld(true);
         free(pack, new Set(byMaterial.keys()));
+        this.camp.lamps.setYard(lamps);
         return [...boxes.values()].map(({ min, max }) => ({ minX: min.x, minZ: min.z, maxX: max.x, maxZ: max.z }));
     }
 
     private clear(): void {
         this.group.clear();
+        this.camp.lamps.setYard([]);
         for (const { geometry, material } of this.drawn.splice(0)) {
             geometry.dispose();
             freeMaterial(material);

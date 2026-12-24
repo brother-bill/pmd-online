@@ -7,7 +7,7 @@ import type { CampStage } from '../rooms/yard-camp-stage';
 import { CampYard, campAround } from './camp-yard';
 
 /** A box a meter wide, `height` high and half a meter deep, as a file with one mesh. */
-function model(height: number): string {
+function model(height: number, material = 'wood'): string {
     const box = new THREE.BoxGeometry(1, height, 0.5).translate(0, height / 2, 0);
     const position = box.getAttribute('position').array as Float32Array;
     const normal = box.getAttribute('normal').array as Float32Array;
@@ -19,7 +19,7 @@ function model(height: number): string {
     return JSON.stringify({
         asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
         meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 }, indices: 3, material: 0 }] }],
-        materials: [{ name: 'wood', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1] } }],
+        materials: [{ name: material, pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1] } }],
         accessors: [
             { bufferView: 0, componentType: 5126, count: 24, type: 'VEC3', min: [-0.5, 0, -0.25], max: [0.5, height, 0.25] },
             { bufferView: 1, componentType: 5126, count: 24, type: 'VEC3' },
@@ -38,9 +38,10 @@ function camp() {
         scene,
         // 32 pixels a unit, the yard's ground a little up.
         field: { worldPerPx: 1 / 32, heightAt: () => 0.25 },
+        lamps: { setYard: vi.fn() },
         props: { editorYard: () => ({ layout: { w: 7, h: 7 }, origin: { x: 100, y: 60 } }) },
     } as unknown as CampStage;
-    const request = vi.fn(async (url: string) => (url.includes('missing') ? new Response('', { status: 404 }) : new Response(model(url.includes('mat') ? 0.05 : 1))));
+    const request = vi.fn(async (url: string) => (url.includes('missing') ? new Response('', { status: 404 }) : new Response(model(url.includes('mat') ? 0.05 : 1, url.includes('lantern') ? 'Emission' : 'wood'))));
     return { scene, stage, request: request as unknown as typeof fetch };
 }
 
@@ -61,6 +62,20 @@ describe('the packs’ pieces in the camp', () => {
         expect(box.max.y).toBeCloseTo(0.75);
         yard.dispose();
         expect(scene.children).toEqual([]);
+    });
+
+    it('hand their lamps to the camp, one a piece, and take them back', async () => {
+        const { stage, request } = camp();
+        const yard = new CampYard(stage, request);
+        await yard.show([piece('crate', 2, -1), piece('lantern', 0, 0)]);
+        const [lamp, ...others] = vi.mocked(stage.lamps.setYard).mock.lastCall![0];
+        expect(others).toEqual([]);
+        // In the middle of the lantern, half a meter over the yard's ground.
+        expect(lamp).toMatchObject({ id: 'lantern', x: expect.closeTo(156 / 32), y: expect.closeTo(0.5), z: expect.closeTo(116 / 32), ground: 0.25 });
+        expect(lamp.light.distance).toBeGreaterThan(1);
+        expect(lamp.light.flicker).toBe(false);
+        yard.dispose();
+        expect(stage.lamps.setYard).toHaveBeenLastCalledWith([]);
     });
 
     it('show only what was asked for last, and nothing when all was put away', async () => {
