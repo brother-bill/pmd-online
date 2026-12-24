@@ -18,7 +18,7 @@ import { isShell } from './pack-room-decor';
 import { RoomLightGrid } from './pack-room-light';
 import { lightPack, packBackdrop, tonePack } from './pack-room-look';
 import { packLayout, type DecorMark, type LoadedRoom } from './pack-room-pieces';
-import type { YardBox, YardScenery } from './pack-yard';
+import type { YardBox, YardScenery } from './pack-yard-plot';
 import { isLightSwitch, partKind, partMotion, seatKind, SeatTop, type PartMotion, type SeatKind, type SeatSpot } from './pack-room-parts';
 
 /** The pack is built in real meters, where the game's Pokémon look like toys: twice their size (owner 2026-12-20). */

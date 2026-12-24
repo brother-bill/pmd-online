@@ -1,8 +1,7 @@
-import type { Object3D } from 'three';
-
 import { PACKS_URL } from '../../../../shared/config/pack-assets';
 import { PACK_ROOM_URL, type PackRoomSet } from './pack-room';
 import { PACK_ROOM_CATALOG_URL, pieceKind, type CatalogPiece } from './pack-room-decor';
+import type { YardBox, YardPlot } from './pack-yard-plot';
 
 /**
  * The ground outside the player's home, furnished as a room is: the same
@@ -17,31 +16,6 @@ export const YARD_ID = 'yard-1';
 export const NATURE_FILE = 9999;
 const NATURE_URL = `${PACKS_URL}nature/`;
 const NATURE_WARE = 'nature/';
-
-/** A stretch of the ground, meters from the yard's middle. */
-export interface YardBox {
-    readonly minX: number;
-    readonly minZ: number;
-    readonly maxX: number;
-    readonly maxZ: number;
-}
-
-export interface YardPlot {
-    /** A cell of the camp's own grid is a meter of the packs', so that a Pokémon is as large beside them as indoors. */
-    readonly w: number;
-    readonly d: number;
-    /** Where nothing can be put: the house, the garden's beds and whatever else already stands there. */
-    readonly taken: readonly YardBox[];
-    /** The camp round it as it looks now, to stand it in; its maker's to free. */
-    readonly around?: () => YardScenery | null;
-}
-
-export interface YardScenery {
-    readonly group: Object3D;
-    /** What of it only fills the view: no soft shadows are worked out for it. */
-    readonly far: readonly Object3D[];
-    dispose(): void;
-}
 
 export function yardSet(yard: YardPlot): PackRoomSet {
     return { id: YARD_ID, labelKey: 'packRooms.yard.name', parts: [{ file: 0, col: 0, row: 0, size: [yard.w, yard.d], yard }] };

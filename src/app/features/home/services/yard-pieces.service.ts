@@ -2,9 +2,11 @@ import { Injectable, InjectionToken, computed, effect, inject, signal, untracked
 
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { packsOn } from '../../../shared/config/pack-assets';
+import type { CampStage } from '../lib/camp-stage';
 import type * as YardDrawing from '../view-3d/camp/camp-yard';
 import type { DecorPiece } from '../view-3d/rooms/pack-room-decor';
-import { YARD_ID, type YardBox, type YardScenery } from '../view-3d/rooms/pack-yard';
+import { YARD_ID } from '../view-3d/rooms/pack-yard';
+import type { YardBox, YardScenery } from '../view-3d/rooms/pack-yard-plot';
 import { Camp3dWalkService } from './camp-3d-walk.service';
 import { HomeVisitStore } from './home-visit.store';
 import { PackHomeService } from './pack-home.service';
@@ -39,7 +41,7 @@ export class YardPiecesService {
         return { pieces, key: JSON.stringify(pieces) };
     }, { equal: (a, b) => a.key === b.key });
     /** What stands in the camp on show, and in which camp. */
-    private standing: { readonly stage: YardDrawing.CampStage; readonly yard: YardDrawing.CampYard } | null = null;
+    private standing: { readonly stage: CampStage; readonly yard: YardDrawing.CampYard } | null = null;
 
     constructor() {
         effect(() => {
@@ -62,7 +64,7 @@ export class YardPiecesService {
         return stage && (() => campAround(stage));
     }
 
-    private async stand(stage: YardDrawing.CampStage | null, pieces: readonly DecorPiece[]): Promise<void> {
+    private async stand(stage: CampStage | null, pieces: readonly DecorPiece[]): Promise<void> {
         if (this.standing && this.standing.stage !== stage) {
             this.standing.yard.dispose();
             this.standing = null;

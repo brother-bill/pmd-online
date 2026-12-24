@@ -45,7 +45,7 @@ import { PackRoomGizmo, gizmoSize, handleDrag, handleSpot, isAxis, type GizmoHan
 import { RoomGuests } from './pack-room-guests';
 import { PackPieces, yardGround } from './pack-room-pieces';
 import { PackFiles } from './pack-files';
-import type { YardScenery } from './pack-yard';
+import type { YardScenery } from './pack-yard-plot';
 import { PackSet, type PackUse } from './pack-room-set';
 import type { RoomEffect } from './pack-set-effect';
 import { PriceTags, tagShare } from './pack-room-tags';

@@ -1370,7 +1370,7 @@ import { yardOrigin } from './base-ground';
 import { houseColliderBoxes, plotPropColliders, yardPieceBox, type PlotHouse } from './plot-prop-colliders';
 import { houseModelSetbackWorld } from '../lib/house-model-footprint';
 import { exteriorSize } from '../../../shared/lib/home-layout/placement';
-import type { YardBox } from '../view-3d/rooms/pack-yard';
+import type { YardBox } from '../view-3d/rooms/pack-yard-plot';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 describe('the outdoor plot stands its props up as solid on a pilot camp', () => {

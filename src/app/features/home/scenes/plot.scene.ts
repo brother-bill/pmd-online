@@ -118,7 +118,8 @@ import { HomePieceToolbarService, samePieceToolbarAnchor, type PieceToolbarAncho
 import { pieceArtEdges, pieceToolbarBox2d, roomBoxToClient, type Edges2d } from '../lib/piece-toolbar-anchor-2d';
 import type { HomeStay } from '../ui/dialog/pack-room-dialog/pack-room-dialog.component';
 import { YardPiecesService } from '../services/yard-pieces.service';
-import { takenGround, type YardPlot } from '../view-3d/rooms/pack-yard';
+import { takenGround } from '../view-3d/rooms/pack-yard';
+import type { YardPlot } from '../view-3d/rooms/pack-yard-plot';
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
 import { packsOn } from '../../../shared/config/pack-assets';

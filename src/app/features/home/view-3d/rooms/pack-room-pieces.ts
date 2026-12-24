@@ -5,7 +5,8 @@ import { floorLevel } from './floor-level';
 import { ROOM_PLOT, ROOM_PLOT_D, ROOM_PLOT_W, type PackRoomPart } from './pack-room';
 import type { ArrangedPiece, FloorRect } from './pack-room-arrange';
 import { isShell, namesFor, unringed, type DecorMount, type DecorPiece } from './pack-room-decor';
-import { NATURE_FILE, type YardPlot } from './pack-yard';
+import { NATURE_FILE } from './pack-yard';
+import type { YardPlot } from './pack-yard-plot';
 
 /** The pack is glazed a little, and the game's models are matte. */
 const GLAZE = { maxMetalness: 0, minRoughness: 0.5 } as const;

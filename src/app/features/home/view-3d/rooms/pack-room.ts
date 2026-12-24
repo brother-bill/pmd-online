@@ -4,7 +4,7 @@ import type { DecorPiece } from './pack-room-decor';
 import type { RoomEffect } from './pack-set-effect';
 import type { SharedRoomStage } from './pack-room-together';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
-import type { YardPlot } from './pack-yard';
+import type { YardPlot } from './pack-yard-plot';
 import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { SQUARE_ROOMS } from './pack-room-squares';
 

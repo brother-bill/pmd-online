@@ -2,15 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
-import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
-import type { PlotPoint } from '../../services/plot-scene-source';
 import { PackFiles } from '../rooms/pack-files';
 import type { DecorPiece } from '../rooms/pack-room-decor';
 import { PackPieces, packLayout, yardGround, type DecorMark } from '../rooms/pack-room-pieces';
 import { plainGeometry } from '../rooms/pack-room-set';
-import type { YardBox, YardScenery } from '../rooms/pack-yard';
+import type { YardBox, YardScenery } from '../rooms/pack-yard-plot';
 import { camp3dYardOffset } from './camp-3d-props';
-import type { CampHeightfield } from './camp-heightfield';
+import type { CampStage } from '../../lib/camp-stage';
 
 /**
  * The yard furnished with the packs' pieces, both ways round: the pieces as
@@ -19,20 +17,13 @@ import type { CampHeightfield } from './camp-heightfield';
  * player has something out there or goes to put something there.
  */
 
-/** The camp's scene, as much of it as this reads (`Camp3dScene`). */
-export interface CampStage {
-    readonly scene: THREE.Scene;
-    readonly field: CampHeightfield;
-    readonly props: { editorYard(): { readonly layout: Pick<RoomLayout, 'w' | 'h'> | null; readonly origin: PlotPoint } };
-}
-
 /** Where a yard's middle is in the camp, and how large a meter of the packs is there: a cell of the yard's grid. */
 interface YardSpot {
     readonly at: THREE.Vector3;
     readonly meter: number;
 }
 
-function yardSpot(field: CampHeightfield, yard: Pick<RoomLayout, 'w' | 'h'>, origin: PlotPoint): YardSpot {
+function yardSpot(field: CampStage['field'], yard: { readonly w: number; readonly h: number }, origin: { readonly x: number; readonly y: number }): YardSpot {
     const { dx, dz } = camp3dYardOffset(yard, origin, field.worldPerPx);
     return { at: new THREE.Vector3(dx, field.heightAt(dx / field.worldPerPx, dz / field.worldPerPx), dz), meter: CELL_PX * field.worldPerPx };
 }
