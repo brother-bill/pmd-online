@@ -166,7 +166,7 @@ describe('SyncService: the local save belongs to an account', () => {
                     provide: DatabaseService,
                     useValue: {
                         getProgress: async () => local.progress,
-                        recreated: () => recreated,
+                        recreated: () => recreated, dexNoRepair: () => null,
                         recreate: async () => {
                             recreated = true;
                             // An empty database: a new install nobody played.
