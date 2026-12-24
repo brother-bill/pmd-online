@@ -1194,6 +1194,8 @@ export class PlotScene extends DistrictScene {
         // awaits anything: a stage must never pick up a visit begun under it.
         this.stagingOwner = this.visits.operation();
         this.stagingSettled = false;
+        // A picture that did not come on the last visit is asked for again.
+        this.placedArt = undefined;
         this.narration = undefined;
         this.sheetLoader.initFromCache(this);
         // Hand the queued manifest to the service (the twin of the line
@@ -5810,6 +5812,13 @@ export class PlotScene extends DistrictScene {
                 await this.fadeOut(BALANCE.homeRoomFadeMs);
             }
             if (!this.scene.isActive()) return;
+            // The room ahead is drawn as it is staged: its pieces' pictures
+            // come while the curtain is down. In 3D the view has its own.
+            const ahead = (this.visits.snapshot()?.rooms ?? this.editor.rooms()).find(room => room.id === door.to);
+            if (ahead?.placed.length && !this.home3dWalk.isOpen()) {
+                await this.loadPlacedArt(ahead.placed);
+                if (!this.scene.isActive()) return;
+            }
             await this.home3dWalk.leaveRoom();
             if (!this.scene.isActive()) return;
             // Visitors only change a local view selection; no save write.
