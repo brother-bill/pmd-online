@@ -16,7 +16,8 @@
  * It MEASURES the top bar's lowest edge in game px against
  * `HUD_BANDS.top`, what the room keeps clear for it (`ribbon`), and whether
  * the open day panel leaves the screen, cuts its text or crosses another part
- * of the HUD, as it is and with the longest text a day can have (`panel`). A
+ * of the HUD, as it is and with the longest text a day can have (`panel`), and
+ * whether a mouse can walk from the badge into the panel (`hover`). A
  * phone's compact bar has no day badge, and the run says so.
  */
 const fs = require('node:fs');
@@ -169,6 +170,13 @@ async function serve(page, name) {
     console.log('panel', name, JSON.stringify(await page.evaluate(panelFit)));
     await badge.click();
     await badge.blur();
+    // By hover alone, down from the badge into the panel: it must still be there.
+    const from = await badge.boundingBox();
+    const rule = page.locator('#restaurant-day-rule');
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    const to = await rule.boundingBox();
+    if (to) await page.mouse.move(from.x + from.width / 2, to.y + 20, { steps: 30 });
+    console.log('hover', name, to && (await rule.isVisible()) ? 'stays open into the panel' : 'CLOSED on the way');
     await page.mouse.move(0, 0);
 }
 

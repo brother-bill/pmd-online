@@ -132,10 +132,12 @@ import type { DayCardText } from './restaurant-day-card.model';
 
                Flush with the badge's left edge and wide enough that the
                longest day, Japanese included, stays short. The badge stands
-               just right of the clock, so 720px end inside the screen. */
+               just right of the clock, so 720px end inside the screen. Its
+               top clears the menu cup, which stands 20px lower than the
+               row and which the panel's right end reaches under. */
             .rule {
                 position: absolute;
-                top: calc(100% + 6px);
+                top: calc(100% + 24px);
                 z-index: 1;
                 left: 0;
                 box-sizing: border-box;
@@ -154,6 +156,15 @@ import type { DayCardText } from './restaurant-day-card.model';
                 display: block;
                 font-size: calc(18px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold, #f8d030);
+            }
+            /* Joins the panel to the badge, so a pointer on its way down keeps it open. */
+            .rule::before {
+                content: '';
+                position: absolute;
+                left: 0;
+                bottom: 100%;
+                width: 112px;
+                height: 26px;
             }
             .rule[hidden] {
                 display: none;

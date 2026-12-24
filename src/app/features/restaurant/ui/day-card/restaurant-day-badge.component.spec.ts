@@ -138,6 +138,17 @@ describe('the café’s navy panels name their own text color', () => {
         expect(contrast(solid(declared(bodyOf('.note'), 'color')), panel)).toBeGreaterThanOrEqual(AA);
     });
 
+    it('the panel opens flush with the badge, 720px wide, and starts below the menu cup it reaches under', () => {
+        const rule = bodyOf('.rule');
+        expect(declared(rule, 'left')).toBe('0');
+        expect(declared(rule, 'box-sizing')).toBe('border-box');
+        expect(declared(rule, 'width')).toBe('720px');
+        const hud = cssRules(readFileSync(join(UI, 'hud/restaurant-hud.component.ts'), 'utf8'));
+        const cup = Math.max(...hud.filter(r => r.selector === '.menu').map(r => parseFloat(declared(r.body, 'height') ?? '0')));
+        const gap = Number(/^calc\(100% \+ (\d+)px\)$/.exec(declared(rule, 'top') ?? '')?.[1]);
+        expect(parseFloat(declared(bodyOf('.badge'), 'min-height')!) + gap).toBeGreaterThan(cup);
+    });
+
     it('the badge keeps a solid fill under its title at rest, hovered and pressed', () => {
         const badgeBody = bodyOf('.badge');
         for (const property of ['background', '--lib-game-btn-bg-hover', '--lib-game-btn-bg-active']) {
