@@ -101,6 +101,7 @@ import {
     type InputAction,
 } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
+import { PARTY_FITS, firstPartyFit, nextPartyFit, partyColumnSpan } from './party-fit';
 import {
     HUD_PAD_ACTIONS,
     hudActionForPadName,
@@ -223,13 +224,22 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     <section
                         id="dhud-side-panel"
                         class="side-panel"
-                        [class.compact]="sideCompact()">
-                        <app-party-sidebar part="rail" />
-                        <app-hud-divider />
-                        <app-dungeon-status-panel [compact]="sideCompact()" [earnsExp]="earnsExp()" (openMember)="onMemberRow($event)" />
+                        [class.compact]="sideCompact()"
+                        [class.head-line]="partyFit().head === 'line'">
+                        <!-- The head holds still; only the teammates' list
+                             under it scrolls (owner 2026-12-24, party-fit.ts). -->
+                        <div class="side-head">
+                            <app-party-sidebar part="rail" [fit]="partyFit()" />
+                            <app-hud-divider />
+                            <app-dungeon-status-panel
+                                [compact]="sideCompact()"
+                                [line]="partyFit().head === 'line'"
+                                [earnsExp]="earnsExp()"
+                                (openMember)="onMemberRow($event)" />
+                        </div>
                         @if (hasTeam()) {
                         <app-hud-divider />
-                        <app-party-sidebar class="team-slot" part="team" [earnsExp]="earnsExp()" (openMember)="onMemberRow($event)" />
+                        <app-party-sidebar class="team-slot" part="team" [fit]="partyFit()" [earnsExp]="earnsExp()" (openMember)="onMemberRow($event)" />
                         }
                     </section>
                     <button
@@ -466,6 +476,11 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 grid-area: party;
                 grid-row: 1 / -1;
                 justify-self: start;
+                /* As tall as its cap, whatever is in it: the room the panel
+                   has to fit a party in (fitParty) */
+                align-self: stretch;
+                flex-direction: column;
+                align-items: flex-start;
                 min-height: 0;
                 max-height: calc(100% - max(0px, #{$log-block} - #{$gutter} + 8px, #{$bar-under-party}));
                 display: flex;
@@ -478,9 +493,9 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             /* The party panel and its collapse tab, flush on its right edge */
             .side-wrap {
                 display: flex;
-                align-items: flex-start;
+                flex: 0 1 auto;
+                align-items: stretch;
                 min-height: 0;
-                max-height: 100%;
             }
 
             .side-panel {
@@ -489,7 +504,6 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 flex-direction: column;
                 gap: 6px;
                 width: $side-width;
-                max-height: 100%;
                 min-height: 0;
                 box-sizing: border-box;
                 padding: 10px 14px 12px 12px;
@@ -508,6 +522,46 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 --dhud-meter-value-w: 2.7em;
             }
 
+            .side-head {
+                display: flex;
+                flex: none;
+                flex-direction: column;
+                gap: 6px;
+                min-width: 0;
+            }
+
+            /* One line: whose move it is, the leader's face at its end.
+               Folded, the two share the column's width where they fit in it. */
+            .side-panel.head-line {
+                gap: 4px;
+                padding-block: 6px 8px;
+            }
+
+            .side-panel.head-line .side-head {
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+            }
+
+            .side-panel.head-line app-hud-divider {
+                display: none;
+            }
+
+            .side-panel.head-line .side-head app-party-sidebar {
+                flex: 0 1 auto;
+                min-width: 0;
+            }
+
+            .side-panel.head-line .side-head app-dungeon-status-panel {
+                flex: none;
+            }
+
+            .side-panel.head-line.compact .side-head {
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 4px;
+            }
+
             .side-panel.compact {
                 width: chrome.$side-width-compact;
                 padding: 10px 6px 12px;
@@ -521,6 +575,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 @include chrome.panel-frame;
                 pointer-events: auto;
                 flex: none;
+                align-self: flex-start;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -605,9 +660,14 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 min-width: 0;
             }
 
+            /* The teammates' list: whatever the head leaves, and the only
+               part of the panel that gives (party-sidebar scrolls in it) */
             .team-slot {
-                min-width: 0;
+                display: flex;
+                flex-direction: column;
                 flex: 0 1 auto;
+                min-width: 0;
+                min-height: 0;
             }
 
             /* As wide as the bar: the toolbar draws its buttons at the right
@@ -666,8 +726,50 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 width: $phone-side-width;
             }
 
+            /* At the largest text a phone's box is half as many design px
+               wide: the panel gives some of its width, so that HP / Belly
+               ($phone-vitals wide) and the map keep theirs. */
+            $phone-vitals: 394px;
+
             .hud-frame.phone .side-panel:not(.compact) {
-                width: $phone-side-width;
+                width: clamp(
+                    150px,
+                    calc(var(--ui-box-w, 1000px) - var(--dhud-map-inline, 0px) - #{$phone-vitals} - 60px),
+                    $phone-side-width
+                );
+            }
+
+            .hud-frame.phone.portrait .side-panel:not(.compact) {
+                width: clamp(150px, calc(var(--ui-box-w, 1000px) - 330px), $phone-side-width);
+            }
+
+            /* The room as it is, not as it could be: over the bar where the
+               bar stands, and under HP and Belly where they reach over the
+               column (partyColumnSpan, published by the HUD). */
+            .hud-frame.phone .party-region {
+                margin-top: var(--dhud-party-top, 0px);
+                max-height: calc(
+                    min(100% - max(0px, #{$log-block} - #{$phone-gutter} + 8px), var(--dhud-party-bottom, 100%)) -
+                        var(--dhud-party-top, 0px)
+                );
+            }
+
+            /* Upright there is no middle to center in: HP / Belly and the
+               floor pill, one over the other, keep to the map's side, off
+               the party panel. Where they are wider than that (the largest
+               text) they start at the screen's edge and lie over the map's. */
+            .hud-frame.portrait .pill-slot {
+                grid-column: 1 / -1;
+                justify-self: stretch;
+                z-index: 1;
+                flex-flow: column nowrap;
+                align-items: flex-end;
+                align-items: safe flex-end;
+                padding-right: calc(var(--dhud-map-inline, 0px) + 8px);
+            }
+
+            .hud-frame.portrait .pill-slot app-dungeon-floor-pill {
+                margin-right: min(0px, calc(100% - #{$phone-vitals}));
             }
 
             /* Held upright the column is about 220 design px tall. Folded, it
@@ -778,14 +880,22 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 $shoulder-room: calc(var(--pmd-touch-shoulder-room, 50vh) / var(--ui-scale, 1) - #{$phone-gutter});
                 $edge-room: calc(var(--pmd-touch-edge-room, 50vh) / var(--ui-scale, 1) - #{$phone-gutter});
 
-                /* Folded to its faces, the party column is narrow enough to
-                   run down past L to the stick; open, it stops over L. */
+                /* Folded to its faces, the party column runs down past L to
+                   the stick where the lane beside L is as wide as it is (at
+                   the largest text it is not); open, it stops over L. The
+                   clamp is a switch: all of one or all of the other. */
+                $edge-lane: calc(var(--pmd-touch-edge-lane, 0px) / var(--ui-scale, 1));
+                $folded-end: $phone-gutter + chrome.$side-width-compact;
+
                 .hud-frame.sideways.deck-corners .party-region {
-                    max-height: $edge-room;
+                    max-height: calc(
+                        clamp(#{$shoulder-room}, #{$shoulder-room} + (#{$edge-lane} - #{$folded-end}) * 1000, #{$edge-room}) -
+                            var(--dhud-party-top, 0px)
+                    );
                 }
 
                 .hud-frame.sideways.deck-corners .party-region:has(.side-panel:not(.compact)) {
-                    max-height: $shoulder-room;
+                    max-height: calc(#{$shoulder-room} - var(--dhud-party-top, 0px));
                 }
 
                 .hud-frame.sideways .side-panel.compact {
@@ -882,6 +992,19 @@ export class DungeonHudOverlayComponent {
         () => this.store.allyEntities().length > 0 || (this.session.isActive() && this.session.peers().length > 0),
     );
 
+    /** How far down `PARTY_FITS` the party panel has gone for the room it has. */
+    private readonly partyStep = signal(0);
+    protected readonly partyFit = computed(() => (this.hasTeam() ? PARTY_FITS[this.partyStep()] : PARTY_FITS[0]));
+    /** The team, fold and room `partyStep` was fitted to: a change starts it again. */
+    private partyFittedTo = '';
+    /** The height the party asked for at its first step, design px: what the log under it makes room for. */
+    private partyWants = 0;
+
+    /** Teammates in the party panel's list. */
+    private readonly teamSize = computed(
+        () => this.store.allyEntities().length + (this.session.isActive() ? this.session.peers().length : 0),
+    );
+
     /** The party panel's collapse tab (and P, `dhud.fold-party`). */
     toggleSide(): void {
         this.ui.toggleDungeonHudFold('partyCards', this.layout.phone());
@@ -967,7 +1090,14 @@ export class DungeonHudOverlayComponent {
         const panel = this.store.dungeonActive() && !this.layout.phone()
             ? this.host.querySelector<HTMLElement>('.side-panel')
             : null;
-        const end = panel ? hudPartyBlockEnd(panel.getBoundingClientRect(), panel, box.getBoundingClientRect()) : null;
+        // What the panel first asked for, not what it fell back to: a log
+        // that grew into the room small cards gave back would keep it.
+        const layout = panel && {
+            offsetHeight: panel.offsetHeight,
+            clientHeight: panel.clientHeight,
+            scrollHeight: Math.max(this.partyWants, panel.scrollHeight),
+        };
+        const end = panel && layout ? hudPartyBlockEnd(panel.getBoundingClientRect(), layout, box.getBoundingClientRect()) : null;
         if (end === null) box.style.removeProperty(HUD_PARTY_BLOCK_END_VAR);
         else box.style.setProperty(HUD_PARTY_BLOCK_END_VAR, `${end}px`);
     }
@@ -1003,10 +1133,78 @@ export class DungeonHudOverlayComponent {
         else box.style.setProperty(HUD_PILL_BLOCK_END_VAR, `${foot}px`);
     }
 
+    /**
+     * Fit the party panel to its room (`party-fit.ts`): one step further
+     * whenever its list is short of it, from the first step again when the
+     * team, the fold or the room changes. A step taken renders, and the
+     * render measures again, so it settles before anything is painted.
+     */
+    private fitParty(): void {
+        const region = this.host.querySelector<HTMLElement>('.party-region');
+        const panel = region?.querySelector<HTMLElement>('.side-panel');
+        const list = panel?.querySelector<HTMLElement>('.team-scroll');
+        if (!region || !panel || !list) {
+            this.partyFittedTo = '';
+            this.partyWants = 0;
+            return;
+        }
+        const team = this.teamSize();
+        const first = firstPartyFit(team);
+        const room = [team, this.sideCompact(), this.layout.phone(), region.clientHeight, region.clientWidth].join();
+        if (room !== this.partyFittedTo) {
+            this.partyFittedTo = room;
+            if (this.partyStep() !== first) {
+                this.partyStep.set(first);
+                return;
+            }
+        }
+        const step = this.partyStep();
+        if (step === first) this.partyWants = panel.scrollHeight + list.scrollHeight - list.clientHeight;
+        const cards = list.querySelectorAll<HTMLElement>('.cards > *');
+        const card = cards[0]?.offsetHeight ?? 0;
+        const row = cards.length > 1 ? cards[1].offsetTop - cards[0].offsetTop : card;
+        this.partyStep.set(
+            nextPartyFit(step, {
+                view: list.clientHeight,
+                content: list.scrollHeight,
+                row,
+                gap: Math.max(0, row - card),
+                cards: cards.length,
+            }),
+        );
+    }
+
+    /** On a phone, where the party column starts and stops (`partyColumnSpan`), design px from the frame's top. */
+    private publishPartySpan(): void {
+        const frame = this.layout.phone() ? this.host.querySelector<HTMLElement>('.hud-frame') : null;
+        const column = frame?.querySelector<HTMLElement>('.side-wrap');
+        const style = this.host.style;
+        if (!frame || !column || frame.offsetWidth === 0) {
+            style.removeProperty('--dhud-party-top');
+            style.removeProperty('--dhud-party-bottom');
+            return;
+        }
+        const boxes = (selector: string) =>
+            Array.from(frame.querySelectorAll<HTMLElement>(selector), el => el.getBoundingClientRect());
+        const edges = frame.getBoundingClientRect();
+        const scale = edges.width / frame.offsetWidth;
+        const { top, bottom } = partyColumnSpan(
+            column.getBoundingClientRect(),
+            edges,
+            boxes('.pill-slot > *'),
+            this.barFolded() ? [] : boxes('.bottom-bar, .toolbar-row button'),
+        );
+        const gap = 6;
+        style.setProperty('--dhud-party-top', top > 0 ? `${Math.ceil(top / scale) + gap}px` : '0px');
+        style.setProperty('--dhud-party-bottom', `${Math.floor(bottom / scale) - gap}px`);
+    }
+
     private measureBarCover(): void {
         const destroyRef = inject(DestroyRef);
         const injector = inject(Injector);
         const publish = () => {
+            this.publishPartySpan();
+            this.fitParty();
             this.publishPartyEnd();
             this.publishTopLane();
             const bar = this.host.querySelector<HTMLElement>('.bar-slot');
@@ -1038,7 +1236,8 @@ export class DungeonHudOverlayComponent {
                 this.store.dungeonActive();
                 this.barFolded();
                 this.barAway();
-                this.hasTeam();
+                this.teamSize();
+                this.partyStep();
                 this.sideCompact();
                 this.layout.phone();
                 untracked(() => {
@@ -1051,8 +1250,12 @@ export class DungeonHudOverlayComponent {
                     const side = this.host.querySelector('.side-panel');
                     const pill = this.host.querySelector('.pill-slot');
                     const map = this.host.querySelector('.map-slot');
+                    // Its room, its head and list, and what is in the list.
+                    const region = this.host.querySelector('.party-region');
+                    const inside = side?.querySelectorAll('.side-head > *, .team-scroll > *') ?? [];
                     const parts = [
-                        ...(side ? [side, ...Array.from(side.children)] : []),
+                        ...(region ? [region] : []),
+                        ...(side ? [side, ...Array.from(side.children), ...Array.from(inside)] : []),
                         ...(pill ? [pill] : []),
                         ...(map ? [map] : []),
                     ];

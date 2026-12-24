@@ -314,6 +314,40 @@ A tab flush on the panel's right edge (`.side-collapse`, a ghost
 (340px open, 84px collapsed, design px). The readings stay in the DOM for a
 screen reader. Remembered per device as `DungeonHudPrefs.partyCards`.
 
+**A party of up to 8** (owner 2026-12-24: "it's not scrollable? how does it
+look when doing a coop party with 8 players?"). It scrolled as one box, with
+no bar on a phone, and took the round and the leader away with it; at the
+largest text not one teammate was on screen. Since then the head (the round,
+the leader, the fold tab) holds still and only the teammates' list scrolls:
+the wheel, a finger, the drawn bar, or focus, which brings the focused card
+into view (Up / Down, the d-pad). Before it scrolls the panel gives up room a
+step at a time (`party-fit.ts`, measured by the overlay's `fitParty`):
+
+| Step | Cards | Head | When |
+|---|---|---|---|
+| 0 | full | whole | up to 4 teammates (`BALANCE.partyFullCardsMax`) that fit |
+| 1 | small: face, name, conditions as icons, HP bar | whole | over 4, or full cards would scroll |
+| 2 | small | the round and the leader; host line, conditions and buttons follow the last teammate in the list | under 3 cards in view (`BALANCE.partyListMinRows`) |
+| 3 | small | one line: whose move it is, the leader's face | still under 3 |
+
+- The steps start again when the team, the fold or the room changes, and only
+  go up in between, so a condition that comes and goes flips nothing.
+- A small card leaves out the level, rank, seal, ping and mute. They are on
+  the member's own page, in Connection and on their chat lines.
+- The log under the column makes room for what the party asked for at its
+  first step, never for what it fell back to.
+- On a phone the column ends over the bar where the bar really stands, and
+  starts under HP / Belly where they reach over it (`partyColumnSpan`).
+  Upright, HP / Belly and the floor pill keep to the map's side. Sideways,
+  the folded column runs down past L only where the lane beside L is wide
+  enough for it (`--pmd-touch-edge-lane`).
+- A long name is cut with an ellipsis and the level after it never is; on a
+  phone a card starts at the panel's edge and its meter drops the word HP, so
+  the bar is not a sliver beside "235/235".
+- Before and after, 8 players, at four screens and two text sizes:
+  `docs/design/previews/party-of-8/`, from `scripts/capture-party-panel.cjs`,
+  which also reaches every teammate by each input and fails where one cannot.
+
 ### [A'] Team cards: folded into [A] (round 2)
 
 The 2026-11-03 strip of teammate cards above the bottom bar is gone; its

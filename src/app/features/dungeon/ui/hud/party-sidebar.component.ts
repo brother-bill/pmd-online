@@ -56,6 +56,9 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { STATUS_META, type WeatherType } from '../../lib/turn-system';
 import { peerMemberId } from './party-member-id';
 import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
+import { PARTY_FITS, type PartyFit } from './party-fit';
+import { PmdScrollShellComponent } from '../../../../shared/components/scrollbar/pmd-scroll-shell.component';
+import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 
 /**
  * Party presence sidebar (doc 10 §2): teammates' name, rank badge, species,
@@ -87,7 +90,11 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
     selector: 'app-party-sidebar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { '[class.compact]': 'cardsCollapsed()' },
+    host: {
+        '[class.compact]': 'cardsCollapsed()',
+        '[class.head-short]': "fit().head !== 'full'",
+        '[class.head-line]': "fit().head === 'line'",
+    },
     imports: [LibToolTipDirective,
         LibGameButtonDirective,
         LibRovingToolbarItemDirective,
@@ -100,6 +107,8 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
         DungeonHudExpRingComponent,
         DungeonHudPortraitComponent,
         HudIconComponent,
+        PmdScrollShellComponent,
+        PmdDialogScrollDirective,
     ],
     template: `
         @if (part() === 'team') {
@@ -117,12 +126,16 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
         <aside class="sidebar status-panel" [attr.aria-label]="t('story.party.sidebar.solo')">
             <div class="state-row">
                 <ng-container [ngTemplateOutlet]="localState" />
+                @if (headWhole()) {
                 <ng-container [ngTemplateOutlet]="statusEntry" />
+                }
             </div>
+            @if (headWhole()) {
             <ng-container [ngTemplateOutlet]="conditions" />
             <!-- A menu pick waiting for the next prompt (co-op ticket
                  2026-10-06): solo buffers too, while a turn plays out -->
             <app-buffered-action />
+            }
         </aside>
         } @else if (session.isActive() && session.peers().length > 0) {
         <aside
@@ -158,7 +171,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                     >
                     }
                 </span>
-                <span class="banner-line">{{ turnStatus() }}</span>
+                <span class="banner-line turn-words">{{ turnStatus() }}</span>
                 } @else {
                 <span class="banner-text">
                     <app-hud-icon class="state-icon" [name]="selfDown() ? 'down' : 'explore'" />
@@ -225,7 +238,9 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
             </div>
             <!-- Beside the clock it is waiting on: what is queued for our
                  next prompt, and the one-press way to take it back -->
+            @if (headWhole()) {
             <app-buffered-action />
+            }
             } @else if (store.dungeonActive()) {
             <!-- A party whose teammates are on other floors or in town: no
                  floor sync, so no round, but the panel still says what is
@@ -234,19 +249,35 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
             <div class="state-row">
                 <ng-container [ngTemplateOutlet]="localState" />
             </div>
+            @if (headWhole()) {
             <app-buffered-action />
             }
-            @if (floorSync.hostId() === session.selfId) {
+            }
+            @if (headWhole()) {
+            <ng-container [ngTemplateOutlet]="hostLine" />
+            <ng-container [ngTemplateOutlet]="conditions" />
+            <!-- Readouts first, then the panel's buttons -->
+            <ng-container [ngTemplateOutlet]="railActions" />
+            }
+        </aside>
+        }
+
+        <!-- Who referees the floor, and the party's buttons: in the head, or
+             after the last teammate when the head is short (party-fit.ts). -->
+        <ng-template #hostLine>
+            @if (inParty() && floorSync.hostId() === session.selfId) {
             <!-- The panel lists no teammates, so when WE referee the floor
                  this is the one place it can say so -->
             <div class="host-self">
                 <app-hud-icon name="crown" /> {{ t('story.party.you-host') }}
             </div>
             }
-            <ng-container [ngTemplateOutlet]="conditions" />
-            <!-- Readouts first, then the panel's buttons -->
+        </ng-template>
+
+        <ng-template #railActions>
             <div class="rail-actions">
                 <ng-container [ngTemplateOutlet]="statusEntry" />
+                @if (inParty()) {
                 <!-- Everyone's HP, conditions and measured ping in one place.
                      The ground menu's Team page ends on the same entry,
                      Connection, for keyboard and pad. -->
@@ -254,6 +285,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                     <app-hud-icon name="coop" />
                     <span>{{ t('dungeon.hud.menu.coop') }}</span>
                 </button>
+                }
                 @if (canForfeit()) {
                 <!-- Bowing out is never blocked (doc 25 §6) and it is the one
                      way to end a match nobody has to wait for -->
@@ -262,8 +294,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 </button>
                 }
             </div>
-        </aside>
-        }
+        </ng-template>
 
         <!-- Exploring / In combat / Down from the local engine (enemy within
              DANGER_RANGE_TILES): solo, and a party not sharing this floor. -->
@@ -326,6 +357,16 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                      leader's card above to the collapse tab below. A
                      toolbar of their own inside it would answer the same
                      arrow twice. -->
+                <!-- The one part of the panel that scrolls (owner 2026-12-24),
+                     by the wheel, a finger, the drawn bar, or focus: every
+                     card's button brings its card into view, so the bar is
+                     no stop of its own. -->
+                <app-pmd-scroll-shell thin fill [barStop]="false">
+                <div class="team-scroll" appPmdDialogScroll aria-labelledby="dhud-team-name">
+                <span class="sr-only" id="dhud-team-name">{{ t('dungeon.hud.team.aria') }}</span>
+                @if (!headWhole()) {
+                <app-buffered-action />
+                }
                 <div
                     id="dhud-team-cards"
                     class="cards"
@@ -401,7 +442,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                     }
                     } @else {
                     @for (ally of store.allyEntities(); track ally.id) {
-                    <div class="ally card" role="group" [attr.aria-labelledby]="'dhud-card-' + ally.id">
+                    <div class="ally card" role="group" [class.small]="small()" [attr.aria-labelledby]="'dhud-card-' + ally.id">
                         <!-- The card's own button, over all of it: this
                              ally's page of the ground menu (Status,
                              Tactics, Moves, the leader switch, Take) -->
@@ -429,6 +470,20 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                             }
                         </div>
                         <div class="card-body">
+                            @if (small()) {
+                            <ng-container
+                                [ngTemplateOutlet]="smallCard"
+                                [ngTemplateOutletContext]="{
+                                    $implicit: {
+                                        id: ally.id,
+                                        name: nameOf(ally),
+                                        hp: ally.stats.hp,
+                                        max: ally.stats.maxHp,
+                                        down: ally.stats.hp <= 0,
+                                        statuses: allyStatuses(ally.statuses),
+                                    },
+                                }" />
+                            } @else {
                             <app-dungeon-hud-name-row
                                 class="ally-name"
                                 [attr.id]="'dhud-card-' + ally.id"
@@ -439,7 +494,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                                 [capped]="ally.stats.levelCap !== undefined" />
                             <app-dungeon-hud-meter
                                 layout="inline"
-                                [key]="t('dungeon.hud.hp')"
+                                [key]="hpKey()"
                                 [value]="ally.stats.hp"
                                 [max]="ally.stats.maxHp"
                                 [label]="
@@ -458,6 +513,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                                 }
                             </ul>
                             }
+                            }
                         </div>
                     </div>
                     }
@@ -465,6 +521,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
             <div
                 class="peer card"
                 role="group"
+                [class.small]="small()"
                 [attr.aria-labelledby]="'dhud-card-' + peer.peerId"
                 [class.opponent]="isOpponent(peer.peerId)">
                 <!-- The card's own button, under its mute toggle: the
@@ -487,6 +544,22 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                     [looks]="peer"
                     [down]="isDown(peer.peerId)" />
                 <div class="card-body">
+                @if (small()) {
+                <ng-container
+                    [ngTemplateOutlet]="smallCard"
+                    [ngTemplateOutletContext]="{
+                        $implicit: {
+                            id: peer.peerId,
+                            name: peer.name,
+                            hp: peer.hp,
+                            max: peer.maxHp,
+                            down: isDown(peer.peerId) || (!sparring() && peer.hp <= 0),
+                            statuses: peerStatuses(peer),
+                            mark: teamMarkFor(peer.peerId),
+                            round: roundChipFor(peer.peerId),
+                        },
+                    }" />
+                } @else {
                 <!-- One line, always: the name gives way (ellipsis) to the
                      chips on the right, so a round chip changing from "…"
                      to "✓ Attack 1/2" never wraps the card taller -->
@@ -591,7 +664,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 <app-dungeon-hud-meter
                     class="peer-hp"
                     layout="inline"
-                    [key]="t('dungeon.hud.hp')"
+                    [key]="hpKey()"
                     [value]="peer.hp"
                     [max]="peer.maxHp"
                     [label]="t('story.party.hp', { hp: peer.hp, max: peer.maxHp })" />
@@ -602,14 +675,67 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                     }
                 </ul>
                 }
+                }
                 </div>
             </div>
             }
                     }
                 </div>
-
+                @if (!headWhole()) {
+                <ng-container [ngTemplateOutlet]="hostLine" />
+                <ng-container [ngTemplateOutlet]="conditions" />
+                <ng-container [ngTemplateOutlet]="railActions" />
+                }
+                </div>
+                </app-pmd-scroll-shell>
             </section>
             }
+        </ng-template>
+
+        <!--
+            A small card's two lines (party-fit.ts): the name, whether they
+            have moved this round, the conditions as the badge icons their
+            sprite wears (each named for a screen reader), the HP and its
+            bar. The rest of a full card (level, rank, seal, ping, mute) is
+            on the member's own page, the Connection screen and the chat.
+        -->
+        <ng-template #smallCard let-member>
+            <div class="small-line">
+                @if (member.mark; as mark) {
+                <span class="team-mark" aria-hidden="true">{{ mark.shape }}</span>
+                <span class="sr-only">{{ mark.label }}. </span>
+                }
+                <span class="peer-label" [id]="'dhud-card-' + member.id">{{ member.name }}</span>
+                @if (member.round; as round) {
+                <span class="round-chip" [class.done]="round.done">{{ round.done ? '✓' : '…' }}</span>
+                }
+                @if (member.statuses.length > 0) {
+                <ul class="card-icons" [attr.aria-label]="t('dungeon.hud.conditions')">
+                    @for (status of member.statuses; track status; let at = $index) {
+                    <li>
+                        @if (at < smallIcons) {
+                        <span class="status-icon"><img [src]="statusIconUrl(status)" alt="" /></span>
+                        }
+                        <span class="sr-only">{{ statusLabel(status) }}</span>
+                    </li>
+                    }
+                </ul>
+                @if (member.statuses.length > smallIcons) {
+                <span class="more-icons" aria-hidden="true">+{{ member.statuses.length - smallIcons }}</span>
+                }
+                }
+                @if (member.down) {
+                <span class="down-chip">{{ t('dungeon.hud.team.down') }}</span>
+                } @else {
+                <span class="small-hp" aria-hidden="true">{{ member.hp }}/{{ member.max }}</span>
+                }
+            </div>
+            <app-dungeon-hud-meter
+                layout="bar"
+                [key]="t('dungeon.hud.hp')"
+                [value]="member.hp"
+                [max]="member.max"
+                [label]="miniLabel(member.name, member.hp, member.max, member.down)" />
         </ng-template>
 
         <!--
@@ -706,6 +832,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
 
             :host(.compact) .turn-banner {
                 align-items: center;
+                max-width: 100%;
                 min-height: 0;
                 --hud-icon-size: 1.4em;
             }
@@ -720,6 +847,45 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 gap: 10px;
                 min-width: 0;
             }
+
+            /* A short head (party-fit.ts) keeps whose move it is; the clock
+               is over the sprite it is running for. The words stay for a
+               screen reader. */
+            :host(.head-short) .wait-line,
+            :host(.head-line) .round-no,
+            :host(.head-line) .turn-banner .danger-chip,
+            :host(.head-line.compact) .turn-words {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+            }
+
+            :host(.head-line) .status-panel .turn-banner {
+                flex-direction: row;
+                justify-content: flex-start;
+                align-items: center;
+                gap: 6px;
+                min-height: 0;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                --hud-icon-size: 28px;
+            }
+
+            :host(.head-line) .banner-line {
+                flex: none;
+            }
+
+            :host(.head-line) .state-row {
+                justify-content: center;
+            }
+
+            :host(.head-line) .turn-words {
+                flex: 0 1 auto;
+            }
+
 
             /* What is going on, in a colour AND a word AND an icon: blue for
                a fight, gold for our move, green for exploring, the danger
@@ -762,6 +928,9 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
 
             /* "In combat" is one phrase: never broken over two lines. */
             .state-word {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
                 font-weight: bold;
                 white-space: nowrap;
             }
@@ -772,6 +941,13 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
+            }
+
+            /* A block, so its own words take the ellipsis (a flex box's do
+               not), and folded it starts at the column's edge. */
+            .turn-words {
+                display: block;
+                max-width: 100%;
             }
 
             .turn-banner .danger-chip {
@@ -876,10 +1052,45 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 display: flex;
                 flex-direction: column;
                 min-width: 0;
+                min-height: 0;
+            }
+
+            /* The list takes what the head leaves of the panel, down to
+               nothing: the panel's own cap is the room, and this scrolls in
+               it. The bar's gutter comes out of the panel's right padding,
+               so the cards keep their width. It takes the pointer, so the
+               wheel and a finger scroll it from anywhere on it. */
+            .team app-pmd-scroll-shell {
+                pointer-events: auto;
+                margin-inline-end: -8px;
+                /* Four CSS px at least: six design px are two on a phone */
+                --lib-game-scrollbar-size-thin: max(6px, calc(4 * var(--ui-real-px, 1px)));
+            }
+
+            :host(.compact) .team app-pmd-scroll-shell {
+                margin-inline-end: -6px;
+            }
+
+            .team-scroll {
+                position: relative;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                min-width: 0;
+                min-height: 0;
+                /* An EXP ring reaches 4px past its face, so the edge that
+                   clips stands that far out. */
+                padding: 4px 2px 4px 4px;
+                margin: -4px 0 -4px -4px;
+                overflow: hidden auto;
+                overscroll-behavior: contain;
+                touch-action: pan-y;
+                scrollbar-width: none;
             }
 
             .cards {
                 display: flex;
+                flex: none;
                 flex-direction: column;
                 align-items: stretch;
                 gap: 8px;
@@ -931,6 +1142,70 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 gap: 3px;
                 flex: 1 1 auto;
                 min-width: 0;
+            }
+
+            /* A small card: one line and the bar beside a smaller face, and
+               never shorter than a target (--ui-target-min, real px). */
+            .card.small {
+                align-items: center;
+                gap: 8px;
+                min-height: var(--ui-target-min, 24px);
+                padding-left: 0;
+            }
+
+            /* Closer together than full cards: seven of them stand under the
+               whole head on a 16:9 screen. */
+            .card.small + .card.small {
+                margin-top: -3px;
+            }
+
+            .card.small > .portrait,
+            .card.small .face-box {
+                width: chrome.$member-face-line;
+                height: chrome.$member-face-line;
+            }
+
+            .card.small .card-body {
+                gap: 2px;
+            }
+
+            .small-line {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                min-width: 0;
+                line-height: 1.05;
+                white-space: nowrap;
+            }
+
+            .small-line .peer-label {
+                flex: 1 1 auto;
+            }
+
+            .small-line .round-chip,
+            .small-hp,
+            .more-icons {
+                flex: none;
+            }
+
+            .small-hp,
+            .more-icons {
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-variant-numeric: tabular-nums;
+            }
+
+            .card-icons {
+                display: flex;
+                flex: none;
+                gap: 3px;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+
+            .card-icons .status-icon {
+                width: calc(9px * var(--ui-font-scale, 1));
+                height: calc(9px * var(--ui-font-scale, 1));
             }
 
             .ally-name {
@@ -1255,7 +1530,23 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 display: none;
             }
 
+            /* A phone's card starts at the panel's edge and its meter is the
+               bar and the number, so the bar is not a sliver between them. */
+            :host-context(.phone) .card {
+                padding-left: 0;
+            }
+
+            :host-context(.phone) .card-body app-dungeon-hud-meter {
+                --dhud-meter-key-w: 0px;
+            }
+
             :host-context(.phone) .peer-detail {
+                display: none;
+            }
+
+            /* ...and a small one its name: the bar says the HP, and the
+               number is the reading a screen reader has. */
+            :host-context(.phone) .small-hp {
                 display: none;
             }
 
@@ -1289,6 +1580,18 @@ export class PartySidebarComponent implements OnDestroy {
      * or `team`, the collapsible team section above the bottom bar.
      */
     readonly part = input<'rail' | 'team'>('rail');
+
+    /** How much of itself the panel shows, for the room it has (`party-fit.ts`; the overlay measures). */
+    readonly fit = input<PartyFit>(PARTY_FITS[0]);
+    protected readonly small = computed(() => this.fit().cards === 'small');
+    /** The host line, the conditions and the buttons stand in the head, not after the list. */
+    protected readonly headWhole = computed(() => this.fit().head === 'full');
+    /** A party with somebody else in it: the round, the host line and Connection. */
+    protected readonly inParty = computed(() => this.session.isActive() && this.session.peers().length > 0);
+    /** A phone's card has no room for the word beside the bar and its number; the meter's name says it. */
+    protected readonly hpKey = computed(() => (this.layout.phone() ? '' : this.t('dungeon.hud.hp')));
+    /** Condition icons drawn on a small card; the rest are counted beside them. */
+    protected readonly smallIcons = 3;
 
     /**
      * A team card was pressed (owner 2026-12-06: a click, a tap, or Enter /
@@ -1411,6 +1714,11 @@ export class PartySidebarComponent implements OnDestroy {
     /** A peer's statuses, from presence's comma-joined `st`. */
     protected peerStatuses(peer: PeerPresence): StatusType[] {
         return parsePresenceStatuses(peer.st);
+    }
+
+    /** An ally's statuses as `peerStatuses` lists a teammate's. */
+    protected allyStatuses(statuses: readonly { readonly type: StatusType }[] | undefined): StatusType[] {
+        return (statuses ?? []).map(status => status.type);
     }
 
     protected statusLabel(type: StatusType): string {
