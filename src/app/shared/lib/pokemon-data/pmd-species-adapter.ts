@@ -9,6 +9,18 @@ import { SUBSTITUTE_SPRITE_ID } from '../sprites/substitute-doll';
 const MAX_SPRITE_ID = 1025;
 
 /**
+ * The `sprites/<id>` directory that draws a dex number: its own, or the
+ * Substitute doll's when the CDN has no sprite of it (`hasSprite`). THE
+ * number → sprite answer, `getPMDSpriteInfo`'s for a name, for a body that
+ * already knows its number: padding the number alone asks for a directory
+ * that is not there, and a load that finds no manifest gives no body at all.
+ */
+export function drawnSpriteId(dexNo: number | string): string {
+    const num = Number(dexNo);
+    return num <= MAX_SPRITE_ID && hasSprite(num) ? String(num).padStart(4, '0') : SUBSTITUTE_SPRITE_ID;
+}
+
+/**
  * Resolve a Pokemon species name to its PMD sprite info.
  * Falls back to the Substitute doll (substitute-doll.ts) if no sprite exists.
  *
@@ -35,7 +47,7 @@ export function getPMDSpriteInfo(speciesName: string, genNum = 9): PMDSpriteInfo
     const spriteAvailable = dexNum > 0 && dexNum <= MAX_SPRITE_ID && hasSprite(dexNum);
 
     return {
-        spriteId: spriteAvailable ? dexNum.toString().padStart(4, '0') : SUBSTITUTE_SPRITE_ID,
+        spriteId: drawnSpriteId(dexNum),
         name: species.name,
         isSubstitute: !spriteAvailable,
         hasSprite: spriteAvailable,

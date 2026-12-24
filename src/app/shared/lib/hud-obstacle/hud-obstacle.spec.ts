@@ -1,4 +1,4 @@
-import { HUD_OBSTACLE_ATTR, readHudObstacles } from './hud-obstacle';
+import { HUD_OBSTACLE_ATTR, WHEEL_AVOID_ATTR, readHudObstacles } from './hud-obstacle';
 
 /**
  * jsdom lays nothing out, so each element's box is stubbed: `getBoundingClientRect`
@@ -31,6 +31,13 @@ describe('readHudObstacles', () => {
         el(root, { left: 1580, top: 16, width: 324, height: 240 }, MARK);
         el(root, { left: 560, top: 900, width: 1344, height: 164 });
         expect(readHudObstacles(root)).toEqual([{ left: 1580, top: 16, right: 1904, bottom: 256 }]);
+    });
+
+    it('reads the attributes the caller names, each element once', () => {
+        el(root, { left: 0, top: 0, width: 10, height: 10 }, { ...MARK, [WHEEL_AVOID_ATTR]: '' });
+        el(root, { left: 20, top: 0, width: 10, height: 10 }, { [WHEEL_AVOID_ATTR]: '' });
+        expect(readHudObstacles(root)).toHaveLength(1);
+        expect(readHudObstacles(root, null, [HUD_OBSTACLE_ATTR, WHEEL_AVOID_ATTR])).toHaveLength(2);
     });
 
     it('skips zero-size, display: none and visibility: hidden elements', () => {

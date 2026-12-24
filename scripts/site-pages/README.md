@@ -74,6 +74,9 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
      allowed by the CSP), and `jsonLd` (nodes or `site => nodes`). Use the
      builders in `core/head.ts`. The core already writes the WebPage node
      and, with a parent, the BreadcrumbList.
+   - `searchRows: true`: every `<tr id>` that starts with a
+     `<th scope="row">` is a search result of its own ("Search" below). The
+     move type pages have it.
    - `script`: the absolute path of a module the page loads, a `.ts` (types
      stripped) or `.js` file in the page's folder that imports nothing. The
      build writes it once as `/static/<name>.<hash>.js` and the head loads
@@ -103,7 +106,9 @@ output, so a new page is searchable the day it lands.
   rendered, the build reads each one back: its path, title, h1,
   description, each `<h2 id>` in `<main>` with its text, and the first
   280 characters of `<main>` after the h1 as plain text (no hidden
-  element, button or dialog). It writes them as one
+  element, button or dialog). A page with `searchRows` also gives the id and
+  name of each table row, which is how the search finds all 892 moves
+  (`build.spec.ts` searches for every one). It writes them as one
   `/static/search-index.<hash>.json`, hashed like the stylesheet, prints its
   raw and gzip size in the build log, and fails over
   `SEARCH_INDEX_BUDGET` (`build.spec.ts` holds the real site under it). The
@@ -121,7 +126,11 @@ output, so a new page is searchable the day it lands.
   required, at the start of a word, with case and accents folded
   (`pokemon` finds `Pokémon`); a page whose title has every term first,
   then one heading (the result links to `#<id>`), the description, the
-  body. One polite status line counts them ("12 results for friend area").
+  body. A named row is a result too: it is listed by its name, opens the page
+  at that row, and says which page it is on. A name typed in full comes
+  first, then pages, then the other rows, and spaces and hyphens in it do not
+  count (`uturn` finds U-turn, `flame thrower` Flamethrower). One polite
+  status line counts them ("12 results for friend area").
 - **lastmod:** the form is in the header, outside what `lastmod.ts` hashes
   (title, description, `<main>`), so it moves no page's date.
 

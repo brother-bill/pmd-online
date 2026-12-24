@@ -298,7 +298,10 @@ English only today, and this plan does not change that.
 
 ## Open items
 
-- none (tickets 1 and 2 of §8 need no answer from the owner)
+- none (ticket 1 of §8 is built: `searchRows` on the type pages puts every
+  move's name in the search index, 97 KB of its 160 KB; ticket 8 points those
+  results at the move pages)
+- none (ticket 2 of §8 needs no answer from the owner)
 - none (ticket 5 is built: `src/app/features/wiki/lib/move-facts.ts` has every
   move's facts and, from `speciesMoves` and `moveLearners`, who learns it by
   level, TM or egg and on which page of Electivire's counter. Measured there on

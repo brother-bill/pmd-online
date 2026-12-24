@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { CIRCLE_WIDTH_PX, type ShadowSize } from '../../../shared/config/entity-shadow.config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import { chatBubbleAnchor, drawnBoxAboutCentre, drawnFrameBoxes } from '../../multiplayer/lib/chat/bubble-anchor';
 import { layoutBars, type BarBox, type BarRequest, type BarSpot } from './colosseum-bar-layout';
@@ -7,6 +8,7 @@ import type { ColosseumBoutPlan } from '../services/colosseum-run.service';
 import type { ColosseumSide } from '../lib/colosseum-types';
 import type { ShownEvent as ColosseumEvent, ShownHit } from '../services/colosseum-shown';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { ensureOvalTexture } from '../../../shared/lib/pokemon-sprite/shadow-art';
 import { prepareFaintSpin, startFaintSpin } from '../../../shared/lib/pokemon-sprite/faint-spin';
 import type { Direction8 } from '../../../shared/types/grid';
 import type { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
@@ -83,6 +85,11 @@ const ITEM_ICON_MS = 900;
 export const FIGHTER_DEPTH = 100;
 const RING_TEXTURE = 'colosseum-ring';
 const GLOW_TEXTURE = 'colosseum-underglow';
+const GLOW_TEXTURE_PX = 48;
+/** The pool of light under a medium fighter's circle, as a scale of its texture. */
+const GLOW_WIDTH_SCALE = 0.85;
+/** The sides' circles and their light lie round the shadow: this far under the body's middle (`shadowMark`). */
+const CIRCLE_DROP_PX = 4;
 const CHEVRON_TEXTURE = 'colosseum-pilot-chevron';
 const RETICLE_TEXTURE = 'colosseum-reticle';
 
@@ -356,30 +363,25 @@ export class ColosseumPresenter {
                 .setVisible(false);
             this.pool.push({ text, value: 0, busy: false });
         }
-        this.pilotRing = scene.add.image(0, 0, RING_TEXTURE).setTint(PILOT_GOLD).setScale(1.3).setDepth(FIGHTER_DEPTH - 0.5).setVisible(false);
+        // Under the side's circle: a gold rim round it, in whichever size it is.
+        this.pilotRing = scene.add.image(0, 0, RING_TEXTURE, 'medium').setTint(PILOT_GOLD).setScale(1.3).setDepth(FIGHTER_DEPTH - 1.5).setVisible(false);
         this.pilotChevron = scene.add.image(0, 0, CHEVRON_TEXTURE).setOrigin(0.5, 1).setDepth(FIGHTER_DEPTH + 55).setVisible(false);
         this.aimTile = scene.add.graphics().setDepth(FIGHTER_DEPTH - 0.4).setVisible(false);
         this.orbSquare = scene.add.graphics().setDepth(FIGHTER_DEPTH - 0.45).setVisible(false);
     }
 
     /**
-     * A bold ellipse, tinted per side (every ring is the same frame), and a
-     * soft pool of light under it. At a Finale's 1.5× a two-pixel ring on a
-     * brown fighter disappeared; three pixels and a filled centre do not.
+     * The sides' circles, a frame a size (`CIRCLE_WIDTH_PX`, the dungeon
+     * team's four widths), white for the side's tint, and a soft pool of
+     * light under them. Filled whole: at a Finale's 1.5× a two-pixel ring on
+     * a brown fighter disappeared. The fighter's black shadow lies inside.
      * Plus the hop-in's pilot chevron and target reticle.
      */
     private static ensureTextures(scene: Phaser.Scene): void {
-        if (!scene.textures.exists(RING_TEXTURE)) {
-            const g = scene.make.graphics({ x: 0, y: 0 }, false);
-            g.fillStyle(0xffffff, 0.38);
-            g.fillEllipse(15, 8, 26, 12);
-            g.lineStyle(3, 0xffffff, 1);
-            g.strokeEllipse(15, 8, 26, 12);
-            g.generateTexture(RING_TEXTURE, 30, 16);
-            g.destroy();
-        }
+        ensureOvalTexture(scene.textures, RING_TEXTURE, Object.entries(CIRCLE_WIDTH_PX)
+            .map(([name, width]) => ({ name, width, layers: [{ width, color: 0xffffff }] })));
         if (!scene.textures.exists(GLOW_TEXTURE)) {
-            const size = 48;
+            const size = GLOW_TEXTURE_PX;
             const canvas = scene.textures.createCanvas(GLOW_TEXTURE, size, size);
             const ctx = canvas!.getContext();
             const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
@@ -522,12 +524,12 @@ export class ColosseumPresenter {
         for (const e of plan.opening) {
             const side = plan.sides.get(e.id)!;
             const west = e.direction === 'right';
-            const ring = this.scene.add.image(0, 0, RING_TEXTURE).setTint(SIDE_COLOURS[side].ring).setAlpha(0.95);
+            const ring = this.scene.add.image(0, 0, RING_TEXTURE, 'medium' satisfies ShadowSize).setTint(SIDE_COLOURS[side].ring).setAlpha(0.95);
             const glow = this.scene.add
                 .image(0, 0, GLOW_TEXTURE)
                 .setTint(SIDE_COLOURS[side].ring)
                 .setBlendMode(Phaser.BlendModes.ADD)
-                .setScale(0.95, 0.5)
+                .setScale(GLOW_WIDTH_SCALE, GLOW_WIDTH_SCALE / 2)
                 .setAlpha(0.7);
             const fighter: Fighter = {
                 id: e.id,
@@ -561,6 +563,10 @@ export class ColosseumPresenter {
                 fighter.driver = driver;
                 fighter.sprite = sprites.sprite;
                 fighter.shadow = sprites.shadow;
+                ring.setFrame(driver.shadowSize);
+                // The light reaches as far past every circle as past the medium one.
+                const reach = GLOW_WIDTH_SCALE + (CIRCLE_WIDTH_PX[driver.shadowSize] - CIRCLE_WIDTH_PX.medium) / GLOW_TEXTURE_PX;
+                glow.setScale(reach, reach / 2);
             }
             this.place(fighter, start.x, start.y);
             arrivals.push(this.tweenTo(fighter, mark.x, mark.y, walkMs, fighter.dir));
@@ -590,12 +596,12 @@ export class ColosseumPresenter {
         const depth = this.depthFor(y);
         f.sprite?.setPosition(x, y).setDepth(depth);
         f.shadow?.setPosition(x, y).setDepth(depth - 0.00005);
-        f.ring.setPosition(x, y + 8).setDepth(FIGHTER_DEPTH - 1);
-        f.glow.setPosition(x, y + 8).setDepth(FIGHTER_DEPTH - 2);
+        f.ring.setPosition(x, y + CIRCLE_DROP_PX).setDepth(FIGHTER_DEPTH - 1);
+        f.glow.setPosition(x, y + CIRCLE_DROP_PX).setDepth(FIGHTER_DEPTH - 2);
     }
 
     private tweenTo(f: Fighter, x: number, y: number, ms: number, dir: Direction8): Promise<void> {
-        const from = { x: f.sprite?.x ?? f.ring.x, y: f.sprite?.y ?? f.ring.y - 8 };
+        const from = { x: f.sprite?.x ?? f.ring.x, y: f.sprite?.y ?? f.ring.y - CIRCLE_DROP_PX };
         if (Math.abs(from.x - x) < 0.5 && Math.abs(from.y - y) < 0.5) return Promise.resolve();
         f.dir = dir;
         f.driver?.playWalk(dir, this.speed);
@@ -1223,7 +1229,7 @@ export class ColosseumPresenter {
         this.pilotChevron.setVisible(showPilot);
         if (showPilot) {
             const x = Math.round(pilot.sprite!.x);
-            this.pilotRing.setPosition(x, Math.round(pilot.sprite!.y + 8)).setAlpha(pulse);
+            this.pilotRing.setFrame(pilot.ring.frame.name).setPosition(x, Math.round(pilot.sprite!.y + CIRCLE_DROP_PX)).setAlpha(pulse);
             // The chevron points at the pilot's bar wherever the layout put it
             // (beside the head in a packed column), never into a neighbour.
             const spot = this.barDrawn.get(pilot.id);
@@ -1367,7 +1373,7 @@ export class ColosseumPresenter {
 
     /** World y of the top of a fighter's bar. */
     private barTop(f: Fighter): number {
-        const y = f.sprite?.y ?? f.ring.y - 8;
+        const y = f.sprite?.y ?? f.ring.y - CIRCLE_DROP_PX;
         return Math.round(y - f.headRise) - BAR_H;
     }
 
@@ -1533,7 +1539,7 @@ export class ColosseumPresenter {
         for (const f of this.fighters.values()) {
             if (!f.alive) continue;
             const x = f.sprite?.x ?? f.ring.x;
-            const y = f.sprite?.y ?? f.ring.y - 8;
+            const y = f.sprite?.y ?? f.ring.y - CIRCLE_DROP_PX;
             // The head and its bar at rest count: a tall fighter's bar stays in frame.
             const top = Math.round(y - (f.restRise || f.headRise)) - BAR_H;
             if (!box) box = { x0: x, y0: top, x1: x, y1: y };

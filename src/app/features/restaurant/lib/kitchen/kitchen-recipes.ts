@@ -39,6 +39,28 @@ export function dishKeys(dish: DishDef): string[] {
     );
 }
 
+/** One line of an ingredient list: the ingredient as the dish wants it, and how many. */
+export interface IngredientCount {
+    step: IngredientStep;
+    count: number;
+}
+
+/**
+ * An ingredient list as a player reads it, repeats counted and in the
+ * recipe's order: two Oran Berries are one row of 2. The order ticket, the
+ * Recipes page and the wiki's dish table all list a dish this way.
+ */
+export function groupIngredients(steps: readonly IngredientStep[]): IngredientCount[] {
+    const groups = new Map<string, IngredientCount>();
+    for (const step of steps) {
+        const key = stepKey(step);
+        const group = groups.get(key);
+        if (group) group.count += 1;
+        else groups.set(key, { step, count: 1 });
+    }
+    return [...groups.values()];
+}
+
 /** `small ⊆ big` as multisets. */
 export function isSubMultiset(small: readonly string[], big: readonly string[]): boolean {
     if (small.length > big.length) return false;

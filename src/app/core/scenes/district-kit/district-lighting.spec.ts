@@ -255,7 +255,8 @@ describe('district lighting integration', () => {
         time.set(21); events.emit('postupdate');
         expect(first.sprite.tintTopLeft).toBe(0xffffff);
         expect(next.sprite.tintTopLeft).not.toBe(0xffffff);
-        expect(next.shadow.tintTopLeft).toBe(0x000000);
+        // The shadow's art is black itself, so the grade it takes with the body leaves it black.
+        expect(next.shadow.tintTopLeft).toBe(next.sprite.tintTopLeft);
         expect(label.tintTopLeft).toBe(0xffffff); expect(label.depth).toBe(DISTRICT_DEPTHS.ghostLabel);
         next.sprite.destroy(); lighting.destroy();
         expect(next.sprite.tintTopLeft).toBe(0xffffff);
