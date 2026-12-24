@@ -181,11 +181,11 @@ describe('CraftingService.craft — refusals write nothing', () => {
 
     it('refuses a recipe the player has not learned', async () => {
         const h = setup({
-            bag: [{ itemId: 'iron_ore', qty: 3 }, { itemId: 'tongs', qty: 1 }],
+            bag: [{ itemId: 'plank', qty: 3 }, { itemId: 'nails', qty: 2 }, { itemId: 'saw', qty: 1 }, { itemId: 'hammer', qty: 1 }],
             townRecords: [{ id: 'main', crafting: { v: 1, known: TOP_TABLE } }],
         });
         const before = snapshot(h.collections);
-        const result = await h.crafting.craft('iron_ingot');
+        const result = await h.crafting.craft('plank_shelf');
         expect(result).toMatchObject({ ok: false, reason: 'not-known' });
         expect(snapshot(h.collections)).toBe(before);
     });

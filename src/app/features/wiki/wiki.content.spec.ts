@@ -14,7 +14,7 @@ import {
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
-    BASIC_SCROLL_RECIPES, RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
+    RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
@@ -874,7 +874,7 @@ describe('player wiki derived tables', () => {
             const names = scrollRecipes.map(nameOf);
             for (const recipe of scrollRecipes) expect(nameOf(recipe), recipe.id).toContain(outputName(recipe));
             // Two recipes make String: each says what it is made from.
-            expect(names).toContain('String (from Wool Tuft)');
+            expect(names).toContain('String (from Plant Fiber)');
             // One name a recipe, or a cell could not say which of two it means; no name may hold the list's comma.
             expect(new Set(names).size).toBe(names.length);
             for (const name of names) expect(name, name).not.toMatch(/,|_/);
@@ -915,17 +915,6 @@ describe('player wiki derived tables', () => {
             expect(text).toContain('The Pit teaches none');
         });
 
-        it('names the basics a scroll favors and their weight, both from BALANCE', () => {
-            const { basicRecipes, basicRecipeWeight } = BALANCE.crafting.haul;
-            expect(BASIC_SCROLL_RECIPES).toHaveLength(basicRecipes.length);
-            for (const id of basicRecipes) {
-                expect(BASIC_SCROLL_RECIPES, id).toContain(nameOf(CRAFT_RECIPES.find(r => r.id === id)!));
-            }
-            const text = prose('crafting');
-            expect(text).toContain(`The ${listAnd(BASIC_SCROLL_RECIPES)} recipes make what most other recipes need`);
-            expect(text).toContain(`${basicRecipeWeight} times as likely to be picked as any other`);
-            expect(RECIPE_SCROLL_TABLE.caption).toContain(`${basicRecipeWeight} times as often as the rest`);
-        });
     });
 
     it('names each furniture set and its effect as the game does', () => {

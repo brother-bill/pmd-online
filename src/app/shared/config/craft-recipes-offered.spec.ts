@@ -9,7 +9,7 @@ import { scrollWareId, waresStockShelves } from './shops/shop.config';
 
 const TAGS = Object.keys(BALANCE.crafting.haul.table) as ThemeTag[];
 const row = (recipeId: string) => ({ itemKey: scrollWareId(recipeId), shelf: 'workshop', seasonal: false, qty: 1, buyPrice: BALANCE.crafting.scrollPrice });
-const sold = () => waresStockShelves([row('patchwork_quilt_bed'), row('cloth')], { ownedAccessories: new Set(), knownRecipes: new Set() }).scrolls.map(({ name }) => name);
+const sold = () => waresStockShelves([row('patchwork_quilt_bed'), row('compost')], { ownedAccessories: new Set(), knownRecipes: new Set() }).scrolls.map(({ name }) => name);
 const gone = (id: string) => !offeredCraftRecipes().some(recipe => recipe.id === id);
 
 describe('the recipes there are for a player', () => {
@@ -32,7 +32,7 @@ describe('the recipes there are for a player', () => {
     it('leave out converted furniture wherever a recipe is taught or sold', () => {
         expect(gone('patchwork_quilt_bed')).toBe(true);
         expect(scrollRecipesFor(TAGS).filter(({ id }) => gone(id))).toEqual([]);
-        expect(sold()).toEqual(['cloth']);
+        expect(sold()).toEqual(['compost']);
         expect(recipesTaughtAtRank(2)).toEqual([]);
     });
 

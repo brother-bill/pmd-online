@@ -281,19 +281,12 @@ describe('craft-recipes.config', () => {
         for (const recipe of CRAFT_RECIPES) expect(() => visit(recipe.output.id, [])).not.toThrow();
     });
 
-    it('lets the first table make the whole starter set from raw materials (doc 53 §3.2)', () => {
+    it('lets a player make the whole starter set from raw materials (doc 53 §3.2)', () => {
         const starters = starterCraftRecipeIds();
-        expect(starters.sort()).toEqual([
-            'fiber_mat',
-            'hammer',
-            'nails',
-            'plank',
-            'rustic_stool',
-            'saw',
-            'twig_wreath',
-            'woven_basket',
-        ]);
-        for (const id of starters) expect(getCraftRecipe(id)?.station, id).toBe('table');
+        // The four first pieces need the first table and nothing else.
+        const pieces = starters.filter(id => getCraftRecipe(id)?.output.kind === 'furniture');
+        expect(pieces.sort()).toEqual(['fiber_mat', 'rustic_stool', 'twig_wreath', 'woven_basket']);
+        for (const id of pieces) expect(getCraftRecipe(id)?.station, id).toBe('table');
         // Tools are the bootstrap: each starter's tools are made by a starter
         // made earlier, beginning from the one tool made bare-handed.
         const owned = new Set<string>();
@@ -314,6 +307,20 @@ describe('craft-recipes.config', () => {
         // nails, which are made from the Anvil's ingots.
         for (const id of starters.filter(id => getCraftRecipe(id)?.output.kind === 'furniture')) {
             expect(getCraftRecipe(id)!.inputs.map(input => input.itemId), id).not.toContain('nails');
+        }
+    });
+
+    it('teaches from the start whatever another recipe needs, so no scroll waits on a second one (2026-12-23)', () => {
+        // A scroll for something 127 recipes need was as rare as one for a hat.
+        // The golden can is made from the copper one: a ladder, and meant to be one.
+        const LADDER = new Set(['watering_can_copper']);
+        const starters = new Set(starterCraftRecipeIds());
+        for (const recipe of CRAFT_RECIPES) {
+            for (const id of [...recipe.inputs.map(input => input.itemId), ...(recipe.tools ?? [])]) {
+                const makers = CRAFT_RECIPES.filter(each => each.output.id === id);
+                if (!makers.length || LADDER.has(id)) continue;
+                expect(makers.some(each => starters.has(each.id)), `${recipe.id} needs ${id}`).toBe(true);
+            }
         }
     });
 

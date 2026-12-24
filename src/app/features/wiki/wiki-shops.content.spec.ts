@@ -355,14 +355,14 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
             expect(TM_MATERIAL_ROUTE).toContain(`${name('cloth')} from ${name('plant_fiber')}`);
             expect(recipe('glass').station).toBe('potter');
             expect(TM_MATERIAL_ROUTE).toContain(`${name('glass')} from ${name('sand')}`);
-            // Every material any price names is on the route, and the scroll recipes are named as such.
+            // Every material any price names is on the route, and none waits on a scroll.
             const asked = new Set(Object.values(BALANCE.tmSupply.tutorCost).flat().map(i => name(i.itemId)));
             for (const material of asked) expect(TM_MATERIAL_ROUTE.some(line => line.startsWith(`${material} from `)), material).toBe(true);
             for (const id of ['iron_ingot', 'cloth', 'glass']) {
-                expect(recipe(id).learn).toBe('scroll');
-                expect(TM_SCROLL_MATERIALS).toContain(name(id));
+                expect(recipe(id).learn).toBe('starter');
             }
-            expect(TM_SCROLL_MATERIALS).not.toContain(name('nails'));
+            expect(TM_SCROLL_MATERIALS).toEqual([]);
+            expect(text).not.toContain('A recipe scroll teaches the');
             for (const line of TM_MATERIAL_ROUTE) expect(text).toContain(line);
         });
 
