@@ -35,7 +35,10 @@ export function placedSheets(placed: readonly Pick<PlacedItem, 'furnitureId'>[])
     return sheets;
 }
 
-/** Fetches `placedSheets` into a scene, each once: a picture the CDN does not have is not asked for again. */
+/**
+ * Fetches `placedSheets` into a scene. A picture that did not come is not
+ * asked for again by this loader; the scene makes a new one each visit.
+ */
 export class PlacedArtLoader {
     private readonly missing = new Set<string>();
 
