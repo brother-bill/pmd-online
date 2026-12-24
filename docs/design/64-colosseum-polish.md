@@ -59,6 +59,10 @@ move names, and START covers the scoreboard.
 **Fix:** hide the pad's face buttons, R and START while a Colosseum panel is
 open. Every panel button can be tapped directly.
 
+*Built 2026-12-24, for a phone held sideways: R, the face buttons, START and
+the ! beside it (it covered the scoreboard too) are hidden from the start panel
+until you leave. The stick and L stay.*
+
 ### 3. Winning the whole run looks like winning bout 1 (medium)
 
 I won the Final with the double-or-nothing bet on, for 5,300 P. The game showed

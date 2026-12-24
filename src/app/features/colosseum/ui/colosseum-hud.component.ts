@@ -20,6 +20,8 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { HANDBOOK } from '../../../core/services/handbook/handbook';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { TouchDeckYieldService } from '../../../core/services/touch-device/touch-deck-yield.service';
+import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { COLOSSEUM_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -42,6 +44,8 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
 /** The picker's card id for a starter or recruit offer, and a defeated foe. */
 const OFFER_ID = 'o';
 const DEFEATED_ID = 'f:';
+/** The HUD's name on the touch deck's holds (`TouchDeckYieldService`). */
+const PAD_HOLDER = 'colosseum-hud';
 
 /**
  * Marowak's Colosseum overlay (doc 64 v2): DOM over the arena, in DESIGN
@@ -726,6 +730,8 @@ export class ColosseumHudComponent {
     private readonly bindings = inject(InputBindingsService);
     private readonly device = inject(InputDeviceService);
     private readonly journal = inject(HANDBOOK);
+    private readonly deckYield = inject(TouchDeckYieldService);
+    private readonly phoneSideways = inject(TouchDeviceService).isPhoneSideways;
     protected readonly t = colosseumT(this.trans);
 
     protected readonly speeds = [1, 2, 3] as const;
@@ -752,6 +758,19 @@ export class ColosseumHudComponent {
         const stage = this.store.stage();
         return this.store.panel() !== null || (stage === 'ready' && !this.picker()) || stage === 'settled';
     });
+
+    /**
+     * On a phone held sideways the on-screen pad's R, face buttons, START
+     * and ! lie over this HUD (doc 64 polish, finding 2), so they step aside
+     * while it has anything up. Past loading it always has: a run's panel or
+     * the picker, the placement menu, the bout's scoreboard and prompts, the
+     * result. The short walks onto the sand between them count too, so the
+     * pad does not blink back for a second under a thumb. While loading only
+     * the Kit or the Log can be open.
+     */
+    private readonly padAside = computed(
+        () => this.phoneSideways() && this.store.active() && (this.store.stage() !== 'loading' || this.store.panel() !== null),
+    );
 
     /** The kit goes on the army (Red) in the next bout, or the one playing. */
     protected readonly kitMatchup = computed(() => this.run.nextMatchup());
@@ -925,6 +944,16 @@ export class ColosseumHudComponent {
                 releaseClaim = null;
             }
         });
+
+        const holdPad = (held: boolean): void => {
+            this.deckYield.holdEnd(PAD_HOLDER, held);
+            this.deckYield.holdStart(PAD_HOLDER, held);
+        };
+        effect(() => {
+            const held = this.padAside();
+            untracked(() => holdPad(held));
+        });
+        destroyRef.onDestroy(() => holdPad(false));
 
         // The two panels on the pad, for as long as the overlay is up.
         let registered = false;
