@@ -628,7 +628,8 @@ interface DungeonHudPrefs {
 
 Defaults: everything expanded, minimap small; on a phone layout the party
 cards and log default to collapsed. Reads go through try/catch like the
-other prefs.
+other prefs. A HUD short of room (§7, "A big text size") starts with all
+three collapsed and keeps its own choices (`SNUG_HUD_FOLDS`).
 
 ---
 
@@ -1259,6 +1260,13 @@ text, from 55% down, that keeps the depth under 0.9 of a name's height. The
 hint stands on a dark plate, so it reads on snow. Pictures:
 `previews/quick-wheel/`.
 
+At the largest text size the bar and the Face strip are put away while
+either wheel is up, as on a phone on its side: the wheel shows the same moves
+or slots, and takes their room for its text. The item wheel, with eight cards,
+puts the log away too (`PhoneLayoutService.logAway`). Measured on 1920x1080
+at 2x with a full party, a name went from 46px to 56px on the move wheel and from 39px to 47px
+on the item wheel (#7763).
+
 On a phone, and in a window too small even for that, the cards stay on the
 edges of the screen and may cover the HUD, but never leave the screen or
 meet each other. A new
@@ -1386,6 +1394,27 @@ space, so it does not add one.
 **Bottom-bar budget.** At 1920 design px: log 560, gap, portrait 300, moves
 4×190, items 4×64 + gaps, Bag/Menu 72. The bar is 150 tall; the overlay
 reserves it like `--hud-dock-block-size` today (`dungeon-hud-overlay.component.ts:83`).
+
+**A big text size** (#7763, owner 2026-12-24: "make the panels themselves fit
+at the largest text size"). The UI size setting makes the design box smaller:
+a 1920x1080 window at 2x lays out in 960x540. `hud-fit.ts` says how the HUD
+gives way, and nothing in it applies at the normal size, whose box is never
+under 1920x1080, nor on a phone:
+
+| Room | What gives |
+|---|---|
+| Box under 1900 wide (`tight`) | the bar's slot is the row right of the log and is contained, so the bar's width no longer widens the frame's columns past the screen; the map and the requests are capped at the width left |
+| Bar's row under 1200 | the move cards stand two by two, the whole name over the key, the type and the PP |
+| Under 800 | four quick slots to a page, two by two |
+| Under 670 | Bag and Menu are their icons, named and with a tooltip |
+| Box under 1340 wide | HP stands over Belly |
+| Box under 1200 wide or 650 tall (`PhoneLayoutService.snug`) | the party panel, the log and the requests start folded; the log may be narrower; opened requests run down beside the Face strip, which moves to the bar's left end |
+
+What a player opens in a snug HUD is remembered apart from the roomy one
+(`dungeonHudSnug`, §3.1), so changing the text size never changes the other
+layout. `e2e/tests/hud-text-size.spec.ts` measures five windows at every
+step; `scripts/probe-hud-fit.cjs` prints the same with pictures. Before and
+after: `previews/hud-text-size/`.
 
 **Breakpoints** (`PhoneLayoutService.phone`, `UI_PHONE_LAYOUT_QUERY`,
 short side ≤ 500px):

@@ -1736,7 +1736,7 @@ export class PartySidebarComponent implements OnDestroy {
     );
 
     protected readonly cardsCollapsed = computed(
-        () => this.ui.dungeonHudPrefs(this.layout.phone()).partyCards === 'collapsed',
+        () => this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.snug()).partyCards === 'collapsed',
     );
 
     /** A ring only where the EXP is really known: our own partners, where EXP is paid. */
