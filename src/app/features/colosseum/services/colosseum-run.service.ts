@@ -44,6 +44,7 @@ import {
     recruitArmy,
     sealArmyBout,
     settleArmyBout,
+    stageLastRecruit,
     startArmyRunReceipt,
     startDailyRunReceipt,
     takeArmySpoils,
@@ -525,6 +526,16 @@ export class ColosseumRunService {
      */
     async grantTestItems(stacks: readonly ConsumableStack[]): Promise<boolean> {
         return this.step((profile, day) => grantArmyItems(this.mustRead(profile), stacks, day));
+    }
+
+    /**
+     * Tests only (`__pmdTestApi.colosseumStageLastRecruit`): win up to the
+     * Final unplayed, and wait on the recruit before it.
+     */
+    async stageTestLastRecruit(): Promise<boolean> {
+        const bank = this._bank();
+        if (!bank) return this.refuse('card');
+        return this.step((profile, day) => stageLastRecruit(this.mustRead(profile), bank, day));
     }
 
     /** Hop-ins this run has left. */
