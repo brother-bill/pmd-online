@@ -344,6 +344,11 @@ and 5 make them true.
   nearest free tile when its own tile is held, and `replaceEnemy`
   re-species a body without running the annihilation check. A failed
   sprite load is retried after `BALANCE.enemyBodyRetryMs`.
+  *Fixed (2026-12-24):* the plan skips an enemy the shared roster has at 0 HP.
+  The scene lists only the living, so that body read as missing and was built
+  again on every tick until its defeat arrived. The defeat took one of them
+  down and the others stood on every later floor
+  (`floor-leftover-figures.spec.ts`).
 
 ### §3.1 "It said they were waiting on me, but my buttons did nothing"
 

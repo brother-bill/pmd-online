@@ -756,6 +756,91 @@ describe('the status panel’s conditions (doc 30 §3.1, moved 2026-11-03)', () 
 });
 
 /**
+ * Each of our own partners wears the leader's EXP ring, open or folded
+ * (owner 2026-12-24). Its value is the leader's approved line, for a screen
+ * reader only: the number is printed on the leader's row alone. Lv 5 is 125
+ * to 216 on the level³ curve, so 170 is 45 of 91 in and 46 to go.
+ */
+describe('a partner’s EXP ring (owner 2026-12-24)', () => {
+    afterEach(() => localStorage.removeItem('pmd:ui-settings'));
+
+    const partner = (id: string, stats: object) => ({
+        id, speciesName: 'Bulbasaur', isRosterMember: true, statuses: [], stats: { hp: 13, maxHp: 22, level: 5, ...stats },
+    });
+    const rings = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('app-dungeon-hud-exp-ring')];
+    const filled = (ring: HTMLElement) => 100 - Number(ring.querySelector<SVGElement>('.fill')!.style.strokeDashoffset);
+
+    function team(allies: object[], peers: PeerPresence[] = [], folded = false) {
+        const session = new FakeSession();
+        session.isActive.set(peers.length > 0);
+        session.peers.set(peers);
+        const view = render(session, LEADER, undefined, allies, 'team');
+        if (folded) {
+            TestBed.inject(UiSettingsService).toggleDungeonHudFold('partyCards', false);
+            view.fixture.detectChanges();
+        }
+        return view;
+    }
+
+    for (const folded of [false, true]) {
+        const row = folded ? '.mini' : '.card';
+        it(`fills round each partner’s own face, named by the leader’s line${folded ? ' (folded)' : ''}`, () => {
+            const { root } = team([partner('a', { xp: 170 }), partner('b', { xp: 125 })], [], folded);
+            expect(root.querySelectorAll(row)).toHaveLength(2);
+            expect(rings(root).map(filled)[0]).toBeCloseTo((45 / 91) * 100, 3);
+            expect(rings(root).map(filled)[1]).toBe(0);
+            expect(rings(root).map(ring => ring.getAttribute('aria-label'))).toEqual([
+                'EXP: 46 more to Lv 6',
+                'EXP: 91 more to Lv 6',
+            ]);
+            for (const ring of rings(root)) {
+                // In the partner's own group, which says whose it is, and read with its button.
+                const card = ring.closest(row)!;
+                expect(card.querySelector('app-dungeon-hud-portrait')!.parentElement).toBe(ring.parentElement);
+                expect(card.querySelector('.member-hit')!.getAttribute('aria-describedby')).toBe(ring.id);
+            }
+            expect(new Set(rings(root).map(ring => ring.id)).size).toBe(2);
+        });
+
+        it(`prints no EXP text on a partner’s row${folded ? ' (folded)' : ''}`, () => {
+            const { root } = team([partner('a', { xp: 170 })], [], folded);
+            expect(root.textContent).not.toMatch(/EXP|46/);
+        });
+
+        it(`is full for a partner at the top level${folded ? ' (folded)' : ''}`, () => {
+            const { root } = team([partner('a', { level: 100, xp: 1_000_000 })], [], folded);
+            expect(filled(rings(root)[0])).toBe(100);
+            expect(rings(root)[0].getAttribute('aria-label')).toBe('EXP: full, at the max level');
+        });
+
+        it(`rings only whose EXP is known: not a co-op teammate, an escort or a guest${folded ? ' (folded)' : ''}`, () => {
+            // An escort picks up an EXP total in a fight, and nobody keeps it.
+            const escort = { ...partner('escort-1', { xp: 170 }), isRosterMember: undefined };
+            const teammates = ['Bo', 'Cy', 'Di', 'Ed', 'Flo'].map(name => peer(name.toLowerCase(), name));
+            const { root } = team([partner('a', { xp: 170 }), escort], teammates, folded);
+            expect(root.querySelectorAll(row)).toHaveLength(7);
+            expect(rings(root).map(ring => ring.id)).toEqual(['dhud-exp-a']);
+            const described = [...root.querySelectorAll('.member-hit')].filter(hit => hit.hasAttribute('aria-describedby'));
+            expect(described).toHaveLength(1);
+        });
+    }
+
+    it('follows a partner’s REAL level under a first-clear cap', () => {
+        const { root } = team([partner('a', { levelCap: 5, xp: 1165 })]);
+        expect(rings(root)[0].getAttribute('aria-label')).toBe('EXP: 166 more to Lv 11');
+    });
+
+    it('is not drawn where nothing pays EXP (a dojo bout)', () => {
+        const { root, fixture } = team([partner('a', { xp: 170 })]);
+        fixture.componentRef.setInput('earnsExp', false);
+        fixture.detectChanges();
+        expect(rings(root)).toEqual([]);
+        expect(root.querySelector('.member-hit')!.hasAttribute('aria-describedby')).toBe(false);
+        expect(root.querySelector('app-dungeon-hud-portrait')).not.toBeNull();
+    });
+});
+
+/**
  * Each teammate's card is a button (owner 2026-12-06): pressing it asks the
  * overlay for that member's page of the ground menu, by the id the menu's
  * Party pages use (an ally's entity id, `peer:` + a teammate's peer id).

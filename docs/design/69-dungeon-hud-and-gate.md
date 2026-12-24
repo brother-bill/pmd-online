@@ -285,6 +285,24 @@ sections under gem dividers:
   largest face in a gold frame, the name row with the level in gold, the HP
   meter on one line (numbers printed; the fill solid, hatched or segmented
   with the step, WCAG 1.4.1), then EXP and belly in the same columns.
+  **Since 2026-12-24** (owner, a player's request on Discord): HP and belly
+  are the top vitals', and EXP is a light blue ring round the leader's face
+  (`app-dungeon-hud-exp-ring`), open or collapsed, with the number under the
+  name in the open panel ("651 EXP to Lv 26"). The ring's accessible name
+  carries the number and describes the row's button, so HUD focus hears it
+  collapsed too. It reads `xpToNextLevel`, the battle log's own reading: a
+  first-clear-capped body fills toward its REAL next level, and level 100 is
+  a full ring and "Max level". A level up starts a new ring rather than
+  sweeping backward, and with reduced motion (OS or Settings) nothing moves.
+  A dojo bout or a spar pays no EXP, so there is neither.
+  **Partners too** (owner, the same day, on the pictures): every partner's
+  face wears the same ring, a size down (`chrome.ringed-face`), open and
+  collapsed, in its group and describing its button, named by the leader's
+  line. No number is printed for them. A ring is drawn only where the EXP is
+  really known: `isRosterMember`, set where the scene fields a roster ally.
+  An escort's client and a story guest have none (nobody keeps their EXP),
+  nor has a co-op teammate (presence carries no EXP).
+  Pictures: `docs/design/previews/exp-ring/`.
 - the teammates' rows (`app-party-sidebar part="team"`, only when there is a
   team): smaller faces, INDENTED so every HP bar in the panel starts at the
   same x (`$member-face-lead == $member-indent + $member-face` in
@@ -414,7 +432,8 @@ the HP meter, numerals under it, name, level pill, mega and shiny marks, EXP
 and belly bars) is now the leader's row of the party panel [A]. The
 component keeps its name, `app-dungeon-status-panel`, so imports, specs and
 the cover measure keep theirs. The ring is gone; the HP meter is a bar on
-one line with the numbers printed. EXP stays light blue (`--dhud-exp`) and
+one line with the numbers printed. (Since 2026-12-24 a ring is back, for
+EXP: see [A].) EXP stays light blue (`--dhud-exp`) and
 belly burnt orange (`--dhud-belly`).
 
 ### [H] Move cards, bottom bar center

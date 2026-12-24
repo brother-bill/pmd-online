@@ -240,6 +240,28 @@ $member-face-line: 36px;
 $side-width: 340px;
 $side-width-compact: 84px;
 
+// A member's face with room for the EXP ring round it (`app-dungeon-hud-exp-ring`,
+// owner 2026-12-24): the box a portrait and its ring share, the size the face
+// alone has, so a ring moves nothing. The ring reaches `$out` past the box and
+// is `$width` wide. Where a design px is a fraction of a real one (a phone) it
+// is held to `$real-width` real px, and the face gives the difference. A face
+// with no ring (nothing pays EXP, or nobody knows the number) keeps its size.
+@mixin ringed-face($size, $out, $width, $real-width) {
+    --dhud-exp-ring-out: #{$out};
+    --dhud-exp-ring-w: max(#{$width}, calc(#{$real-width} * var(--ui-real-px, 1px)));
+    position: relative;
+    display: flex;
+    flex: none;
+    box-sizing: border-box;
+    width: $size;
+    height: $size;
+
+    // 1px of the panel shows between the frame and the ring.
+    &.ringed {
+        padding: calc(var(--dhud-exp-ring-w) - #{$out - 1px});
+    }
+}
+
 // A party-panel row's own button (owner 2026-12-06: a click, tap or Ⓐ on a
 // member opens their menu). It lies over the whole row, which keeps its
 // faces, meters and words as they were (a button may hold phrasing content
