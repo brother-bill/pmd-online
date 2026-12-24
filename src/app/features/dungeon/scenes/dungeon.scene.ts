@@ -113,6 +113,7 @@ import {
     EntityGrid,
     PlayerEntityAdapter,
     EnemySpawner,
+    spawnArtDeadline,
     spawnMovesetFor,
     wildSpotSeed,
     DungeonTurnStore,
@@ -5536,6 +5537,7 @@ export class DungeonScene extends BaseScene {
             this.pollRequestLeaveOffer();
         };
         const engine = this.turnEngine;
+        engine.onRoundHeld = () => this.reportHeldRound(engine);
         engine.run().catch(error => {
             this.crashReports.reportRejection('dungeon/turn-loop')(error);
             if (this.turnEngine === engine && this.session.isActive()) {
@@ -8622,6 +8624,23 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A round that will not end (Discord 2026-12-24, five minutes): what it
+     * is waiting on, on the console and in the crash reports, once a session
+     * per await (`captureDegradation` dedupes on the message, which the
+     * player's own bug report carries too). Not while the game waits on the
+     * player or plays a scene, nor in a background tab, whose frames stop.
+     */
+    private reportHeldRound(engine: TurnEngine): void {
+        if (this.turnEngine !== engine || this.cutsceneActive || this.tutorialSpeaking ||
+            this.dialogService.hasOpenDialogs() || document.visibilityState === 'hidden') return;
+        const loop = engine.loopDiagnostics();
+        // Labels without the ids after their colon, so one await is one message.
+        const held = [loop.stage, ...loop.awaiting].map(({ label }) => label.split(':')[0]).join(' > ');
+        console.warn(`[turn] a round is held at ${held}`, loop);
+        this.crashReports.captureDegradation('dungeon/round-held', `A dungeon round is held at ${held}`, {}, 'warning', { loop });
+    }
+
+    /**
      * Everything that decides whether the leader gets a prompt, in one read:
      * the engine's loop (`TurnEngine.loopDiagnostics`: its stage and the
      * awaits it is inside), who holds input, the tutorial coach, and the
@@ -8804,6 +8823,9 @@ export class DungeonScene extends BaseScene {
                 this, tiles, grid, this.pokemonLoader,
                 [{ id: getPMDSpriteInfo(species).spriteId, name: species }],
                 pos, 0, enemies.length, { levelMin: level, levelMax: level },
+                undefined,
+                // The floor is still being built, no turn waits: a file's whole budget.
+                spawnArtDeadline(BALANCE.spriteRequestTimeoutMs),
             );
             if (enemy) {
                 grid.add(enemy);

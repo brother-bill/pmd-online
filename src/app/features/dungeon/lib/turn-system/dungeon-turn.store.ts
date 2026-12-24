@@ -245,6 +245,8 @@ export interface DungeonTurnState {
     bagCap: number;
     /** True while the ground menu owns input — gameplay polling must pause. */
     groundMenuOpen: boolean;
+    /** The round has run longer than `BALANCE.roundHoldMenuMs` (`TurnEngine.watchRound`). */
+    roundHeld: boolean;
     /**
      * True while the HUD focus mode owns input (doc 69 §6.2, ticket H7: F6
      * or pad R3 puts focus on the HUD's toolbar). Same suppression as the
@@ -443,6 +445,7 @@ const initialState: DungeonTurnState = {
     damageTraces: [],
     bagCap: 16,
     groundMenuOpen: false,
+    roundHeld: false,
     hudFocusActive: false,
     faceInPlaceToggled: false,
     levelUpDismissible: false,
@@ -491,6 +494,20 @@ export const DungeonTurnStore = signalStore(
                 store.phase() === 'player' &&
                 // A downed spectator (MP, doc 10 §5) can't act — the ground
                 // menu gates on this so it can't open to submit moves
+                (store.entities().find(e => e.isPlayer)?.stats.hp ?? 1) > 0,
+        ),
+        /**
+         * The ground menu opens although it is not the player's turn: the
+         * round is held up, and only the phase was in the way (Discord
+         * 2026-12-24). What is picked there is buffered for the next prompt,
+         * as in a menu left open across a co-op round. Never over a
+         * cutscene, and never for a leader who is down.
+         */
+        menuOpensInHold: computed(
+            () =>
+                store.roundHeld() &&
+                store.dungeonActive() &&
+                !store.cutsceneActive() &&
                 (store.entities().find(e => e.isPlayer)?.stats.hp ?? 1) > 0,
         ),
         latestMessages: computed(() => store.messages().slice(-5)),
@@ -855,6 +872,9 @@ export const DungeonTurnStore = signalStore(
         },
         setGroundMenuOpen(open: boolean) {
             patchState(store, { groundMenuOpen: open });
+        },
+        setRoundHeld(held: boolean) {
+            patchState(store, { roundHeld: held });
         },
         setHudFocusActive(active: boolean) {
             patchState(store, { hudFocusActive: active });
