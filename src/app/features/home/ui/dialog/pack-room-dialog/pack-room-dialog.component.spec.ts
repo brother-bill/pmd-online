@@ -507,11 +507,18 @@ describe('the player\'s own home', () => {
         expect(document.activeElement).toBe(root.querySelector('[data-testid="pack-room-walk"]'));
     });
 
-    it('on a phone, leaves the rooms their row of buttons', async () => {
+    it('on a phone, does the same in the rooms, and keeps Decorate for me in the panel', async () => {
         onPhone = true;
-        const { root } = await mount(true, SHOWN, stay(), saved());
+        const { root, create, settle } = await mount(true, SHOWN, stay(), saved());
+        expect(root.querySelector('[data-testid="pack-room-shuffle"]')).not.toBeNull();
+        expect(root.querySelector('[data-act="save"]')).toBeNull();
+        create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, unsaved: true });
+        await settle();
+        expect(root.querySelector('[data-testid="pack-room-pending"] [data-act="save"]')).not.toBeNull();
+        // While an idea is on show, only that is answered.
+        create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, unsaved: true, trying: true });
+        await settle();
         expect(root.querySelector('[data-testid="pack-room-pending"]')).toBeNull();
-        expect(root.querySelector('.top [data-act="save"]')).not.toBeNull();
     });
 
     it('lists what hangs on a wall at home, and not in the yard', async () => {

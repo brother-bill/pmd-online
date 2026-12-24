@@ -262,16 +262,18 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                     </div>
 
                         <div splitPanel class="panel">
-                            @if (!compact()) {
-                            <div class="top">
+                            @if (!compact() || !outside()) {
+                            <div class="top" [class.alone]="compact()">
                                 @if (!outside()) {
                                 <button type="button" libGameBtn class="wide" data-testid="pack-room-shuffle" [attr.aria-disabled]="shuffling() || null" (click)="shuffle()">
                                     <app-room-icon name="wand" />{{ t(shuffling() ? 'packRooms.decor.shuffling' : 'packRooms.decor.shuffle') }}
                                 </button>
                                 }
+                                @if (!compact()) {
                                 <button type="button" libGameBtn variant="secondary" data-act="save" [attr.aria-disabled]="!unsaved() || null" (click)="perform('save')"><app-room-icon name="save" />{{ t(actKey('save')) }}</button>
                                 <button type="button" libGameBtn variant="secondary" data-act="undo" [attr.aria-disabled]="!canUndo() || null" (click)="undo()"><app-room-icon name="undo" />{{ t(actKey('undo')) }}</button>
                                 <button type="button" libGameBtn variant="secondary" data-act="discard" [attr.aria-disabled]="!unsaved() || null" (click)="discard()"><app-room-icon name="discard" />{{ t(actKey('discard')) }}</button>
+                                }
                             </div>
                             }
                             <p class="note" [class.changed]="unsaved()" [class.sr-only]="compact()" role="status" data-testid="pack-room-unsaved">{{ t(unsaved() ? 'packRooms.decor.unsaved' : 'packRooms.decor.allSaved') }}</p>
@@ -401,14 +403,14 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .options { display: flex; flex-direction: column; gap: var(--ui-space-4); }
             @media (max-aspect-ratio: 1/1) {
                 .top { grid-template-columns: 1.9fr 1fr 1fr 1.1fr; }
-                .top .wide { grid-column: auto; }
+                .top:not(.alone) .wide { grid-column: auto; }
                 .top button { padding-inline: 5px; }
             }
             /* A phone held sideways: a wider panel, its buttons on one line. */
             @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
                 .panel { flex: none; gap: 4px; }
                 .top { grid-template-columns: 1.7fr 1fr 1fr 1.1fr; }
-                .top .wide { grid-column: auto; }
+                .top:not(.alone) .wide { grid-column: auto; }
                 .top button { padding-inline: 5px; }
                 .tab, .list { flex: none; overflow: visible; }
             }
@@ -724,8 +726,8 @@ export class PackRoomDialogComponent {
         this.reshape(plan, undefined, () => this.steps.update(steps => [...steps.slice(-59), { plan: before, pieces, after: JSON.stringify(stage.pieces()) }]));
     }
 
-    /** The yard on a phone (owner 2026-12-23): what is done with changes stands over the view as icons, and only while there are any. */
-    protected readonly compact = computed(() => this.outside() && this.media.phone());
+    /** On a phone (owner 2026-12-23): what is done with changes stands over the view as icons, and only while there are any. */
+    protected readonly compact = computed(() => this.media.phone());
     protected readonly pending = computed(() => this.compact() && this.unsaved() && !this.decor().trying);
     protected readonly changeActs = CHANGE_ACTS;
     private readonly pendingActs = viewChild<ElementRef<HTMLElement>>('pendingActs');
