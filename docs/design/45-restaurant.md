@@ -82,7 +82,7 @@ can stop and come back, and a party can resume from whoever cooked it
 (the host's copy wins). Chopping is an up-down motion, pots are taken off
 in a generous "done" window, every station shows the button to press, and
 every chef wears a **chef's toque** while customers turn up in top hats,
-monocles and party hats. Pay is banked each day and paid at the end —
+monocles and party hats. Pay reaches the wallet as each day closes (§16.4) —
 more for getting further, something even on a loss — plus daily quests,
 decorations for your home and reward hats (§12–§16).
 
@@ -117,7 +117,7 @@ kitchen sprites are the operator's batch (OP, drawn since: §19).
 | **D2** | How much a service pays, and how a party shares it | Everyone is paid the team's takings **÷ chefs × a party bonus** (×1.0 solo … ×1.45 at four), roughly 250–600 Poké a service; full pay for the first **five** services a (local) day, half after. Ingredients are free |
 | **D3** | When it opens | The Charter + **Tiny Woods cleared** (slow path: Bronze rank); the unlock scene is a short solo tutorial shift |
 | **D4** | Are upgrades kept forever or per run? | **Per run**, bought from the run's till (spending it never cuts pay), so every run's day 1 starts clean; **cosmetics persist** and are what Poké buys |
-| **D5** | How a run pays | **Bank each day, pay at the end** × a survival multiplier (×0.8 on a day-1 loss … ×1.2 for finishing day 10); a friend who drops keeps their bank; D2's daily cap becomes a Poké budget so a long run mints no faster |
+| **D5** | How a run pays | **Pay each day as it closes** (owner, 2026-12-24; it was banked and paid at the end), its whole share, and finishing day 10 brings the run to ×1.2 of all of them; a friend who drops keeps what they were paid; D2's daily cap becomes a Poké budget so a long run mints no faster |
 
 ---
 
@@ -1127,7 +1127,7 @@ under any setting.
 
 ### §7.2 Pay
 
-_(A run banks each day's share and pays at its end — §16.4, D5.)_
+_(A run's day pays as it closes — §16.4, D5.)_
 
 ```
 dishPay  = basePay × (1 + tipFraction × patienceLeft) × combo × (special ? 1.5 : 1)
@@ -1625,9 +1625,10 @@ title card ─▶ lobby ─▶ [ day N intro card ─▶ service (§1.3) ─▶ 
   standard; 20 and 60 ms) scores 0★ without losing a customer. At four
   chefs 3★ stays rare (1 of 64 days), which is intended.
 - A lost day **ends the run at that day**; surviving day 10 **completes** it.
-  Either way the run summary (§16.5) pays (§16.4, D5).
+  Either way its days are paid already (§16.4), and completing adds the bonus;
+  the run summary (§16.5) says what the whole run paid.
 - **Retire.** In planning the host can *Close the café*: the run ends as if
-  the next day had been lost, paying for the days served. It exists for a
+  the next day had been lost, its days already paid. It exists for a
   party that has to go, not as an escape hatch — losing a day never pays
   less than retiring before it (§16.4), so there is nothing to game.
 
@@ -2114,26 +2115,62 @@ and **Chansey** are how washing gets faster.
 
 ### §16.4 Rewards
 
-**Pay (D5, recommended).** Each day's D2 share — `chefPay(takings, chefs)`,
-R1's function, unchanged — is **banked** on each chef's own save the moment
-the day ends (pay-once key `runId:day`, the §7.3 ledger). The bank is
-**paid as Poké when the run ends for you**: on a lost day, on completing
-day 10, or on *Close the café*. It is multiplied by a **survival
-multiplier** — 0.8 for a run that ended on day 1, rising to 1.0 at day 5 and
-**1.2 for completing day 10** — so the end result matters, and losing always
-pays something. The lost day's own share is banked too: the work was done.
-Losing day 8 pays exactly what retiring after day 7 would, plus day 8's
-share — so there is never a reason to quit early.
+**Pay (D5; the whole share, every day, since 2026-12-24).** Each day's D2
+share, `chefPay(takings, chefs)`, R1's function, unchanged, is settled on each
+chef's own save the moment the day ends (pay-once key `runId:day`, the §7.3
+ledger), and all of it reaches the wallet then and there, win or lose
+(owner, 2026-12-24: "full share every day"). **Completing day 10** adds a
+bonus that brings the run to **×1.2** of all its shares
+(`BALANCE.restaurant.run.completeMult`), what ten days came to before. Any
+other end adds nothing. The multiplier under ×1 for a run that ended before
+day 5 (0.8 on day 1) is gone with it, so a short run pays up to a quarter
+more than it did.
 
-A chef who **leaves a party mid-run** keeps their bank; it pays at ×1.0 the
-next time they start or join a different run, or after 7 local days.
-Nothing depends on anyone else's client. The 7 days are checked when a day
-is settled AND when the player walks into the café (the title card,
-`RestaurantRecordsService.payWalkedAwayBanks`), which says what it paid: a
-player who stopped cooking mid-run otherwise never saw that bank again
-(Discord #bugs, 2026-12-18). The day results say the share is held, not in
-the wallet, and what pays it, and the title card's *Continue* row shows what
-the run holds.
+A chef who **leaves a party mid-run**, or never comes back to a run, has been
+paid for every day they closed and is owed nothing more. `runPay` remembers
+what the ten newest open runs earned (`runPayKept`), however long they are
+left, so finishing one later still pays its whole bonus. Nothing depends on
+anyone else's client.
+
+**What was wrong** (Discord #bugs 2026-12-18, and again 2026-12-24 after
+#3097). The Poké goes to the carried wallet (`money`), never Persian's bank,
+and a collapse in a dungeon takes it like any carried Poké. Before this
+change:
+
+| Way out | Before | Now |
+|---|---|---|
+| Lose a day, or complete day 10 | paid | paid |
+| *Close the café* in planning, solo, as host or as a guest | paid | paid as each day closed |
+| Leave by the door or Escape, in planning or on the results | late: at the run's end, on another run's first closed day, or a week on | paid |
+| Leave or reload during a service | the open day is not earned; the days before it late, as above | those days paid |
+| Reload on the results or in planning | late, as above; on day 1's results there is no checkpoint, so the run could not even be continued to its end | paid |
+| Start a new run | late: when the new run's first day closed, said only on that day's results | paid already |
+| Continue a run, then close it | paid, unless its bank had gone out meanwhile: then 0, and its Continue row stayed for good | paid already, and the row goes |
+| One-day service, Weekly Shift | paid | paid |
+| Daily budget used up | half pay, by the rule | half pay, by the rule |
+| The ledger written, the credit then failing or the tab closed | **lost** | paid on the next café payment or walk in |
+| A party guest whose tab is hidden while the host closes the day and goes on | **lost** | paid (`RestaurantScene.payEveryClosedDay`) |
+| The save cannot be written at all when the day closes | **lost**, and the results said "This day was already paid." | paid on the next walk in or closed day, and the results say so |
+
+**The ledger and the wallet** are two documents in two collections
+(`pmdTownRecords`, `pmdProfile`), and RxDB commits one document at a time, so
+they cannot be one mutation. The settle writes the payment into the record's
+`owed` list in the SAME mutation as the pay-once key. `deliverOwed` then
+credits it with a receipt flag in one profile commit, takes the row off the
+ledger, and drops the receipt, in that order, so a tab closed anywhere in
+between neither loses it nor pays it twice.
+
+**A save that cannot be written.** Nothing can go on the ledger, so the closed
+day itself is kept in `localStorage` (`unrecorded-days.ts`), marked with whose
+save it belongs to, and settled on the next walk in, under the same pay-once
+key. The results give the amount it is worth on the record last read, and say
+nothing of its stars' item or level until they are recorded.
+
+**Old banks.** A save from before may hold `bank` rows. Each pays in full,
+×1.0, once, on the next walk into the café, whatever its age. Those days
+count toward their run, so completing it still adds the bonus on them.
+`runPay` and `owed` are fields of the opaque `restaurant` record, so there is
+no save schema bump, and a build from before this one ignores both.
 
 **The daily soft cap becomes a Poké budget.** D2's "full pay for five
 services, half after" counted services, and a run is ten of them. It becomes
@@ -2193,10 +2230,10 @@ and the **sign style** (painted / chalk — 1 200). All three are palette
 choices on primitives the facade (§5.2) and the room already draw, so they
 need no art and no placement.
 
-**Minting check.** Dish pay, tips and combo are unchanged; the survival
-multiplier averages ~1.0 across runs that end anywhere from day 1 to 10;
-quest Poké is ≤ 250 a day and inside the budget; items and decorations are
-not Poké. So the addendum mints no faster than §7.2 + D2.
+**Minting check.** Dish pay, tips and combo are unchanged; a run pays ×1
+of its shares, ×1.2 when it finishes day 10; quest Poké is ≤ 250 a day and
+inside the budget; items and decorations are not Poké. So the addendum mints
+no faster than §7.2 + D2, but for that bonus.
 
 ### §16.5 "Its own game" — the surfaces
 
@@ -2209,7 +2246,7 @@ not Poké. So the addendum mints no faster than §7.2 + D2.
 | **Recipes** (2026-12-24) | a card per dish: its picture, pay and numbered steps, each a station's picture with its ingredients, and a timed dish's seconds by this kitchen's assist. Today's menu first from the pause, the saved run's first from the title card, then the café's other dishes, then the ones a higher level opens | `app-pmd-dialog-frame`; `recipeSections` over `RECIPES`, the wiki's dish table's own source (`restaurant-recipes.model.ts`) |
 | **Planning screen** | Ledger / Tomorrow / Upgrades / Layout / Menu / Radio | `app-pmd-tab-strip` (`owner: 'dialog'`), the home editor's cursor + docked palette pattern (§15.2) |
 | **Day results** | §1.4 + the ledger row and "tomorrow" line | R7's results dialog |
-| **Run summary** | days survived as a strip of ten day tiles (★ per day, the lost day marked), total takings, best combo, the survival multiplier, **your pay**, quests completed, milestones unlocked with their items | `app-pmd-dialog-frame`, `DialogService` |
+| **Run summary** | days survived as a strip of ten day tiles (★ per day, the lost day marked), total takings, best combo, the bonus for finishing day 10, **your pay**, quests completed, milestones unlocked with their items | `app-pmd-dialog-frame`, `DialogService` |
 | **Records board** | a walk-up station in the café: best run (days, takings), best day per layout, milestones as a trophy grid, runs completed | `app-pmd-dialog-frame`, `pmd-cursor-list` |
 | **Pause** (solo) | Resume / Recipes / Settings / Restart the day / Save & leave | `DialogService.confirm()` for the two destructive ones |
 
@@ -2300,7 +2337,9 @@ export interface PmdRestaurantRecord {
     tutorialDone?: boolean;
     // the run (§13.4)
     runs?: RestaurantCheckpoint[];        // newest first, at most 3
-    bank?: { runId: string; days: { day: number; share: number }[]; since: string }[];
+    bank?: { runId: string; days: { day: number; share: number }[]; since: string }[]; // old saves only (§16.4)
+    runPay?: { runId: string; earned: number }[];
+    owed?: { id: string; amount: number }[];
     runsCompleted?: number;
     // rewards (§16.4)
     quests?: { dayKey: string; progress: Record<string, number>; claimed: string[] };
@@ -2445,7 +2484,9 @@ Chefs never draw from it.
   start installed on day 1 — PlateUp's answer; an addition on top of (a),
   not instead of it.
 
-**D5 — How a run pays.**
+**D5 — How a run pays.** _(Since 2026-12-24 each day pays its whole share as
+it closes, and completing day 10 adds a bonus: §16.4. The options below are
+the ones first weighed.)_
 
 - **(a) Bank each day, pay at the end with a survival multiplier —
   recommended** (§16.4). The ending matters (×0.8 … ×1.2), losing still pays,
@@ -2532,7 +2573,7 @@ kind in all three blueprints, cycling `state.radio` on `ia` with a 1 s
 cooldown — this moves station indices, so **re-pin
 `kitchen-golden.spec.ts` in the same commit with the reason**. `BALANCE.
 restaurant`: `upgrades` replacing `appliances` (§15.1, `call_bell` replacing
-`pass_bell`), `run` (days, `lostToFailBase`/`PerChef`, `survivalMult`,
+`pass_bell`), `run` (days, `lostToFailBase`/`PerChef`, `completeMult`,
 `fullPayPokePerDay`, `checkpointsKept`), per-modifier numbers stay in
 `days.config.ts`. `ScoreState` tallies for quests (served by type, strokes,
 plates bussed, courses). Every spec in §16.9 marked R10. i18n:
@@ -2664,8 +2705,8 @@ name**, which is a translated string and so is never stored or synced.
 - **Amends R7 (HUD, results, payout, records).** The results dialog is a
   **day** result (Continue → planning in a run; Leave checkpoints); the
   record ships as §16.6's `v: 1` with every run and reward field; pay is
-  **banked per day** (`runId:day`) with the Poké budget replacing the
-  service count; the one-day payout for the tutorial and a solo day-1 loss.
+  settled per day (`runId:day`; banked then, paid as the day closes since
+  2026-12-24) with the Poké budget replacing the service count; the one-day payout for the tutorial and a solo day-1 loss.
   **Appliances bought from Spinda are removed** (D4 a — R11's shop sells
   per-run upgrades from the till, R14's Spinda shop sells cosmetics).
 - **Amends R8 (audio, a11y).** **No longer touches `music-registry.ts`**

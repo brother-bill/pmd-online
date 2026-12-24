@@ -72,7 +72,7 @@ import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
                             <span class="detail">{{ t(row.detailKey) }}</span>
                         }
                         @if (row.noteKey) {
-                            <span class="detail">{{ t(row.noteKey, row.noteParams) }}</span>
+                            <span class="detail"><span class="coin" aria-hidden="true">💰</span>{{ t(row.noteKey, row.noteParams) }}</span>
                         }
                     </button>
                 }
@@ -151,6 +151,10 @@ import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
             .detail {
                 font-size: 12px;
                 opacity: 0.8;
+            }
+            /* The shops' Poké icon, beside the word it stands for. */
+            .coin {
+                margin-right: 4px;
             }
             .actions {
                 display: flex;

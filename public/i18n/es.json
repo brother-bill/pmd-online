@@ -9339,13 +9339,11 @@
                 "tips": "Propinas",
                 "takings": "Caja",
                 "alreadyPaid": "Este día ya se pagó.",
-                "banked": "Spinda te guarda {{share}} Poké hasta el final de la racha. Aún no están en tu cartera.",
                 "paid": "Has ganado {{money}} Poké.",
                 "capped": "{{capped}} Poké se quedaron en el límite diario de Spinda. Por encima, se cobra la mitad.",
                 "split": "Caja repartida entre {{chefs}} cocineros, con bonificación de grupo.",
-                "bank": "Spinda te guarda {{bank}} Poké en esta racha.",
-                "runPaid": "La racha paga {{money}} Poké ({{banked}} ahorrados × {{mult}}).",
-                "stale": "Tus ahorros de una racha anterior pagaron {{money}} Poké.",
+                "runPaid": "La racha entera ha pagado {{money}} Poké.",
+                "stale": "Spinda también te ha pagado {{money}} Poké que aún te debía de una racha anterior.",
                 "starItem": "¡Tres estrellas! Spinda te da {{item}}.",
                 "levelUp": "¡El café ha llegado al nivel {{level}}!",
                 "newBest": "¡Nuevo mejor día en esta distribución!",
@@ -9356,8 +9354,11 @@
                 "saveLeave": "Guardar y salir",
                 "leave": "Salir del café",
                 "unlocked": "Nuevo en este nivel: {{list}}.",
-                "whenPaid": "La racha paga al perder un día, al terminar el día 10 o al elegir Cerrar la cafetería al planificar. Guardar y salir conserva la racha, y su paga espera con ella.",
-                "lastShare": "Los {{share}} Poké de hoy se suman a la paga de la racha."
+                "whenPaid": "Cada día se paga al cerrar. Guardar y salir conserva la racha, y la paga ya es tuya. Terminar el día 10 añade un extra.",
+                "paidRun": "{{money}} Poké han ido a tu cartera.",
+                "rate": "Tu parte de hoy es de {{share}} Poké. Tras el día {{day}}, la racha paga ×{{mult}} de todas las partes hasta ahora, menos lo que ya pagó.",
+                "runSoFar": "Esta racha te ha pagado {{money}} Poké hasta ahora.",
+                "late": "Tu partida no ha podido guardar {{money}} Poké ahora. Spinda te los pagará la próxima vez que entres."
             },
             "tutorial": {
                 "resultsTitle": "Tu primer turno",
@@ -9433,12 +9434,13 @@
                 "bestCombo": "Mejor combo",
                 "mult": "Bonus de supervivencia",
                 "pay": "Tu paga: {{money}} Poké",
-                "payWhy": "{{banked}} Poké ahorrados × {{mult}}",
-                "nothingBanked": "No se ahorró nada en esta partida.",
+                "payWhy": "{{earned}} Poké ganados × {{mult}}, pagados al cerrar cada día",
                 "quests": "Misiones completadas",
                 "claimAtBoard": "(reclámala en el tablón de Spinda)",
                 "milestones": "Hitos",
-                "continue": "Continuar"
+                "continue": "Continuar",
+                "nothingOwed": "No queda nada por pagar de esta partida.",
+                "payDaily": "{{earned}} Poké ganados, pagados al cerrar cada día"
             },
             "reward": {
                 "boardTitle": "Tablón de Spinda",
@@ -9508,8 +9510,8 @@
                 "lookAround": "Echar un vistazo",
                 "badCheckpoint": "No se pudo leer esa partida guardada y se ha descartado. ¡Empieza una nueva!",
                 "juiceBar": "Bar de zumos",
-                "held": "Spinda te guarda {{money}} Poké",
-                "walkedAwayPaid": "Spinda te da {{money}} Poké que te guardaba de una racha que dejaste."
+                "paidSoFar": "Pagado hasta ahora: {{money}} Poké",
+                "owedPaid": "Spinda te da {{money}} Poké que aún te debía."
             },
             "daycard": {
                 "hint": "Pulsa cualquier tecla o toca para empezar.",
@@ -9568,7 +9570,7 @@
                 "walk": "Pasear por el local",
                 "retire": "Cerrar la cafetería",
                 "retireTitle": "¿Cerrar la cafetería?",
-                "retireBody": "La racha termina aquí y se pagan los días servidos. Perder un día nunca paga menos que cerrar antes.",
+                "retireBody": "La racha termina aquí. Los días servidos ya están pagados. Perder un día nunca paga menos que cerrar antes.",
                 "retireYes": "Cerrar del todo",
                 "retireNo": "Seguir",
                 "ready": "Listo",

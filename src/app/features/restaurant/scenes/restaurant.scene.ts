@@ -45,7 +45,7 @@ import {
 import { checkpointOf } from '../lib/kitchen/kitchen-run';
 import type { CheckpointMeta } from '../lib/kitchen/kitchen-run';
 import type { RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
-import { bankTotal, cafeLevel, unlockedDishes, weeklyBestOf, weeklyServiceKey } from '../lib/economy/restaurant-records';
+import { cafeLevel, runPayFor, unlockedDishes, weeklyBestOf, weeklyServiceKey } from '../lib/economy/restaurant-records';
 import type { RestaurantPayout } from '../lib/economy/restaurant-records';
 import type { PmdRestaurantRecord } from '../lib/economy/restaurant-records';
 import { cafeStyle } from '../lib/economy/restaurant-rewards';
@@ -421,7 +421,7 @@ function drawTablecloth(g: Phaser.GameObjects.Graphics, cx: number, cy: number, 
  * dialog replaces that one call.
  *
  * **Doors closed (R7).** At `ended` the local chef's day is settled
- * (`RestaurantRecordsService.settle` — paid now, or banked in a run) and the
+ * (`RestaurantRecordsService.settle` — paid now, in a run too) and the
  * results dialog opens over the final state. *Continue* is the lobby, or in
  * a live run the host's `next` into planning (where the checkpoint is
  * saved); *Leave* walks out of the door — after the checkpoint, in a run.
@@ -546,6 +546,8 @@ export class RestaurantScene extends DistrictScene {
     private debugTutorialSeconds?: number;
     /** The day already settled (a service key or `runId:day`), so a frozen `ended` settles once. */
     private settledKey?: string;
+    /** The day being settled, by the same key: the results wait for the one payment (`settleClosedDay`). */
+    private dayPay?: { key: string; payout: Promise<RestaurantPayout> };
     /** The run day whose planning checkpoint is saved. */
     private checkpointKey?: string;
     /** *Leave* on a live run's results: walk out once planning's checkpoint is saved. */
@@ -651,6 +653,7 @@ export class RestaurantScene extends DistrictScene {
         this.weeklyShift = undefined;
         this.debugTutorialSeconds = undefined;
         this.settledKey = undefined;
+        this.dayPay = undefined;
         this.checkpointKey = undefined;
         this.leaveAtPlanning = false;
         this.readingResults = false;
@@ -1222,17 +1225,16 @@ export class RestaurantScene extends DistrictScene {
      */
     private async openTitle(): Promise<void> {
         if (this.inService || this.dialogBusy || !this.scene.isActive()) return;
-        // A bank from a run walked away from pays here once it is old enough
-        // (§16.4), not only when another day is cooked: said, never silent.
-        const walkedAway = await this.records.payWalkedAwayBanks().catch((error: unknown) => {
-            this.crashReports.reportRejection('restaurant/pay-walked-away-banks')(error);
+        // What the save is still owed pays here (§16.4): said, never silent.
+        const owed = await this.records.payOwed().catch((error: unknown) => {
+            this.crashReports.reportRejection('restaurant/pay-owed')(error);
             return 0;
         });
         const record = await this.records.load().catch(() => this.records.record());
         if (this.inService || this.dialogBusy || !this.scene.isActive()) return;
-        if (walkedAway > 0) {
+        if (owed > 0) {
             this.dialogBusy = true;
-            await this.sayStory([this.storyText('story.restaurant.title.walkedAwayPaid', { money: String(walkedAway) })]);
+            await this.sayStory([this.storyText('story.restaurant.title.owedPaid', { money: String(owed) })]);
             this.dialogBusy = false;
             if (this.inService || this.dialogBusy || !this.scene.isActive()) return;
         }
@@ -1241,7 +1243,7 @@ export class RestaurantScene extends DistrictScene {
         this.dialogBusy = true;
         const newest = record.runs?.[0];
         const ref = this.dialogService.open<RestaurantTitleComponent, RestaurantTitleData>(RestaurantTitleComponent, {
-            data: titleDataOf(record.runs, record.tutorialDone === true, newest ? bankTotal(record, newest.runId) : 0),
+            data: titleDataOf(record.runs, record.tutorialDone === true, newest ? (runPayFor(record, newest.runId)?.earned ?? 0) : 0),
         });
         this.titleRef = ref;
         const choice = (await firstValueFrom(ref.closed)) as RestaurantTitleChoice | undefined;
@@ -1826,6 +1828,8 @@ export class RestaurantScene extends DistrictScene {
         this.tutorialShift = tutorial;
         this.weeklyShift = weekly;
         this.settledKey = undefined;
+        this.dayPay = undefined;
+        this.payEveryClosedDay(kitchen);
         this.checkpointKey = undefined;
         this.leaveAtPlanning = false;
         this.readingResults = false;
@@ -2089,13 +2093,44 @@ export class RestaurantScene extends DistrictScene {
             return;
         }
         if (state.phase === 'over') {
-            // A spectator banked nothing in this run: no summary of somebody else's pay.
+            // A spectator earned nothing in this run: no summary of somebody else's pay.
             if (run?.status === 'retired' && this.summaryShownFor !== run.id && kitchen.self >= 0) {
                 this.summaryShownFor = run.id;
                 void this.closeRetiredRun(state);
             }
             this.endService();
         }
+    }
+
+    /**
+     * Pay each day off the applied state, not off a drawn frame: a guest
+     * whose tab is hidden draws nothing, and the host can be on the next day
+     * before it is shown again. That day used to go unpaid. The session drops
+     * the hook when the service stops.
+     */
+    private payEveryClosedDay(kitchen: KitchenLink): void {
+        this.kitchenSession.onEveryApplied(state => {
+            if (this.kitchen === kitchen && state.phase === 'ended' && kitchen.self >= 0) void this.settleClosedDay(state);
+        });
+    }
+
+    /** Pay the local chef for the day `state` closed, once however often it is asked. */
+    private settleClosedDay(state: KitchenState): Promise<RestaurantPayout> {
+        const key = state.run ? `${state.run.id}:${state.run.day}` : this.serviceKey;
+        if (this.dayPay?.key !== key) this.dayPay = { key, payout: this.payClosedDay(state) };
+        return this.dayPay.payout;
+    }
+
+    private async payClosedDay(state: KitchenState): Promise<RestaurantPayout> {
+        const tutorial = this.tutorialShift;
+        const weekly = this.weeklyShift;
+        const payout = await this.records.settle(
+            state,
+            tutorial ? `tutorial:${this.serviceKey}` : this.serviceKey,
+            weekly && { week: weekly.week, devTouched: this.kitchenSession.devTouched },
+        );
+        if (tutorial) await this.records.completeTutorial().catch(this.crashReports.reportRejection('restaurant/complete-tutorial'));
+        return payout;
     }
 
     /** Settle the local chef's day, then the results; then the lobby, planning or the door. */
@@ -2109,32 +2144,7 @@ export class RestaurantScene extends DistrictScene {
         }
         const tutorial = this.tutorialShift;
         const weekly = this.weeklyShift;
-        let payout: RestaurantPayout;
-        try {
-            payout = await this.records.settle(
-                state,
-                tutorial ? `tutorial:${this.serviceKey}` : this.serviceKey,
-                weekly && { week: weekly.week, devTouched: this.kitchenSession.devTouched },
-            );
-            if (tutorial) await this.records.completeTutorial();
-        } catch (error) {
-            // An unwritable save must not strand the player behind a closed
-            // door: the results still open, saying nothing was paid.
-            this.crashReports.reportRejection('restaurant/settle-day')(error);
-            payout = {
-                share: 0,
-                capped: 0,
-                fresh: false,
-                paid: 0,
-                bank: null,
-                run: null,
-                stale: 0,
-                starItem: null,
-                levelBefore: 0,
-                levelAfter: 0,
-                newBest: false,
-            };
-        }
+        const payout = await this.settleClosedDay(state);
         if (!this.scene.isActive() || this.kitchen !== kitchen) return;
 
         this.dialogBusy = true;
@@ -2181,10 +2191,10 @@ export class RestaurantScene extends DistrictScene {
         if (run && (run.status === 'lost' || run.status === 'complete') && this.summaryShownFor !== run.id) {
             this.summaryShownFor = run.id;
             await this.showRunSummary(state, {
-                pay: payout.run?.pay ?? 0,
-                banked: payout.run?.banked ?? 0,
-                mult: payout.run?.mult ?? 1,
+                total: payout.run?.total ?? 0,
+                earned: payout.run?.earned ?? 0,
                 newBestRun: payout.run?.newBestRun ?? false,
+                ...(payout.late ? { late: payout.paid } : {}),
             });
             if (!this.scene.isActive()) return;
         }
@@ -2200,12 +2210,12 @@ export class RestaurantScene extends DistrictScene {
         if (run) await this.openTitle();
     }
 
-    /** *Close the café* (§13.1): pay the bank for the days served, then the summary. */
+    /** *Close the café* (§13.1): the run is over, its days already paid; then the summary. */
     private async closeRetiredRun(state: KitchenState): Promise<void> {
-        let pay: RestaurantSummaryPay = { pay: 0, banked: 0, mult: 1, newBestRun: false };
+        let pay: RestaurantSummaryPay = { total: 0, earned: 0, newBestRun: false };
         try {
             const paid = await this.records.settleRetired(state);
-            pay = { pay: paid.pay, banked: paid.banked, mult: paid.mult, newBestRun: paid.newBestRun };
+            pay = { total: paid.total, earned: paid.earned, newBestRun: paid.newBestRun };
         } catch (error) {
             this.crashReports.reportRejection('restaurant/settle-retired-run')(error);
         }
