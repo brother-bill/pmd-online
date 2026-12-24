@@ -630,15 +630,16 @@ interface StarterCard {
                 .confirm.in-grid:lang(ja) .asking,
                 .confirm.in-grid:lang(ja) .answers,
                 .confirm.in-grid:lang(ja) .genders {
-                    column-gap: 4px;
+                    column-gap: 2px;
                 }
 
                 .confirm.in-grid:lang(ja) .question {
                     font-size: 0.75rem;
                 }
 
+                /* The least that keeps the focus ring off the words. */
                 .confirm.in-grid:lang(ja) button {
-                    padding-inline: 4px;
+                    padding-inline: 5px;
                 }
             }
 
