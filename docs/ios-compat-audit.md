@@ -587,3 +587,58 @@ What only a device can settle, in the order worth doing. Test on iOS 16.x,
    conversion).
 7. **Low Power Mode:** the title loop stays a poster, and nothing else
    changes.
+
+## 7. Memory from the quiz to the first arrival home (2026-12-24)
+
+A player's Safari ended the tab over and over after the starter quiz ("A
+problem repeatedly occurred"). Measured with
+`e2e/perf/first-run-memory.spec.ts`: a new save at 390×844, DPR 3, an iPhone's
+user agent and GPU name, in Chromium on software GL. **It was not reproduced:
+nothing here ran on an iPhone.** What follows is the one step of the first run
+that holds far more than the rest, and WebKit's own rule for why.
+
+Composited layers, MiB, one buffer each:
+
+| At | Live 705654a80, upright | Before, upright | Now, upright | Live, sideways | Before, sideways | Now, sideways |
+|---|---|---|---|---|---|---|
+| Quiz answered | 120 | 107 | 47 | 328 | 343 | 117 |
+| Starter choice | 140 | 127 | 67 | not measured | 362 | 136 |
+| Partner pick | 164 | 130 | 70 | not measured | 367 | 141 |
+| Beach, first line | 52 | 17 | same | not measured | 32 | same |
+
+- **What it was.** The quiz's moving background is four layers (two scrolling,
+  hue-turning strips, a blur and a glow), each laid out at the full design box.
+  Safari sizes a layer by layout × pixel ratio and leaves out a transform
+  around it (`GraphicsLayerCA::updateContentsScale`; the scale-aware path is
+  switched off in WebKit's source), so on its side a phone held four
+  5844×2700 surfaces, 241 MiB. The strips repaint every frame, and a layer that
+  repaints keeps at least a second buffer: about 120 MiB more, by that rule,
+  not measured. The background stays up behind the reveal, the starter choice
+  and the partner pick.
+- **What changed.** The four are laid out at a quarter of the size and scaled
+  back up: 15 MiB sideways. Screenshots at three moments of the animation match
+  to within 9 levels of 255, on a desktop and a phone held both ways.
+- **The rest of the way to the first dungeon is small.** Textures: 0 at the end
+  of the quiz, 7–10 MiB on the beach, 52–80 in Tiny Woods, 29–48 home in 2D.
+  The JS heap goes from 41 to 71 MiB. The front door's art is released on
+  entering the quiz.
+- **The next heaviest is the 3D camp, after the first dungeon.** Everything
+  counted but the layers peaked at 203 MiB home in 2D on its side and at 368 in
+  3D, 165 of it the bloom's multisampled buffers. Auto starts an iPhone at
+  Medium, which has bloom: Safari does not say how much memory a device has,
+  and `GRAPHICS.auto.defaultMemoryGb` counts that as 8 GB. Upright, where Auto
+  had stepped down to Low, the peak was 184 and those buffers 22.
+- **Held longer than needed, and small:** the beach's painting, its sea and
+  their lit copies (about 7 MiB of textures) and Tiny Woods' tiles (5 MiB) are
+  still there at home.
+- **Not measured:** the intro film and the title's loop (H.264, which this
+  Chromium cannot decode), and Safari's own buffers.
+- **A crash can be reported after the reload.** A flag in `sessionStorage`,
+  set while the page is visible and cleared on `pagehide` and when it is
+  hidden, is still set only when the page ended without either. Safari keeps
+  `sessionStorage` over its own reload of a tab, but that is from its design,
+  not checked on a device. The next boot would send one report with the scene,
+  the orientation, the pixel ratio and the build, and no player id. Not built
+  here.
+- **For a real iPhone:** take the quiz to the partner pick with the phone on
+  its side, on a build before this and on one after.
