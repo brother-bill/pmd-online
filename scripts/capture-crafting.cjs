@@ -61,12 +61,16 @@ const LEVEL_3 = {
         'iron_ingot', 'iron_fence', 'lantern', 'string', 'yarn', 'cloth', 'rug_red', 'glass', 'paper', 'dye',
     ],
 };
+/** An item's name in the language of the run. */
+function itemName(id, english) {
+    return JSON.parse(fs.readFileSync(path.join(APP, `public/i18n/${LANG}.json`), 'utf8')).item_names?.id?.[id] ?? english;
+}
 /** Rows of the Woodwork tab, by the words on them. */
 const SHOWN = [
-    ['many-materials', 'Well'],
-    ['long-name', 'Deluxe Treasure Chest'],
-    ['locked', /Undiscovered/],
-    ['ready', 'Plank'],
+    ['many-materials', itemName('well', 'Well')],
+    ['long-name', itemName('treasure_chest_deluxe', 'Deluxe Treasure Chest')],
+    ['locked', page => page.locator('app-crafting-dialog .recipe.locked')],
+    ['ready', itemName('plank', 'Plank')],
 ];
 const TABS = ['Woodwork', 'Metal', 'Yarn', 'Weaving', 'Sewing', 'Clay and glass'];
 
@@ -292,10 +296,14 @@ async function main() {
     /** One device: one boot, then every size of it by resizing the page and setting the text size in place. */
     const run = async (sizes, options) => {
         const context = await browser.newContext({ baseURL: `http://localhost:${port}`, viewport: sizes[0].viewport, ...options });
-        await context.addInitScript(lang => {
-            const all = JSON.parse(localStorage.getItem('pmd:ui-settings') ?? '{}');
-            localStorage.setItem('pmd:ui-settings', JSON.stringify({ ...all, language: lang }));
-        }, LANG);
+        // Another language's words in the English pack, all but the menus the boot
+        // helper reads: the game takes a language only at start.
+        if (LANG !== 'en') await context.route('**/i18n/en.json*', route => {
+            const [en, other] = ['en', LANG].map(pack => JSON.parse(fs.readFileSync(path.join(APP, `public/i18n/${pack}.json`), 'utf8')));
+            en.story.crafting = other.story.crafting;
+            for (const part of ['item_names', 'dungeon']) if (other[part]) en[part] = other[part];
+            return route.fulfill({ contentType: 'application/json', body: JSON.stringify(en) });
+        });
         await context.addInitScript(FAKE_PAD);
         const page = await context.newPage();
         page.setDefaultTimeout(8_000);
@@ -351,7 +359,7 @@ async function main() {
             for (const [name, find] of SHOWN) {
                 await tab('Metal');
                 await tab('Woodwork');
-                const row = page.locator('app-crafting-dialog .recipe', { hasText: find }).first();
+                const row = (typeof find === 'function' ? find(page) : page.locator('app-crafting-dialog .recipe', { hasText: find })).first();
                 // The old window pages its list; the new one holds every row.
                 for (let i = 0; i < 40 && !(await row.count()); i++) { await page.keyboard.press('PageDown'); await settle(page); }
                 await row.click();
