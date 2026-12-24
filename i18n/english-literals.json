@@ -594,6 +594,10 @@
             "count": 1,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/lib/move-facts.ts": {
+            "count": 14,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/lib/region-names.ts": {
             "count": 10,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
@@ -647,7 +651,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1562,
+            "count": 1556,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
