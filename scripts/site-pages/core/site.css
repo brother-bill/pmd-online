@@ -286,6 +286,27 @@ table {
     }
 }
 
+/* A section's row of links before its list (pages/wiki-sections/): the 18 move types. */
+.site-keyed-links p {
+    margin: 0;
+}
+
+.site-keyed-links ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.25rem;
+    margin-inline: -0.5rem;
+    padding: 0;
+    list-style: none;
+}
+
+.site-keyed-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 0.5rem;
+}
+
 /*
  * The list of every move (pages/moves/move-list.ts). On a phone each row is a
  * short block, its name first and its facts wrapping under it, so there is

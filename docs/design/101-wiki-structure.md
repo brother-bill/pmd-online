@@ -307,7 +307,6 @@ English only today, and this plan does not change that.
 - none (ticket 1 of §8 is built: `searchRows` on the type pages puts every
   move's name in the search index, 97 KB of its 160 KB; ticket 8 points those
   results at the move pages)
-- none (ticket 2 of §8 needs no answer from the owner)
 - none (ticket 8 is built: `scripts/site-pages/pages/move/` writes a page for
   each move that `moveLearners` finds a learner for among every form in the
   data. That is 757 today, not 759; the other 135 stay a row that says why.
@@ -315,6 +314,9 @@ English only today, and this plan does not change that.
   Kyurem-Black, and their pages say so. The names in the list and on the type
   pages open the pages, and the search finds a move's page as it found its
   row. The search file is 138 KB of its 160 KB)
+- none (ticket 2 of §8 is built: `MOVE_TYPE_LINKS` in `wiki.content.ts` is the
+  row of 18 types both wikis draw at the top of Moves, and each TM's move on
+  `/wiki/items/tm/` opens its row)
 - none (ticket 5 is built: `src/app/features/wiki/lib/move-facts.ts` has every
   move's facts and, from `speciesMoves` and `moveLearners`, who learns it by
   level, TM or egg and on which page of Electivire's counter. Measured there on

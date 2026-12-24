@@ -8753,6 +8753,9 @@
                 "wide-open": "El defensor está desprotegido (usó Asalto Espadón)",
                 "grounded": "El defensor está derribado (lo golpeó Antiaéreo)"
             },
+            "moveTypes": {
+                "title": "Movimientos por tipo"
+            },
             "boardDepth": {
                 "reach": "Un encargo diario puede llevarte a cualquier piso de su mazmorra, desde el {{first}} hasta el último antes del jefe. Más o menos el {{percent}}% te lleva a la mitad más profunda.",
                 "unlock": "Las mazmorras son cada vez más largas a lo largo de la misión principal, así que cuantas más hayas abierto, más profundos serán los encargos que puedes completar. Los más profundos llegan al {{deepest}}. El rango de tu equipo no cambia el tablón: todos los jugadores ven los mismos encargos.",

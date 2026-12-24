@@ -68,6 +68,7 @@ import {
 } from '../../shared/config/fishing/fishing.config';
 import { reelParamsFor, reelZoneSize } from '../fishing/lib/reel-sim';
 import { defenseStageMultiplier, offenseStageMultiplier, stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
+import { TYPE_LABEL_KEYS } from '../../shared/config/type-labels.config';
 import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-stages';
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { REGULAR_ATTACK_MOVE } from '../dungeon/lib/turn-system/regular-attack-move';
@@ -75,7 +76,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { boardDepthLines } from './lib/board-depth';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
-import { blockedReason } from './lib/move-facts';
+import { blockedReason, MOVE_TYPES } from './lib/move-facts';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
 import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
@@ -93,7 +94,7 @@ import { exclusiveItemId } from '../../shared/config/exclusive-items/exclusive-i
 import { EXCLUSIVE_EFFECT_KINDS_WIRED } from '../../shared/config/exclusive-items/exclusive-items.tracking';
 import { SHOPS_SECTION, SHOPS_SECTION_ID, TM_TUTOR_PRICE_WORDS } from './wiki-shops.content';
 import { tmShortfall } from '../town/lib/tm-tutor';
-import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
+import type { WikiKeyedLinks, WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
 // change when the game does. The few things written by hand are named
@@ -118,6 +119,19 @@ const section = wikiSection;
  */
 export const OPEN_MOVES_URL = 'https://pmd-online.com/wiki/open-moves/';
 const OPEN_MOVES_LINK: WikiLink = { label: 'Moves and abilities still open', href: OPEN_MOVES_URL };
+
+/**
+ * The public page of each move type (`scripts/site-pages/pages/moves/`),
+ * where every move's power, accuracy, PP and range are (doc 101 §8, ticket
+ * 2). Absolute for the reason `OPEN_MOVES_URL` is.
+ */
+export const MOVE_TYPE_LINKS: WikiKeyedLinks = {
+    title: { key: 'story.wiki.moveTypes.title' },
+    links: MOVE_TYPES.map(type => ({
+        label: { key: TYPE_LABEL_KEYS[type] },
+        href: `https://pmd-online.com/wiki/moves/${type.toLowerCase()}/`,
+    })),
+};
 
 // ─── Battle ───
 
@@ -2765,6 +2779,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'moves', title: 'Moves: what works and what does not',
         summary: 'The game performs most generation-9 moves. The rest are never taught or used.',
+        keyedLinks: MOVE_TYPE_LINKS,
         tool: 'move-list',
         sources: [
             'src/app/features/dungeon/lib/turn-system/move-support.ts',

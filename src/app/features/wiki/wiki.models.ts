@@ -148,6 +148,13 @@ export interface WikiTopic {
     finder?: 'spawn-finder' | 'floor-generation';
 }
 
+/** A short row of links under a section's summary, in the player's language (the static pages draw English). */
+export interface WikiKeyedLinks {
+    title: WikiText;
+    /** Each on an https page, as a `WikiLink`'s. */
+    links: readonly { label: WikiText; href: string }[];
+}
+
 export interface WikiSection {
     id: string;
     title: string;
@@ -157,6 +164,8 @@ export interface WikiSection {
      * first: what to know before reading on.
      */
     inShort?: readonly [string, string];
+    /** Links to the pages that hold the section's full lists, before its topics. */
+    keyedLinks?: WikiKeyedLinks;
     /**
      * A tool the reader draws above the topics, named by kind: `move-list` is
      * every move with its filters (`move-list/`), its own `@defer` chunk.

@@ -239,6 +239,17 @@ test('the Moves page lists every move once, by name, each opening its own page, 
     assert.equal(list.querySelectorAll('[id]').length, 0, 'the headings under the list keep their names to themselves');
 });
 
+test('the Moves page links the 18 type pages, by type, before the list', () => {
+    const doc = parseHtml(renderPage(site.page(PARENT_PATH)!, site, { stylesheet: '/s.css' }));
+    const nav = doc.querySelector('main nav.site-keyed-links')!;
+    assert.equal(nav.getAttribute('aria-label'), 'Moves by type');
+    assert.equal(text(nav.querySelector('p')), 'Moves by type');
+    const links = [...nav.querySelectorAll('li a')];
+    assert.deepEqual(links.map(a => [text(a), a.getAttribute('href')]), MOVE_TYPES.map(type => [type, typePath(type)]));
+    for (const link of links) assert.ok(docs.has(link.getAttribute('href')!), text(link));
+    assert.ok(nav.compareDocumentPosition(doc.querySelector('main table')!) & 4, 'before the list');
+});
+
 test('drawn as blocks on a phone, the list still says which column a fact is from and that it is a table', () => {
     const doc = parseHtml(renderPage(site.page(PARENT_PATH)!, site, { stylesheet: '/s.css' }));
     const list = doc.querySelector('.site-move-list')!;
