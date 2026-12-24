@@ -1600,10 +1600,11 @@ export const BALANCE = {
      * Twelve tries twenty seconds apart outlast the minute with room for a
      * dropped request or two; after that the next return to town asks again.
      *
-     * A request with no answer at all (offline, a 5xx, api-time's
-     * `rescue-write` throttle) is asked again from `retryMs`, doubling up to
+     * A request with no usable answer (offline, a 5xx, a 429 from api-time's
+     * `rescue-run` throttle) is asked again from `retryMs`, doubling up to
      * `maxRetryMs` (`rescueConfirmBackoffMs`): twelve of those span about
-     * eighty minutes, past the throttle's hour.
+     * eighty minutes, to outlast an outage. The throttle clears in a minute,
+     * long before the cap is reached.
      */
     rescueConfirm: {
         retryMs: 20_000,
