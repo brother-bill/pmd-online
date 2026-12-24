@@ -4269,9 +4269,18 @@ export class TurnEngine implements TurnEngineContext {
         };
     }
 
-    /** Register a late-spawned enemy (reinforcements, bossScript add-waves). */
-    /** Returns false when the tile was taken between pick and placement. */
+    /**
+     * Register a late-spawned enemy (reinforcements, bossScript add-waves).
+     * Returns false, and destroys the body, when the tile was taken between
+     * pick and placement, or when the floor ended while its sprite loaded: a
+     * halted engine's board has already been torn down, so a body put on it
+     * would stand on every later floor.
+     */
     addEnemy(enemy: DungeonEntity): boolean {
+        if (this.halted) {
+            enemy.destroy();
+            return false;
+        }
         // `claim`: a replicated reinforcement lands on the tile the HOST
         // named, so a teammate mirror sampled onto it must not delete the
         // spawn on this client alone.
@@ -5544,6 +5553,13 @@ export class TurnEngine implements TurnEngineContext {
         this.recordFatalDamage(attacker, { source: DEFEAT_SOURCE.recoil, move: 'Struggle', damage: STRUGGLE_POWER });
         attacker.stats.hp -= STRUGGLE_POWER;
         this.addMessage('dungeon.log.combat.recoil', { name: who(attacker) });
+        // It can take the last HP, and it is reported as any move's recoil is
+        // (`CombatResolver`): `settleFaints` only takes the body off a party's
+        // board, so with no report a guest kept its copy and the shared roster
+        // held the foe at 0 HP until the floor ended.
+        if (attacker.stats.hp <= 0) {
+            EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: attacker.id, defeatedBy: attacker.id });
+        }
 
         return [
             {
