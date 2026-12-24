@@ -1048,7 +1048,7 @@ second page.
 | The account is banned or frozen, is in a guild, or left one less than a day ago | Refused, as today |
 | The guild said "Don't ask again" to this player | Refused, as today |
 | **The guild once declined this player, or removed them** | **They may ask, and a person answers, as if the setting were off** |
-| The player was already waiting when it was turned on | They stay on the leader's list, and their own button becomes Join. Nobody is let in by the switch itself |
+| The player was already waiting when it was turned on | They stay on the leader's list, and a Join button appears beside their waiting line. Nobody is let in by the switch itself. If the guild once declined or removed them, pressing Join lets nobody in: they go on waiting for a person's answer |
 | It is turned off again | Members stay. New applications wait |
 | The guild changes leader | The setting stays as it is; the new leader can change it |
 
