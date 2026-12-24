@@ -283,7 +283,7 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
                     expect(row.hasAttribute('data-pmd-frame-split'), file).toBe(true);
                 }
             }
-            expect(beside).toEqual(['team-management-dialog.component.ts']);
+            expect(beside.sort()).toEqual(['crafting-dialog.component.ts', 'team-management-dialog.component.ts']);
         });
 
         it('a workspace that scrolls itself takes what is left, so the column has nothing to scroll', () => {

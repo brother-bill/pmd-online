@@ -9,6 +9,8 @@ import { ColosseumArmyPickerComponent } from './colosseum-army-picker.component'
 import {
     ARMY_PICKER_CARD_COLUMNS,
     ARMY_PICKER_OFFER_COLUMNS,
+    cardNickname,
+    cardPortrait,
     pickLimit,
     togglePick,
     type ArmyPickerCard,
@@ -310,6 +312,64 @@ describe('ColosseumArmyPickerComponent', () => {
         });
     });
 
+    describe('bring your own (doc 64 §15.4)', () => {
+        const mine = (id: string, extra: Partial<ArmyPickerCard> = {}) =>
+            card(id, 'Pikachu', ['Surf'], { source: 'own', own: { id, moves: ['Surf'] }, ...extra });
+        const own = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[data-testid="army-picker-own"]');
+
+        it('shows the button only when told to, only asks when pressed, and not while busy', async () => {
+            const { fixture, el, click } = await setup();
+            expect(own(el)).toBeNull();
+            let asked = 0;
+            fixture.componentInstance.ownRequested.subscribe(() => asked++);
+            fixture.componentRef.setInput('own', { count: null, card: null });
+            fixture.detectChanges();
+            expect(own(el)!.textContent!.trim()).toBe('Bring your own');
+            fixture.componentRef.setInput('own', { count: 0, card: null });
+            fixture.detectChanges();
+            expect(own(el)!.textContent).toContain('0 can come now');
+            click(own(el)!);
+            expect(asked).toBe(1);
+            fixture.componentRef.setInput('busy', true);
+            fixture.detectChanges();
+            expect(own(el)!.getAttribute('aria-disabled')).toBe('true');
+            click(own(el)!);
+            expect(asked).toBe(1);
+        });
+
+        it('a card brought arrives picked and is confirmed; a new count leaves the picks alone; a card gone takes its pick', async () => {
+            const { fixture, offer, confirm, click, chosen } = await setup(VIEW, { picks: 1 });
+            const pressed = (id: string) => offer(id).getAttribute('aria-pressed');
+            click(offer('o1'));
+            const brought = mine('own:a');
+            fixture.componentRef.setInput('own', { count: 1, card: brought });
+            fixture.detectChanges();
+            expect([pressed('o1'), pressed('own:a')]).toEqual(['false', 'true']);
+            click(confirm());
+            expect(chosen).toEqual([[brought]]);
+            click(offer('o2'));
+            fixture.componentRef.setInput('own', { count: 4, card: brought });
+            fixture.detectChanges();
+            expect([pressed('o2'), pressed('own:a')]).toEqual(['true', 'false']);
+            click(offer('own:a'));
+            fixture.componentRef.setInput('own', { count: 0, card: null });
+            fixture.detectChanges();
+            expect(offer('own:a')).toBeNull();
+            expect(confirm().getAttribute('aria-disabled')).toBe('true');
+        });
+
+        it('reads its face from the looks it was copied with, and its name from its nickname', () => {
+            const looks = { arrivedAs: { id: 'unownb', name: 'Unown-B' }, nickname: 'Bee' };
+            const unown = mine('own:u', { fighter: { species: 'Unown', level: 12, moves: ['Hidden Power'], shiny: true }, own: { id: 'u', moves: ['Hidden Power'], ...looks } });
+            expect(cardPortrait(unown)).toMatchObject({ species: 'Unown', shiny: true, arrivedAs: looks.arrivedAs });
+            const spinda = mine('own:s', { fighter: { species: 'Spinda', level: 12, moves: [] }, own: { id: 's', moves: [], spotSeed: 77 } });
+            expect(cardPortrait(spinda).spotSeed).toBe(77);
+            expect(cardNickname(unown)).toBe('Bee');
+            expect(cardNickname(spinda)).toBeNull();
+            expect(cardNickname(OFFERS[0]!)).toBeNull();
+        });
+    });
+
     describe('making the pick moves focus to Confirm', () => {
         it('with one pick allowed, at once, and again when the pick is changed', async () => {
             const { offer, click, confirm } = await setup(VIEW, { picks: 1 });
@@ -380,6 +440,16 @@ describe('ColosseumArmyPickerComponent', () => {
             expect(bars().map(b => b.getAttribute('aria-controls'))).toEqual([offers.id]);
             // Every card is a stop, so the bar is not one more.
             expect(bars()[0]!.getAttribute('tabindex')).toBe('-1');
+        });
+
+        it('one brought from the roster is one more card in the grid, and its button stays outside what scrolls', async () => {
+            const { el, fixture } = await setup({ mode: 'recruit', offers: EIGHT, opponent: OPPONENT }, { picks: 1 });
+            fixture.componentRef.setInput('own', { count: 1, card: card('own:a', 'Pikachu', ['Surf'], { source: 'own' }) });
+            fixture.detectChanges();
+            expect([...grid(el).children].map(c => c.getAttribute('data-card'))).toEqual([...EIGHT.map(o => o.id), 'own:a']);
+            const button = el.querySelector('[data-testid="army-picker-own"]')!;
+            expect(button.closest('[data-column]')!.getAttribute('data-column')).toBe('offers');
+            expect(region(el, 'offers').contains(button)).toBe(false);
         });
 
         it('the choices come first, then the next opponent and the army beside them', async () => {

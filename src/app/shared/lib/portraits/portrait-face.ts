@@ -1,6 +1,7 @@
 import { portraitShinyOf } from '../pokemon-data';
 import type { PortraitManifest, PortraitVariant } from './portrait-loader.service';
 import type { SpriteVariant } from '../sprites/sprite-variant';
+import { substituteVariantOf } from '../sprites/substitute-doll';
 
 /**
  * Which coat a speaker's FACE wears: the same shiny / fixed-variant answer
@@ -90,8 +91,19 @@ function manifestKey(manifest: PortraitManifest, want: string): string | null {
     return null;
 }
 
-/** The base coat's variant: `0000`, else the default, else the first with any faces. */
+/**
+ * The manifest keys to try for `coat`, best first. None for the Substitute
+ * doll, which has one coat: 0000's shiny and its other forms are other
+ * drawings' faces, never the doll's.
+ */
+function coatKeys(manifest: PortraitManifest, coat: PortraitCoat | undefined): string[] {
+    return substituteVariantOf(manifest) ? [] : portraitVariantCandidates(coat);
+}
+
+/** The base coat's variant: the doll's for the Substitute, `0000`, else the default, else the first with any faces. */
 function baseVariantKey(manifest: PortraitManifest): string | null {
+    const doll = substituteVariantOf(manifest);
+    if (doll) return doll;
     if (manifest.variants[BASE_VARIANT]) return BASE_VARIANT;
     const fallback = manifest.default_variant ? manifestKey(manifest, manifest.default_variant) : null;
     if (fallback) return fallback;
@@ -112,7 +124,7 @@ export function pickCoatVariant(
         const variant = key ? manifest.variants[key] : undefined;
         return key && variant && (variant.traits?.length ?? 0) > 0 ? { variantId: key, variant } : null;
     };
-    for (const want of portraitVariantCandidates(coat)) {
+    for (const want of coatKeys(manifest, coat)) {
         const found = withFaces(manifestKey(manifest, want));
         if (found) return found;
     }
@@ -154,7 +166,7 @@ export function pickPortraitFace(
         const trait = findEmotion(traits, emotion) ?? findEmotion(traits, 'Normal');
         return trait ? { variantId: key, variant, trait } : null;
     };
-    for (const want of portraitVariantCandidates(coat)) {
+    for (const want of coatKeys(manifest, coat)) {
         const face = tryVariant(manifestKey(manifest, want));
         if (face) return face;
     }

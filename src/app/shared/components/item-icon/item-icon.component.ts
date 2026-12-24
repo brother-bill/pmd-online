@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    booleanAttribute,
     computed,
     inject,
     input,
@@ -40,10 +41,10 @@ import { itemIconChain } from '../../lib/items/item-icon';
     template: `
         @if (icon(); as current) { @if (current.strip) {
         <span class="frame">
-            <img class="strip" alt="" [src]="url(current.path)" (error)="next()" />
+            <img class="strip" alt="" [attr.loading]="lazy() ? 'lazy' : null" [src]="url(current.path)" (error)="next()" />
         </span>
         } @else {
-        <img class="still" alt="" [src]="url(current.path)" (error)="next()" />
+        <img class="still" alt="" [attr.loading]="lazy() ? 'lazy' : null" [src]="url(current.path)" (error)="next()" />
         } }
     `,
     styles: [
@@ -87,6 +88,8 @@ export class ItemIconComponent {
     private readonly assets = inject(AssetService);
 
     readonly itemId = input.required<string>();
+    /** Load the picture when it nears the screen: for a long list that scrolls. */
+    readonly lazy = input(false, { transform: booleanAttribute });
 
     /** Every link failed, or there were none: the host draws its stand-in. */
     readonly failed = output<void>();

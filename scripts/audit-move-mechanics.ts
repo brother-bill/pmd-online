@@ -40,6 +40,7 @@ import { BALANCE, getEnemyBpCap } from '../src/app/shared/config/balance.config'
 import {
     DUNGEON_REGISTRY,
     bandFloorFor,
+    bossAttackKit,
     bossFixedKit,
     bossLevel,
     bossUsesLevelKit,
@@ -103,7 +104,7 @@ export interface KitRequest {
     level: number;
     /**
      * `default` is `getDefaultMoveset`; `boss` is `getBossMoveset` at `bpCap`;
-     * `named` is a registry row's own list (`bossFixedKit`), in `moves`.
+     * `named` is a registry row's own list (`bossAttackKit`, `bossFixedKit`), in `moves`.
      */
     kit: 'default' | 'boss' | 'named';
     bpCap?: number;
@@ -143,7 +144,7 @@ export function runKits(shape: RunShape): KitRequest[] {
  * A boss floor's bodies (`BossFloor`'s `movesFor`): a swarm (`count` above
  * one) or a guardian the registry holds to it keeps the level kit
  * (`bossUsesLevelKit` says which), or the list its row names in its place
- * (`named`, `bossFixedKit`), a lone guardian fights with `getBossMoveset` at
+ * (`named`: `bossAttackKit`, `bossFixedKit`), a lone guardian fights with `getBossMoveset` at
  * the cap. `species` is one body per slot (a crew), or each forme of a
  * `phases` boss.
  */
@@ -155,9 +156,9 @@ export function bossKits(
     named: (species: string) => readonly string[] | undefined = () => undefined,
 ): KitRequest[] {
     return species.map((name): KitRequest => {
-        if (!levelKit) return { species: name, level, kit: 'boss', bpCap, boss: true };
         const moves = named(name);
-        return moves ? { species: name, level, kit: 'named', moves, boss: true } : { species: name, level, kit: 'default', boss: true };
+        if (moves) return { species: name, level, kit: 'named', moves, boss: true };
+        return levelKit ? { species: name, level, kit: 'default', boss: true } : { species: name, level, kit: 'boss', bpCap, boss: true };
     });
 }
 
@@ -187,7 +188,7 @@ export function mainQuestShape(def: DungeonDef, table: readonly SpawnEntry[]): R
                 entry => !entry.floors || (floor >= entry.floors[0] && floor <= entry.floors[1]),
                 entry => (entry.level === undefined ? dungeonEnemyLevel(def, floor) : clampSpawnLevel(entry.level, dl, floor, def.floors)),
             ),
-        bosses: bossKits(phases, bossLevel(dl), bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: false }), bossBpCap(dl), name => bossFixedKit(def.boss, name)),
+        bosses: bossKits(phases, bossLevel(dl), bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: false }), bossBpCap(dl), name => bossAttackKit(def.boss, name) ?? bossFixedKit(def.boss, name)),
     };
 }
 
@@ -211,7 +212,7 @@ function descentShape(source: DungeonDef, table: readonly SpawnEntry[], descent:
             bossLevel(dl),
             bossUsesLevelKit(def.boss, { crew: !!crew, raid: false, pit: false }),
             bossBpCap(dl),
-            name => (crew ? undefined : bossFixedKit(def.boss, name)),
+            name => (crew ? undefined : bossAttackKit(def.boss, name) ?? bossFixedKit(def.boss, name)),
         ),
     };
 }
@@ -269,7 +270,7 @@ function pitShape(): RunShape {
     for (let floor = 1; floor <= floors; floor++) {
         if (!isPitBossFloor(floor)) continue;
         const def = pitSegmentDef(floor);
-        bosses.push(...bossKits([def.boss.species], pitEnemyLevel(floor) + 5, bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: true }), bossBpCap(pitDungeonLevel(floor))));
+        bosses.push(...bossKits([def.boss.species], pitEnemyLevel(floor) + 5, bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: true }), bossBpCap(pitDungeonLevel(floor)), name => bossAttackKit(def.boss, name)));
     }
     return {
         floors,

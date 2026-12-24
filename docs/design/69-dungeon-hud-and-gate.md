@@ -174,7 +174,7 @@ world map's graph (doc 41 §2 stands); §9 adds a story layer over it.
 | Message log | lives in the **chat widget**, a screen-space canvas sibling; `LogLine {key, params}` resolved at render time; one plain `<p>` per line, **no coloring**; `role="log"`, `aria-live="off"` | store `addMessage` `dungeon-turn.store.ts:421-424`; types `shared/lib/log-line/log-line.ts:30-39`; render `features/multiplayer/ui/chat/chat-widget.component.ts:284-294` |
 | Move wheel | hold Q / LT / RT; four spokes with name and PP; casts through `DungeonActionService.submitAction`. **No always-on move cards** | `dungeon-move-wheel.component.ts:62`, cast `:527-533`; `MoveSlotSnapshot` `features/dungeon/lib/turn-system/entity-types.ts:787` |
 | Ground menu | Tab/Esc/Start/X; pages main, moves, items, throw, party, tactics, more. **No item quick slots** | `dungeon-ground-menu.component.ts:190`, toggles `:1080-1099`, `:1174-1196` |
-| HUD dock | `app-hud-dock`, screen space, bottom-right desktop / top-right touch-landscape | `shared/components/overlays/hud-dock/hud-dock.component.ts` |
+| HUD dock | `app-hud-dock`, screen space, bottom-right desktop / top-right on a touch screen on its side while its touch buttons are up (`TouchDeckService.corners`, 2026-12-23); its start lane, the chat's, is bottom-left / top-left the same way | `shared/components/overlays/hud-dock/hud-dock.component.ts` |
 | Touch deck | shoulders, Start, stick (or the D-pad, Settings → Controls), face diamond into `virtual-pad.ts` | `features/dungeon/ui/touch-controls/touch-controls.component.ts:39` |
 | Folding | only automatic: `PhoneLayoutService.hudFolded` (phone, cutscene); the chat's resting/idle fade. **No player-facing collapse, no persisted HUD prefs** | `features/dungeon/services/phone-layout/phone-layout.service.ts:34`; prefs `core/services/ui-settings/ui-settings.service.ts:9-19` |
 
@@ -970,6 +970,13 @@ open:**
 - **Local wildlife**: §4.1 unchanged. **Proposed:** the faces load when the
   section is first opened, not when the place is selected, so moving the
   cursor down a list fetches nothing.
+- **Materials** (**Owner**, 2026-12-23): the crafting materials a clear of the
+  place can bring home, each a chip with its icon and name, under Common,
+  Less common and Rare (the wiki's words). The head carries the count,
+  "Materials (3)". The list is the haul's own pool (`haulPoolByBand` over
+  `BALANCE.crafting.haul.table`), so it cannot name a material a clear never
+  pays; no odds. A raid lists its source dungeon's. No section where a clear
+  brings nothing (the Pit, the seeded runs) or on a shut place.
 - **Rules**: the place's rules and flags (Recruiting, Monster House, "The
   story moves on when you clear it", the party cap note).
 

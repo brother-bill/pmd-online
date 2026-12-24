@@ -196,8 +196,9 @@ army share a column beside them, and what does not fit scrolls beside a
 scrollbar, with Confirm always on screen. On a phone held sideways the picker
 stands right of the stick and L, and on the narrower ones the opponent and the
 army go under the choices. A pick moves focus to Confirm, and the key or button
-that picked has to be let go before it can confirm. Where the move card opens is
-the ticket `move-card-place`.*
+that picked has to be let go before it can confirm. One brought from your own
+roster (doc 64 §15.9) is one more card in the grid and keeps the focus on itself.
+Where the move card opens is the ticket `move-card-place`.*
 
 ### 9. Taking control: the target list is unreadable (small)
 
