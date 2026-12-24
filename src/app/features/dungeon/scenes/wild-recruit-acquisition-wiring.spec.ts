@@ -501,9 +501,10 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
             registered: true,
         });
         expect(entry.shiny).not.toBe(true);
-        // Written once, from the grant: no local roll of anything.
+        // Written once, at the yes, and that one entry took the granted identity.
         expect(addToRoster).toHaveBeenCalledTimes(1);
-        expect(addToRoster.mock.calls[0][2]).toMatchObject({ id: entry.id, gender: 'M' });
+        expect(addToRoster.mock.calls[0][2]?.id).toBeUndefined();
+        expect(await s.roster()).toHaveLength(1);
         expect(await s.queue()).toEqual([]);
     });
 
@@ -635,9 +636,14 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         const s = scene();
         await s.enter();
 
-        await s.offer();
+        const offered = s.offer();
+        // On the roster from the yes on, with the server's answer still out
+        await vi.waitFor(async () => expect(await s.roster()).toHaveLength(1));
+        expect(server.slotCalls()).toHaveLength(1);
+        await offered;
 
         expect(server.slotCalls()).toHaveLength(1);
+        expect(await s.roster()).toHaveLength(1);
         expect(s.prompts.map(p => p.body)).toEqual(['story.dungeon.recruit.body']);
         expect((await s.roster())[0].acquisitionKey).toBeUndefined();
         expect(await s.queue()).toEqual([]);
@@ -774,14 +780,8 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
             fakeServer();
             const s = scene();
             await s.enter();
-            vi.spyOn(s.registry, 'acceptGrant').mockImplementation(async grant => {
-                await s.save.addToRoster(grant.species, 4, {
-                    id: grant.acquisitionKey,
-                    acquisitionKey: grant.acquisitionKey,
-                    shiny: grant.shiny,
-                    gender: grant.gender,
-                    origin: 'wild',
-                });
+            vi.spyOn(s.registry, 'acceptGrant').mockImplementation(async (grant, recruit) => {
+                await s.save.takeGrantedIdentity(recruit.replaces!, grant);
                 throw new Error('redeem blew up');
             });
 
@@ -792,6 +792,20 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
             expect(roster[0].acquisitionKey).toBe(roster[0].id);
             expect(s.reported).toEqual(['dungeon/recruit-redeem']);
         });
+    });
+
+    it('the call throws before the roster write: the local entry joins', async () => {
+        fakeServer();
+        const s = scene();
+        await s.enter();
+        vi.spyOn(s.registry, 'acceptGrant').mockRejectedValue(new Error('no queue'));
+
+        expect(await s.offer()).toBe('party');
+
+        const roster = await s.roster();
+        expect(roster).toHaveLength(1);
+        expect(roster[0].acquisitionKey).toBeUndefined();
+        expect(s.reported).toEqual(['dungeon/recruit-redeem']);
     });
 
     it('every offer key has an English row with the name and level in its body', () => {

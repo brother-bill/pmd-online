@@ -1004,7 +1004,7 @@ export const RUN_COATS_TAKEN_MAX = 256;
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 23,
+    version: 24,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1221,6 +1221,28 @@ export const pmdRunStateSchema = {
             type: 'integer',
             minimum: 1,
             maximum: 100000,
+        },
+        /** Beaten shinies whose question to join has no answer yet (v24): a
+         *  resume asks again. Absent = none is open. The bounds are
+         *  `recruit-ask.ts`'s, written out: this file imports nothing. */
+        recruitAsks: {
+            type: 'array',
+            maxItems: 16,
+            items: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                    species: { type: 'string', minLength: 1, maxLength: 64 },
+                    level: { type: 'integer', minimum: 1, maximum: 100 },
+                    moves: { type: 'array', maxItems: 4, items: { type: 'string', minLength: 1, maxLength: 64 } },
+                    floor: { type: 'integer', minimum: 1, maximum: 100000 },
+                    draw: { type: 'integer', minimum: 0, maximum: 100000 },
+                    x: { type: 'integer', minimum: 0, maximum: 1000 },
+                    y: { type: 'integer', minimum: 0, maximum: 1000 },
+                    spotSeed: { type: 'integer', minimum: 1, maximum: 4294967295 },
+                },
+                required: ['species', 'level', 'moves', 'floor', 'draw', 'x', 'y'],
+            },
         },
         updatedAt: {
             type: 'string',

@@ -1,4 +1,4 @@
-import { EGG_MOVE_POOL, levelUpLearnset, movesLearnedAt, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { EGG_MOVE_POOL, learnsetHas, levelUpLearnset, movesLearnedAt, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { DungeonEntity } from '../turn-system/entity-types';
 import { moveRankPpBonus } from '../turn-system/body-move-ranks';
@@ -87,7 +87,8 @@ export async function relearnableMoves(
  * Deliberately every source the dex lists (level-up, TM, tutor, egg) and not
  * just the level-up table: a TM's whole point is teaching something the
  * curve never offers, so `relearnableMoves`' "could already have known" rule
- * is the wrong one here.
+ * is the wrong one here. A form with no list of its own (Deoxys-Attack,
+ * Rotom-Wash) learns its base species' moves too (`learnsetHas`).
  *
  * Both the bag's target picker and `ItemUseHandler.teachMove` ask through
  * this one function, so the row that says "can't learn it" and the engine
@@ -101,10 +102,7 @@ export async function canLearnMove(
     genNum = 9,
 ): Promise<boolean> {
     try {
-        const gen = pmdGenerations.get(genNum);
-        const learnset = await gen.learnsets.get(speciesName);
-        if (!learnset?.learnset) return false;
-        return moveId(moveName) in learnset.learnset;
+        return await learnsetHas(speciesName, moveName, genNum);
     } catch {
         return false;
     }

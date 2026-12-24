@@ -286,6 +286,77 @@ table {
     }
 }
 
+/*
+ * The list of every move (pages/moves/move-list.ts). On a phone each row is a
+ * short block, its name first and its facts wrapping under it, so there is
+ * nothing to scroll sideways and its box is no tab stop, as on a computer.
+ * The column headings stay for a screen reader, out of sight; the label each
+ * fact shows instead is not read out, or it would be said twice.
+ */
+.site-move-list small {
+    display: block;
+    font-weight: normal;
+}
+
+.site-move-list :is(th, td):is(:nth-child(4), :nth-child(6)) {
+    text-align: right;
+}
+
+@media (max-width: 47.99rem) {
+    .site-table:has(> .site-move-list) {
+        overflow-x: visible;
+        container-type: normal;
+        visibility: hidden;
+    }
+
+    .site-table > .site-move-list {
+        display: block;
+        position: relative;
+        border-top: 0;
+        visibility: visible;
+    }
+
+    .site-move-list caption,
+    .site-move-list tbody {
+        display: block;
+    }
+
+    .site-move-list thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .site-move-list tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 0.9rem;
+        padding: 0.5rem 0.25rem;
+        border-bottom: 1px solid var(--site-rule);
+    }
+
+    .site-move-list tbody :is(th, td):nth-child(n) {
+        position: static;
+        padding: 0;
+        border: 0;
+        background: none;
+        text-align: left;
+    }
+
+    .site-move-list tbody th {
+        flex: 1 0 100%;
+        font-size: 1.15rem;
+    }
+
+    .site-move-list td[data-label]::before {
+        content: attr(data-label) ' ';
+        content: attr(data-label) ' ' / '';
+        opacity: 0.8;
+    }
+}
+
 caption {
     text-align: left;
     font-weight: 600;

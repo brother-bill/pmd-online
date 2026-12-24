@@ -3,7 +3,7 @@ import { hudRoom, type HudRoomState } from './colosseum-hud-room';
 /** What the overlay leaves the cameras: beside its panels, or all of it when they are sheets under the canvas. */
 describe('hudRoom', () => {
     const canvas = { w: 1920, h: 1080 };
-    const room = (state: Partial<HudRoomState>) => hudRoom({ stage: 'ready', panel: false, hop: false, upright: false, ...state }, canvas);
+    const room = (state: Partial<HudRoomState>) => hudRoom({ stage: 'ready', panel: false, hop: false, upright: false, sideways: false, ...state }, canvas);
 
     it('keeps the picture clear of the panel beside it', () => {
         expect(room({})).toEqual({ x: 0, y: 72, w: 1264, h: 992 });
@@ -19,7 +19,15 @@ describe('hudRoom', () => {
         }
     });
 
+    it('keeps the gong over the Champion screen, and all of the strip when that is a sheet', () => {
+        expect(room({ stage: 'champion' })).toEqual({ x: 0, y: 72, w: 1920, h: 438 });
+        expect(room({ stage: 'champion', sideways: true })).toEqual({ x: 0, y: 72, w: 1920, h: 308 });
+        expect(room({ stage: 'champion', upright: true })).toEqual({ x: 0, y: 16, w: 1920, h: 1048 });
+        // Under an open Kit or Log it is the result's room.
+        expect(room({ stage: 'champion', panel: true })).toEqual(room({ stage: 'ready', panel: true }));
+    });
+
     it('follows a wider canvas', () => {
-        expect(hudRoom({ stage: 'placing', panel: false, hop: false, upright: false }, { w: 2340, h: 1080 }).w).toBe(1900);
+        expect(hudRoom({ stage: 'placing', panel: false, hop: false, upright: false, sideways: false }, { w: 2340, h: 1080 }).w).toBe(1900);
     });
 });

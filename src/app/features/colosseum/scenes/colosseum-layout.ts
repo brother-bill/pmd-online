@@ -1,4 +1,5 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../../shared/config/balance.config';
 import type { Direction8 } from '../../../shared/types/grid';
 
 /**
@@ -287,6 +288,19 @@ export function crowdSlots(strip: StandStrip, spacingPx: number): CrowdSlot[] {
     }
     // Back to front: the lower body on screen is the nearer one.
     return out.sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+/**
+ * The ground the Champion screen looks at (tiles): the gong and the hosts
+ * in the middle, the north stand's front tiers behind them and the edge of
+ * the sand in front. Both cameras frame it, 2D and 3D.
+ */
+export function championFrame(layout: Pick<ArenaLayout, 'pit'>): { x: number; y: number; w: number; h: number } {
+    const { pit } = layout;
+    const { w, up, down } = BALANCE.colosseumPresenter.champion.frame;
+    // The gong's own column (`arenaLayout`'s `cx`), at its middle.
+    const gongX = pit.x + Math.floor(pit.w / 2) + 0.5;
+    return { x: gongX - w / 2, y: pit.y - up, w, h: up + down };
 }
 
 /**

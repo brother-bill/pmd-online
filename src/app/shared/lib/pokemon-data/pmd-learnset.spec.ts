@@ -1,4 +1,5 @@
-import { defaultMovesetFrom, levelUpLearnset, movesLearnedAt } from './pmd-learnset';
+import { defaultMovesetFrom, learnsetHas, levelUpLearnset, movesLearnedAt } from './pmd-learnset';
+import { pmdGenerations } from './pmd-generations';
 import type { LevelUpRow } from './pmd-learnset';
 
 describe('levelUpLearnset (the newest generation per species, #6785)', () => {
@@ -78,6 +79,50 @@ describe('levelUpLearnset (the newest generation per species, #6785)', () => {
         const swsh = await levelUpLearnset('Gardevoir', 8);
         expect(swsh).not.toBe(await levelUpLearnset('Gardevoir'));
         expect(swsh).not.toContainEqual([49, 'Moonblast']);
+    });
+});
+
+describe('learnsetHas (every source, with the same form rule)', () => {
+    it.each(['Deoxys-Attack', 'Deoxys-Defense', 'Deoxys-Speed'])('%s learns what Deoxys learns, and no more', async form => {
+        for (const move of ['Ice Beam', 'Thunderbolt', 'Energy Ball', 'Brick Break']) {
+            expect(await learnsetHas(form, move), move).toBe(true);
+        }
+        for (const move of ['Flamethrower', 'Surf', 'Earthquake']) {
+            expect(await learnsetHas('Deoxys', move), move).toBe(false);
+            expect(await learnsetHas(form, move), move).toBe(false);
+        }
+    });
+
+    it("gives a form the dex lists one move for that move and its base species' own", async () => {
+        expect(await learnsetHas('Rotom-Wash', 'Hydro Pump')).toBe(true);
+        expect(await learnsetHas('Rotom-Wash', 'Thunderbolt')).toBe(true);
+        // Another appliance's move, and a base species never learns its form's.
+        expect(await learnsetHas('Rotom-Wash', 'Overheat')).toBe(false);
+        expect(await learnsetHas('Rotom', 'Hydro Pump')).toBe(false);
+    });
+
+    it('keeps a form with a list of its own to that list', async () => {
+        expect(await learnsetHas('Wormadam', 'Energy Ball')).toBe(true);
+        expect(await learnsetHas('Wormadam-Sandy', 'Energy Ball')).toBe(false);
+        expect(await learnsetHas('Wormadam-Sandy', 'Earthquake')).toBe(true);
+        expect(await learnsetHas('Ninetales', 'Flamethrower')).toBe(true);
+        expect(await learnsetHas('Ninetales-Alola', 'Flamethrower')).toBe(false);
+    });
+
+    it('leaves no form in the dex unable to learn anything its base species can', async () => {
+        const stuck: string[] = [];
+        for (const species of pmdGenerations.get(9).species) {
+            if (species.name === species.baseSpecies) continue;
+            const base = (await pmdGenerations.get(9).learnsets.get(species.baseSpecies))?.learnset ?? {};
+            const learns = await Promise.all(Object.keys(base).map(move => learnsetHas(species.name, move)));
+            if (!learns.includes(true)) stuck.push(species.name);
+        }
+        expect(stuck).toEqual([]);
+    });
+
+    it('is false for an unknown species or move', async () => {
+        expect(await learnsetHas('NotARealPokemon', 'Tackle')).toBe(false);
+        expect(await learnsetHas('Deoxys-Attack', 'Not A Move')).toBe(false);
     });
 });
 

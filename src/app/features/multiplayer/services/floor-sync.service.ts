@@ -1752,6 +1752,14 @@ export class FloorSyncService {
         sparring?: { ruleset: DojoRuleset; seats: string[]; bettingPoolId?: string },
         options?: {
             joiningInProgress?: boolean;
+            /**
+             * We have been out on this floor alone and open it now. Whoever
+             * else stands on it holds only the floor its seed built, so none
+             * of them is elected over us until it has taken ours: benched as
+             * one that asked for the floor is (`isBenched`), since they asked
+             * before anybody here could answer.
+             */
+            alreadyPlayed?: boolean;
             missionIds?: readonly string[];
             missionItems?: readonly MissionFloorItem[];
             escorts?: readonly EscortLiveState[];
@@ -1766,6 +1774,10 @@ export class FloorSyncService {
         this.place = options?.place ?? 0;
         this.coldJoin = options?.joiningInProgress === true;
         this.bettingPoolId = sparring?.bettingPoolId;
+        if (options?.alreadyPlayed) {
+            const until = Date.now() + BALANCE.floorSnapshotRequestHoldMs;
+            for (const { peerId } of this.session.peersOnFloor(floor)) this.snapshotRequesters.set(peerId, until);
+        }
         if (sparring) this.sparArrivals = new Set(this.session.peers().map(peer => peer.peerId));
         const hostId = this.electFloorHost(floor);
         this.state = initialFloorState(floor, hostId, options?.missionIds);

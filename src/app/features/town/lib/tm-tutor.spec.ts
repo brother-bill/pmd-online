@@ -41,6 +41,16 @@ describe('the TM tutor (tm-tutor.ts)', () => {
         expect(await tmTutorMoves('Ogerpon')).not.toContain('Agility');
     });
 
+    it("offers Deoxys's other forms the page Deoxys gets, and Alolan Ninetales its own", async () => {
+        const deoxys = await tmTutorMoves('Deoxys');
+        expect(deoxys.length).toBeGreaterThan(0);
+        for (const form of ['Deoxys-Attack', 'Deoxys-Defense', 'Deoxys-Speed']) {
+            expect(await tmTutorMoves(form), form).toEqual(deoxys);
+        }
+        expect(await tmTutorMoves('Ninetales')).toContain('Flamethrower');
+        expect(await tmTutorMoves('Ninetales-Alola')).not.toContain('Flamethrower');
+    });
+
     it('prices a move by its TM\'s tier', () => {
         expect(tmTutorCost('Rest')).toEqual(BALANCE.tmSupply.tutorCost[1]);
         expect(tmTutorCost('Scald')).toEqual(BALANCE.tmSupply.tutorCost[2]);

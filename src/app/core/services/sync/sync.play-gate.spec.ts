@@ -108,7 +108,7 @@ describe('SyncService: the save Play routes from', () => {
                 },
                 {
                     provide: DatabaseService,
-                    useValue: { getProgress: () => Promise.resolve(state.progress), recreated: () => false, recreate: () => Promise.resolve(true) },
+                    useValue: { getProgress: () => Promise.resolve(state.progress), recreated: () => false, dexNoRepair: () => null, recreate: () => Promise.resolve(true) },
                 },
                 {
                     provide: PmdAuthService,

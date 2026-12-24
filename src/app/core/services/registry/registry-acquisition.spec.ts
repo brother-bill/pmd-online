@@ -599,6 +599,71 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
             expect((await entry(grant.acquisitionKey))?.level).toBe(MAX_LEVEL);
         });
 
+        describe('a recruit that was written before its grant came', () => {
+            /** The recruit as a yes writes it, and the grant that lands after. */
+            async function joinedFirst() {
+                const server = fakeServer();
+                server.state.shiny = true;
+                server.state.gender = 'M';
+                const all = setup();
+                const local = await all.save.addToRoster(SPECIES, 4, { moves: ['pound'], origin: 'wild', gender: 'F' });
+                const grant = await grantedSlot(all.registry);
+                const roster = async () => (await all.save.getRoster()).filter(row => row.species === SPECIES);
+                return { ...all, server, local, grant, roster };
+            }
+
+            it('takes the granted identity in place of the local one, and is sealed', async () => {
+                const { registry, local, grant, roster, queue } = await joinedFirst();
+                const accepted = await registry.acceptGrant(grant, { level: 4, replaces: local.id });
+                expect(accepted.seal).toBe('sealed');
+                const [entry, ...more] = await roster();
+                expect(more).toEqual([]);
+                expect(entry).toMatchObject({
+                    id: grant.acquisitionKey, acquisitionKey: grant.acquisitionKey, shiny: true, gender: 'M', level: 4,
+                    moves: ['pound'], origin: 'wild', partySlot: local.partySlot, recruitedAt: local.recruitedAt, registered: true,
+                });
+                expect(await queue()).toEqual([]);
+            });
+
+            it('a page that closed between the two writes is settled on the next sync, signed out as well', async () => {
+                const { registry, save, local, grant, roster, queue } = await joinedFirst();
+                const cut = vi.spyOn(save, 'takeGrantedIdentity').mockImplementationOnce(async () => {
+                    await save.addToRoster(SPECIES, 4, { id: grant.acquisitionKey, acquisitionKey: grant.acquisitionKey, shiny: true, gender: 'M', origin: 'wild' });
+                    return new Promise(() => undefined);
+                });
+                void registry.acceptGrant(grant, { level: 4, replaces: local.id });
+                await vi.waitFor(async () => expect(await roster()).toHaveLength(2));
+                cut.mockRestore();
+
+                await registry.settleReplacedRecruits();
+                expect((await roster()).map(row => row.id)).toEqual([grant.acquisitionKey]);
+                await registry.settleReplacedRecruits();
+                expect(await roster()).toHaveLength(1);
+                await registry.syncPending();
+                expect((await roster())[0]).toMatchObject({ id: grant.acquisitionKey, registered: true });
+                expect(await queue()).toEqual([]);
+            });
+
+            it('a page that closed before either leaves the local one, unsealed', async () => {
+                const { registry, save, local, grant, roster, queue, server } = await joinedFirst();
+                vi.spyOn(save, 'takeGrantedIdentity').mockReturnValueOnce(new Promise(() => undefined));
+                void registry.acceptGrant(grant, { level: 4, replaces: local.id });
+                await vi.waitFor(async () => expect(await queue()).toHaveLength(1));
+                await registry.syncPending();
+                expect((await roster()).map(row => row.id)).toEqual([local.id]);
+                expect(server.redeemCalls()).toEqual([]);
+                expect(await queue()).toEqual([]);
+            });
+
+            it('one set free meanwhile is not written again', async () => {
+                const { registry, save, local, grant, roster, queue } = await joinedFirst();
+                await save.removeFromRoster([local.id]);
+                await expect(registry.acceptGrant(grant, { level: 4, replaces: local.id })).rejects.toThrow();
+                expect(await roster()).toEqual([]);
+                expect(await queue()).toEqual([]);
+            });
+        });
+
         it('accepting the same grant twice writes and queues it once', async () => {
             const server = fakeServer();
             const { registry, queue, save } = setup();

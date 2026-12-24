@@ -173,6 +173,7 @@ export async function openRosterSave(name = `roster_rows_${randomToken(10)}`): P
         replaceListeners: new Set(),
         recreated: () => false,
         levelCapRepair: () => null,
+        dexNoRepair: () => null,
         logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
     }) as DatabaseService;
     return { db, name, close: async () => { await database.close(); } };

@@ -38,6 +38,14 @@ describe('planEnemyRosterRepair (doc 51 §3)', () => {
         expect(plan.respecies).toEqual([]);
     });
 
+    it('leaves an enemy the shared roster has at 0 HP to its defeat', () => {
+        const plan = planEnemyRosterRepair(
+            [body('enemy-1', 'Pidgey')],
+            roster({ 'enemy-0': live('Rattata', { hp: 0 }), 'enemy-1': live('Zubat', { hp: 0 }) }),
+        );
+        expect(plan).toEqual({ spawn: [], remove: [], respecies: [] });
+    });
+
     it('removes a living local enemy the shared roster lacks', () => {
         const plan = planEnemyRosterRepair(
             [body('enemy-0', 'Rattata'), body('enemy-7', 'Zubat')],

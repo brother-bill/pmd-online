@@ -13,7 +13,8 @@ import type {
 /**
  * PMD-specific move override data — THIS GAME'S tuning knob, applied on top
  * of the canonical wiki ranges (pmd-canon-ranges.ts) and the classifier
- * (pmd-move-adapter.ts classifyMove). Resolution: override → canon → classifier.
+ * (pmd-move-adapter.ts classifyMove). Resolution: override → canon → the
+ * owner's chosen ranges (pmd-chosen-ranges.ts) → classifier.
  *
  * Keep entries minimal: particleKey and balance numbers mostly. Only set
  * range/target/cutsCorners here when we DELIBERATELY deviate from mainline
@@ -607,7 +608,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
         pmdDescription: 'Hits the target. Sometimes traps it in a squeeze for three to five turns, so it cannot walk away.',
     },
     thundercage: {
-        pmdDescription: 'Hits a target from range. Sometimes traps it in a squeeze for three to five turns, so it cannot walk away.',
+        pmdDescription: 'Hits the target. Sometimes traps it in a squeeze for three to five turns, so it cannot walk away.',
     },
     // `cappedHitCount`: doc 83 §4.4's cap of five strikes.
     populationbomb: { pmdDescription: 'Strikes the target five times in one turn.' },

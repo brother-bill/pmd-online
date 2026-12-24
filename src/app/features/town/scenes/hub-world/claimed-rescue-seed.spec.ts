@@ -73,6 +73,30 @@ describe("a claimed rescue replays the fallen team's seed", () => {
             .toEqual({ seeds: offlineSeeds(987654), startJobIds: [], rewardGone: false });
     });
 
+    // Discord 2026-12-24: one seed is played, but every rescue carried here is
+    // staged on its floors. The ones never started lapsed at their start-by
+    // time while the rescuer was on the way.
+    const carrying = (...ids: number[]) => ids.map(id => (
+        { id: `player-rescue-${id}`, status: 'accepted', missionJson: rescueJobToMission(job({ id })) }
+    ));
+
+    it('names every carried rescue in this dungeon for the set-out signal', async () => {
+        const mine = [job(), job({ id: 43, seed: '1' }), job({ id: 44, seed: '2' })];
+        expect(await plain(seedFor(mine, [], 'tiny-woods', carrying(42, 43, 44)).seed))
+            .toEqual({ seeds: offlineSeeds(987654), startJobIds: [42, 43, 44], rewardGone: false });
+    });
+
+    it('names only the claims that are live, carried, in this dungeon and not started', async () => {
+        const mine = [
+            job({ startedAt: '2026-11-10T01:00:00Z' }),
+            job({ id: 43 }),
+            job({ id: 44, status: 'rescued' }),
+            job({ id: 45, dungeonId: 'mt-steel' }),
+            job({ id: 46 }),
+        ];
+        expect((await seedFor(mine, [], 'tiny-woods', carrying(42, 43, 44, 45)).seed)?.startJobIds).toEqual([43]);
+    });
+
     // api-time #552: a claim past its 6 hours is cleared off `mine`, and the
     // job goes back on the board. The rescuer still walks the same floors.
     it('finds a lapsed claim on the open board', async () => {
@@ -84,6 +108,46 @@ describe("a claimed rescue replays the fallen team's seed", () => {
     it('has no seed when the job is gone, or for another dungeon', async () => {
         expect(await seedFor([], [job({ id: 7 })]).seed).toBeNull();
         expect(await seedFor([job()], [job()], 'mt-steel').seed).toBeNull();
+    });
+});
+
+// `mine` is every job the account posted OR claimed, newest first. Only a
+// rescue claimed AND carried here is staged on the floors, so only its seed
+// may be played: on another job's floors the fallen team is not there.
+describe('the seed is the carried rescue\'s, not any claimed call in the dungeon (#7798)', () => {
+    const own = job({ id: 50, seed: '111', postedByMe: true });
+    const carried = job({ postedByMe: false });
+    const carrying = (...ids: number[]) => ids.map(id => (
+        { id: `player-rescue-${id}`, status: 'accepted', missionJson: rescueJobToMission(job({ id })) }
+    ));
+
+    it('passes over my own SOS that somebody else claimed', async () => {
+        const read = await seedFor([own, carried], []).seed;
+        expect(read).toEqual({ seeds: offlineSeeds(987654), startJobIds: [42], rewardGone: false, job: carried });
+    });
+
+    it('passes over a claim whose mission is not carried, with no postedByMe from an older server', async () => {
+        expect((await seedFor([job({ id: 50, seed: '111' }), job()], []).seed)?.seeds).toEqual(offlineSeeds(987654));
+    });
+
+    it('still finds a lapsed carried claim on the open board behind my own claimed SOS', async () => {
+        const h = seedFor([own], [job({ status: 'open' })]);
+        expect(await plain(h.seed)).toEqual({ seeds: offlineSeeds(987654), startJobIds: [], rewardGone: false });
+        expect(h.listOpen).toHaveBeenCalledOnce();
+    });
+
+    it('has no seed when my own SOS is the only claimed call left', async () => {
+        expect(await seedFor([own], []).seed).toBeNull();
+    });
+
+    it('never plays or starts my own SOS, even with a mission for it in the save', async () => {
+        const h = seedFor([own, carried], [], 'tiny-woods', carrying(50, 42));
+        expect(await plain(h.seed)).toEqual({ seeds: offlineSeeds(987654), startJobIds: [42], rewardGone: false });
+    });
+
+    it('takes the first of two carried rescues in the order the board answers', async () => {
+        const newer = job({ id: 43, seed: '222', postedByMe: false });
+        expect((await seedFor([newer, carried], [], 'tiny-woods', carrying(42, 43)).seed)?.seeds).toEqual(offlineSeeds(222));
     });
 });
 

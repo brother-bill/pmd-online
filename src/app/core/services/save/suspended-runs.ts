@@ -11,6 +11,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { runItemRows, runItemRowsBeyond } from '../../../shared/lib/items/run-item-rows';
 import { readBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
+import { recruitAsksOf } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import {
@@ -322,6 +323,7 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('coatSalt', wholeIn(value['coatSalt'], 1, 0x7fffffff)),
         ...optional('coatsTaken', coatsTakenOf(value['coatsTaken'])),
         ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, 100000)),
+        ...optional('recruitAsks', recruitAsksOf(value['recruitAsks'])),
         updatedAt,
     };
 }
@@ -420,6 +422,7 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         coatSalt: row.coatSalt,
         coatsTaken: row.coatsTaken,
         bossTakenFloor: row.bossTakenFloor,
+        recruitAsks: row.recruitAsks,
     };
     // The shinies knocked out on the floor are the floor's, as its loot is.
     const { lootedTiles: _tiles, trapUses: _traps, coatsTaken: _taken, ...floorless } = whole;
@@ -455,6 +458,7 @@ type ParkedRunDetail = Partial<
         | 'coatSalt'
         | 'coatsTaken'
         | 'bossTakenFloor'
+        | 'recruitAsks'
     >
 >;
 
@@ -510,6 +514,7 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         ...optional('coatSalt', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['coatSalt'], 1, 0x7fffffff)),
         ...optional('coatsTaken', finite(detail['runSeed']) === undefined ? undefined : coatsTakenOf(detail['coatsTaken'])),
         ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, 100000)),
+        ...optional('recruitAsks', finite(detail['runSeed']) === undefined ? undefined : recruitAsksOf(detail['recruitAsks'])),
     };
 }
 

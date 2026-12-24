@@ -22,7 +22,7 @@ function gate<T>() {
     return { promise, open };
 }
 
-function arena({ end = { k: 'end', winner: 'red', reason: 'ko' } as { winner: string } | null, saved = true } = {}) {
+function arena({ end = { k: 'end', winner: 'red', reason: 'ko' } as { winner: string } | null, saved = true, champion = false } = {}) {
     const order: string[] = [];
     const save = gate<boolean>();
     const fall = gate<void>();
@@ -37,6 +37,7 @@ function arena({ end = { k: 'end', winner: 'red', reason: 'ko' } as { winner: st
         },
         setHolding: (on: boolean) => (hud.holding = on),
         setSettled: vi.fn(),
+        champion: () => champion,
     } satisfies Partial<Record<keyof ColosseumHudStore, unknown>>;
     const settle = vi.fn(() => {
         order.push('settle');
@@ -67,6 +68,7 @@ function arena({ end = { k: 'end', winner: 'red', reason: 'ko' } as { winner: st
         boutTitle: () => 'Bout 1',
         cheer: vi.fn(),
         frameCamera: vi.fn(),
+        championNight: vi.fn(() => order.push('champion')),
     });
     let done = false;
     const playing = (Reflect.get(ColosseumScene.prototype, 'playSealedBout') as () => Promise<void>).call(scene).then(() => (done = true));
@@ -115,6 +117,15 @@ describe('the arena holds on the winners after the last blow', () => {
         // Read to play it and again once it is fought, for the summary: both before the settle clears it.
         expect(a.openBoutPlan).toHaveBeenCalledTimes(2);
         expect(a.openBoutPlan.mock.invocationCallOrder[1]).toBeLessThan(a.settle.mock.invocationCallOrder[0]!);
+    });
+
+    it('a won Final goes on to the gong and the crowd, once the result is up', async () => {
+        const a = arena({ champion: true });
+        await a.saved();
+        await a.fallen();
+        a.timers[0]!.run();
+        await a.playing;
+        expect(a.order).toEqual(['settle', 'celebrate', 'settled', 'champion']);
     });
 
     it('a press skips the wait, and the bout is still settled once', async () => {

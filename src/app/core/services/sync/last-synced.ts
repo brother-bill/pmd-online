@@ -105,6 +105,21 @@ export function writeLastSynced(stamp: LastSyncedStamp): void {
 }
 
 /**
+ * The save on this device was mended, not played: the progress the stamp
+ * names is `progressHash` now. Everything else about it stands, and so does
+ * any push still unconfirmed (nothing was agreed with the server here).
+ */
+export function restampProgress(progressHash: string): void {
+    const stamp = readLastSynced();
+    if (!stamp) return;
+    try {
+        localStorage.setItem(slotScopedKey(LAST_SYNCED_KEY), JSON.stringify({ ...stamp, progressHash }));
+    } catch {
+        /* storage full or disabled: the mended save then reads as played */
+    }
+}
+
+/**
  * Forget the stamp of the slot in use: its save was erased on this device
  * (Settings → Reset this save), so it has agreed with no cloud snapshot.
  */

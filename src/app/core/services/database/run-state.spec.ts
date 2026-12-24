@@ -253,6 +253,37 @@ describe('run-state quicksave (doc 05 §4)', () => {
         await expect(db.saveRunState({ ...park, dungeonId: 'mt-steel', coatSalt: 0 })).rejects.toThrow();
     });
 
+    it('a beaten shiny\'s question goes down with its mark, survives a reload, and comes off once answered (v24)', async () => {
+        const h = harness();
+        let db = await h.boot();
+        const inventory = [{ itemKey: 'oran_berry', count: 2 }];
+        const ask = { species: 'Spinda', level: 9, moves: ['Tackle', 'Uproar'], floor: 4, draw: 6, x: 11, y: 3, spotSeed: 0xffffffff };
+        const other = { species: 'Zubat', level: 7, moves: [], floor: 4, draw: 0, x: 0, y: 0 };
+        await db.saveRunState({ dungeonId: 'tiny-woods', runSeed: 3, floorNumber: 4, belly: 60, inventory, status: 'active', rescueJobId: null, coatSalt: 5 });
+        expect(await db.noteRunCoatTaken('tiny-woods', 3, 5, 6, ask)).toBe(false);
+        expect(await db.noteRunCoatTaken('tiny-woods', 3, 4, 6, ask)).toBe(true);
+        expect(await db.noteRunCoatTaken('tiny-woods', 3, 4, 6, ask)).toBe(true);
+        // Marked before anybody knew it was ours to ask
+        expect(await db.noteRunCoatTaken('tiny-woods', 3, 4, 0)).toBe(true);
+        expect(await db.noteRunCoatTaken('tiny-woods', 3, 4, 0, other)).toBe(true);
+
+        db = await h.reload();
+        expect(await db.getRunState('tiny-woods')).toMatchObject({ coatsTaken: [0, 6], recruitAsks: [ask, other] });
+
+        await db.closeRunRecruitAsk('tiny-woods', 99, ask);
+        await db.closeRunRecruitAsk('mt-steel', 3, ask);
+        await db.closeRunRecruitAsk('tiny-woods', 3, { floor: 4, draw: 1 });
+        expect((await db.getRunState('tiny-woods'))?.recruitAsks).toEqual([ask, other]);
+        await db.closeRunRecruitAsk('tiny-woods', 3, ask);
+        expect((await db.getRunState('tiny-woods'))?.recruitAsks).toEqual([other]);
+        await db.closeRunRecruitAsk('tiny-woods', 3, other);
+
+        db = await h.reload();
+        const row = await db.getRunState('tiny-woods');
+        expect(row).not.toHaveProperty('recruitAsks');
+        expect(row).toMatchObject({ coatsTaken: [0, 6], inventory, floorNumber: 4 });
+    });
+
     it('a boss that joined is on the row at once and survives a reload, with the run\'s bag (v21, owner 2026-12-23)', async () => {
         const h = harness();
         let db = await h.boot();

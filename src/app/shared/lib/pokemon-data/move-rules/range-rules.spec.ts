@@ -32,7 +32,7 @@ function reachOf(id: string) {
 }
 
 describe('range rules: each answers only for a move with no EoS row', () => {
-    it.each(['jetpunch', 'thunderclap', 'accelerock', 'snowscape', 'teatime', 'stickyweb', 'auroraveil', 'corrosivegas', 'nobleroar', 'lifedew'])(
+    it.each(['jetpunch', 'thunderclap', 'accelerock', 'snowscape', 'teatime', 'stickyweb', 'auroraveil', 'corrosivegas', 'partingshot', 'lifedew'])(
         '%s has no canon row, so a rule decides it',
         id => {
             expect(getCanonMoveRange(id)).toBeUndefined();
@@ -122,8 +122,14 @@ describe('§4.3: field-wide to the room or the floor', () => {
     });
 
     it('a status move aimed at every foe nearby, or heard by them, reaches the foes in the room', () => {
-        for (const id of ['corrosivegas', 'nobleroar', 'partingshot', 'confide']) {
+        for (const id of ['corrosivegas', 'partingshot']) {
             expect(reachOf(id), id).toEqual({ range: 'room', target: 'enemy', cutsCorners: true });
+        }
+        // The rule says the same of Noble Roar and Confide; the owner's
+        // choice (`CHOSEN_MOVE_RANGES`) comes before it.
+        for (const id of ['nobleroar', 'confide']) {
+            expect(classifyMove(move(id)), id).toEqual({ range: 'room', target: 'enemy', cutsCorners: true });
+            expect(reachOf(id).range, id).toBe('front-1');
         }
     });
 

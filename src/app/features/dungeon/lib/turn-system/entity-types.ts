@@ -601,6 +601,13 @@ export interface DungeonEntity {
      * never change an outcome. `speciesName` stays the identity.
      */
     nickname?: string;
+    /**
+     * A partner off the player's own roster, set where the scene fields it.
+     * Its EXP total is the save's, so the HUD can draw it. Absent on an
+     * escort's client and a story guest, which are allies too but whose EXP
+     * nobody keeps. Words and pictures only: nothing in combat reads it.
+     */
+    isRosterMember?: boolean;
     readonly pokemonId: string;
     position: GridPosition;
     direction: Direction8;
@@ -643,6 +650,8 @@ export interface DungeonEntity {
     isRaidBoss?: boolean;
     /** Wears the shiny coat (BALANCE.shiny* rolls); recruits keep it. */
     isShiny?: boolean;
+    /** The floor's coat draw that made it shiny (`EnemyEntity.coatDraw`), which names it on this run. */
+    coatDraw?: number;
     /**
      * A wild Spinda's spot seed (doc 94 §7, `wildSpotSeed`), off the floor's
      * seed and its id; a recruit keeps it as its roster `spotSeed`. Absent
@@ -1413,6 +1422,8 @@ export interface DungeonEntitySnapshot {
     speciesName: string;
     /** The player's own name for it (`DungeonEntity.nickname`); the HUD reads `entityName`. */
     nickname?: string;
+    /** An ally off the player's own roster (`DungeonEntity.isRosterMember`): the HUD rings its EXP. */
+    isRosterMember?: boolean;
     pokemonId: string;
     position: GridPosition;
     direction: Direction8;

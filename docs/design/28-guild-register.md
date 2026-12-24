@@ -416,7 +416,10 @@ refusal, end to end"). That fails closed. Two cases remain where it does:
    asked yet. Until 2026-12-09 the slot was asked before the offer and the
    offer showed the granted coat with a filing line; that spent a slot on
    every refusal (#6029).
-5. **Slot request**, only once the player has accepted, when there is a
+5. **The local entry** goes on the roster the moment the player accepts,
+   before any request, so a page that closes during the wait keeps the
+   recruit (2026-12-24, #7776).
+   **Slot request**, only once the player has accepted, when there is a
    `runKey` and the wild was **not** shown shiny (decision C1 in the
    handoff). The client waits at most `BALANCE.acquisitionSlotWaitMs`
    (1,500 ms, a design value) and checks that the grant names the species
@@ -427,11 +430,13 @@ refusal, end to end"). That fails closed. Two cases remain where it does:
    `dungeon.log.recruit.sparkle` says so in words, beside the shiny sound
    and sparkle.
 6. **Join.** With a grant, in this order: the queue entry in
-   `pmdTownRecords.pendingAcquisitions`, then
-   `addToRoster(species, level, { id: acquisitionKey, shiny, gender,
-   origin: 'wild', moves })` with the granted values (a `null` gender is a
-   genderless species, for which `rollGender` also returns nothing), then
-   redemption. Without a grant it is the local `addToRoster`, unsealed.
+   `pmdTownRecords.pendingAcquisitions`, naming the local entry it
+   `replaces`, then `SaveService.takeGrantedIdentity`, which writes that
+   entry again under `acquisitionKey` with the granted coat and gender (a
+   `null` gender is a genderless species) and removes the local one, then
+   redemption. Without a grant the local entry stays, unsealed. A page that
+   closed between those two writes is settled on the next town visit or
+   dungeon entry (`RegistryService.settleReplacedRecruits`), with no request.
    A crash between any two steps fails closed. A queue entry with no roster entry is retired
    unposted, and a roster entry with no queue entry is never redeemed.
 7. **Redeem.** A receipt goes through the checks `postRegistration`

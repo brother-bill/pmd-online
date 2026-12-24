@@ -135,7 +135,7 @@ describe('SyncService lineage stamp and signed export', () => {
                     useValue: {
                         getProgress: () => Promise.resolve(state.progress),
                         listRunStates: () => Promise.resolve([]),
-                        recreated: () => false,
+                        recreated: () => false, dexNoRepair: () => null,
                         recreate: () => Promise.resolve(true),
                     },
                 },

@@ -1,5 +1,6 @@
 import type { Move } from '@pkmn/data';
 import { getCanonMoveRange } from '../pmd-canon-ranges';
+import { getChosenMoveRange } from '../pmd-chosen-ranges';
 import { pmdGenerations } from '../pmd-generations';
 import type { PMDMoveRange, PMDMoveTarget } from '../pmd-types';
 import {
@@ -14,8 +15,9 @@ import {
  *
  * The adapter resolves a move's reach in doc 83 §2's order: the override
  * row, then the Explorers of Sky row (`CANON_MOVE_RANGES`, which holds
- * every EoS move), then the two rules below, then `classifyMove`'s shape
- * heuristics. So these rules only ever answer for a move EoS never had.
+ * every EoS move), then the owner's hand choices (`CHOSEN_MOVE_RANGES`), then
+ * the two rules below, then `classifyMove`'s shape heuristics. So these rules
+ * only ever answer for a move EoS never had.
  *
  * - **Priority to the dash (§4.2).** The dungeon has no in-turn order to
  *   move up, so priority becomes reach: a damaging move with priority above
@@ -124,13 +126,15 @@ export function resolvePriority(input: MoveRuleInput): Resolved<number> {
 
 /**
  * The adapter's range, with the layer it came from: the override row's
- * `range`, the EoS row (`CANON_MOVE_RANGES`), one of this file's rules, or
+ * `range`, the EoS row (`CANON_MOVE_RANGES`), a hand choice
+ * (`CHOSEN_MOVE_RANGES`, an override too), one of this file's rules, or
  * `classifyMove`'s shape heuristics (the dex).
  */
 export function resolveRange(input: MoveRuleInput): Resolved<PMDMoveRange> {
     let source: Resolved<PMDMoveRange>['source'] = 'dex';
     if (input.override?.range !== undefined) source = 'override';
     else if (getCanonMoveRange(input.id)) source = 'eos';
+    else if (getChosenMoveRange(input.id)) source = 'override';
     else {
         const classified = classifiedDex(input);
         if (classified && ruleReach(classified)) source = 'rule';

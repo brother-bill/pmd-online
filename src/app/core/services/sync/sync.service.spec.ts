@@ -231,7 +231,7 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
                     useValue: {
                         getProgress: () => Promise.resolve(save.state.progress),
                         // The save-database recovery screen's half.
-                        recreated: () => recreated,
+                        recreated: () => recreated, dexNoRepair: () => null,
                         recreate: () => {
                             recreated = true;
                             return Promise.resolve(recreateOpens);

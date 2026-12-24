@@ -113,6 +113,7 @@ export class Colosseum3dViewComponent {
             this.scene = new Colosseum3dScene(this.canvas().nativeElement, this.overlay().nativeElement, {
                 source,
                 stage: () => this.stage(),
+                champion: () => this.championShot(),
                 view: () => this.viewRect(),
                 placement: () => this.placement.edit(),
                 resolveUrl: rel => this.assets.getAssetUrl(rel),
@@ -167,6 +168,11 @@ export class Colosseum3dViewComponent {
         return stage === 'watching' || stage === 'ready' || stage === 'settled' || stage === 'loading' ? stage : 'ready';
     }
 
+    /** The camera is on the gong, as the 2D one is (`ColosseumScene.championShot`). */
+    private championShot(): boolean {
+        return this.hud.champion() && this.hud.panel() === null;
+    }
+
     /**
      * The room the HUD leaves the picture, as the 2D camera reads it
      * (`ColosseumScene.view`), in fractions of the canvas. The HUD's design
@@ -177,10 +183,11 @@ export class Colosseum3dViewComponent {
         const stage = this.stage();
         const rect = hudRoom(
             {
-                stage: stage === 'placing' || stage === 'watching' ? stage : 'ready',
+                stage: this.hud.champion() ? 'champion' : stage === 'placing' || stage === 'watching' ? stage : 'ready',
                 panel: this.hud.panel() !== null,
                 hop: this.hud.hop() !== null,
                 upright: this.touchDevice.isPortraitTouch(),
+                sideways: this.touchDevice.isPhoneSideways(),
             },
             { w: DESIGN_W, h: DESIGN_H },
         );

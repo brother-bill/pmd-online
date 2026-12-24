@@ -91,8 +91,8 @@ export function levelUpLearnset(speciesName: string, genNum = 9): Promise<readon
     if (!cached) {
         cached = readLevelUpLearnset(gen, species.id, genNum).then(list => {
             if (list.length > 0) return list;
-            const base = species.changesFrom ?? species.baseSpecies;
-            return base && base !== species.name ? levelUpLearnset(base, genNum) : list;
+            const base = learnsetBaseOf(species);
+            return base ? levelUpLearnset(base, genNum) : list;
         });
         levelUpCache.set(key, cached);
     }
@@ -100,6 +100,39 @@ export function levelUpLearnset(speciesName: string, genNum = 9): Promise<readon
 }
 
 type PmdGeneration = ReturnType<typeof pmdGenerations.get>;
+
+/**
+ * The species a form without a level-up list of its own reads instead
+ * (Rotom-Wash's is Rotom), or undefined for a base species.
+ */
+function learnsetBaseOf(species: {
+    readonly name: string;
+    readonly baseSpecies: string;
+    readonly changesFrom?: string;
+}): string | undefined {
+    const base = species.changesFrom ?? species.baseSpecies;
+    return base && base !== species.name ? base : undefined;
+}
+
+/**
+ * Does the dex list `moveName` for this species by ANY source (level-up, TM,
+ * tutor, egg, event)? A form follows `levelUpLearnset`'s rule: one with a
+ * level-up list of its own (Wormadam-Sandy, Alolan Raichu) is asked about its
+ * own moves alone, and one without is asked about its base species' as well.
+ * "As well", because the dex files the one move an appliance adds under the
+ * form: Rotom-Wash is Hydro Pump and everything Rotom learns. Deoxys's
+ * Attack, Defense and Speed forms have no list in the dex at all, so they
+ * learn what Deoxys does. An unknown species learns nothing.
+ */
+export async function learnsetHas(speciesName: string, moveName: string, genNum = 9): Promise<boolean> {
+    const gen = pmdGenerations.get(genNum);
+    const learnset = (await gen.learnsets.get(speciesName))?.learnset ?? {};
+    if (moveId(moveName) in learnset) return true;
+    if (Object.values(learnset).some(sources => sources.some(source => LEVEL_UP_SOURCE.test(source)))) return false;
+    const species = gen.species.get(speciesName);
+    const base = species && learnsetBaseOf(species);
+    return base ? learnsetHas(base, moveName, genNum) : false;
+}
 
 /** The species' own newest level-up list, with no fallback; `[]` when it has none. */
 async function readLevelUpLearnset(

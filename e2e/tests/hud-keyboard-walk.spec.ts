@@ -208,7 +208,13 @@ function panelBox(page: Page): Promise<PanelBox> {
     });
 }
 
-/** Whether a drag handle is grabbed (`aria-pressed`). */
+/**
+ * Whether a drag handle is grabbed (`aria-pressed`). Always polled after a
+ * press, never read once: the handle's click sets a signal and the attribute
+ * is written at the next render, a frame after the press has returned (16ms
+ * here, 2026-12-24), so a single read on a busy runner still saw 'false'
+ * (e2e nightly run 51552876743).
+ */
 function grabbed(page: Page, selector: string): Promise<string | null> {
     return page.locator(`.chat-panel ${selector}`).getAttribute('aria-pressed');
 }
@@ -349,10 +355,13 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
             const ups = 3;
             stops.push(...(await tabTo(page, 'chat.move', 'Shift+Tab')));
             await page.keyboard.press('Enter');
-            expect(await grabbed(page, '.chat-move'), 'Enter grabbed Move').toBe('true');
+            await expect.poll(() => grabbed(page, '.chat-move'), { message: 'Enter grabbed Move' }).toBe('true');
             for (let i = 0; i < ups; i++) await page.keyboard.press('ArrowUp');
+            // The preview is drawn at the next render too.
+            await expect
+                .poll(async () => (await panelBox(page)).bottom, { message: 'the preview moved with the arrows' })
+                .toBeCloseTo(folded.bottom - ups * step, 0);
             const preview = await panelBox(page);
-            expect(preview.bottom, 'the preview moved with the arrows').toBeCloseTo(folded.bottom - ups * step, 0);
             expect(preview.height, 'the preview is the collapsed panel\'s height').toBeCloseTo(folded.height, 0);
             expect(preview.gapUnderFooter, 'no space under the preview\'s footer').toBeLessThanOrEqual(1);
             await page.keyboard.press('Enter');
@@ -369,7 +378,7 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
             // Resize: wider by one step, the height and the foot kept.
             stops.push(...(await tabTo(page, 'chat.resize', 'Tab')));
             await page.keyboard.press('Enter');
-            expect(await grabbed(page, '.chat-resize'), 'Enter grabbed Resize').toBe('true');
+            await expect.poll(() => grabbed(page, '.chat-resize'), { message: 'Enter grabbed Resize' }).toBe('true');
             await page.keyboard.press('ArrowRight');
             await page.keyboard.press('Enter');
             await expect.poll(() => grabbed(page, '.chat-resize'), { message: 'Enter dropped Resize' }).toBe('false');
@@ -392,7 +401,7 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
                 BALANCE.chatFloat.minHeightEm,
             );
             await page.keyboard.press('Enter');
-            expect(await grabbed(page, '.chat-resize'), 'Enter grabbed Resize again').toBe('true');
+            await expect.poll(() => grabbed(page, '.chat-resize'), { message: 'Enter grabbed Resize again' }).toBe('true');
             const expandedTo = Math.max(minHeight, resized.height + step);
             for (let i = 1; i <= grows; i++) {
                 await page.keyboard.press('ArrowUp');

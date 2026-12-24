@@ -33,6 +33,7 @@ import {
     pmdRunStateSchema,
     pmdRosterSchema,
     pmdStorageSchema,
+    pmdTownRecordsSchema,
 } from '../../../core/services/database/database.schema';
 
 /**
@@ -94,6 +95,7 @@ async function harness() {
         pmdBag: { schema: pmdBagSchema, migrationStrategies: identity(pmdBagSchema.version) },
         pmdStorage: { schema: pmdStorageSchema, migrationStrategies: identity(pmdStorageSchema.version) },
         pmdRunState: { schema: pmdRunStateSchema, migrationStrategies: identity(pmdRunStateSchema.version) },
+        pmdTownRecords: { schema: pmdTownRecordsSchema, migrationStrategies: identity(pmdTownRecordsSchema.version) },
         pmdRoster: { schema: pmdRosterSchema, migrationStrategies: identity(pmdRosterSchema.version) },
     });
     const db = Object.assign(Object.create(DatabaseService.prototype), {

@@ -1,6 +1,11 @@
 # Move ranges and abilities that no Mystery Dungeon game settles
 
-A report only: no code, range or balance number changed. It answers the
+**Built on 2026-12-24.** The owner chose "All four groups", so all 40 ranges
+proposed in §1 are in the game (`CHOSEN_MOVE_RANGES` in
+`src/app/shared/lib/pokemon-data/pmd-chosen-ranges.ts`). "Now" and "today"
+below mean before that change.
+
+This was written as a report, with no code changed. It answers the
 owner's question of 2026-12-24, asked after the Discord thread "Range moves"
 (post 1583974832888877126): did that conversation miss any moves or abilities
 with no Mystery Dungeon version?
@@ -294,8 +299,9 @@ compare against them.
 
 ## Open items
 
--   none (waiting for the owner's choice): groups A, B, C and D in §1, the corner
-    cutting under it, and the range check for later games in §5.
+-   none (built 2026-12-24): groups A, B, C and D in §1, all 40 moves.
+-   none (not chosen, the owner's to ask for): the corner cutting under §1, and
+    the range check for later games in §5.
 
 ## Appendix: every move with no Mystery Dungeon version
 

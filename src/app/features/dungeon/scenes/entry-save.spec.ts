@@ -26,6 +26,7 @@ import {
     pmdProfileSchema,
     pmdRunStateSchema,
     pmdStorageSchema,
+    pmdTownRecordsSchema,
 } from '../../../core/services/database/database.schema';
 
 /**
@@ -80,6 +81,7 @@ async function harness(opts: { pit?: boolean; resume?: RunResume | null } = {}) 
         pmdBag: { schema: pmdBagSchema, migrationStrategies: identity(pmdBagSchema.version) },
         pmdStorage: { schema: pmdStorageSchema, migrationStrategies: identity(pmdStorageSchema.version) },
         pmdRunState: { schema: pmdRunStateSchema, migrationStrategies: identity(pmdRunStateSchema.version) },
+        pmdTownRecords: { schema: pmdTownRecordsSchema, migrationStrategies: identity(pmdTownRecordsSchema.version) },
     });
     const db = Object.assign(Object.create(DatabaseService.prototype), {
         database: opened,
@@ -129,6 +131,8 @@ async function harness(opts: { pit?: boolean; resume?: RunResume | null } = {}) 
         dungeon: () => DUNGEON,
         raidWeekKey: () => null,
         descent: () => null,
+        coatSalt: () => 4242,
+        setShiniesJoined: vi.fn(),
     };
     let looted: string[] = [];
     let trapUses: Record<string, number> = {};
@@ -212,6 +216,22 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
         expect(giveBack).not.toHaveBeenCalled();
         expect(await h.homeBag()).toEqual([]);
         expect((await h.parked())?.inventory).toHaveLength(2);
+    });
+
+    it('reads the run\'s shinies that already joined before the floor stands any up; a read that fails is reported and holds nothing up', async () => {
+        const h = await harness();
+        const joined = { dungeonId: DUNGEON.id, runSeed: 77, coatSalt: 4242, floor: 3, draw: 6 };
+        await h.save.noteShinyTaken(joined);
+        await h.save.noteShinyTaken({ ...joined, runSeed: 78, draw: 1 });
+        await h.enter();
+        const { setShiniesJoined } = (h.scene as unknown as { run: { setShiniesJoined: ReturnType<typeof vi.fn> } }).run;
+        expect(setShiniesJoined).toHaveBeenCalledExactlyOnceWith([{ floor: 3, draw: 6 }]);
+        expect(h.reports).toEqual([]);
+
+        const refused = new Error('read refused');
+        vi.spyOn(h.save, 'shiniesTaken').mockRejectedValue(refused);
+        await h.enter();
+        expect(h.reports).toEqual([{ where: 'dungeon/recruit-settle', error: refused }]);
     });
 
     it('(b) a saveRunState that fails leaves the home bag as it was, and the run goes on without the carry', async () => {

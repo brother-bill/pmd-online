@@ -218,6 +218,12 @@ describe('ownRunResume', () => {
         expect(ownRunResume(row, 2)).not.toHaveProperty('coatSalt');
     });
 
+    it('a beaten shiny still waiting for our answer comes back on whatever floor the party is', () => {
+        const recruitAsks = [{ species: 'Zubat', level: 7, moves: ['Absorb'], floor: 2, draw: 4, x: 5, y: 6 }];
+        for (const floor of [2, 4]) expect(ownRunResume(parked({ recruitAsks }), floor).recruitAsks).toEqual(recruitAsks);
+        expect(ownRunResume(parked(), 2)).not.toHaveProperty('recruitAsks');
+    });
+
     it('in the boss arena, brings the record of the floor behind it, parked there or in the arena', () => {
         const record = { lootedTiles: ['4,7', '11,2'], trapUses: { '9,3': 2 } };
         const resumeOf = (row: PmdRunState, run: Partial<RunStartPayload>) => {

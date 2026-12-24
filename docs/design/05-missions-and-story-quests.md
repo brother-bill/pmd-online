@@ -337,7 +337,7 @@ older lines, which name no amount and do not call the purse safe
 | S21 | The tab closes between any two writes (the run saved, the wallet held, the purse banked, the run told): the next look finishes the step, and no write is done twice | as the finished step | | | W (4 tests) |
 | S22 | The same step twice, or the same SOS saved again | as once | | | W (2 tests) |
 | S23 | Two at once. Two tabs cannot both have the save open (`openSaveDatabase` takes a Web Lock); two calls in one tab move it once | as once | | | W |
-| S24 | The account changes under a step: nothing moves, and the run is not entered | 50 | 700 | 200 | W, P |
+| S24 | The account changes under a step: nothing moves, and the run is not entered, from the square or at the dungeon door | 50 | 700 | 200 | W, P, `saved-run-refused.spec.ts` |
 | S25 | The cloud save, before the rescue, after it, after the resume and after a give-up: a held wallet counts in its purse, never on the run | 250, 250, 200, 0 | 700, 700, 750, 750 | never named | C |
 | S26 | The cloud save built while the wallet is moving | 900 in all | | | C |
 | S27 | The cloud save restored on this device: the held Poké is in the purse, and the run holds none. An SOS still open is gone with the restore, as its bag is; a run already thawed by a code stays | 250 | 700 | 0 | C |

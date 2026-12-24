@@ -105,7 +105,7 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
                     provide: DatabaseService,
                     useValue: {
                         getProgress: async () => local.progress,
-                        recreated: () => false,
+                        recreated: () => false, dexNoRepair: () => null,
                         recreate: async () => true,
                     },
                 },

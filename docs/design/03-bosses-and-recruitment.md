@@ -45,7 +45,9 @@ combat starts on the same turn engine.
   bosses (Sky Peak 7th Pass, Spacial Cliffs, and the Pit's floor 300 for
   Cosmog) they fight with `COSMOG_LINE_BOSS_KIT`: Psychic, Moonblast, Shadow
   Ball and Night Daze, all on Lunala's level-up list (`BossDef.attackKit`,
-  read through `bossAttackKit`). Their levels and stats are unchanged, and
+  read through `bossAttackKit`). Only Shadow Ball reaches across a room:
+  Moonblast is the tile in front since 2026-12-24 (doc 83, the owner's 40
+  ranges). Their levels and stats are unchanged, and
   one that joins the team keeps its own moves. `boss-level-kit.spec.ts` holds
   every story boss and Pit trial to an attack its AI uses, bar the one listed
   under Open items.
@@ -252,6 +254,18 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   no `AllyEntity` type. An ally is an `EnemyEntity` with `isAlly = true`,
   built by `DungeonScene.spawnAllyEntity`; the flag is `DungeonEntity.isAlly`
   in `entity-types.ts`.)
+
+- **A closed page keeps the question** (2026-12-24, #7776). From the knockout
+  until the player answers, a beaten shiny waits on the parked run
+  (`PmdRunState.recruitAsks`, `recruit-ask.ts`): its species, level, moves,
+  coat draw and tile, written together with the mark that it was knocked
+  out. A resume asks again once the floor is up
+  (`DungeonScene.askOpenRecruits`), on the tile it fell on when that is this
+  floor and free, otherwise beside the leader. The question goes with the run
+  when the run is given up.
+- **A yes is written at once.** The Pokémon is on the roster before the
+  register is asked for its slot; a grant then gives that entry its identity
+  (doc 28 §3.1.9).
 
 ## §4 Party model
 

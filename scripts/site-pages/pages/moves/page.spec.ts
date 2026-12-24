@@ -32,6 +32,7 @@ import { pages as dungeonPages } from '../dungeons/page.ts';
 import { wikiData } from '../dungeons/wiki-data.ts';
 import { pages as pokemonPages, EVOLVING_LEVEL, LEARNED, SKIPPED } from '../pokemon/page.ts';
 import { pages as sectionPages, sectionPath } from '../wiki-sections/page.ts';
+import { MOVE_LIST_CAPTION, MOVE_LIST_HEADINGS } from './move-list.ts';
 import { moveHref, PARENT_PATH, pages, rangeLabel, typePath } from './page.ts';
 
 const dirs: string[] = [];
@@ -183,6 +184,52 @@ test('each page explains the range words it uses and links every other type', ()
         const hrefs = [...doc.querySelectorAll('main a')].map(a => a.getAttribute('href'));
         assert.ok(hrefs.includes(PARENT_PATH), path);
         for (const type of MOVE_TYPES) if (typePath(type) !== path) assert.ok(hrefs.includes(typePath(type)), `${path} -> ${type}`);
+    }
+});
+
+test('the Moves page lists every move once, by name, each opening its row on its type’s page', () => {
+    const doc = parseHtml(renderPage(site.page(PARENT_PATH)!, site, { stylesheet: '/s.css' }));
+    const list = doc.querySelector('main table.site-move-list')!;
+    assert.equal(list, doc.querySelector('main table'), 'the list comes first');
+    assert.equal(text(list.querySelector('caption')), MOVE_LIST_CAPTION);
+    assert.deepEqual([...list.querySelectorAll('thead th')].map(text), [...MOVE_LIST_HEADINGS]);
+    const listed = [...list.querySelectorAll('tbody tr')];
+    assert.equal(listed.length, 892);
+    assert.equal(listed.length, MOVE_SUPPORT.total);
+    assert.deepEqual(listed.map(row => text(row.querySelector('th a'))), moveFacts().map(move => move.name));
+    let withheld = 0;
+    moveFacts().forEach((move, i) => {
+        const cells = [...listed[i].children];
+        const [path, id] = cells[0].querySelector('a')!.getAttribute('href')!.split('#');
+        assert.ok(docs.get(path)?.getElementById(id), `${move.name} links ${path}#${id}`);
+        // The same facts, in the same words, as the row the name opens.
+        const target = [...rowOf(move.name).children].map(text);
+        assert.deepEqual(cells.slice(1).map(text), [move.type, ...target.slice(1, 6)], move.name);
+        assert.equal(path, typePath(move.type), move.name);
+        const note = cells[0].querySelector('small');
+        assert.equal(note ? text(note) : 'Works', target[7], move.name);
+        if (note) withheld++;
+    });
+    assert.equal(withheld, MOVE_SUPPORT.total - MOVE_SUPPORT.implemented, 'a withheld move says why');
+    assert.equal(list.querySelectorAll('[id]').length, 0, 'the headings under the list keep their names to themselves');
+});
+
+test('drawn as blocks on a phone, the list still says which column a fact is from and that it is a table', () => {
+    const doc = parseHtml(renderPage(site.page(PARENT_PATH)!, site, { stylesheet: '/s.css' }));
+    const list = doc.querySelector('.site-move-list')!;
+    const roles = (selector: string) => [...new Set([...list.querySelectorAll(selector)].map(node => node.getAttribute('role')))];
+    assert.equal(list.getAttribute('role'), 'table');
+    assert.deepEqual(roles('thead, tbody'), ['rowgroup']);
+    assert.deepEqual(roles('tr'), ['row']);
+    assert.deepEqual(roles('thead th'), ['columnheader']);
+    assert.deepEqual(roles('tbody th'), ['rowheader']);
+    assert.deepEqual(roles('td'), ['cell']);
+    for (const row of list.querySelectorAll('tbody tr')) {
+        [...row.children].forEach((cell, i) => {
+            const heading = MOVE_LIST_HEADINGS[i];
+            const own = heading === 'Move' || heading === 'Category';
+            assert.equal(cell.getAttribute('data-label'), own ? null : heading);
+        });
     }
 });
 

@@ -432,7 +432,8 @@ import {
     sealedChamberShape,
 } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import type { DungeonDetour } from '../../../shared/lib/dungeon-detour/dungeon-detour';
-import type { BossMet } from '../../../shared/lib/boss-taken/boss-taken';
+import type { BossMet, RunMet, ShinyMet } from '../../../shared/lib/boss-taken/boss-taken';
+import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { bazaarRowsSold, sharedFloorTaken, takenInRoom, withBazaarRowsSold, withTakenInRoom } from '../../../shared/lib/floor-taken/floor-taken';
 import type { FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
 import { applyBazaarOffer, bazaarSheet } from '../lib/secret-bazaar';
@@ -561,6 +562,7 @@ import type { AcquisitionAnswer } from '../../../core/services/registry/registry
 import { askRunGrant } from '../lib/run-grant-retry';
 import { runGrantAsk } from '../lib/run-grant-entry';
 import { runItemRows } from '../../../shared/lib/items/run-item-rows';
+import { RECRUIT_ASK_MOVES_MAX, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { entryOverParked, returnParkedGoods } from '../lib/run-resume/parked-run-guard';
 import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
@@ -1217,6 +1219,12 @@ export class DungeonScene extends BaseScene {
      * and all of them walk on to the next floor.
      */
     private bodilessEscorts?: EscortLiveState[];
+    /**
+     * Opens the shared floor on a floor that was built solo
+     * (`handEscortToParty`). Absent on one built in a party, whose build
+     * opened it, and once it has run.
+     */
+    private openPartyFloor?: () => void;
 
     /** The HUD bar's cover while it was last open (`hudBarFramingCover`). */
     private hudBarOpenCover = 0;
@@ -2874,6 +2882,7 @@ export class DungeonScene extends BaseScene {
                 wab: teamWeatherAbilities(weatherSetterVerdicts(this.ownTeamBodies())),
             });
             this.checkStrandedDown();
+            this.handEscortToParty();
             if (this.floorSync.isCatchingUp()) return;
             this.syncFloorProtocol(adapter.position);
             if (adapter.stats.hp > 0) {
@@ -3051,6 +3060,11 @@ export class DungeonScene extends BaseScene {
             const current = this.floorSync.escortStates()[live.escortId];
             if (!current) return;
             if (current.defeated || current.hp <= 0) return;
+            // A real body on its tile keeps it, and the next tick asks again.
+            // Checked before the body is built: one the grid refuses is on no
+            // list, so its sprite would stand there until the run ends.
+            const occupant = grid.getAt(current.pos);
+            if (occupant && !occupant.isRemotePeer) return;
             const stats = createEntityStats(live.species, live.level);
             stats.maxHp = current.maxHp;
             stats.hp = Math.max(1, Math.min(current.maxHp, current.hp));
@@ -3066,7 +3080,9 @@ export class DungeonScene extends BaseScene {
             );
             escort.isAlly = true;
             escort.direction = current.dir as Direction8;
-            grid.add(escort);
+            // The tile may be taken by now: no second figure on it (#7741).
+            if (grid.claim(escort)) engine.refreshEntities();
+            else escort.destroy();
         })();
         gridLoads.set(live.escortId, pending);
         try {
@@ -3668,8 +3684,78 @@ export class DungeonScene extends BaseScene {
         this.entityGrid.claimStep(mirror, { ...mirror.position }, { ...to });
     }
 
-    /** Start arbitration only once arena tiles, spawns and local vitals exist. */
-    private startMultiplayerFloor(): void {
+    /**
+     * A party formed on a floor built solo: the floor's shared state was
+     * never opened, so no teammate could be told of the escort client, and
+     * the next floor sent it back to town. With one on the run, the state is
+     * opened on the floor as it stands. We host it (`alreadyPlayed`), a
+     * teammate who walks in adopts it as any cold joiner does, and the
+     * client is carried down the stairs as every party's is.
+     *
+     * Asked on every presence tick, and opened at the leader's own prompt,
+     * where no round is half played (`TurnEngine.atTurnPrompt`). `leaving`
+     * is the last chance, as this floor is left or rebuilt.
+     *
+     * Personal partners stay until the stairs, as on a floor built in a
+     * party nobody had joined yet.
+     */
+    private handEscortToParty(leaving = false): void {
+        const open = this.openPartyFloor;
+        if (!open || !this.session.isActive() || !this.run.isActive() || this.waitingAtStairs) return;
+        const held = [...(this.heldBack?.keys() ?? [])].filter(id => id.startsWith('escort-'));
+        if (held.length === 0 && !this.entityGrid?.getAllAllies().some(ally =>
+            ally.id.startsWith('escort-') && ally.stats.hp > 0)) return;
+        // Presence finds a floor by its number alone: a teammate out in
+        // another dungeon on the same number is no part of this one.
+        const here = this.partyDungeonId();
+        if (this.session.peersOnFloor(this.dungeonTurnStore.floorNumber())
+            .some(peer => peer.dungeonId && peer.dungeonId !== here)) return;
+
+        // What a teammate needs to build this floor, and to carry the client
+        // on from it: the run's open jobs, in our order, and what was taken
+        // here. Told from the first tick, since one may ask before the prompt.
+        this.run.shareMissions(this.activeMissions
+            .filter(entry => !isRunObjectiveDone(entry, this.sharedMissionsDone, new Set()))
+            .map(entry => entry.mission));
+        const { floorNumber, ...taken } = DungeonScene.floorLedger(this);
+        this.run.setFloorTaken(floorNumber, sharedFloorTaken(taken));
+        if (!leaving && (this.cutsceneActive || !this.turnEngine?.atTurnPrompt())) return;
+
+        for (const id of held) this.listHeldEscort(id);
+        // The wiring forgets every mirror for a fresh grid, and this one is not.
+        for (const mirror of this.peerMirrors.values()) this.entityGrid?.remove(mirror);
+        this.openPartyFloor = undefined;
+        open();
+    }
+
+    /** A client waiting out this floor with no body (`holdBack`) is listed as a party's is: `bodilessEscorts`. */
+    private listHeldEscort(escortId: string): void {
+        const mission = this.activeMissions.find(entry => `escort-${entry.mission.id}` === escortId)?.mission;
+        const pos = this.partyEscortTile(new Set());
+        if (!mission || !pos) return;
+        const stats = this.heldBack?.get(escortId)?.carry?.stats ?? createEntityStats(
+            mission.client,
+            Math.max(1, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) - 2),
+        );
+        (this.bodilessEscorts ??= []).push({
+            escortId,
+            missionId: mission.id,
+            species: mission.client,
+            level: stats.level,
+            pos,
+            dir: 'down',
+            hp: stats.hp,
+            maxHp: stats.maxHp,
+        });
+        this.heldBack?.delete(escortId);
+    }
+
+    /**
+     * Start arbitration only once arena tiles, spawns and local vitals exist.
+     * `alreadyPlayed` is a floor this client has been out on alone
+     * (`handEscortToParty`): only we stand on it, where we are now.
+     */
+    private startMultiplayerFloor(alreadyPlayed = false): void {
         // One-shot, consumed on the FIRST floor this run builds: it describes
         // the arrival (we followed a party that was already underground), not
         // the run. Every floor after this one is entered with the party.
@@ -3679,6 +3765,7 @@ export class DungeonScene extends BaseScene {
             this.run.sparring() ?? undefined,
             {
                 joiningInProgress,
+                ...(alreadyPlayed ? { alreadyPlayed } : {}),
                 place: this.exitPlace,
                 missionIds: this.activeMissions?.map(entry => entry.mission.id) ?? [],
                 escorts: this.floorEscortSnapshots(),
@@ -3689,7 +3776,8 @@ export class DungeonScene extends BaseScene {
         );
         // A guest builds the missing body off the host's state in a moment
         // (`reconcileReplicatedEscorts`); the host has no such second try.
-        if (this.floorSync.isHosting()) {
+        // One held back on a floor built solo was said when it was.
+        if (this.floorSync.isHosting() && !alreadyPlayed) {
             for (const escort of this.bodilessEscorts ?? []) this.sayFellBehind(escort.species);
         }
         this.floorSync.seedFloorShop(
@@ -3716,7 +3804,12 @@ export class DungeonScene extends BaseScene {
         // fast-loading client can't advance rounds solo while teammates
         // are still in the scene transition (the join-race desync).
         // Peers who never arrive are swept out by presence in seconds.
-        if (this.mpSeededSpawn) {
+        if (alreadyPlayed && this.playerAdapter) {
+            const pos = { ...this.playerAdapter.position };
+            this.floorSync.seedExpectedPeers([
+                { peerId: this.session.selfId, pos, roomIndex: this.roomIndexAt(pos) },
+            ]);
+        } else if (this.mpSeededSpawn) {
             const assignments = this.mpSpawnAssignments(
                 this.mpSeededSpawn.x,
                 this.mpSeededSpawn.y,
@@ -4004,7 +4097,16 @@ export class DungeonScene extends BaseScene {
             // Nothing saved under this run's id is written over unread: the
             // same run comes back through its resume, another run's bag goes
             // home first (`guardSavedRun`).
+            const stillThisVisit = this.visitCheck();
             const savedRunNote = await this.guardSavedRun();
+            if (savedRunNote === 'refused') {
+                stillThisVisit();
+                // Back to the square as from a failed resume, which writes
+                // nothing: a fresh entry's way out unpacks and clears the
+                // row, and the save here may be another account's by now.
+                new DungeonLoadRecovery('resumed', DungeonScene.loadRecoveryHost(this)).actions().exit();
+                throw new SceneLoadCancelled();
+            }
             this.dungeonTurnStore.startDungeon(this.runDungeonName() ?? null);
             if (savedRunNote) this.dungeonTurnStore.addMessage('dungeon.log.floor.parked-returned', savedRunNote);
             const resume = this.run.consumeResume();
@@ -4071,6 +4173,7 @@ export class DungeonScene extends BaseScene {
                 if (joinsArena) this.standBeyond(taken ?? {});
                 else if (taken) this.markFloorTaken(taken);
             }
+            await this.settleEntryRecruits();
             // Well rested (doc 58 §4.2, item 5): an expedition spends the
             // stamp here, a resume keeps the bonus it was parked with.
             const restedBonus = await this.run.takeRestedBellyBonus();
@@ -4665,6 +4768,7 @@ export class DungeonScene extends BaseScene {
                 : async recruit => this.offerWildRecruit(recruit);
         // A seeded run recruits nothing either (doc 87 §4.1): nothing persists.
         if (this.run.isSeeded?.()) this.turnEngine.onWildRecruit = undefined;
+        this.turnEngine.onRecruitPassed = coat => this.closeRecruitAsk(coat);
         // Fish, beside water (doc 27 §2.3), on the runs that recruit. Not
         // awaited: the row waits for the rod's read, the floor does not.
         void this.floorFishing.beginFloor(continuesFloor);
@@ -4942,9 +5046,11 @@ export class DungeonScene extends BaseScene {
         };
         this.turnEngine.setShopDungeonLevel(this.run.isActive() ? this.run.dl() : 1);
 
-        // Multiplayer floor sync (doc 10 §2): arbitration + combat lock
-        if (this.session.isActive()) {
-            this.startMultiplayerFloor();
+        // Multiplayer floor sync (doc 10 §2): arbitration + combat lock.
+        // Now in a party; on a floor built solo, if one forms while an
+        // escort client is along (`handEscortToParty`).
+        const openPartyFloor = (engine: TurnEngine, alreadyPlayed: boolean): void => {
+            this.startMultiplayerFloor(alreadyPlayed);
             // A teammate robbed the stall (or we did, and the host ordered
             // it): every client agrees the brothers are hostile from here
             this.floorSync.onShopTurnedHostile = byPeerId => {
@@ -4959,7 +5065,7 @@ export class DungeonScene extends BaseScene {
                 }
                 void this.turnShopHostile();
             };
-            this.turnEngine.onShopDebtSettled = (action, items) => {
+            engine.onShopDebtSettled = (action, items) => {
                 this.floorSync.reportKecleonCheckout(
                     action,
                     items.map(item => ({ ...item.from })),
@@ -5032,25 +5138,25 @@ export class DungeonScene extends BaseScene {
                 if (mutual) this.playerAdapter?.tickIdleWait();
             };
             adapter.onTeammateBump = (teammate, at) => this.bumpIntoTeammate(teammate, at);
-            this.turnEngine.externalTurnGate = () =>
+            engine.externalTurnGate = () =>
                 this.floorSync.myTurn() && !this.bossFloor.bossReadersActive();
-            this.turnEngine.externalTurnGateOpened = async () => {
+            engine.externalTurnGateOpened = async () => {
                 await this.floorSync.whenMyTurn();
                 await this.bossFloor.waitForBossReaders();
             };
-            this.turnEngine.onPlayerActionCommitted = action =>
+            engine.onPlayerActionCommitted = action =>
                 this.mirrorActionToParty(action);
-            this.turnEngine.onLocalThrow = cue => this.announceOwnThrow(cue);
-            this.turnEngine.onPlayerStrikeResolving = () => this.floorSync.holdStrikeReports();
-            this.turnEngine.onPlayerStrikeHit = strike => this.mirrorStrikeToParty(strike);
+            engine.onLocalThrow = cue => this.announceOwnThrow(cue);
+            engine.onPlayerStrikeResolving = () => this.floorSync.holdStrikeReports();
+            engine.onPlayerStrikeHit = strike => this.mirrorStrikeToParty(strike);
             // Host-authoritative combat, as a non-host (doc 55 §4.4): our
             // strikes go to the floor host at decision time, and their
             // outcome comes back as its `strikeResolved` (or a refusal).
-            this.turnEngine.strikesViaHost = () =>
+            engine.strikesViaHost = () =>
                 this.session.isActive() && this.floorSync.strikesViaHost();
-            this.turnEngine.onHostStrike = strike => this.sendOwnStrike(strike);
-            this.turnEngine.partySwapsOrdered = () => this.floorSync.hostResolvesCombat();
-            this.turnEngine.configurePartyItems((itemKey, user, resolve) => {
+            engine.onHostStrike = strike => this.sendOwnStrike(strike);
+            engine.partySwapsOrdered = () => this.floorSync.hostResolvesCombat();
+            engine.configurePartyItems((itemKey, user, resolve) => {
                 const sent = this.floorSync.submitItem({
                     kind: 'useItem', itemKey, spd: user.stats.travelSpeed ?? 1,
                     ...(resolve ? { sheet: combatSheetOf(user) } : {}),
@@ -5075,7 +5181,7 @@ export class DungeonScene extends BaseScene {
                 // A detached body prevents a host's self effect being applied
                 // once by resolution and again when its itemUsed comes back.
                 const mirror = this.itemUserBody(from, species!, sheet, at, source);
-                return this.turnEngine.resolvePartyItemUse(mirror, intent.itemKey,
+                return engine.resolvePartyItemUse(mirror, intent.itemKey,
                     this.run.floorSeed(this.dungeonTurnStore.floorNumber()), seq, !!intent.sheet);
             };
             this.floorSync.onItemUsed = (item, hosting) => this.renderUsedItem(item, hosting);
@@ -5156,7 +5262,7 @@ export class DungeonScene extends BaseScene {
             // reinforcements; every peer mirrors ordered kills. Who spawns is
             // `puppetEnemyPhase` below, read live every turn, so a mid-floor
             // host migration hands the reinforcement clock over with it.
-            this.turnEngine.onReinforcementSpawned = enemy =>
+            engine.onReinforcementSpawned = enemy =>
                 this.floorSync.hostAnnounceReinforcement(
                     enemy.id,
                     enemy.speciesName,
@@ -5172,21 +5278,21 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onEnemyDefeated = (enemyId, byPeerId, participants) =>
                 this.takeTeammateKill(enemyId, byPeerId, participants);
             // Only BALANCE.multiplayerXpShare 'split' reads this.
-            this.turnEngine.xpParticipantCount = enemyId =>
+            engine.xpParticipantCount = enemyId =>
                 Math.max(1, this.floorSync.defeatParticipants(enemyId).length);
             // Half EXP for a foe regular attacks alone felled (owner
             // 2026-12-07) is the floor host's call: its ledger saw every
             // teammate's strike, ours only our own. Our own kill reads its
             // verdict too (already frozen: a host's own strike orders inline).
-            this.turnEngine.partyRegularOnlyKill = enemyId => this.floorSync.regularOnlyKill(enemyId);
+            engine.partyRegularOnlyKill = enemyId => this.floorSync.regularOnlyKill(enemyId);
             // …and no foe pays more than this floor could hold (doc 100 §4.8):
             // the host names the foes, and a host may change mid-floor.
-            this.turnEngine.partyFoeWorth = foe => this.foeWorthHere(foe);
+            engine.partyFoeWorth = foe => this.foeWorthHere(foe);
             // Floor turn limit (doc 30 §1.3): the counter is the shared floor
             // clock, so every client reaches the limit on the same round —
             // but only the host ORDERS the eject, and the rest settle their
             // own collapse when that ordered event arrives.
-            this.turnEngine.onFloorWindEject = () => this.floorSync.hostAnnounceWindEject();
+            engine.onFloorWindEject = () => this.floorSync.hostAnnounceWindEject();
             this.floorSync.onWindEjected = () => this.turnEngine?.applyWindEject();
             // Per-step tile triggers for teammates (doc 10 §2): ordered and
             // gap-free, so a Monster House can't be walked over unnoticed
@@ -5216,9 +5322,9 @@ export class DungeonScene extends BaseScene {
             // Goods from other players: the day's limit is asked before a
             // pickup, and the pickup is counted once the host has granted it
             // (doc 100 §4.8).
-            this.turnEngine.floorItemRefusal = at => this.floorItemRefusal(at);
-            this.turnEngine.floorItemIsGoods = at => this.floorSync.playerGoodsAt(at) !== null;
-            this.turnEngine.floorItemIsOthers = at => this.floorSync.othersGoodsAt(at) !== null;
+            engine.floorItemRefusal = at => this.floorItemRefusal(at);
+            engine.floorItemIsGoods = at => this.floorSync.playerGoodsAt(at) !== null;
+            engine.floorItemIsOthers = at => this.floorSync.othersGoodsAt(at) !== null;
             this.floorSync.onGoodsTaken = goods =>
                 void this.partyGoods.record([goods]).catch(this.crashReports.reportRejection('dungeon/received-goods'));
             void this.partyGoods.refresh().catch(this.crashReports.reportRejection('dungeon/received-goods-read'));
@@ -5258,7 +5364,7 @@ export class DungeonScene extends BaseScene {
             // teammate's → make our floor agree. Without this half the floor
             // disagreed about which traps were visible, and — the part a
             // player walks into — about which were still there at all.
-            this.turnEngine.onTrapResolved = report =>
+            engine.onTrapResolved = report =>
                 this.reportResolvedTrap(report, 'sprung');
             this.floorSync.onTrapResolved = trap => this.applyReplicatedTrap(trap);
             this.floorSync.onFloorTrapsSynced = ledger => this.reconcileFloorTraps(ledger);
@@ -5277,20 +5383,20 @@ export class DungeonScene extends BaseScene {
             // actions, so positions/facing/moves match on every screen.
             // Callbacks (not booleans) so a mid-floor host migration flips
             // the roles live.
-            this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
-            this.turnEngine.replayFarBehind = () => this.floorSync.isFarBehind();
+            engine.puppetEnemyPhase = () => !this.floorSync.isHosting();
+            engine.replayFarBehind = () => this.floorSync.isFarBehind();
             // …and the sky is the host's too (floor-weather.ts): a guest's
             // weather move says what it did, and the host's word changes it.
-            this.turnEngine.weatherFromHost = () => !this.floorSync.isHosting();
-            this.turnEngine.localPeerId = () => this.session.selfId;
-            this.turnEngine.mpSpectatorDown = () => this.goDownNotOut();
+            engine.weatherFromHost = () => !this.floorSync.isHosting();
+            engine.localPeerId = () => this.session.selfId;
+            engine.mpSpectatorDown = () => this.goDownNotOut();
             // An escape on our feet carries the floor's fallen out (doc 10 §5)
-            this.turnEngine.onRunEscaped = () => this.carryFallenOut();
+            engine.onRunEscaped = () => this.carryFallenOut();
             // Waiting on the stairs = done with the floor: idle safely aside
-            this.turnEngine.mpFloorDone = () =>
+            engine.mpFloorDone = () =>
                 this.waitingAtStairs || this.floorSync.isSpectator() ||
                 this.floorSync.isEliminated(this.session.selfId);
-            this.turnEngine.onEnemyActed = (enemy, action, hits) => {
+            engine.onEnemyActed = (enemy, action, hits) => {
                 if (!this.floorSync.isHosting()) return;
                 if (action.type === 'move' && action.targetPosition) {
                     this.floorSync.hostAnnounceEnemyAction(
@@ -5315,14 +5421,14 @@ export class DungeonScene extends BaseScene {
                     this.syncHostEscortHitResults(hits ?? []);
                 }
             };
-            this.turnEngine.onEscortMoved = (escort, to, direction) => {
+            engine.onEscortMoved = (escort, to, direction) => {
                 if (this.floorSync.isHosting()) {
                     this.floorSync.hostAnnounceEscortMove(escort.id, to, direction);
                 }
             };
-            this.turnEngine.onRoundCompleted = () => this.broadcastEnemyHpDiffs();
+            engine.onRoundCompleted = () => this.broadcastEnemyHpDiffs();
             // An ally walked past the calm shopkeeper: the host orders his half
-            this.turnEngine.onShopkeeperSwapped = (from, to) =>
+            engine.onShopkeeperSwapped = (from, to) =>
                 this.floorSync.reportShopkeeperSwap(from, to);
             this.floorSync.onEnemyActed = act => this.applyReplicatedEnemyAction(act);
             this.floorSync.onEnemyHpSet = (enemyId, hp, byPeerId) =>
@@ -5347,7 +5453,7 @@ export class DungeonScene extends BaseScene {
             // Player-inflicted enemy statuses/stat drops (doc 10 §2.1):
             // report ours, replay everyone else's — stat stages feed damage
             // calc, so every copy of an enemy must carry the same debuffs
-            this.turnEngine.onEnemyEffectApplied = (enemyId, status, boosts) =>
+            engine.onEnemyEffectApplied = (enemyId, status, boosts) =>
                 this.floorSync.reportEnemyEffect(enemyId, status, boosts);
             this.floorSync.onEnemyEffect = e => {
                 this.turnEngine?.applyReplicatedEnemyEffect(
@@ -5359,7 +5465,7 @@ export class DungeonScene extends BaseScene {
             };
             // …and the host's own expiries: only its engine ticks an enemy's
             // statuses, so a sleep or a hold it wore off has to be sent.
-            this.turnEngine.onEnemyStatusesEnded = (enemyId, statuses) =>
+            engine.onEnemyStatusesEnded = (enemyId, statuses) =>
                 this.floorSync.hostEndEnemyStatuses(enemyId, statuses);
             this.floorSync.onEnemyDamageIntent = (enemyId, damage, fromPeerId) =>
                 this.applyTeammateEnemyDamage(enemyId, damage, fromPeerId);
@@ -5400,9 +5506,9 @@ export class DungeonScene extends BaseScene {
             // Round lockstep (doc 10 §3): every client runs exactly ONE
             // world tick per completed round — the host's tick simulates
             // enemy AI and broadcasts it; puppets replay those events.
-            this.turnEngine.mpRoundMode = () => this.session.isActive();
-            this.turnEngine.mpSelfEngaged = () => this.floorSync.isSelfEngaged();
-            const roundEngine = this.turnEngine;
+            engine.mpRoundMode = () => this.session.isActive();
+            engine.mpSelfEngaged = () => this.floorSync.isSelfEngaged();
+            const roundEngine = engine;
             const roundPlayer = adapter;
             this.floorSync.onReplayPending = () => { roundPlayer.tickIdleWait(); };
             this.floorSync.onRoundAdvanced = (round, engaged) =>
@@ -5486,7 +5592,11 @@ export class DungeonScene extends BaseScene {
             this.refundUnansweredRevives();
             this.revivesSent.clear();
             this.fallenHinted.clear();
-        }
+        };
+        const builtEngine = this.turnEngine;
+        this.openPartyFloor = undefined;
+        if (this.session.isActive()) openPartyFloor(builtEngine, false);
+        else this.openPartyFloor = () => openPartyFloor(builtEngine, true);
 
         // A parked hostile floor rebuilds its keeper and pursuit too. Wait
         // until multiplayer reinforcement callbacks are wired before spawning.
@@ -5564,7 +5674,16 @@ export class DungeonScene extends BaseScene {
             this.pollTutorialMoments();
             this.pollRequestLeaveOffer();
         };
+        // A shiny whose question was still open when the run was parked asks
+        // again, once the floor is up. Alone, before the first turn; in a
+        // party the round goes on around the question, as it does for a kill.
         const engine = this.turnEngine;
+        if (freshEntry && (this.run.recruitAsks?.().length ?? 0) > 0) {
+            engine.onFloorReady = async () => {
+                const answered = this.askOpenRecruits();
+                if (this.mayFieldLocalAllies()) await answered;
+            };
+        }
         engine.onRoundHeld = () => this.reportHeldRound(engine);
         engine.run().catch(error => {
             this.crashReports.reportRejection('dungeon/turn-loop')(error);
@@ -6214,6 +6333,8 @@ export class DungeonScene extends BaseScene {
         }
         const floor = this.dungeonTurnStore.floorNumber();
         if (this.session.peersOnFloor(floor).length === 0) return false;
+        // Before the wait: the teammates here have the vote to take the floor in
+        this.handEscortToParty(true);
 
         // We stepped onto the stairs — we're committed to leaving this floor
         this.enterStairsWait();
@@ -6388,6 +6509,7 @@ export class DungeonScene extends BaseScene {
             this.bossFloorController?.dropFightChain();
         }
         this.closeSparResult();
+        this.openPartyFloor = undefined;
         this.retireLeavingQuestion();
         this.clearStairsVote();
         this.pitWait?.stop(sameFloor);
@@ -6406,7 +6528,15 @@ export class DungeonScene extends BaseScene {
         // and gets reassigned on kills, so this.enemies is a stale spawn-time
         // snapshot — destroying only it leaks late-spawned sprites into the
         // next floor (idle ghosts stuck inside the new layout's walls)
-        const liveEnemies = new Set([...(this.turnEngine?.getAllEnemies() ?? []), ...this.enemies]);
+        // Both lists hide a body at 0 HP, whose defeat may never come now, so
+        // the board's own bodies go too, and the ones already off it that
+        // wait for the strike that felled them (`removeReplicatedEnemy`).
+        const liveEnemies = new Set([
+            ...(this.turnEngine?.getAllEnemies() ?? []),
+            ...this.enemies,
+            ...(this.entityGrid?.getAllEnemies() ?? []),
+            ...(this.faintingEnemies?.values() ?? []),
+        ]);
         // halt, not stop: floor advances must keep the store's dungeonActive
         // true or the next engine's run() loop exits before unlocking input
         this.turnEngine?.halt();
@@ -6427,6 +6557,7 @@ export class DungeonScene extends BaseScene {
             decoy.destroy();
         }
         this.enemies = [];
+        this.faintingEnemies?.clear();
         this.shopkeeper = undefined;
         this.shopHostilityApplied = false;
         if (!sameFloor) {
@@ -7239,7 +7370,7 @@ export class DungeonScene extends BaseScene {
 
         this.onBus(AppEvents.ENTITY_DEFEATED, data => {
             // A shiny knocked out stays gone after a resume (owner 2026-12-19)
-            this.noteShinyKnockedOut(data.entityId);
+            this.noteShinyKnockedOut(data.entityId, data.defeatedBy === this.playerAdapter?.id);
             // Enemy lifecycle sync (doc 10 §2): our sim's KO is first-claim
             // arbitrated by the host so the enemy dies on every screen
             if (this.session.isActive() && isReplicatedEnemyId(data.entityId)) {
@@ -8068,6 +8199,7 @@ export class DungeonScene extends BaseScene {
         // adapter's live stats/moves and re-init with freshEntry=false, or
         // startDungeon() wipes floor/belly/inventory back to a B1F fresh entry
         const midRun = this.dungeonTurnStore.dungeonActive();
+        if (midRun) this.handEscortToParty(true);
         if (midRun && this.session.isActive()) this.floorSync.hostCarryEscorts();
         if (midRun && opts.captureCarry !== false) this.captureCarryOver();
 
@@ -10177,8 +10309,9 @@ export class DungeonScene extends BaseScene {
      */
     private async spawnShopkeeper(): Promise<void> {
         if (this.shopkeeper) return;
-        if (!this.entityGrid || !this.turnEngine) return;
-        const carried = this.turnEngine.getAllEnemies().find(e => e.id === KECLEON_SHOPKEEPER_ID);
+        const engine = this.turnEngine;
+        if (!this.entityGrid || !engine) return;
+        const carried = engine.getAllEnemies().find(e => e.id === KECLEON_SHOPKEEPER_ID);
         if (carried) {
             this.shopkeeper = carried as EnemyEntity;
             this.shopHostilityApplied = this.dungeonTurnStore.shopHostile();
@@ -10200,7 +10333,8 @@ export class DungeonScene extends BaseScene {
                 KECLEON_SPECIES,
                 { shiny: this.shopIsPurple, animations: animationsForMoves(moves) },
             );
-            if (!manager) return;
+            // The floor can go while his sprite loads
+            if (!manager || this.turnEngine !== engine) return;
             const driver = new PMDAnimationDriver(this, manager);
             const shopkeeper = new EnemyEntity(
                 KECLEON_SHOPKEEPER_ID,
@@ -10216,9 +10350,9 @@ export class DungeonScene extends BaseScene {
             shopkeeper.isPassive = !this.dungeonTurnStore.shopHostile();
             // Where he goes back to after a walk past him (owner 2026-10-05)
             shopkeeper.shopPost = { ...door };
-            if (!this.turnEngine.addEnemy(shopkeeper)) return;
+            if (!engine.addEnemy(shopkeeper)) return;
             this.shopkeeper = shopkeeper;
-            this.enemies = this.turnEngine.getAllEnemies() as EnemyEntity[];
+            this.enemies = engine.getAllEnemies() as EnemyEntity[];
         } catch {
             /* sprite hiccup — the carpet and its prices still work */
         }
@@ -10348,7 +10482,8 @@ export class DungeonScene extends BaseScene {
             KECLEON_SPECIES,
             { shiny: this.shopIsPurple, animations: animationsForMoves(moves) },
         );
-        if (!manager) return;
+        // The floor can go while their sprite loads
+        if (!manager || this.turnEngine !== engine) return;
 
         for (let i = 0; i < count; i++) {
             const at = this.findFreeMissionTile();
@@ -10625,6 +10760,12 @@ export class DungeonScene extends BaseScene {
      * On a party floor the slot is this account's alone, asked under this
      * client's own run and bearer, exactly as the floor host would ask for
      * its own: nothing here reads or sends over the party link.
+     *
+     * A yes is written at once, before anything is asked of the server, so a
+     * page that closes while the answer is on its way has the Pokémon; a
+     * grant then gives the entry its identity. A shiny's question stays on
+     * the parked run from its knockout until it is answered here
+     * (`recruitAsks`), and it joins this save once (`SaveService.joinShiny`).
      */
     private async offerWildRecruit(recruit: {
         species: string;
@@ -10634,7 +10775,18 @@ export class DungeonScene extends BaseScene {
         shiny?: boolean;
         /** A wild Spinda's spot seed (`DungeonEntity.spotSeed`): the recruit keeps its spots. */
         spotSeed?: number;
+        /** Which shiny of the run it is; absent for a plain wild, or a shiny no coat draw names. */
+        coat?: ShinyCoat;
     }): Promise<'party' | 'storage' | null> {
+        const met = this.shinyMet(recruit.coat);
+        const answered = (): void => {
+            if (recruit.coat) this.closeRecruitAsk(recruit.coat);
+        };
+        // This very one joined already, on another visit to this run.
+        if (met && (await this.saveService.wasShinyTaken(met))) {
+            answered();
+            return null;
+        }
         // Roster cap (doc 28 §4): asked BEFORE the offer, so a full
         // roster never turns into a Pokémon that agreed to join and then
         // vanished, and before the slot, so it never spends one. The
@@ -10646,8 +10798,10 @@ export class DungeonScene extends BaseScene {
                 'story.register.cap.wild',
                 { species: recruit.species, cap: BALANCE.rosterCap },
             );
+            answered();
             return null;
         }
+        const visit = recruit.coat && this.run.runInstanceId();
         // The player decides (PMD rule) — declining leaves the wild
         // pokemon where it fell and costs nothing: no request is made, so
         // no registration slot is spent (#6029).
@@ -10656,21 +10810,28 @@ export class DungeonScene extends BaseScene {
             STORY_DIALOG_BACKDROP,
         );
         if (!accepted) {
+            // A dialog the end of the visit closed (a Rest) is no answer:
+            // the parked run still holds the question.
+            if (visit !== undefined && this.run.isActive() && this.run.runInstanceId() === visit) answered();
             this.dungeonTurnStore.addMessage('dungeon.log.recruit.declined', {
                 name: recruit.species,
             });
             return null;
         }
-        // Accepted: only now is the slot asked (§3.1.9 step 4).
-        const grant = await this.askRecruitSlot(recruit);
-        const entry = grant
-            ? await this.joinGrantedRecruit(grant, recruit)
+        // Accepted: on the roster before anything else.
+        const joined = met
+            ? await this.joinShiny(met, recruit)
             : await this.saveService.addToRoster(recruit.species, recruit.level, {
                   moves: recruit.moves,
                   shiny: recruit.shiny === true,
                   ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
                   origin: 'wild',
               });
+        if (!joined) return null;
+        // Only now is the slot asked (§3.1.9 step 4).
+        const grant = await this.askRecruitSlot(recruit);
+        const entry = grant ? await this.joinGrantedRecruit(grant, recruit, joined.id) : joined;
+        if (!entry) return null;
         const placement = await this.placeWildRecruit(entry, recruit.position);
         // A rare coat the register granted to a wild that was plain on the
         // floor: the offer never showed it, so the log says so in words. The
@@ -10686,6 +10847,67 @@ export class DungeonScene extends BaseScene {
         // rare coat the grant brought.
         if (entry.shiny === true) this.cueShinyRecruit(placement === 'party' ? recruit.position : null);
         return placement;
+    }
+
+    /**
+     * The shiny the player said yes to, written once whichever page or tab
+     * asked, then marked as joined and its question closed, in that order: a
+     * page that closes in between finds it on the roster and does not ask
+     * again (`askOpenRecruits`). Null when it joined before and has left.
+     */
+    private async joinShiny(
+        met: ShinyMet,
+        recruit: { species: string; level: number; moves: string[]; spotSeed?: number },
+    ): Promise<PmdRosterEntry | null> {
+        const entry = await this.saveService.joinShiny(met, recruit);
+        await this.settleJoinedShiny(met);
+        return entry;
+    }
+
+    /** That shiny is this save's: say so on the save, then take its question off the run. */
+    private async settleJoinedShiny(met: ShinyMet): Promise<void> {
+        await this.saveService.noteShinyTaken(met)
+            .then(() => this.closeRecruitAsk(met))
+            .catch(this.crashReports.reportRejection('dungeon/shiny-joined'));
+    }
+
+    /**
+     * Ask again for every beaten shiny the run was parked with unanswered:
+     * the same Pokémon, on the tile it fell on when that is this floor and
+     * still free, otherwise beside the leader. One that did join before the
+     * page closed is settled without a word.
+     */
+    private async askOpenRecruits(): Promise<void> {
+        try {
+            for (const ask of [...this.run.recruitAsks()]) {
+                const { species, level, moves, spotSeed, floor, draw } = ask;
+                const met = this.shinyMet(ask);
+                if (met && (await this.saveService.hasShinyJoined(met, species))) {
+                    await this.settleJoinedShiny(met);
+                    continue;
+                }
+                if (!this.turnEngine || !this.run.isActive()) return;
+                await this.turnEngine.offerRecruit({
+                    species,
+                    level,
+                    moves: [...moves],
+                    position: this.openAskTile(ask),
+                    shiny: true,
+                    ...(spotSeed !== undefined ? { spotSeed } : {}),
+                    coat: { floor, draw },
+                });
+            }
+        } catch (error) {
+            this.crashReports.reportRejection('dungeon/open-recruit')(error);
+        }
+    }
+
+    private openAskTile({ floor, x, y }: PmdRecruitAsk): GridPosition {
+        const fell = { x, y };
+        const here = floor === this.dungeonTurnStore.floorNumber() && !this.secretRoom && !this.inBossArena();
+        if (here && this.ringWalkable()(x, y) && !this.entityGrid?.getAt(fell)) return fell;
+        const leader = this.playerAdapter?.position ?? fell;
+        return this.freeTileNear(leader) ?? leader;
     }
 
     /** Where a recruit that said yes goes: a body on this floor, or the party or storage for later. */
@@ -10776,29 +10998,29 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * The player said yes to a granted offer: queue, write under the
-     * reserved id with the granted identity, redeem (`acceptGrant`). The
-     * recruit is caught whatever the redemption says. Should the call
-     * itself fail after the roster write, the entry it wrote is the one
-     * that joins, still the granted identity and unsealed.
+     * The player said yes to a granted offer: queue, give the entry already
+     * on the roster (`localId`) the reserved id and the granted identity,
+     * redeem (`acceptGrant`). The recruit is caught whatever the redemption
+     * says. Should the call itself fail, the entry on the roster is the one
+     * that joins: the granted one, unsealed, or still the local one. Null
+     * only when the player set it free meanwhile.
      */
     private async joinGrantedRecruit(
         grant: AcquisitionSlotGrant,
         recruit: { level: number; moves: string[]; spotSeed?: number },
-    ): Promise<PmdRosterEntry> {
+        localId: string,
+    ): Promise<PmdRosterEntry | null> {
         try {
             return (await this.guildRegistry.acceptGrant(grant, {
                 level: recruit.level,
                 moves: recruit.moves,
                 ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
+                replaces: localId,
             })).entry;
         } catch (error) {
-            const caught = (await this.saveService.getRoster()).find(
-                row => row.id === grant.acquisitionKey,
-            );
-            if (!caught) throw error;
             this.crashReports.reportRejection('dungeon/recruit-redeem')(error);
-            return caught;
+            const roster = await this.saveService.getRoster();
+            return roster.find(row => row.id === grant.acquisitionKey) ?? roster.find(row => row.id === localId) ?? null;
         }
     }
 
@@ -10982,6 +11204,7 @@ export class DungeonScene extends BaseScene {
             moves,
         );
         ally.isAlly = true;
+        ally.isRosterMember = true;
         ally.isShiny = entry.shiny === true;
         ally.formeSpecies = forme;
         ally.megaForme = mega?.forme;
@@ -12452,10 +12675,10 @@ export class DungeonScene extends BaseScene {
         participants: readonly string[],
     ): void {
         this.creditSharedDefeat(enemyId, participants, this.floorSync.regularOnlyKill(enemyId));
+        const ownKill = this.ownOrderedKill(enemyId, byPeerId, participants);
         // Whoever landed it, the shiny is gone from this run's floor too: our
         // own parked row must not stand it up again (owner 2026-12-23).
-        this.noteShinyKnockedOut(enemyId);
-        const ownKill = this.ownOrderedKill(enemyId, byPeerId, participants);
+        this.noteShinyKnockedOut(enemyId, ownKill !== undefined);
         // An empty roster is the host saying nobody earned it (a trap, a
         // status or the weather, an Aftermath splash): it just fainted.
         this.removeReplicatedEnemy(enemyId, byPeerId, {
@@ -12495,6 +12718,9 @@ export class DungeonScene extends BaseScene {
             isBoss: !!enemy.isBoss,
             shiny: enemy.isShiny === true,
             ...(enemy.spotSeed !== undefined ? { spotSeed: enemy.spotSeed } : {}),
+            ...(enemy.isShiny && enemy.coatDraw !== undefined
+                ? { coat: { floor: this.dungeonTurnStore.floorNumber(), draw: enemy.coatDraw } }
+                : {}),
         };
     }
 
@@ -13484,9 +13710,9 @@ export class DungeonScene extends BaseScene {
             ) {
                 return null;
             }
-            const previous = engine.getAllEnemies().find(e => e.id === spawn.enemyId) as
-                | EnemyEntity
-                | undefined;
+            // At any HP: a 0-HP body under this id is replaced too, never
+            // left standing beside the new one.
+            const previous = engine.findEnemyBody(spawn.enemyId) as EnemyEntity | undefined;
             // An unknown shared tile (-1) re-species a body where it stands.
             const at = spawn.at.x >= 0 ? { ...spawn.at } : previous ? { ...previous.position } : null;
             if (!at) return null;
@@ -13562,17 +13788,79 @@ export class DungeonScene extends BaseScene {
      * (owner 2026-12-23): our own through `ENTITY_DEFEATED`, any other
      * through the ordered kill (`takeTeammateKill`) or the snapshot that
      * stood in for it (`adoptSharedFloor`).
+     *
+     * `ours`: our leader's own kill, so this shiny is about to ask to join.
+     * Its question is written with the mark, in one write, and stays until
+     * it is answered (`offerWildRecruit`): a reload before that asks again
+     * instead of losing both.
      */
-    private noteShinyKnockedOut(entityId: string): void {
+    private noteShinyKnockedOut(entityId: string, ours = false): void {
         const draw = this.shinyCoatDraw(entityId);
         if (draw === undefined) return;
         const floor = this.dungeonTurnStore.floorNumber();
         this.run.noteCoatTaken(floor, draw);
+        const ask = ours ? this.recruitAskOf(entityId, { floor, draw }) : null;
+        if (ask) this.run.openRecruitAsk(ask);
         const id = this.parkedRowId();
         if (id === null) return;
         this.db
-            .noteRunCoatTaken(id, this.run.runSeed(), floor, draw)
+            .noteRunCoatTaken(id, this.run.runSeed(), floor, draw, ...(ask ? [ask] : []))
             .catch(this.crashReports.reportRejection('dungeon/coat-taken'));
+    }
+
+    /** The question a shiny our leader just beat is about to ask, or null where nobody recruits. */
+    private recruitAskOf(entityId: string, coat: ShinyCoat): PmdRecruitAsk | null {
+        const foe = this.turnEngine?.onWildRecruit && this.turnEngine.findEnemyBody(entityId);
+        if (!foe || foe.isBoss || foe.isDecoy) return null;
+        return {
+            ...coat,
+            species: foe.speciesName,
+            level: Math.min(MAX_LEVEL, foe.stats.level),
+            moves: foe.moves.slice(0, RECRUIT_ASK_MOVES_MAX),
+            x: foe.position.x,
+            y: foe.position.y,
+            ...(foe.spotSeed !== undefined ? { spotSeed: foe.spotSeed } : {}),
+        };
+    }
+
+    /** That shiny's question is settled: off the run, and off the row a reload resumes from. */
+    private closeRecruitAsk({ floor, draw }: ShinyCoat): void {
+        this.run.closeRecruitAsk({ floor, draw });
+        const id = this.parkedRowId();
+        if (id === null) return;
+        this.db
+            .closeRunRecruitAsk(id, this.run.runSeed(), { floor, draw })
+            .catch(this.crashReports.reportRejection('dungeon/recruit-answered'));
+    }
+
+    /** This run as the save names it, or null on one that never parks. */
+    private runMet(): RunMet | null {
+        const dungeonId = this.parkedRowId();
+        return dungeonId === null ? null : { dungeonId, runSeed: this.run.runSeed(), coatSalt: this.run.coatSalt?.() ?? 0 };
+    }
+
+    /**
+     * What an earlier page left of the team's recruits, settled before the
+     * team walks in: one that was taking its granted identity as the page
+     * closed is one Pokémon again, and the run's shinies that already joined
+     * this save come back plain, also when no parked row of ours says so any
+     * more. A read that fails is reported and never keeps the floor from
+     * building.
+     */
+    private async settleEntryRecruits(): Promise<void> {
+        try {
+            await this.guildRegistry.settleReplacedRecruits();
+            const run = this.runMet();
+            if (run) this.run.setShiniesJoined(await this.saveService.shiniesTaken(run));
+        } catch (error) {
+            this.crashReports.reportRejection('dungeon/recruit-settle')(error);
+        }
+    }
+
+    /** One shiny of this run as the save names it. */
+    private shinyMet(coat: ShinyCoat | undefined): ShinyMet | null {
+        const run = coat && this.runMet();
+        return run ? { ...run, floor: coat.floor, draw: coat.draw } : null;
     }
 
     /**
@@ -13820,10 +14108,13 @@ export class DungeonScene extends BaseScene {
      *   (overspill to storage), its Poké to the wallet, and the row is
      *   cleared, in that order. The carry that follows brings that bag into
      *   this run. Returns what to say in the log; null when nothing came back.
+     * - `'refused'`: the save changed hands while the same run's wallet was
+     *   handed back. The run is not armed and must not be entered; null would
+     *   start it afresh, and its entry save would write over the row.
      *
      * A read or write that fails is reported and leaves the row as it was.
      */
-    private async guardSavedRun(): Promise<{ count: number } | null> {
+    private async guardSavedRun(): Promise<{ count: number } | 'refused' | null> {
         if (this.run.hasResume() || !this.run.isActive() || this.run.isDojo() || this.run.isTutorial?.() || this.run.isSeeded?.()) return null;
         const def = this.run.dungeon();
         if (!def) return null;
@@ -13836,7 +14127,7 @@ export class DungeonScene extends BaseScene {
             if (decision === 'adopt' && !this.run.isFollowingParty()) {
                 // A way back in like the board's, so the wallet it holds
                 // comes out the same way (`save/sos-wallet.ts`).
-                if (saved.walletAtCollapse) await this.sosWallet.handBack(saved);
+                if (saved.walletAtCollapse && !(await this.sosWallet.handBack(saved))) return 'refused';
                 this.run.resumeSaved(saved);
                 return null;
             }
@@ -14671,6 +14962,8 @@ export class DungeonScene extends BaseScene {
         const shared = this.run.consumeSharedMissions();
         if (shared) {
             this.activeMissions = runMissionsFromShared(shared, docs, def.id);
+            // …and ours to pass on, if a later joiner asks us and not the starter
+            this.run.shareMissions?.(shared);
         } else {
             for (const doc of docs) {
                 if (doc.status !== 'accepted') continue;
@@ -15416,7 +15709,8 @@ export class DungeonScene extends BaseScene {
      * floor's outlaws were staged so far, and takes this one's tile.
      */
     private async spawnOutlaw(mission: Mission, outlawTiles: Set<string>): Promise<boolean> {
-        if (!this.entityGrid || !mission.target) return false;
+        const grid = this.entityGrid;
+        if (!grid || !mission.target) return false;
         const drawn = this.findFreeMissionTile();
         if (!drawn) return false;
         const room = this.armOutlawRoom(mission, drawn, outlawTiles);
@@ -15436,7 +15730,8 @@ export class DungeonScene extends BaseScene {
             guise ? guise.species : mission.target,
             { animations: animationsForMoves(moves) },
         );
-        if (!manager) return false;
+        // The floor can go while its sprite loads
+        if (!manager || this.entityGrid !== grid) return false;
 
         const driver = new PMDAnimationDriver(this, manager);
         const outlaw = new EnemyEntity(
@@ -15449,7 +15744,11 @@ export class DungeonScene extends BaseScene {
             stats,
             moves,
         );
-        this.entityGrid.add(outlaw);
+        // Refused, it would be a figure nobody could hit
+        if (!grid.claim(outlaw)) {
+            outlaw.destroy();
+            return false;
+        }
         this.enemies.push(outlaw);
         this.turnEngine?.setEnemies(this.enemies);
         if (missionVariantOf(mission) === 'bodyguard') {
@@ -15569,8 +15868,11 @@ export class DungeonScene extends BaseScene {
             }
             // Off floor 1, or on any floor across a leader switch, only a
             // carried escort walks on: one that fainted stays down (floor 1
-            // stood it up again, fresh, on every switch)
-            if ((floor > 1 || opts.sameFloor) && !carried) {
+            // stood it up again, fresh, on every switch). A teammate walking
+            // in on floor 1 waits for the host's: a client that has gained
+            // levels, or fallen, is not the fresh one.
+            const joining = this.run.isJoiningInProgress?.() === true;
+            if ((floor > 1 || opts.sameFloor || joining) && !carried) {
                 continue;
             }
 
@@ -15641,18 +15943,19 @@ export class DungeonScene extends BaseScene {
                 stats.maxHp = sharedCarry.maxHp;
                 stats.hp = Math.max(1, Math.min(sharedCarry.maxHp, sharedCarry.hp));
             }
+            // The party's shared state keeps it (`bodilessEscorts`).
+            const leaveBodiless = () => void (this.bodilessEscorts ??= []).push({
+                escortId,
+                missionId: mission.id,
+                species: mission.client,
+                level,
+                pos: { ...pos },
+                dir: sharedCarry?.dir ?? 'down',
+                hp: stats.hp,
+                maxHp: stats.maxHp,
+            });
             if (!manager) {
-                // The party's shared state keeps it (`bodilessEscorts`).
-                (this.bodilessEscorts ??= []).push({
-                    escortId,
-                    missionId: mission.id,
-                    species: mission.client,
-                    level,
-                    pos: { ...pos },
-                    dir: sharedCarry?.dir ?? 'down',
-                    hp: stats.hp,
-                    maxHp: stats.maxHp,
-                });
+                leaveBodiless();
                 continue;
             }
 
@@ -15670,7 +15973,14 @@ export class DungeonScene extends BaseScene {
             escort.isAlly = true;
             if (sharedCarry?.dir) escort.direction = sharedCarry.dir as Direction8;
             if (localCarry?.board) this.restoreBoardState(escort, localCarry.board);
-            grid.add(escort);
+            // The tile was free before the load above; a body it is refused
+            // now would be on no list, and nothing would ever take it down.
+            if (!grid.claim(escort)) {
+                escort.destroy();
+                if (!multiplayer || (guarding && carried)) unplaced();
+                else leaveBodiless();
+                continue;
+            }
             this.heldBack?.delete(escortId);
             if (!localCarry && !sharedCarry && !guarding) {
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-start', {
@@ -16518,6 +16828,7 @@ export class DungeonScene extends BaseScene {
         void this.persistLeader().catch(
             this.crashReports.reportRejection('dungeon/persist-leader'),
         );
+        this.handEscortToParty(true);
         this.floorSync.hostCarryEscorts();
         this.captureCarryOver();
         // Clean up turn system

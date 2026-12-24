@@ -10,7 +10,7 @@ import { MusicService } from '../../../../core/services/music/music.service';
 import { QUIZ_BGM } from '../../../../shared/config/music-registry';
 import { StoryTextDialogComponent } from '../../ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../../ui/dialog/story-text-dialog/story-text-dialog.component';
-import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
+import { getPMDSpecies } from '../../../../shared/lib/pokemon-data';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
@@ -361,7 +361,7 @@ export class PersonalityQuizScene extends BaseScene {
      * (`quiz-reveal.ts`).
      */
     private async revealStarter(species: string): Promise<void> {
-        const dexNo = parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0;
+        const dexNo = getPMDSpecies(species)?.num ?? 0;
         await this.say(quizStarterLines((key, params) => this.trans.instant(key, params), { species, dexNo }));
     }
 

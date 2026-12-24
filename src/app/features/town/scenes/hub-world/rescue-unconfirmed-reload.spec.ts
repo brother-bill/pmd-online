@@ -31,6 +31,7 @@ import {
     pmdProfileSchema,
     pmdRunStateSchema,
     pmdStorageSchema,
+    pmdTownRecordsSchema,
 } from '../../../../core/services/database/database.schema';
 
 /**
@@ -96,6 +97,7 @@ async function openSave() {
         pmdBag: { schema: pmdBagSchema, migrationStrategies: identity(pmdBagSchema.version) },
         pmdStorage: { schema: pmdStorageSchema, migrationStrategies: identity(pmdStorageSchema.version) },
         pmdRunState: { schema: pmdRunStateSchema, migrationStrategies: identity(pmdRunStateSchema.version) },
+        pmdTownRecords: { schema: pmdTownRecordsSchema, migrationStrategies: identity(pmdTownRecordsSchema.version) },
         pmdMissions: { schema: pmdMissionSchema, migrationStrategies: identity(pmdMissionSchema.version) },
     });
     const db = Object.assign(Object.create(DatabaseService.prototype), {
@@ -136,6 +138,8 @@ function rescueVisit(db: DatabaseService, save: SaveService, confirm: () => Prom
         cafeMealOn: () => null,
         dungeon: () => DUNGEON,
         raidWeekKey: () => null,
+        coatSalt: () => 4242,
+        setShiniesJoined: () => undefined,
         descent: () => null,
         sparring: () => false,
         dojoBout: () => null,

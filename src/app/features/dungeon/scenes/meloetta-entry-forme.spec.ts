@@ -99,6 +99,7 @@ function leaderScene(leaderEntry: PmdRosterEntry) {
         runDungeonName: () => undefined,
         carryBagIn: vi.fn(async () => undefined),
         openAcquisitionRun: vi.fn(),
+        settleEntryRecruits: vi.fn(async () => undefined),
         dungeonActionService: {},
         dungeonTurnStore: { floorNumber: () => 1, startDungeon: vi.fn(), addMessage: vi.fn() },
         dungeonState: {},

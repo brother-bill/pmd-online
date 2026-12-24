@@ -17,6 +17,7 @@ import type { EnemyLiveState } from './floor-state';
  * - a living local enemy the shared roster lacks is REMOVED,
  * - a local enemy whose species or shininess disagrees is RE-SPECIED
  *   (replaced by the shared one, under the same id),
+ * - an id the shared roster has at 0 HP is left to its defeat,
  * - and the host plans nothing, because its scene is where the shared
  *   roster comes from.
  *
@@ -71,6 +72,11 @@ export function planEnemyRosterRepair(
         // An identity nobody has told us yet names nothing we could build;
         // the next snapshot fills it.
         if (live.species === '') continue;
+        // At 0 HP its defeat is ordered right behind that HP. The scene lists
+        // only the living, so it reads as missing here while its body still
+        // stands: a second one built now would outlive the defeat, which
+        // takes one body off the board.
+        if (live.hp === 0) continue;
         const mine = byId.get(enemyId);
         if (!mine) {
             // …and neither does a tile nobody has told us: (-1, -1) is the

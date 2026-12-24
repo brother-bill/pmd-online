@@ -273,6 +273,18 @@ describe('a run holding the wallet, through the square and the dungeon door (doc
         expect(await h.poke()).toEqual([50, 700, 200]);
     });
 
+    it('S24 nor through the dungeon door: the run is not armed, and the door says so', async () => {
+        const h = await harness();
+        await h.allClear();
+        const before = await h.row();
+        vi.spyOn(h.save, 'resumeSosWallet').mockResolvedValueOnce(null);
+        expect(await h.entry()).toBe('refused');
+        expect(h.dungeon.run['resumeSaved']).not.toHaveBeenCalled();
+        expect(h.said()).toBeUndefined();
+        expect(await h.row()).toEqual(before);
+        expect(await h.poke()).toEqual([50, 700, 200]);
+    });
+
     it('S32 offline: a board SOS waits as it was, and a code brings the team home with no connection', async () => {
         const board = await harness({ status: 'rescued' });
         board.listMine.mockResolvedValue([]);

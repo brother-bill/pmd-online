@@ -3,6 +3,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 
 import { DungeonScene } from './dungeon.scene';
 import { STORY_GUESTS } from './story-guests';
+import { EnemyEntity } from '../lib/turn-system/enemy-entity';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { createRosterStats } from '../lib/turn-system/entity-stats-factory';
 import type { DungeonEntity } from '../lib/turn-system/entity-types';
@@ -318,6 +319,20 @@ describe('a party of four', () => {
     const PARTY = ['a-host', 'b-guest', 'c-guest', 'd-guest'];
     const client = (selfId: string) =>
         run({ selfId, peers: PARTY.filter(id => id !== selfId), missions: [escort] });
+
+    it('keeps an escort whose tile was taken while its sprite loaded in the shared state, with no figure left behind', async () => {
+        const h = client(PARTY[0]);
+        h.arrive(OPEN, 1);
+        const claim = vi.spyOn(h.state.entityGrid, 'claim').mockReturnValue(false);
+        const destroy = vi.spyOn(EnemyEntity.prototype, 'destroy');
+        await h.escorts();
+        expect(claim).toHaveBeenCalledOnce();
+        expect(destroy).toHaveBeenCalledOnce();
+        destroy.mockRestore();
+        expect(h.body(ESCORT)).toBeUndefined();
+        expect(h.scene).toMatchObject({ bodilessEscorts: [{ escortId: ESCORT, species: 'Bidoof' }] });
+        expect(h.said(FELL_BEHIND)).toEqual([]);
+    });
 
     it('gives every player and the escort a tile of their own in a dead end, the same on every screen', async () => {
         const boards: string[] = [];

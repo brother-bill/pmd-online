@@ -25,6 +25,9 @@
  *   The `floor-generation` finder is the reader's own table of the floor
  *   generator's settings by dungeon level, drawn from the same rows
  *   (`features/wiki/lib/floor-generation.ts`) in English.
+ * - a section with a list of its own (`SECTION_LISTS`: every move, on
+ *   `/wiki/moves/`) has it first, under the summary, after a line of links to
+ *   the topics that follow it.
  * The reader's "Code sources" disclosure is left out. Every page ends
  * with where to talk about the game (the Discord #feedback forum, which
  * replaced the wiki's comments on 2026-12-09) and a link to the patch notes.
@@ -63,6 +66,7 @@ import {
 } from '../../../../src/app/features/wiki/lib/floor-generation.ts';
 import { dungeonPath, portraitRow, portraitUrl, speciesPath } from '../dungeons/wiki-data.ts';
 import { ICON_SIZE, iconUrl, rowIcon } from '../items/page.ts';
+import { renderMoveList } from '../moves/move-list.ts';
 import { articleNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
@@ -434,10 +438,26 @@ function renderDiscussion(section: WikiSection, site: SiteContext): Html {
 `;
 }
 
+/**
+ * The lists that lead a section's page, by section id: a table too long to
+ * leave its topics findable below it without the links in front
+ * ({@link renderTopicLinks}).
+ */
+export const SECTION_LISTS: Readonly<Record<string, (site: SiteContext) => Html>> = {
+    moves: renderMoveList,
+};
+
+/** One line of links to a page's own topics, each by its heading. */
+function renderTopicLinks(topics: readonly WikiTopic[], ids: readonly string[]): Html {
+    return html`<p>${topics.map((topic, i) => html`${i > 0 && ' · '}<a href="#${ids[i]}">${topic.title}</a>`)}</p>
+`;
+}
+
 function body(section: WikiSection, index: number, site: SiteContext): Html {
     const ids = topicIds(section.topics);
     const previous = WIKI_SECTIONS[index - 1];
     const next = WIKI_SECTIONS[index + 1];
+    const list = Object.hasOwn(SECTION_LISTS, section.id) ? SECTION_LISTS[section.id] : undefined;
     return html`<p class="site-lede">${section.summary}</p>
 ${section.inShort && html`<div class="site-in-short">
 <p><strong>In short</strong></p>
@@ -445,7 +465,7 @@ ${section.inShort && html`<div class="site-in-short">
 ${section.inShort.map(line => html`<li>${line}</li>
 `)}</ul>
 </div>
-`}${section.topics.map((topic, i) => renderTopic(topic, ids[i], site, section.id))}${renderDiscussion(section, site)}${(previous || next) && html`<nav aria-label="Wiki sections">
+`}${list && html`${renderTopicLinks(section.topics, ids)}${list(site)}`}${section.topics.map((topic, i) => renderTopic(topic, ids[i], site, section.id))}${renderDiscussion(section, site)}${(previous || next) && html`<nav aria-label="Wiki sections">
 <ul>
 ${previous && html`<li>Previous: ${site.link(sectionPath(previous.id), previous.title)}</li>
 `}${next && html`<li>Next: ${site.link(sectionPath(next.id), next.title)}</li>

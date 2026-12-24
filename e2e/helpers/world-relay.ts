@@ -138,15 +138,37 @@ export async function startWorldRelay(options: WorldRelayOptions = {}): Promise<
 }
 
 /**
+ * Let this context's pages open a socket to the relay on this machine.
+ *
+ * Chromium lets a page reach localhost only from a page that came from
+ * localhost, or with this permission (Local Network Access). The suite's
+ * pages come from Playwright, not from the server's address: `routeBuildFiles`
+ * (`asset-mirror.ts`, #3428) fulfills `index.html`, and a fulfilled document
+ * has no address, which counts as public. Every socket to the relay then died
+ * with `net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS` and both of
+ * `zosma-party`'s stories failed on "never got into the world" (nightly
+ * 51552876743). A player's page has an address and Zosma's relay is public,
+ * so the game never meets this check.
+ * Only Chromium has the check, and the other engines refuse the unknown
+ * permission (`party-pair.ts` drives them too).
+ */
+async function allowLocalRelay(context: BrowserContext): Promise<void> {
+    if (context.browser()?.browserType().name() !== 'chromium') return;
+    await context.grantPermissions(['local-network-access']);
+}
+
+/**
  * Answer the app's ticket request (`WorldTicketService`) in this context,
- * with a ticket for one account. api-time is not in this loop: the relay only
- * checks the signature, and the secret is the relay's own.
+ * with a ticket for one account, and let its pages reach the relay
+ * (`allowLocalRelay`). api-time is not in this loop: the relay only checks
+ * the signature, and the secret is the relay's own.
  */
 export async function routeTickets(
     context: BrowserContext,
     relay: WorldRelay,
     player: { sub: string; alias: string },
 ): Promise<void> {
+    await allowLocalRelay(context);
     await context.route('**/api/pmd/world/ticket', async route => {
         const ticket = await relay.mint(player.sub, player.alias);
         await route.fulfill({ json: { ticket, expiresIn: 60 } });

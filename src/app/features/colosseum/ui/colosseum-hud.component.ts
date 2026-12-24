@@ -39,6 +39,8 @@ import { ColosseumKitPanelComponent } from './colosseum-kit-panel.component';
 import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
 import { ColosseumPhasePanelComponent } from './colosseum-phase-panel.component';
 import { ColosseumViewToggleComponent } from './colosseum-view-toggle.component';
+import { ColosseumChampionComponent } from './champion/colosseum-champion.component';
+import { championView } from './champion/colosseum-champion.model';
 import { ColosseumArmyPickerComponent } from './army-picker/colosseum-army-picker.component';
 import { PmdBandSheetDirective } from '../../../shared/directives/band-sheet.directive';
 import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
@@ -79,6 +81,9 @@ const PAD_HOLDER = 'colosseum-hud';
  *   While the pick has a seat for one, Bring your own opens the player's
  *   roster (`OwnPokemonDialogComponent`, doc 64 §15.4), and the one chosen
  *   joins the offers, already picked and with the focus on it.
+ * - **The Champion screen** (`ColosseumChampionComponent`), in the result's
+ *   place when the Final is won: the team and the payout, over the foot of
+ *   the arena, or in the band under an upright phone's canvas.
  * - **Scoreboard** (bottom, while a bout plays): per side, fighters standing
  *   of the total, a total-HP bar with its percentage, and the knock-outs it
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
@@ -98,7 +103,7 @@ const PAD_HOLDER = 'colosseum-hud';
  *   takes the hop-in's place above the scoreboard while the bout waits.
  *
  * **On a phone held upright** (`upright`, doc 64 polish, finding 1) the right
- * column, the hop-in, the item panel and the picker are sheets in the band
+ * column, the hop-in, the item panel, the picker and the Champion screen are sheets in the band
  * under the canvas (`colosseum-sheet.scss`), outside this overlay's box: the
  * input claim and the focus go with them (`sheets`). One is up at a time: the
  * kit or the log is in front of the others until it closes, and the hop-in or
@@ -130,6 +135,7 @@ const PAD_HOLDER = 'colosseum-hud';
         ColosseumHopPanelComponent,
         ColosseumItemPanelComponent,
         ColosseumArmyPickerComponent,
+        ColosseumChampionComponent,
         MovePreviewComponent,
         PmdBandSheetDirective,
         // The 2D/3D view toggle (its own component, in the top bar).
@@ -262,7 +268,7 @@ const PAD_HOLDER = 'colosseum-hud';
                         [attr.data-panel]="store.panel() ?? store.stage()">
                         <!-- The step and the result stay mounted under an open
                              panel, so a stake, a pick and the focus survive it. -->
-                        @if (store.stage() === 'settled' && store.settled(); as s) {
+                        @if (store.stage() === 'settled' && !champion() && store.settled(); as s) {
                             <section class="result" [class.away]="store.panel() !== null" data-testid="colosseum-result" [attr.aria-label]="t('story.colosseum.result.label')">
                                 <h2 class="result-title">{{ resultHeading(s) }}</h2>
                                 <p data-testid="colosseum-result-line">{{ resultLine(s) }}</p>
@@ -316,6 +322,10 @@ const PAD_HOLDER = 'colosseum-hud';
                             <p class="refusal strip" data-testid="colosseum-refusal">{{ refusal }}</p>
                         }
                     </div>
+                }
+
+                @if (champion(); as c) {
+                    <app-colosseum-champion [view]="c" [sheet]="upright()" [away]="store.panel() !== null" (continued)="continueOn()" />
                 }
 
                 <ng-template #pauseCard>
@@ -943,8 +953,15 @@ export class ColosseumHudComponent {
 
     protected readonly columnOpen = computed(() => {
         const stage = this.store.stage();
-        return this.store.panel() !== null || (stage === 'ready' && !this.picker()) || stage === 'settled';
+        return this.store.panel() !== null || (stage === 'ready' && !this.picker()) || (stage === 'settled' && !this.champion());
     });
+
+    /** The Champion screen, once the Final is won; null keeps the result box (a lost or drawn Final, and every other bout). */
+    protected readonly champion = computed(() => {
+        const run = this.receipt()?.run;
+        return this.store.champion() && run ? championView(run, !!this.store.settled()?.bet) : null;
+    });
+    private readonly championScreen = viewChild(ColosseumChampionComponent);
 
     /**
      * On a phone held sideways the on-screen pad's R, face buttons, START
@@ -1003,7 +1020,7 @@ export class ColosseumHudComponent {
     /** The sheets out of this overlay's box, the one in front first; none off a phone held upright. */
     private sheets(): HTMLElement[] {
         if (!this.upright()) return [];
-        return [this.column(), this.promptBox(), this.armyPicker()?.panel(), this.boutBox()].flatMap(box => (box ? [box.nativeElement] : []));
+        return [this.column(), this.promptBox(), this.armyPicker()?.panel(), this.boutBox(), this.championScreen()?.element()].flatMap(box => (box ? [box.nativeElement] : []));
     }
 
     /** Is this element the HUD's: in the overlay, or in a sheet under it? */
@@ -1136,6 +1153,7 @@ export class ColosseumHudComponent {
 
     protected readonly announce = computed(() => {
         const s = this.store.settled();
+        if (this.champion()) return this.endLine();
         if (this.store.stage() === 'settled' && s) return this.resultHeading(s);
         // Between bouts, why the last press did nothing.
         if (this.store.stage() === 'ready' && this.refusalText()) return this.refusalText();

@@ -251,3 +251,24 @@ describe('Trawl (doc 95 §4)', () => {
         expect(await drawAfter('trawl')).toBe(await drawAfter(null));
     });
 });
+
+describe('a question that waits for the floor (`onFloorReady`)', () => {
+    it('comes once the HUD has the floor, and the leader is not prompted before it is answered', async () => {
+        const f = fixture({ omen: null });
+        let answer = (): void => undefined;
+        const ready = vi.fn(() => {
+            f.order.push('question');
+            return new Promise<void>(resolve => { answer = resolve; });
+        });
+        f.engine.onFloorReady = ready;
+        const run = f.engine.run();
+        await vi.waitFor(() => expect(ready).toHaveBeenCalledOnce());
+        await new Promise(resolve => setTimeout(resolve, 5));
+        expect(f.store.syncEntities).toHaveBeenCalled();
+        expect(f.order).not.toContain('leader-prompt');
+        answer();
+        await run;
+        expect(f.order.indexOf('leader-prompt')).toBeGreaterThan(f.order.indexOf('question'));
+        expect(ready).toHaveBeenCalledOnce();
+    });
+});

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
+import { OPEN_APP_DEADLINE_MS } from '../helpers/boot-stall';
 
 // COLD BOOT (takes Playwright's own `{ page }`, not the shared `{ game }`):
 // the subject is the public /wiki reader, which boots no game, so a page
@@ -12,7 +13,11 @@ async function reader(page: Page, fragment = ''): Promise<void> {
         ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Unavailable in local reader acceptance"}' })
         : route.abort('blockedbyclient'));
     await page.goto('/wiki' + fragment, { waitUntil: 'load' });
-    await expect(page.locator('app-wiki')).toBeVisible();
+    // `load` is only index.html and its first scripts (0.2s in): the app's
+    // chunks, the dex and the reader's own come after it, so this is the rest
+    // of a page boot and is bounded as one, not by the 10s an assertion gets.
+    // On a runner 90% busy the reader was drawn 11.2s in (nightly 51552876743).
+    await expect(page.locator('app-wiki')).toBeVisible({ timeout: OPEN_APP_DEADLINE_MS });
 }
 async function viewportOwned(page: Page): Promise<void> {
     await expect.poll(() => page.evaluate(() => {

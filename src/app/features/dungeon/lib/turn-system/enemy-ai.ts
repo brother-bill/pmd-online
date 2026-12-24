@@ -536,11 +536,67 @@ function isTeamDexHeal(moveName: string): boolean {
     return target === 'party' || target === 'ally' || target === 'allies-only';
 }
 
+/**
+ * A status move aimed at the one teammate in front that is neither a heal
+ * nor a team cure: Decorate and Coaching raise its stats, Purify cures it.
+ * Worth a turn only where such a teammate stands (`mateFacing`), and cast
+ * facing it, not the foe the turn is about (`EnemyAI.castFacing`).
+ */
+function isMateMove(moveName: string): boolean {
+    if (isTeamSupportMove(moveName)) return false;
+    try {
+        const move = getPMDMove(moveName);
+        return move.category === 'Status' && move.target === 'ally' && move.range === 'front-1';
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Would this teammate gain from `moveName` (`isMateMove`)? Purify: it is
+ * afflicted. A stat raise: a stage it raises is under
+ * `BALANCE.allyBuffMaxStage`, the partner's own cap for its self boosts.
+ */
+function mateGains(moveName: string, mate: DungeonEntity): boolean {
+    if (moveName === PURIFY_MOVE) return hasAfflictingStatus(mate);
+    const boosts = pmdGenerations.get(9).moves.get(moveName)?.boosts ?? {};
+    const stages = mate.stats.statStages as Record<StageKey, number>;
+    return Object.entries(boosts).some(([id, delta]) => {
+        const key = DEX_STAGE_KEYS[id];
+        return !!key && (delta ?? 0) > 0 && (stages[key] ?? 10) < BALANCE.allyBuffMaxStage;
+    });
+}
+
+/**
+ * The facing that puts a teammate `moveName` (`isMateMove`) helps in front
+ * of `user`, its own facing first, or null when none does. A calm keeper is
+ * nobody's teammate. Draws no RNG.
+ */
+function mateFacing(user: DungeonEntity, moveName: string, context: TurnEngineContext): Direction8 | null {
+    const facing = user.direction;
+    try {
+        for (const direction of [facing, ...PMD_DIRECTIONS]) {
+            user.direction = direction;
+            const reached = RangeResolver.findAiTargetsInRange(user, moveName, context);
+            if (reached.some(t => t.stats.hp > 0 && !t.isDecoy && !isNeutralToAi(t) && mateGains(moveName, t))) {
+                return direction;
+            }
+        }
+        return null;
+    } finally {
+        user.direction = facing;
+    }
+}
+
 function teamSupportShare(
     user: DungeonEntity,
     moveName: string,
     context: TurnEngineContext,
 ): number {
+    if (isMateMove(moveName)) {
+        if (!mateFacing(user, moveName, context)) return 0;
+        return moveName === PURIFY_MOVE ? BALANCE.aiTeamCureScore : BALANCE.aiStatusMoveScore;
+    }
     let reach: DungeonEntity[];
     try {
         const move = getPMDMove(moveName);
@@ -588,8 +644,6 @@ function attackBoostTotal(body: DungeonEntity): number {
  *  - Pain Split, Strength Sap, Psycho Shift: the user is hurt, or afflicted.
  *  - Spite and Copycat / Mimic: a foe has a last move to answer.
  *  - Venom Drench: a foe is poisoned. Me First: a foe has a damaging move.
- *  - Purify cures the Pokémon it hits, and the picker only aims at foes:
- *    never worth a turn.
  *  - Metronome and Assist are self-range, so the picker never reaches them.
  */
 function foeTabledShare(user: DungeonEntity, moveName: string, targets: DungeonEntity[]): number | null {
@@ -605,7 +659,6 @@ function foeTabledShare(user: DungeonEntity, moveName: string, targets: DungeonE
     if (moveName === PAIN_SPLIT_MOVE) return yes(targets.some(t => t.stats.hp > user.stats.hp));
     if (moveName === STRENGTH_SAP_MOVE) return yes(user.stats.hp < user.stats.maxHp * BALANCE.aiTeamHealHpFraction);
     if (moveName === PSYCHO_SHIFT_MOVE) return yes(hasAfflictingStatus(user));
-    if (moveName === PURIFY_MOVE) return 0;
     if (moveName === SPITE_MOVE) return yes(targets.some(t => !!t.stats.lastMoveUsed && !t.isRemotePeer));
     if (POISONED_ONLY_BOOSTS[moveName]) {
         return yes(targets.some(isPoisoned));
@@ -1429,7 +1482,7 @@ export class EnemyAI {
 
                     return {
                         type: 'attack',
-                        direction: directionFromOffset(dx, dy),
+                        direction: this.castFacing(entity, bestMove, directionFromOffset(dx, dy), context),
                         moveName: this.allyMoveChoice(entity, bestMove, context),
                     };
                 }
@@ -2900,7 +2953,9 @@ export class EnemyAI {
             const aimed = statusMoves.length > 0 && !selfCast;
             if (aimed && !this.eosReaches(entity, moveName, move, target, direction, context, isWalkable)) return null;
             this.addStatusCandidates(entity, [target], statusMoves, supportMoves, 1, worth, context);
-            return worth.length > 0 ? { type: 'attack', direction, moveName } : null;
+            return worth.length > 0
+                ? { type: 'attack', direction: this.castFacing(entity, moveName, direction, context), moveName }
+                : null;
         }
         if (moveDamageRule(move.id) === 'ohko' && strikeMoveAccuracy(move, entity, target) === null) return null;
         // An explosion that Damp or rain would stop is a wasted turn, and one
@@ -3115,8 +3170,9 @@ export class EnemyAI {
                 if (weather !== 'hail' && weather !== 'snow') return true;
             }
             // A cure or heal is about the user's own side: scored below
-            // by who it reaches, never by the foes' afflictions.
-            if (isTeamSupportMove(moveName)) {
+            // by who it reaches, never by the foes' afflictions. So is a
+            // move for the teammate in front (Decorate, Coaching, Purify).
+            if (isTeamSupportMove(moveName) || isMateMove(moveName)) {
                 if (context) supportMoves.push(moveName);
                 return true;
             }
@@ -3317,7 +3373,25 @@ export class EnemyAI {
         const index = weightedIndex(scores);
         return index === 0
             ? { moveName: damage.moveName, direction: damage.direction }
-            : { moveName: others[index - 1]!.name, direction: faceDir };
+            : {
+                  moveName: others[index - 1]!.name,
+                  direction: this.castFacing(entity, others[index - 1]!.name, faceDir, context),
+              };
+    }
+
+    /**
+     * Which way a picked move is cast: `faceDir`, toward the foe the turn is
+     * about, except a move for the teammate in front (`isMateMove`), which
+     * turns to that teammate.
+     */
+    private static castFacing(
+        entity: DungeonEntity,
+        moveName: string | undefined,
+        faceDir: Direction8,
+        context: TurnEngineContext,
+    ): Direction8 {
+        if (!moveName || !isMateMove(moveName)) return faceDir;
+        return mateFacing(entity, moveName, context) ?? faceDir;
     }
 
     /**
@@ -3370,7 +3444,9 @@ export class EnemyAI {
         this.addStatusCandidates(entity, [foe], aimed, supportMoves, 0, others, context, false, faceDir);
         if (others.length === 0) return null;
         const index = weightedIndex([BALANCE.allyRangedStatusTurn, ...others.map(c => c.score)]);
-        return index === 0 ? null : { type: 'attack', direction: faceDir, moveName: others[index - 1]!.name };
+        if (index === 0) return null;
+        const moveName = others[index - 1]!.name;
+        return { type: 'attack', direction: this.castFacing(entity, moveName, faceDir, context), moveName };
     }
 
     // ─── Low HP (#5608) ───
