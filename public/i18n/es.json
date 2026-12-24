@@ -20770,6 +20770,12 @@
         },
         "hud": {
             "level": "Nv. {{level}}",
+            "exp": {
+                "to_next": "{{remaining}} Exp. para Nv. {{level}}",
+                "aria": "Exp.: faltan {{remaining}} para el Nv. {{level}}",
+                "max": "Nivel máximo",
+                "max_aria": "Exp.: completa, en el nivel máximo"
+            },
             "mega": "MEGA",
             "hp": "PS",
             "belly": "Barriga",

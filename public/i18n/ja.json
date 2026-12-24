@@ -20770,6 +20770,12 @@
         },
         "hud": {
             "level": "Lv {{level}}",
+            "exp": {
+                "to_next": "Lv {{level}}まで あと{{remaining}}",
+                "aria": "けいけんち：Lv {{level}}まで あと{{remaining}}",
+                "max": "さいだいレベル",
+                "max_aria": "けいけんち：さいだいレベル"
+            },
             "mega": "メガ",
             "hp": "HP",
             "belly": "おなか",

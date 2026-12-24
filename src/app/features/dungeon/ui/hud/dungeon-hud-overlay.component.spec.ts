@@ -5,6 +5,7 @@ import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
 import { DungeonTurnStore } from '../../lib/turn-system';
+import { DungeonRunService } from '../../services/dungeon-run.service';
 import { By } from '@angular/platform-browser';
 import { DungeonHudOverlayComponent, hudKeysLive } from './dungeon-hud-overlay.component';
 import { PORTRAIT_QUERY } from '../../services/phone-layout/phone-layout.service';
@@ -127,6 +128,19 @@ describe('DungeonHudOverlayComponent', () => {
         }
         // A HUD over a busy game view takes the strong focus ring.
         expect(frame!.classList.contains('lib-game-focus-strong')).toBe(true);
+    });
+
+    it('tells the leader’s row whether EXP is earned here: not in a dojo bout, which pays none', () => {
+        const { store, host, render } = setup();
+        const dojo = signal(false);
+        Object.defineProperty(TestBed.inject(DungeonRunService), 'isDojo', { value: dojo });
+        store.startDungeon();
+        render();
+        const row = host.querySelector('app-dungeon-status-panel') as HTMLElement & { earnsExp?: boolean };
+        expect(row.earnsExp).toBe(true);
+        dojo.set(true);
+        render();
+        expect(row.earnsExp).toBe(false);
     });
 
     it('renders no region when no floor is up, only the loading title', () => {

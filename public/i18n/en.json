@@ -21321,6 +21321,12 @@
         },
         "hud": {
             "level": "Lv {{level}}",
+            "exp": {
+                "to_next": "{{remaining}} EXP to Lv {{level}}",
+                "aria": "EXP: {{remaining}} more to Lv {{level}}",
+                "max": "Max level",
+                "max_aria": "EXP: full, at the max level"
+            },
             "mega": "MEGA",
             "hp": "HP",
             "belly": "Belly",

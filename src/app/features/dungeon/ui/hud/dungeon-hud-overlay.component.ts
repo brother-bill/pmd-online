@@ -223,7 +223,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         [class.compact]="sideCompact()">
                         <app-party-sidebar part="rail" />
                         <app-hud-divider />
-                        <app-dungeon-status-panel [compact]="sideCompact()" (openMember)="onMemberRow($event)" />
+                        <app-dungeon-status-panel [compact]="sideCompact()" [earnsExp]="earnsExp()" (openMember)="onMemberRow($event)" />
                         @if (hasTeam()) {
                         <app-hud-divider />
                         <app-party-sidebar class="team-slot" part="team" (openMember)="onMemberRow($event)" />
@@ -666,6 +666,14 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 width: $phone-side-width;
             }
 
+            /* Held upright the column is about 220 design px tall. Folded, it
+               packs tighter, so the leader's EXP ring is whole without a
+               scroll (at the usual padding its foot was cut off). */
+            .hud-frame.portrait .side-panel.compact {
+                padding-block: 4px 8px;
+                gap: 2px;
+            }
+
             /* A phone's bar is short of room for the fixed height: it sizes
                to its two cards and More (doc 69 §7) */
             .hud-frame.phone .bottom-bar {
@@ -850,6 +858,9 @@ export class DungeonHudOverlayComponent {
     protected readonly sideCompact = computed(
         () => this.ui.dungeonHudPrefs(this.layout.phone()).partyCards === 'collapsed',
     );
+
+    /** A dojo bout or a spar pays its level-synced copies no EXP, so the leader's row shows none. */
+    protected readonly earnsExp = computed(() => !this.run.isDojo());
 
     /** Anyone besides the leader to list: an AI ally, or a peer. */
     protected readonly hasTeam = computed(
