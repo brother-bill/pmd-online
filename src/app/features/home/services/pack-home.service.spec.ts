@@ -5,6 +5,7 @@ import { homeSave } from '../../../../testing/fakes/home-save';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
+import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
 import { NOTHING_CONVERTED } from '../lib/furniture-conversion';
 import { PACK_HOME_MOST } from '../view-3d/rooms/pack-home';
 import { HomeService } from './home.service';
@@ -81,6 +82,20 @@ describe('PackHomeService', () => {
         expect(save.state.money).toBe(500);
         expect(await homes.buy('1/Chair0', 10)).toBe(true);
         expect(homes.count('1/Chair0')).toBe(2);
+    });
+
+    it('sells no prize and nothing that is only made, whatever price is named', async () => {
+        usePacks();
+        convertFurniture();
+        try {
+            const { save, homes } = setup();
+            for (const ware of ['368/R368_Robot_1', '461/R461_Planet_3']) expect(await homes.buy(ware, 0), ware).toBe(false);
+            expect(save.state.money).toBe(500);
+            expect(await homes.buy('268/R268_Stool_1', 30)).toBe(true);
+        } finally {
+            convertFurniture(false);
+            usePacks(false);
+        }
     });
 
     it('gives the money back when the piece could not be kept', async () => {

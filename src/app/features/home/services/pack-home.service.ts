@@ -3,6 +3,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { isCraftOnly } from '../../../shared/config/craft-recipes.config';
+import { prizeWallOf } from '../../../shared/config/pack-prizes.config';
 import { takePrize } from '../lib/furniture-conversion';
 import { PACK_HOME_MOST, emptyPackHome, readPackHome, type KeptRoom, type PackHome } from '../view-3d/rooms/pack-home';
 import { BIG_HOME } from '../view-3d/rooms/pack-room';
@@ -104,9 +106,9 @@ export class PackHomeService {
         return true;
     }
 
-    /** Pay for one and take it home; false, and nothing changed, for a player who is short or has no space for another kind. */
+    /** Pay for one and take it home; false, and nothing changed, for a player who is short or has no space for another kind, and for what is no shop's to sell. */
     async buy(ware: string, price: number): Promise<boolean> {
-        if (this.fullFor(ware)) return false;
+        if (prizeWallOf(ware) || isCraftOnly(ware) || this.fullFor(ware)) return false;
         if (!(await this.save.spendMoney(price))) return false;
         try {
             await this.update(home => withMore(home, ware, 1));
