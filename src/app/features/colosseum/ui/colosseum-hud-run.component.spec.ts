@@ -217,6 +217,7 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(panelPhase(m.root)).toBe('start');
         expect(q(m.root, 'colosseum-panel')!.textContent).toContain(`Entry costs ${FEE} P`);
         expect(q(m.root, 'colosseum-panel')!.textContent).toContain('Marowak offers you three Pokémon and you pick one to start');
+        expect(q(m.root, 'colosseum-panel')!.textContent).toContain('you may bring one of your own Pokémon instead');
         expect(q(m.root, 'colosseum-start')!.textContent!.trim()).toBe(`Pay ${FEE} P and enter`);
         expect(q(m.root, 'colosseum-start-short')).toBeNull();
         await enter(m);

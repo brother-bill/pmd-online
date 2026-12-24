@@ -7194,10 +7194,10 @@ export const BALANCE = {
 
         // ─── The player's own Pokémon in the draft (doc 64 §15), `colosseum-own.ts` ───
         /**
-         * The launch switch (`ColosseumRunService.ownOpen`), off until the
-         * launch ticket. A run that already took one plays on either way.
+         * The launch switch (`ColosseumRunService.ownOpen`), on since
+         * 2026-12-24. A run that already took one plays on either way.
          */
-        ownPokemonOpen: false as boolean,
+        ownPokemonOpen: true as boolean,
         /** How many of their own a run may take (RM-2). Asked at the pick only, so lowering it breaks no run in progress. */
         ownPerRun: 1,
         /**
