@@ -365,6 +365,7 @@ import type { StoryScript } from '../../../story/lib/story-script';
 import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../../../core/services/database/database.service';
+import { parkedRunPoke } from '../../../../core/services/save/sos-wallet';
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../../../dungeon/services/rescue.service';
@@ -5215,10 +5216,19 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         await this.rescueOffers.reconcile(() => this.auth.accountVersion === account);
         if (!alive()) return;
         for (;;) {
-            const states = await this.db.listRunStates();
+            let states = await this.db.listRunStates();
             if (!alive()) return;
             const rows: ExpeditionRow[] = [];
-            const mine = states.some(state => state.status === 'awaiting-rescue') ? await this.rescue.listMine() : [];
+            const sosOpen = states.some(state => state.status === 'awaiting-rescue');
+            if (sosOpen) {
+                // A wallet still on its way into an SOS goes the rest of the
+                // way, and the rows are read again with it (`save/sos-wallet.ts`).
+                await this.save.holdSosWallets(() => this.auth.accountVersion === account);
+                if (!alive()) return;
+                states = await this.db.listRunStates();
+            }
+            if (!alive()) return;
+            const mine = sosOpen ? await this.rescue.listMine() : [];
             if (!alive()) return;
             const retired: string[] = [];
             for (const state of states) {
@@ -5403,7 +5413,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * A parked run ended from town: its locked loot banks to STORAGE and its
-     * locked money is credited (each once per park, `returnParkedItems` and
+     * locked money is credited, with a wallet it holds from its SOS (each once per park, `returnParkedItems` and
      * `creditParkedRunMoney`), THEN the park is cleared. The park holds the run's whole bag, so a clear
      * without this loses every item in it.
      */
@@ -5481,6 +5491,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             return 'waiting';
         }
         if (job?.status === 'rescued') {
+            // The wallet stays with the run until the player resumes it
+            // (owner 2026-12-23, `handBackSosWallet`).
             return 'rescued';
         }
         if (!job && state.rescueJobId != null) {
@@ -5605,8 +5617,20 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
+    /**
+     * Going back into a run that holds the wallet (owner 2026-12-23): the
+     * purse goes to the bank and the held Poké is the purse again, before
+     * anything of the run starts (`SaveService.resumeSosWallet`). False when
+     * the save changed hands, and then the run is not entered.
+     */
+    private async handBackSosWallet(state: PmdRunState): Promise<boolean> {
+        const account = this.auth.accountVersion;
+        return (await this.save.resumeSosWallet(state, () => this.auth.accountVersion === account)) !== null;
+    }
+
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
+        if (state.walletAtCollapse && !(await this.handBackSosWallet(state))) return;
         // An all-clear code thaws the run back to `active` rather than
         // leaving a job row to say so, wherever it is resumed from (this
         // board or the gate): it comes back rested all the same.
@@ -5985,7 +6009,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const parked = plan.kind === 'other' ? plan.parked : null;
         if (parked) {
             this.closeGateUi();
-            const money = parked.money ?? 0;
+            const money = parkedRunPoke(parked);
             const follow = await this.dialogService.confirm({
                 title: this.storyText('story.hub.party.parked.title', { dungeon: dungeonName }),
                 body: this.storyText('story.hub.party.parked.body', { floor: String(parked.floorNumber) }),
@@ -6007,6 +6031,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             console.warn('[Party] unknown dungeon in runStart payload', payload.dungeonId);
             return 'unknown-dungeon';
         }
+        // Our own run, rescued by a code and rejoined through the party: the
+        // same way back in as the board's Resume.
+        if (ownRun?.parked.walletAtCollapse && !(await this.handBackSosWallet(ownRun.parked))) return 'stayed';
         this.closeGateUi();
         if (payload.dungeonId === PIT_ID) {
             this.run.startPitRun(payload.runSeed);

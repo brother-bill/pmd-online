@@ -2709,7 +2709,7 @@ export class SetOutDialogComponent {
             });
             if (!go || this.info()?.result !== info.result) return;
         }
-        if (!(await this.carriedMoneyCleared(info.title))) return;
+        if (!(await this.carriedMoneyCleared(info.title, info.result))) return;
         if (this.info()?.result !== info.result) return;
         this.dialogRef.close(info.result);
     }
@@ -2748,10 +2748,13 @@ export class SetOutDialogComponent {
      * this device. True to set out; a wallet that cannot be read is no
      * reason to stop anyone.
      */
-    private async carriedMoneyCleared(place: string): Promise<boolean> {
+    private async carriedMoneyCleared(place: string, result: SetOutResult): Promise<boolean> {
         let money = 0;
         try {
-            money = (await this.save.findProfile())?.money ?? 0;
+            // Entering a rescued run that still holds its wallet banks the
+            // purse and takes the held Poké in instead (`save/sos-wallet.ts`).
+            const held = 'id' in result ? await this.save.heldSosWallet(result.id) : 0;
+            money = held || ((await this.save.findProfile())?.money ?? 0);
         } catch {
             return true;
         }

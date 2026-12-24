@@ -187,6 +187,15 @@ Rules added 2026-07-11 (implemented):
   story dungeons are skipped). The **pit stays open** — level-5 copies
   never touch the collapsed team. Resuming OTHER parked runs from the
   expedition board is likewise fine.
+- **The wallet goes down with the team** (owner 2026-12-23, #7710). When an
+  SOS goes up, the whole carried wallet moves into the frozen run beside its
+  bag (`PmdRunState.walletAtCollapse`, `core/services/save/sos-wallet.ts`),
+  and it stays there after the rescue. When the player resumes the run, the
+  purse of that moment goes to the Persian Bank and the held Poké is the
+  purse again, in one write, so only what went down with the team is at risk
+  a second time. A give-up, a withdrawal or an expiry loses the held Poké and
+  touches nothing else. Every case is in "The held wallet, case by case"
+  below.
 - **No self-rescue.** The server excludes your own posts from
   `GET /pmd/rescues` and rejects self-claims on `POST claim`; the client
   additionally cross-filters via `listMine`.
@@ -279,6 +288,56 @@ Shared SOS rules (2026-12-09, parent #6019; the wire contract is
 
 This is server-authoritative end to end (both parties may be offline at
 different times) — exactly the split chosen in the persistence decision.
+
+### The held wallet, case by case
+
+One example throughout: the team falls with **200** Poké on it and **700** in
+the bank, and earns **50** in town while it waits. The columns are what the
+player has after the row. "Lost" is the only way Poké leaves the save here.
+Specs: **W** is `core/services/save/sos-wallet.spec.ts`, **P** is
+`features/town/scenes/hub-world/sos-wallet-paths.spec.ts`, **C** is
+`core/services/sync/sos-wallet-cloud.spec.ts`; the test's name starts with the
+row's number.
+
+| # | What happens | Purse | Bank | Held | Spec |
+|---|---|---|---|---|---|
+| S01 | The SOS goes up, to the board or as a code | 0 | 700 | 200 | W |
+| S02 | 50 earned in town while it waits | 50 | 700 | 200 | W |
+| S03 | Rescued by the board, not resumed yet, however often the board is opened | 50 | 700 | 200 | P |
+| S04 | Rescued by a code, not resumed yet | 50 | 700 | 200 | W, `rescue-code.service.spec.ts` |
+| S05 | Resumed, rescued either way: the purse is banked and the held Poké is the purse, in one write | 200 | 750 | 0 | W, P |
+| S06 | Resumed with an empty purse: nothing to bank | 200 | 700 | 0 | W |
+| S07 | Resumed after falling with an empty purse: nothing was held, so there is nothing to keep the purse apart from. It stays the purse and goes along, as on any resume | 50 | 700 | 0 | W |
+| S08 | Given up | 50 | 700 | 200 lost | W |
+| S09 | Withdrawn (here or on another device), or expired | 50 | 700 | 200 lost | P |
+| S10 | Rescued by a code, then abandoned on the expedition board: a rescued run is not a lost one, so the held Poké goes home to the purse beside what the run found | 250 | 700 | 0 | P |
+| S11 | The run cannot be rebuilt by this build, rescued or not: its goods go home (`returnParkedGoods`), the held Poké with them | 250 | 700 | 0 | P |
+| S12 | Rescued by a code, then left to follow the party into the same dungeon, or replaced by another run of it: as S11 | 250 | 700 | 0 | P |
+| S13 | Rescued by the board, then "Give up": refused, with "You were rescued!". It waits until it is resumed | 50 | 700 | 200 | `expedition-board-dialog.component.spec.ts`: "names the rescuer and the offer that went to them, and Give up says to accept instead", "says a withdrawal that found the SOS already rescued, not \"try again\"" |
+| S14 | A second faint in the resumed run, 40 spent inside, and a second SOS | 0 | 750 | 160 | W |
+| S15 | A second faint in the resumed run, abandoned on the spot: 200 lost | 0 | 750 | 0 | P |
+| S16 | Two SOS open in two dungeons: each run holds its own (200 and 50), and what happens to one leaves the other | 0 | 700 | 200 and 50 | W |
+| S17 | A second run entered with the 50 and its own SOS, 5 earned, then the first resumed: the second still holds its 50 | 200 | 705 | 0 and 50 | W |
+| S18 | Rescued by a code and resumed from the expedition board or the gate | 200 | 750 | 0 | P |
+| S19 | Rescued by a code and rejoined through the party | 200 | 750 | 0 | P |
+| S20 | The dungeon entered on the run's own seed with no resume armed: the door hands it back | 200 | 750 | 0 | P |
+| S21 | The tab closes between any two writes (the run saved, the wallet held, the purse banked, the run told): the next look finishes the step, and no write is done twice | as the finished step | | | W (4 tests) |
+| S22 | The same step twice, or the same SOS saved again | as once | | | W (2 tests) |
+| S23 | Two at once. Two tabs cannot both have the save open (`openSaveDatabase` takes a Web Lock); two calls in one tab move it once | as once | | | W |
+| S24 | The account changes under a step: nothing moves, and the run is not entered | 50 | 700 | 200 | W, P |
+| S25 | The cloud save, before the rescue, after it, after the resume and after a give-up: a held wallet counts in its purse, never on the run | 250, 250, 200, 0 | 700, 700, 750, 750 | never named | C |
+| S26 | The cloud save built while the wallet is moving | 900 in all | | | C |
+| S27 | The cloud save restored on this device: the held Poké is in the purse, and the run holds none. An SOS still open is gone with the restore, as its bag is; a run already thawed by a code stays | 250 | 700 | 0 | C |
+| S28 | The cloud save taken by another device: in the purse there. This device takes that save's word when it restores it | 250 | 700 | 0 | C |
+| S29 | The save kept aside while another account plays, then brought back | 250 | 700 | 0 | C |
+| S30 | The cloud copy of a rescued run written in before "Keep this device's save" is answered: the held Poké stays with this device's save | 50 | 700 | 200 | C |
+| S31 | An SOS from before save schema v23, whose wallet never moved: a resume banks nothing, and a give-up takes the purse as it is, as before | 250, or 0 after a give-up | 700 | none | W |
+| S32 | Offline: a board SOS reads as still waiting and cannot be given up; a code works | 50 or 200 | 700 or 750 | 200 or 0 | P |
+| S33 | A player who never used the bank: Persian's counter is open from the first visit to the square and has no limit, so banked Poké can always be taken out | 200 | 50 | 0 | W |
+| S34 | The warning about carrying a lot of Poké: a resume from the board asks nothing, as any resume. At the gate it names the held amount, which is what goes in, and not the purse, which is banked | unchanged | | | `set-out-dialog.component.spec.ts` |
+| S35 | The thank-you gift before a resume: asked first, so it is paid from the 50 in the purse and then the bank, never from the held Poké | 50 | 700 | 200 | P |
+| S36 | The runs cannot be read while one holds the wallet: no cloud save is built, rather than one without that Poké | unchanged | | | C |
+| S37 | 45 random steps over three dungeons on each of ten seeds, with writes that fail before or after they land: the Poké of the save changes only by what a step earns, spends or states as lost | | | | W |
 
 ## §5 Runtime pieces to build
 

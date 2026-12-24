@@ -93,6 +93,7 @@ describe('SetOutDialogComponent', () => {
     let partyLevel = 20;
     /** The home wallet the save holds (`profile.money`). */
     let wallet = 0;
+    let heldWallet = 0;
     let cleared = true;
     /** Every dungeon unlocked, not Tiny Woods alone (`ProgressService.isUnlocked`). */
     let unlockAll = false;
@@ -142,6 +143,7 @@ describe('SetOutDialogComponent', () => {
         now = OPENED;
         partyLevel = 20;
         wallet = 0;
+        heldWallet = 0;
         cleared = true;
         unlockAll = false;
         peers = [];
@@ -209,6 +211,7 @@ describe('SetOutDialogComponent', () => {
                     useValue: {
                         getProfile: async () => ({ rankPoints: 0, storyFlags: {}, story: { v: 3, beats: storyBeats } }),
                         findProfile: async () => ({ money: wallet }),
+                        heldSosWallet: async () => heldWallet,
                         getParty: async () => [
                             { id: 'a', species: 'Piplup', level: partyLevel, partySlot: 0, moves: ['Bubble'] },
                             { id: 'b', species: 'Turtwig', level: 2, partySlot: 1, moves: ['Tackle'] },
@@ -2163,6 +2166,21 @@ describe('SetOutDialogComponent', () => {
                 await settle();
                 warningButton('set_out.carried_money.go').click();
                 await settle();
+                expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+            });
+
+            // Doc 05 §4 table, S34 (owner 2026-12-23): the purse goes to the
+            // bank and the held Poké goes in.
+            it('S34 names the wallet a rescued run hands back, not the purse that will be banked', async () => {
+                wallet = 5000;
+                heldWallet = 3000;
+                await chooseAndEnter();
+                expect(warning()!.textContent).toContain(enInstant('set_out.carried_money.body', { money: 3000 }));
+                service.closeAll();
+
+                heldWallet = BALANCE.dungeonMoneyWarnThreshold;
+                const closed = await chooseAndEnter();
+                expect(warning()).toBeNull();
                 expect(closed).toHaveBeenCalledWith(TINY_WOODS);
             });
 
