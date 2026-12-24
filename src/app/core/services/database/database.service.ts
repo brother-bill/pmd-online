@@ -1223,6 +1223,7 @@ export class DatabaseService {
             ) as RxStorage<unknown, unknown>,
             saveStorageVersions(this.collectionCreators),
             name => this.retireDatabase(name),
+            name => this.reopen.connectionRemoved(name),
         ),
         () => this.closedSave.writable(),
         (instance, unguarded) => this.reopen.track(instance, unguarded),
@@ -1490,10 +1491,8 @@ export class DatabaseService {
      */
     private saveConnectionClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}, dexieName?: string, connection?: SaveConnection): void {
         // This tab's own delete of a version it has just migrated out of
-        // (`retireDatabase`). RxDB's Dexie storage never closes a connection
-        // (its ref count is kept under the wrong key, so `remove()` leaves
-        // the Dexie open), so the delete reaches this tab's own connection to
-        // that database as well as the old tab's. It is neither the save
+        // (`retireDatabase`). A connection this tab still had to that
+        // database hears it as well as the old tab's. It is neither the save
         // closing under the tab nor the browser deleting it mid-open, in any
         // state; read as the latter, the open failed and `ready` never came.
         if (dexieName !== undefined && this.retiringDatabases.has(dexieName)) return;

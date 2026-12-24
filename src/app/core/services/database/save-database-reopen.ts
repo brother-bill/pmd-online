@@ -126,7 +126,21 @@ export class SaveReopen {
         this.connections.add(connection);
     }
 
-    /** The browser closed `connection` (Dexie's `close`). */
+    /**
+     * This tab removed the database `name`: its connection is not one to
+     * open again, which would make the database anew, empty. (rxdb 17 closes
+     * what it removes, so `markDisconnected` would take it for one the
+     * browser closed.)
+     */
+    connectionRemoved(name: string): void {
+        for (const connection of this.connections) {
+            if (connection.name !== name) continue;
+            this.connections.delete(connection);
+            this.closed.delete(connection);
+        }
+    }
+
+    /** The browser closed `connection` (IndexedDB's `close`). */
     connectionClosed(connection: SaveConnection): void {
         if (!this.closed.has(connection)) this.closed.set(connection, connection.backendDB());
     }
