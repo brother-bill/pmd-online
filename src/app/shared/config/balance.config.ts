@@ -8898,6 +8898,13 @@ export const BALANCE = {
      */
     canvasTextMinCssPx: 14,
     /**
+     * How long the move preview card outlives the pointer leaving its move
+     * when the card stands apart from the move list (`placeMovePreview`
+     * stepping past a panel's title): the time to cross the ground between
+     * them, about 110 design px. A card against its list needs none.
+     */
+    movePreviewCrossMs: 300,
+    /**
      * How long the viewport meta carries `maximum-scale=1` when a text field
      * a player tapped left the page zoomed in (`provideFocusZoomReset`). iOS
      * snaps the page back to scale 1 when the meta changes, and the meta is
