@@ -55,6 +55,7 @@ import {
 import type { EntityAction } from '../../dungeon/lib/turn-system/entity-types';
 import { ColosseumPlacementStore } from '../services/colosseum-placement.store';
 import { Colosseum3dViewService } from '../services/colosseum-3d-view.service';
+import { ColosseumSpeedService } from '../services/colosseum-speed.service';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
 import {
     ColosseumPresenter,
@@ -192,6 +193,7 @@ export class ColosseumScene extends BaseScene {
     /** colo3d lane: the 3D view mirrors this scene while it is up. */
     private readonly view3d = inject(Colosseum3dViewService);
     private detach3d: (() => void) | null = null;
+    private readonly speedChoice = inject(ColosseumSpeedService);
 
     private returnTo: string = Scenes.DistrictNorth;
     private visitId = 0;
@@ -218,6 +220,7 @@ export class ColosseumScene extends BaseScene {
     /** What the sand shows between bouts: the army against the next opponent (`stagedKey`). */
     private stagedKey: string | null = null;
     private boutRunning = false;
+    /** What bouts play at: the player's pick, read at each visit (`onCreate`). */
     private speed: ColosseumSpeed = BALANCE.colosseumPresenter.soloSpeed as ColosseumSpeed;
     private forcedTier: DegradeTier | null = null;
     private unbindHud: (() => void) | null = null;
@@ -286,6 +289,7 @@ export class ColosseumScene extends BaseScene {
     protected override async onCreate(): Promise<void> {
         const visit = ++this.visitId;
         this.reducedMotion = prefersReducedMotion();
+        this.speed = this.speedChoice.choice();
         this.particleLoader.initFromCache(this);
         // The dungeon's status badges over fighters (`StatusBadgeRig`) read
         // their icon sheets through this scene-scoped handoff.
@@ -309,7 +313,10 @@ export class ColosseumScene extends BaseScene {
                 this.hud.setStage('ready');
                 this.queueSync();
             },
-            setSpeed: speed => this.setSpeed(speed),
+            setSpeed: speed => {
+                this.speedChoice.setChoice(speed);
+                this.setSpeed(speed);
+            },
             setPaused: paused => this.setPaused(paused),
             leave: () => this.leave(),
             skipHold: () => this.cutHold?.(),
@@ -1777,6 +1784,7 @@ export class ColosseumScene extends BaseScene {
         this.hud.setPaused(paused);
     }
 
+    /** Play at `speed` from now on. Remembering it is the HUD action's (a press), not this. */
     private setSpeed(speed: ColosseumSpeed): void {
         this.speed = speed;
         this.presenter?.setSpeed(speed);

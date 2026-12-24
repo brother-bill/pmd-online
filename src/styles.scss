@@ -567,6 +567,18 @@ app-full-view {
     --ui-text-floor: 0px;
 }
 
+// A band sheet (PmdBandSheetDirective), worn by the sheet's own root: screen
+// space that nothing magnifies, so the font scale is the magnification itself,
+// floored at 1, no text is under 14px, and the strong focus ring's two tokens,
+// which divide by --ui-scale, are restated in real px. The recipe is
+// pmd-menu-panel.scss's `.ground-menu.sheet`, whose comment says why.
+.pmd-band-sheet {
+    --ui-font-scale: max(1, var(--ui-magnification, 1));
+    --ui-text-floor: 14px;
+    --lib-game-ring-strong-width: 3px;
+    --lib-game-ring-strong-frame: 2px;
+}
+
 @media (pointer: coarse) {
     .pmd-dialog-pane,
     app-full-view {
