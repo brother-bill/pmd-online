@@ -1,4 +1,5 @@
 import { Injectable, computed, signal, type Signal } from '@angular/core';
+import { BALANCE } from '../../config/balance.config';
 import { clamp } from '../../lib/util/clamp';
 
 /** One move button the preview can stand beside. */
@@ -30,12 +31,22 @@ export interface PreviewPlacement {
     side: MovePreviewSide;
 }
 
+/** The attribute a screen puts on what the card must keep clear of (`placeMovePreview`'s `avoid`). */
+export const MOVE_PREVIEW_AVOID = 'data-move-preview-avoid';
+
 /**
  * Where the card goes: on the first side in `sides` where it fits whole
  * inside `bounds`, flush against the move LIST (`region`), so it covers
  * none of the moves and a pointer can cross from the list onto it; lined up
  * with the move itself (`anchor`) along the other axis, held inside the
  * bounds. When no side fits whole, the side with the most room, clamped.
+ *
+ * `avoid` is what the screen marked to keep clear (`MOVE_PREVIEW_AVOID`: the
+ * picker's Confirm row, the control panel's title and keys). The card takes
+ * the first of those sides where it covers none of it, and on each side it
+ * may slide along the list, still beside the move, or else stand further out,
+ * past what is in the way. When every side covers some, the spot that covers
+ * least. With nothing marked, the paragraph above is the whole rule.
  */
 export function placeMovePreview(
     anchor: PreviewRect,
@@ -43,6 +54,7 @@ export function placeMovePreview(
     size: { width: number; height: number },
     bounds: { width: number; height: number },
     sides: readonly MovePreviewSide[] = MOVE_PREVIEW_SIDES,
+    avoid: readonly PreviewRect[] = [],
 ): PreviewPlacement {
     const room: Record<MovePreviewSide, number> = {
         right: bounds.width - (region.left + region.width),
@@ -50,23 +62,89 @@ export function placeMovePreview(
         below: bounds.height - (region.top + region.height),
         above: region.top,
     };
-    const need = (side: MovePreviewSide) => (side === 'left' || side === 'right' ? size.width : size.height);
+    const spare = (side: MovePreviewSide) => room[side] - (side === 'left' || side === 'right' ? size.width : size.height);
     const order = sides.length > 0 ? sides : MOVE_PREVIEW_SIDES;
-    const side =
-        order.find(s => room[s] >= need(s)) ??
-        order.reduce((best, s) => (room[s] - need(s) > room[best] - need(best) ? s : best), order[0]!);
-    const maxLeft = bounds.width - size.width;
-    const maxTop = bounds.height - size.height;
-    switch (side) {
-        case 'right':
-            return { side, left: clamp(region.left + region.width, 0, maxLeft), top: clamp(anchor.top, 0, maxTop) };
-        case 'left':
-            return { side, left: clamp(region.left - size.width, 0, maxLeft), top: clamp(anchor.top, 0, maxTop) };
-        case 'below':
-            return { side, left: clamp(anchor.left, 0, maxLeft), top: clamp(region.top + region.height, 0, maxTop) };
-        case 'above':
-            return { side, left: clamp(anchor.left, 0, maxLeft), top: clamp(region.top - size.height, 0, maxTop) };
+    const whole = order.filter(side => spare(side) >= 0);
+    const usable = whole.length > 0 ? whole : [...order].sort((a, b) => spare(b) - spare(a));
+
+    let best: PreviewPlacement | null = null;
+    let least = Infinity;
+    for (const side of usable) {
+        for (const spot of spotsOn(side, anchor, region, size, bounds, avoid)) {
+            const covered = avoid.reduce((sum, area) => sum + overlapArea({ ...spot, ...size }, area), 0);
+            if (covered >= least) continue;
+            best = { side, ...spot };
+            least = covered;
+            if (covered === 0) return best;
+        }
     }
+    return best!;
+}
+
+/**
+ * The spots to try on one side, best first: flush and level with the move;
+ * slid along the list just clear of an area, nearest first, as long as it is
+ * still beside the move; then further out, just past an area, nearest first.
+ */
+function spotsOn(
+    side: MovePreviewSide,
+    anchor: PreviewRect,
+    region: PreviewRect,
+    size: { width: number; height: number },
+    bounds: { width: number; height: number },
+    avoid: readonly PreviewRect[],
+): { left: number; top: number }[] {
+    const beside = side === 'left' || side === 'right';
+    // `out` runs away from the list, `along` runs beside it.
+    const out = beside ? spanX : spanY;
+    const along = beside ? spanY : spanX;
+    const outSize = beside ? size.width : size.height;
+    const alongSize = beside ? size.height : size.width;
+    const maxOut = (beside ? bounds.width : bounds.height) - outSize;
+    const maxAlong = (beside ? bounds.height : bounds.width) - alongSize;
+    const outward = side === 'right' || side === 'below';
+    const past = (r: PreviewRect) => clamp(outward ? out(r).end : out(r).start - outSize, 0, maxOut);
+
+    const flush = past(region);
+    const level = clamp(along(anchor).start, 0, maxAlong);
+    const nearest = (from: number) => (a: number, b: number) => Math.abs(a - from) - Math.abs(b - from);
+    const slid = avoid
+        .flatMap(area => [along(area).start - alongSize, along(area).end])
+        .map(at => clamp(at, 0, maxAlong))
+        .filter(at => at < along(anchor).end && at + alongSize > along(anchor).start)
+        .sort(nearest(level));
+    const further = avoid
+        .map(past)
+        .filter(at => (outward ? at > flush : at < flush))
+        .sort(nearest(flush));
+
+    return [
+        { out: flush, along: level },
+        ...slid.map(at => ({ out: flush, along: at })),
+        ...further.map(at => ({ out: at, along: level })),
+    ].map(spot => (beside ? { left: spot.out, top: spot.along } : { left: spot.along, top: spot.out }));
+}
+
+const spanX = (r: PreviewRect) => ({ start: r.left, end: r.left + r.width });
+const spanY = (r: PreviewRect) => ({ start: r.top, end: r.top + r.height });
+
+/** How many square px of `b` lie under `a`. */
+function overlapArea(a: PreviewRect, b: PreviewRect): number {
+    const shared = (p: { start: number; end: number }, q: { start: number; end: number }) =>
+        Math.max(0, Math.min(p.end, q.end) - Math.max(p.start, q.start));
+    return shared(spanX(a), spanX(b)) * shared(spanY(a), spanY(b));
+}
+
+/** The move list a button is in, which the card stands beside; the button itself outside one. */
+export function moveListOf(element: HTMLElement): HTMLElement {
+    return element.closest<HTMLElement>('[data-move-list]') ?? element;
+}
+
+/** Is there ground between the card and the move list? (2px: the card is placed on whole design px.) */
+function standsApart(card: HTMLElement, list: HTMLElement): boolean {
+    const a = card.getBoundingClientRect();
+    const b = list.getBoundingClientRect();
+    return a.left > b.right + 2 || b.left > a.right + 2 || a.top > b.bottom + 2 || b.top > a.bottom + 2;
 }
 
 let nextPreviewId = 0;
@@ -109,17 +187,37 @@ export class MovePreviewController {
     /** The move the card shows. */
     readonly move = computed(() => this.active()?.move() ?? null);
 
+    /** The hover's end, while the pointer crosses the ground between a move and a card that stands apart. */
+    private crossing: ReturnType<typeof setTimeout> | undefined;
+
     hover(anchor: MovePreviewAnchor): void {
+        this.keepHover();
         this.dismissed.set(null);
         this.hovered.set(anchor);
     }
 
-    /** The pointer left `anchor` (or the card) for `to`: still on the card or the move keeps it. */
+    /** The pointer reached the card: the hover it came from stays. */
+    keepHover(): void {
+        clearTimeout(this.crossing);
+    }
+
+    /**
+     * The pointer left `anchor` (or the card) for `to`: still on the card or
+     * the move keeps it. A card standing apart from its list gives the pointer
+     * a moment to cross to it (WCAG 1.4.13, hoverable).
+     */
     unhover(to: EventTarget | null, card: HTMLElement | null): void {
         const anchor = this.hovered();
         if (!anchor) return;
         if (to instanceof Node && (anchor.element.contains(to) || card?.contains(to))) return;
-        this.hovered.set(null);
+        this.keepHover();
+        if (!card || !standsApart(card, moveListOf(anchor.element))) {
+            this.hovered.set(null);
+            return;
+        }
+        this.crossing = setTimeout(() => {
+            if (this.hovered() === anchor) this.hovered.set(null);
+        }, BALANCE.movePreviewCrossMs);
     }
 
     focus(anchor: MovePreviewAnchor): void {
