@@ -42,6 +42,7 @@ function makeEngine(opts: { weather?: string | null; turnNumber?: number } = {})
         belly: () => 100,
         depleteBelly: vi.fn(),
         tickWeather: vi.fn(() => weather),
+        floorNumber: () => 1,
         turnNumber: () => opts.turnNumber ?? 1,
         currentWeather: () => weather,
         inventory: () => [],
