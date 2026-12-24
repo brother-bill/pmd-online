@@ -331,7 +331,7 @@ import {
 import { isGroundAt, spawnRingWalkable, standableNear } from '../lib/party-tiles';
 import { heldBackCopy, heldBackVitals, waitingCarry, type HeldBackAlly } from '../lib/held-back';
 import { spawnRankIds } from '../../multiplayer/lib/run-entrants';
-import type { EscortLiveState, FloorSimState } from '../../multiplayer/lib/floor-state';
+import type { EscortLiveState, FloorSimState, ShopDebtEntry } from '../../multiplayer/lib/floor-state';
 import { participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
 import { isEmptyRepair, planEnemyRosterRepair } from '../../multiplayer/lib/enemy-roster';
 import type { SharedEnemyRoster } from '../../multiplayer/lib/enemy-roster';
@@ -2766,6 +2766,39 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The host ordered a put-back: the wares lie on Kecleon's shelf again, on
+     * every floor. The returner laid its own at once, but may have lost them
+     * since: until this event the ledger still calls the ware theirs, so
+     * picking it up again is refused as spent, and a snapshot retires it.
+     */
+    private layReturnedWares(peerId: string, items: readonly ShopDebtEntry[]): void {
+        for (const { at, itemKey, count, price } of items) {
+            if (peerId === this.session.selfId && !this.ownReturnIsMissing(at)) continue;
+            this.dungeonState.setShopItemAt(at.x, at.y, itemKey, count, price);
+            EventBus.emit(AppEvents.ITEM_DROPPED, {
+                x: at.x,
+                y: at.y,
+                itemKey,
+                count,
+                replicated: true,
+                shopReturn: true,
+            });
+        }
+    }
+
+    /**
+     * Did the ware we put back on `at` vanish from our floor? Not when
+     * something lies there, nor when we took it again: still held, or
+     * already settled with that newer claim on its way to the host.
+     */
+    private ownReturnIsMissing(at: GridPosition): boolean {
+        const lying = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
+        if (lying && !lying.pickedUp) return false;
+        const held = this.dungeonTurnStore.unpaidItems().some(({ from }) => from.x === at.x && from.y === at.y);
+        return !held && !this.floorSync.claimQueued(at);
+    }
+
+    /**
      * Undo a pickup the host refused for distance (`onClaimOutOfReach`): what
      * went into the bag or the run's money comes out, and the item lies on
      * its tile again for whoever walks to it. `kept` false: it was a blast's
@@ -5072,24 +5105,7 @@ export class DungeonScene extends BaseScene {
                 );
             };
             this.floorSync.onShopDebtSettled = (peerId, action, items) => {
-                if (action !== 'returned' || peerId === this.session.selfId) return;
-                for (const item of items) {
-                    this.dungeonState.setShopItemAt(
-                        item.at.x,
-                        item.at.y,
-                        item.itemKey,
-                        item.count,
-                        item.price,
-                    );
-                    EventBus.emit(AppEvents.ITEM_DROPPED, {
-                        x: item.at.x,
-                        y: item.at.y,
-                        itemKey: item.itemKey,
-                        count: item.count,
-                        replicated: true,
-                        shopReturn: true,
-                    });
-                }
+                if (action === 'returned') this.layReturnedWares(peerId, items);
             };
             this.floorSync.onClaimRejected = (at, itemKey, count) => {
                 // Poké piles were banked into run money on pickup — refund

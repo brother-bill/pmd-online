@@ -2790,6 +2790,13 @@ export class FloorSyncService {
         });
     }
 
+    /** Is a `claimItem` of ours for `at` still in the outbox, so the host has not acknowledged it? */
+    claimQueued(at: GridPos): boolean {
+        return this.intentOutbox.entries.some(
+            ({ payload }) => payload.kind === 'claimItem' && payload.at.x === at.x && payload.at.y === at.y,
+        );
+    }
+
     /**
      * What lies unclaimed on `at` and came out of a player's bag, ours
      * included (`party-goods.ts`), or null for the floor's own loot, a quest
