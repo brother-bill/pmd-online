@@ -7,6 +7,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { virtualGamepad } from '../../../../shared/lib/input/virtual-pad';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
@@ -136,6 +137,23 @@ describe('the touch deck answers a question through its backdrop', () => {
         expect(document.activeElement).toBe(options()[1]);
         tap('.face-a');
         expect(closed).toHaveBeenCalledExactlyOnceWith({ name: 'yes' });
+    });
+
+    it('a tap on the D-pad moves the cursor too, past the drawn cross included', () => {
+        TestBed.inject(UiSettingsService).setTouchPad('dpad');
+        deck.detectChanges();
+        const closed = ask([QUESTION]);
+        tap('.face-a');
+        const base = control('.stick-base');
+        vi.spyOn(base, 'getBoundingClientRect').mockReturnValue(new DOMRect(25, 515, 110, 110));
+        const canvas = document.createElement('canvas');
+        expect(finger('pointerdown', canvas, 80, 634).defaultPrevented).toBe(true);
+        finger('pointerup', canvas, 80, 634);
+        expect(document.activeElement).toBe(options()[1]);
+        finger('pointerdown', base, 80, 530);
+        finger('pointerup', base, 80, 530);
+        expect(document.activeElement).toBe(options()[0]);
+        expect(closed).not.toHaveBeenCalled();
     });
 
     it('a held A is one press: it does not read on past the reply, nor reach gameplay', () => {

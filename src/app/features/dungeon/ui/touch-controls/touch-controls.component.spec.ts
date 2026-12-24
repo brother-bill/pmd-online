@@ -18,6 +18,7 @@ import {
     NOTCH_VECTORS,
     applyStickDeadZone,
     dpadArm,
+    dpadChord,
     dpadNotch,
     snapStickToNotch,
     stickNotch,
@@ -834,9 +835,9 @@ describe('TouchControlsComponent D-pad', () => {
     });
     const axes = () => virtualGamepad()!.axes.slice(0, 2);
     /** A pointer `dx`, `dy` px from the pad's center. */
-    const pointer = (type: string, dx: number, dy: number, target: EventTarget = base) => {
+    const pointer = (type: string, dx: number, dy: number, target: EventTarget = base, pointerId = 1) => {
         const event = new PointerEvent(type, {
-            bubbles: true, cancelable: true, clientX: CENTER.x + dx, clientY: CENTER.y + dy, pointerId: 1,
+            bubbles: true, cancelable: true, clientX: CENTER.x + dx, clientY: CENTER.y + dy, pointerId,
         });
         target.dispatchEvent(event);
         fixture.detectChanges();
@@ -949,6 +950,113 @@ describe('TouchControlsComponent D-pad', () => {
         expect(events).toEqual([`+${DPAD_DOWN}`]);
     });
 
+    // [notch, dx sign, dy sign, the two arms lit, the two menu buttons]
+    const CORNERS = [
+        ['up-right', 1, -1, [0, 1], [DPAD_UP, DPAD_RIGHT]],
+        ['down-right', 1, 1, [1, 2], [DPAD_RIGHT, DPAD_DOWN]],
+        ['down-left', -1, 1, [2, 3], [DPAD_DOWN, DPAD_LEFT]],
+        ['up-left', -1, -1, [0, 3], [DPAD_UP, DPAD_LEFT]],
+    ] as const;
+
+    // 18px off each way is right between two arrows, inside the middle third; 60 is past the drawn cross.
+    it.each(CORNERS)('goes %s from a tap between the two arrows, lights both, and steps a menu once', (_, sx, sy, arms, buttons) => {
+        create(stub());
+        for (const reach of [18, 40, 60]) {
+            events = [];
+            expect(pointer('pointerdown', sx * reach, sy * reach, reach > 55 ? canvas : base).defaultPrevented).toBe(true);
+            expect(axes().map(Math.sign), `${reach}px`).toEqual([sx, sy]);
+            expect(axes().every(axis => Math.abs(axis) > 0.3)).toBe(true); // `padDirection`'s threshold, each axis
+            expect(litArms(), `${reach}px`).toEqual(arms);
+            frame();
+            frame();
+            pointer('pointerup', sx * reach, sy * reach);
+            expect(axes()).toEqual([0, 0]);
+            expect(litArms()).toEqual([]);
+            expect(events).toHaveLength(2);
+            expect(buttons.map(button => `+${button}`)).toContain(events[0]);
+            expect(events[1]).toBe(events[0].replace('+', '-'));
+        }
+    });
+
+    it.each(CORNERS)('goes %s from a finger on each arm, and back to one arm when either lets go', (_, sx, sy, arms) => {
+        create(stub());
+        for (const [first, second] of [[[sx * 40, 0], [0, sy * 40]], [[0, sy * 40], [sx * 40, 0]]]) {
+            for (const lifted of [1, 2]) {
+                events = [];
+                pointer('pointerdown', first[0], first[1], base, 1);
+                const before = [...events];
+                expect(pointer('pointerdown', second[0], second[1], base, 2).defaultPrevented).toBe(true);
+                expect(axes().map(Math.sign)).toEqual([sx, sy]);
+                expect(litArms()).toEqual(arms);
+                expect(events).toEqual(before); // a menu took its step from the first finger
+                frame();
+                frame();
+                const [gone, left] = lifted === 1 ? [first, second] : [second, first];
+                pointer('pointerup', gone[0], gone[1], base, lifted);
+                expect(axes()).toEqual(left.map(Math.sign));
+                expect(litArms()).toHaveLength(1);
+                // The finger left does not resend its place as a menu step.
+                pointer('pointermove', left[0], left[1], base, 3 - lifted);
+                expect(events.filter(event => event.startsWith('+'))).toEqual(before);
+                pointer('pointerup', left[0], left[1], base, 3 - lifted);
+                expect(axes()).toEqual([0, 0]);
+                expect(events).toEqual([before[0], before[0].replace('+', '-')]);
+            }
+        }
+    });
+
+    it('steps a menu again when the finger left turns, or a new one lands', () => {
+        create(stub());
+        const chordThenRight = () => {
+            events = [];
+            pointer('pointerdown', 0, -40, base, 1);
+            pointer('pointerdown', 40, 0, base, 2);
+            pointer('pointerup', 0, -40, base, 1);
+            expect(events).toEqual([`+${DPAD_UP}`, `-${DPAD_UP}`]);
+        };
+        chordThenRight();
+        pointer('pointermove', 0, 40, base, 2);
+        expect(events.slice(2)).toEqual([`+${DPAD_DOWN}`]);
+        pointer('pointerup', 0, 40, base, 2);
+        chordThenRight();
+        pointer('pointerdown', 0, -40, base, 3);
+        expect(events.slice(2)).toEqual([`+${DPAD_UP}`]);
+        expect(axes().map(Math.sign)).toEqual([1, -1]);
+        pointer('pointerup', 40, 0, base, 2);
+        pointer('pointerup', 0, -40, base, 3);
+        expect(events.slice(2)).toEqual([`+${DPAD_UP}`, `-${DPAD_UP}`]);
+    });
+
+    it('keeps a second finger tapped within a frame as a diagonal until gameplay has polled it', () => {
+        create(stub());
+        pointer('pointerdown', 0, -40, base, 1);
+        frame();
+        frame();
+        pointer('pointerdown', 40, 0, base, 2);
+        pointer('pointerup', 40, 0, base, 2);
+        expect(axes().map(Math.sign)).toEqual([1, -1]);
+        frame();
+        frame();
+        expect(axes()).toEqual([0, -1]);
+    });
+
+    it('draws no disc behind the cross and keeps the box square to a touch', () => {
+        create(stub());
+        // Read as CSS (jsdom lays nothing out): one two-class rule clears the
+        // disc, and no other rule for the D-pad brings one back.
+        const css = readFileSync(
+            join((globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '',
+                'src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts'), 'utf8',
+        ).replace(/\/\*[\s\S]*?\*\//g, '');
+        const rules = [...css.matchAll(/\.stick-base\.dpad[^{]*\{([^}]*)\}/g)];
+        expect(rules).toHaveLength(1);
+        for (const line of ['border-color: transparent', 'border-radius: 0', 'background: none', 'box-shadow: none']) {
+            expect(rules[0][1]).toContain(`${line};`);
+        }
+        expect(root.querySelector('.cross-halo')).not.toBeNull();
+        expect(root.querySelector('.cross-body')).not.toBeNull();
+    });
+
     it('takes an arm of 44px though a phone on its side draws 110px, and leaves the rest to the game', () => {
         create(stub());
         const edge = (3 * BALANCE.touchDpad.armMinPx) / 2;
@@ -979,6 +1087,14 @@ describe('TouchControlsComponent D-pad', () => {
         expect(axes()).toEqual([0, 0]);
         settings.setTouchPad('dpad');
         fixture.detectChanges();
+        // A tap gameplay has not read yet does not stay held either.
+        pointer('pointerdown', 40, 0);
+        pointer('pointerup', 40, 0);
+        settings.setTouchPad('stick');
+        fixture.detectChanges();
+        expect(axes()).toEqual([0, 0]);
+        settings.setTouchPad('dpad');
+        fixture.detectChanges();
         pointer('pointerdown', 40, 0);
         fixture.destroy();
         expect(events.at(-1)).toBe(`-${DPAD_RIGHT}`);
@@ -987,14 +1103,28 @@ describe('TouchControlsComponent D-pad', () => {
 });
 
 describe('dpadNotch / dpadArm', () => {
-    it('is a 3x3 grid: arms on the sides, diagonals in the corners, the middle to the nearest arm', () => {
+    it('gives the arms their sides, and the corners and the way to them to the diagonals', () => {
         const cells: [number, number, number | null][] = [
             [0, -0.9, 0], [0.9, -0.9, 1], [0.9, 0, 2], [0.9, 0.9, 3], [0, 0.9, 4], [-0.9, 0.9, 5], [-0.9, 0, 6], [-0.9, -0.9, 7],
-            [0.3, 0.1, 2], [-0.1, -0.3, 0], [0, 0, null], [0.05, 0.05, null],
+            [0.3, 0.1, 2], [-0.1, -0.3, 0],
+            [0.3, -0.3, 1], [0.3, 0.2, 3], [-0.27, -0.27, 7], [0.36, -0.5, 1], // between two arrows, the middle included
+            [0.2, -0.64, 0], [0.64, 0.2, 2], // an arrow's own edge is its arm
+            [0, 0, null], [0.05, 0.05, null],
             [0.32, -0.9, 0], [0.35, -0.9, 1], // an arm is a third of the pad wide
             [6, 1, 2], [6, 6, 3], // slid off the pad
         ];
         for (const [x, y, notch] of cells) expect(dpadNotch(x, y), `${x},${y}`).toBe(notch);
+    });
+
+    it('adds up several fingers as buttons do, the newer of two opposite arms winning', () => {
+        expect(dpadChord([])).toBeNull();
+        expect(dpadChord([null, 2])).toBe(2);
+        expect(dpadChord([0, 2])).toBe(1);
+        expect(dpadChord([6, 4])).toBe(5);
+        expect(dpadChord([0, 1])).toBe(1);
+        expect(dpadChord([0, 4])).toBe(4);
+        expect(dpadChord([4, 0])).toBe(0);
+        expect(dpadChord([2, 0, 6])).toBe(7);
     });
 
     it('holds a direction a little past its line, so a resting thumb does not flicker', () => {
