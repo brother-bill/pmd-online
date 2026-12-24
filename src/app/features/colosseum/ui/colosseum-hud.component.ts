@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DOCUMENT,
     DestroyRef,
     type ElementRef,
     afterRenderEffect,
@@ -40,6 +41,7 @@ import { ColosseumArmyPickerComponent } from './army-picker/colosseum-army-picke
 import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
 import type { ArmyPickerCard, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
 import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
+import { listenForAnyPress } from './colosseum-any-press';
 
 /** The picker's card id for a starter or recruit offer, and a defeated foe. */
 const OFFER_ID = 'o';
@@ -72,6 +74,9 @@ const PAD_HOLDER = 'colosseum-hud';
  *   of the total, a total-HP bar with its percentage, and the knock-outs it
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
  *   shares, the momentum of the last few turns, and the speed.
+ * - **The hold on the winners** (owner 2026-12-22): after the last blow the
+ *   scoreboard stays a moment before the result. Any key, pad button or tap
+ *   skips it, and does nothing else (`listenForAnyPress`).
  * - **Hop-in** (above the scoreboard, while the bout waits on it).
  * - **Move previews**: every list of a Pokémon's moves (the picker's cards,
  *   the scouting report, the hop-in's order) shows what a move does when it
@@ -732,6 +737,7 @@ export class ColosseumHudComponent {
     private readonly journal = inject(HANDBOOK);
     private readonly deckYield = inject(TouchDeckYieldService);
     private readonly phoneSideways = inject(TouchDeviceService).isPhoneSideways;
+    private readonly documentRef = inject(DOCUMENT);
     protected readonly t = colosseumT(this.trans);
 
     protected readonly speeds = [1, 2, 3] as const;
@@ -935,14 +941,33 @@ export class ColosseumHudComponent {
         // The pad and the arrow keys walk this overlay while it is up: one
         // claim for the whole surface, the lib's own seam (`full-view`).
         let releaseClaim: (() => void) | null = null;
+        // The result appears under whatever the player was pressing, so its
+        // Continue asks for a fresh press (`guardConfirm`): a key held through
+        // the hold does not run on into it. Not taken again under an open
+        // dialog, which would lose the pad to it.
+        let guarded = false;
         afterRenderEffect(() => {
             const el = this.root()?.nativeElement ?? null;
-            if (el && !releaseClaim) {
-                releaseClaim = this.dialogs.claimInput({ element: el, cancel: () => this.cancel() });
-            } else if (!el && releaseClaim) {
+            const guard = this.store.stage() === 'settled';
+            if (releaseClaim && (!el || (guard !== guarded && !this.dialogs.hasOpenDialogs()))) {
                 releaseClaim();
                 releaseClaim = null;
             }
+            if (el && !releaseClaim) {
+                releaseClaim = this.dialogs.claimInput({ element: el, cancel: () => this.cancel(), guardConfirm: guard });
+                guarded = guard;
+            }
+        });
+
+        // The hold on the winners: the next press skips it.
+        effect(onCleanup => {
+            if (!this.store.holding()) return;
+            onCleanup(
+                listenForAnyPress(this.documentRef, this.gamepad, {
+                    listening: () => !this.dialogs.hasOpenDialogs(),
+                    onPress: () => this.store.act()?.skipHold(),
+                }),
+            );
         });
 
         const holdPad = (held: boolean): void => {

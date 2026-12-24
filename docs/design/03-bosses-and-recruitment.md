@@ -357,7 +357,3 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - none (built: every box in the Definition of done shipped,
   and the 2026-12-03 odds audit, #5448, holds §2, §3 and §5 to the code in
   `odds-claims.spec.ts`)
-- none (the owner's decision, no ticket yet) Whether a shiny member of a
-  swarm boss should ask to join. A player beat a shiny Bidoof in Tiny Woods
-  on 2026-12-23 and expected an offer. Today none comes, on any visit
-  (`BossFloor.maybeRecruitBoss`), and the wiki says so.
