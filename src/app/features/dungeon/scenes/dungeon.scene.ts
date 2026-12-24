@@ -3305,7 +3305,7 @@ export class DungeonScene extends BaseScene {
         const item = itemConfigOf(seedKey)?.name ?? seedKey;
         // A bag that filled up while the seed was in flight can refuse it
         // back. Say so rather than dropping it into nothing.
-        const back = this.dungeonTurnStore.addToInventory(seedKey, 1);
+        const back = this.dungeonTurnStore.addToInventory(seedKey, 1, { returned: true });
         const key = why === 'unanswered'
             ? back ? 'story.party.log.revive-unanswered' : 'story.party.log.revive-unanswered-full'
             : back ? 'dungeon.log.party.revive-refunded' : 'dungeon.log.party.revive-refund-full';
@@ -3385,7 +3385,7 @@ export class DungeonScene extends BaseScene {
         if (!own) return;
         const moved = this.turnEngine?.layHostedItem(own.itemKey, at, own.count);
         if (moved) this.dungeonState.markOwnItem(moved.x, moved.y);
-        else this.dungeonTurnStore.addToInventory(own.itemKey, own.count);
+        else this.dungeonTurnStore.addToInventory(own.itemKey, own.count, { returned: true });
     }
 
     /**
@@ -3414,7 +3414,7 @@ export class DungeonScene extends BaseScene {
      */
     private refundOwedItem(itemKey: string, count: number): boolean {
         const item = itemConfigOf(itemKey)?.name ?? itemKey;
-        const back = this.dungeonTurnStore.addToInventory(itemKey, count);
+        const back = this.dungeonTurnStore.addToInventory(itemKey, count, { returned: true });
         this.dungeonTurnStore.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item });
         return back;
     }
@@ -3430,7 +3430,7 @@ export class DungeonScene extends BaseScene {
      * the pickup that still works.
      */
     private refundUnqueuedDrop(at: GridPosition, itemKey: string, count: number): void {
-        if (!this.owedDropLying(at, itemKey) || !this.dungeonTurnStore.hasRoomFor(itemKey, count)) return;
+        if (!this.owedDropLying(at, itemKey) || !this.dungeonTurnStore.hasRoomFor(itemKey, count, { returned: true })) return;
         this.takeOwedDropOffFloor(at);
         this.refundOwedItem(itemKey, count);
     }
@@ -3466,7 +3466,7 @@ export class DungeonScene extends BaseScene {
             if (owed.at) {
                 if (!this.owedDropLying(owed.at, owed.itemKey)) continue;
                 if (sameFloor) {
-                    if (!this.dungeonTurnStore.hasRoomFor(owed.itemKey, owed.count)) continue;
+                    if (!this.dungeonTurnStore.hasRoomFor(owed.itemKey, owed.count, { returned: true })) continue;
                     this.takeOwedDropOffFloor(owed.at);
                 }
             }

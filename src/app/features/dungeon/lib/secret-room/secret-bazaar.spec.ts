@@ -24,6 +24,7 @@ import type { BazaarParty, BazaarPartyPp } from '../secret-bazaar';
 import { DungeonStateManager } from '../dungeon-state';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { resetGameplayRng } from '../../../../shared/lib/util/rng';
+import { useBagLimits } from '../../../../../testing/bag-limits-switch';
 import { logTexts } from '../../../../../testing/log-text';
 import { TestBed } from '@angular/core/testing';
 import { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
@@ -597,6 +598,19 @@ describe('applyBazaarOffer — buying it', () => {
         expect(inventory[0].count).toBe(1);
         // Named in the log, so a player can see what the gamble paid
         expect(logTexts(result.messages).join(' ')).toContain(getItemDef(expected!)!.name);
+    });
+
+    describe('with bag limits on (doc 103)', () => {
+        useBagLimits(true);
+
+        it('Swalot keeps his mouth shut when what he would bring up is at its limit', () => {
+            const { store, party, inventory } = harness();
+            const back = bazaarTradeReturn(SEED, 'oran_berry', 1)!;
+            inventory.push({ itemKey: back, count: BALANCE.itemStackCap });
+            const result = applyBazaarOffer('trade', 'swap:0', store as never, party, SEED, DL);
+            expect(result.ok).toBe(false);
+            expect(store.removeInventorySlot).not.toHaveBeenCalled();
+        });
     });
 
     it('will not take a stuck pile, however the id arrives', () => {
