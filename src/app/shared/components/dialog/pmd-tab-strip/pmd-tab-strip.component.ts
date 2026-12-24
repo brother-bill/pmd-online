@@ -12,6 +12,7 @@ import {
     inject,
     input,
     output,
+    signal,
     untracked,
 } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
@@ -199,8 +200,9 @@ const FOCUSABLE_SELECTOR = [
  * On a RAIL it means the tablist scrolls up and down in the height its host
  * gives it, and only when the tabs outgrow that: the gate's fourth tab, on a
  * phone held sideways, ran under the footer and slid the whole dialog body
- * with it (2026-12-24). The cues stay above and below it, and the selected
- * tab is kept in view however it was picked.
+ * with it (2026-12-24). The cues stay above and below it, the selected tab is
+ * kept in view however it was picked, and a ▴ or ▾ at the edge says there are
+ * tabs past it.
  *
  * The `?debug` asset gallery still does not use this; it is not a game
  * surface.
@@ -233,6 +235,17 @@ const FOCUSABLE_SELECTOR = [
             } @else {
             <ng-container [ngTemplateOutlet]="tablist" />
             }
+            @if (railScrolls()) {
+            <!-- More tabs past the rail's edge. They take no room, so showing
+                 one never changes what it measures. Decoration: every tab is
+                 in the tablist for assistive tech, seen or not. -->
+            @if (railMore().above) {
+            <span class="rail-more above" aria-hidden="true"><span>▴</span></span>
+            }
+            @if (railMore().below) {
+            <span class="rail-more below" aria-hidden="true"><span>▾</span></span>
+            }
+            }
             @if (cue() || cueHeld()) {
             <lib-game-glyph class="cue" [class.held]="cueHeld()" decorative [keys]="nextKeys()" [buttons]="nextButtons()" />
             }
@@ -254,6 +267,7 @@ const FOCUSABLE_SELECTOR = [
                 [attr.aria-orientation]="vertical() ? 'vertical' : null"
                 [attr.aria-label]="ariaLabel() || null"
                 [attr.aria-describedby]="cue() ? hintId : null"
+                (scroll)="measureRail()"
                 (keydown)="onKeydown($event)">
                 @for (tab of tabs(); track tab.key) {
                 <!-- Gamepad confirm dispatches click without a pointerdown. -->
@@ -399,6 +413,42 @@ const FOCUSABLE_SELECTOR = [
                 min-height: 0;
                 overflow: hidden auto;
                 scrollbar-width: none;
+            }
+
+            /* Zero-height items beside the tablist, each drawing over its
+               edge: the detail pane's "More below", without the words. */
+            .rail-more {
+                position: relative;
+                flex: none;
+                height: 0;
+                z-index: 1;
+                pointer-events: none;
+            }
+
+            .rail-more.above {
+                order: -1;
+            }
+
+            .rail-more > span {
+                position: absolute;
+                left: 0;
+                right: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                line-height: 1;
+                text-align: center;
+                color: var(--pmd-gold-bright);
+            }
+
+            .rail-more.below > span {
+                bottom: 0;
+                padding-top: 4px;
+                background: linear-gradient(rgba(14, 21, 44, 0), rgba(14, 21, 44, 0.95) 60%);
+            }
+
+            .rail-more.above > span {
+                top: 0;
+                padding-bottom: 4px;
+                background: linear-gradient(rgba(14, 21, 44, 0.95) 40%, rgba(14, 21, 44, 0));
             }
 
             /* A rail reads down its left edge: the lib centres a button's
@@ -577,8 +627,40 @@ export class PmdTabStripComponent<K extends string = string> implements OnInit {
             if (!this.railScrolls()) return;
             const id = this.tabId(this.selected());
             this.tabs();
-            untracked(() => this.documentRef.getElementById(id)?.scrollIntoView?.({ block: 'nearest' }));
+            untracked(() => {
+                this.documentRef.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
+                this.watchRail();
+                this.measureRail();
+            });
         });
+        this.destroyRef.onDestroy(() => this.railObserver?.disconnect());
+    }
+
+    /** Tabs past the rail's top or bottom edge, for its ▴ and ▾. */
+    protected readonly railMore = signal({ above: false, below: false });
+    private railObserver: ResizeObserver | null = null;
+
+    private railList(): HTMLElement | null {
+        return this.host.nativeElement.querySelector<HTMLElement>('.rail-scrolls');
+    }
+
+    /** A pane that changes size changes what fits, with no scroll and no new tab to say so. */
+    private watchRail(): void {
+        const Observer = this.documentRef.defaultView?.ResizeObserver;
+        const list = this.railList();
+        if (!Observer || !list) return;
+        this.railObserver ??= new Observer(() => this.measureRail());
+        this.railObserver.disconnect();
+        this.railObserver.observe(list);
+    }
+
+    protected measureRail(): void {
+        const list = this.railList();
+        if (!list) return;
+        const above = list.scrollTop > 4;
+        const below = list.scrollHeight - list.clientHeight - list.scrollTop > 4;
+        const now = this.railMore();
+        if (above !== now.above || below !== now.below) this.railMore.set({ above, below });
     }
 
     private keepFocusAcrossShape(): void {

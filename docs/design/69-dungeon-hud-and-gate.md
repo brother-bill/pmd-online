@@ -872,7 +872,9 @@ LB/RB (Q/E) cycle the tabs from anywhere (§6.2).
 
 Four tabs are taller than the rail on a phone held sideways, so there the rail
 scrolls in its own height (`overflow="scroll"` on `app-pmd-tab-strip`), with
-the selected tab kept in view, and the columns beside it stay put.
+the selected tab kept in view and a ▴ or ▾ at the edge while there are tabs
+past it, and the columns beside it stay put. Japanese at 1280×720 is the other
+case: its footer takes two lines.
 
 ### [O] Place list
 
@@ -918,6 +920,8 @@ its place. The stars are in the save, not on the device: one comma-separated
 string of dungeon ids in the profile's synced settings bag
 (`FAVORITE_DUNGEONS_SETTING`, `core/services/save/favorite-dungeons.ts`), so
 there is no schema bump and an older save reads as none starred.
+**Owner**, 2026-12-24: ✓ is Cleared and ★ is a favorite only. Pictures, in en,
+es and ja: `docs/design/previews/gate-favorites/`.
 
 **"Has requests"** (**Owner**: kept): the pressed-state filter chip over the
 list on Story and Free Exploration. On Free Exploration it filters the

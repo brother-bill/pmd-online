@@ -452,6 +452,26 @@ describe('PmdTabStripComponent', () => {
             host.tab.set('sell');
             await settle();
             expect(seen.at(-1)).toBe(selected().id);
+
+            // ▾ while there are tabs past the bottom edge, ▴ past the top:
+            // decoration, and outside the tablist, which owns only tabs.
+            const cues = () => [...root().querySelectorAll('.rail-more')].map(el => el.textContent!.trim());
+            expect(cues()).toEqual([]);
+            const scroll = async (scrollTop: number) => {
+                for (const [name, value] of Object.entries({ scrollHeight: 200, clientHeight: 100, scrollTop })) {
+                    Object.defineProperty(list(), name, { value, configurable: true });
+                }
+                list().dispatchEvent(new Event('scroll'));
+                await settle();
+            };
+            await scroll(0);
+            expect(cues()).toEqual(['▾']);
+            await scroll(50);
+            expect(cues()).toEqual(['▴', '▾']);
+            await scroll(100);
+            expect(cues()).toEqual(['▴']);
+            expect(root().querySelector('.rail-more')!.getAttribute('aria-hidden')).toBe('true');
+            expect(list().querySelector('.rail-more')).toBeNull();
         } finally {
             Element.prototype.scrollIntoView = original;
         }

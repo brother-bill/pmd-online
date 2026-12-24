@@ -3011,6 +3011,8 @@ describe('SetOutDialogComponent', () => {
             expect(selectedTab().textContent).toContain(enText('set_out.tab.favorites.name'));
             expect(document.activeElement).toBe(selectedTab());
             expect(pane().querySelector('.places .empty')!.textContent).toBe(enText('set_out.empty.favorites'));
+            // Said once: not again in the detail beside it.
+            expect(pane().querySelector('app-set-out-detail')!.textContent).not.toContain(enText('set_out.empty.favorites'));
 
             // Left with nothing in it, the tab goes.
             tab('set_out.tab.free.name').click();

@@ -1863,10 +1863,14 @@ export class SetOutDialogComponent {
         return gateEmptyText(this.translate, this.tab(), this.filterApplies() && this.noticesOnly());
     });
 
-    /** The detail pane's sentence with nothing selected: the tab's own empty state. */
-    protected readonly detailEmptyText = computed(() =>
-        this.items().length === 0 ? this.emptyText() : this.t('set_out.detail.pick'),
-    );
+    /**
+     * The detail pane's sentence with nothing selected: the tab's own empty
+     * state. Not on Favorites, whose sentence is about the list alone.
+     */
+    protected readonly detailEmptyText = computed(() => {
+        if (this.items().length > 0) return this.t('set_out.detail.pick');
+        return this.tab() === 'favorites' ? '' : this.emptyText();
+    });
 
     // ─── the story layer, fed from what the gate already read ───
 
