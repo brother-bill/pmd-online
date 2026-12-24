@@ -1,11 +1,10 @@
 # 103. The Pit: a mini boss every 10 floors, and which prizes are registered
 
-_Provenance: **a design for the owner to approve; nothing is built.** The
-direction is the owner's, 2026-12-24: yes to mini bosses every 10 floors, and
-the Pit "can register a shiny legendary every 100F". Everything else here is a
-proposal, and §8 lists what needs a yes. It started from a player, phearow, who
-asked the same day: "So you are telling me I went 400 floors deep into this and
-the shinies are not even registered?" The code was read at pmd-online
+_Provenance: **approved by the owner on 2026-12-24; nothing is built yet.** The
+direction is the owner's: yes to mini bosses every 10 floors, and the Pit "can
+register a shiny legendary every 100F". §8 has the answers. One of them changed
+this design: there is no weekly limit. It started from a player who went 400
+floors deep and found that the shinies were not registered. The code was read at pmd-online
 `3a7baa114`, and the numbers in §3 and §4 were measured on it._
 
 ## §1 In one screen
@@ -14,14 +13,16 @@ the shinies are not even registered?" The code was read at pmd-online
 |---|---|---|
 | 10, 20, 30, 40, 60, ... | **A mini boss** guarding the stairs: a strong wild Pokémon of that floor. New | An item every time, and sometimes it asks to join |
 | 50, 150, 250, ... | A trial, as today | A shiny legendary, **not registered**, as today |
-| 100, 200, 300, ... | A trial, as today | A shiny legendary, **registered**. New |
+| 100, 200, 300, 400, 500, ... without end | A trial, as today | A shiny legendary, **registered**. New |
 
 - **How hard:** a mini boss is half as tough as a trial's boss. With the item it
   gives, a well-packed team gets as deep as it does today (§3).
 - **Rest floors** (doc 97) stay 20 to 25 floors apart and never land on a boss
   floor (§5).
-- **Raids stay worth it:** the Pit registers a floor's legendary **once a week**
-  for each player, as the raid does (§4). This limit is a proposal.
+- **No last floor:** the Pit goes on past floor 300, and every 100th floor below
+  it holds a guaranteed shiny too (§4).
+- **No limit of its own:** a registered prize counts toward the 8 Pokémon a
+  player can register in a day, like any other (§4).
 - **The player is told before setting out** which prizes are registered, and
   again when one is won (§7).
 
@@ -115,6 +116,12 @@ number (2026-12-24). Floors reached, against no mini bosses:
 every other trial (50, 150, 250, ...) is won as today and stays unregistered.
 For a trial this rule decides, not the one for bosses in general.
 
+**It never ends.** The owner, 2026-12-24: "just make sure, you can go past floor
+300, and every hundred floors would have the shiny guarantee". So the rule is
+the floor number divided by 100, never a list and never a deepest floor. Today's
+trials already work that way: `isPitBossFloor` has no upper end, and beating one
+always gives a shiny. A test holds floors 400, 1000 and 2500 to it.
+
 **Which legendary is on which floor never changes,** because every trial holds
 the guardian of the dungeon the Pit is wearing there:
 
@@ -131,14 +138,10 @@ the guardian of the dungeon the Pit is wearing there:
 Over the Pit's whole cycle of 2,600 floors, 26 different Pokémon can be
 registered this way.
 
-**Why a weekly limit is proposed.** Every run starts on floor 1, so most
-registered prizes would come from floor 100, and that is always Rayquaza. With
-no limit, one player could register a shiny Rayquaza on every run. So:
-
-- **Each 100th floor registers once a week for each player.** Floor 100 and
-  floor 200 count apart, so a deeper run always earns more.
-- A second one in the same week is still won, unregistered, and the game says so.
-- The week is the raid's: it turns over on Monday at 02:00 New York time.
+**No limit of its own** (the owner, 2026-12-24). A registered prize is one of the
+8 Pokémon a player can register in a day, and nothing else counts it. The same
+floor can register again on the next run. Every run starts on floor 1, so floor
+100's Rayquaza will be the most common of them.
 
 **Next to the raid:**
 
@@ -147,7 +150,7 @@ no limit, one player could register a shiny Rayquaza on every run. So:
 | Floors for one prize | 20 and a raid boss | 100, with 8 mini bosses and 2 trials |
 | Your team | Your own, at its own level | Level 5 copies |
 | Which legendary | A new one each week, 12 in turn | Always the same on that floor |
-| Registered | Always, once a week | Once a week for each 100th floor |
+| Registered | Always, once a week | On every 100th floor, as one of the day's 8 |
 | Vault Poké | Can pay some | None |
 
 Of the raid's 12 legendaries, the Pit would register only Rayquaza and Arceus.
@@ -181,7 +184,7 @@ the raid's legendaries without a seal, which gives a party a reason to go.
 | Someone joins after it fell | The stairs are open, and they get nothing from it |
 | A reload during the fight | The floor starts over, mini boss included, as any Pit floor does |
 | A reload after it fell | The run is saved the moment it falls: it stays gone, the stairs stay open, and nothing is given twice |
-| The registered prize | Each player's own, with their own weekly limit |
+| The registered prize | Each player's own, one of their own 8 that day |
 
 **The Daily Descent and the Weekly Trial do not change.** They borrow the Pit's
 shape, never its boss rule.
@@ -207,25 +210,28 @@ the build):
 | Where | Line |
 |---|---|
 | The Pit's panel | "Every 10 floors a mini boss guards the stairs." |
-| The Pit's panel | "The shiny legendary on every 100th floor is registered, once a week for each floor. The others are not registered." |
+| The Pit's panel | "The shiny legendary on every 100th floor is registered. The others are not registered." |
 | Arriving on the floor | "{{name}} is guarding the stairs!" |
 | Walking onto shut stairs | "The stairs are shut until {{name}} is beaten." |
 | Prize, registered | "{{name}} is registered." |
 | Prize, not registered | "{{name}} is not registered. The one on floor {{floor}} can be." |
-| Prize, already had this week | "You already registered this floor's {{name}} this week, so this one is not registered." |
+
+The line for a player who has already registered 8 that day is the one every
+other Pokémon gets.
 
 The mini boss has a nameplate, and the log reads its arrival line aloud, so
 nothing depends on color or on seeing it first.
 
-**phearow's run, under this design:** 400 floors would have registered four
-shinies: Rayquaza, Virizion, Cosmog and Melmetal. The four between them would
+**A run of 400 floors, under this design,** would have registered four shinies: Rayquaza, Virizion, Cosmog and Melmetal. The four between them would
 have stayed unregistered, and the panel would have said so before floor 1.
 
-## §8 Questions for the owner
+## §8 What the owner decided
 
-| # | Question | Recommendation | The other choice |
+All five on 2026-12-24.
+
+| # | Question | Decided | Not taken |
 |---|---|---|---|
-| Q1 | How often can the same 100th floor register? | **Once a week for each player**, as the raid does | No limit, or once ever for each floor, which makes going deeper the only way to a new one |
+| Q1 | How often can the same 100th floor register? | **No limit of its own.** It counts toward the 8 a day | Once a week for each floor, which this document first proposed |
 | Q2 | Can a player walk past a mini boss? | **No, the stairs stay shut** | Yes, and miss its item |
 | Q3 | How tough? | **Half a trial, with an item every time** (§3) | ×2.5 HP, about 3 to 13 floors less a run |
 | Q4 | Can a mini boss join? | **Yes, sometimes**, counting toward the two ordinary bosses a day | Items only |
@@ -237,7 +243,7 @@ have stayed unregistered, and the panel would have said so before floor 1.
 |---|---|---|---|
 | PB-1 | The mini boss floor, behind an off switch: the floor rule and `BALANCE` numbers, who it is, the shut stairs, the item, rest floors off the tens, co-op and reload. `pnpm sim:pit` gains it, and `pit-exp.spec.ts` stays green with its bounds unchanged | `pit-config.ts`, `features/dungeon` | none |
 | PB-2 | The shared rules: the 10 and the 100 beside `PIT_BOSS_INTERVAL`, and the mini bosses in the table of where a Pokémon can come from (`legality.ts`). It ships before any mini boss can join | `pmd-contracts` | none |
-| PB-3 | The server registers a 100th floor's prize, once a week | api-time | PB-2, the boss rule |
+| PB-3 | The server registers the prize of every 100th floor, with no deepest floor | api-time | PB-2, the boss rule |
 | PB-4 | The game asks for it, holds it for a full roster, and says which prizes are registered | `features/dungeon`, `core/services/registry` | PB-3 |
 | PB-5 | A mini boss can ask to join, and registers under the boss rule | `features/dungeon` | PB-1, PB-2, the boss rule |
 | PB-6 | The wiki's Pit page and the Pit's panel, with PB-1 for mini bosses and PB-4 for registered prizes | `features/wiki`, the gate | PB-1, PB-4 |
@@ -247,5 +253,5 @@ that any boss can register, which has its own work.
 
 ## Open items
 
-- none (waiting for the owner's answers in §8: the six tickets of §9 are filed once the design is approved) Mini bosses, and the registered prize on every 100th floor.
+- none (approved 2026-12-24; the tickets of §9 are on the maintainers' board) Mini bosses, and the registered prize on every 100th floor.
 - none (the owner plans it for later, with a design of its own) The raid for parties only (§4).
