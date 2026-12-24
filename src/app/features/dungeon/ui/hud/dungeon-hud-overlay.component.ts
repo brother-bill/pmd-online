@@ -85,6 +85,7 @@ import { HudDividerComponent } from './hud-divider.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { LevelUpPanelComponent } from '../level-up-panel/level-up-panel.component';
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { secondaryTerrainFor } from '../../config/secondary-terrain.config';
@@ -192,7 +193,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             class="hud-frame lib-game-focus-strong"
             [class.phone]="layout.phone()"
             [class.portrait]="layout.phone() && layout.portrait()"
-            [class.sideways]="layout.sideways()">
+            [class.sideways]="layout.sideways()"
+            [class.deck-corners]="corners()">
             <div class="hud-region party-region" [class.folded]="layout.hudFolded()">
                 <!-- The party panel (owner 2026-11-04: the team "should move
                      to the top left in the same container as in combat /
@@ -348,8 +350,9 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                keeps right of the first; the team column stops above the
                second (less the bar row's own height, which it already
                leaves). A touch screen on its side docks the log along the
-               TOP-left instead (owner 2026-12-09), where neither reserve
-               applies: its media block below sets them aside. */
+               TOP-left instead while its touch buttons are up (owner
+               2026-12-09), where neither reserve applies: its media block
+               below sets them aside. */
             $log-inline: calc(var(--hud-dock-start-inline-size, 0px) / var(--ui-scale, 1));
             $log-block: calc(var(--hud-dock-start-block-size, 0px) / var(--ui-scale, 1));
             /* A touch phone on its side (doc 69 §7): how far the bar keeps in
@@ -697,17 +700,20 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
 
             /* A touch screen held sideways anchors the dock to the TOP right
                instead (the virtual diamond owns the bottom-right), and its
-               reach is measured from that edge: the map starts under it. */
+               reach is measured from that edge: the map starts under it.
+               Only while the touch buttons are up (TouchDeckService.corners):
+               without them the dock and the log are where a computer has
+               them, and so are the reserves above. */
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                .hud-frame {
+                .hud-frame:where(.deck-corners) {
                     bottom: $gutter;
                 }
 
-                .hud-frame.phone {
+                .hud-frame.phone:where(.deck-corners) {
                     bottom: $phone-gutter;
                 }
 
-                .map-slot {
+                :where(.hud-frame.deck-corners) .map-slot {
                     margin-top: $dock-reach;
                     max-height: calc(100% - #{$dock-reach});
                 }
@@ -717,11 +723,11 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                    (PhoneLayoutService.chatLogPlacement 'left'), so the
                    lane's reaches are not a bottom-left log's: the column
                    keeps only the bar row's reserve, and the bar its row. */
-                .party-region {
+                :where(.hud-frame.deck-corners) .party-region {
                     max-height: calc(100% - max(0px, #{$bar-under-party}));
                 }
 
-                .bar-slot {
+                :where(.hud-frame.deck-corners) .bar-slot {
                     max-width: 100%;
                 }
 
@@ -729,7 +735,9 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                    leaves (doc 69 §7): right of the stick and L, left of the
                    diamond and R, above START and !, centered there. */
                 .hud-frame.sideways .bar-slot {
-                    margin-left: $deck-bar-left;
+                    /* With the buttons hidden the log rests in the bottom
+                       left, and the row keeps right of that instead. */
+                    margin-left: max(#{$deck-bar-left}, var(--dhud-log-inline, 0px));
                     margin-right: $deck-bar-right;
                     margin-bottom: $deck-bar-bottom;
                     /* The whole column, which sizes nothing: this slot spans
@@ -749,6 +757,10 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 }
             }
 
+            .hud-frame.sideways:not(.deck-corners) {
+                --dhud-log-inline: calc(#{$log-inline} - #{$phone-gutter} + 10px);
+            }
+
             /* A phone on its side, the rest of the frame (doc 69 §7, owner
                2026-12-22). The deck publishes how far down each edge is free
                (--pmd-touch-shoulder-room, to L and R; --pmd-touch-edge-room,
@@ -759,11 +771,11 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
 
                 /* Folded to its faces, the party column is narrow enough to
                    run down past L to the stick; open, it stops over L. */
-                .hud-frame.sideways .party-region {
+                .hud-frame.sideways.deck-corners .party-region {
                     max-height: $edge-room;
                 }
 
-                .hud-frame.sideways .party-region:has(.side-panel:not(.compact)) {
+                .hud-frame.sideways.deck-corners .party-region:has(.side-panel:not(.compact)) {
                     max-height: $shoulder-room;
                 }
 
@@ -823,6 +835,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
 export class DungeonHudOverlayComponent {
     protected readonly store = inject(DungeonTurnStore);
     protected readonly layout = inject(PhoneLayoutService);
+    /** The touch buttons are up over the bottom corners: the dock and the log are along the top. */
+    protected readonly corners = inject(TouchDeckService).corners;
     private readonly ui = inject(UiSettingsService);
     private readonly run = inject(DungeonRunService);
     private readonly bindings = inject(InputBindingsService);

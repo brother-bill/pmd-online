@@ -1469,7 +1469,8 @@ There are three paths, and all three end in the same action:
    locked move stays refused, because PP would not make it usable.
 3. **The HUD.** `DungeonGroundMenuComponent.offerMoveRestore(move, { returnFocus })`
    opens the same page for one of the leader's moves. It has the quick slots' guards
-   (no dialog open, move wheel closed, the player's turn), and Back closes to the floor
+   (no dialog open, move wheel closed, the player's turn or a round held up past
+   `BALANCE.roundHoldMenuMs`), and Back closes to the floor
    and hands focus back (WCAG 2.4.3).
 
 **The restore page** (`features/dungeon/lib/pp-restore/`). It has one row per PP item in

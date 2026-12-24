@@ -29,6 +29,7 @@ import { DUNGEON_SPAWN_TABLES } from '../src/app/features/dungeon/config/dungeon
 import { MISSING_SPRITE_DEX_NOS } from '../src/app/shared/config/sprite-coverage.ts';
 import { variantTraits } from '../src/app/shared/lib/sprites/sprite-variant.ts';
 import { assetBase } from './assets/asset-base.ts';
+import { substituteVariantOf } from '../src/app/shared/lib/sprites/substitute-doll.ts';
 
 const ASSET_BASE = assetBase();
 const MAX_SPRITE_ID = 1025;
@@ -55,14 +56,17 @@ interface Row {
     coat: string;
     wild: boolean;
     showsInstead: string;
-    note: string;
 }
 
 async function fetchManifest(dex: string): Promise<Manifest | null> {
     for (let attempt = 0; attempt <= RETRIES; attempt++) {
         try {
             const res = await fetch(`${ASSET_BASE}/sprites/${dex}/manifest.json`);
-            if (res.ok) return (await res.json()) as Manifest;
+            if (res.ok) {
+                const manifest = (await res.json()) as Manifest;
+                // The Substitute is drawn as the doll, whatever default its manifest names.
+                return { ...manifest, default_variant: substituteVariantOf(manifest) ?? manifest.default_variant };
+            }
             if (res.status === 404) return null;
         } catch {
             /* a network hiccup: retry */
@@ -94,12 +98,13 @@ function dexNames(): Map<number, string> {
     return names;
 }
 
-/** The pose the driver draws, the way the sprite manager registers it. */
-function playable(animation: { available_directions?: string[] } | undefined): boolean {
-    // `createAnimations` registers one animation per listed direction and
-    // falls back to all eight only when the list is ABSENT: an empty list
-    // (Galarian Weezing's Sleep) registers nothing, so it plays nothing.
-    return !!animation && (animation.available_directions === undefined || animation.available_directions.length > 0);
+/**
+ * The pose the driver draws: any sheet the manifest names. Its direction
+ * list does not decide (`sheet-directions.ts`): Galarian Weezing's Sleep
+ * lists none and is drawn.
+ */
+function playable(animation: object | undefined): boolean {
+    return !!animation;
 }
 
 function audit(manifests: Map<string, Manifest>, wild: Set<number>, names: Map<number, string>) {
@@ -115,7 +120,8 @@ function audit(manifests: Map<string, Manifest>, wild: Set<number>, names: Map<n
             const isFielded = variantId === manifest.default_variant || (!traits.female && !traits.otherForm);
             const anims = variant.animations;
             const sleep = anims['Sleep']?.available_directions;
-            if (sleep) sleepDirections.set(sleep.length, (sleepDirections.get(sleep.length) ?? 0) + 1);
+            // An empty list says nothing about the sheet (`sheetDirections`).
+            if (sleep?.length) sleepDirections.set(sleep.length, (sleepDirections.get(sleep.length) ?? 0) + 1);
             if (isFielded) fieldedCoats++;
 
             const pose = SLEEP_POSE_ANIMATIONS.find(name => playable(anims[name]));
@@ -128,7 +134,6 @@ function audit(manifests: Map<string, Manifest>, wild: Set<number>, names: Map<n
                 wild: wild.has(Number(dex)),
                 showsInstead:
                     pose ?? (playable(anims['Idle']) ? 'Idle' : playable(anims['Walk']) ? 'Walk (slowed, the Idle stand-in)' : 'nothing'),
-                note: anims['Sleep'] && !playable(anims['Sleep']) ? 'Sleep listed with no directions' : '',
             };
             if (pose) usedFallback.push(row);
             else if (isFielded) fielded.push(row);
@@ -141,10 +146,10 @@ function audit(manifests: Map<string, Manifest>, wild: Set<number>, names: Map<n
 function table(rows: Row[]): string[] {
     if (rows.length === 0) return ['_None._'];
     return [
-        '| Dex | Species | Coat (variant id) | Wild spawn | Shows while asleep | Note |',
-        '| --- | --- | --- | --- | --- | --- |',
+        '| Dex | Species | Coat (variant id) | Wild spawn | Shows while asleep |',
+        '| --- | --- | --- | --- | --- |',
         ...rows.map(r =>
-            `| ${r.dex} | ${r.species} | ${r.coat} (\`${r.variantId}\`) | ${r.wild ? 'yes' : 'no'} | ${r.showsInstead} | ${r.note} |`,
+            `| ${r.dex} | ${r.species} | ${r.coat} (\`${r.variantId}\`) | ${r.wild ? 'yes' : 'no'} | ${r.showsInstead} |`,
         ),
     ];
 }

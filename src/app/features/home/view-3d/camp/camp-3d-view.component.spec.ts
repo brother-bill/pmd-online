@@ -317,13 +317,13 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             const camera = rig.scene().stageCamera;
             rig.draw();
             // The camera itself, so the walk reads its azimuth and the yard's Decorate its framing.
-            expect(rig.reportCamera).toHaveBeenLastCalledWith(camera);
+            expect(rig.reportCamera).toHaveBeenLastCalledWith(camera, expect.anything());
             expect(camera.azimuth).toBe(STAGE_SET_CAMERA.startAzimuth);
             camera.turn(1);
             // The pose the screen shows, not the goal: the turn lands on the next step.
             camera.step(1 / 60, null);
             rig.draw();
-            expect(rig.reportCamera).toHaveBeenLastCalledWith(camera);
+            expect(rig.reportCamera).toHaveBeenLastCalledWith(camera, expect.anything());
             expect(camera.azimuth).toBe(STAGE_SET_CAMERA.stops[start + 1]);
             destroyCamp3dView(rig);
             expect(rig.reportCamera).toHaveBeenLastCalledWith(null);

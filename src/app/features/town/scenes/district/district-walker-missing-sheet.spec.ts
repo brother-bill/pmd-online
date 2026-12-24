@@ -27,7 +27,7 @@ function squareWithWalker(id: string) {
     fake.coldManifest();
     fake.failLoads(`pokemon_${id}_manifest`);
     fake.seedJson(`pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`,
-        makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Substitute' }));
+        makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Missingno_', variants: ['0000', '0001'] }));
     const key = Object.assign(new EventEmitter(), { isDown: false });
     Object.assign(fake.scene, {
         events: new EventEmitter().setMaxListeners(0),
@@ -69,7 +69,7 @@ describe('DistrictScene walker boot with a leader sprite the CDN does not have',
         expect(player.isReady()).toBe(true);
         expect(player.sprite.scene).toBe(fake.scene);
         player.face('down');
-        await vi.waitFor(() => expect(fake.sprites[1].played).toContain(`${SUBSTITUTE_SPRITE_ID}_0000_Idle_down`));
+        await vi.waitFor(() => expect(fake.sprites[1].played).toContain(`${SUBSTITUTE_SPRITE_ID}_0001_Idle_down`));
         player.destroy();
     });
 });

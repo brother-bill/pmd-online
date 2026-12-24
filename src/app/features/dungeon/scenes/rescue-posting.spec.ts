@@ -67,6 +67,24 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
         expect(h.post.mock.calls[0][0]).not.toHaveProperty('friendsOnly');
     });
 
+    // Owner 2026-12-24: the prompt names the Poké at stake, the wallet and what the run found.
+    it.each([['board', true], ['guest', false]] as const)('names all the Poké the team carries (%s), and none when there is none to name', async (kind, signedIn) => {
+        const asked = async (profile: () => Promise<{ teamName: string; money?: number }>, found: number) => {
+            const h = scene({ offer: null, signedIn });
+            h.store.earnRunMoney(found);
+            const instant = vi.fn((key: string, _params?: Record<string, string>) => key);
+            Object.assign(h.subject, { trans: { instant } });
+            (h.subject as unknown as { saveService: object }).saveService = { getProfile: profile, holdSosWallets: h.holdSosWallets };
+            await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0]);
+            TestBed.resetTestingModule();
+            return instant.mock.calls.find(([key]) => key.startsWith(`story.rescue.sos.body-${kind}`))!;
+        };
+        const [key, params] = await asked(async () => ({ teamName: 'Team', money: 200 }), 30);
+        expect(key).toBe(`story.rescue.sos.body-${kind}-held`);
+        expect(params).toMatchObject({ money: '230' });
+        expect((await asked(async () => ({ teamName: 'Team', money: 0 }), 0))[0]).toBe(`story.rescue.sos.body-${kind}`);
+    });
+
     // Owner 2026-12-23 (#7710): the wallet goes down with the team.
     it.each([['on the board', true], ['as a code', false]] as const)('takes the wallet into the frozen run once it is saved, %s', async (_label, signedIn) => {
         const h = scene({ offer: null, signedIn });

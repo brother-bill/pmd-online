@@ -4,6 +4,7 @@ import { GAME_DAY_RULE } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { sceneHasTownClock } from '../../../../shared/config/scene-registry';
@@ -91,6 +92,7 @@ export function formatTownTime(instant: Date, lang: string): string {
                 data-screen-notice-avoid
                 data-testid="hub-clock"
                 [attr.data-phase]="phase()"
+                [class.beside-dock]="besideDock()"
                 [class.stepped-aside]="steppedAside()">
                 <span class="label">{{ t('story.hub.clock.label') }}</span>
                 <span class="reading">
@@ -120,7 +122,7 @@ export function formatTownTime(instant: Date, lang: string): string {
                 position: absolute;
                 z-index: var(--pmd-z-hud-readout);
                 top: var(--hub-clock-edge);
-                right: var(--hub-clock-edge);
+                right: calc(var(--hub-clock-edge) + env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
                 display: flex;
                 flex-direction: column;
                 align-items: stretch;
@@ -164,16 +166,18 @@ export function formatTownTime(instant: Date, lang: string): string {
             .phase {
                 color: var(--dhud-text-dim);
             }
-            /* A touch landscape screen docks the HUD dock (the chat panel
-               first) in this same top-right corner (hud-dock.component.ts),
-               so the clock stands LEFT of it, by the inline reach the dock
+            /* While the touch buttons are up a touch landscape screen docks
+               the HUD dock (Friends, the 3D view) in this same top-right
+               corner (hud-dock.component.ts), so the clock stands LEFT of it, by the inline reach the dock
                publishes. It used to sit under it, by the block reach, and
                on a phone the chat panel (44px controls, a log that grows
                with each line) pushed it down onto the deck's R (hub audit
                2026-11-06). Beside the row, the panel's height is not the
-               clock's business. Screen px; over --ui-scale, design px. */
+               clock's business. Screen px; over --ui-scale, design px. With
+               the buttons hidden the dock is at the bottom and the clock has
+               the corner (TouchDeckService.corners). */
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                .hub-clock {
+                .hub-clock.beside-dock {
                     right: calc(var(--hub-clock-edge) + var(--hud-dock-inline-size, 0px) / var(--ui-scale, 1));
                 }
             }
@@ -181,6 +185,8 @@ export function formatTownTime(instant: Date, lang: string): string {
     ],
 })
 export class HubClockComponent {
+    /** The touch buttons are up over the game's corners, so the HUD dock is in this one. */
+    protected readonly besideDock = inject(TouchDeckService).corners;
     private readonly scenes = inject(SceneService);
     private readonly lighting = inject(TownLightingService);
     private readonly trans = inject(TranslationService);

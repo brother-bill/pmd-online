@@ -109,6 +109,10 @@ const TAB_KEYS: Readonly<Record<SpriteViewerTab, string>> = {
     floor: 'spriteViewer.tabs.floor',
 };
 
+/** One species' one variant's one sheet, so a row read for it never speaks for another's. */
+const sheetId = (manifest: PokemonManifest, variantId: string, animation: string): string =>
+    `${manifest.id}/${variantId}/${animation}`;
+
 type ViewerStatus =
     | { kind: 'booting' }
     | { kind: 'loading'; species: SpriteViewerSpecies }
@@ -703,10 +707,14 @@ export class SpriteViewerDialogComponent {
         const manifest = this.manifest();
         return manifest ? spriteViewerVariants(manifest) : [];
     });
+    /** The facings each loaded sheet draws, by `sheetId`: read off the atlas, not the manifest. */
+    private readonly drawnRows = signal<ReadonlyMap<string, readonly Direction8[]>>(new Map());
     protected readonly animations = computed(() => {
         const manifest = this.manifest();
         const variant = this.variantId();
-        return manifest && variant ? spriteViewerAnimations(manifest, variant) : [];
+        if (!manifest || !variant) return [];
+        const drawn = this.drawnRows();
+        return spriteViewerAnimations(manifest, variant, name => drawn.get(sheetId(manifest, variant, name)));
     });
     /** Whether the species wears a spot pattern (Spinda): only then is there a Spots tab. */
     protected readonly hasSpots = computed(() => hasSpotPattern(this.selected()?.name));
@@ -980,10 +988,11 @@ export class SpriteViewerDialogComponent {
         const stage = this.stage;
         if (!stage) return;
         const pick = this.pick;
-        const rows = this.animations();
-        this.sweep.set({ running: true, count: rows.length, bad: [] });
+        this.sweep.set({ running: true, count: this.animations().length, bad: [] });
         await stage.loadAll();
         if (pick !== this.pick || this.destroyed) return;
+        this.readDrawnRows(stage);
+        const rows = this.animations();
         const bad: { name: string; check: SheetSizeCheck | null }[] = [];
         for (const row of rows) {
             const size = stage.sheetSize(row.name);
@@ -1011,10 +1020,24 @@ export class SpriteViewerDialogComponent {
         this.dialogRef.close();
     }
 
+    /** Note the facings of every sheet that is in. */
+    private readDrawnRows(stage: SpriteViewerStage): void {
+        const manifest = this.manifest();
+        const variant = this.variantId();
+        if (!manifest || !variant) return;
+        const rows = new Map(this.drawnRows());
+        for (const { name } of this.animations()) {
+            const drawn = stage.sheetDirections(name);
+            if (drawn) rows.set(sheetId(manifest, variant, name), drawn);
+        }
+        this.drawnRows.set(rows);
+    }
+
     private afterPlay(): void {
         const stage = this.stage;
-        const current = this.current();
         if (!stage) return;
+        this.readDrawnRows(stage);
+        const current = this.current();
         const size = current ? stage.sheetSize(current.name) : null;
         this.sheet.set(current && size ? checkSheetSize(current, size) : null);
         this.missing.set(stage.missingFiles());

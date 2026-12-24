@@ -293,6 +293,11 @@ export class PhaserSpriteViewerStage implements SpriteViewerStage {
         return { width: source.width, height: source.height };
     }
 
+    sheetDirections(animation: string): readonly Direction8[] | null {
+        const manager = this.manager;
+        return manager?.hasAnimationLoaded(animation) ? manager.getAvailableDirections(animation) : null;
+    }
+
     missingFiles(): readonly SpriteViewerMissingFile[] {
         return [...this.missing];
     }

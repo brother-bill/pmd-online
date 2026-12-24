@@ -11,6 +11,8 @@ import { AssetService } from '../../../../../core/services/asset.service';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../../shared/enums/scenes';
 import { AppEvents, EventBus } from '../../../../../shared/events';
+import { PMD_DIRECTIONS } from '../../../../../shared/lib/grid/grid-util';
+import type { Direction8 } from '../../../../../shared/types/grid';
 import type { PokemonManifest } from '../../../../../shared/types/sprite-manifest';
 import type {
     SheetSize,
@@ -102,6 +104,10 @@ class FakeStage implements SpriteViewerStage {
     step(delta: 1 | -1): void { this.calls.push(`step ${delta}`); }
     sheetSize(animation: string): SheetSize | null {
         return this.sheets[animation] ?? null;
+    }
+    drawn: Record<string, readonly Direction8[]> = {};
+    sheetDirections(animation: string): readonly Direction8[] | null {
+        return this.drawn[animation] ?? null;
     }
     missingFiles() {
         return this.loadResult.ok ? [] : this.loadResult.missing;
@@ -273,6 +279,25 @@ describe('the tabs beside the stage', () => {
 describe('the sheet-size check', () => {
     it('a sheet of frame x frames x directions reads as expected', async () => {
         const { root } = await mount({ allowed: true });
+        await showTab(root, 'Numbers');
+        expect(byTestId(root, 'sprite-viewer-sheet')?.textContent).toContain('72 x 320 px, as expected');
+    });
+
+    it('counts the rows the loaded sheet draws, not the ones a manifest leaves out (Farigiraf)', async () => {
+        const idle = MANIFEST.variants['0000'].animations['Idle'];
+        const manifest: PokemonManifest = {
+            ...MANIFEST,
+            variants: { '0000': { ...MANIFEST.variants['0000'], animations: {
+                Idle: { ...idle, available_directions: PMD_DIRECTIONS.filter(d => d !== 'left' && d !== 'right') },
+            } } },
+        };
+        const { root } = await mount({
+            allowed: true,
+            configure: stage => {
+                stage.loadResult = { ok: true, manifest, variantId: '0000' };
+                stage.drawn = { Idle: PMD_DIRECTIONS };
+            },
+        });
         await showTab(root, 'Numbers');
         expect(byTestId(root, 'sprite-viewer-sheet')?.textContent).toContain('72 x 320 px, as expected');
     });
