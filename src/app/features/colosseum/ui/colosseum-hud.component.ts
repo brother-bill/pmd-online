@@ -71,7 +71,7 @@ const PAD_HOLDER = 'colosseum-hud';
  *   (`ColosseumPhasePanelComponent`), after one the result; over either,
  *   the kit or the log when opened. The camera keeps the fight left of it
  *   (`ColosseumScene.view`).
- * - **The army picker** (`ColosseumArmyPickerComponent`), centred in the
+ * - **The army picker** (`ColosseumArmyPickerComponent`), centered in the
  *   column's place, for the starter before bout 1 (1 of the starter offers,
  *   §1.2 R1) and the new Pokémon after every bout: your army, the offers
  *   (and after a win the foes just beaten), and the next opponent (§1.3).
@@ -528,15 +528,21 @@ const PAD_HOLDER = 'colosseum-hud';
                 margin-right: 6px;
                 letter-spacing: 2px;
             }
-            /* The starter and the recruit: centred under the top bar, in the
-               column's place (the picker draws its own panel). */
+            /* The starter and the recruit: centered under the top bar, in the
+               column's place (the picker draws its own panel). The box is the
+               cap, and the picker scrolls its own cards inside it, so Confirm
+               and a refusal are always on screen. */
             .picker-wrap {
                 position: absolute;
                 top: 80px;
-                left: 50%;
-                transform: translateX(-50%);
+                /* On a phone held sideways the deck's L and stick stay up, so
+                   the box stands right of them (touch-deck-band.ts), as far as
+                   three cards still have room for their names. */
+                left: max(var(--edge), min(calc(var(--pmd-touch-bar-left, 0px) / var(--ui-scale, 1)), calc(100% - var(--edge) - 1000px)));
+                right: var(--edge);
+                max-width: 1760px;
+                margin-inline: auto;
                 max-height: calc(100% - 92px);
-                overflow-y: auto;
                 display: flex;
                 flex-direction: column;
                 align-items: stretch;
@@ -547,6 +553,7 @@ const PAD_HOLDER = 'colosseum-hud';
                 display: none;
             }
             .picker-wrap .refusal {
+                flex: none;
                 margin: 0;
                 padding: 8px 12px;
                 color: var(--pmd-warn, #ffb347);
@@ -1196,14 +1203,15 @@ export class ColosseumHudComponent {
         // The result appears under whatever the player was pressing, so its
         // Continue asks for a fresh press (`guardConfirm`): a key held through
         // the hold does not run on into it. So does a starting bout, whose
-        // Pause takes focus under the press that started it. Each is its own
+        // Pause takes focus under the press that started it, and a pick made,
+        // whose Confirm takes it under the press that picked. Each is its own
         // claim. Not taken again under an open dialog, which would lose the
         // pad to it.
-        let guarded: 'watching' | 'settled' | null = null;
+        let guarded: 'watching' | 'settled' | 'picked' | null = null;
         afterRenderEffect(() => {
             const el = this.root()?.nativeElement ?? null;
             const stage = this.store.stage();
-            const guard = stage === 'watching' || stage === 'settled' ? stage : null;
+            const guard = stage === 'watching' || stage === 'settled' ? stage : this.armyPicker()?.canConfirm() ? 'picked' : null;
             if (releaseClaim && (!el || (guard !== guarded && !this.dialogs.hasOpenDialogs()))) {
                 releaseClaim();
                 releaseClaim = null;
@@ -1398,9 +1406,9 @@ export class ColosseumHudComponent {
         // A new starter pick or recruit puts focus on its first offer (keyboard and pad
         // players land on what the picker is asking for). A phone turned with
         // the picker up draws it anew in the other place, which drops the
-        // focus: it goes back to the pick made, or the first offer. One just
-        // brought from the roster arrives picked and takes the focus from the
-        // button that asked for it; one taken away leaves it to the first offer.
+        // focus: it goes back to Confirm once the pick is made, or the first offer.
+        // One just brought from the roster arrives picked and takes the focus from
+        // the button that asked for it; one taken away leaves it to the first offer.
         let lastOwn: ArmyPickerCard | null = null;
         let lastPick = '';
         let lastPanelEl: HTMLElement | null = null;
@@ -1420,7 +1428,12 @@ export class ColosseumHudComponent {
             const active = box.ownerDocument.activeElement;
             if (!fresh && !brought && active && active !== box.ownerDocument.body) return;
             const offer = '[data-testid^="army-picker-offer-"]';
-            const target = box.querySelector<HTMLElement>(`${offer}[aria-pressed="true"]`) ?? box.querySelector<HTMLElement>(offer);
+            const picker = untracked(this.armyPicker);
+            if (!brought && picker && untracked(picker.canConfirm)) {
+                picker.focusConfirm();
+                return;
+            }
+            const target = (brought ? box.querySelector<HTMLElement>(`${offer}[aria-pressed="true"]`) : null) ?? box.querySelector<HTMLElement>(offer);
             // The sheet scrolls in its own box, so bringing the card into view
             // moves nothing else; so do the offers once one is brought.
             target?.focus({ preventScroll: !this.pickerSheet() && !brought });
