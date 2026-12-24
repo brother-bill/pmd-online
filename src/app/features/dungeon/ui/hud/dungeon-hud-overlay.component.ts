@@ -228,7 +228,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         <app-dungeon-status-panel [compact]="sideCompact()" [earnsExp]="earnsExp()" (openMember)="onMemberRow($event)" />
                         @if (hasTeam()) {
                         <app-hud-divider />
-                        <app-party-sidebar class="team-slot" part="team" (openMember)="onMemberRow($event)" />
+                        <app-party-sidebar class="team-slot" part="team" [earnsExp]="earnsExp()" (openMember)="onMemberRow($event)" />
                         }
                     </section>
                     <button
@@ -873,7 +873,7 @@ export class DungeonHudOverlayComponent {
         () => this.ui.dungeonHudPrefs(this.layout.phone()).partyCards === 'collapsed',
     );
 
-    /** A dojo bout or a spar pays its level-synced copies no EXP, so the leader's row shows none. */
+    /** A dojo bout or a spar pays its level-synced copies no EXP, so no portrait shows any. */
     protected readonly earnsExp = computed(() => !this.run.isDojo());
 
     /** Anyone besides the leader to list: an AI ally, or a peer. */

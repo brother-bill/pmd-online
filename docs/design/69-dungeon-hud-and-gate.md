@@ -295,8 +295,14 @@ sections under gem dividers:
   a full ring and "Max level". A level up starts a new ring rather than
   sweeping backward, and with reduced motion (OS or Settings) nothing moves.
   A dojo bout or a spar pays no EXP, so there is neither.
-  Pictures: `docs/design/previews/exp-ring/` (1 to 3 as built; 4 is a
-  mock-up of rings on two AI partners too, which is not built).
+  **Partners too** (owner, the same day, on the pictures): every partner's
+  face wears the same ring, a size down (`chrome.ringed-face`), open and
+  collapsed, in its group and describing its button, named by the leader's
+  line. No number is printed for them. A ring is drawn only where the EXP is
+  really known: `isRosterMember`, set where the scene fields a roster ally.
+  An escort's client and a story guest have none (nobody keeps their EXP),
+  nor has a co-op teammate (presence carries no EXP).
+  Pictures: `docs/design/previews/exp-ring/`.
 - the teammates' rows (`app-party-sidebar part="team"`, only when there is a
   team): smaller faces, INDENTED so every HP bar in the panel starts at the
   same x (`$member-face-lead == $member-indent + $member-face` in

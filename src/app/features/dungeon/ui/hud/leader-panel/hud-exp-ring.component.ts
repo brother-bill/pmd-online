@@ -7,14 +7,24 @@ export function expRingPercent(exp: XpToNextLevel | null): number {
 }
 
 /**
+ * The ring's accessible name: the one line that says the number, for the
+ * leader and for every partner. `t` is the caller's translator.
+ */
+export function expRingLabel(exp: XpToNextLevel | null, t: (key: string, params?: object) => string): string {
+    return exp
+        ? t('dungeon.hud.exp.aria', { remaining: exp.remaining, level: exp.next })
+        : t('dungeon.hud.exp.max_aria');
+}
+
+/**
  * EXP toward the next level, as a ring round a portrait (owner 2026-12-24:
  * "an outline around your portrait that fills up as you have XP"). It starts
  * at the top and fills clockwise, starts again on a level up, and is full at
  * the top level.
  *
- * It lies over the consumer's box, `--dhud-exp-ring-out` past its edge, so it
- * takes no room of its own: the panel lost its EXP bar for space. The
- * consumer's box is the positioning box.
+ * The leader's portrait and every partner's wear it. It lies over the
+ * consumer's box (the chrome's `ringed-face`), `--dhud-exp-ring-out` past its
+ * edge, so it takes no room of its own: the panel lost its EXP bar for space.
  *
  * `role="img"` named by `label`, which carries the number, so the fill is
  * never the only way to read it. Design space.

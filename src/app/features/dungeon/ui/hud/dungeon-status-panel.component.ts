@@ -4,7 +4,7 @@ import { entityName } from '../../lib/turn-system/log-ref';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { xpToNextLevel } from '../../lib/progression';
-import { DungeonHudExpRingComponent } from './leader-panel/hud-exp-ring.component';
+import { DungeonHudExpRingComponent, expRingLabel } from './leader-panel/hud-exp-ring.component';
 import { DungeonHudNameRowComponent } from './leader-panel/hud-name-row.component';
 import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.component';
 
@@ -127,23 +127,10 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
             }
 
             /* The leader's face: the panel's biggest, in the gold frame, and
-               round that the EXP ring. The ring reaches 5px past the box, as
-               far as the folded panel's padding lets it; where a design px is
-               a fraction of a real one (a phone) it is held to 2.5 real px
-               wide, and the face gives the difference. */
+               round that the EXP ring, as far out (5px) as the folded
+               panel's padding lets it reach. */
             .face-box {
-                --dhud-exp-ring-out: 5px;
-                --dhud-exp-ring-w: max(4px, calc(2.5 * var(--ui-real-px, 1px)));
-                position: relative;
-                display: flex;
-                flex: none;
-                box-sizing: border-box;
-                width: chrome.$member-face-lead;
-                height: chrome.$member-face-lead;
-            }
-
-            .face-box.ringed {
-                padding: calc(var(--dhud-exp-ring-w) - 4px);
+                @include chrome.ringed-face(chrome.$member-face-lead, 5px, 4px, 2.5);
             }
 
             .face-box.ringed .face {
@@ -243,10 +230,5 @@ export class DungeonStatusPanelComponent {
             ? this.t('dungeon.hud.exp.to_next', { remaining: exp.remaining, level: exp.next })
             : this.t('dungeon.hud.exp.max');
     });
-    protected readonly expLabel = computed(() => {
-        const exp = this.exp();
-        return exp
-            ? this.t('dungeon.hud.exp.aria', { remaining: exp.remaining, level: exp.next })
-            : this.t('dungeon.hud.exp.max_aria');
-    });
+    protected readonly expLabel = computed(() => expRingLabel(this.exp(), (key, params) => this.t(key, params)));
 }
