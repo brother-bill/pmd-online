@@ -59,6 +59,8 @@ export const BAG_ROW_KEYS = {
     town: 'story.bag.row.town',
     /** What the row's accessible name adds where the town marker shows. */
     townAria: 'story.bag.row.town_aria',
+    /** A held item's holder, on its row and in the row's accessible name. */
+    heldBy: 'story.bag.row.held_by',
 } as const;
 
 /** A screen's translate call. */

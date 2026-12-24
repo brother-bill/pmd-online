@@ -27,6 +27,7 @@ interface BoxInputs {
     learners?: string;
     townHint?: string;
     helps?: string;
+    notice?: string;
 }
 
 describe('ItemBoxComponent (doc 85 §4)', () => {
@@ -47,12 +48,14 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         if (inputs.learners !== undefined) fixture.componentRef.setInput('learners', inputs.learners);
         if (inputs.townHint !== undefined) fixture.componentRef.setInput('townHint', inputs.townHint);
         if (inputs.helps !== undefined) fixture.componentRef.setInput('helps', inputs.helps);
+        if (inputs.notice !== undefined) fixture.componentRef.setInput('notice', inputs.notice);
         fixture.detectChanges();
         const box = fixture.nativeElement as HTMLElement;
         const text = (selector: string) => box.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
-        /** The lines the box spends: one each, and the description's share. */
+        /** The lines the box spends: one each, two for a notice, and the description's share. */
         const lines = () =>
             box.querySelectorAll('.line').length +
+            2 * box.querySelectorAll('.notice').length +
             Number(box.querySelector<HTMLElement>('.desc')!.style.getPropertyValue('--item-box-desc-lines'));
         return { fixture, box, text, lines };
     }
@@ -148,6 +151,8 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         const cases: BoxInputs[] = [
             { itemId: 'oran_berry', name: 'Oran Berry' },
             { itemId: 'grass_gummi', name: 'Grass Gummi', townHint: 'cue' },
+            { itemId: 'power_band', name: 'Power Band', notice: 'Took the Power Band back.' },
+            { itemId: 'power_band', name: 'Power Band', notice: 'Took the Power Band back.', townHint: 'cue' },
             { itemId: TM, name: 'TM Flamethrower' },
             { itemId: TM, name: 'TM Flamethrower', learners: 'Can learn it: Charmander.' },
             { itemId: TM, name: 'TM Flamethrower', learners: 'Can learn it: Charmander.', townHint: 'cue' },
@@ -168,6 +173,7 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
     it('keeps every one-line part to one line, so the box never wraps past its height', () => {
         const styles = readFileSync(join(APP_ROOT, 'src/app/shared/components/bag-row/item-box.component.ts'), 'utf8');
         expect(styles).toMatch(/\n\s*\.line\s*\{[^}]*white-space:\s*nowrap/);
+        expect(styles).toMatch(/\.notice\s*\{[^}]*-webkit-line-clamp:\s*2/);
         expect(styles).toMatch(/\.desc\s*\{[^}]*-webkit-line-clamp:\s*var\(--item-box-desc-lines, 1\)/);
     });
 });
