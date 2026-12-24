@@ -3852,17 +3852,21 @@ export class PlotScene extends DistrictScene {
      * put between the door opening and the press — which is how
      * `furniture-anchoring`'s sit case failed at `--workers=4` and passed
      * alone.
+     *
+     * A room still to be staged counts as one. When the editor closes on
+     * another room, `updateRoomWalker` picks the player's own again and the
+     * room watcher restages it a beat later; between the two, `homeInteract()`
+     * already names that room while the walker stands on the old one's
+     * floor, where the key finds no door (`base-terrain`, nightly 2026-12-21).
      */
     private get interactSwallowed(): boolean {
         // Seated, the ONLY thing any key does is stand up, and the keydown
         // handler asks that first — so the seat grace is the whole answer.
         if (this.sitting) return Date.now() - this.sitting.at < STAND_UP_GRACE_MS;
-        if (this.dialogBusy || this.departing || this.dialogService.hasOpenDialogs()) return true;
-        if (this.visitBusy) return true;
-        if (this.editor.open()) return true;
-        return (
-            this.interiorOpen && Date.now() - this.interiorEnteredAt <= INTERIOR_DOOR_GUARD_MS
-        );
+        if (this.dialogBusy || this.departing || this.visitBusy || this.isUiCaptured()) return true;
+        if (!this.interiorOpen) return false;
+        return !this.sameShape(this.viewRoom() ?? tentRoom()) ||
+            Date.now() - this.interiorEnteredAt <= INTERIOR_DOOR_GUARD_MS;
     }
 
     /**

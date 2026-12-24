@@ -13,9 +13,12 @@ import {
     restaurantRecordOf,
     setZosmaPreset,
     settleDay,
+    settleWeekly,
     starGrantItem,
     unlockedDishes,
     unlockEverything,
+    weeklyBestOf,
+    weeklyServiceKey,
 } from './restaurant-records';
 import { RECIPES } from '../../../../shared/config/cafe/recipes.config';
 import { BLUEPRINTS } from '../../config/restaurant/blueprints';
@@ -266,5 +269,87 @@ describe('unlockEverything — the Dev tools hub\'s café unlock (#4264 item 13)
     it('survives the record\'s own sanitiser', () => {
         expect(restaurantRecordOf(JSON.parse(JSON.stringify(all)))).toEqual(restaurantRecordOf(all));
         expect(restaurantRecordOf(all).cosmetics?.owned).toHaveLength(CAFE_COSMETICS.length);
+    });
+});
+
+describe('the Weekly Shift (doc 45 §20.4, §20.5)', () => {
+    const WEEK = '2026-W39';
+    const shift = (over: Partial<Parameters<typeof settleWeekly>[1]> = {}): Parameters<typeof settleWeekly>[1] => ({
+        week: WEEK,
+        blueprintId: 'terrace',
+        takings: 600,
+        served: 11,
+        stars: 3,
+        chefs: 1,
+        ...over,
+    });
+
+    it('pays the first finish as an ordinary service, inside the day\'s budget, stars and item included', () => {
+        const record = { ...emptyRestaurantRecord(), dayKey: DAY, pokeToday: R.run.fullPayPokePerDay - 100 };
+        const first = settleWeekly(record, shift(), DAY);
+        const ordinary = settleDay(record, outcome({ key: weeklyServiceKey(WEEK), takings: 600, stars: 3 }), DAY);
+        expect(first).toMatchObject({
+            fresh: true,
+            share: ordinary.share,
+            capped: ordinary.capped,
+            starItem: ordinary.starItem,
+            levelAfter: ordinary.levelAfter,
+            newWeeklyBest: true,
+        });
+        expect(first.record.paidServices).toEqual([`weekly:${WEEK}`]);
+        expect(first.record.weekly).toEqual({ week: WEEK, takings: 600, served: 11, paid: true });
+    });
+
+    it('never touches the best day per layout: the shift\'s upgrades are lent', () => {
+        const record = { ...emptyRestaurantRecord(), best: { terrace: { score: 200, stars: 1 } } };
+        const settled = settleWeekly(record, shift(), DAY);
+        expect(settled.newBest).toBe(false);
+        expect(settled.record.best).toEqual(record.best);
+    });
+
+    it('keeps the best: a lower or equal try never replaces it, a higher one does with its own served', () => {
+        let record = settleWeekly(emptyRestaurantRecord(), shift(), DAY).record;
+        for (const takings of [599, 600]) {
+            const worse = settleWeekly(reload(record), shift({ takings, served: 20 }), DAY);
+            expect(worse.newWeeklyBest).toBe(false);
+            expect(worse.best).toEqual({ takings: 600, served: 11 });
+            record = worse.record;
+        }
+        const better = settleWeekly(reload(record), shift({ takings: 700, served: 9 }), DAY);
+        expect(better.newWeeklyBest).toBe(true);
+        expect(weeklyBestOf(better.record, WEEK)).toEqual({ takings: 700, served: 9 });
+    });
+
+    it('pays a replay nothing, even after the ledger has forgotten the week', () => {
+        let record = settleWeekly(emptyRestaurantRecord(), shift(), DAY).record;
+        for (let i = 0; i < R.run.paidKeysKept; i++) {
+            record = settleDay(record, outcome({ key: `ck${i}`, takings: 0, stars: 0 }), DAY).record;
+        }
+        expect(record.paidServices).not.toContain(weeklyServiceKey(WEEK));
+        const replay = settleWeekly(reload(record), shift({ takings: 900 }), DAY);
+        expect(replay).toMatchObject({ fresh: false, share: 0, capped: 0, starItem: null, newWeeklyBest: true });
+        expect(replay.record.xp).toBe(record.xp);
+        expect(replay.record.pokeToday).toBe(record.pokeToday);
+    });
+
+    it('starts a new week over: its first finish pays, and last week\'s best is gone', () => {
+        const last = settleWeekly(emptyRestaurantRecord(), shift(), DAY).record;
+        const next = settleWeekly(last, shift({ week: '2026-W40', takings: 100, served: 2 }), DAY);
+        expect(next.fresh).toBe(true);
+        expect(next.record.weekly).toEqual({ week: '2026-W40', takings: 100, served: 2, paid: true });
+        expect(weeklyBestOf(next.record, WEEK)).toBeNull();
+    });
+
+    it('pays no second time on a clock wound back a week, and still keeps the try', () => {
+        const ahead = settleWeekly(emptyRestaurantRecord(), shift({ week: '2026-W40' }), DAY).record;
+        const back = settleWeekly(ahead, shift({ takings: 50, served: 1 }), DAY);
+        expect(back).toMatchObject({ fresh: false, share: 0, best: { takings: 50, served: 1 } });
+    });
+
+    it('reads a stored week defensively, field by field', () => {
+        const read = (weekly: unknown) => restaurantRecordOf({ ...emptyRestaurantRecord(), weekly }).weekly;
+        expect(read({ week: WEEK, takings: 10.7, served: -2, paid: 'yes' })).toEqual({ week: WEEK, takings: 10, served: 0, paid: false });
+        for (const bad of [undefined, null, 'x', [], {}, { week: 39 }, { week: 'last week', takings: 5 }]) expect(read(bad)).toBeUndefined();
+        expect('weekly' in restaurantRecordOf({ ...emptyRestaurantRecord(), weekly: 'x' })).toBe(false);
     });
 });

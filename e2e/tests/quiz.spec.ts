@@ -348,7 +348,7 @@ async function answerToTheEnd(page: Page): Promise<number> {
             )
             .toBeTruthy();
     }
-    await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), {
+    await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), undefined, {
         timeout: 15_000,
     });
     return asked;
@@ -536,6 +536,7 @@ test.describe('personality quiz through the real scenes', () => {
             await page.getByRole('option', { name: /^play$/i }).click();
             await page.waitForFunction(
                 () => (window as any).__pmdTestApi.currentScene() === 'PersonalityQuizScene',
+                undefined,
                 { timeout: 30_000 },
             );
             await expect(page.locator('app-personality-quiz-overlay lib-game-menu')).toBeVisible({
@@ -640,6 +641,7 @@ test.describe('personality quiz through the real scenes', () => {
             // subtitle comes up on black
             await page.waitForFunction(
                 () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
+                undefined,
                 { timeout: 60_000 },
             );
             await expect(page.locator('app-story-text-dialog')).toContainText(/waves/i, {
@@ -655,6 +657,7 @@ test.describe('personality quiz through the real scenes', () => {
             await page.getByRole('option', { name: /^play$/i }).click();
             await page.waitForFunction(
                 () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
+                undefined,
                 { timeout: 60_000 },
             );
             await expect(page.locator('app-personality-quiz-overlay')).toHaveCount(0);
@@ -696,6 +699,7 @@ test.describe('personality quiz through the real scenes', () => {
                 await play.click();
                 await page.waitForFunction(
                     () => (window as any).__pmdTestApi.currentScene() === 'PersonalityQuizScene',
+                    undefined,
                     { timeout: 30_000 },
                 );
                 // Standard, by click: that press has no blip either.
@@ -739,6 +743,7 @@ test.describe('personality quiz through the real scenes', () => {
                     await page.getByRole('option', { name: /^play$/i }).click();
                     await page.waitForFunction(
                         () => (window as any).__pmdTestApi.currentScene() === 'PersonalityQuizScene',
+                        undefined,
                         { timeout: 30_000 },
                     );
                 };
@@ -899,6 +904,7 @@ test.describe('personality quiz through the real scenes', () => {
                 // …and the first run goes on to the beach with its Partner.
                 await page.waitForFunction(
                     () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
+                    undefined,
                     { timeout: 60_000 },
                 );
                 expect(await page.evaluate(() => (window as any).__pmdTestApi.getRoster())).toHaveLength(2);

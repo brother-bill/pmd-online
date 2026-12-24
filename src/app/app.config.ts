@@ -76,6 +76,7 @@ import { provideGameClock } from './core/services/clock/game-clock';
 import { provideNostrClock } from './features/multiplayer/services/nostr-clock';
 import { providePartySelf } from './features/multiplayer/services/party-self.service';
 import { deviceReportInterceptor } from './core/services/device-report/device-report.interceptor';
+import { provideRosterRows } from './core/services/sync/roster-rows/roster-rows.service';
 import { provideDeviceReport } from './core/services/device-report/device-report.providers';
 import { provideDeviceReportView } from './features/home/services/device-report-view.provider';
 import { provideHome2dOnlyDevice } from './features/home/services/view-2d-only.service';
@@ -225,6 +226,8 @@ export const appConfig: ApplicationConfig = {
         providePlayedBeats(),
         // The cloud save's background checkpoint waits out a run in play (`RUN_IN_PLAY`).
         provideRunInPlay(),
+        // The roster's changes go up as rows beside the save, on a server that keeps them (`ROSTER_ROWS_SYNC`, doc 96).
+        provideRosterRows(),
         // A partner's tactic and switched-off moves, kept in the save between runs.
         provideAllyOrdersSave(),
         // Settings → Account's card reads a guest's team name and leader from the save (`LOCAL_TEAM_CARD`).

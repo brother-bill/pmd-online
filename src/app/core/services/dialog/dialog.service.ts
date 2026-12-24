@@ -743,6 +743,17 @@ export class DialogService {
     }
 
     /**
+     * Is a yes/no prompt waiting that only its own answers close
+     * (`confirm()`)? A tap on its backdrop does nothing, so the touch deck
+     * takes a finger on its own controls back from it, as it does from a
+     * story question's (`TouchControlsComponent`).
+     */
+    promptWaiting(): boolean {
+        const top = this.openRefs[this.openRefs.length - 1];
+        return !!top && !this.claimOnTop() && this.confirmGraces.has(top) && top.config.disableClose === true;
+    }
+
+    /**
      * The surface input is driving — the top claimed panel or the top
      * dialog's container — or null when neither is up. The pane a page input
      * goes to (`PageOwnerService`).

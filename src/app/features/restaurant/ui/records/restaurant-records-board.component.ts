@@ -9,8 +9,8 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
 
 /**
  * Spinda's records board (doc 45 §16.5) — the café's walk-up station of
- * bests: the level, the best run, the best day on each layout, runs
- * completed, and the milestones as a trophy grid. It reports what
+ * bests: the level, the best run, this week's Weekly Shift, the best day on
+ * each layout, runs completed, and the milestones as a trophy grid. It reports what
  * `recordsBoardOf` read off the save and computes nothing.
  *
  * A CDK dialog in the `PmdDialogFrame` chrome (screen space). It has no
@@ -47,6 +47,15 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
                         <p class="none">{{ t('story.restaurant.records.noRun') }}</p>
                     }
                     <p>{{ t('story.restaurant.records.runsCompleted', { runs: v.runsCompleted }) }}</p>
+                </section>
+
+                <section aria-labelledby="records-weekly">
+                    <h3 id="records-weekly">{{ t('story.restaurant.weekly.title') }}</h3>
+                    @if (v.weekly; as best) {
+                        <p>{{ t('story.restaurant.weekly.best', { takings: best.takings, served: best.served }) }}</p>
+                    } @else {
+                        <p class="none">{{ t('story.restaurant.weekly.noBest') }}</p>
+                    }
                 </section>
 
                 <section aria-labelledby="records-days">

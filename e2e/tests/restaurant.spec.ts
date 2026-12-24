@@ -32,8 +32,8 @@ import {
   tap,
   waitChefHolding,
   walkerPace,
-  type ChefPace,
 } from '../helpers/kitchen-click';
+import type { ChefPace } from '../helpers/chef-pace';
 
 /**
  * Spinda's Café, door to door (doc 45 §8.4) — the café's ONE browser test.

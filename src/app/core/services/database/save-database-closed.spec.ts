@@ -76,20 +76,22 @@ describe('save database closed under the tab', () => {
      * IndexedDB): `closedSaveGuard` on top, as `DatabaseService` builds it,
      * over a storage whose connection `closeUnder` takes away the way the
      * browser does. After that every write that reaches it fails with
-     * Dexie's error, and, unless `silently`, Dexie's `close` event fires
-     * into `watchSaveConnection`. `reached` counts the writes that got to
+     * Dexie's error, and, unless `silently`, the connection's `close` event
+     * fires into `watchSaveConnection`. `reached` counts the writes that got to
      * the storage at all.
      */
     function closableSaveStorage(writable: () => boolean | Promise<boolean>, onClosed: (via: SaveClosedVia, detail: SaveClosedDetail) => void) {
         const base = saveTestStorage();
-        const closeListeners: (() => void)[] = [];
+        const connections: EventTarget[] = [];
         const state = { reached: 0, closedUnder: false };
         const dexieLike: RxStorage<unknown, unknown> = {
             ...base,
             async createStorageInstance(params) {
                 const instance = await base.createStorageInstance(params);
+                const connection = new EventTarget();
+                connections.push(connection);
                 watchSaveConnection(
-                    { on: (event: string, listener: () => void) => { if (event === 'close') closeListeners.push(listener); } },
+                    { on: (event: string, listener: () => void) => { if (event === 'ready') listener(); }, backendDB: () => connection },
                     `rxdb-dexie-${params.databaseName}--${params.schema.version}--${params.collectionName}`,
                     onClosed,
                 );
@@ -106,7 +108,7 @@ describe('save database closed under the tab', () => {
             state,
             closeUnder(silently = false) {
                 state.closedUnder = true;
-                if (!silently) for (const listener of closeListeners) listener();
+                if (!silently) for (const connection of connections) connection.dispatchEvent(new Event('close'));
             },
         };
     }
@@ -405,15 +407,20 @@ describe('save database closed under the tab', () => {
     it('says which collection went and whether the other connection upgraded or deleted it', () => {
         const listeners = new Map<string, (event?: { newVersion?: number | null }) => void>();
         const seen: [SaveClosedVia, SaveClosedDetail][] = [];
+        const connection = new EventTarget();
         watchSaveConnection(
-            { on: (event: string, listener: (event?: { newVersion?: number | null }) => void) => void listeners.set(event, listener) },
+            {
+                on: (event: string, listener: (event?: { newVersion?: number | null }) => void) => void listeners.set(event, listener),
+                backendDB: () => connection,
+            },
             'rxdb-dexie-pmd_online_db--9--pmdTownRecords',
             (via, detail) => seen.push([via, detail]),
         );
         listeners.get('versionchange')!({ newVersion: 11 });
         listeners.get('versionchange')!({ newVersion: null });
         listeners.get('versionchange')!();
-        listeners.get('close')!();
+        listeners.get('ready')!();
+        connection.dispatchEvent(new Event('close'));
         expect(seen).toEqual([
             ['versionchange', { collection: 'pmdTownRecords', change: 'upgrade' }],
             ['versionchange', { collection: 'pmdTownRecords', change: 'delete' }],

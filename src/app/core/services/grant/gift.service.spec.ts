@@ -790,11 +790,17 @@ describe('GiftService (#2662)', () => {
             nothingSent();
         });
 
-        it('announces waiting gifts on the notice banner, and the hub takes it down', async () => {
+        it.each([
+            ['one gift', [gift()], { key: 'story.gift.notice.arrived' }],
+            ['two gifts', [gift(), gift({ id: OTHER_ID })], { key: 'story.gift.notice.arrivedMany', params: { count: 2 } }],
+            ['one message', [note()], { key: 'story.gift.notice.message' }],
+            ['two messages', [note(), note({ id: OTHER_ID })], { key: 'story.gift.notice.messageMany', params: { count: 2 } }],
+            ['a gift and a message', [gift(), note({ id: OTHER_ID })], { key: 'story.gift.notice.arrivedMany', params: { count: 2 } }],
+        ])('announces %s on the notice banner, and the hub takes it down', async (_, gifts, notice) => {
             service.checkOnBoot();
-            await answer('GET', MAILBOX, 200, { gifts: [gift(), gift({ id: OTHER_ID })] });
+            await answer('GET', MAILBOX, 200, { gifts });
             const notices = TestBed.inject(TransferNoticeService);
-            await vi.waitFor(() => expect(notices.notice()).toEqual({ key: 'story.gift.notice.arrivedMany', params: { count: 2 } }));
+            await vi.waitFor(() => expect(notices.notice()).toEqual(notice));
 
             service.dismissArrivalNotice();
             expect(notices.notice()).toBeNull();
