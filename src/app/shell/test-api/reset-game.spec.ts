@@ -90,6 +90,7 @@ function setup() {
     const campRenderer = new CampRendererPreferenceService();
     vi.spyOn(campRenderer, 'setRenderer');
     const camp3dWalk = { close: vi.fn(async () => { order.push('camp 3d closed'); }), dismissInterruption: vi.fn() };
+    const colosseumSpeedChoice = { clearChoice: vi.fn() };
     const service = Object.create(TestApiService.prototype) as TestApiService;
     Object.assign(service, {
         scenes: { getCurrentScene: () => current }, dialogs, save,
@@ -101,6 +102,7 @@ function setup() {
         camp3dWalk,
         colosseumGate: { useTestGate: vi.fn() },
         colosseumView: { setChoice: vi.fn(), close: vi.fn(async () => {}) },
+        colosseumSpeedChoice,
         mapPreview: { end: vi.fn() },
         storyDev: { clearBackup: vi.fn() },
         progress: { reset: vi.fn(async () => {}) },
@@ -133,7 +135,7 @@ function setup() {
             runStoryScene(this: HubWorldScene, script: StoryScript, portraits: number[], body: () => Promise<void>): Promise<void>;
         }).runStoryScene.call(hub, {} as StoryScript, [], script);
     const reads = (service as unknown as { reads: { invalidate: ReturnType<typeof vi.fn> } }).reads;
-    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, homeRenderer, campRenderer, camp3dWalk, service, reads, setCurrent: (value: unknown) => { current = value; } };
+    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, homeRenderer, campRenderer, camp3dWalk, colosseumSpeedChoice, service, reads, setCurrent: (value: unknown) => { current = value; } };
 }
 
 async function drain() { await vi.runAllTimersAsync(); }
@@ -155,6 +157,12 @@ describe('installed resetGame lifecycle', () => {
         await h.reset();
         expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+    });
+
+    it("forgets the Colosseum speed a test picked, so the next one's bouts start at the default", async () => {
+        const h = setup();
+        await h.reset();
+        expect(h.colosseumSpeedChoice.clearChoice).toHaveBeenCalledOnce();
     });
 
     it("turns off a probe's intent loss, so one test's lossy wire is never the next one's (doc 39 §4 step 9)", async () => {

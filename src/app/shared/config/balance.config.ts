@@ -7152,8 +7152,12 @@ export const BALANCE = {
             2: { moveMs: 270, waveMs: 400, animScale: 1.5 },
             3: { moveMs: 180, waveMs: 270, animScale: 2 },
         },
-        /** Solo default (doc 64 §3.4); MP fixes 2×. */
-        soloSpeed: 3,
+        /**
+         * Solo default until the player picks a speed, which their device
+         * then remembers (doc 64 §2.4, `ColosseumSpeedService`); MP fixes 2×.
+         * 1 since the owner's 2026-12-22 answer: at 3× bout 1 was over in 1.1 s.
+         */
+        soloSpeed: 1,
         /** Strikes with all-distinct fighters that play at once. */
         maxPerWave: 8,
         /**

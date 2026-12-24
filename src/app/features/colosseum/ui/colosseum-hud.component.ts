@@ -58,7 +58,8 @@ const PAD_HOLDER = 'colosseum-hud';
  *   §1.4 R8), the purse, carried Poké, and the Kit (K / Y) and Log (L / X)
  *   buttons and How to play (the manual, `JournalService`), which are
  *   always there, and Leave.
- *   While a bout plays, Pause (P / START, or Escape with nothing to close).
+ *   While a bout plays, Pause (P / START, or Escape with nothing to close),
+ *   which takes focus as the bout starts when nothing else has it.
  * - **Paused** (owner 2026-10-27): a card over the field while the bout
  *   waits, with Resume. The log, the kit and the hop-in all still work.
  * - **Right column**: between bouts the run's current step
@@ -73,7 +74,8 @@ const PAD_HOLDER = 'colosseum-hud';
  * - **Scoreboard** (bottom, while a bout plays): per side, fighters standing
  *   of the total, a total-HP bar with its percentage, and the knock-outs it
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
- *   shares, the momentum of the last few turns, and the speed.
+ *   shares, the momentum of the last few turns, and the speed (1× until the
+ *   player picks one, which this device remembers: `ColosseumSpeedService`).
  * - **The hold on the winners** (owner 2026-12-22): after the last blow the
  *   scoreboard stays a moment before the result. Any key, pad button or tap
  *   skips it, and does nothing else (`listenForAnyPress`).
@@ -943,18 +945,21 @@ export class ColosseumHudComponent {
         let releaseClaim: (() => void) | null = null;
         // The result appears under whatever the player was pressing, so its
         // Continue asks for a fresh press (`guardConfirm`): a key held through
-        // the hold does not run on into it. Not taken again under an open
-        // dialog, which would lose the pad to it.
-        let guarded = false;
+        // the hold does not run on into it. So does a starting bout, whose
+        // Pause takes focus under the press that started it. Each is its own
+        // claim. Not taken again under an open dialog, which would lose the
+        // pad to it.
+        let guarded: 'watching' | 'settled' | null = null;
         afterRenderEffect(() => {
             const el = this.root()?.nativeElement ?? null;
-            const guard = this.store.stage() === 'settled';
+            const stage = this.store.stage();
+            const guard = stage === 'watching' || stage === 'settled' ? stage : null;
             if (releaseClaim && (!el || (guard !== guarded && !this.dialogs.hasOpenDialogs()))) {
                 releaseClaim();
                 releaseClaim = null;
             }
             if (el && !releaseClaim) {
-                releaseClaim = this.dialogs.claimInput({ element: el, cancel: () => this.cancel(), guardConfirm: guard });
+                releaseClaim = this.dialogs.claimInput({ element: el, cancel: () => this.cancel(), guardConfirm: guard !== null });
                 guarded = guard;
             }
         });
@@ -1037,6 +1042,24 @@ export class ColosseumHudComponent {
             }
         });
 
+        // Focus that is on nothing goes to the Pause button.
+        const pauseIfUnfocused = (): void => {
+            const active = this.documentRef.activeElement;
+            if (active && active !== this.documentRef.body && active.isConnected) return;
+            this.pauseToggle()?.nativeElement.focus({ preventScroll: true });
+        };
+
+        // A bout starting takes the button that started it away with its
+        // panel, so the keyboard would be left on nothing. Whatever still has
+        // focus (an open panel, a dialog) keeps it.
+        let lastWatching = false;
+        afterRenderEffect(() => {
+            const watching = this.store.active() && this.store.stage() === 'watching';
+            if (watching === lastWatching) return;
+            lastWatching = watching;
+            if (watching && !untracked(this.dialogs.hasOpenDialogs)) pauseIfUnfocused();
+        });
+
         // Pausing puts focus on Resume, unless the player is in a panel or
         // the hop-in (they paused to use it); resuming from Resume hands it
         // to the Pause button, so the keyboard is never left on nothing.
@@ -1045,13 +1068,11 @@ export class ColosseumHudComponent {
             const paused = this.store.paused() && this.store.stage() === 'watching';
             if (paused === lastPaused) return;
             lastPaused = paused;
-            const root = this.root()?.nativeElement;
-            const active = root?.ownerDocument.activeElement as HTMLElement | null | undefined;
             if (paused) {
                 const busy = this.store.panel() !== null || this.store.hop() !== null || this.store.item() !== null || this.manualOpen();
                 if (!busy) this.resumeButton()?.nativeElement.focus({ preventScroll: true });
-            } else if (root && (!active || active === root.ownerDocument.body || !active.isConnected)) {
-                this.pauseToggle()?.nativeElement.focus({ preventScroll: true });
+            } else {
+                pauseIfUnfocused();
             }
         });
 
