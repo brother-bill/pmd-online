@@ -22030,6 +22030,16 @@
             "place_line": "ダンジョンの ない 町。",
             "place_empty": "ここに ダンジョンは ありません。{{place}}へ行くと 町を 歩けます。"
         },
+        "materials": {
+            "heading": "そざい",
+            "count_one": "そざい1種類",
+            "count_many": "そざい{{count}}種類",
+            "band": {
+                "common": "よく出る",
+                "uncommon": "ときどき",
+                "rare": "レア"
+            }
+        },
         "wildlife": {
             "loading": "ここに住むポケモンを確認中…",
             "heading": "このあたりの野生ポケモン",

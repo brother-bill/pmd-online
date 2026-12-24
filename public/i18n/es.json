@@ -22030,6 +22030,16 @@
             "place_line": "Un pueblo, sin mazmorras.",
             "place_empty": "Aquí no hay mazmorras. Visita {{place}} para entrar a pie."
         },
+        "materials": {
+            "heading": "Materiales",
+            "count_one": "1 material",
+            "count_many": "{{count}} materiales",
+            "band": {
+                "common": "Comunes",
+                "uncommon": "Menos comunes",
+                "rare": "Raros"
+            }
+        },
         "wildlife": {
             "loading": "Comprobando qué Pokémon viven aquí…",
             "heading": "Fauna local",
