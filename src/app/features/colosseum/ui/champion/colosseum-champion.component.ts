@@ -136,13 +136,13 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
             .champion-title {
                 margin: 0;
                 font-weight: normal;
-                font-size: calc(22px * var(--ui-font-scale, 1));
+                font-size: 1.69em;
                 line-height: 1.1;
                 color: var(--pmd-gold, #f8d030);
             }
             .lede {
                 margin: 0;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: 0.92em;
             }
             .team {
                 grid-area: team;
@@ -158,7 +158,7 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: 0.77em;
                 white-space: nowrap;
             }
             .portrait {
@@ -178,7 +178,7 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                 image-rendering: pixelated;
             }
             .placeholder {
-                font-size: calc(24px * var(--ui-font-scale, 1));
+                font-size: 1.85em;
             }
             .shiny {
                 color: var(--pmd-info, #9fd3ff);
@@ -221,7 +221,7 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
             .total {
                 padding-top: 8px;
                 border-top: 2px solid rgba(255, 255, 255, 0.45);
-                font-size: calc(16px * var(--ui-font-scale, 1));
+                font-size: 1.23em;
                 color: var(--pmd-gold, #f8d030);
             }
             .go-on {
@@ -244,11 +244,11 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
             }
 
             /* The band under an upright phone's canvas (PmdBandSheetDirective).
-               Screen space: its box and its restated tokens are the town
-               menu's sheet's (pmd-menu-panel.scss, .ground-menu.sheet), which
-               says why each is what it is. */
+               Screen space: its box and its ring tokens are the town menu's
+               sheet's (pmd-menu-panel.scss, .ground-menu.sheet), which says why
+               each is what it is, and its one font size reads the magnification
+               itself, as the player card's does. */
             .champion.sheet {
-                --ui-font-scale: max(1, var(--ui-magnification, 1));
                 --lib-game-ring-strong-width: 3px;
                 --lib-game-ring-strong-frame: 2px;
                 --portrait: 80px;
@@ -267,20 +267,20 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                 flex-direction: column;
                 justify-content: space-between;
                 gap: 10px;
-                font-size: calc(17px * var(--ui-font-scale, 1));
+                font-size: max(17px, calc(17px * var(--ui-magnification, 1)));
                 /* Opaque: the deck's stick and buttons are right under it. */
                 background: rgb(16, 24, 48);
                 overscroll-behavior: contain;
             }
             .sheet .champion-title {
-                font-size: calc(26px * var(--ui-font-scale, 1));
+                font-size: 1.53em;
             }
             .sheet .lede,
             .sheet .member {
-                font-size: calc(14px * var(--ui-font-scale, 1));
+                font-size: 0.82em;
             }
             .sheet .total {
-                font-size: calc(20px * var(--ui-font-scale, 1));
+                font-size: 1.18em;
             }
             .sheet .team {
                 grid-template-columns: repeat(3, minmax(0, 1fr));
