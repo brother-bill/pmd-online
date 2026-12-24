@@ -1326,6 +1326,17 @@ export class TurnEngine implements TurnEngineContext {
         return this.running && !this.halted;
     }
 
+    /**
+     * Is the leader at the open prompt of a normal round, nothing of it
+     * played yet? The one point where a solo loop can become a party's
+     * (`DungeonScene.handEscortToParty`): `mpRoundMode` is read again once the
+     * action is in. A doubled-speed sub-round's prompt is not one, because
+     * what is left of that sub-round is solo's to run.
+     */
+    atTurnPrompt(): boolean {
+        return this.isLive() && this.playerAdapter.promptOpen && this.playerSpeedSlot === null;
+    }
+
     /** Has this engine stopped for good (`halt`)? A halted engine never runs again. */
     isHalted(): boolean {
         return this.halted;
@@ -11107,6 +11118,11 @@ export class TurnEngine implements TurnEngineContext {
      */
     refreshMinimap(): void {
         this.syncMinimapPois();
+    }
+
+    /** Show the bodies on the board now: one that came between turns is on the HUD without waiting for the next. */
+    refreshEntities(): void {
+        this.store.syncEntities(this.snapshotEntities());
     }
 
     /**

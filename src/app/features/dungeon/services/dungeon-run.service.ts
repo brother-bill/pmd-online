@@ -592,6 +592,7 @@ export class DungeonRunService implements RunInPlay {
     startRun(def: DungeonDef, runSeed?: number | RunSeeds): void {
         this._missionPlan = null;
         this._sharedMissions = null;
+        this._runMissions = null;
         this._hostFirstClear = false;
         this._partyStory = null;
         this._descent.set(null);
@@ -647,6 +648,7 @@ export class DungeonRunService implements RunInPlay {
         this._joinFloor = null;
         this._missionPlan = null;
         this._sharedMissions = null;
+        this._runMissions = null;
         this._dungeon.set(dojoDungeonDef());
         this._runSeed.set(payload.seed);
         this._publicSeed = payload.seed | 0;
@@ -835,6 +837,8 @@ export class DungeonRunService implements RunInPlay {
         const taken = this.floorTakenOn(inArena ? this.floorBehindArena(floor) : floor);
         if (taken) payload.floorTaken = taken;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
+        // A run set out on solo agreed no plan: its jobs, in its own order.
+        else if (this._runMissions) payload.missions = [...this._runMissions];
         if (floor > 1) payload.floor = floor;
         if (inArena) payload.arena = true;
         const weekKey = this._raidWeekKey();
@@ -1240,6 +1244,7 @@ export class DungeonRunService implements RunInPlay {
         this._arrivesInArena = false;
         this._missionPlan = null;
         this._sharedMissions = null;
+        this._runMissions = null;
         this._hostFirstClear = false;
         this._partyStory = null;
         this.resetTownCarry(false);
@@ -1479,6 +1484,13 @@ export class DungeonRunService implements RunInPlay {
      */
     private _missionPlan: DungeonMissionPlan | null = null;
     private _sharedMissions: Mission[] | null = null;
+    /** A run's jobs where no plan was agreed: what a joiner is told (`describeForParty`). */
+    private _runMissions: readonly Mission[] | null = null;
+
+    /** A party formed on a solo run: whoever joins it is told these jobs. */
+    shareMissions(missions: readonly Mission[]): void {
+        this._runMissions = missions.length > 0 ? missions : null;
+    }
 
     setMissionPlan(plan: DungeonMissionPlan | null): void {
         this._missionPlan = plan;
