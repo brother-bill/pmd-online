@@ -5867,6 +5867,27 @@ export const BALANCE = {
     monsterHouseWaveHoldMs: 4000,
 
     /**
+     * A Pokémon that joins mid-floor (a reinforcement, a trap's summon, a
+     * boss's wave) is awaited inside the round, so its sprite may hold the
+     * turn this long in all, ms, however many bodies one call brings. In that
+     * time a failed load is asked for again, `spawnSpriteTries` asks at most,
+     * `spawnSpriteRetryMs` apart; then the body stands as the Substitute with
+     * its own stats and moves (owner, 2026-12-24).
+     */
+    spawnSpriteHoldMs: 4000,
+    spawnSpriteTries: 3,
+    spawnSpriteRetryMs: 250,
+
+    /**
+     * A round still running this long after the leader's action, ms, lets the
+     * ground menu open on it (`DungeonTurnStore.menuOpensInHold`): a round
+     * that never ended used to leave the player no way to the menu either.
+     */
+    roundHoldMenuMs: 1500,
+    /** …and this long in, ms, it is reported with what it is waiting on (`TurnEngine.onRoundHeld`), and again each time it passes. */
+    roundHoldReportMs: 10_000,
+
+    /**
      * The ambush drop-in (`monster-house-drop.ts`): the wave falls into the
      * room instead of appearing in it.
      *
@@ -7125,6 +7146,22 @@ export const BALANCE = {
         /** A stall stack's price in Poké, from the purse, by family (§4.4). */
         stallStackPrices: { seed: 80, orb: 150 },
 
+        // ─── The player's own Pokémon in the draft (doc 64 §15), `colosseum-own.ts` ───
+        /**
+         * The launch switch (`ColosseumRunService.ownOpen`), off until the
+         * launch ticket. A run that already took one plays on either way.
+         */
+        ownPokemonOpen: false as boolean,
+        /** How many of their own a run may take (RM-2). Asked at the pick only, so lowering it breaks no run in progress. */
+        ownPerRun: 1,
+        /**
+         * The base stat total its species must be under, by the tier
+         * Marowak's recruits come from at that pick (`recruitTierFrom`,
+         * RM-3): small at the start, then mid, then any size. The knob if
+         * bringing one makes the run a farm (§15.5).
+         */
+        ownSizeBelow: { small: 340, mid: 470 },
+
         // ─── Renown (doc 64 §17): looks, never power, never Poké ───
         /**
          * The switch, off until the launch ticket: while it is off nothing is
@@ -7157,8 +7194,12 @@ export const BALANCE = {
             2: { moveMs: 270, waveMs: 400, animScale: 1.5 },
             3: { moveMs: 180, waveMs: 270, animScale: 2 },
         },
-        /** Solo default (doc 64 §3.4); MP fixes 2×. */
-        soloSpeed: 3,
+        /**
+         * Solo default until the player picks a speed, which their device
+         * then remembers (doc 64 §2.4, `ColosseumSpeedService`); MP fixes 2×.
+         * 1 since the owner's 2026-12-22 answer: at 3× bout 1 was over in 1.1 s.
+         */
+        soloSpeed: 1,
         /** Strikes with all-distinct fighters that play at once. */
         maxPerWave: 8,
         /**

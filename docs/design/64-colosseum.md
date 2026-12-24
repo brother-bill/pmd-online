@@ -37,8 +37,8 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 ### Polish (2026-12-22)
 
 **Owner:** fix all 12 findings of the [polish report](64-colosseum-polish.md).
-Three of them change this design once their tickets land: fights start at 1×
-(§2.4 has 3×), control is open from turn 1 in every bout (§2.2, built
+Three of them change this design: fights start at 1× (§2.4, built
+2026-12-24), control is open from turn 1 in every bout (§2.2, built
 2026-12-23), and `opponentLevelGap` is tuned again (done 2026-12-23, §9.7).
 Each ticket updates the section it changes.
 
@@ -557,8 +557,14 @@ boundary. §4.3 covers what they do, the cap per bout and how they are saved.
 
 ### §2.4 Speed
 
-Unchanged from v1: 1×, 2× or 3×, with 3× the solo default
-(`colosseumPresenter.soloSpeed`). The bout pauses for picks.
+1×, 2× or 3×. A bout starts at **1×** (`colosseumPresenter.soloSpeed`; owner
+2026-12-22, it was 3×, and bout 1 was over in 1.1 s) until the player presses a
+speed on the scoreboard. The device remembers that one (localStorage, as it does
+the 2D/3D choice; `ColosseumSpeedService`) and every later bout starts at it. A
+stored value that is not a speed counts as 1×. The bout pauses for picks.
+
+When a bout starts and nothing has focus, the Pause button takes it. The press
+that started the bout has to be let go before Enter or Ⓐ can press Pause.
 
 ---
 
@@ -2071,7 +2077,7 @@ the HUD button calls `openJournal('colosseum')`.
 - start the run (v2.1: carried Poké drops by exactly the entry fee; since
   2026-10-31 the run opens on the starter pick, and the card clicked is the
   army);
-- Start a bout at 3×;
+- Start a bout, and press 3×;
 - win or lose to the result;
 - the new Pokémon (no skip);
 - cash out;
@@ -2282,9 +2288,9 @@ log that is fully simulated before its first frame:
 
 | Speed | Move beat | Strike wave |
 |---|---|---|
-| 1× | 540 ms | 800 ms |
+| **1× (solo default)** | 540 ms | 800 ms |
 | 2× | 270 ms | 400 ms |
-| **3× (solo default)** | 180 ms | 270 ms |
+| 3× | 180 ms | 270 ms |
 
 **Sim cost** (measured, `pnpm sim:colosseum bench`, after the AI pass):
 
@@ -2832,6 +2838,7 @@ orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
 opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'fded9ae3' }, // the opponents the gaps were last checked on (§13.2)
+ownPokemonOpen: false, ownPerRun: 1, ownSizeBelow: { small: 340, mid: 470 }, // 2026-12-24, your own Pokémon (§15); off until its launch ticket
 // opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.7)
 ```
 
@@ -2884,6 +2891,8 @@ its sims make the army the favorite.
 | `oracle` (upper bound) | every option tried in 40 private sims against the next opponent | every piece and slot tried in sims, else the pouch | a piece that adds ≥ 5pp in sims, then stacks | as spender | never |
 | `quitter` | as steady | as steady | nothing | none | at 1 heart, or before the Final |
 | `restart1`–`3` (the farm) | as steady | as steady | nothing | none | after bout k, to start again |
+| `owner`, `ownerMax` (§15.5) | as steady, with one of its own: an ordinary roster's, or the best case | as steady | nothing | none | never |
+| `ownerR2`, `ownerMaxR2` (their farm) | as those two | as steady | nothing | none | after bout 2, to start again |
 
 `planUse`, the spender's rule: at the bell a Reviver Seed on the strongest
 ally, a status orb on the biggest cluster of foes (at least two), a Sleep,
@@ -2909,15 +2918,15 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | `random` mean net per run | below `steady`'s |
 | `oracle` mean payout per run | **any value is acceptable** up to the 5,400 ceiling (owner: profit is fine) |
 | **Poké per minute** (E1) | `restart1`–`3` each earn less per minute than `steady` playing on, and `restart1` loses Poké (~~`restart2` too~~, dropped 2026-12-23, §9.7) |
+| **Poké per minute**, bringing one's own (§15.5) | `ownerR2` earns less per minute than `owner`, and `ownerMaxR2` less than `ownerMax` (new, 2026-12-24) |
 | a run's payout | ≤ 5,400, every run |
 | P(one run reaches the daily cap) | **0** by construction (5,500 < 30,000) |
-| draw rate | < 3% |
+| draw rate | < 3%, over the bots that bring nobody |
 | ~~median run length~~ | ~~8–12 minutes at 3×~~ reported, not checked: the bouts' own time is measured, the menus' is an assumption (30 s a bout) |
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
-Last measured on 2026-12-23 (§9.7), on `simVersion c6614ebc`, after
-`opponentLevelGap` was re-tuned: every target passes, so `runs --check`
-exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
+Last measured on 2026-12-24 (§15.5), on `simVersion c6614ebc`, with the gaps
+of §9.7: every target passes, so `runs --check` exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
 starter rules move.
 
 **After rebuilding the bank** (2026-12-24, finding 5 of the
@@ -2926,7 +2935,7 @@ starter rules move.
 1. `pnpm sim:colosseum bank --shards 3` writes the new bank. Delete the old
    file and pin the new `simVersion` in `colosseum-bank.spec.ts`.
 2. `COLOSSEUM_ORACLE_RUNS=0 pnpm sim:colosseum runs --check --shards 3`
-   checks the levels on it. It takes about 8 minutes. Without the variable
+   checks the levels on it. It takes about 11 minutes. Without the variable
    it also plays the oracle, about 3 hours, and no target needs that (§9.7).
 3. If every target passes, paste the line it prints over
    `opponentLevelGapCheckedOn` in `balance.config.ts`. If it misses, it lists
@@ -3017,9 +3026,10 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 ## §15 Your own Pokémon in the draft (roster mode)
 
 _Planned 2026-12-22 for #6470 by fleet job 11242, after the owner unfroze it
-that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §15.2 holds
-the owner's questions; the rest is written to the recommended answers, and an
-answer that differs wins over the text._
+that day ("unfrozen, go ahead. Plan it"). The owner answered §15.2 the same
+day, every question as recommended, which is what the rest is written to. The
+core is built and switched off (§15.7), and measured (§15.5); players see none
+of it yet._
 
 **Owner** (v1's brief): *"a battle mode that uses or fights the Pokémon
 you've gathered on adventures, e.g. a final-battle level that unlocks at 20+
@@ -3039,7 +3049,14 @@ Pokémon acquired."*
 - It is a **copy**. Your Pokémon loses nothing, earns nothing, and can be in
   a dungeon meanwhile.
 
-### §15.2 Questions for the owner
+### §15.2 Questions for the owner (all answered 2026-12-22)
+
+**The owner said yes to all nine recommended answers:** RM-1 (a), a seat in
+the run; RM-2 (a), one a run, at any pick; RM-3 (a), by size: under 340, then
+under 470, then any; RM-4 (a), never a legendary or a mythical; RM-5 (a), its
+four moves and its looks, at the army's level; RM-6 (a), it gains and risks
+nothing; RM-7 (a), it cannot come when its species is on the card; RM-8 (a),
+open to everyone who can enter; RM-9 (a), the same fee and prizes.
 
 - **RM-1. A seat in the run, or a mode of its own?** (a) One more choice on
   the picks the army run already has. (b) v1's Grand Exhibition: a separate
@@ -3147,17 +3164,114 @@ the Final and the net are reported, not capped: strong armies and profit are
 fine (your 2026-10-27 brief). If the farm check misses, the size limits
 (`ownSizeBelow`) are the knob.
 
+**Measured 2026-12-24** on `simVersion c6614ebc`, bank `fded9ae3`, every
+target passing:
+
+```bash
+COLOSSEUM_ORACLE_RUNS=0 pnpm sim:colosseum runs --shards 3 --check
+```
+
+2,000 runs a bot on the run seeds every bot shares, about 11 minutes. The
+oracle was left out, as §13.2 says a check may: no target reads it.
+
+| | `steady` | `owner` | `ownerMax` |
+|---|---|---|---|
+| Runs that brought one | — | 96.8% | 100% |
+| **Wins the opener** | 70.3% | **76.3%** | **96.7%** |
+| Wins bouts 2 / 3 / 4 / 5 it plays | 63.3 / 61.0 / 59.7 / 56.8% | 62.7 / 61.3 / 57.0 / 51.0% | 96.4 / 92.0 / 92.1 / 90.6% |
+| Reaches the Final | 37.2% | 36.3% | 95.3% |
+| **Wins the Final**, of all runs | 17.6% | **16.0%** | **76.9%** |
+| **Mean net a run** (±1.96 SE) | 819 ±68 | **735 ±64** | **3,384 ±79** |
+| Net a minute, playing on | 294.7 | 261.9 | 975.3 |
+| Net a minute, cashing out after bout 2 | 43.1 (`restart2`) | **44.7** (`ownerR2`) | **103.0** (`ownerMaxR2`) |
+
+- **The farm check passes, by about six times for `owner` and nine for
+  `ownerMax`.** Two won bouts net 150 at most, so stopping there cannot keep
+  up. The minutes assume 30 s of menus a bout and 20 s a run. With no menu
+  time at all the order is the same (703 against 3,063, and 3,801 against
+  19,540).
+- **Nothing was tuned.** `ownSizeBelow` stays at 340 and 470, and
+  `ownPokemonOpen` stays off.
+- **No existing target missed, before or after.** The same command on the
+  code before the bots passed all 13, and the bots that bring nobody play the
+  same runs since: their numbers did not move.
+- **An ordinary roster changes little.** It helps in the opener (+6pp). After
+  that `owner` does no better than `steady`, whose starter is the biggest of
+  Marowak's three.
+- **The best case is a different game.** `ownerMax` opens with a Magnemite
+  that knows Discharge, Steel Beam, Thunderbolt and Flash Cannon (87% of
+  runs; a Hippopotas with Earthquake when Magnemite is on the card). It wins
+  the Final about three times in four and reaches the daily cap in about 9
+  runs, half an hour by the harness's clock. It is within the ceiling and the
+  cap, and the owner's brief allows it, so it is reported and not limited.
+- **Size is not what makes it strong; moves are.** Magnemite's total is 325.
+  In a trial of 24 late bouts (bout 5 and the Final) it won as many with Discharge
+  alone, which hits every foe in the pit. So a lower `small` limit would
+  mostly trade it for the next small one with a move like that (Litwick, 275,
+  with Heat Wave).
+
+**How the bots choose** (`src/testing/colosseum/own-bots.ts`; every one joins
+through `ownRefusal` and `chooseArmyOwn`):
+
+- `owner`'s roster is 12 different species, drawn for each run by spawn
+  weight from the dungeons up to level 30, legendaries aside. In the 3.2% of
+  runs where none fits it takes Marowak's starter.
+- `ownerMax` may use any damaging move its species can be given: by level
+  (its earlier stages' too), by TM or as an egg move. For each size, bulk,
+  attack and moves pick 36 species, and private sims on 24 cards rank three
+  movesets of each. It takes the best one the card allows.
+- Starter or bout 4 is settled by 80 trial runs of each on seeds of their
+  own: 3,402 ±390 against 2,613 ±465, so it opens with it.
+- The two that cash out are named `ownerR2` and `ownerMaxR2`. Bout 4 never
+  comes for the second, so its other choice is a mid-sized one for bout 2.
+  Its trials prefer the starter there too (140 against 129).
+
 ### §15.6 Delivery
 
 | Ticket | What | Waits on |
 |---|---|---|
-| 1. Core | the rules, the receipt and the run service, switched off | the answers to §15.2 |
+| 1. Core (built, §15.7) | the rules, the receipt and the run service, switched off | the answers to §15.2 |
 | 2. Screen | Bring your own in the picker, and the roster dialog | 1 |
-| 3. Looks | its form, alternate colors and spots in the arena, 2D and 3D | 1 |
-| 4. Measure | the two bots, and the size limits if they need it | 1 |
+| 3. Looks (built, §15.8) | its form, alternate colors and spots in the arena, 2D and 3D | 1 |
+| 4. Measure (done, §15.5) | the two bots, and the size limits if they need it | 1 |
 | 5. Launch | the switch, the start panel's words and the manual | 2, 3, 4 |
 
 Tickets 2, 3 and 4 share no file, so they can run side by side.
+
+### §15.7 As built: the core (2026-12-24)
+
+- `lib/colosseum-own.ts` holds the rules: `ownRefusal`, `ownOffer` (the copy)
+  and `isOwnCopy` (reading one back). The receipt's step is `chooseArmyOwn`,
+  and it refuses a rule broken with the existing `pick`.
+- `ColosseumRunService` has `ownOpen()`, `ownChoices()` and
+  `chooseOwn(rosterId)`. `useTestOwn(true)` opens the feature for a session.
+  The roster is read when one of the last two is called, never on entry.
+- The rules are asked at the pick only. Reading a run back checks the copy's
+  shape (one to four different moves the dex knows, bounded strings), so
+  changing `ownPerRun` or `ownSizeBelow` never breaks a run in progress.
+- A Daily Card has no seat for one: `ownChoices()` is empty there and
+  `chooseOwn` is refused.
+- "Its species" is the exact dex name, as everywhere in the run: an Alolan
+  Vulpix may come when the card fields a plain one.
+- The copy leaves out a move the dex does not know or one listed twice, which
+  only an edited save holds. A Pokémon kept in a forme (Meloetta-Pirouette)
+  fights in its base one: the copy has no field for it.
+- For the screen: `armyFighter(species, …)` still reads the bank's moves, so a
+  card for an own member has to show `own.moves`, as `armyFighters` does.
+
+### §15.8 As built: the looks (2026-12-24)
+
+- `ColosseumFighterSpec.looks` (the roster id, `arrivedAs`, `look`,
+  `spotSeed`) is filled by `armyFighters` from the member's copy. The sim puts
+  it on the body (`ColosseumBody`) and no rule reads it, so `simVersion` and
+  every event log are as they were.
+- `ColosseumPresenter.stage` draws a body with looks in `spriteVariantFor`'s
+  coat, and one sheet is loaded per species and coat. An own Pokémon in its
+  usual colors shares the plain sheet. The 3D view copies the 2D sprites.
+- Link Cable's evolution keeps the look and drops the form it arrived as,
+  which names a form of the old species. The look is a number, so the evolved
+  species wears its own alternate colors where it has them, and its usual ones
+  where it does not. A reinforcement copied from an own Pokémon is a plain one.
 
 ---
 
@@ -3789,7 +3903,8 @@ Checked against the code on 2026-12-12. The #3120 children are built
   owner approved its three questions as recommended on 2026-12-22.
 - #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
   designed 2026-12-22; the owner approved every recommended answer in §15.2
-  that day.
+  that day. The core is built, switched off (§15.7), and measured (§15.5);
+  the screen, the looks and the launch are left (§15.6).
 - #6471 **Renown**, cosmetics only, never power (§14 call 5, v1
   §1.5). Unfrozen by the owner and designed 2026-12-22 (§17); the
   owner approved every recommended answer in §17.2 that day.

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal 
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { PmdRunState } from '../../../../../core/services/database/database.service';
+import { parkedRunPoke } from '../../../../../core/services/save/sos-wallet';
 import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
@@ -9,7 +10,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { RescueService } from '../../../services/rescue.service';
 import type { RescueJob } from '../../../services/rescue.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../services/rescue-claim-time';
-import { posterClaimText } from '../../../services/rescue-claim-text';
+import { posterClaimText, withdrawSosText } from '../../../services/rescue-claim-text';
 import { rescueSosTimeLeft } from '../../../services/rescue-board-order';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -83,6 +84,9 @@ export type ExpeditionBoardResult =
                     <span class="name">
                         {{ displayName(row) }}
                         <small class="detail">{{ detailText(row) }}</small>
+                        @if (pokeText(row); as poke) {
+                        <small class="detail poke">{{ poke }}</small>
+                        }
                         @if (offerText(row); as offer) {
                         <small class="detail offer">{{ offer }}</small>
                         }
@@ -323,7 +327,7 @@ export class ExpeditionBoardDialogComponent {
 
     /**
      * What the run carries, one entry per item kind with its stacks'
-     * counts added, in the bag's order. Run money is not shown.
+     * counts added, in the bag's order. Its Poké is `pokeText`'s.
      */
     protected heldItems(row: ExpeditionRow): readonly HeldItem[] {
         const counts = new Map<string, number>();
@@ -337,6 +341,12 @@ export class ExpeditionBoardDialogComponent {
             label: this.t('story.expeditions.held-item', { name: this.itemName(key), count: String(count) }),
             countText: this.t('story.expeditions.held-count', { count: String(count) }),
         }));
+    }
+
+    /** The Poké the run holds, found on it or gone down with its SOS: '' for none. */
+    protected pokeText(row: ExpeditionRow): string {
+        const poke = parkedRunPoke(row.state);
+        return poke > 0 ? this.t('story.expeditions.poke', { money: String(poke) }) : '';
     }
 
     private itemName(itemKey: string): string {
@@ -473,7 +483,7 @@ export class ExpeditionBoardDialogComponent {
             const name = job?.status === 'claimed' ? job.claimedByName : null;
             const confirmed = await this.dialogs.confirm({
                 title: String(this.trans.instant('story.rescue.withdraw-title')),
-                body: String(this.trans.instant(name ? 'story.rescue.withdraw-claimed' : 'story.rescue.withdraw-body', { name })) +
+                body: withdrawSosText(name, state, (key, params) => this.t(key, params)) +
                     (state.rescueRewardItem
                         ? ` ${this.t('story.expeditions.offer-returns', { item: this.itemName(state.rescueRewardItem) })}`
                         : ''),

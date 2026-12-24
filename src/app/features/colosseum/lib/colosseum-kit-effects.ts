@@ -38,6 +38,16 @@ function basePower(move: string): number {
     }
 }
 
+/**
+ * `spec` as the species it evolved into. Its looks come along, less the form
+ * it arrived as, which names a form of the old species.
+ */
+function evolvedSpec(spec: ColosseumFighterSpec, species: string): ColosseumFighterSpec {
+    if (!spec.looks) return { ...spec, species };
+    const { arrivedAs: _oldForm, ...looks } = spec.looks;
+    return { ...spec, species, looks };
+}
+
 /** A fighter's moves with its weakest (a status move first, else the lowest power) swapped for `move`. */
 export function tutoredMoves(moves: readonly string[], move: string): string[] {
     if (moves.includes(move)) return [...moves];
@@ -50,7 +60,7 @@ export function tutoredMoves(moves: readonly string[], move: string): string[] {
 }
 
 /** A fighter's base stat total, in the forme it fights as (a mega's own). 0 for a species the dex lacks. */
-function baseStatTotal(spec: ColosseumFighterSpec): number {
+export function baseStatTotal(spec: Pick<ColosseumFighterSpec, 'species' | 'mega'>): number {
     const stats = getPMDSpecies(spec.mega ? `${spec.species}-${spec.mega}` : spec.species)?.baseStats;
     return stats ? stats.hp + stats.atk + stats.def + stats.spa + stats.spd + stats.spe : 0;
 }
@@ -97,7 +107,7 @@ export function kittedSide(
     if (effects.some(e => e.kind === 'evolve')) {
         out = out.map(s => {
             const to = evolvedSpecies(s);
-            return to ? { ...s, species: to } : s;
+            return to ? evolvedSpec(s, to) : s;
         });
     }
     for (const e of effects) {
@@ -109,6 +119,7 @@ export function kittedSide(
         // Never past the side's cap, nor the tiles its formation area holds.
         const room = Math.max(0, reinforcementCap(pit, sideCap) - out.length);
         for (let i = 0; i < Math.min(extra, room); i++) {
+            // A plain one of its species: the copy is not the player's own, so no looks.
             out.push({ species: model.species, level: model.level, moves: [...model.moves] });
         }
     }

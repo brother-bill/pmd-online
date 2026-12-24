@@ -131,6 +131,7 @@ import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
 import { actDetail, regionDetail, storyRunDetail } from './detail/route-detail';
 import type { WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import { gateWildlife, type GateWildlife } from './detail/wildlife';
+import { gateMaterials, type GateMaterials } from './detail/materials';
 import {
     placeRequests,
     regionRequestCounts,
@@ -712,6 +713,7 @@ function specialRowIdOfNode(nodeId: string): string | null {
                             [detail]="detail()"
                             [eventPanel]="eventPanel()"
                             [wildlife]="wildlife()"
+                            [materials]="materials()"
                             [requests]="requests()"
                             [requestsShown]="requestsShown()"
                             [takenOverall]="requestsTaken()"
@@ -2155,6 +2157,23 @@ export class SetOutDialogComponent {
             );
         }
         return null;
+    });
+
+    /**
+     * The crafting materials a clear of the selected place can bring home, or
+     * null where it brings none: the Pit and the seeded runs settle without a
+     * haul. A raid pays its source dungeon's (`raidDungeonDef` keeps the
+     * theme tags). A shut place says nothing, as with Local wildlife.
+     */
+    protected readonly materials = computed<GateMaterials | null>(() => {
+        const row = this.selected();
+        const def =
+            row?.kind === 'raid'
+                ? getDungeonById(this.raidWeek().raid.sourceDungeonId)
+                : row?.kind === 'dungeon' && row.unlocked
+                  ? row.def
+                  : undefined;
+        return def ? gateMaterials(this.translate, this.trans.getCurrentLang(), def.themeTags) : null;
     });
 
     /**

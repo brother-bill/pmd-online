@@ -1,4 +1,4 @@
-import { mulberry32 } from '@singularity/pmd-contracts';
+import { mulberry32, type ArrivedAs } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     COLOSSEUM_DRAFT_POOL,
@@ -10,7 +10,7 @@ import { mixSeed } from '../../../shared/lib/util/rng';
 import { pmdGenerations } from '../../../shared/lib/pokemon-data';
 import type { ColosseumBank } from './colosseum-bank';
 import { ladderRowFor, type ArmyOpponent } from './colosseum-opponents';
-import type { ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
+import type { ColosseumFighterSpec, ColosseumLooks, ColosseumMatchup } from './colosseum-types';
 
 /**
  * The v2 army (doc 64 v2 §1.2–§1.6, §7; the v2.1 rules, owner 2026-10-29):
@@ -25,7 +25,8 @@ import type { ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
  * - Moves are frozen data, because a bout must start synchronously from a
  *   receipt and `getDefaultMoveset` is async. Until recalibration ships the
  *   bank's `movesets` table, `armyMoves` reads them off the shipped rows
- *   (§1.6), and the pools are narrowed to species the bank fields.
+ *   (§1.6), and the pools are narrowed to species the bank fields. The
+ *   player's own Pokémon (§15) carries its moves with it instead.
  * - The starter offers and every recruit offer are drawn from the run seed
  *   on a stream of their own, never the gameplay stream, so a reload shows
  *   the same ones.
@@ -41,16 +42,35 @@ const STARTER_SALT = 0xd2af;
 const RECRUIT_SALT = 0x2ec2;
 
 /** Where a member came from: the HUD's label, and the receipt's record. */
-export type ArmyMemberSource = 'starter' | 'recruit' | 'defeated';
+export type ArmyMemberSource = 'starter' | 'recruit' | 'defeated' | 'own';
 
-export const ARMY_MEMBER_SOURCES: readonly ArmyMemberSource[] = ['starter', 'recruit', 'defeated'];
+export const ARMY_MEMBER_SOURCES: readonly ArmyMemberSource[] = ['starter', 'recruit', 'defeated', 'own'];
+
+/**
+ * What a run keeps of one of the player's own Pokémon (doc 64 §15.3): a
+ * copy, never a pointer, so a roster entry changed or set free mid-run
+ * cannot change a sealed bout. Made and read back by `colosseum-own.ts`.
+ */
+export interface OwnCopy {
+    /** The roster id it was copied from: a record, never looked up to play a bout. */
+    id: string;
+    /** The moves it was taught, one to four: the same in every bout. */
+    moves: string[];
+    nickname?: string;
+    /** What its looks are read from, as on the roster entry. */
+    arrivedAs?: ArrivedAs;
+    look?: number;
+    spotSeed?: number;
+}
 
 /** One Pokémon on the army: one species, one body. */
 export interface ArmyMember {
     species: string;
     from: ArmyMemberSource;
-    /** A shiny coat, carried over from a foe beaten in one: cosmetic. */
+    /** A shiny coat, a beaten foe's or the player's own Pokémon's: cosmetic. */
     shiny?: true;
+    /** The copy behind `from: 'own'`, and only behind it. */
+    own?: OwnCopy;
 }
 
 /** A species on offer: the member it would join as. */
@@ -130,13 +150,34 @@ export function armyMoves(bank: ColosseumBank, species: string, bout: number): s
     return [...pick.moves];
 }
 
-/** The army as fighters for bout `bout`: every member at the bout's level. */
+/** What the arena draws an own Pokémon's copy from, sharing nothing with the receipt. */
+function looksOf({ id, arrivedAs, look, spotSeed }: OwnCopy): ColosseumLooks {
+    return {
+        id,
+        ...(arrivedAs ? { arrivedAs: { ...arrivedAs } } : {}),
+        ...(look !== undefined ? { look } : {}),
+        ...(spotSeed !== undefined ? { spotSeed } : {}),
+    };
+}
+
+/**
+ * The army as fighters for bout `bout`: every member at the bout's level,
+ * with the bank's frozen moves, or its own copy's (so a species the bank
+ * never fields can fight as the player's own). An own copy brings its looks.
+ */
 export function armyFighters(bank: ColosseumBank, army: readonly ArmyMember[], bout: number): ColosseumFighterSpec[] {
     const level = armyLevelFor(bout);
     const out: ColosseumFighterSpec[] = [];
     for (const s of army) {
-        const moves = armyMoves(bank, s.species, bout);
-        if (moves) out.push({ species: s.species, level, moves, ...(s.shiny ? { shiny: true as const } : {}) });
+        const moves = s.own ? [...s.own.moves] : armyMoves(bank, s.species, bout);
+        if (!moves) continue;
+        out.push({
+            species: s.species,
+            level,
+            moves,
+            ...(s.shiny ? { shiny: true as const } : {}),
+            ...(s.own ? { looks: looksOf(s.own) } : {}),
+        });
     }
     return out;
 }
@@ -272,13 +313,19 @@ export function defeatedOffers(
  */
 export function addMember(army: readonly ArmyMember[], offer: ArmyOffer, bout: number): ArmyMember[] | null {
     if (!armyHasRoom(army, bout) || army.some(s => s.species === offer.species)) return null;
-    return [...army, { species: offer.species, from: offer.from, ...(offer.shiny ? { shiny: true as const } : {}) }];
+    const member: ArmyMember = {
+        species: offer.species,
+        from: offer.from,
+        ...(offer.shiny ? { shiny: true as const } : {}),
+        ...(offer.own ? { own: offer.own } : {}),
+    };
+    return [...army, member];
 }
 
 /**
  * Is this a legal army for bout `bout` (the receipt's fail-closed check)?
  * One to `armyCapFor(bout)` members, distinct species the dex knows, each
- * from a known source.
+ * from a known source, and a copy on the player's own and nobody else.
  */
 export function validArmy(army: readonly ArmyMember[], bout: number): boolean {
     if (army.length < 1 || army.length > armyCapFor(bout)) return false;
@@ -286,7 +333,7 @@ export function validArmy(army: readonly ArmyMember[], bout: number): boolean {
     for (const s of army) {
         if (seen.has(s.species) || !pmdGenerations.get(9).species.get(s.species)) return false;
         seen.add(s.species);
-        if (!ARMY_MEMBER_SOURCES.includes(s.from)) return false;
+        if (!ARMY_MEMBER_SOURCES.includes(s.from) || (s.from === 'own') !== (s.own !== undefined)) return false;
     }
     return true;
 }

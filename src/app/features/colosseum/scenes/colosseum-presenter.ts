@@ -10,6 +10,7 @@ import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-anima
 import { prepareFaintSpin, startFaintSpin } from '../../../shared/lib/pokemon-sprite/faint-spin';
 import type { Direction8 } from '../../../shared/types/grid';
 import type { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
+import { spriteVariantFor, spriteVariantKey, type SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
 import { emitMoveVfx, emitStrikeSfx, type MoveVfxHit, type StrikeSfx } from '../../dungeon/lib/turn-system/combat-vfx';
@@ -115,6 +116,22 @@ export function westSideOf(plan: Pick<BoutStaging, 'opening' | 'sides'>): Coloss
     }
     if (count.red === 0 || count.blue === 0) return 'red';
     return sum.blue / count.blue < sum.red / count.red ? 'blue' : 'red';
+}
+
+/**
+ * The coat a body is drawn in. The player's own Pokémon (a body with
+ * `looks`) wears its form, its alternate colors and its spots
+ * (`spriteVariantFor`); everybody else its shiny and mega coat only.
+ */
+function coatOf(e: BoutStaging['opening'][number]): SpriteVariant {
+    const mega = e.megaForme ? { mega: e.megaForme } : {};
+    if (!e.looks) return { ...(e.isShiny ? { shiny: true } : {}), ...mega };
+    return { ...spriteVariantFor({ ...e.looks, species: e.speciesName, shiny: e.isShiny === true }), ...mega };
+}
+
+/** Bodies with one key share a sheet: the species and its coat. */
+function sheetKey(e: BoutStaging['opening'][number]): string {
+    return `${e.speciesName}${spriteVariantKey(coatOf(e))}`;
 }
 
 /** The next turn's events, or null when the bout is over. */
@@ -459,7 +476,7 @@ export class ColosseumPresenter {
     }
 
     /**
-     * Load every fighter's sheet (one manager per species, shared), place
+     * Load every fighter's sheet (one manager per species and coat, shared), place
      * them in the gate corridors, and walk them out to their marks.
      */
     async stage(plan: BoutStaging): Promise<void> {
@@ -471,14 +488,13 @@ export class ColosseumPresenter {
         // frames say nothing about a 30v30's.
         this.monitor = new DegradeMonitor('high', this.opts.forcedTier ?? null, this.opts.reducedMotion);
         this.budget = tierBudget(this.monitor.tier);
-        // One animation set per coat (species, shiny, mega: the union of its
-        // fighters' moves), so every fighter in one coat shares one manager
-        // and one sheet.
-        const coatOf = (e: ColosseumBoutPlan['opening'][number]) => `${e.speciesName}|${e.isShiny ? 's' : ''}|${e.megaForme ?? ''}`;
-        const coats = new Map<string, { species: string; shiny: boolean; mega?: string; moves: Set<string> }>();
+        // One animation set per coat (`sheetKey`: the union of its fighters'
+        // moves), so every fighter in one coat shares one manager and one
+        // sheet.
+        const coats = new Map<string, { species: string; variant: SpriteVariant; moves: Set<string> }>();
         for (const e of plan.opening) {
-            const key = coatOf(e);
-            const coat = coats.get(key) ?? { species: e.speciesName, shiny: e.isShiny === true, mega: e.megaForme, moves: new Set<string>() };
+            const key = sheetKey(e);
+            const coat = coats.get(key) ?? { species: e.speciesName, variant: coatOf(e), moves: new Set<string>() };
             e.moves.forEach(m => coat.moves.add(m));
             coats.set(key, coat);
         }
@@ -491,8 +507,7 @@ export class ColosseumPresenter {
                         key,
                         await this.deps.pokemonLoader.loadPokemon(this.scene, info.spriteId, coat.species, {
                             animations: [...animationsForMoves([...coat.moves]), 'Hurt'],
-                            ...(coat.shiny ? { shiny: true } : {}),
-                            ...(coat.mega ? { mega: coat.mega } : {}),
+                            ...coat.variant,
                         }),
                     );
                 } catch {
@@ -533,7 +548,7 @@ export class ColosseumPresenter {
                 restRise: 0,
             };
             this.fighters.set(e.id, fighter);
-            const manager = managers.get(coatOf(e));
+            const manager = managers.get(sheetKey(e));
             const mark = this.world(e.position.x, e.position.y);
             // Out of the gate: the corridor's mouth, staggered by row.
             const gateX = (west ? this.opts.gates.westX : this.opts.gates.eastX) * TILE + TILE / 2;

@@ -859,7 +859,7 @@ describe('BulletinBoardDialogComponent', () => {
     });
 
     it('awaits cancellation and leaves local frozen loot untouched on unavailable or refused cancellation', async () => {
-        const state = { id: 'run', status: 'awaiting-rescue', rescueJobId: 42, dungeonId: 'tiny-woods', inventory: [{ itemKey: 'joy_seed', count: 4 }] };
+        const state = { id: 'run', status: 'awaiting-rescue', rescueJobId: 42, dungeonId: 'tiny-woods', inventory: [{ itemKey: 'joy_seed', count: 4 }], walletAtCollapse: 200 };
         const h = rescueProviders([rescueJob({ postedByMe: true, claimedByName: 'Badge' })], [state]);
         const el = await render();
         clickTab(el, 'Rescues');
@@ -867,7 +867,7 @@ describe('BulletinBoardDialogComponent', () => {
         button.focus();
         button.click();
         await fixture.whenStable();
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ defaultTo: 'cancel' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ defaultTo: 'cancel', body: expect.stringContaining('withdraw-claimed-held') }));
         expect(h.cancel).toHaveBeenCalledWith(42);
         expect(h.clearRunState).not.toHaveBeenCalled();
         expect(state.inventory).toEqual([{ itemKey: 'joy_seed', count: 4 }]);

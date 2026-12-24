@@ -26,29 +26,6 @@
  * contrast: --site-bg on --site-gold (text)
  */
 
-/* "Pokemon Mystery Dungeon" by cheezonpeaz41 (CC BY-SA 3.0; public/fonts/pokemon-mystery-dungeon/), as styles.scss loads it. */
-@font-face {
-    font-family: 'Pokemon-MD';
-    src: url('/fonts/pokemon-mystery-dungeon/pokemon-mystery-dungeon.otf') format('opentype');
-    font-weight: normal;
-    font-style: normal;
-    font-display: swap;
-}
-
-/*
- * Pixel Operator (CC0) fills the glyphs the game face lacks (the é in
- * Pokémon, quotes, accents), at the same cap height: the size-adjust is
- * styles.scss's, and site.css.spec.ts holds the two equal.
- */
-@font-face {
-    font-family: 'Pixel Operator';
-    src: url('/fonts/PixelOperator.ttf') format('truetype');
-    size-adjust: 88.8888888889%;
-    font-weight: normal;
-    font-style: normal;
-    font-display: swap;
-}
-
 :root {
     /* brand.config.json game.backdrops[2]: the full view's backdrop. */
     --site-bg: #0b1422;
@@ -66,8 +43,8 @@
     --site-button-border: #e8b84a;
     --site-button-text: #ffffff;
 
-    --site-heading-font: 'Pokemon-MD', 'Pixel Operator', system-ui, sans-serif;
-    --site-body-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    /* The one face, headings and the site's name included (owner, 2026-12-24): the reader's own system face, so no page downloads a font. */
+    --site-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
     color-scheme: dark;
 }
@@ -87,48 +64,45 @@ body {
     margin: 0;
     background: var(--site-bg);
     color: var(--site-text);
-    font: 1.0625rem/1.6 var(--site-body-font);
+    font: 1.0625rem/1.6 var(--site-font);
     overflow-wrap: break-word;
 }
 
 /*
- * Headings in the game face. Its own box is 0.625em tall (ascender 1125 +
- * descender 125 over 2000 units, UI_FONT_LINE_HEIGHT's note in
- * ui-scale.config.ts), so the sizes run larger than a system face would to
- * reach the same cap height. The line box is stated, never "normal", and
- * leaves room for a fallback glyph and for a heading that wraps.
+ * Headings: the body's face, told apart by size and weight (and the h2's
+ * gold rule). The line box is stated, never "normal", and leaves room for a
+ * heading that wraps.
  */
 h1,
 h2,
 h3 {
-    font-family: var(--site-heading-font);
-    font-weight: normal;
-    line-height: 1.15;
-    margin: 1.2em 0 0.5em;
+    font-weight: 700;
+    line-height: 1.25;
+    margin: 1.4em 0 0.5em;
 }
 
 h1 {
-    font-size: 3.25rem;
-    margin-top: 0.4em;
+    font-size: 2.25rem;
+    margin-top: 0.6em;
 }
 
 h2 {
-    font-size: 2.4rem;
-    padding-bottom: 0.2em;
+    font-size: 1.6rem;
+    padding-bottom: 0.25em;
     border-bottom: 2px solid var(--site-gold);
 }
 
 h3 {
-    font-size: 1.85rem;
+    font-size: 1.25rem;
 }
 
 @media (max-width: 36rem) {
     h1 {
-        font-size: 2.6rem;
+        font-size: 1.85rem;
     }
 
     h2 {
-        font-size: 2.1rem;
+        font-size: 1.45rem;
     }
 }
 
@@ -195,9 +169,9 @@ a:hover {
 }
 
 .site-name {
-    font-family: var(--site-heading-font);
-    font-size: 2rem;
-    line-height: 1.15;
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.25;
     color: var(--site-gold);
     text-decoration: none;
 }
@@ -245,6 +219,73 @@ table {
     border-collapse: collapse;
 }
 
+/*
+ * The box around every table (core/tables.ts): a table wider than the column
+ * scrolls inside it, so the page never scrolls sideways. The first column
+ * stays put while the others pass under it, and the caption keeps to the
+ * box's width.
+ */
+.site-table {
+    margin: 0 0 1em;
+    overflow-x: auto;
+    container-type: inline-size;
+}
+
+.site-table > table {
+    margin: 0;
+}
+
+.site-table:focus {
+    outline: 3px solid var(--site-gold);
+    outline-offset: 3px;
+}
+
+@media (max-width: 63.99rem) {
+    .site-table caption {
+        position: sticky;
+        left: 0;
+        max-width: 100cqi;
+    }
+
+    /* A collapsed border stays behind when its cell sticks, so each cell draws its own right and bottom rule. */
+    .site-table > table {
+        border-collapse: separate;
+        border-spacing: 0;
+        border-top: 1px solid var(--site-rule);
+    }
+
+    .site-table th,
+    .site-table td {
+        border-width: 0 1px 1px 0;
+    }
+
+    .site-table tr > :first-child {
+        position: sticky;
+        left: 0;
+        border-left-width: 1px;
+    }
+
+    .site-table td:first-child {
+        background: var(--site-bg);
+    }
+}
+
+/*
+ * A computer has the room, so there is no box: hidden, it is no tab stop and
+ * takes no focus from a click, and its table shows as if it stood alone.
+ */
+@media (min-width: 64rem) {
+    .site-table {
+        overflow-x: visible;
+        container-type: normal;
+        visibility: hidden;
+    }
+
+    .site-table > table {
+        visibility: visible;
+    }
+}
+
 caption {
     text-align: left;
     font-weight: 600;
@@ -288,9 +329,9 @@ img {
     border-radius: 6px;
     background: var(--site-button-bg);
     color: var(--site-button-text);
-    font-family: var(--site-heading-font);
-    font-size: 1.75rem;
-    line-height: 1.15;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.25;
     text-decoration: none;
 }
 

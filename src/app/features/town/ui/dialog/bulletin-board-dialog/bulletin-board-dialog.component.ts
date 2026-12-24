@@ -78,7 +78,7 @@ import { MissionPayoutService } from '../../../services/mission-turn-in/mission-
 import { MissionTurnInService, rescueLimitLine } from '../../../services/mission-turn-in/mission-turn-in.service';
 import type { ConfirmedRescue, TurnInPaid } from '../../../services/mission-turn-in/mission-turn-in.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
-import { posterClaimText, rescuerClaimText } from '../../../../dungeon/services/rescue-claim-text';
+import { posterClaimText, rescuerClaimText, withdrawSosText } from '../../../../dungeon/services/rescue-claim-text';
 import { RescueCodeDialogComponent } from '../../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import type {
     RescueCodeDialogData,
@@ -1232,9 +1232,14 @@ export class BulletinBoardDialogComponent {
         const ownsVisit = () => !this.closed() && this.auth.accountVersion === account;
         this.cancelling.add(job.id);
         try {
+            const frozenRun = async () => (await this.db.listRunStates()).find(state =>
+                state.status === 'awaiting-rescue' && state.rescueJobId === job.id);
+            // Runs that cannot be read are no reason to stop a withdrawal: it names no amount.
+            const held = await frozenRun().catch(() => undefined);
+            if (!ownsVisit()) return;
             const confirmed = await this.dialogService.confirm({
                 title: String(this.trans.instant('story.rescue.withdraw-title')),
-                body: String(this.trans.instant(job.claimedByName ? 'story.rescue.withdraw-claimed' : 'story.rescue.withdraw-body', { name: job.claimedByName })),
+                body: withdrawSosText(job.claimedByName, held, (key, params) => String(this.trans.instant(key, params))),
                 confirmLabel: String(this.trans.instant('story.rescue.withdraw')),
                 cancelLabel: String(this.trans.instant('story.rescue.keep-waiting')),
                 defaultTo: 'cancel',
@@ -1248,8 +1253,7 @@ export class BulletinBoardDialogComponent {
             }
             await this.loadRescues();
             if (!ownsVisit()) return;
-            const state = (await this.db.listRunStates()).find(state =>
-                state.status === 'awaiting-rescue' && state.rescueJobId === job.id);
+            const state = await frozenRun();
             if (!ownsVisit()) return;
             if (state) {
                 // The Hub owns all collapse writes. Its serialized review keeps

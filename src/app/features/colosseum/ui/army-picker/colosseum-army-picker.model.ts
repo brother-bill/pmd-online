@@ -4,8 +4,9 @@ import type { ColosseumFighterSpec } from '../../lib/colosseum-types';
 
 /**
  * Where a card came from: a member's own source (`ArmyMemberSource`: the
- * starter, a recruit from the offers, or a defeated foe), or a fighter of
- * the next opponent, which the player sees but never picks.
+ * starter, a recruit from the offers, a defeated foe, or one of the
+ * player's own), or a fighter of the next opponent, which the player sees
+ * but never picks.
  */
 export type ArmyPickerSource = ArmyMemberSource | 'opponent';
 
@@ -55,6 +56,19 @@ export function armyPickerGrid(count: number): string {
     return `repeat(${Math.max(1, count)}, ${ARMY_PICKER_COLUMN_PX}px)`;
 }
 
+/** One group of cards: your army, the cards a pick is made from, or the next opponent. */
+export type ArmyPickerColumn = 'army' | 'offers' | 'opponent';
+
+/**
+ * The groups in reading order. Side by side, the offers stand between the two
+ * sides; in a portrait phone's one column (`sheet`) what the player came to do
+ * is first, then who it is for, then what they have. No opponent, no group.
+ */
+export function armyPickerColumns(sheet: boolean, opponent: boolean): readonly ArmyPickerColumn[] {
+    const order: readonly ArmyPickerColumn[] = sheet ? ['offers', 'opponent', 'army'] : ['army', 'offers', 'opponent'];
+    return opponent ? order : order.filter(column => column !== 'opponent');
+}
+
 /** The dex name the card's art and types come from: a mega's own forme ("Charizard-Mega-X"). */
 export function cardDexName(fighter: ColosseumFighterSpec): string {
     return fighter.mega ? `${fighter.species}-${fighter.mega}` : fighter.species;
@@ -88,6 +102,7 @@ export const ARMY_PICKER_SOURCE_KEYS: Readonly<Record<ArmyPickerSource, string>>
     starter: 'story.colosseum.picker.source.starter',
     recruit: 'story.colosseum.picker.source.recruit',
     defeated: 'story.colosseum.picker.source.defeated',
+    own: 'story.colosseum.picker.source.own',
     opponent: 'story.colosseum.picker.source.opponent',
 };
 

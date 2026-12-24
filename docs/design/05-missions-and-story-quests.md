@@ -317,6 +317,15 @@ Specs: **W** is `core/services/save/sos-wallet.spec.ts`, **P** is
 `core/services/sync/sos-wallet-cloud.spec.ts`; the test's name starts with the
 row's number.
 
+What the player reads (owner 2026-12-24) names everything the run holds, the
+wallet and the Poké found on the run together (`parkedRunPoke`): the SOS
+window, the give-up and withdrawal questions, the expired and withdrawn
+boxes, "Holding … Poké" on the expedition board, and the notice on a resume
+that banked something (`SosWalletReturnService`). An SOS that holds nothing,
+one from before v23 (S31), and one whose run is not on this device keep the
+older lines, which name no amount and do not call the purse safe
+(`sosPokeAtStake`).
+
 | # | What happens | Purse | Bank | Held | Spec |
 |---|---|---|---|---|---|
 | S01 | The SOS goes up, to the board or as a code | 0 | 700 | 200 | W |

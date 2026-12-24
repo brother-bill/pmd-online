@@ -113,6 +113,7 @@ import {
     EntityGrid,
     PlayerEntityAdapter,
     EnemySpawner,
+    spawnArtDeadline,
     spawnMovesetFor,
     wildSpotSeed,
     DungeonTurnStore,
@@ -430,7 +431,7 @@ import {
 } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import type { DungeonDetour } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import type { BossMet } from '../../../shared/lib/boss-taken/boss-taken';
-import { bazaarRowsSold, takenInRoom, withBazaarRowsSold, withTakenInRoom } from '../../../shared/lib/floor-taken/floor-taken';
+import { bazaarRowsSold, sharedFloorTaken, takenInRoom, withBazaarRowsSold, withTakenInRoom } from '../../../shared/lib/floor-taken/floor-taken';
 import type { FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
 import { applyBazaarOffer, bazaarSheet } from '../lib/secret-bazaar';
 import type { BazaarMember, BazaarParty } from '../lib/secret-bazaar';
@@ -566,6 +567,7 @@ import { rescueRewardGone, rescuesToRecheck } from '../lib/rescue-reward/rescue-
 import { RescueConfirmService } from '../services/rescue-confirm.service';
 import { offerRescueReclaim } from '../services/rescue-reclaim';
 import { RescueCodeService } from '../services/rescue-code.service';
+import { SosWalletReturnService } from '../services/sos-wallet-return.service';
 import { RescueCodeDialogComponent } from '../ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import {
     RescueOfferDialogComponent,
@@ -834,6 +836,7 @@ export class DungeonScene extends BaseScene {
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
+    private readonly sosWallet = inject(SosWalletReturnService);
     private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly testApi = inject(TestApiHooks);
@@ -3941,6 +3944,8 @@ export class DungeonScene extends BaseScene {
         // dug open holds no buried item any more.
         this.player.runStopAt = tile => this.dungeonState.hasBuriedItemAt(tile.x, tile.y);
 
+        /** The visit opens in the boss arena, beside a party already there. */
+        let joinsArena = false;
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
             this.tutorialReturn = undefined;
@@ -3979,6 +3984,7 @@ export class DungeonScene extends BaseScene {
             if (savedRunNote) this.dungeonTurnStore.addMessage('dungeon.log.floor.parked-returned', savedRunNote);
             const resume = this.run.consumeResume();
             this.runResumed = resume !== null;
+            joinsArena = this.run.consumeArenaArrival?.() === true;
             // The scene outlives a visit: no box of the last run's is in this bag
             DungeonScene.treasures(this).reset();
             this.seededResumedEntry = resume !== null && this.run.isSeeded?.() === true;
@@ -4017,7 +4023,9 @@ export class DungeonScene extends BaseScene {
                     ? { party: resume.party ?? [], rescued, storyGuest }
                     : null;
                 this.fillRescuedBelly = rescued;
-                this.markFloorTaken(resume);
+                // Taken on the floor behind the arena, not in it
+                if (joinsArena) this.standBeyond(resume);
+                else this.markFloorTaken(resume);
                 this.dungeonTurnStore.addMessage('dungeon.log.floor.resumed', {
                     floor: resume.floor,
                 });
@@ -4033,8 +4041,10 @@ export class DungeonScene extends BaseScene {
                 }
                 // A teammate's resume: what the party had taken there is gone
                 // from our copy of the floor too (`RunStartPayload.floorTaken`).
-                const taken = this.run.floorTakenOn?.(this.dungeonTurnStore.floorNumber());
-                if (taken) this.markFloorTaken(taken);
+                const floor = this.dungeonTurnStore.floorNumber();
+                const taken = this.run.floorTakenOn?.(joinsArena ? this.run.floorBehindArena(floor) : floor);
+                if (joinsArena) this.standBeyond(taken ?? {});
+                else if (taken) this.markFloorTaken(taken);
             }
             // Well rested (doc 58 §4.2, item 5): an expedition spends the
             // stamp here, a resume keeps the bonus it was parked with.
@@ -4081,7 +4091,7 @@ export class DungeonScene extends BaseScene {
             this.openAcquisitionRun();
         }
 
-        const bossFloor = this.run.isActive() && this.run.onBossFloor() && !!this.bossArena;
+        const bossFloor = this.inBossArena();
         /** The bout on the mat, or null outside the dojo (dojo-config). */
         const dojoBout = this.dojoArena ? this.run.dojoBout() : null;
 
@@ -4691,6 +4701,9 @@ export class DungeonScene extends BaseScene {
         // a boss floor is never a guest's first. The missions below are no
         // boss floor's, so it is spawned here rather than with them.
         if (runActive && bossFloor && !this.run.isPit() && !this.run.isRaid()) {
+            // Joined in the arena: the run's jobs, which every other member
+            // read on its first floor, are still to be paid at its end.
+            if (freshEntry) await this.loadActiveMissions();
             await this.spawnStoryGuest(this.dungeonTurnStore.floorNumber(), { bossFloor: true });
         }
 
@@ -5470,7 +5483,11 @@ export class DungeonScene extends BaseScene {
                 // Hiding floor's walk asked once already (a same-floor rebuild).
                 if (!this.bossFloor.hidingWalkOpen()) this.bossFloor.askStoryBeat();
                 const engine = this.turnEngine;
-                if (await this.bossFloor.hidingFloorDue()) {
+                if (joinsArena && await this.bossFloor.joinFight(enemyPool, spawnOptions)) {
+                    // The party's fight is on: straight into it, no intro.
+                    if (this.turnEngine !== engine || !this.scene.isActive()) return;
+                    this.bossIntroDone = true;
+                } else if (await this.bossFloor.hidingFloorDue()) {
                     // A Hiding floor (doc 71 §15 item 7): no boss on the board
                     // yet. The turn loop starts below and the party walks the
                     // peeks; the intro plays on the live floor at the last one.
@@ -5522,6 +5539,7 @@ export class DungeonScene extends BaseScene {
             this.pollRequestLeaveOffer();
         };
         const engine = this.turnEngine;
+        engine.onRoundHeld = () => this.reportHeldRound(engine);
         engine.run().catch(error => {
             this.crashReports.reportRejection('dungeon/turn-loop')(error);
             if (this.turnEngine === engine && this.session.isActive()) {
@@ -5882,6 +5900,8 @@ export class DungeonScene extends BaseScene {
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
     private async performFloorAdvance(): Promise<void> {
+        // The arena has no stairs: only its fight, or its Pit trial, ends it.
+        if (this.inBossArena()) return;
         // The Egg's steps are written as the floor changes (doc 91 §2.2).
         void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
         // Regenerator: the team leaving by the stairs (or a pitfall) heals
@@ -5912,15 +5932,18 @@ export class DungeonScene extends BaseScene {
             this.turnEngine?.stop();
             return;
         }
-        if (
-            this.run.isActive() &&
-            !this.run.onBossFloor() &&
-            this.run.stairsLeadToBoss(this.dungeonTurnStore.floorNumber())
-        ) {
+        // From any floor at or past the last regular one: a party that got past
+        // the arena (player report 2026-12-24) is led back to it.
+        if (this.run.isActive() && this.run.stairsLeadToBoss(this.dungeonTurnStore.floorNumber())) {
             // Read before the arena replaces the floor's state. A Pit resumes
             // on the arena's own number, so it has no floor behind.
             if (this.run.isPit()) DungeonScene.floorBehind.delete(this);
-            else DungeonScene.floorBehind.set(this, DungeonScene.floorLedger(this));
+            else {
+                const behind = DungeonScene.floorLedger(this);
+                DungeonScene.floorBehind.set(this, behind);
+                // …and for whoever joins the party in the arena
+                this.run.setFloorTaken?.(behind.floorNumber, sharedFloorTaken(behind));
+            }
             await this.bossFloor.enterBossFloor();
         } else {
             await this.advanceFloor();
@@ -6090,6 +6113,10 @@ export class DungeonScene extends BaseScene {
     private joinTeammateStairsVote(payload: StairsVotePayload, fromPeerId: string): void {
         const floor = this.dungeonTurnStore.floorNumber();
         if (payload.floor !== floor) return;
+        // A member who rebuilt this number as an ordinary floor (a build from
+        // before `RunStartPayload.arena`) may find stairs on it. They are not
+        // the arena's: following them left the fight (2026-12-24).
+        if (this.inBossArena()) return;
         if (this.stairsVote) {
             this.markStairsReady(fromPeerId);
             return;
@@ -8599,6 +8626,23 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A round that will not end (Discord 2026-12-24, five minutes): what it
+     * is waiting on, on the console and in the crash reports, once a session
+     * per await (`captureDegradation` dedupes on the message, which the
+     * player's own bug report carries too). Not while the game waits on the
+     * player or plays a scene, nor in a background tab, whose frames stop.
+     */
+    private reportHeldRound(engine: TurnEngine): void {
+        if (this.turnEngine !== engine || this.cutsceneActive || this.tutorialSpeaking ||
+            this.dialogService.hasOpenDialogs() || document.visibilityState === 'hidden') return;
+        const loop = engine.loopDiagnostics();
+        // Labels without the ids after their colon, so one await is one message.
+        const held = [loop.stage, ...loop.awaiting].map(({ label }) => label.split(':')[0]).join(' > ');
+        console.warn(`[turn] a round is held at ${held}`, loop);
+        this.crashReports.captureDegradation('dungeon/round-held', `A dungeon round is held at ${held}`, {}, 'warning', { loop });
+    }
+
+    /**
      * Everything that decides whether the leader gets a prompt, in one read:
      * the engine's loop (`TurnEngine.loopDiagnostics`: its stage and the
      * awaits it is inside), who holds input, the tutorial coach, and the
@@ -8781,6 +8825,9 @@ export class DungeonScene extends BaseScene {
                 this, tiles, grid, this.pokemonLoader,
                 [{ id: getPMDSpriteInfo(species).spriteId, name: species }],
                 pos, 0, enemies.length, { levelMin: level, levelMax: level },
+                undefined,
+                // The floor is still being built, no turn waits: a file's whole budget.
+                spawnArtDeadline(BALANCE.spriteRequestTimeoutMs),
             );
             if (enemy) {
                 grid.add(enemy);
@@ -8908,8 +8955,15 @@ export class DungeonScene extends BaseScene {
      */
     private builtFloorSpawn(): GridPosition {
         if (this.secretRoom) return { ...this.secretRoom.spawn };
+        // …or the boss arena's, joined with a party already in it
+        if (this.bossArena) return { ...this.bossArena.playerSpawn };
         const info = this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_generation_info;
         return { x: info.player_spawn_x, y: info.player_spawn_y };
+    }
+
+    /** Standing in the boss arena: the run says so, and the arena is what was built. */
+    private inBossArena(): boolean {
+        return !!this.bossArena && this.run.isActive() && this.run.onBossFloor();
     }
 
     /**
@@ -8998,6 +9052,12 @@ export class DungeonScene extends BaseScene {
         // What the floor card announces — the store is still on the PREVIOUS
         // floor at this point (advanceFloor moves it after the rebuild).
         this.builtFloorNumber = floorNumber;
+        // A party found in the boss arena is joined there; every other floor
+        // built here is no arena, whatever the floor before it (or the last
+        // visit's: Phaser reuses the scene instance) was.
+        const intoArena = entry && this.run.arrivesInArena?.() === true;
+        this.bossArena = undefined;
+        if (!intoArena) this.run.leaveBossFloor?.();
         // A guest scene timed for the floor being left never plays (its timer
         // went with the old build, and `sayStoryGuestLines` stops off its floor).
         this.storyGuestScenePending = false;
@@ -9027,6 +9087,13 @@ export class DungeonScene extends BaseScene {
         DungeonScene.floorBehind.delete(this);
         this.exitPlace = 0;
         this.clearBazaarStalls();
+
+        if (intoArena) {
+            this.currentMapName = mapName;
+            await this.bossFloor.raiseArena(floorNumber);
+            this.dungeonLoader.unloadAllExcept(this, this.currentMapName);
+            return;
+        }
 
         if (this.run.isTutorial?.() && floorNumber === 2) {
             await this.buildDetourFloor(mapName, floorNumber, 'room');
@@ -13424,6 +13491,21 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /**
+     * We join a party in the boss arena, so the floor a park comes back on is
+     * one this client did not stand on: what was taken there, as our own row
+     * or the party told it, for the park to keep (`floorBehind`). The Pit
+     * parks on the arena's own number and has no floor behind.
+     */
+    private standBeyond(taken: Partial<FloorTaken>): void {
+        if (this.run.isPit()) return;
+        DungeonScene.floorBehind.set(this, {
+            floorNumber: this.run.floorBehindArena(this.dungeonTurnStore.floorNumber()),
+            lootedTiles: taken.lootedTiles ?? [],
+            trapUses: taken.trapUses ?? {},
+        });
+    }
+
     /** The id this run is parked under, or null for a run that never parks (`quicksaveRun`). */
     private parkedRowId(): string | null {
         const def = this.run.dungeon();
@@ -13638,10 +13720,7 @@ export class DungeonScene extends BaseScene {
             if (decision === 'adopt' && !this.run.isFollowingParty()) {
                 // A way back in like the board's, so the wallet it holds
                 // comes out the same way (`save/sos-wallet.ts`).
-                if (saved.walletAtCollapse) {
-                    const account = this.auth.accountVersion;
-                    await this.saveService.resumeSosWallet(saved, () => this.auth.accountVersion === account);
-                }
+                if (saved.walletAtCollapse) await this.sosWallet.handBack(saved);
                 this.run.resumeSaved(saved);
                 return null;
             }
@@ -13752,15 +13831,23 @@ export class DungeonScene extends BaseScene {
         const floor = this.dungeonTurnStore.floorNumber();
         const say = (key: string, params?: Record<string, string>) => String(this.trans.instant(key, params));
         const where = { floor: String(floor), dungeon: dungeonName(this.nameText, def) };
+        // Everything the freeze takes and an Abandon loses: the wallet and
+        // what the run found. With none, or a wallet that cannot be read,
+        // the prompt names no amount.
+        const wallet = await this.saveService.getProfile().then(profile => profile.money, () => null);
+        const poke = wallet === null ? 0 : wallet + this.dungeonTurnStore.runMoney();
+        const held = { ...where, money: String(poke) };
         // Signed in, the board prompt also asks who may answer (Friends
         // only, #5810). Signed out, the body says why the SOS will be a code
         // and not a board post, at the one moment it matters (owner
         // 2026-12-02); a code has no board to narrow, so no Friends only.
         const sos = online
-            ? await askBoardSos(this.dialogService, { body: say('story.rescue.sos.body-board', where) })
+            ? await askBoardSos(this.dialogService, {
+                  body: poke > 0 ? say('story.rescue.sos.body-board-held', held) : say('story.rescue.sos.body-board', where),
+              })
             : (await this.dialogService.confirm({
                   title: say('story.rescue.sos.title'),
-                  body: say('story.rescue.sos.body-guest', where),
+                  body: poke > 0 ? say('story.rescue.sos.body-guest-held', held) : say('story.rescue.sos.body-guest', where),
                   confirmLabel: say('story.rescue.sos.code'),
                   cancelLabel: say('story.rescue.sos.abandon'),
               }))

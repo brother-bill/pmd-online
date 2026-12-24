@@ -14,6 +14,7 @@ import type { TypeName } from '@pkmn/data';
 import { armyLevelFor, armyMatchup, armyMoves } from '../../app/features/colosseum/lib/colosseum-army';
 import {
     armyNextOpponent,
+    armyOwnPick,
     armyPhase,
     armyRecruitOffer,
     armySpoilsOffer,
@@ -23,6 +24,7 @@ import {
     buyArmyStallPiece,
     buyArmyStallStack,
     cashOutArmyRun,
+    chooseArmyOwn,
     chooseArmyStarter,
     closeArmyStall,
     recruitArmy,
@@ -64,7 +66,9 @@ import { copiesCap, fighterMoves, generateRow } from '../../app/features/colosse
 import { OFFERED_KIT_TEMPLATES, makePiece } from '../../app/features/colosseum/lib/colosseum-kit';
 import { estimateOdds, favouriteShare } from '../../app/features/colosseum/lib/colosseum-odds';
 import { FINAL_BOUT, opponentRepeats, resolveOpponents } from '../../app/features/colosseum/lib/colosseum-opponents';
+import { ownRefusal, ownSizeLimit, type OwnEntry } from '../../app/features/colosseum/lib/colosseum-own';
 import { ColosseumSim, formationArea, frontColumn, spawnTiles, validFormation } from '../../app/features/colosseum/lib/colosseum-sim';
+import { SCREEN_CARDS, bestBuilds, buildEntry, ordinaryPool, ordinaryRoster, type BestBuild, type OrdinaryPool } from './own-bots';
 import { LEVELS_CHECKED_AT, LEVELS_CHECK_COMMAND, currentLevels, levelsCheckedLine } from './levels-checked';
 import type {
     ColosseumFighterSpec,
@@ -546,7 +550,8 @@ function candidateFormations(m: ColosseumMatchup): GridPosition[][] {
 
 // ─── runs: the army bots ───────────────────────────────────────────────────
 
-type BotId = 'random' | 'steady' | 'typer' | 'spender' | 'oracle' | 'quitter' | 'restart1' | 'restart2' | 'restart3';
+type OwnBotId = 'owner' | 'ownerR2' | 'ownerMax' | 'ownerMaxR2';
+type BotId = 'random' | 'steady' | 'typer' | 'spender' | 'oracle' | 'quitter' | 'restart1' | 'restart2' | 'restart3' | OwnBotId;
 
 /**
  * The army bots (doc 64 v2 §13.2). Each plays whole runs through the
@@ -567,6 +572,13 @@ type BotId = 'random' | 'steady' | 'typer' | 'spender' | 'oracle' | 'quitter' | 
  *   the army is the favourite.
  * - `quitter`: steady, cashing out at one heart or before the Final.
  * - `restartK`: steady, cashing out after bout K to start again (the farm).
+ * - `owner`: steady, opening with one of its own (doc 64 §15.5): the
+ *   strongest that fits of a seeded, ordinary roster of 12 (`own-bots.ts`).
+ *   With none that fits it takes Marowak's offer.
+ * - `ownerMax`: steady with the best case of its own, as the starter or held
+ *   for bout 4, whichever its private sims prefer (`ownKnowledge`).
+ * - `ownerR2`, `ownerMaxR2`: those two cashing out after bout 2 to start
+ *   again. Bout 4 never comes for the second, so its other pick is bout 2's.
  */
 const ALL_BOTS: BotId[] = [
     'random',
@@ -578,7 +590,12 @@ const ALL_BOTS: BotId[] = [
     'restart1',
     'restart2',
     'restart3',
+    'owner',
+    'ownerR2',
+    'ownerMax',
+    'ownerMaxR2',
 ];
+const bringsOwn = (bot: BotId): bot is OwnBotId => bot.startsWith('owner');
 const BOTS = (process.env['COLOSSEUM_BOTS']?.split(',') as BotId[] | undefined) ?? ALL_BOTS;
 /** The runs per bot a check needs before its verdict counts (doc 64 §13.2). */
 const FULL_RUNS = 2000;
@@ -594,6 +611,89 @@ const ORACLE_BUY_GAIN = 0.05;
 const MENU_SECONDS_PER_BOUT = 30;
 /** Seconds a run costs besides its bouts: the gate, the start panel, the end. An assumption. */
 const MENU_SECONDS_PER_RUN = 20;
+
+// ─── runs: the bots that bring their own (doc 64 §15.5) ────────────────────
+
+/** Cards the best builds are ranked on, and the whole runs each plan of `ownerMax` is tried on: seeds of their own, never a measured run's. */
+const SCREEN_SALT = 0x5c4ee;
+const TRIAL_SALT = 0x741a1;
+const TRIAL_RUNS = Number(process.env['COLOSSEUM_TRIAL_RUNS'] ?? 80);
+
+/** When the best case joins (0-based bout), and the builds it chooses from, best first. */
+interface OwnPlan {
+    bout: number;
+    builds: BestBuild[];
+}
+
+interface OwnKnowledge {
+    pool: OrdinaryPool;
+    plans: Partial<Record<BotId, OwnPlan>>;
+    /** What each plan's trial netted, for the report. */
+    trials: string[];
+}
+
+/**
+ * The share of the reference bouts `at` won with this build in place of the
+ * army's member `slot`, one sim a card. One that opens a run is ranked on
+ * later bouts, where it also fights: nearly every strong one wins bout 1.
+ */
+function screenShare(cards: readonly { bout: number; m: ColosseumMatchup }[][], at: readonly number[], slot: 'first' | 'last') {
+    return (b: BestBuild, from: number, to: number): number => {
+        let won = 0;
+        for (let i = from; i < to; i++) {
+            const { m } = cards[i]![at[i % at.length]!]!;
+            const k = slot === 'first' ? 0 : m.red.length - 1;
+            const red = m.red.map((f, j) => (j === k ? { species: b.species, level: f.level, moves: [...b.moves] } : f));
+            const w = new ColosseumSim({ ...m, red }, { seed: mixSeed(SCREEN_SALT, i) }).run().winner;
+            won += w === 'red' ? 1 : w === null ? 0.5 : 0;
+        }
+        return won / Math.max(1, to - from);
+    };
+}
+
+async function ownKnowledge(bankData: ColosseumBank, bots: readonly BotId[]): Promise<OwnKnowledge> {
+    const out: OwnKnowledge = { pool: bots.some(b => b === 'owner' || b === 'ownerR2') ? await ordinaryPool() : [], plans: {}, trials: [] };
+    if (!bots.some(b => b === 'ownerMax' || b === 'ownerMaxR2')) return out;
+    const cards = Array.from({ length: SCREEN_CARDS }, (_, i) => referenceBouts(bankData, SCREEN_SALT + i));
+    const plan = async (bout: number, at: readonly number[], slot: 'first' | 'last'): Promise<OwnPlan> => ({
+        bout,
+        builds: await bestBuilds(ownSizeLimit(bout), armyLevelFor(bout), screenShare(cards, at, slot)),
+    });
+    const starter = await plan(0, [2, 4], 'first');
+    const choose = (bot: BotId, plans: readonly OwnPlan[]) => {
+        const scored = plans.map(p => {
+            const trial = { ...out, plans: { [bot]: p } };
+            const xs = Array.from({ length: TRIAL_RUNS }, (_, i) => playRun(bot, bankData, mixSeed(TRIAL_SALT, i), trial));
+            return { p, net: mean(xs.map(netOf)), nets: xs.map(netOf) };
+        });
+        const best = scored.reduce((a, b) => (b.net > a.net ? b : a));
+        out.plans[bot] = best.p;
+        out.trials.push(
+            `${bot}: ` + scored.map(x => `${x.p.bout === 0 ? 'as the starter' : `held for bout ${x.p.bout + 1}`} nets ${x.net.toFixed(0)} ±${(1.96 * se(x.nets)).toFixed(0)}`).join(', ') +
+                ` over ${TRIAL_RUNS} trial runs; it plays ${best.p.bout === 0 ? 'the starter' : `bout ${best.p.bout + 1}`}`,
+            `  builds: ${best.p.builds.slice(0, 5).map(b => `${b.species} (${b.moves.join(', ')})`).join('; ')}`,
+        );
+    };
+    if (bots.includes('ownerMax')) choose('ownerMax', [starter, await plan(C.recruitTierFrom.giants, [3, 4, 5], 'last')]);
+    if (bots.includes('ownerMaxR2')) choose('ownerMaxR2', [starter, await plan(1, [1], 'last')]);
+    return out;
+}
+
+/** The one of its own a bot brings at this pick, by the game's own rule (`ownRefusal`), or null for Marowak's offers. */
+function ownChoice(r: ArmyReceipt, ctx: BotContext): OwnEntry | null {
+    const pick = armyOwnPick(r, ctx.bank);
+    if (!pick) return null;
+    const fits = (e: OwnEntry) => ownRefusal(e, pick) === null;
+    if (ctx.bot === 'owner' || ctx.bot === 'ownerR2') {
+        if (pick.bout !== 0) return null;
+        const mine = ordinaryRoster(ctx.own.pool, ctx.runSeed).filter(fits);
+        const level = armyLevelFor(pick.bout);
+        return mine.length ? mine.reduce((a, b) => (strength(b.species, level) > strength(a.species, level) ? b : a)) : null;
+    }
+    const plan = ctx.own.plans[ctx.bot];
+    if (!plan || plan.bout !== pick.bout) return null;
+    return plan.builds.map(buildEntry).find(fits) ?? null;
+}
 
 interface BoutLog {
     bout: number;
@@ -621,6 +721,8 @@ interface RunOutcome {
     legendaries: number;
     /** The army's size when the run ended. */
     army: number;
+    /** The one of its own it brought, and the bout it joined for (0-based). */
+    own?: { species: string; bout: number };
 }
 
 function ok(result: ArmyStepResult): ArmyReceipt {
@@ -642,7 +744,11 @@ interface BotContext {
     bank: ColosseumBank;
     rng: () => number;
     runSeed: number;
+    own: OwnKnowledge;
 }
+
+/** What a bot that brings nobody knows of its own Pokémon. */
+const NO_OWN: OwnKnowledge = { pool: [], plans: {}, trials: [] };
 
 const outcomeOf = (w: 'red' | 'blue' | null): BoutOutcome => (w === null ? 'draw' : w === 'red' ? 'win' : 'lose');
 
@@ -787,12 +893,12 @@ const USES_ITEMS: ReadonlySet<BotId> = new Set(['random', 'spender', 'oracle']);
 
 function cashesOut(r: ArmyReceipt, bot: BotId): boolean {
     if (bot === 'quitter') return r.run.bout === FINAL_BOUT || (r.run.hearts <= 1 && r.run.bout > 0);
-    const k = bot === 'restart1' ? 1 : bot === 'restart2' ? 2 : bot === 'restart3' ? 3 : 0;
+    const k = bot === 'restart1' ? 1 : bot === 'restart2' || bot === 'ownerR2' || bot === 'ownerMaxR2' ? 2 : bot === 'restart3' ? 3 : 0;
     return k > 0 && r.run.bout >= k;
 }
 
-function playRun(bot: BotId, bankData: ColosseumBank, runSeed: number): RunOutcome {
-    const ctx: BotContext = { bot, bank: bankData, rng: mulberry32(mixSeed(runSeed, 0xb07)), runSeed };
+function playRun(bot: BotId, bankData: ColosseumBank, runSeed: number, own: OwnKnowledge): RunOutcome {
+    const ctx: BotContext = { bot, bank: bankData, rng: mulberry32(mixSeed(runSeed, 0xb07)), runSeed, own };
     const bellSeeds = mulberry32(mixSeed(runSeed, 0x5ea1));
     const day: ColosseumDay = { dayKey: 'harness', net: 0 };
     let r = ok(startArmyRunReceipt(null, day, runSeed, bankData, C.entryFee));
@@ -802,9 +908,14 @@ function playRun(bot: BotId, bankData: ColosseumBank, runSeed: number): RunOutco
     let stallSpent = 0;
     let legendaries = 0;
     let payout = 0;
+    let brought: RunOutcome['own'];
     while (!r.run.over) {
         const phase = armyPhase(r);
-        if (phase === 'starter') {
+        const mine = ownChoice(r, ctx);
+        if (mine) {
+            brought = { species: mine.species, bout: r.run.bout };
+            r = ok(chooseArmyOwn(r, expect(r), mine, bankData, day));
+        } else if (phase === 'starter') {
             r = ok(chooseArmyStarter(r, expect(r), starterChoice(r, ctx), bankData, day));
         } else if (phase === 'recruit') {
             r = ok(recruitArmy(r, expect(r), recruitChoice(r, ctx), bankData, day));
@@ -881,24 +992,27 @@ function playRun(bot: BotId, bankData: ColosseumBank, runSeed: number): RunOutco
             break;
         }
     }
-    return { bot, fee, payout, end: r.run.endReason ?? 'cashOut', bouts, bet, stallSpent, legendaries, army: r.run.army.length };
+    return { bot, fee, payout, end: r.run.endReason ?? 'cashOut', bouts, bet, stallSpent, legendaries, army: r.run.army.length, ...(brought ? { own: brought } : {}) };
 }
 
 /** The run seeds every bot plays: the same cards and starters for each (common random numbers). */
 const runSeed = (i: number) => mixSeed(0x2a0e, i);
 
-function runs(): void {
+async function runs(): Promise<void> {
     const bankData = loadBank();
+    const own = await ownKnowledge(bankData, BOTS);
     const out: RunOutcome[] = [];
     let job = 0;
     for (const bot of BOTS) {
         const n = bot === 'oracle' ? Math.min(RUNS, ORACLE_RUNS) : RUNS;
         for (let i = 0; i < n; i++) {
             if (!mine(job++)) continue;
-            out.push(playRun(bot, bankData, runSeed(i)));
+            out.push(playRun(bot, bankData, runSeed(i), own));
         }
     }
     writeJson(`runs.${SHARD}.json`, out);
+    // Every shard finds the same plans, so one of them speaks for all.
+    if (SHARD === 0) writeJson('own-trials.json', own.trials);
 }
 
 const minutesOf = (o: RunOutcome) => (MENU_SECONDS_PER_RUN + o.bouts.reduce((s, b) => s + MENU_SECONDS_PER_BOUT + b.playMs / 1000, 0)) / 60;
@@ -1023,6 +1137,30 @@ function mergeRuns(): void {
         );
     }
 
+    // The bots that bring one of their own, beside steady (doc 64 §15.5): reported, not capped.
+    const owners = bots.filter(b => bringsOwn(b));
+    if (owners.length) {
+        lines.push('');
+        lines.push('Their own Pokémon (doc 64 §15.5): runs that brought one, win share of the bouts played, and what came most');
+        lines.push('bot        brought  opener  bout 2  bout 3  bout 4  bout 5   Final  reach F  champion  mean net  net/min  most brought');
+        for (const bot of [...(steady.length ? ['steady' as const] : []), ...owners]) {
+            const xs = of(bot);
+            const counts = new Map<string, number>();
+            for (const o of xs) if (o.own) counts.set(o.own.species, (counts.get(o.own.species) ?? 0) + 1);
+            const most = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3);
+            const net = summary[bot] as { meanNet: number; netPerMinute: number; reachFinal: number; champion: number };
+            const share = Array.from({ length: C.bouts }, (_, b) => {
+                const played = xs.flatMap(o => o.bouts.filter(x => x.bout === b));
+                return (played.length ? pct(played.filter(x => x.outcome === 'win').length / played.length) : '—').padStart(6);
+            });
+            lines.push(
+                `${bot.padEnd(10)} ${pct(xs.filter(o => o.own).length / xs.length).padStart(7)}  ${share.join('  ')}  ${pct(net.reachFinal).padStart(7)}  ${pct(net.champion).padStart(8)}` +
+                    `  ${net.meanNet.toFixed(0).padStart(8)}  ${net.netPerMinute.toFixed(1).padStart(7)}  ${most.map(([species, n]) => `${species} ${pct(n / xs.length)}`).join(', ') || '—'}`,
+            );
+        }
+        for (const line of JSON.parse(readFileSync(join(OUT, 'own-trials.json'), 'utf8')) as string[]) lines.push(`  ${line}`);
+    }
+
     // Best case: a run, and a day under the cap.
     lines.push('');
     lines.push('Best case');
@@ -1088,7 +1226,15 @@ function mergeRuns(): void {
     if (r1) checks.push({ name: 'restart1 loses Poké', target: '< 0', value: r1.meanNet.toFixed(0), pass: r1.meanNet < 0 });
     checks.push({ name: 'every run pays at most the ceiling', target: `≤ ${ceiling}`, value: String(bestPay), pass: bestPay <= ceiling });
     checks.push({ name: 'a run cannot reach the daily cap', target: `ceiling < ${C.dailyNetWinCap}`, value: String(ceiling), pass: ceiling < C.dailyNetWinCap });
-    const drawRate = everyBout.filter(x => x.outcome === 'draw').length / Math.max(1, everyBout.length);
+    // The farm, for a player who brings one of their own (doc 64 §15.5).
+    for (const [farm, plays] of [['ownerR2', 'owner'], ['ownerMaxR2', 'ownerMax']] as const) {
+        const f = s(farm);
+        const p = s(plays);
+        if (f && p) checks.push({ name: `${farm} earns less a minute than ${plays}`, target: `< ${p.netPerMinute.toFixed(1)}/min`, value: `${f.netPerMinute.toFixed(1)}/min`, pass: f.netPerMinute < p.netPerMinute });
+    }
+    // The bots that bring nobody, as before the others joined.
+    const nobodys = all.filter(o => !bringsOwn(o.bot)).flatMap(o => o.bouts);
+    const drawRate = nobodys.filter(x => x.outcome === 'draw').length / Math.max(1, nobodys.length);
     checks.push({ name: 'draw rate', target: '< 3%', value: pct(drawRate), pass: drawRate < 0.03 });
     lines.push('');
     lines.push('Targets (§13.2)');
@@ -1120,7 +1266,7 @@ const ITEM_SIMS = Number(process.env['COLOSSEUM_ITEM_SIMS'] ?? 100);
 /** Steady's army on bout `b` of the card, if it won every bout before: no sims needed to build it. */
 function referenceBouts(bankData: ColosseumBank, i: number): { bout: number; m: ColosseumMatchup }[] {
     const seed = mixSeed(0x17e5, i);
-    const ctx: BotContext = { bot: 'steady', bank: bankData, rng: mulberry32(seed), runSeed: seed };
+    const ctx: BotContext = { bot: 'steady', bank: bankData, rng: mulberry32(seed), runSeed: seed, own: NO_OWN };
     const day: ColosseumDay = { dayKey: 'items', net: 0 };
     let r = ok(startArmyRunReceipt(null, day, seed, bankData, C.entryFee));
     const out: { bout: number; m: ColosseumMatchup }[] = [];

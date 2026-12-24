@@ -33,6 +33,10 @@ const MARKED: readonly { piece: string; file: string; tag: RegExp }[] = [
     { piece: 'the touch deck\'s stick', file: 'features/dungeon/ui/touch-controls/touch-controls.component.ts', tag: /class="stick-base"/ },
     { piece: 'the touch deck\'s face buttons', file: 'features/dungeon/ui/touch-controls/touch-controls.component.ts', tag: /class="diamond"/ },
     { piece: 'the hub menu', file: 'features/town/ui/hub-menu/hub-menu.component.ts', tag: /class="ground-menu[\s"]/ },
+    { piece: 'the Colosseum picker in the band sheet', file: 'features/colosseum/ui/army-picker/colosseum-army-picker.component.ts', tag: /class="picker / },
+    { piece: 'the Colosseum steps, result, Kit and Log in the band sheet', file: 'features/colosseum/ui/colosseum-hud.component.ts', tag: /class="column / },
+    { piece: 'the Colosseum control and item panels in the band sheet', file: 'features/colosseum/ui/colosseum-hud.component.ts', tag: /class="hop-wrap / },
+    { piece: 'the Colosseum placement in the band sheet', file: 'features/colosseum/ui/placement/colosseum-placement.component.ts', tag: /class="placement / },
     { piece: 'the hub clock', file: 'features/town/ui/hub-clock/hub-clock.component.ts', tag: /class="hub-clock"/ },
 ];
 

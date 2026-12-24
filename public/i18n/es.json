@@ -469,10 +469,13 @@
             "status-cancelled": "Cancelado",
             "withdraw-title": "¿Retirar tu SOS?",
             "withdraw-body": "Se retirará tu SOS y se aplicará la penalización por derrota.",
+            "withdraw-body-held": "Se retirará tu SOS. Pierdes los {{money}} Poké que lleva tu equipo y la mitad de cada pila de objetos de su bolsa. Los Poké de tu monedero y del banco están a salvo.",
             "withdraw-claimed": "{{name}} está en camino. Se retirará tu SOS y se aplicará la penalización por derrota.",
+            "withdraw-claimed-held": "{{name}} está en camino. Se retirará tu SOS. Pierdes los {{money}} Poké que lleva tu equipo y la mitad de cada pila de objetos de su bolsa. Los Poké de tu monedero y del banco están a salvo.",
             "withdraw": "Retirar SOS",
             "withdraw-unavailable": "No se pudo retirar tu SOS porque no se pudo contactar con el gremio. Tu equipo sigue esperando y no se ha perdido nada. Inténtalo de nuevo.",
             "keep-waiting": "Seguir esperando",
+            "wallet-back": "Tus {{banked}} Poké del pueblo están a salvo en el Banco de Persian. Tu equipo cayó con {{held}} Poké, que vuelven a estar en tu monedero.",
             "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
             "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
@@ -548,7 +551,9 @@
             "sos": {
                 "title": "¿Enviar un SOS?",
                 "body-board": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. ¿Publicar un SOS en el tablón para que otro jugador venga a salvarte? Si abandonas, se aplica la penalización normal por caer.",
+                "body-board-held": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. ¿Publicar un SOS en el tablón para que otro jugador venga a salvarte? Los {{money}} Poké que llevas se quedan con tu equipo. Los recuperas al continuar tras un rescate, y los pierdes si te rindes o si no viene nadie. Si abandonas ahora, los pierdes, y también la mitad de cada pila de objetos de tu bolsa.",
                 "body-guest": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. El tablón de rescates requiere iniciar sesión, así que tu SOS saldrá como un código: dáselo a un amigo que tenga el juego y podrá venir a buscarte. Si abandonas, se aplica la penalización normal por caer.",
+                "body-guest-held": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. El tablón de rescates requiere iniciar sesión, así que tu SOS saldrá como un código: dáselo a un amigo que tenga el juego y podrá venir a buscarte. Los {{money}} Poké que llevas se quedan con tu equipo. Los recuperas al continuar tras un rescate, y los pierdes si te rindes. Si abandonas ahora, los pierdes, y también la mitad de cada pila de objetos de tu bolsa.",
                 "post": "Publicar SOS",
                 "code": "Obtener un código",
                 "abandon": "Abandonar",
@@ -573,8 +578,10 @@
             "ended": {
                 "expired-title": "No llegó ningún rescate…",
                 "expired-body": "El SOS caducó. Tu equipo volvió a casa y se aplica la penalización por caer.",
+                "expired-body-held": "El SOS caducó. Tu equipo volvió a casa sin los {{money}} Poké que llevaba y sin la mitad de cada pila de objetos de su bolsa.",
                 "withdrawn-title": "SOS retirado",
                 "withdrawn-body": "Tu SOS se retiró. Tu equipo volvió a casa y se aplica la penalización por caer.",
+                "withdrawn-body-held": "Tu SOS se retiró. Tu equipo volvió a casa sin los {{money}} Poké que llevaba y sin la mitad de cada pila de objetos de su bolsa.",
                 "offer-back": "Tu oferta, {{item}}, volvió al almacén.",
                 "ok": "Aceptar",
                 "close": "Cerrar"
@@ -1203,7 +1210,7 @@
                     "body": "Tienes una expedición en pausa allí (S{{floor}}). Si los sigues, primero se mandan al almacén los objetos que llevabas.",
                     "confirm": "Mandar objetos al almacén y seguir",
                     "cancel": "Quedarse aquí",
-                    "money": "Los {{money}} Poké que encontró van a tu monedero."
+                    "money": "Los {{money}} Poké que lleva van a tu monedero."
                 },
                 "raid_week": {
                     "1": "Tu compañero está en la incursión de otra semana distinta a la que muestra tu juego.",
@@ -1235,7 +1242,7 @@
                     "unknown": "Tu expedición en {{dungeon}} no puede continuar en esta versión del juego.",
                     "spent": "Tu expedición en {{dungeon}} ha terminado: su historia ya se ha contado.",
                     "items": "Los objetos que llevaba ({{count}}) han vuelto a tu bolsa, y lo que no cabía ha ido al almacén.",
-                    "money": "Los {{money}} Poké que encontró están en tu cartera."
+                    "money": "Los {{money}} Poké que llevaba están en tu cartera."
                 }
             },
             "rescue": {
@@ -11738,6 +11745,7 @@
                     "starter": "Inicial",
                     "recruit": "Recluta",
                     "defeated": "Rival vencido",
+                    "own": "Tuyo",
                     "opponent": "Rival"
                 }
             },
@@ -17219,6 +17227,7 @@
             "floor": "B{{floor}}F",
             "pit-level": "Copias de Nv. {{level}}",
             "belly": "barriga {{belly}}",
+            "poke": "Lleva {{money}} Poké",
             "awaiting": "🆘 esperando rescate",
             "rescued": "💖 ¡rescatado!",
             "rescued-by": "💖 ¡rescatado por {{name}}!",
@@ -22030,6 +22039,16 @@
             "place_line": "Un pueblo, sin mazmorras.",
             "place_empty": "Aquí no hay mazmorras. Visita {{place}} para entrar a pie."
         },
+        "materials": {
+            "heading": "Materiales",
+            "count_one": "1 material",
+            "count_many": "{{count}} materiales",
+            "band": {
+                "common": "Comunes",
+                "uncommon": "Menos comunes",
+                "rare": "Raros"
+            }
+        },
         "wildlife": {
             "loading": "Comprobando qué Pokémon viven aquí…",
             "heading": "Fauna local",
@@ -22663,6 +22682,8 @@
             "generatorKeyHint": "Activado, Esc en un piso abre el generador de mazmorras en lugar del menú.",
             "netcodeLog": "Registro de red",
             "netcodeLogHint": "Imprime las líneas [MPSync] en la consola. window.__mpDebug en la consola lo anula.",
+            "yardPieces": "Decorar el patio",
+            "yardPiecesHint": "Amuebla el patio con las piezas de los packs de arte. Las visitas aún no las ven. Recarga la página para verlo.",
             "classicCamp": "Arte antiguo",
             "classicCampHint": "Desactiva los packs de arte: vuelven el campamento, las flores, la casa y la tienda de antes. Recarga la página para verlo.",
             "offsetOverlay": "Puntos de desplazamiento",
@@ -22897,7 +22918,8 @@
                 "startOver": "Empezar de nuevo",
                 "take": "Recoger / dejar",
                 "save": "Guardar",
-                "discard": "Descartar"
+                "discard": "Descartar",
+                "done": "Listo"
             },
             "page": "Página {{page}} de {{pages}}",
             "partOf": "Parte de: {{set}}",
@@ -22920,7 +22942,8 @@
             "body": "Has cambiado esta sala y no la has guardado.",
             "save": "Guardar",
             "discard": "Descartar",
-            "stay": "Seguir decorando"
+            "stay": "Seguir decorando",
+            "yardBody": "Has cambiado tu patio y no lo has guardado."
         },
         "wares": {
             "open": "Abrir el Bazar de Sudowoodo (vista previa)",
@@ -23207,6 +23230,17 @@
                 }
             }
         },
+        "yard": {
+            "name": "Tu patio",
+            "tab": "Jardín",
+            "garden": "Mover los arriates",
+            "gardenInfo": "Los arriates de flores y bayas, y los objetos de exterior que ya tenías, se mueven en el editor del jardín. Los objetos nuevos no se pueden colocar encima.",
+            "indoors": "{{name}} necesita una pared o un techo, así que no puede ir fuera.",
+            "choose": "Elige un mueble de tu patio para verlo aquí.",
+            "whole": "Todo el patio",
+            "track": "Seguir este patio",
+            "trackInfo": "Todo lo de tu patio que vende Sudowoodo queda marcado en la tienda, y la tienda te dice cuánto está a la venta cada día."
+        },
         "stay": {
             "title": "Tu casa",
             "tab": "En casa",
@@ -23242,6 +23276,11 @@
         "visit": {
             "title": "La casa de {{team}}",
             "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro usa lo que hay delante, Q y E giran la vista, más y menos acercan y alejan."
+        },
+        "titlePlace": "Decorando: {{name}}. Elegir otro lugar",
+        "discard": {
+            "title": "¿Descartar todos los cambios?",
+            "body": "Todo lo que has cambiado desde la última vez que guardaste vuelve a como estaba. No se puede deshacer."
         }
     },
     "site_home": {
