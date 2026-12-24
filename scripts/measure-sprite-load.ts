@@ -58,6 +58,7 @@ import { SOUTH_STATIONS } from '../src/app/features/town/scenes/district/landing
 import type { DistrictStationDef } from '../src/app/core/scenes/district-kit/district-stations.ts';
 import { getPMDSpriteInfo } from '../src/app/shared/lib/pokemon-data/pmd-species-adapter.ts';
 import { assetBase } from './assets/asset-base.ts';
+import { substituteVariantOf } from '../src/app/shared/lib/sprites/substitute-doll.ts';
 
 const ASSET_BASE = assetBase();
 const CONCURRENCY = 16;
@@ -89,7 +90,9 @@ function fetchManifest(id: string): Promise<Manifest> {
     if (cached) return cached;
     const pending = fetch(`${ASSET_BASE}/sprites/${id}/manifest.json`).then(async res => {
         if (!res.ok) throw new Error(`manifest ${id}: HTTP ${res.status}`);
-        return (await res.json()) as Manifest;
+        const manifest = (await res.json()) as Manifest;
+        // The Substitute is drawn as the doll, whatever default its manifest names.
+        return { ...manifest, default_variant: substituteVariantOf(manifest) ?? manifest.default_variant };
     });
     manifestCache.set(id, pending);
     return pending;

@@ -181,8 +181,9 @@ describe('the Vow page in the story box', () => {
     });
 
     it('writes at once under Reduce motion, with one pen stroke and no slide', async () => {
-        setReducedMotionOverride(true);
         const box = render([prompt(vowChoice({}))]);
+        // After the render: the settings service it starts lays the player's own choice.
+        setReducedMotionOverride(true);
         await box.settle(1000);
         box.host.querySelector<HTMLButtonElement>('.choice-option')!.click();
         box.fixture.detectChanges();
