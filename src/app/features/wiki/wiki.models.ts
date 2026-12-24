@@ -157,6 +157,11 @@ export interface WikiSection {
      * first: what to know before reading on.
      */
     inShort?: readonly [string, string];
+    /**
+     * A tool the reader draws above the topics, named by kind: `move-list` is
+     * every move with its filters (`move-list/`), its own `@defer` chunk.
+     */
+    tool?: 'move-list';
     /** The game files a section is written from, shown in a disclosure. Paths are app-relative. */
     sources: readonly string[];
     topics: readonly WikiTopic[];

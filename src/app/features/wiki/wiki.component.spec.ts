@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { NEVER } from 'rxjs';
 import { onTestFinished } from 'vitest';
-import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SEARCH_LIMIT, WikiComponent } from './wiki.component';
 import { WIKI_SECTIONS } from './wiki.content';
@@ -10,6 +12,7 @@ import { boardDepthLines } from './lib/board-depth';
 import { WIKI_MEDIA } from './wiki-media';
 import { WikiVotesService } from './wiki-votes/wiki-votes.service';
 import { searchWiki } from './lib/wiki-search';
+import { WikiMoveLearnersService } from './move-list/move-learners.service';
 import { PatchNotesService } from './wiki-patch-notes/patch-notes.service';
 import { keyEchoTranslation } from '../../../testing/fakes/translation';
 import { PlantingGuideService } from '../home/services/planting-guide.service';
@@ -451,6 +454,43 @@ describe('WikiComponent', () => {
                 link.remove();
             }
         } finally { fixture.destroy(); }
+    }, RENDER_TIMEOUT_MS);
+
+    it('opens the move a link names, on /wiki and in the Journal, and goes to it unless the reader has moved on', async () => {
+        const originalUrl = location.href;
+        onTestFinished(() => history.replaceState(null, '', originalUrl));
+        for (const [embedded, leaves] of [[false, false], [true, false], [false, true]]) {
+            const label = `${embedded ? 'in the Journal' : 'on /wiki'}${leaves ? ', left' : ''}`;
+            TestBed.resetTestingModule();
+            await TestBed.configureTestingModule({
+                imports: [WikiComponent],
+                providers: [
+                    ...stubs,
+                    { provide: TranslateService, useValue: { onLangChange: NEVER } },
+                    { provide: WikiMoveLearnersService, useValue: { species: async () => [], load: async () => new Map() } },
+                ],
+            }).compileComponents();
+            history.replaceState(null, '', embedded ? '/' : '/wiki#moves?move=flamethrower');
+            const fixture = TestBed.createComponent(WikiComponent);
+            drawOnly(fixture, 'moves');
+            if (embedded) {
+                fixture.componentRef.setInput('embedded', true);
+                fixture.componentRef.setInput('section', 'moves?move=flamethrower');
+            }
+            const root: HTMLElement = fixture.nativeElement;
+            document.body.append(root);
+            fixture.detectChanges(); await fixture.whenStable();
+            // The section first: the list is still on its way.
+            expect(document.activeElement, label).toBe(root.querySelector('#moves'));
+            if (leaves) root.querySelector<HTMLElement>('#wiki-top')!.focus();
+            const [list] = await fixture.getDeferBlocks();
+            await list.render(DeferBlockState.Complete);
+            fixture.detectChanges(); await fixture.whenStable();
+            const move = root.querySelector<HTMLElement>('#moves-list-flamethrower')!;
+            expect(move.getAttribute('aria-expanded'), label).toBe('true');
+            expect(document.activeElement, label).toBe(leaves ? root.querySelector('#wiki-top') : move);
+            fixture.destroy();
+        }
     }, RENDER_TIMEOUT_MS);
 
     it('scrolls an embedded reader only in its declared parent region and releases hash listeners', async () => {

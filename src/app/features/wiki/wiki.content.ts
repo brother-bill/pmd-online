@@ -2765,6 +2765,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'moves', title: 'Moves: what works and what does not',
         summary: 'The game performs most generation-9 moves. The rest are never taught or used.',
+        tool: 'move-list',
         sources: [
             'src/app/features/dungeon/lib/turn-system/move-support.ts',
             'src/app/features/dungeon/lib/turn-system/range-resolver.ts',
