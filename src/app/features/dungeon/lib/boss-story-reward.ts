@@ -78,3 +78,10 @@ export const BOSS_REWARD_GIVEN_KEY = 'story.boss-reward.given';
 
 /** The guardian template's chest line when its savings went to an earlier clear. */
 export const GUARDIAN_CHEST_EMPTY_KEY = 'story.guardian.chest.empty';
+
+/**
+ * The same line on a save that told the guardian to keep its savings
+ * (`bidoof-savings` = `refuse`): nothing ever went to the player, so the
+ * empty box must not say it did.
+ */
+export const GUARDIAN_CHEST_KEPT_KEY = 'story.guardian.chest.kept';

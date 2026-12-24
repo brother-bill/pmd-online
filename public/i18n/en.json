@@ -3631,7 +3631,8 @@
                 "2": "{{species}}'s life savings!",
                 "3": "({{money}} Poké)",
                 "4": "Well alrighty then...",
-                "empty": "...nothing! {{species}}'s life savings went to you on your first clear."
+                "empty": "...nothing! {{species}}'s life savings went to you on your first clear.",
+                "kept": "...nothing! You let {{species}} keep its life savings on your first clear."
             },
             "voice": {
                 "magma-cavern-pit": {
