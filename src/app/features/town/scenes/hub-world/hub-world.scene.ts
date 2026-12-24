@@ -405,7 +405,7 @@ import { peerFacing, townPose } from '../../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { followRunIn, TownRunFollow } from '../district/town-run-follow';
 import { setOutIn } from './set-out-handoff';
-import { carriedRescues, startCarriedRescues, unstartedClaims } from './carried-rescue-start';
+import { carriedClaims, carriedRescues, startCarriedRescues, unstartedClaims } from './carried-rescue-start';
 import { mountNoticeBoard, preloadNoticeBoard } from '../../../../core/scenes/district-kit/notice-board-prop';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { GateStepInLatch, gateStepInZone } from './gate-step-in';
@@ -6401,8 +6401,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // claimer as it reopens the job), but the job is usually still on the
         // board, and its seed is the fallen run's all the same. Reaching the
         // marker then offers the claim again (`offerRescueReclaim`).
-        const claimed = mine.find(j => j.status === 'claimed' && j.dungeonId === dungeonId);
-        const job = claimed ?? (await this.gatheringLine.during(this.rescue.listOpen())).find(j => carried.has(j.id));
+        // With several carried, the first `mine` answers is the one played.
+        const job = carriedClaims(mine, carried)[0] ?? (await this.gatheringLine.during(this.rescue.listOpen())).find(j => carried.has(j.id));
         if (!job) return null;
         const seed = Number(job.seed);
         if (!Number.isFinite(seed)) return null;
