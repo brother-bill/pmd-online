@@ -172,11 +172,11 @@ async function reach(page, touch, note) {
         });
         await cdp.detach();
     } else {
-        await run('the wheel', 24, async () => {
+        await run('the wheel', 80, async i => {
             const at = await middle();
             if (!at) return;
             await page.mouse.move(at.x, at.y);
-            await page.mouse.wheel(0, Math.max(20, at.h * 0.4));
+            await page.mouse.wheel(0, Math.max(12, at.h * 0.15) * (i < 40 ? 1 : -1));
         });
         await page.mouse.move(page.viewportSize().width / 2, page.viewportSize().height / 2);
     }
