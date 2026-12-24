@@ -6,6 +6,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { COLOSSEUM_BGM } from '../../../shared/config/music-registry';
 import { AppEvents } from '../../../shared/events';
 import { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
+import { shadowSizeOf } from '../../../shared/config/entity-shadow.config';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { PokemonSpriteManager } from '../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -616,7 +617,7 @@ export class ColosseumScene extends BaseScene {
             missing.map(async need => {
                 const manager = await this.loadCrowdSheet(need.species, need.shiny);
                 const atlas = manager?.getAnimTextureKey('Idle');
-                if (atlas && this.textures.exists(atlas)) this.crowdSheets.set(crowdSheetKey(need), { atlas });
+                if (atlas && this.textures.exists(atlas)) this.crowdSheets.set(crowdSheetKey(need), { atlas, shadow: shadowSizeOf(manager!.getPokemonId(), manager!.getCurrentVariantId()) });
                 else this.crowdSheetsFailed.add(crowdSheetKey(need));
             }),
         );
@@ -679,19 +680,7 @@ export class ColosseumScene extends BaseScene {
             west: PMD_DIRECTIONS.indexOf(STAND_FACING.west),
             east: PMD_DIRECTIONS.indexOf(STAND_FACING.east),
         };
-        this.crowd.seat(plan, this.crowdSheets, facing, P.crowdRowShrink, P.crowdRowDim, this.crowdShadowTexture());
-    }
-
-    /** A small soft shadow under each body, generated once. */
-    private crowdShadowTexture(): string {
-        const key = 'colosseum-crowd-shadow';
-        if (this.textures.exists(key)) return key;
-        const g = this.make.graphics({ x: 0, y: 0 }, false);
-        g.fillStyle(0x000000, 1);
-        g.fillEllipse(8, 3, 16, 6);
-        g.generateTexture(key, 16, 6);
-        g.destroy();
-        return key;
+        this.crowd.seat(plan, this.crowdSheets, facing, P.crowdRowShrink, P.crowdRowDim);
     }
 
     /** Marowak and Hitmonchan beside the gong, on the north apron. */

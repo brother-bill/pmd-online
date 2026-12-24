@@ -4,7 +4,7 @@ import { ANIMATION_FALLBACKS, FISHING_ANIMATION_FALLBACKS } from '../../config/s
 import type { OffsetData } from '../sprites/accessory-pose';
 import type { AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
 import { drawnVariantId } from '../sprites/sprite-variant';
-import { feetFromLowestOpaqueRow, feetFromShadow, opaqueHalfWidths, shadowWidthFromShadow, type RgbaBlock } from './pmd-billboard-math';
+import { feetFromLowestOpaqueRow, feetFromShadow, opaqueHalfWidths, type RgbaBlock } from './pmd-billboard-math';
 
 /**
  * SpriteCollab sheets for a three.js view (doc 44 §5.4, D8): the 3D view
@@ -47,8 +47,6 @@ export interface PmdAnimationSheet {
     readonly offsets?: OffsetData;
     /** Texels from the frame's bottom edge up to the ground contact. */
     readonly feetTexels: number;
-    /** How wide the species' `Shadow` blob is, texels (`shadowWidthFromShadow`); absent when the sheet ships none. */
-    readonly shadowTexels?: number;
     /**
      * How far the drawn body reaches left and right of the feet, texels, over
      * every frame (`opaqueHalfWidths`); absent when the sheet could not be read.
@@ -271,7 +269,6 @@ export class PmdSpriteSheets {
         this.textures.add(texture);
 
         const shadowBlock = this.shadowBlock(shadow);
-        const shadowTexels = shadowBlock ? shadowWidthFromShadow(shadowBlock) : null;
         return {
             name,
             texture,
@@ -281,7 +278,6 @@ export class PmdSpriteSheets {
             frames,
             offsets: offsets ?? undefined,
             feetTexels: this.feet(image, frames, frameSize.h, shadowBlock),
-            ...(shadowTexels === null ? {} : { shadowTexels }),
             ...(opaqueHalfTexels === null ? {} : { opaqueHalfTexels }),
         };
     }

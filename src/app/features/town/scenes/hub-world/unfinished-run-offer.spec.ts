@@ -67,6 +67,7 @@ function gateHub(states: PmdRunState[], answer: boolean | undefined) {
         run: { startRun: vi.fn(), startPitRun: vi.fn(), applyStoryDescent: vi.fn(), rerollFloorContents: vi.fn(), hasPinnedSeed: () => false },
         settleFloorBoosts: vi.fn(async () => undefined),
         layoutSeeds: { takeFresh: vi.fn(async () => ({ publicSeed: 1, layoutSeed: 1, layoutSource: 'offline' })) },
+        signalCarriedRescues: vi.fn(),
         changeScene: vi.fn(async () => undefined),
     }) as Record<string, ReturnType<typeof vi.fn> & Record<string, ReturnType<typeof vi.fn>>>;
     const call = <A extends unknown[]>(name: string, ...args: A) =>

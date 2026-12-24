@@ -30,7 +30,8 @@ function harness() {
                 provide: SaveService,
                 useValue: {
                     getTownRecords: async () => town,
-                    earnMoney: async (amount: number) => (money += amount),
+                    creditOwedPoke: async (rows: { amount: number }[]) => (money += rows.reduce((sum, row) => sum + row.amount, 0)),
+                    dropOwedPokeReceipts: async () => undefined,
                     mutateTownRecords: async <T>(fn: (current: Record<string, unknown>) => { patch: Record<string, unknown>; result: T }) => {
                         const { patch, result } = fn(town);
                         town = { ...town, ...patch };

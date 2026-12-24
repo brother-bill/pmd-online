@@ -53,6 +53,7 @@ import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
 import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
+import { SaveOpenPutAwayService } from './save-open-put-away';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
 import { SAVE_STORAGE_UNAVAILABLE_REPORT, saveStorageUnavailable, type SaveStorageUnavailable } from './save-storage-unavailable';
@@ -1110,6 +1111,7 @@ export class DatabaseService {
     private crashReports = inject(CrashReportService);
     private readonly closedSave = inject(SaveDatabaseClosedService);
     private readonly deletedSave = inject(SaveDatabaseDeletedService);
+    private readonly openPutAway = inject(SaveOpenPutAwayService);
     /** A parked run written or removed (`run-state-events.ts`). */
     private readonly runStateEvents = inject(RunStateEvents);
     /** A spec's own IndexedDB and name (`save-indexed-db.ts`); null in the app. */
@@ -1307,6 +1309,8 @@ export class DatabaseService {
 
     private async initDatabase(): Promise<boolean> {
         this.deletedSave.beginOpen();
+        // A page put away under the open reloads when it comes back.
+        const stopWatching = this.openPutAway.watch();
         try {
             const database = (await this.openUnlessDeleted(
                 openSaveDatabase({
@@ -1346,9 +1350,17 @@ export class DatabaseService {
             this._openFailure.set(null);
             this.resolveReady();
             // What a reopen is checked against; not on the boot's path.
-            void this.reopen.readAll();
+            void this.reopen.readAll().finally(stopWatching);
             return true;
         } catch (error) {
+            stopWatching();
+            if (this.openPutAway.interrupted()) {
+                // Not a save that would not open: the page reloads when it
+                // comes back (`save-open-put-away.ts`), so no dialog, no report.
+                this.deletedSave.endOpen('failed');
+                console.info('[save] the page was put away while the save was opening: it reloads when it comes back', error);
+                return false;
+            }
             const opened = toSaveDatabaseOpenError(error, null);
             const deleted = this.deletedSave.deletion() !== null || isSaveStorageDeletedError(error);
             const failure = deleted

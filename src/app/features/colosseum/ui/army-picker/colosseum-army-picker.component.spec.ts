@@ -8,8 +8,7 @@ import { MovePreviewComponent } from '../../../../shared/components/move-details
 import { ColosseumArmyPickerComponent } from './colosseum-army-picker.component';
 import {
     ARMY_PICKER_CARD_COLUMNS,
-    ARMY_PICKER_COLUMN_PX,
-    armyPickerGrid,
+    ARMY_PICKER_OFFER_COLUMNS,
     cardNickname,
     cardPortrait,
     pickLimit,
@@ -21,7 +20,8 @@ import {
 /**
  * The army picker (doc 64 v2 §1.3) as the player meets it: a move's
  * details by focus and by pointer, the portrait or its "?", the picks held to
- * the input, and the columns on a fixed grid. Rendered against the English
+ * the input, the choices three to a row, and the focus on Confirm once the pick
+ * is made. Rendered against the English
  * pack, so the words asserted are the words shipped.
  */
 
@@ -370,32 +370,108 @@ describe('ColosseumArmyPickerComponent', () => {
         });
     });
 
-    describe('the columns use a fixed grid', () => {
-        it('army, offers and opponent sit in fixed-width columns that cannot wrap', async () => {
+    describe('making the pick moves focus to Confirm', () => {
+        it('with one pick allowed, at once, and again when the pick is changed', async () => {
+            const { offer, click, confirm } = await setup(VIEW, { picks: 1 });
+            click(offer('o1'));
+            expect(document.activeElement).toBe(confirm());
+            offer('o3').focus();
+            click(offer('o3'));
+            expect(offer('o3').getAttribute('aria-pressed')).toBe('true');
+            expect(document.activeElement).toBe(confirm());
+        });
+
+        it('not when a card is unpicked: focus stays on it', async () => {
+            const { offer, click } = await setup(VIEW, { picks: 1 });
+            click(offer('o1'));
+            offer('o1').focus();
+            click(offer('o1'));
+            expect(offer('o1').getAttribute('aria-pressed')).toBe('false');
+            expect(document.activeElement).toBe(offer('o1'));
+        });
+
+        it('with two picks allowed, on the second, and not on a card refused after it', async () => {
+            const { offer, click, confirm } = await setup(VIEW, { picks: 2 });
+            offer('o0').focus();
+            click(offer('o0'));
+            expect(document.activeElement).toBe(offer('o0'));
+            click(offer('o1'));
+            expect(document.activeElement).toBe(confirm());
+            offer('o2').focus();
+            click(offer('o2'));
+            expect(offer('o2').getAttribute('aria-pressed')).toBe('false');
+            expect(document.activeElement).toBe(offer('o2'));
+        });
+    });
+
+    describe('the choices stand three to a row', () => {
+        const EIGHT: ArmyPickerCard[] = [
+            ...OFFERS.slice(0, 3),
+            ...['Geodude', 'Onix', 'Vulpix', 'Zubat', 'Oddish'].map(s => card(`f:${s}`, s, ['Tackle', 'Growl'], { source: 'defeated' })),
+        ];
+        const grid = (el: HTMLElement) => el.querySelector<HTMLElement>('[data-testid="army-picker-offers"]')!;
+        const region = (el: HTMLElement, name: string) => el.querySelector<HTMLElement>(`[data-region="${name}"] [data-pmd-scroll-region]`)!;
+
+        it.each([
+            { count: 3, view: { mode: 'starter', offers: EIGHT.slice(0, 3), opponent: OPPONENT } satisfies ArmyPickerView },
+            { count: 8, view: { mode: 'recruit', offers: EIGHT, opponent: OPPONENT } satisfies ArmyPickerView },
+        ])('$count choices: every card is in the one grid, in order, in three equal columns', async ({ count, view }) => {
+            const { el } = await setup(view, { picks: 1 });
+            expect(grid(el).style.gridTemplateColumns).toBe('repeat(3, minmax(0, 1fr))');
+            const cards = [...grid(el).children].map(c => c.getAttribute('data-card'));
+            expect(cards).toHaveLength(count);
+            expect(cards).toEqual(view.offers.map(o => o.id));
+            // Each with its moves under it, so none is out of the keyboard's way.
+            expect([...grid(el).children].every(c => c.querySelector('button.head') && c.querySelector('button.move'))).toBe(true);
+        });
+
+        it('eight that do not fit scroll beside a scrollbar, with Confirm outside; what fits has none', async () => {
+            const { el, fixture, confirm } = await setup({ mode: 'recruit', offers: EIGHT, opponent: OPPONENT }, { picks: 1 });
+            const offers = region(el, 'offers');
+            const bars = () => [...el.querySelectorAll<HTMLElement>('[role="scrollbar"]')];
+            expect(offers.contains(grid(el))).toBe(true);
+            expect(offers.contains(confirm())).toBe(false);
+            expect(bars()).toEqual([]);
+            // jsdom lays nothing out: three rows of cards in the room of two.
+            Object.defineProperty(offers, 'clientHeight', { configurable: true, value: 560 });
+            Object.defineProperty(offers, 'scrollHeight', { configurable: true, value: 840 });
+            offers.dispatchEvent(new Event('scroll'));
+            fixture.detectChanges();
+            expect(bars().map(b => b.getAttribute('aria-controls'))).toEqual([offers.id]);
+            // Every card is a stop, so the bar is not one more.
+            expect(bars()[0]!.getAttribute('tabindex')).toBe('-1');
+        });
+
+        it('one brought from the roster is one more card in the grid, and its button stays outside what scrolls', async () => {
+            const { el, fixture } = await setup({ mode: 'recruit', offers: EIGHT, opponent: OPPONENT }, { picks: 1 });
+            fixture.componentRef.setInput('own', { count: 1, card: card('own:a', 'Pikachu', ['Surf'], { source: 'own' }) });
+            fixture.detectChanges();
+            expect([...grid(el).children].map(c => c.getAttribute('data-card'))).toEqual([...EIGHT.map(o => o.id), 'own:a']);
+            const button = el.querySelector('[data-testid="army-picker-own"]')!;
+            expect(button.closest('[data-column]')!.getAttribute('data-column')).toBe('offers');
+            expect(region(el, 'offers').contains(button)).toBe(false);
+        });
+
+        it('the choices come first, then the next opponent and the army beside them', async () => {
             const { el } = await setup();
-            const grid = el.querySelector<HTMLElement>('[data-testid="army-picker-columns"]')!;
-            expect(grid.style.gridTemplateColumns).toBe(`repeat(3, ${ARMY_PICKER_COLUMN_PX}px)`);
-            expect(grid.style.gridTemplateColumns).not.toMatch(/fr|auto|minmax/);
-            expect([...grid.children].map(c => c.getAttribute('data-column'))).toEqual(['army', 'offers', 'opponent']);
-            // Wider than the 640px side column the phase panel lives in.
-            expect(2 * ARMY_PICKER_COLUMN_PX).toBeGreaterThan(640);
+            const order = [...el.querySelectorAll('[data-column]')].map(c => c.getAttribute('data-column'));
+            expect(order).toEqual(['offers', 'opponent', 'army']);
+            expect([...region(el, 'sides').children].map(c => c.getAttribute('data-column'))).toEqual(['opponent', 'army']);
         });
 
-        it('two columns when the opponent is not revealed', async () => {
+        it('no opponent, no group', async () => {
             const { el } = await setup({ mode: 'recruit', offers: OFFERS });
-            const grid = el.querySelector<HTMLElement>('[data-testid="army-picker-columns"]')!;
-            expect(grid.style.gridTemplateColumns).toBe(armyPickerGrid(2));
-            expect(el.querySelector('[data-column="opponent"]')).toBeNull();
+            expect([...el.querySelectorAll('[data-column]')].map(c => c.getAttribute('data-column'))).toEqual(['offers', 'army']);
         });
 
-        it('every card, in every column, lays its numbers in the same fixed-width tracks', async () => {
+        it('the numbers sit in the same fixed-width tracks down the choices, and down the side column', async () => {
             const { el } = await setup(VIEW, { army: [card('a0', 'Geodude', ['Rock Throw'], { source: 'starter' })] });
-            const heads = [...el.querySelectorAll<HTMLElement>('.card > .head')];
-            expect(heads.length).toBe(1 + OFFERS.length + OPPONENT.length);
-            const expected = ARMY_PICKER_CARD_COLUMNS.replace(/\s+/g, ' ');
-            expect(new Set(heads.map(h => h.style.gridTemplateColumns.replace(/\s+/g, ' ')))).toEqual(new Set([expected]));
-            // The two numeric tracks are fixed widths, not content-sized.
+            const tracks = (selector: string) => [...el.querySelectorAll<HTMLElement>(`${selector} .card > .head`)].map(h => h.style.gridTemplateColumns);
+            expect(tracks('[data-region="offers"]')).toEqual(OFFERS.map(() => ARMY_PICKER_OFFER_COLUMNS));
+            expect(tracks('[data-region="sides"]')).toEqual([...OPPONENT, 'army'].map(() => ARMY_PICKER_CARD_COLUMNS));
+            // Fixed widths, not content-sized; a choice is one Pokémon, so it has no copies.
             expect(ARMY_PICKER_CARD_COLUMNS.split(' ').slice(-2)).toEqual(['6ch', '4ch']);
+            expect(ARMY_PICKER_OFFER_COLUMNS.split(' ').at(-1)).toBe('6ch');
         });
     });
 

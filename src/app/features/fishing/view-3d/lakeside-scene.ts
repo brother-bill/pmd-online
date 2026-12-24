@@ -410,7 +410,7 @@ export class LakesideScene {
     /** The soft dark under every piece on the deck or the shore, and under the leader (`FISHING_3D.contact`). */
     private readonly contacts: LakesideContacts;
     /** The dressing's `version` and the leader the blobs were last laid for. */
-    private contactsLaid: { version: number; leader: boolean } | null = null;
+    private contactsLaid: { version: number; leader: number } | null = null;
     /** The jetty's shade in the water's and the land's shaders: one pair of uniforms, shared. */
     private readonly deckShade = deckShadeUniforms();
 
@@ -1009,13 +1009,13 @@ export class LakesideScene {
      */
     private layContacts(): void {
         const version = this.dressing.version;
-        const leader = this.leader !== null;
+        const leader = this.leader?.shadowWidth() ?? 0;
         if (this.contactsLaid && this.contactsLaid.version === version && this.contactsLaid.leader === leader) return;
         this.contactsLaid = { version, leader };
         const footprints: LakeFootprint[] = this.dressing.footprints();
         if (leader) {
             const [x, y, z] = F.leaderAnchor;
-            footprints.push({ x, y, z, ...F.contact.leader, yaw: 0, onDeck: true, actor: true });
+            footprints.push({ x, y, z, w: leader, d: leader * F.contact.leader.depthShare, yaw: 0, onDeck: true, actor: true });
         }
         this.contacts.set(lakeContactBlobs(footprints));
     }

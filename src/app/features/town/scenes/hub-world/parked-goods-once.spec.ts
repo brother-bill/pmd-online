@@ -90,6 +90,7 @@ async function harness() {
         run: TestBed.inject(DungeonRunService),
         dialogService: { confirm },
         closeGateUi: vi.fn(),
+        signalCarriedRescues: vi.fn(),
         changeScene: vi.fn(async () => undefined),
         runDisplayName: (id: string) => id,
         storyText: (key: string) => key,

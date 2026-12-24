@@ -108,6 +108,7 @@ async function rejoin(told: RunStartPayload, parked: PmdRunState[] = []): Promis
         raidSchedule: { resolve: async () => WEEK },
         runDisplayName: () => 'Mt. Thunder',
         closeGateUi: () => undefined,
+        signalCarriedRescues: () => undefined,
         changeScene: async () => undefined,
     });
     const blocked = await (HubWorldScene.prototype as unknown as Record<string, Call>)['followPartyRun'].call(hub, wire(told), true);

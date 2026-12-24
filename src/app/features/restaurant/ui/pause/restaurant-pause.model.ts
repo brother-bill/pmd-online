@@ -1,12 +1,12 @@
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 
 /**
- * Solo pause (doc 45 §12, §16.5): Resume / Settings / Restart the day /
- * Save & leave. Pause is a RUNNER flag, never a machine field — the scene
+ * Solo pause (doc 45 §12, §16.5): Resume / Recipes / Settings / Restart
+ * the day / Save & leave. Pause is a RUNNER flag, never a machine field — the scene
  * stops producing ticks, so nothing here touches the state.
  */
 
-export type RestaurantPauseChoice = 'resume' | 'settings' | 'restart' | 'leave';
+export type RestaurantPauseChoice = 'resume' | 'recipes' | 'settings' | 'restart' | 'leave';
 
 export interface RestaurantPauseData {
     /** "Day 4 — The Critic", or the one-day service's layout — the card's subtitle key + params. */
@@ -40,6 +40,7 @@ export function pauseDataOf(state: KitchenState, savedDay: number | null): Resta
 export function pauseOptions(data: RestaurantPauseData): RestaurantPauseOption[] {
     const rows: RestaurantPauseOption[] = [
         { choice: 'resume', labelKey: 'story.restaurant.pause.resume' },
+        { choice: 'recipes', labelKey: 'story.restaurant.recipes.title' },
         { choice: 'settings', labelKey: 'story.restaurant.pause.settings' },
     ];
     if (data.canRestart) rows.push({ choice: 'restart', labelKey: 'story.restaurant.pause.restart' });

@@ -11,14 +11,14 @@ const MENU = ['apple_slices', 'oran_stew', 'sitrus_sizzle'];
 describe('the title card (doc 45 §16.5)', () => {
     it('leads with Continue — Day N when the save holds a run', () => {
         const rows = titleOptions(titleDataOf([CHECKPOINT], true));
-        expect(rows.map(row => row.choice)).toEqual(['continue', 'new', 'together', 'weekly', 'juiceBar', 'records', 'settings']);
+        expect(rows.map(row => row.choice)).toEqual(['continue', 'new', 'together', 'weekly', 'recipes', 'juiceBar', 'records', 'settings']);
         expect(rows[0].params).toEqual({ day: 6 });
         expect(rows[0].detailKey).toBe('story.restaurant.blueprint.terrace');
     });
 
     it('offers no Continue with nothing to continue, and Spinda\'s shift on a first visit', () => {
         const rows = titleOptions(titleDataOf(undefined, false));
-        expect(rows.map(row => row.choice)).toEqual(['new', 'together', 'juiceBar', 'records', 'settings']);
+        expect(rows.map(row => row.choice)).toEqual(['new', 'together', 'recipes', 'juiceBar', 'records', 'settings']);
         expect(rows[0].labelKey).toBe('story.restaurant.title.firstShift');
     });
 
@@ -27,12 +27,12 @@ describe('the title card (doc 45 §16.5)', () => {
         expect(titleOptions(titleDataOf(undefined, true)).find(row => row.choice === 'weekly')?.labelKey).toBe('story.restaurant.weekly.title');
     });
 
-    it('says on Continue what Spinda holds for that run, and nothing when she holds nothing (§16.4)', () => {
-        const held = titleOptions(titleDataOf([CHECKPOINT], true, 340))[0];
-        expect(held.noteKey).toBe('story.restaurant.title.held');
-        expect(held.noteParams).toEqual({ money: 340 });
+    it('says on Continue what that run has paid so far, and nothing when it has paid nothing (§16.4)', () => {
+        const paid = titleOptions(titleDataOf([CHECKPOINT], true, 340))[0];
+        expect(paid.noteKey).toBe('story.restaurant.title.paidSoFar');
+        expect(paid.noteParams).toEqual({ money: 340 });
         expect(titleOptions(titleDataOf([CHECKPOINT], true))[0].noteKey).toBeUndefined();
-        expect(titleDataOf(undefined, true, 340).continueHeld).toBe(0);
+        expect(titleDataOf(undefined, true, 340).continuePaid).toBe(0);
     });
 
     it('offers the Juice Bar above Records on every visit, the first one included (#6030)', () => {
@@ -48,11 +48,11 @@ describe('the solo pause (doc 45 §12)', () => {
     it('offers Restart only while a day is served, and says whether leaving keeps the run', () => {
         const s = initKitchen({ seed: 3, blueprintId: 'diner', menu: MENU, chefs: SOLO, run: { dishes: MENU } });
         const unsaved = pauseDataOf(s, null);
-        expect(pauseOptions(unsaved).map(row => row.choice)).toEqual(['resume', 'settings', 'restart', 'leave']);
+        expect(pauseOptions(unsaved).map(row => row.choice)).toEqual(['resume', 'recipes', 'settings', 'restart', 'leave']);
         expect(pauseConfirmOf('leave', unsaved).bodyKey).toBe('story.restaurant.pause.leaveUnsavedBody');
         const planning = { ...s, phase: 'planning' as const };
         const saved = pauseDataOf(planning, 4);
-        expect(pauseOptions(saved).map(row => row.choice)).toEqual(['resume', 'settings', 'leave']);
+        expect(pauseOptions(saved).map(row => row.choice)).toEqual(['resume', 'recipes', 'settings', 'leave']);
         expect(pauseConfirmOf('leave', saved).params).toEqual({ day: 4 });
     });
 });

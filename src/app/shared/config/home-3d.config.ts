@@ -237,11 +237,9 @@ export const HOME_3D = {
      * its blob keeps its whole `actor.alpha` there.
      *
      * `actor`: the blob under a Pokémon's billboard, `alpha` at its centre.
-     * Its width is the species' own `Shadow` frame's (what the 2D game
-     * draws under it) at the size the sprite is drawn, or `fallbackShare`
-     * of its frame's width for a sheet with none, never under `minWidth`;
-     * its depth is `depthShare` of that (the 2D game's oval, lying on the
-     * ground). `lift`: over the ground the view supplies, as the pieces'.
+     * Its width is the 2D game's shadow of its size (`shadowSizeOf`, one of
+     * three fixed widths) at the size a texel is drawn; its depth is
+     * `depthShare` of that (the 2D game's oval, lying on the ground). `lift`: over the ground the view supplies, as the pieces'.
      *
      * `footprint`: the blob under a standing piece, model, card or box
      * (`contactBlobOver`, #4819), laid over the piece's DRAWN footprint (a
@@ -266,7 +264,7 @@ export const HOME_3D = {
         underShadowMap: 0.5,
         footprint: { reach: 1.4, core: 0.6, exponent: 3 },
         flatDepthShare: 0.6,
-        actor: { alpha: 0.32, fallbackShare: 0.45, minWidth: 0.18, depthShare: 0.6 },
+        actor: { alpha: 0.32, depthShare: 0.6 },
     },
     /**
      * The room's light rows, on the shared rig (`StageLightRig`, doc 79 §6;

@@ -60,6 +60,7 @@ describe('a parked expedition resumes as the descent it was parked as', () => {
             session: { isActive: () => false },
             settleFloorBoosts: vi.fn(async () => undefined),
             storyDirector: { bossBeatAt: async () => dueBeat },
+            signalCarriedRescues: vi.fn(),
             changeScene: vi.fn(),
         } as unknown as HubWorldScene;
         await HubWorldScene.prototype['launchFrozenRun'].call(hub, def, state);
@@ -249,6 +250,7 @@ describe('a save at each Act 4 movement, across the per-movement road (R59)', ()
             session: { isActive: () => false },
             settleFloorBoosts: vi.fn(async () => undefined),
             storyDirector: { bossBeatAt: async () => beat },
+            signalCarriedRescues: vi.fn(),
             changeScene: vi.fn(),
         } as unknown as HubWorldScene;
         await HubWorldScene.prototype['launchFrozenRun'].call(hub, def, parked(def, floor, beat));
@@ -284,6 +286,7 @@ describe('a Chasm descent parked in its dark band (doc 71 §8)', () => {
             session: { isActive: () => false },
             settleFloorBoosts: vi.fn(async () => undefined),
             storyDirector: { bossBeatAt: async () => PECHARUNT },
+            signalCarriedRescues: vi.fn(),
             changeScene: vi.fn(() => {
                 atScene = darknessForFloor(run.dungeon(), floor);
             }),

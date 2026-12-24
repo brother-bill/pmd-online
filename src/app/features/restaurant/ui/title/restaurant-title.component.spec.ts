@@ -42,11 +42,17 @@ describe('RestaurantTitleComponent', () => {
         expect(close).toHaveBeenCalledWith('juiceBar');
     });
 
-    it('shows on the Continue row the Poké Spinda holds for that run (§16.4)', () => {
-        const { host } = render({ continueDay: 4, continueLayoutKey: 'story.restaurant.blueprint.diner', firstVisit: false, continueHeld: 340 });
+    it('closes with recipes when the Recipes row is pressed', () => {
+        const { host, close } = render();
+        host.querySelector<HTMLButtonElement>('.menu button[data-choice="recipes"]')!.click();
+        expect(close).toHaveBeenCalledWith('recipes');
+    });
+
+    it('shows on the Continue row the Poké that run has paid so far (§16.4)', () => {
+        const { host } = render({ continueDay: 4, continueLayoutKey: 'story.restaurant.blueprint.diner', firstVisit: false, continuePaid: 340 });
         const lead = host.querySelector<HTMLButtonElement>('.menu button')!;
-        const lines = [...lead.querySelectorAll('span')].map(span => span.textContent?.trim());
-        expect(lines).toEqual(['story.restaurant.title.continue', 'story.restaurant.blueprint.diner', 'story.restaurant.title.held']);
+        const lines = [...lead.querySelectorAll(':scope > span')].map(span => span.textContent?.trim());
+        expect(lines).toEqual(['story.restaurant.title.continue', 'story.restaurant.blueprint.diner', '💰story.restaurant.title.paidSoFar']);
     });
 
     it('shows the emblem image from the café’s CDN folder', () => {

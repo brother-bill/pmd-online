@@ -3,7 +3,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { RECIPES } from '../../../../shared/config/cafe/recipes.config';
 import { BLUEPRINTS } from '../../config/restaurant/blueprints';
 import type { RestaurantCheckpoint } from '../kitchen/kitchen-run';
-import { budgetedShare, keepCheckpoints, survivalMult } from '../kitchen/kitchen-run';
+import { budgetedShare, keepCheckpoints } from '../kitchen/kitchen-run';
 import { sanitizeRewardFields } from './restaurant-rewards';
 import type { CafeNameRefusal } from '../kitchen/cafe-sign';
 import { cafeNameOf, checkCafeName } from '../kitchen/cafe-sign';
@@ -12,7 +12,7 @@ import { cafeMealBuff } from '../../../../shared/config/cafe/cafe-meals.config';
 import { cafeMealHolds } from '../../../../shared/lib/cafe-meal/cafe-meal';
 import { RESTAURANT_RECORD_TRACKS } from '../../../../shared/config/music-registry';
 import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';
-import type { RestaurantBank, RestaurantRecordOf, RestaurantWeekly } from '../../../../shared/types/records/restaurant';
+import type { RestaurantBank, RestaurantOwed, RestaurantRecordOf, RestaurantRunPay, RestaurantWeekly } from '../../../../shared/types/records/restaurant';
 
 /** The café's record (doc 34): what the save stores, with this café's run checkpoints. */
 export type PmdRestaurantRecord = RestaurantRecordOf<RestaurantCheckpoint>;
@@ -20,7 +20,7 @@ export type PmdRestaurantRecord = RestaurantRecordOf<RestaurantCheckpoint>;
 /**
  * Spinda's Café's own save record (doc 45 §7.3, as §16.6 extends it) — and
  * the only place its arithmetic is written: the pay-once ledger, D2's split
- * under D5's Poké budget, the per-day bank and the run's payout, café level
+ * under D5's Poké budget, a run's earnings and its day 10 bonus, café level
  * and what it unlocks, the best day per layout.
  *
  * Pure and local, like `dojo-tickets.ts`. Every client computes its OWN
@@ -93,6 +93,8 @@ export function restaurantRecordOf(raw: unknown): PmdRestaurantRecord {
         paidServices: strings(raw['paidServices']),
         pokeToday: count(raw['pokeToday']),
         bank,
+        runPay: runPayOf(raw['runPay']),
+        owed: owedOf(raw['owed']),
         runs: Array.isArray(raw['runs']) ? (raw['runs'].filter(isRecord) as unknown as RestaurantCheckpoint[]) : [],
         runsCompleted: count(raw['runsCompleted']),
     };
@@ -125,6 +127,28 @@ export function restaurantRecordOf(raw: unknown): PmdRestaurantRecord {
     if (weekly === undefined) delete record.weekly;
     else record.weekly = weekly;
     return record;
+}
+
+/** Stored run pay, row by row: a row with no run id is dropped. */
+function runPayOf(raw: unknown): RestaurantRunPay[] {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(isRecord).flatMap(row =>
+        typeof row['runId'] === 'string'
+            ? [{
+                  runId: row['runId'],
+                  earned: count(row['earned']),
+              }]
+            : [],
+    );
+}
+
+/** Stored payments on their way to the wallet: a row with no id or no amount is dropped. */
+function owedOf(raw: unknown): RestaurantOwed[] {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(isRecord).flatMap(row => {
+        const amount = count(row['amount']);
+        return typeof row['id'] === 'string' && amount > 0 ? [{ id: row['id'], amount }] : [];
+    });
 }
 
 /** A stored weekly shift: a real week key, its counts clean; else undefined. */
@@ -326,7 +350,7 @@ export interface RestaurantDayOutcome {
 /** What settling a day did, for the results dialog to report truthfully. */
 export interface RestaurantDaySettle {
     record: PmdRestaurantRecord;
-    /** Your share of the day: paid now (a one-day service) or banked (a run day). */
+    /** Your share of the day. */
     share: number;
     /** What D5's budget held back from the share (the half above the line) — shown, never silent. */
     capped: number;
@@ -351,8 +375,8 @@ export function starGrantItem(key: string): string {
  * Settle one finished day on this player's record: the pay-once key, D2's
  * split under D5's budget, stars into café xp, the best day on the layout.
  * A key already on the ledger is a no-op (`fresh: false`), which is what
- * makes a reload unable to pay twice. Whether the share is paid now or
- * banked is the caller's (`bankDay` / a one-day service's `earnMoney`).
+ * makes a reload unable to pay twice. What reaches the wallet is the
+ * caller's: the share, and with a run's last day the bonus (`endRun`).
  */
 export function settleDay(
     current: PmdRestaurantRecord,
@@ -458,28 +482,22 @@ export function settleWeekly(
     };
 }
 
-/** Put a settled day's share into its run's bank (§16.4). */
-export function bankDay(
-    record: PmdRestaurantRecord,
-    runId: string,
-    day: number,
-    share: number,
-    dayKey: string,
-): PmdRestaurantRecord {
-    const banks = record.bank ?? [];
-    const existing = banks.find(bank => bank.runId === runId);
-    const days = [...(existing?.days ?? []).filter(row => row.day !== day), { day, share }].sort(
-        (a, b) => a.day - b.day,
-    );
-    const next: RestaurantBank = { runId, since: existing?.since ?? dayKey, days };
-    return { ...record, bank: [...banks.filter(bank => bank.runId !== runId), next] };
+// ─── a run's pay, day by day (§16.4) ───
+
+/** What a run has earned so far, or null when this save has no open pay for it. */
+export function runPayFor(record: PmdRestaurantRecord, runId: string): RestaurantRunPay | null {
+    return (record.runPay ?? []).find(row => row.runId === runId) ?? null;
 }
 
-/** A run's bank, summed. */
-export function bankTotal(record: PmdRestaurantRecord, runId: string): number {
-    return (record.bank ?? [])
-        .filter(bank => bank.runId === runId)
-        .reduce((sum, bank) => sum + bank.days.reduce((s, row) => s + row.share, 0), 0);
+/**
+ * Count a settled day's share toward its run. The day itself pays the whole
+ * share as it closes (owner, 2026-12-24), so this is only what the bonus for
+ * finishing day 10 is worked out on.
+ */
+export function earnInRun(record: PmdRestaurantRecord, runId: string, share: number): PmdRestaurantRecord {
+    const earned = (runPayFor(record, runId)?.earned ?? 0) + share;
+    const others = (record.runPay ?? []).filter(row => row.runId !== runId);
+    return { ...record, runPay: [...others, { runId, earned }].slice(-RUN.runPayKept) };
 }
 
 /** How a run ended for this player. */
@@ -494,72 +512,69 @@ export interface RestaurantRunEnd {
 
 export interface RestaurantRunPayout {
     record: PmdRestaurantRecord;
-    /** Poké to pay now: the bank × the survival multiplier. 0 when already paid. */
-    pay: number;
-    banked: number;
-    mult: number;
+    /** Poké to pay now: the bonus for finishing day 10, 0 for any other end. */
+    bonus: number;
+    /** The run's shares, each paid as its day closed. */
+    earned: number;
     newBestRun: boolean;
+    /** False when this save had no open pay for the run: it was settled before. */
+    settled: boolean;
 }
 
 /**
- * Pay a run's bank (D5): × `survivalMult` for how far it got, the bank then
- * removed — so paying twice finds nothing to pay, whichever screen asks.
+ * End a run (D5). Its days are paid; finishing day 10 brings the run to
+ * `completeMult` × its shares, and any other end adds nothing. Its pay row
+ * then goes, so ending it twice pays once, and so does its checkpoint, even
+ * when its pay was settled before: a run that is over is not one to continue.
  */
-export function payRun(current: PmdRestaurantRecord, end: RestaurantRunEnd, at: Date): RestaurantRunPayout {
-    const banked = bankTotal(current, end.runId);
-    const mult = survivalMult(end.daysPlayed, end.completed);
-    const had = (current.bank ?? []).some(bank => bank.runId === end.runId);
-    if (!had) return { record: current, pay: 0, banked: 0, mult, newBestRun: false };
+export function endRun(current: PmdRestaurantRecord, end: RestaurantRunEnd, at: Date): RestaurantRunPayout {
+    const row = runPayFor(current, end.runId);
+    const runs = (current.runs ?? []).filter(cp => cp.runId !== end.runId);
+    if (!row) return { record: { ...current, runs }, bonus: 0, earned: 0, newBestRun: false, settled: false };
     const best = current.bestRun;
     const newBestRun =
         !best || end.daysPlayed > best.days || (end.daysPlayed === best.days && end.takings > best.takings);
     return {
         record: {
             ...current,
-            bank: (current.bank ?? []).filter(bank => bank.runId !== end.runId),
-            runs: (current.runs ?? []).filter(cp => cp.runId !== end.runId),
+            runPay: (current.runPay ?? []).filter(r => r.runId !== end.runId),
+            runs,
             runsCompleted: (current.runsCompleted ?? 0) + (end.completed ? 1 : 0),
             bestRun: newBestRun ? { days: end.daysPlayed, takings: end.takings, at: at.toISOString() } : best,
         },
-        pay: Math.round(banked * mult),
-        banked,
-        mult,
+        bonus: end.completed ? Math.round(row.earned * RUN.completeMult) - row.earned : 0,
+        earned: row.earned,
         newBestRun,
+        settled: true,
     };
-}
-
-/** Whole calendar days from one `YYYY-MM-DD` key to another. */
-function daysBetween(from: string, to: string): number {
-    const parse = (key: string) => Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10));
-    const a = parse(from);
-    const b = parse(to);
-    return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86_400_000) : 0;
 }
 
 /**
- * Banks a player walked away from (§16.4): a friend who leaves a party
- * mid-run keeps their bank, and it pays at ×1.0 the next time they start or
- * join a DIFFERENT run (`activeRunId`), or once it is `staleBankDays` old.
- * Nothing depends on anyone else's client.
+ * Banks from before each day paid as it closed: paid in full, whatever their
+ * age. Their days count toward their run, so finishing it still adds the
+ * bonus on them, and nothing else.
  */
-export function payStaleBanks(
-    current: PmdRestaurantRecord,
-    activeRunId: string | null,
-    dayKey: string,
-): { record: PmdRestaurantRecord; pay: number; runs: string[] } {
+export function payOldBanks(current: PmdRestaurantRecord): { record: PmdRestaurantRecord; pay: number } {
     const banks = current.bank ?? [];
-    const stale = banks.filter(
-        bank =>
-            (activeRunId !== null && bank.runId !== activeRunId) ||
-            (bank.since !== '' && daysBetween(bank.since, dayKey) >= RUN.staleBankDays),
-    );
-    if (stale.length === 0) return { record: current, pay: 0, runs: [] };
-    const pay = stale.reduce((sum, bank) => sum + bank.days.reduce((s, row) => s + row.share, 0), 0);
-    return {
-        record: { ...current, bank: banks.filter(bank => !stale.includes(bank)) },
-        pay: Math.round(pay),
-        runs: stale.map(bank => bank.runId),
-    };
+    if (banks.length === 0) return { record: current, pay: 0 };
+    let record: PmdRestaurantRecord = { ...current, bank: [] };
+    let pay = 0;
+    for (const bank of banks) {
+        const held = bank.days.reduce((sum, row) => sum + row.share, 0);
+        record = earnInRun(record, bank.runId, held);
+        pay += held;
+    }
+    return { record, pay };
+}
+
+/** The record owing `amount` to the wallet under `id`; unchanged for no Poké. */
+export function owePoke(record: PmdRestaurantRecord, id: string, amount: number): PmdRestaurantRecord {
+    return amount > 0 ? { ...record, owed: [...(record.owed ?? []), { id, amount }] } : record;
+}
+
+/** The record once the payments `ids` are in the wallet. */
+export function owedPaid(record: PmdRestaurantRecord, ids: readonly string[]): PmdRestaurantRecord {
+    return { ...record, owed: (record.owed ?? []).filter(row => !ids.includes(row.id)) };
 }
 
 /** Keep a run's checkpoint on this player's save (§13.4): newest first, `checkpointsKept`. */
@@ -572,11 +587,12 @@ export function keepRunCheckpoint(
 
 // ─── what the results dialog reports ───
 
-/** A run's payout, when a day's settle ended the run (lost or completed) or it was retired. */
+/** The whole run in Poké, when a day's settle ended it (lost or completed). */
 export interface RestaurantRunPaid {
-    pay: number;
-    banked: number;
-    mult: number;
+    /** Everything the run paid, today included. */
+    total: number;
+    /** The run's shares; `total` is more only by the bonus for finishing day 10. */
+    earned: number;
     completed: boolean;
     newBestRun: boolean;
 }
@@ -593,13 +609,15 @@ export interface RestaurantPayout {
     capped: number;
     /** False: this day was settled before (a reload) and nothing moved. */
     fresh: boolean;
-    /** Poké that reached the wallet just now (a one-day service's share, a run's end, stale banks). */
+    /** Poké paid into the wallet just now: this day's, and `stale`. */
     paid: number;
-    /** In a run: the run's bank after this day, still unpaid. Null outside a run. */
-    bank: number | null;
-    /** The run's payout, when this settle ended it. */
+    /** The save could not be written, so `paid` is not in the wallet yet: it lands on the next walk in. */
+    late?: true;
+    /** In a run that goes on: what it has paid so far, this day included. Null otherwise. */
+    runTotal: number | null;
+    /** The whole run, when this settle ended it. */
     run: RestaurantRunPaid | null;
-    /** Stale banks from runs you walked away from, paid at ×1.0 (§16.4). */
+    /** Poké still owed from earlier runs, paid with this day (§16.4). */
     stale: number;
     starItem: string | null;
     levelBefore: number;

@@ -12,7 +12,8 @@ import { ColosseumHudComponent } from './colosseum-hud.component';
 /**
  * The bout's panels on a phone held upright (doc 64 polish, finding 1): the
  * result, the Kit and the Log, taking control and the items are sheets in the
- * band under the canvas, one in front at a time. The run's steps and the
+ * band under the canvas, one in front at a time, and so is the playing bout's
+ * scoreboard with the pause card, under the top bar's own row. The run's steps and the
  * picker are `colosseum-hud-run.component.spec.ts`'s, the placement its own
  * spec's; the sizes and the reach are `ui-scale-probe.spec.ts`'s, in a browser.
  */
@@ -30,7 +31,9 @@ const ORDER: ColosseumHopPrompt = {
 };
 const POUCH: ColosseumItemPrompt = { phase: 'pouch', turn: 0, stacks: [{ item: 'blast_seed', count: 1 }], used: 0, cap: 2 };
 
-const pane = () => [...document.querySelectorAll<HTMLElement>('.pmd-band-sheet-pane')];
+const panes = () => [...document.querySelectorAll<HTMLElement>('.pmd-band-sheet-pane')];
+/** The sheets, without the top bar's row. */
+const pane = () => panes().filter(p => !p.querySelector('.colosseum-bar'));
 const at = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const inSheet = (id: string) => pane().some(p => p.contains(at(id)));
 /** The sheets not stepped aside. */
@@ -85,11 +88,14 @@ describe('ColosseumHudComponent: sheets on a phone held upright', () => {
         document.body.innerHTML = '';
     });
 
-    it('puts the result there, Continue focused, and nothing while the bout plays', async () => {
+    it('puts the result there, Continue focused, in the scoreboard\'s place', async () => {
         const m = mount();
         await m.watch();
-        expect(pane()).toHaveLength(0);
+        expect(shown()).toHaveLength(1);
+        expect(inSheet('colosseum-scoreboard')).toBe(true);
         await m.win();
+        expect(at('colosseum-scoreboard')).toBeNull();
+        expect(shown()).toHaveLength(1);
         expect(inSheet('colosseum-result')).toBe(true);
         expect(document.activeElement).toBe(at('colosseum-continue'));
     });
@@ -100,8 +106,8 @@ describe('ColosseumHudComponent: sheets on a phone held upright', () => {
         m.store.setHop(ORDER);
         m.store.togglePanel('log');
         await m.settle();
-        expect(pane()).toHaveLength(0);
-        expect(m.root.contains(at('colosseum-hop'))).toBe(true);
+        expect(panes()).toHaveLength(0);
+        for (const id of ['colosseum-hop', 'colosseum-scoreboard', 'colosseum-topbar-strip']) expect(m.root.contains(at(id)), id).toBe(true);
         expect(at('colosseum-hop')!.closest('.hop-wrap')!.classList).not.toContain('away');
         // The prompt leaves an open Log alone where there is room for both.
         expect(m.store.panel()).toBe('log');
@@ -120,6 +126,54 @@ describe('ColosseumHudComponent: sheets on a phone held upright', () => {
         expect(m.store.panel()).toBeNull();
         expect(shown()).toHaveLength(1);
         expect(document.activeElement).toBe(at('colosseum-items-stack-0'));
+    });
+
+    it('leaves nothing over the picture: the bar is a row of its own, the scoreboard a sheet with the pause card under it', async () => {
+        const m = mount();
+        await m.watch();
+        const overPicture = () => m.root.querySelectorAll('button, .strip, .panel');
+        expect(overPicture()).toHaveLength(0);
+        expect(panes()[0]!.querySelector('.colosseum-bar')!.contains(at('colosseum-pause-toggle'))).toBe(true);
+        m.store.setPaused(true);
+        await m.settle();
+        expect(overPicture()).toHaveLength(0);
+        expect(document.querySelectorAll('[data-testid="colosseum-paused"]')).toHaveLength(1);
+        expect(shown()[0]!.contains(at('colosseum-paused'))).toBe(true);
+        expect(shown()[0]!.contains(at('colosseum-speed-3'))).toBe(true);
+        expect(document.activeElement).toBe(at('colosseum-resume'));
+    });
+
+    it('the scoreboard steps aside for the Kit and for a prompt, and comes back after each', async () => {
+        const m = mount();
+        await m.watch();
+        const board = () => at('colosseum-scoreboard')!.closest('.colosseum-sheet')!.classList.contains('away');
+        expect(board()).toBe(false);
+        m.store.togglePanel('kit');
+        await m.settle();
+        expect(board()).toBe(true);
+        m.store.togglePanel(null);
+        m.store.setItem(POUCH);
+        await m.settle();
+        expect(board()).toBe(true);
+        m.store.setItem(null);
+        await m.settle();
+        expect(board()).toBe(false);
+    });
+
+    it.each([
+        ['paused', 'colosseum-resume'],
+        ['playing', 'colosseum-pause-toggle'],
+    ] as const)('turning the phone with a bout %s keeps the focus on %s', async (state, id) => {
+        const m = mount();
+        await m.watch();
+        m.store.setPaused(state === 'paused');
+        await m.settle();
+        for (const upright of [false, true]) {
+            m.portrait.set(upright);
+            await m.settle();
+            expect(inSheet(id) || panes().some(p => p.contains(at(id))), `upright: ${upright}`).toBe(upright);
+            expect(document.activeElement, `upright: ${upright}`).toBe(at(id));
+        }
     });
 
     it('the Kit opened over a prompt is in front until it closes, by its own Close', async () => {

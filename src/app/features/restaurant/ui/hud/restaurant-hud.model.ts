@@ -5,7 +5,7 @@ import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
 import type { DishDef, IngredientStep } from '../../../../shared/config/cafe/recipes.config';
 import { dayOf, isCooked, isHeatHolder, patienceStage, vesselTimer } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../lib/kitchen/kitchen-machine';
-import { dishKeys, ingredientKey, sameMultiset, vesselKey } from '../../lib/kitchen/kitchen-recipes';
+import { dishKeys, groupIngredients, ingredientKey, sameMultiset, vesselKey } from '../../lib/kitchen/kitchen-recipes';
 import type { IngredientParam } from '../../lib/kitchen/ingredient-text';
 import { lostLimit, upgradeRow } from '../../lib/kitchen/kitchen-run';
 import { DONENESS_ICONS, donenessCss } from '../../config/restaurant/doneness-look';
@@ -256,14 +256,7 @@ export function hudRun(state: KitchenState): HudRun | null {
 
 /** A tick for each ingredient the dish wants, grouped: two Oran Berries are one "2×" step. */
 function ingredientSteps(state: KitchenState, dish: DishDef): HudTicketStep[] {
-    const groups: { step: IngredientStep; count: number }[] = [];
-    for (const step of dishIngredients(dish)) {
-        const key = ingredientKey(step.item, step.via);
-        const group = groups.find(g => ingredientKey(g.step.item, g.step.via) === key);
-        if (group) group.count += 1;
-        else groups.push({ step, count: 1 });
-    }
-    return groups.map(({ step, count }) => {
+    return groupIngredients(dishIngredients(dish)).map(({ step, count }) => {
         const item: IngredientParam = count > 1 ? { ingredient: step.item, count } : { ingredient: step.item };
         const texture = getItemDef(step.item)?.texture;
         return {

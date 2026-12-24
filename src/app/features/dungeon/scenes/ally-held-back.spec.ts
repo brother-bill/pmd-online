@@ -47,6 +47,8 @@ function fakeManager() {
         fault: () => undefined,
         isReady: () => true,
         getSpeciesLabel: () => 'Pikachu',
+        getPokemonId: () => '0025',
+        getCurrentVariantId: () => '0000',
         getAnimationNames: () => [],
         getRequestedAnimationNames: () => [],
         hasAnimationInManifest: () => false,

@@ -13,11 +13,10 @@ describe('hudRoom', () => {
         expect(room({ stage: 'watching', hop: true })).toEqual({ x: 0, y: 72, w: 1920, h: 506 });
     });
 
-    it('gives the whole width back on a phone held upright, under the top bar and over the scoreboard', () => {
-        for (const stage of ['ready', 'placing'] as const) {
-            expect(room({ stage, panel: true, upright: true }), stage).toEqual({ x: 0, y: 72, w: 1920, h: 992 });
+    it('gives the whole picture back on a phone held upright, where everything is under it', () => {
+        for (const stage of ['ready', 'placing', 'watching'] as const) {
+            expect(room({ stage, panel: true, hop: true, upright: true }), stage).toEqual({ x: 0, y: 16, w: 1920, h: 1048 });
         }
-        expect(room({ stage: 'watching', panel: true, hop: true, upright: true })).toEqual({ x: 0, y: 72, w: 1920, h: 876 });
     });
 
     it('follows a wider canvas', () => {

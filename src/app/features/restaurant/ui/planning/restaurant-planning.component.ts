@@ -128,7 +128,12 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                     [ariaLabel]="t('story.restaurant.planning.title')" />
             }
 
-            <p class="status" role="status" aria-live="polite">{{ status() }}</p>
+            <p class="status" role="status" aria-live="polite">
+                @if (statusNamesTill()) {
+                    <span class="coin" aria-hidden="true">💰</span>
+                }
+                {{ status() }}
+            </p>
 
             @if (planning.draft(); as draft) {
                 <div class="editor">
@@ -253,6 +258,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                         @case ('ledger') {
                             @if (planning.ledger(); as ledger) {
                                 <p class="till">
+                                    <span class="coin" aria-hidden="true">💰</span>
                                     {{ t('story.restaurant.planning.ledger.till', { till: ledger.till }) }}
                                 </p>
                                 @if (ledger.rows.length > 0) {
@@ -273,7 +279,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                                     <th scope="row">
                                                         {{ t('story.restaurant.day.card', { day: row.day, title: t(row.titleKey) }) }}
                                                     </th>
-                                                    <td>{{ row.takings }}</td>
+                                                    <td><span class="coin" aria-hidden="true">💰</span>{{ row.takings }}</td>
                                                     <td>{{ row.served }}</td>
                                                     <td>{{ row.lost }} / {{ row.limit }}</td>
                                                     <td>
@@ -285,6 +291,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                         </tbody>
                                     </table>
                                     <p class="note">
+                                        <span class="coin" aria-hidden="true">💰</span>
                                         {{ t('story.restaurant.planning.ledger.total', { total: ledger.total, days: ledger.rows.length }) }}
                                     </p>
                                 } @else {
@@ -338,7 +345,10 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                             }
                         }
                         @case ('upgrades') {
-                            <p class="till">{{ t('story.restaurant.planning.ledger.till', { till: till() }) }}</p>
+                            <p class="till">
+                                <span class="coin" aria-hidden="true">💰</span>
+                                {{ t('story.restaurant.planning.ledger.till', { till: till() }) }}
+                            </p>
                             <ul class="rows" role="list">
                                 @for (row of planning.shop(); track row.id) {
                                     <li>
@@ -365,6 +375,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                                 } @else if (row.status === 'owned') {
                                                     <span aria-hidden="true">✔</span> {{ t(shopStatus.owned) }}
                                                 } @else {
+                                                    <span class="coin" aria-hidden="true">💰</span>
                                                     {{ t(shopStatus[row.status], { price: row.price }) }}
                                                 }
                                             </span>
@@ -547,6 +558,10 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                 line-height: 1.35;
             }
 
+            /* The shops' Poké icon, beside the word it stands for. */
+            .coin {
+                margin-right: 4px;
+            }
             .till,
             .warn,
             .gold {
@@ -748,6 +763,9 @@ export class RestaurantPlanningComponent {
         if (!this.planning.isHost()) return this.t('story.restaurant.planning.status.guest');
         return this.t('story.restaurant.planning.status.host', { till: this.till() });
     });
+
+    /** The status line is the till's, so it carries the shops' coin. */
+    protected readonly statusNamesTill = computed(() => !this.planning.draft() && this.planning.isHost());
 
     protected readonly isTouch = computed(() => this.inputDevice.device() === 'touch');
 

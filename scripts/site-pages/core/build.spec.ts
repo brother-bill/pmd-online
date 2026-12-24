@@ -6,6 +6,9 @@ import { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { after, test } from 'node:test';
 import { buildSite, compilePageScript, loadPages, main, pageScriptPath, resolveOutDir, STYLESHEET_SOURCE, stylesheetPath } from './build.ts';
+import { moveFacts } from '../../../src/app/features/wiki/lib/move-facts.ts';
+import { moveHref } from '../pages/moves/page.ts';
+import { search } from '../pages/search/search.ts';
 import { htmlLinks, parseHtml, textLinks } from './check.ts';
 import { budgetProblems, isIndexedPath, kib, type SearchIndex } from './search-index.ts';
 import { APP_ROOT, DEFAULT_SHARE_IMAGE, SEARCH_PATH, SITE_ORIGIN } from './site.ts';
@@ -74,9 +77,21 @@ test('the real pages build into a fixture build and pass the check, leaving the 
     const searchIndex = result.searchIndex;
     assert.ok(searchIndex, 'the search page exists, so the index is written');
     assert.deepEqual(budgetProblems(searchIndex), [], `${kib(searchIndex.rawBytes)} raw, ${kib(searchIndex.gzipBytes)} gzip`);
-    const indexed = (JSON.parse(readFileSync(join(outDir, searchIndex.path), 'utf8')) as SearchIndex).pages.map(page => page.path);
+    const indexPages = (JSON.parse(readFileSync(join(outDir, searchIndex.path), 'utf8')) as SearchIndex).pages;
+    const indexed = indexPages.map(page => page.path);
     assert.ok(!indexed.includes(SEARCH_PATH), 'the search page is not in its own index');
     assert.deepEqual(new Set(indexed), new Set(result.pages.map(page => page.path).filter(path => isIndexedPath(path, SEARCH_PATH))));
+    // Every move's name, typed into the search, lists that move first, by its
+    // name, and opens its row on its type's page (doc 101 §8 ticket 1). So
+    // does the name with its spaces and hyphens left out.
+    for (const typed of [(name: string) => name, (name: string) => name.replace(/[\s-]+/g, '')]) {
+        const lost = moveFacts().filter(move => {
+            const [best] = search(indexPages, typed(move.name));
+            return best?.href !== moveHref(move) || best.row !== move.name;
+        });
+        assert.deepEqual(lost.map(move => typed(move.name)), [], 'moves the search does not find by name');
+    }
+    assert.equal(moveFacts().length, 892, 'every move of the game was searched for');
 });
 
 test('lastmod: --record-dates writes the record; an unchanged page keeps its date on a later build, a changed one gets the new date', async () => {

@@ -127,9 +127,10 @@ the bowl. Each body takes its own share of the sun (`aSun`), worked out once
 when the stands are seated.
 
 **A contact cue under every card.** The blob texture now has a dark core
-where the feet meet the ground (opacity 1 → 0.8 → 0.32 → 0). It is drawn as
-wide as the frame's drawing (`CONTACT.widthPerTexel`, clamped 0.6–1.2
-tiles) and divided by sin(pitch), so it reads round from the camera. Peak
+where the feet meet the ground (opacity 1 → 0.8 → 0.32 → 0). Since
+2026-12-24 it lies where the 2D shadow is and is as wide, one of three
+fixed sizes (`SHADOW_WIDTH_PX`), divided by sin(pitch), so it reads round
+from the camera. Peak
 opacity is 0.6 under a fighter or host and 0.45 under a prop. Each crowd
 body has a blob on its seat at 0.38, dimmed by row as the body is. The
 crowd's blobs are one batch, drawn once, and they stay on the seat when a

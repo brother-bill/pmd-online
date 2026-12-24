@@ -391,19 +391,17 @@ describe('PmdBillboard light and output (2026-11-19: cards and actors in one sce
         billboard.dispose();
     });
 
-    it('sizes its contact shadow by the species\' Shadow frame at the size it is drawn, else a share of its frame', () => {
-        const sheet = fakeSheet();
-        const idle = sheet.animations.get('Idle')!;
-        const plain = new PmdBillboard(sheet, { facing: { x: 0, z: -1 } });
-        const shadowed = new PmdBillboard({ ...sheet, animations: new Map([['Idle', { ...idle, shadowTexels: 12 }]]) }, { facing: { x: 0, z: -1 } });
-        for (const billboard of [plain, shadowed]) {
+    it('has a contact shadow of its size, one of the fixed widths, whatever its frame is', () => {
+        const width = (dexId: string, variantId = '0000') => {
+            const billboard = new PmdBillboard({ ...fakeSheet(), dexId, variantId }, { facing: { x: 0, z: -1 } });
             billboard.setAnchor(new THREE.Vector3());
             billboard.update(0, view);
-        }
-        expect(shadowed.shadowWidth(0.5)).toBeCloseTo(12 * view.worldPerTexel, 9);
-        expect(plain.shadowWidth(0.5)).toBeCloseTo(32 * 0.5 * view.worldPerTexel, 9);
-        plain.dispose();
-        shadowed.dispose();
+            const texels = billboard.shadowWidth() / view.worldPerTexel;
+            billboard.dispose();
+            return Math.round(texels * 1e6) / 1e6;
+        };
+        // Caterpie, Pikachu, Dragonite, Kyogre, Mega Sableye.
+        expect([width('0010'), width('0025'), width('0149'), width('0382'), width('0302', '0001')]).toEqual([8, 14, 22, 22, 22]);
     });
 });
 

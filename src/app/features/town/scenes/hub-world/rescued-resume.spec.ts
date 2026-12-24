@@ -44,6 +44,7 @@ describe('resuming a run another team rescued', () => {
             run,
             session: { isActive: () => false },
             settleFloorBoosts,
+            signalCarriedRescues: vi.fn(),
             storyDirector: { bossBeatAt: async () => null },
             changeScene: vi.fn(),
         } as unknown as HubWorldScene;

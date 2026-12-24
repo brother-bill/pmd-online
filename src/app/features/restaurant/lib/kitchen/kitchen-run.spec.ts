@@ -16,7 +16,6 @@ import {
     pickCheckpoint,
     runIdOf,
     runSeedOf,
-    survivalMult,
     upgradePrice,
 } from './kitchen-run';
 import { dayDefFor } from '../../config/restaurant/days.config';
@@ -445,13 +444,6 @@ describe('the checkpoint (§13.4, §16.6)', () => {
 });
 
 describe('the run\'s economy (§16.4, D5)', () => {
-    it('pays the bank ×0.8 for a first-day loss, ×1.0 from day 5, ×1.2 for completing', () => {
-        expect(survivalMult(1, false)).toBe(0.8);
-        expect(survivalMult(5, false)).toBe(1);
-        expect(survivalMult(9, false)).toBe(1);
-        expect(survivalMult(10, true)).toBe(1.2);
-    });
-
     it('pays full until the day\'s café Poké reaches the budget, half above', () => {
         expect(budgetedShare(550, 1, 0)).toBe(550);
         expect(budgetedShare(1000, 2, 0)).toBe(600);

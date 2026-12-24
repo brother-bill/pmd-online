@@ -253,6 +253,15 @@ The scan of the e2e build found:
   - **No flush on `pagehide`** for writes still in flight. RxDB writes as it
     goes, so the window is one write. This is the "what can be lost" #2120
     must state.
+  - **A page the browser keeps** (the back/forward cache; measured 2026-12-24
+    in Chromium 148 and WebKit 26.4). Dexie closes its connections and its
+    `BroadcastChannel` on a kept `pagehide`. With the save open, a write made
+    while the page is away waits and lands after the player comes back. With
+    the save still opening, the open failed and "Your save couldn't be
+    opened" went up; the page now reloads instead
+    (`save-open-put-away.ts`). A write started on `pagehide` never reached
+    the database when the player did not come back, kept page or not: for
+    playtime that is up to `BALANCE.playtime.flushIntervalMs`.
 
 ### Storage persistence and the 7-day cap (finding A2)
 
