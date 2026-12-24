@@ -72,7 +72,6 @@ import type {
     ExpeditionRow,
 } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-registry';
-import { placementFor } from '../../../../shared/config/regions/regions.config';
 import { PIT_ID, pitName } from '../../../../shared/config/pit-config';
 import { isJoinRunChoice, isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import type { SetOutResult } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
@@ -6393,14 +6392,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * refused it) gives the square back.
      *
      * It is also where the world map's "You are here" follows the run
-     * (doc 41 §9 W4): a followed, rejoined or resumed run never passed the
-     * gate. By `floorProfileId`, not the dungeon's id: the Pit, a raid and a
+     * (doc 41 §9 W4), and the dungeon the gate opens on next time: a
+     * followed, rejoined or resumed run never passed the gate. By `floorProfileId`, not the dungeon's id: the Pit, a raid and a
      * seeded run wear a borrowed dungeon's skin, and their own ids, like a
      * story run's, stand on no region and leave the marker alone.
      */
     async changeScene(): Promise<void> {
-        const placedId = this.run.floorProfileId();
-        if (placedId) this.worldMapHere.setOutTo(placementFor(placedId)?.regionId);
+        this.worldMapHere.enterDungeon(this.run.floorProfileId());
         const visit = this.hubVisitId;
         this.departing = true;
         this.pitGate.cancel();
