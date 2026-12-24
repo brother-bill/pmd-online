@@ -91,6 +91,12 @@ export class Camp3dWalkService extends FullViewHost {
     readonly interrupted = signal(false);
     /** This visit's attach has had its chance to put the notice up; `leavePlot` clears it. */
     private noticed = false;
+    private readonly _coming = signal(false);
+    /**
+     * The plot is on its way in and will be shown in 3D: the host fetches
+     * the view's code beside the 2D camp's own files, not after them.
+     */
+    readonly coming = this._coming.asReadonly();
     private readonly _hudFocus = signal(false);
     /**
      * The walk's on-screen buttons hold the keyboard and the pad
@@ -155,6 +161,7 @@ export class Camp3dWalkService extends FullViewHost {
             untracked(() => {
                 if (show && !this.isOpen()) {
                     void this.open();
+                    this._coming.set(false);
                     this.deadline.arm();
                 } else if (!show && this.isOpen()) {
                     // Decorate on a lot walked in the camp's view: the docked
@@ -230,11 +237,18 @@ export class Camp3dWalkService extends FullViewHost {
         this.source.set(source);
         // 2D-only mode says so once a visit: a restage onto the default camp
         // after a failure (`leavePlot`, then this) says it again.
+        // The effect opens the view, or it does not come after all.
+        if (!untracked(() => this.shows())) this._coming.set(false);
         if (!this.noticed && untracked(this.modes.camp)) this.interrupted.set(true);
         this.noticed = true;
         return () => {
             if (this.source() === source) this.source.set(null);
         };
+    }
+
+    /** The outdoor plot starts to load: `coming`, where the camp opens in 3D here. */
+    announce(): void {
+        this._coming.set(untracked(() => this.overlay.enabled() && this.preference.renderer() === '3d' && !this.modes.camp()));
     }
 
     /**
@@ -252,6 +266,7 @@ export class Camp3dWalkService extends FullViewHost {
             this.parting = shade ? { shade } : null;
         }
         this.source.set(null);
+        this._coming.set(false);
         this.resumeAt = null;
         this.interrupted.set(false);
         this.noticed = false;

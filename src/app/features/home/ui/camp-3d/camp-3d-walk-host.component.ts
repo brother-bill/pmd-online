@@ -29,6 +29,8 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
  *
  * - **In 3D** (`isOpen`): the view, behind this file's ONE @defer (three.js
  *   stays out of the main chunk, `camp-3d-chunk.spec.ts`).
+ * - **On the way in** (`coming`): nothing is drawn, and the view's code is
+ *   fetched while the 2D camp loads.
  * - **In 2D** on a pilot camp (`offered`), which is only after 3D failed:
  *   the dock's "3D view". J / L3 are the plot scene's, the same way.
  * - **2D-only** (`interrupted`, owner 2026-12-21): the one notice
@@ -83,9 +85,11 @@ const PAD_ROW_BUTTONS: readonly number[] = [
         '(document:focusin)': 'onFocusIn($event)',
     },
     template: `
-        @if (walk.isOpen()) {
-            @defer (on immediate) {
-                <app-camp-3d-view (ready)="mounted()" (lostContext)="walk.contextLost()" />
+        @if (walk.isOpen() || walk.coming()) {
+            @defer (when walk.isOpen(); prefetch when walk.coming()) {
+                @if (walk.isOpen()) {
+                    <app-camp-3d-view (ready)="mounted()" (lostContext)="walk.contextLost()" />
+                }
             } @loading {
                 <p class="status" role="status">{{ t('story.home.view3d.camp.loading') }}</p>
             } @error {
@@ -94,7 +98,7 @@ const PAD_ROW_BUTTONS: readonly number[] = [
             <!-- Slot 11: the way to the row's buttons, named with its key or
                  pad route (F6 / R-up). Not on touch, where a finger taps
                  the row itself. -->
-            @if (focusPromptShown()) {
+            @if (walk.isOpen() && focusPromptShown()) {
                 <ng-template appHudDockItem [dockOrder]="11">
                     <app-view-3d-toggle [name]="t('story.home.view3d.camp.hud-focus')" [prompt]="focusPrompt()"
                         [shortcut]="focusShortcut()" (toggled)="stepFocus()" />
