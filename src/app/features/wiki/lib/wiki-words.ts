@@ -14,9 +14,13 @@ export function listOr(items: readonly string[]): string {
     return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`;
 }
 
-/** A fraction as a percentage, to a tenth: `12%`, `3.4%`. */
+/**
+ * A fraction as a percentage, to a tenth: `12%`, `3.4%`. Under 1% it is to a
+ * hundredth, `0.25%`, because a tenth would print that as 0.3%.
+ */
 export function percent(fraction: number): string {
-    return `${Math.round(fraction * 1000) / 10}%`;
+    const perPercent = Math.abs(fraction) < 0.01 ? 100 : 10;
+    return `${Math.round(fraction * 100 * perPercent) / perPercent}%`;
 }
 
 /** `1,234`. */

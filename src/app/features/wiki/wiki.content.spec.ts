@@ -1867,6 +1867,14 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(section('party').topics.flatMap(t => t.paragraphs ?? [])).toContain(PIT_TUTOR_PARAGRAPHS[0]);
     });
 
+    it("prints the Pit's faint song chance as the 0.25% it is, not a rounded 0.3% or 0%", () => {
+        const song = pitTopic().bullets?.filter(line => line.includes('sing Perish Song as it goes down')) ?? [];
+        expect(song).toHaveLength(1);
+        expect(song[0]).toContain('has a 0.25% chance to sing');
+        expect([0.0025, 0.004, 0.0004, 0, 0.01, 0.034, 0.125, 1].map(percent))
+            .toEqual(['0.25%', '0.4%', '0.04%', '0%', '1%', '3.4%', '12.5%', '100%']);
+    });
+
     it('explains the move picker at the gate by its button, its limits and whose pick it is (doc 97 §4)', async () => {
         for (const line of PIT_PICKER_BULLETS) expect(pitTopic().bullets).toContain(line);
         const [picker, kept] = PIT_PICKER_BULLETS;
