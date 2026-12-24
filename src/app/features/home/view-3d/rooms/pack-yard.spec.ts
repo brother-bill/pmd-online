@@ -6,7 +6,7 @@ import { PackPieces, yardGround } from './pack-room-pieces';
 import { PackRoomEditor } from './pack-room-editor';
 import { PackSet } from './pack-room-set';
 import { wareId, waresRoom } from './pack-room-wares';
-import { NATURE_FILE, YARD_ID, natureOf, piecePicture, pieceUrl, readNature, takenGround, yardSet } from './pack-yard';
+import { NATURE_FILE, YARD_ID, coveredCells, natureOf, piecePicture, pieceUrl, readNature, takenGround, yardSet } from './pack-yard';
 
 /** A fence as the nature pack has one: a model of its own, off its own middle, that hangs under its origin. */
 function fence(): THREE.Object3D {
@@ -27,6 +27,12 @@ describe('the yard, furnished as a room is', () => {
             { minX: -0.5, maxX: 0.5, minZ: -1.5, maxZ: -0.5 },
         ]);
         expect(takenGround(['9,9', '-1,0'], { w: 7, d: 7 })).toEqual([]);
+    });
+
+    it('tells the cells its pieces cover, not one they only reach the edge of, and none past the yard', () => {
+        const cells = coveredCells([{ minX: -1.55, maxX: 0.4, minZ: -0.5, maxZ: 0.45 }, { minX: 3, maxX: 4.2, minZ: 3, maxZ: 5 }], { w: 7, h: 7 });
+        expect([...cells]).toEqual(['2,3', '3,3', '6,6']);
+        expect(coveredCells(yard.taken, { w: 7, h: 7 })).toEqual(new Set(['0,0', '1,0', '3,2']));
     });
 
     it('is open ground as large as the yard, where a nature model stands by its lowest point', () => {

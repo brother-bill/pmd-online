@@ -109,7 +109,7 @@ describe('GardenService daily watering and save recovery', () => {
             } },
             { provide: HomeResidentsService, useValue: { residents: async () => residents } },
             { provide: HomeEditorStore, useValue: {
-                rooms: () => rooms, tier: () => 4, blockedGround: () => new Set(), applyRooms,
+                rooms: () => rooms, tier: () => 4, blockedGround: () => new Set(), coveredGround: () => new Set(), closedGround: () => new Set(), applyRooms,
                 setFlowerState: async (roomId: string, id: string, state: FlowerState) => {
                     rooms = rooms.map(room => room.id !== roomId ? room : {
                         ...room, placed: room.placed.map(item => item.instanceId !== id ? item : { ...item, state: copy(state) }),

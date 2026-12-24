@@ -36,6 +36,20 @@ export function takenGround(cells: Iterable<string>, { w, d }: Pick<YardPlot, 'w
     return out;
 }
 
+/** The other way round: the camp's cells that pieces stand on, by more than an edge. */
+export function coveredCells(pieces: readonly YardBox[], { w, h }: { readonly w: number; readonly h: number }): Set<string> {
+    const cells = new Set<string>();
+    const [first, last] = [(min: number, size: number) => Math.max(0, Math.floor(min + size / 2 + EDGE)), (max: number, size: number) => Math.min(size, Math.ceil(max + size / 2 - EDGE))];
+    for (const { minX, maxX, minZ, maxZ } of pieces) {
+        for (let row = first(minZ, h); row < last(maxZ, h); row++) {
+            for (let col = first(minX, w); col < last(maxX, w); col++) cells.add(`${col},${row}`);
+        }
+    }
+    return cells;
+}
+/** What of a piece may reach over a cell that still counts as free, meters. */
+const EDGE = 0.1;
+
 /** Where a piece's model is. */
 export function pieceUrl(file: number, name: string): string {
     return file === NATURE_FILE ? `${NATURE_URL}models/${name}.gltf` : `${PACK_ROOM_URL}Room_${file}.glb`;

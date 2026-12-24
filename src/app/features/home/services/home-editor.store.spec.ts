@@ -867,6 +867,19 @@ describe('HomeEditorStore — refusals are announced', () => {
         expect(store.announcement()?.key).toBe('story.home.editor.blocked.slots-full');
     });
 
+    it('puts nothing on the ground the art packs\' pieces cover, in the yard alone', async () => {
+        const { store } = setup(s => stock(s, 'flowers_town_1', 1));
+        await store.openEditor();
+        store.setCoveredGround(new Set(['1,1']));
+        store.selectRoom(1);
+        store.select('flowers_town_1');
+        store.setCursor({ x: 1, y: 1 });
+        expect(await store.place()).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.blocked.occupied');
+        store.setCoveredGround(new Set());
+        expect(await store.place()).toBe(true);
+    });
+
     it('refuses an indoors piece in the yard', async () => {
         const { store } = setup(s => stock(s, 'bookshelf', 1));
         await store.openEditor();

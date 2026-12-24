@@ -30,7 +30,7 @@ function scene(options: { snapshot?: { terrain: string; rooms: RoomLayout[] } | 
     const plot = Object.assign(Object.create(PlotScene.prototype) as PlotScene, {
         view2d: { camp: () => false, room: () => false },
         visits: { snapshot: () => options.snapshot ?? null, readOnly: () => !!options.snapshot },
-        editor: { rooms: () => options.rooms ?? [grandYard()], tier: () => 2, blockedGround: () => new Set<string>(), applyRooms },
+        editor: { rooms: () => options.rooms ?? [grandYard()], tier: () => 2, blockedGround: () => new Set<string>(), closedGround: () => new Set<string>(), applyRooms },
         terrains: { def: () => terrainFor('garden') },
         scene: { isActive: () => true },
         garden: { today: async () => '2026-12-13' },

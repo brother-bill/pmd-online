@@ -27,7 +27,8 @@ import {
 } from './shop.config';
 import type { ShopStockEntry } from './shop.config';
 import { WARES_CATALOG, WARES_CONFIG, waresPurchaseVerdict, waresStockForDayKey } from '@singularity/pmd-contracts';
-import { CRAFT_RECIPES, starterCraftRecipeIds } from '../craft-recipes.config';
+import { CRAFT_RECIPES, isCraftOffered, offeredCraftRecipes, starterCraftRecipeIds } from '../craft-recipes.config';
+import { convertFurniture, usePacks } from '../pack-assets';
 import { CRAFTING_TABLE_ID, furniturePrice, getFurnitureDef } from '../furniture-registry';
 import { ACCESSORIES, waresAccessories } from '../accessories.config';
 import { getEmoteDef } from '../emotes/emote-registry';
@@ -238,7 +239,21 @@ const knownFromTheStart = (itemKey: string): boolean => starterCraftRecipeIds().
 const dayKeyAfter = (start: string, d: number) =>
     new Date(Date.parse(`${start}T00:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10);
 
+/** The server's lists are made for the release, where the art packs' furniture took the old's place. */
+const withTheConversion = (): void => {
+    beforeEach(() => {
+        usePacks();
+        convertFurniture();
+    });
+    afterEach(() => {
+        convertFurniture(false);
+        usePacks(false);
+    });
+};
+
 describe("Sudowoodo Wares — api-time's day stock, shelved (#4598)", () => {
+    withTheConversion();
+
     it('shelves every row of the server stock exactly once, at its list price and quantity', () => {
         for (const day of ['2026-01-01', '2026-09-09', '2026-10-15', '2026-12-10']) {
             const rows = serverRows(day).filter(({ itemKey }) => !knownFromTheStart(itemKey));
@@ -521,8 +536,9 @@ describe('workshopShelf — the Workshop shelf at Sudowoodo Wares (doc 53 §2.3)
     /** The day's scrolls: api-time's rows, shelved. */
     const scrolls = (day = DAY, knownRecipes: ReadonlySet<string> = new Set()) =>
         waresStockShelves(serverRows(day), { ownedAccessories: new Set(), knownRecipes }).scrolls;
-    const scrollRecipes = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll');
-    const cycle = Math.ceil(scrollRecipes.length / WARES_CONFIG.scrollsPerDay);
+    const scrollRecipes = () => offeredCraftRecipes().filter(recipe => recipe.learn === 'scroll');
+    const cycle = () => Math.ceil(scrollRecipes().length / WARES_CONFIG.scrollsPerDay);
+    withTheConversion();
 
     it('builds no scroll itself: those are rows of the server stock', () => {
         expect(fresh().filter(row => scrollWareRecipe(row.itemKey))).toEqual([]);
@@ -572,17 +588,17 @@ describe('workshopShelf — the Workshop shelf at Sudowoodo Wares (doc 53 §2.3)
 
     it('offers every scroll recipe within two cycles of server days', () => {
         const seen = new Set<string>();
-        for (let d = 0; d < 2 * cycle; d++) {
+        for (let d = 0; d < 2 * cycle(); d++) {
             for (const row of scrolls(dayKeyAfter(DAY, d))) seen.add(row.itemKey);
         }
-        expect([...seen].sort()).toEqual(scrollRecipes.map(recipe => scrollWareId(recipe.id)).sort());
+        expect([...seen].sort()).toEqual(scrollRecipes().map(recipe => scrollWareId(recipe.id)).sort());
     });
 
     it('rotates the Reviver bed scroll, removes it once learned, and never sells the bed as Wares', () => {
         const id = 'crop_bed_reviver';
         const ware = scrollWareId(id);
         const offered: string[] = [];
-        for (let d = 0; d < 2 * cycle; d++) {
+        for (let d = 0; d < 2 * cycle(); d++) {
             const day = dayKeyAfter(DAY, d);
             if (scrolls(day).some(row => row.itemKey === ware)) offered.push(day);
             expect(scrolls(day, new Set([id])).map(row => row.itemKey)).not.toContain(ware);
@@ -614,6 +630,7 @@ describe('workshopShelf — the Workshop shelf at Sudowoodo Wares (doc 53 §2.3)
 });
 
 describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', () => {
+    withTheConversion();
     const START = Date.parse('2026-10-05T00:00:00Z');
     const dayKey = (d: number) => new Date(START + d * 86_400_000).toISOString().slice(0, 10);
     const pieceRecipes = CRAFT_RECIPES.filter(recipe => recipe.output.kind !== 'item');
@@ -684,7 +701,7 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
     });
 
     it('leaves no gated piece unobtainable: a starter, a scroll the server rotates or a taught recipe, at the table the shelf sells', () => {
-        const scrolls = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').length;
+        const scrolls = offeredCraftRecipes().filter(recipe => recipe.learn === 'scroll').length;
         const cycle = Math.ceil(scrolls / WARES_CONFIG.scrollsPerDay);
         const onShelf = new Set<string>(
             workshopShelf({ ownedStations: new Set(), ownedTools: new Set() }).map(row => row.itemKey),
@@ -693,7 +710,7 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
             for (const row of waresStockShelves(serverRows(dayKey(d)), nothingOwned).scrolls) onShelf.add(row.itemKey);
         }
         expect(onShelf.has(CRAFTING_TABLE_ID)).toBe(true);
-        for (const recipe of gatedRecipes) {
+        for (const recipe of gatedRecipes.filter(isCraftOffered)) {
             // A story or rank recipe is taught by its gate, and never sold.
             const learnable = recipe.learn === 'starter' || recipe.taughtBy !== undefined || onShelf.has(scrollWareId(recipe.id));
             expect(learnable, `${recipe.id}: no learn source`).toBe(true);

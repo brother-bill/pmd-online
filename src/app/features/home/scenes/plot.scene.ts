@@ -118,7 +118,7 @@ import { HomePieceToolbarService, samePieceToolbarAnchor, type PieceToolbarAncho
 import { pieceArtEdges, pieceToolbarBox2d, roomBoxToClient, type Edges2d } from '../lib/piece-toolbar-anchor-2d';
 import type { HomeStay } from '../ui/dialog/pack-room-dialog/pack-room-dialog.component';
 import { YardPiecesService } from '../services/yard-pieces.service';
-import { takenGround } from '../view-3d/rooms/pack-yard';
+import { coveredCells, takenGround } from '../view-3d/rooms/pack-yard';
 import type { YardPiece, YardPlot } from '../view-3d/rooms/pack-yard-plot';
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
@@ -3298,6 +3298,7 @@ export class PlotScene extends DistrictScene {
         this.yardPiecesWatcher?.destroy();
         this.yardPiecesWatcher = this.sceneEffect(() => {
             const walls = this.yardPieces.walls();
+            untracked(() => this.editor.setCoveredGround(coveredCells(walls, this.yardSize())));
             if (walls === before) return;
             before = walls;
             untracked(() => {
@@ -4044,7 +4045,7 @@ export class PlotScene extends DistrictScene {
         const planted = starterGardenPlacements({
             room,
             tier: this.editor.tier(),
-            blocked: this.editor.blockedGround(),
+            blocked: this.editor.closedGround(),
             rows,
         }).map(bed => plantedFlower(bed, day));
         if (planted.length === 0) return { planted: 0, reason: 'no-room' };

@@ -642,7 +642,7 @@ export class GardenService {
                 rooms, fromRoomId, instanceId, toRoomId, to: cell,
                 tier: this.editor.tier(),
                 bucketCount: bucketCount(rooms, toRoomId),
-                blockedGround: toRoomId === EXTERIOR_ID ? this.editor.blockedGround() : undefined,
+                ...(toRoomId === EXTERIOR_ID && { blockedGround: this.editor.blockedGround(), coveredGround: this.editor.coveredGround() }),
             });
             if (!moved.ok) return moved;
             await this.editor.applyRooms(moved.rooms);
@@ -764,7 +764,7 @@ export class GardenService {
             const item = seedBagPlacement(bag, cell, report.dayKey, id(), this.growthNow() ?? undefined);
             const checked = validatePlacement({
                 room, tier: this.editor.tier(), placedInBucket: bucketCount(rooms, roomId),
-                blockedGround: roomId === EXTERIOR_ID ? this.editor.blockedGround() : undefined,
+                ...(roomId === EXTERIOR_ID && { blockedGround: this.editor.blockedGround(), coveredGround: this.editor.coveredGround() }),
             }, item);
             if (!checked.ok) return { ok: false, reason: checked.reason };
             // Layout first, then the bag: a crash between them leaves the bag, never a lost line.
@@ -925,7 +925,7 @@ export class GardenService {
         for (const room of rooms) {
             const result = rollGarden({
                 room, tier, plotSeed, from, to,
-                blockedGround: room.id === 'yard' ? this.editor.blockedGround() : undefined,
+                blockedGround: room.id === 'yard' ? this.editor.closedGround() : undefined,
                 rain: debugRainOverride(this.debugRain()),
                 // v2 (doc 31 §2.4): tend marks, residents, seasons, weeds and
                 // a Lucky Charm in the bag.

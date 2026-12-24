@@ -624,6 +624,8 @@ export interface PlacementContext {
      * painted 8×4 yard was and what every interior room still is.
      */
     blockedGround?: ReadonlySet<string>;
+    /** Yard cells something stands on that the room's layout does not list: the art packs' pieces. */
+    coveredGround?: ReadonlySet<string>;
 }
 
 /**
@@ -686,6 +688,7 @@ export function validatePlacement(
             if (ctx.blockedGround.has(cellKey(cell.x, cell.y))) return no('not-your-ground');
         }
     }
+    if (cells.some(cell => ctx.coveredGround?.has(cellKey(cell.x, cell.y)))) return no('occupied');
 
     // The back room's door (`backRoomDoor`): its wall cell and the floor in
     // front of it are the door's, whatever the layer — a painting over it or
