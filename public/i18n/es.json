@@ -1799,7 +1799,8 @@
                 "2": "¡Los ahorros de toda la vida de {{species}}!",
                 "3": "({{money}} Poké)",
                 "4": "Pues muy bien...",
-                "empty": "...¡nada! Los ahorros de {{species}} ya fueron tuyos en tu primera superación."
+                "empty": "...¡nada! Los ahorros de {{species}} ya fueron tuyos en tu primera superación.",
+                "kept": "...¡nada! Dejaste que {{species}} se quedara con sus ahorros en tu primera superación."
             },
             "voice": {
                 "magma-cavern-pit": {
