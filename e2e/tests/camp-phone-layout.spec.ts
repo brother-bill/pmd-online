@@ -285,7 +285,7 @@ test('the chat opened by touch has a usable height on every screen, clear of the
                 const grow = Math.min(cap(getComputedStyle(logEl).maxHeight), cap(getComputedStyle(el).maxHeight) - (r.height - log.height), innerHeight);
                 return { x: r.x, y: r.y, w: r.width, h: r.height, log: Math.max(log.height, Number.isFinite(grow) ? grow : log.height), onTop: !!hit && el.contains(hit) };
             });
-            const { insets, width, height } = shape;
+            const { width } = shape;
             expect(read.log, `the open transcript's room at ${shape.name} is ${read.log.toFixed(0)} px`).toBeGreaterThanOrEqual(MIN_LOG_PX);
             expect(read.onTop, `the open chat is on top at ${shape.name}`).toBe(true);
             expect(faults([{ name: 'the open chat panel', ...read }], shape), `the open chat at ${shape.name}`).toEqual([]);

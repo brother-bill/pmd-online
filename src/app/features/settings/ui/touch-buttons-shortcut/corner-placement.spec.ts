@@ -12,8 +12,17 @@ describe('placeNearCorner', () => {
     });
 
     it('takes the next free corner rather than leaving a taken one behind', () => {
-        const dock: NoticeRect = { left: 900, top: 500, right: 1204, bottom: 625 };
-        expect(at([dock])).toEqual({ left: 1062, top: 12, clear: true });
+        const panel: NoticeRect = { left: 800, top: 250, right: 1204, bottom: 625 };
+        expect(at([panel])).toEqual({ left: 1062, top: 12, clear: true });
+    });
+
+    it('stands beside a small button docked in the bottom right, not across the screen from it', () => {
+        const friends: NoticeRect = { left: 1080, top: 569, right: 1192, bottom: 613 };
+        const spot = at([friends]);
+        expect(spot).toMatchObject({ clear: true });
+        expect(Math.hypot(spot.left - 1062, spot.top - 569)).toBeLessThanOrEqual(2 * SIZE.width);
+        expect(spot.left).toBeGreaterThan(602);
+        expect(spot.top).toBeGreaterThan(312);
     });
 
     it('with every corner taken, stands clear beside the corner piece it is nearest to', () => {

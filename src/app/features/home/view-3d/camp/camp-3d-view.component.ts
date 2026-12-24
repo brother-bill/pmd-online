@@ -406,9 +406,6 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         .screen-shade { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: #000; }
         .status { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; color: #fff; pointer-events: none; }
         :host(.editing) { container-type: inline-size; font-size: calc(max(12px, calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333)); }
-        /* Beside the chat where that has this corner (HUD_DOCK_TOP_START_VAR). */
-        :host(:not(.editing)) .stage-corner:is(.touch, .row) { left: max(calc(0.4em + var(--view3d-safe-left, 0px)), calc(var(--hud-dock-top-start, 0px) + 8px)); }
-        :host(:not(.editing)) .stage-corner.row { max-width: calc(100% - 0.8em - var(--view3d-safe-right, 0px) - max(var(--view3d-safe-left, 0px), var(--hud-dock-top-start, 0px))); }
         :host(.editing) .stage-corner { max-width: calc(100% - var(--home3d-dock-inset, 0px)); --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.editing) .stage-corner.touch { --view3d-tool-min: calc(32px * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.editing) .stage-corner.row { max-width: calc(100% - var(--home3d-dock-inset, 0px) - 0.8em); --view3d-px: calc(1px * var(--ui-dialog-zoom-inv, 0.3333)); }

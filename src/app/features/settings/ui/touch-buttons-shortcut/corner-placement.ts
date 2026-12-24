@@ -14,6 +14,9 @@ const CORNERS: readonly { readonly x: number; readonly y: number }[] = [
     { x: 0, y: 0 },
 ];
 
+/** How far from the first corner still counts as beside it, in the button's own widths. */
+const NEAR_WIDTHS = 2;
+
 /** True when `spot` is on the screen and `margin` clear of every obstacle. */
 function isClear(spot: { readonly left: number; readonly top: number }, input: ScreenNoticePlacementInput): boolean {
     const { viewport, insets, margin, size } = input;
@@ -36,9 +39,11 @@ function isClear(spot: { readonly left: number; readonly top: number }, input: S
 }
 
 /**
- * Where a small button near a corner stands: `placeScreenNotice` from each
- * corner in turn, and of the clear spots the one nearest its own corner
- * (ties go to the earlier corner). `held`, where it stands now, is kept for
+ * Where a small button near a corner stands: bottom right, beside whatever
+ * is docked there (a Friends button, the dungeon's bar), as long as that is
+ * within `NEAR_WIDTHS` of its own widths of the corner. Failing that,
+ * `placeScreenNotice` from each corner in turn, and of the clear spots the
+ * one nearest its own corner (ties go to the earlier corner). `held`, where it stands now, is kept for
  * as long as it stays clear, so the button never moves under a finger
  * because something elsewhere on the screen did.
  */
@@ -54,6 +59,7 @@ export function placeNearCorner(
         const x = corner.x === 0 ? insets.left + margin : viewport.width - insets.right - margin - size.width;
         const y = corner.y === 0 ? insets.top + margin : viewport.height - insets.bottom - margin - size.height;
         const distance = Math.hypot(placement.left - x, placement.top - y);
+        if (corner === CORNERS[0] && placement.clear && distance <= NEAR_WIDTHS * size.width) return placement;
         const better =
             !best ||
             (placement.clear && !best.placement.clear) ||
