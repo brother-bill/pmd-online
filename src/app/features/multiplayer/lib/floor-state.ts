@@ -414,6 +414,15 @@ export interface FloorSimState {
      */
     enemyParticipants?: Record<string, string[]>;
     /**
+     * Who landed each kill, enemyId → the peer the host credited it to
+     * (`enemyDefeated.byPeerId`). A snapshot carries it, so a client whose
+     * own knockout reaches it only that way still knows it was its own
+     * (`ownDefeat`). Absent on an older host's snapshot: nobody is named.
+     * Out of `floorStateHash`, like `enemyParticipants`: a build from before
+     * it keeps none, and would pull a snapshot on every hash after a kill.
+     */
+    enemyDefeatedBy?: Record<string, string>;
+    /**
      * The regular-only EXP ledger, enemyId → mark (`regular-only-exp.ts`,
      * owner 2026-12-07): the HP the latest REGULAR-ATTACK hit left the enemy
      * on while nothing else has hurt it, or `'mixed'` once a move landed on
@@ -807,6 +816,16 @@ function liveRangedThreats(
 /** Who has been in this enemy's fight (frozen once it is defeated). */
 export function participantsFor(state: FloorSimState, enemyId: string): string[] {
     return state.enemyParticipants?.[enemyId] ?? [];
+}
+
+/**
+ * Was this kill landed by one of `peerIds`, and earned? The snapshot's word
+ * for what the ordered `enemyDefeated` says: an empty roster is a trap, a
+ * status or the weather, which nobody earned whoever reported it.
+ */
+export function ownDefeat(state: FloorSimState, enemyId: string, peerIds: readonly string[]): boolean {
+    const by = state.enemyDefeatedBy?.[enemyId];
+    return by !== undefined && peerIds.includes(by) && participantsFor(state, enemyId).includes(by);
 }
 
 /**
@@ -1855,6 +1874,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                     ...(next.enemyParticipants ?? {}),
                     [body.enemyId]: participants,
                 },
+                enemyDefeatedBy: { ...(next.enemyDefeatedBy ?? {}), [body.enemyId]: body.byPeerId },
                 // The host's verdict freezes too. A host that sends none (an
                 // older build) is read as "pays in full".
                 enemyRegularOnly: {
@@ -2392,6 +2412,7 @@ export function floorStateHash(
     }
     // `enemyRegularOnly` is left out for the same reason, and its paying
     // half (the frozen verdict) rides `enemyDefeated.regularOnly`.
+    // `enemyDefeatedBy` too: it rides `enemyDefeated.byPeerId`.
     // `enemyParticipants` is deliberately absent: the live half of that
     // ledger is accumulated against locally-seeded enemy positions, so two
     // honest clients can hold it a tick apart and a mismatch here would
