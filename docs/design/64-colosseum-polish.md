@@ -86,7 +86,16 @@ open. Every panel button can be tapped directly.
 
 *Built 2026-12-24, for a phone held sideways: R, the face buttons, START and
 the ! beside it (it covered the scoreboard too) are hidden from the start panel
-until you leave. The stick and L stay.*
+until you leave.*
+
+*Built 2026-12-24, the rest of it: the stick (or the D-pad) and L are hidden
+with them. They covered the left end of the scoreboard, and the title and the
+first fighter in "Take control", where a tap on the fighter pressed the stick.
+The hidden stick takes no touch either: it used to keep every tap on the left of
+the arena, so tapping a fighter and then a tile, before a bout, did nothing. The
+picker has the whole width. Upright phones and tablets keep their buttons.*
+
+![The picker, the placement and taking control at 844 × 390, before and after](previews/colosseum-polish/15-sideways-stick-844x390.png)
 
 ### 3. Winning the whole run looks like winning bout 1 (medium)
 
@@ -206,8 +215,8 @@ over Confirm. Move focus to Confirm once a Pokémon is picked.
 
 *Built 2026-12-24: the choices stand three to a row, the next opponent and your
 army share a column beside them, and what does not fit scrolls beside a
-scrollbar, with Confirm always on screen. On a phone held sideways the picker
-stands right of the stick and L, and on the narrower ones the opponent and the
+scrollbar, with Confirm always on screen. On a tablet held sideways the picker
+stands right of the stick and L, and on a narrow screen the opponent and the
 army go under the choices. A pick moves focus to Confirm, and the key or button
 that picked has to be let go before it can confirm. One brought from your own
 roster (doc 64 §15.9) is one more card in the grid and keeps the focus on itself.
