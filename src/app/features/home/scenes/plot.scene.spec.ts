@@ -1063,6 +1063,17 @@ describe('the outdoor plot and the camp 3D view', () => {
             const field = document.createElement('input');
             handler({ key: 'j', repeat: false, target: field } as unknown as KeyboardEvent);
             expect(camp3dWalk.to3d).toHaveBeenCalledTimes(2);
+
+            // In-game report 2026-12-24 (a build without the fix above): a bench
+            // placed, Done, and E did nothing at it nor at the door. The key
+            // is let through before any piece is looked up, so this is every
+            // piece with a verb, and the way out.
+            const interact = vi.fn();
+            Object.assign(f.scene, { interact });
+            (Reflect.get(f.scene, 'bindings') as { actionFor: ReturnType<typeof vi.fn> }).actionFor
+                .mockReturnValue(INPUT_ACTIONS.HOME_INTERACT);
+            handler({ key: 'e', repeat: false, target: decorate } as unknown as KeyboardEvent);
+            expect(interact).toHaveBeenCalledOnce();
         } finally {
             decorate.remove();
         }
