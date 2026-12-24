@@ -384,7 +384,7 @@ describe('TileInteractionHandler — priority: item, then stairs, then trap', ()
 
         const result = step(AT);
 
-        expect(result).toEqual({ type: 'trap', trapType: TrapType.Slow });
+        expect(result).toEqual({ type: 'trap', trapType: TrapType.Slow, hiddenTrap: true });
         expect(state.getTileStateAt(AT.x, AT.y)?.hasTrap?.revealed).toBe(true);
         expect(keys).toEqual(['dungeon.log.trap.sprung']);
         expect(emitted).toEqual([
