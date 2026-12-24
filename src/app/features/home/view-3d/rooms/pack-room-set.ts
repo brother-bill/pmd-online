@@ -1312,7 +1312,7 @@ function each(points: Float32Array, visit: (x: number, y: number, z: number) => 
 }
 
 /** Points no further than `step` apart over every triangle of a shape. */
-function alongSurface(geometry: THREE.BufferGeometry, step: number, visit: (x: number, y: number, z: number) => void): void {
+export function alongSurface(geometry: THREE.BufferGeometry, step: number, visit: (x: number, y: number, z: number) => void): void {
     const position = geometry.getAttribute('position');
     const index = geometry.getIndex();
     const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];

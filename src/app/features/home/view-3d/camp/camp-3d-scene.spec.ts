@@ -2522,7 +2522,8 @@ describe('Camp3dScene — furniture lights (the camp 3D furniture lights ticket)
         await run(scene, 2);
         const lit = () => scene.counts().lamps.lights.map(({ id }) => id);
         expect(lit()).toEqual([]);
-        scene.lamps.setYard([lantern]);
+        scene.lamps.yard = [lantern];
+        scene.lamps.handOut();
         tick!(80);
         expect(lit()).toEqual(['pack-lantern']);
         garden = { yard: { ...litYard(), placed: [item('lantern_stone', 2, 2)] }, day: DAY };

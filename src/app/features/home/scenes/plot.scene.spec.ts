@@ -982,6 +982,9 @@ describe('the outdoor plot and the camp 3D view', () => {
         // rendered frame updates, which a headless step never runs.
         Object.assign(f.scene, { cameras: { main: { midPoint: { x: 480, y: 300 }, scrollX: -220, scrollY: -90, width: 640, height: 360, _follow: null } } });
         expect(Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene).camera).toEqual({ x: 100, y: 90, following: false });
+        // Held for a sitter is no story's: the 3D view stays with the leader.
+        Object.assign(f.scene, { sitting: { at: 0 } });
+        expect(Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene).camera.following).toBe(true);
         // A story's cast on the stage, as copies.
         const cast = { id: '1', species: 'Lopunny', variant: { shiny: false }, x: 200, y: 210, dir: 'left', moving: true, alpha: 0.5 };
         Object.assign(f.scene, { sceneStage: { actorFrames: () => [cast] } });
@@ -1466,6 +1469,33 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
         f.refresh();
         const { x, y } = Reflect.get(f.scene, 'yardOrigin') as { x: number; y: number };
         expect(near(f.groups[0].boxes)).toEqual(near([...houseColliderBoxes(f.door, f.house), { x, y: y + 4 * 16, w: 16, h: 16 }]));
+    });
+
+    it('sits on the nearest seat of the packs’ within a step, as high as it is, and stands up where it came from', () => {
+        const seat = vi.fn(() => ({ x: -3, z: 1, faceX: -1, faceZ: 0, lift: 0.22 }));
+        const bench = { minX: -3.5, minZ: 0.5, maxX: -2.5, maxZ: 1.5, seat };
+        const f = propFixture({ walls: [{ minX: -2.4, minZ: 0.5, maxX: -2, maxZ: 1.5 }, bench] });
+        const { x, y } = Reflect.get(f.scene, 'yardOrigin') as { x: number; y: number };
+        const at = (mx: number, mz: number) => ({ x: x + (mx + 3.5) * 16, y: y + (mz + 3.5) * 16 });
+        const chain = { setDepth: vi.fn(() => chain), setVisible: vi.fn(() => chain), setPosition: vi.fn() };
+        const sprite = Object.assign({ ...at(-3, 2), depth: 1, visible: true }, chain, {
+            setPosition: (nx: number, ny: number) => Object.assign(sprite, { x: nx, y: ny }), setDepth: () => sprite, setVisible: () => sprite,
+        });
+        const face = vi.fn();
+        Object.assign(f.scene, { player: { sprite, face, direction: 'down' }, cameras: { main: { stopFollow: vi.fn(), startFollow: vi.fn() } }, leader: null, bodyAnimation: () => null });
+        const call = (name: string, ...args: unknown[]) => (Reflect.get(PlotScene.prototype, name) as (...all: unknown[]) => unknown).call(f.scene, ...args);
+        const far = at(-3, 3.4);
+        expect(call('yardSeatAt', far.x, far.y)).toBeUndefined();
+        expect(call('yardSeatAt', sprite.x, sprite.y)).toBe(bench);
+
+        call('sitOutside', bench);
+        expect(seat).toHaveBeenCalledWith({ x: expect.closeTo(-3), z: expect.closeTo(2) });
+        expect({ x: sprite.x, y: sprite.y }).toEqual(at(-3, 1));
+        expect(face).toHaveBeenLastCalledWith('left');
+        expect(call('leaderFrame')).toMatchObject({ sitting: false, lift: 0.22 });
+        call('standUp');
+        expect({ x: sprite.x, y: sprite.y }).toEqual(at(-3, 2));
+        expect(call('leaderFrame')).not.toHaveProperty('lift');
     });
 
     it('is exactly what the pure module answers for the same camp', () => {

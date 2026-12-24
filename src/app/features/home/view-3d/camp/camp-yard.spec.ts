@@ -38,10 +38,10 @@ function camp() {
         scene,
         // 32 pixels a unit, the yard's ground a little up.
         field: { worldPerPx: 1 / 32, heightAt: () => 0.25 },
-        lamps: { setYard: vi.fn() },
+        lamps: { yard: [], handOut: vi.fn() },
         props: { editorYard: () => ({ layout: { w: 7, h: 7 }, origin: { x: 100, y: 60 } }) },
     } as unknown as CampStage;
-    const request = vi.fn(async (url: string) => (url.includes('missing') ? new Response('', { status: 404 }) : new Response(model(url.includes('mat') ? 0.05 : 1, url.includes('lantern') ? 'Emission' : 'wood'))));
+    const request = vi.fn(async (url: string) => (url.includes('missing') ? new Response('', { status: 404 }) : new Response(model(url.includes('mat') ? 0.05 : url.includes('Stool') ? 0.45 : 1, url.includes('lantern') ? 'Emission' : 'wood'))));
     return { scene, stage, request: request as unknown as typeof fetch };
 }
 
@@ -64,18 +64,35 @@ describe('the packs’ pieces in the camp', () => {
         expect(scene.children).toEqual([]);
     });
 
+    it('say where to sit on a seat, and that the rest is none', async () => {
+        const { stage, request } = camp();
+        const yard = new CampYard(stage, request);
+        const [crate, stool] = (await yard.show([piece('crate', 2, -1), piece('Stool_1', 0, 2)]))!;
+        expect(crate.seat).toBeUndefined();
+        const seat = stool.seat!({ x: 0, z: 5 })!;
+        // On its top, inside its edges, on the side it was come from; it has no back to look away from.
+        expect(seat.x).toBeCloseTo(0, 1);
+        expect(seat.z).toBeGreaterThan(1.9);
+        expect(seat.z).toBeLessThan(2.25);
+        expect(seat).toMatchObject({ faceX: 0, faceZ: 0 });
+        // Half a unit of the camp is a meter.
+        expect(seat.lift).toBeGreaterThan(0.2);
+        expect(seat.lift).toBeLessThan(0.26);
+    });
+
     it('hand their lamps to the camp, one a piece, and take them back', async () => {
         const { stage, request } = camp();
         const yard = new CampYard(stage, request);
         await yard.show([piece('crate', 2, -1), piece('lantern', 0, 0)]);
-        const [lamp, ...others] = vi.mocked(stage.lamps.setYard).mock.lastCall![0];
+        const [lamp, ...others] = stage.lamps.yard;
         expect(others).toEqual([]);
         // In the middle of the lantern, half a meter over the yard's ground.
+        expect(stage.lamps.handOut).toHaveBeenCalled();
         expect(lamp).toMatchObject({ id: 'lantern', x: expect.closeTo(156 / 32), y: expect.closeTo(0.5), z: expect.closeTo(116 / 32), ground: 0.25 });
         expect(lamp.light.distance).toBeGreaterThan(1);
         expect(lamp.light.flicker).toBe(false);
         yard.dispose();
-        expect(stage.lamps.setYard).toHaveBeenLastCalledWith([]);
+        expect(stage.lamps.yard).toEqual([]);
     });
 
     it('show only what was asked for last, and nothing when all was put away', async () => {

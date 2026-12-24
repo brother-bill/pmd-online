@@ -8,5 +8,5 @@ export interface CampStage {
     readonly field: { readonly worldPerPx: number; heightAt(xPx: number, yPx: number): number };
     readonly props: { editorYard(): { readonly layout: { readonly w: number; readonly h: number } | null; readonly origin: { readonly x: number; readonly y: number } } };
     /** The camp's few lights, for what gives light among them too. */
-    readonly lamps: { setYard(lamps: readonly Camp3dLampSource[]): void };
+    readonly lamps: { yard: readonly Camp3dLampSource[]; handOut(): void };
 }

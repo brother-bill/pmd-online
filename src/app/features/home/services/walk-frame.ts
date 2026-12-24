@@ -31,6 +31,8 @@ export interface WalkActorFrame {
     readonly dir: Direction8;
     readonly moving: boolean;
     readonly anim?: string;
+    /** On a seat of the packs' in the yard: how high over the ground, in the camp's units. */
+    readonly lift?: number;
 }
 
 /**

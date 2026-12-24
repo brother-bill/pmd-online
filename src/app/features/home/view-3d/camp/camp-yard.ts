@@ -7,8 +7,9 @@ import { emissionReader, givesLight, lightKind, type LightKind } from '../rooms/
 import { PackFiles } from '../rooms/pack-files';
 import type { DecorPiece } from '../rooms/pack-room-decor';
 import { PackPieces, packLayout, yardGround, type DecorMark } from '../rooms/pack-room-pieces';
-import { plainGeometry } from '../rooms/pack-room-set';
-import type { YardBox, YardScenery } from '../rooms/pack-yard-plot';
+import { seatKind, SeatTop } from '../rooms/pack-room-parts';
+import { alongSurface, plainGeometry } from '../rooms/pack-room-set';
+import type { YardPiece, YardScenery } from '../rooms/pack-yard-plot';
 import type { Camp3dLampSource } from './camp-3d-lights';
 import { camp3dYardOffset } from './camp-3d-props';
 import type { CampStage } from '../rooms/yard-camp-stage';
@@ -33,6 +34,8 @@ function yardSpot(field: CampStage['field'], yard: { readonly w: number; readonl
 
 /** Between these heights a piece is in a walker's way, and smaller than this it is stepped over, meters. */
 const IN_THE_WAY = { from: 0.12, to: 1.4, least: 0.25 } as const;
+/** Nothing higher than this is sat on, meters: a canopy, an upper bunk. */
+const SEAT_MOST = 1;
 /** The packs' whites are painted pure white: a little under, as in their rooms (`pack-room-set.ts`). */
 const ALBEDO = 0.9;
 /** How far a light of the packs shines out here, in the camp's pixels: the camp's own lanterns' reach (`FurnitureEmissive.radius`), less for one that is spread along a sign or a string. */
@@ -54,10 +57,10 @@ export class CampYard {
 
     /**
      * Stand these there in place of what stood there before. Answers the
-     * ground each takes up, meters from the yard's middle, or null when
+     * ground each takes up and its seat, meters from the yard's middle, or null when
      * something newer was asked for meanwhile.
      */
-    async show(pieces: readonly DecorPiece[]): Promise<readonly YardBox[] | null> {
+    async show(pieces: readonly DecorPiece[]): Promise<readonly YardPiece[] | null> {
         const asked = ++this.asked;
         const { layout, origin } = this.camp.props.editorYard();
         if (!layout || !pieces.length) {
@@ -81,7 +84,7 @@ export class CampYard {
         root.position.set(corner.x, 0, corner.z);
         root.updateMatrixWorld(true);
         const byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
-        const boxes = new Map<string, THREE.Box3>();
+        const stood: YardPiece[] = [];
         const scratch = new THREE.Vector3();
         const lamps: Camp3dLampSource[] = [];
         const paint = emissionReader();
@@ -89,7 +92,10 @@ export class CampYard {
             const mark = node.userData['decor'] as DecorMark | undefined;
             if (!mark) continue;
             const box = new THREE.Box3();
-            const size = new THREE.Box3().setFromObject(node, true).getSize(new THREE.Vector3());
+            const whole = new THREE.Box3().setFromObject(node, true);
+            const size = whole.getSize(new THREE.Vector3());
+            const kind = seatKind(node.name);
+            const top = kind && new SeatTop(whole);
             const steppedOver = Math.max(size.x, size.y, size.z) < IN_THE_WAY.least;
             node.traverse(object => {
                 const mesh = object as THREE.Mesh;
@@ -98,6 +104,7 @@ export class CampYard {
                 const shape = plainGeometry(mesh.geometry, mesh.matrixWorld);
                 byMaterial.set(material, [...(byMaterial.get(material) ?? []), shape]);
                 if (!steppedOver) widen(box, shape, scratch);
+                if (top) alongSurface(shape, SeatTop.CELL * 0.8, (x, y, z) => top.add(x, y, z, SEAT_MOST));
                 // One a piece: the camp has few lights to hand out.
                 if (lamps.at(-1)?.id === mark.id || !givesLight(material)) return;
                 shape.computeBoundingBox();
@@ -105,7 +112,13 @@ export class CampYard {
                 const color = paint(material as THREE.MeshStandardMaterial, shape).getHex();
                 lamps.push({ id: mark.id, x, y, z, ground: at.y, fire: false, light: furniturePointLight({ color, radius: SHINES[lightKind(object.name)] }, this.camp.field.worldPerPx, 0) });
             });
-            if (!box.isEmpty()) boxes.set(mark.id, box);
+            if (box.isEmpty()) continue;
+            const { min, max } = box;
+            const ground = { minX: min.x, minZ: min.z, maxX: max.x, maxZ: max.z };
+            stood.push(!top ? ground : { ...ground, seat: from => {
+                const spot = top.spot(kind, from);
+                return spot && { x: spot.x, z: spot.z, faceX: spot.faceX, faceZ: spot.faceZ, lift: spot.y * meter };
+            } });
         }
         for (const [source, shapes] of byMaterial) {
             const geometry = mergeGeometries(shapes);
@@ -121,13 +134,13 @@ export class CampYard {
         }
         this.group.updateMatrixWorld(true);
         free(pack, new Set(byMaterial.keys()));
-        this.camp.lamps.setYard(lamps);
-        return [...boxes.values()].map(({ min, max }) => ({ minX: min.x, minZ: min.z, maxX: max.x, maxZ: max.z }));
+        this.light(lamps);
+        return stood;
     }
 
     private clear(): void {
         this.group.clear();
-        this.camp.lamps.setYard([]);
+        this.light([]);
         for (const { geometry, material } of this.drawn.splice(0)) {
             geometry.dispose();
             freeMaterial(material);
@@ -139,6 +152,11 @@ export class CampYard {
         this.clear();
         this.group.removeFromParent();
         this.files.dispose();
+    }
+
+    private light(lamps: readonly Camp3dLampSource[]): void {
+        this.camp.lamps.yard = lamps;
+        this.camp.lamps.handOut();
     }
 }
 

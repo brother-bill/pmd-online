@@ -6,7 +6,7 @@ import type { CampStage } from '../view-3d/rooms/yard-camp-stage';
 import type * as YardDrawing from '../view-3d/camp/camp-yard';
 import type { DecorPiece } from '../view-3d/rooms/pack-room-decor';
 import { YARD_ID } from '../view-3d/rooms/pack-yard';
-import type { YardBox, YardScenery } from '../view-3d/rooms/pack-yard-plot';
+import type { YardPiece, YardScenery } from '../view-3d/rooms/pack-yard-plot';
 import { Camp3dWalkService } from './camp-3d-walk.service';
 import { HomeVisitStore } from './home-visit.store';
 import { PackHomeService } from './pack-home.service';
@@ -32,8 +32,8 @@ export class YardPiecesService {
     private readonly visits = inject(HomeVisitStore);
     private readonly homes = inject(PackHomeService);
     private readonly crashes = inject(CrashReportService);
-    private readonly _walls = signal<readonly YardBox[]>([]);
-    /** The ground they stand on, meters from the yard's middle: solid in the camp. */
+    private readonly _walls = signal<readonly YardPiece[]>([]);
+    /** The ground they stand on, meters from the yard's middle: solid in the camp, and some to sit on. */
     readonly walls = this._walls.asReadonly();
     /** Their list as one text, so that reading the same save again builds nothing. */
     private readonly wanted = computed(() => {

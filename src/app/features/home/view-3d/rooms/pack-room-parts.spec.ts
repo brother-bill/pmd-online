@@ -34,6 +34,7 @@ describe('the furnished rooms: what a name says', () => {
 
     it.each([
         ['R2_Bed_1', 'lie'], ['R5_Bunk_Bed_1', 'lie'], ['R1_Sofa_1', 'sit'], ['R1_Armchair_with_Blanket_1', 'sit'], ['R4_Toilet_1', 'sit'],
+        ['R458_Bench_1', 'sit'], ['R268_Stool_1', 'sit'], ['R3_Workbench_1', null],
         ['R12_Bedside_Table_1', null], ['R17_Couch_Pillow_1', null], ['R4_Toilet_Paper_1', null],
     ])('%s: %s', (name, kind) => expect(seatKind(name)).toBe(kind));
 });

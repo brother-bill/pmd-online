@@ -46,6 +46,14 @@ describe('camp3dActors', () => {
         expect(ghost.seated).toBe(false);
     });
 
+    it('stands a leader on a seat of the packs\' as high as it is, looking its own way', () => {
+        const base = frame({ x: 10, y: 10 });
+        const [ground] = camp3dActors(campTestField(), base);
+        const [leader] = camp3dActors(campTestField(), { ...base, leader: { ...base.leader, dir: 'left', lift: 0.25 } });
+        expect(leader.feetY).toBeCloseTo(ground.feetY + 0.25);
+        expect(leader).toMatchObject({ animation: 'Idle', dir: 'left', seated: false });
+    });
+
     it('draws nobody without a frame', () => {
         expect(camp3dActors(campTestField(), null)).toEqual([]);
     });

@@ -119,7 +119,7 @@ import { pieceArtEdges, pieceToolbarBox2d, roomBoxToClient, type Edges2d } from 
 import type { HomeStay } from '../ui/dialog/pack-room-dialog/pack-room-dialog.component';
 import { YardPiecesService } from '../services/yard-pieces.service';
 import { takenGround } from '../view-3d/rooms/pack-yard';
-import type { YardPlot } from '../view-3d/rooms/pack-yard-plot';
+import type { YardPiece, YardPlot } from '../view-3d/rooms/pack-yard-plot';
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
 import { packsOn, yardPiecesOn } from '../../../shared/config/pack-assets';
@@ -289,6 +289,8 @@ import { pokemonName } from '../../../shared/lib/team/pokemon-nickname';
 const HOME_BELL_SFX = 'EVT_Assembly_Bell';
 /** Where a rung piece keeps its running rock, so a second ring restarts it. */
 const BELL_SWAY_DATA = 'bell-sway';
+/** How near one of the packs' seats is sat on from, cells of the yard. */
+const YARD_SEAT_REACH = 0.9;
 
 const HOME_DIALOG = { backdropClass: 'cdk-overlay-transparent-backdrop' } as const;
 
@@ -815,6 +817,8 @@ export class PlotScene extends DistrictScene {
     // ─── walk-up verbs (doc 31 §2.3, D2) ───
     /** The yard piece the leader is standing next to, recomputed per frame. */
     private yardInteraction?: HomeInteraction;
+    /** The seat of the packs' the key reaches, when nothing else does. */
+    private yardSeat?: YardPiece;
     /** What the walk-up prompt is about now (`updatePrompt`), for a 3D view's outline; null for nothing drawn as one object. */
     private promptTarget: WalkPromptTarget | null = null;
     /**
@@ -830,6 +834,8 @@ export class PlotScene extends DistrictScene {
         shadowDepth: number;
         visible: boolean;
         at: number;
+        /** On a seat of the packs' in the yard: how high (`YardSeat.lift`). */
+        lift?: number;
     };
 
     // ─── the editor cursor + residents (T2b) ───
@@ -1239,7 +1245,7 @@ export class PlotScene extends DistrictScene {
         this.visitBusy = false;
         this.visitCursor = { x: 1, y: 1 };
         this.sitting = undefined;
-        this.yardInteraction = undefined;
+        this.yardInteraction = this.yardSeat = undefined;
         this.yardSet = undefined;
         // The garden's pointer belongs to whoever's plot this is: arriving at
         // a visited home must not draw THEIR flowers against OUR day (MP-1 —
@@ -3596,7 +3602,7 @@ export class PlotScene extends DistrictScene {
      * a FALLBACK, not a competitor: the door and the sign are the way into the
      * house and off the plot (doc 31 §2.3), so an anchor in reach keeps the
      * key unless the walker is nearer the piece than the anchor — standing
-     * at the door always gives the door (`yardPieceNearerThanAnchor`).
+     * at the door always gives the door (`nearerThanAnchor`).
      */
     protected override promptTargets(): DistrictPromptTarget[] {
         return (Object.entries(this.anchors) as [PlotAnchorKey, MapPoint][])
@@ -3651,7 +3657,7 @@ export class PlotScene extends DistrictScene {
 
         if (this.interiorOpen) {
             this.nearestTarget = null;
-            this.yardInteraction = undefined;
+            this.yardInteraction = this.yardSeat = undefined;
             const verb = this.interiorInteraction();
             // The front door says Leave and leads outside, always; an inner
             // door names the room it leads to (owner playtest 2026-11-21).
@@ -3669,13 +3675,16 @@ export class PlotScene extends DistrictScene {
         // Outside: the shared nearest-within-radius pass over the anchors.
         super.updatePrompt();
         const yard = this.yardInteractionAt(sprite.x, sprite.y);
+        const seat = yard ? undefined : this.yardSeatAt(sprite.x, sprite.y);
+        this.yardSeat = undefined;
         if (this.nearestTarget) {
             // An anchor in reach keeps the key — unless the walker is plainly
             // at a yard piece instead. A tier-1 yard (7x7, door in the middle)
             // lies largely inside the door's walkUpPromptRadiusPx, so
             // "anchor always wins" left every yard piece dead there (#3590).
             // Standing nearer the door than the piece still gives the door.
-            if (!yard || !this.yardPieceNearerThanAnchor(yard, sprite.x, sprite.y)) {
+            const at = yard ? this.yardCellMiddle(yard.target.cell) : seat && this.yardToWorld((seat.minX + seat.maxX) / 2, (seat.minZ + seat.maxZ) / 2);
+            if (!at || !this.nearerThanAnchor(at, sprite.x, sprite.y)) {
                 this.yardInteraction = undefined;
                 this.promptTarget = anchorPromptTarget(this.nearestTarget);
                 return;
@@ -3691,6 +3700,9 @@ export class PlotScene extends DistrictScene {
             this.interactPrompt
                 .setText(this.interactionPrompt(this.interactionLabel(this.yardInteraction)))
                 .setVisible(true);
+        } else if (seat) {
+            this.yardSeat = seat;
+            this.interactPrompt.setText(this.interactionPrompt(this.storyText('story.home.interact.verb.sit'))).setVisible(true);
         }
     }
 
@@ -4150,6 +4162,10 @@ export class PlotScene extends DistrictScene {
         }
         if (this.nearestTarget && this.openAnchor(this.nearestTarget)) return;
         // Outside, with no anchor in reach: the yard's own furniture answers.
+        if (this.yardSeat) {
+            this.sitOutside(this.yardSeat);
+            return;
+        }
         this.dispatch(this.yardInteraction, this.yardOrigin);
     }
 
@@ -4691,17 +4707,53 @@ export class PlotScene extends DistrictScene {
      * anchor the shared pass chose — the one case a piece outranks an anchor
      * (see `updatePrompt`). Measured to the centre of the cell the search hit.
      */
-    private yardPieceNearerThanAnchor(interaction: HomeInteraction, worldX: number, worldY: number): boolean {
+    private nearerThanAnchor(piece: MapPoint, worldX: number, worldY: number): boolean {
         // The winner may be the road home, which is not one of the camp's anchors.
         const anchor = this.promptTargets().find(target => target.key === this.nearestTarget) ??
             (this.exitSignFor(this.nearestTarget) ? this.nearestExitTarget(worldX, worldY) : null);
         if (!anchor) return true;
-        const { cell } = interaction.target;
-        const topLeft = cellToWorld(this.yardOrigin, cell.x, cell.y);
-        const bottomRight = cellToWorld(this.yardOrigin, cell.x + 1, cell.y + 1);
-        const pieceX = (topLeft.x + bottomRight.x) / 2;
-        const pieceY = (topLeft.y + bottomRight.y) / 2;
-        return Math.hypot(pieceX - worldX, pieceY - worldY) < Math.hypot(anchor.x - worldX, anchor.y - worldY);
+        return Math.hypot(piece.x - worldX, piece.y - worldY) < Math.hypot(anchor.x - worldX, anchor.y - worldY);
+    }
+
+    private yardCellMiddle(cell: MapPoint): MapPoint {
+        const { x, y } = cellToWorld(this.yardOrigin, cell.x, cell.y);
+        return { x: x + CELL_PX / 2, y: y + CELL_PX / 2 };
+    }
+
+    /** Meters from the yard's middle, as the packs' pieces out there are measured, as a point of the camp. */
+    private yardToWorld(x: number, z: number): MapPoint {
+        const { w, h } = this.yardSize();
+        return { x: this.yardOrigin.x + (x + w / 2) * CELL_PX, y: this.yardOrigin.y + (z + h / 2) * CELL_PX };
+    }
+
+    private worldToYard({ x, y }: MapPoint): { x: number; z: number } {
+        const { w, h } = this.yardSize();
+        return { x: (x - this.yardOrigin.x) / CELL_PX - w / 2, z: (y - this.yardOrigin.y) / CELL_PX - h / 2 };
+    }
+
+    /** The nearest of the packs' seats out here that is within a step. */
+    private yardSeatAt(worldX: number, worldY: number): YardPiece | undefined {
+        const at = this.worldToYard({ x: worldX, y: worldY });
+        let best: YardPiece | undefined;
+        let least = YARD_SEAT_REACH;
+        for (const piece of this.yardPieces.walls()) {
+            if (!piece.seat) continue;
+            const far = Math.hypot(Math.max(piece.minX - at.x, 0, at.x - piece.maxX), Math.max(piece.minZ - at.z, 0, at.z - piece.maxZ));
+            if (far >= least) continue;
+            least = far;
+            best = piece;
+        }
+        return best;
+    }
+
+    /** Sit down on it where it is nearest, back to its back. */
+    private sitOutside(piece: YardPiece): void {
+        const sprite = this.player?.sprite;
+        const spot = sprite && piece.seat?.(this.worldToYard(sprite));
+        if (!spot) return;
+        const at = this.yardToWorld(spot.x, spot.z);
+        this.sitAt(at, yardWalkerDepth(this.yardOrigin.y, at.y), spot.lift);
+        if (spot.faceX || spot.faceZ) this.faceToward({ x: at.x + spot.faceX * CELL_PX, y: at.y + spot.faceZ * CELL_PX });
     }
 
     private yardInteractionAt(worldX: number, worldY: number): HomeInteraction | undefined {
@@ -4916,10 +4968,18 @@ export class PlotScene extends DistrictScene {
      * it from, including the Arcade body and the follow camera.
      */
     private sitOn(target: InteractTarget, origin: { x: number; y: number }): void {
-        const sprite = this.player?.sprite;
-        if (!sprite || this.sitting) return;
         const cell = seatCell(target);
         const world = cellToWorld(origin, cell.x, cell.y);
+        const at = { x: world.x + CELL_PX / 2, y: world.y + CELL_PX / 2 };
+        // Indoors a sitter is one of the room's people, so they sort exactly
+        // like a resident — in front of the seat they are on, behind the
+        // shelf on the row below it.
+        this.sitAt(at, this.interiorOpen ? residentDepth(cell.y) : yardWalkerDepth(this.yardOrigin.y, at.y));
+    }
+
+    private sitAt(at: MapPoint, depth: number, lift?: number): void {
+        const sprite = this.player?.sprite;
+        if (!sprite || this.sitting) return;
         this.sitting = {
             x: sprite.x,
             y: sprite.y,
@@ -4927,6 +4987,7 @@ export class PlotScene extends DistrictScene {
             shadowDepth: this.player.shadow?.depth ?? sprite.depth - 1,
             visible: sprite.visible,
             at: Date.now(),
+            lift,
         };
         // The camera follows the leader; moving them onto a chair across the
         // room would pan the whole house. Doc 31 §2.3: "the camera holds".
@@ -4935,13 +4996,7 @@ export class PlotScene extends DistrictScene {
         if (this.roomScene && this.playerCollider) this.playerCollider.active = false;
         // Outdoors the seat is a solid yard piece on a pilot camp.
         if (this.propCollider) this.propCollider.active = false;
-        this.placeLeader(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
-        // Indoors a sitter is one of the room's people, so they sort exactly
-        // like a resident — in front of the seat they are on, behind the
-        // shelf on the row below it.
-        const depth = this.interiorOpen
-            ? residentDepth(cell.y)
-            : yardWalkerDepth(this.yardOrigin.y, world.y + CELL_PX / 2);
+        this.placeLeader(at.x, at.y);
         sprite.setDepth(depth).setVisible(true);
         this.player.shadow?.setDepth(depth - 0.001).setVisible(true);
         // Out of the screen is `down` everywhere in this game, and in an
@@ -7538,7 +7593,8 @@ export class PlotScene extends DistrictScene {
             chat: this.chatLines(),
             pickups: this.drawnPickups(),
             stageActors: this.stageActorFrames(),
-            camera: { ...cameraCentre(camera), following: cameraFollowing(camera) },
+            // 2D's camera holds still under a sitter; only a story's own hold is the 3D view's to follow.
+            camera: { ...cameraCentre(camera), following: !!this.sitting || cameraFollowing(camera) },
             garden: { yard: this.yardRoom() ?? null, day: this.gardenDay ?? null },
             effects: this.walkEffects.active(),
             dig: this.digFrame(),
@@ -7603,7 +7659,9 @@ export class PlotScene extends DistrictScene {
             moving: this.player.isMoving,
             ...(anim ? { anim } : {}),
             running: this.player.running,
-            sitting: !!this.sitting,
+            // Up on a seat of the packs' there is nothing to be drawn over: it stands on it, looking its own way.
+            sitting: !!this.sitting && this.sitting.lift === undefined,
+            ...(this.sitting?.lift !== undefined && { lift: this.sitting.lift }),
         };
     }
 
@@ -7709,7 +7767,7 @@ export class PlotScene extends DistrictScene {
             this.houseVisuals?.dispose();
             this.teardownInterior();
             this.sitting = undefined;
-            this.yardInteraction = undefined;
+            this.yardInteraction = this.yardSeat = undefined;
             this.yardSet?.destroy();
             this.yardSet = undefined;
             // The pickups' sprites are the display list's; only the index is ours.

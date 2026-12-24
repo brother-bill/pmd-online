@@ -50,7 +50,7 @@ export function isLightSwitch(name: string): boolean {
 export function seatKind(name: string): SeatKind | null {
     if (/pillow|drawer|bedside|brush|paper|sheet/i.test(name)) return null;
     if (/(^|_)(Bed|Bunk_Bed|Pet_Bed|Outdoor_Lounger_Chair)(_\d+)*$/i.test(name)) return 'lie';
-    return /sofa|couch|chair|beanbag|ottoman|(^|_)toilet(_\d+)*$|fitness_bench/i.test(name) ? 'sit' : null;
+    return /sofa|couch|chair|beanbag|ottoman|stool|(^|[_-])bench([_-]|$)|(^|_)toilet(_\d+)*$/i.test(name) ? 'sit' : null;
 }
 
 const middle = (box: MeshBox, axis: Axis): number => (box.min[axis] + box.max[axis]) / 2;
