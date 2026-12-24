@@ -5,6 +5,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { rankForRp } from '../../../../shared/lib/rank/rank-engine';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { rosterLocalRow, type RosterLocalRow } from '../../../../core/services/save/roster-entry-doc';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
@@ -90,10 +91,11 @@ interface ParkedReplay {
     save?: unknown;
     ledgerQueued?: unknown;
     /**
-     * Each roster entry's quiz nature, by id: local to the device, so the
-     * save blob (`PmdRosterEntrySchema`) does not carry it, and an import
-     * alone would drop it from every starter.
+     * What the save blob does not carry of the roster (`RosterLocalRow`: move
+     * links, IQ switches, quiz natures): an import alone would drop it.
      */
+    rosterLocal?: unknown;
+    /** The quiz natures by id, in a park from before `rosterLocal`. */
     rosterNatures?: unknown;
 }
 
@@ -399,7 +401,10 @@ export class SceneLedgerStageService implements SceneLedgerStage {
         const parked = backup?.blob as ParkedReplay | undefined;
         if (backup?.kind !== 'replay' || !parked?.save) return false;
         await this.progress.whenLoaded();
-        await this.save.importBlob(parked.save as Parameters<SaveService['importBlob']>[0], keepPlaytime ? { keepPlaytime: true } : {});
+        await this.save.importBlob(parked.save as Parameters<SaveService['importBlob']>[0], {
+            ...(keepPlaytime ? { keepPlaytime: true } : {}),
+            ...(Array.isArray(parked.rosterLocal) ? { rosterLocal: parked.rosterLocal as RosterLocalRow[] } : {}),
+        });
         await this.putBackRosterNatures(parked.rosterNatures);
         const kept = new Set(Array.isArray(parked.ledgerQueued) ? (parked.ledgerQueued as string[]) : []);
         const queued = await this.ledger.queued(Number.MAX_SAFE_INTEGER);
@@ -416,12 +421,11 @@ export class SceneLedgerStageService implements SceneLedgerStage {
     private async parkedRecord(): Promise<ParkedReplay> {
         const blob = await this.sync.buildSaveBlob();
         const queued = (await this.ledger.queued(Number.MAX_SAFE_INTEGER)).map(row => row.id);
-        const rosterNatures: Record<string, string> = {};
-        for (const entry of await this.save.getRoster()) if (entry.quizNature) rosterNatures[entry.id] = entry.quizNature;
-        return { save: blob, ledgerQueued: queued, rosterNatures };
+        const rosterLocal = (await this.save.getRoster()).map(rosterLocalRow).filter(row => row !== null);
+        return { save: blob, ledgerQueued: queued, ...(rosterLocal.length > 0 ? { rosterLocal } : {}) };
     }
 
-    /** Each parked starter's quiz nature back on its entry, once the blob is in. */
+    /** An older park's quiz natures back on their entries, once the blob is in. */
     private async putBackRosterNatures(natures: unknown): Promise<void> {
         if (!natures || typeof natures !== 'object' || Array.isArray(natures)) return;
         const roster = await this.save.getRoster();

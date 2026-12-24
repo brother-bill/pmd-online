@@ -7,6 +7,7 @@ import {
     isBattleFormeOf,
     lookForm,
     megaEligibility,
+    portraitShinyOf,
     resolveMega,
 } from '../pokemon-data';
 import type { ArrivedFormName, MegaForme } from '../pokemon-data';
@@ -45,7 +46,8 @@ export interface SpriteVariant {
     /**
      * The SpriteCollab form it arrived as from another game ('0001': an
      * Unown B from Minecraft, `arrivedFormVariant`), drawn in place of the
-     * species' base form when the manifest has it. Part of
+     * species' base form when the manifest has it. A female forme's is a
+     * whole variant path ('0000/0000/0002', `formeFormVariant`). Part of
      * `spriteVariantKey`, like the coat.
      */
     form?: string;
@@ -137,7 +139,8 @@ export function megaFormeFor(
  * The SpriteCollab form a species draws in: the form it arrived as
  * (`arrivedFormVariant`), else its own forme's (`formeFormVariant`: a
  * Deoxys-Attack is form 0001, a Wormadam-Sandy 0001, a Gimmighoul-Roaming
- * 0001), else none, the base. A wild Deoxys-Attack drew Normal Deoxys
+ * 0001, a Meowstic-F the female '0000/0000/0002'), else none, the base. A
+ * wild Deoxys-Attack drew Normal Deoxys
  * before 2026-12-05: nothing asked for its form.
  */
 export function speciesFormVariant(species: string, arrivedAs?: ArrivedFormName | null): string | null {
@@ -332,7 +335,9 @@ export function variantTraits(variant: Pick<PokemonVariant, 'name'>): SpriteVari
  *
  * The one form that is picked is the one it ARRIVED as (`want.form`), by
  * SpriteCollab's form number, which is the manifest key ('0001',
- * '0001/0001' for its shiny): an Unown B, a Flabébé-Blue. A manifest without
+ * '0001/0001' for its shiny): an Unown B, a Flabébé-Blue. A female forme
+ * (Meowstic-F) names its variant the same way, '0000/0000/0002', and its
+ * shiny is '0000/0001/0002' (`portraitShinyOf`). A manifest without
  * that form draws the species' own base (the nearest art there is), shiny
  * or not; it never borrows another dex's sprite.
  *
@@ -368,7 +373,7 @@ export function pickSpriteVariant(
     }
     if (want.form) {
         const byId = (id: string) => variants.find(variant => variant.id === id);
-        const form = (want.shiny ? byId(`${want.form}/0001`) : undefined) ?? byId(want.form);
+        const form = (want.shiny ? byId(portraitShinyOf(want.form)) : undefined) ?? byId(want.form);
         if (form) return form;
     }
     // The look on its own only where no mega or form was asked for: a form

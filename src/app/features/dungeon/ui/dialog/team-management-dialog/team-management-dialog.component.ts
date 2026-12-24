@@ -404,7 +404,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         <span class="rank-progress">
                             {{
                                 t('story.register.rank.progress', {
-                                    into: r.rpIntoTier,
+                                    total: r.rpTotal,
                                     needed: r.rpForNextTier ?? 0,
                                     next: r.nextTier.name,
                                 })

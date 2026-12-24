@@ -683,6 +683,26 @@ describe('the team cards (doc 69 §3 [A])', () => {
             TestBed.inject(UiSettingsService).toggleDungeonHudFold('partyCards', false);
         });
 
+        it('an ally’s carries its looks, and a teammate’s their presence row, which asks for no new face on a tick', () => {
+            const looksOf = (fixture: ComponentFixture<PartySidebarComponent>) =>
+                fixture.debugElement
+                    .queryAll(By.directive(DungeonHudPortraitComponent))
+                    .map(el => (el.componentInstance as DungeonHudPortraitComponent).looks());
+            const looks = { arrivedAs: { name: 'Unown-B' } };
+            expect(looksOf(solo([{ ...ALLY, id: 'ally-u', speciesName: 'Unown', looks }]).fixture)).toEqual([looks]);
+
+            const session = new FakeSession();
+            const row = { ...peer(BO, 'Bo'), species: 'Bulbasaur', lk: 1 };
+            session.peers.set([row]);
+            const { fixture } = render(session, LEADER, undefined, [], 'team');
+            expect(looksOf(fixture)[0]).toMatchObject({ lk: 1 });
+            const getManifest = vi.spyOn(TestBed.inject(PortraitLoaderService), 'getManifest');
+            session.peers.set([{ ...row, hp: 3 }]);
+            fixture.detectChanges();
+            expect(looksOf(fixture)[0]).toMatchObject({ lk: 1 });
+            expect(getManifest).not.toHaveBeenCalled();
+        });
+
         it('a teammate’s carries their presence fm on a floor, and none once they are back in town', () => {
             const session = new FakeSession();
             session.peers.set([{ ...peer(BO, 'Bo'), species: 'Meloetta', fm: 'Meloetta-Pirouette' }]);

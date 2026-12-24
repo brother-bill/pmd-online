@@ -40,6 +40,7 @@ import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { registerOriginBadge } from '../../../../shared/lib/roster/register-origin-badge';
 import { loadSpeciesArt, portraitOf, type SpeciesArt } from '../../../../shared/lib/portraits/species-portrait';
+import type { PlayerCardPresence } from '../../services/player-card/player-card-target';
 import { cardBadges, playerBadgesOf } from '../../../../shared/lib/player-badges/player-badges';
 import {
     FriendActionComponent,
@@ -1148,7 +1149,7 @@ export class PlayerCardComponent {
                 if (target.own) void this.aliases.loadOnce().catch(() => null);
                 // …and so does my Guild, read once a session (the Guild Roll re-reads it on every change).
                 if (target.own && this.guilds.signedIn() && this.guilds.mine() === null) void this.guilds.loadMine();
-                this.loadArt(opening, target.presence.species, target.presence.shiny);
+                this.loadArt(opening, target.presence);
                 // Smeargle's studio opens the own card straight into Edit look.
                 if (target.own && this.cardService.opensInLook()) this.toggleLook();
             });
@@ -1519,8 +1520,8 @@ export class PlayerCardComponent {
             : mine;
     }
 
-    private loadArt(opening: number, species: string, shiny: boolean): void {
-        void loadSpeciesArt(this.portraits, portraitOf({ species, shiny })).then(
+    private loadArt(opening: number, { species, shiny, looks }: PlayerCardPresence): void {
+        void loadSpeciesArt(this.portraits, portraitOf({ ...looks, species, shiny })).then(
             art => {
                 if (this.cardService.opening() === opening) this.art.set(art);
             },

@@ -82,6 +82,7 @@ function harness(opts: { seeds?: number; weather?: string | null } = {}) {
         restoreBelly: () => undefined,
         depleteBelly: () => undefined,
         tickWeather: () => opts.weather ?? null,
+        floorNumber: () => 1,
         currentWeather: () => opts.weather ?? null,
         turnNumber: () => BALANCE.damagingWeatherTickEvery,
         phase: () => 'enemy',

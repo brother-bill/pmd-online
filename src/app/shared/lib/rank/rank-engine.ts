@@ -17,7 +17,12 @@ export interface RankProgress {
     nextTier: RankTier | null;
     /** 0..1 toward the next tier (1 at Guildmaster). */
     progress: number;
-    rpIntoTier: number;
+    /** Every rank point the team has. It does not restart at a rank-up. */
+    rpTotal: number;
+    /**
+     * The total that reaches the next tier (null at Guildmaster): the same
+     * cumulative count as `rpTotal`, so the two can be shown side by side.
+     */
     rpForNextTier: number | null;
 }
 
@@ -25,14 +30,14 @@ export function rankProgress(rp: number): RankProgress {
     const tier = rankForRp(rp);
     const nextTier = RANK_TIERS.find(t => t.tier === tier.tier + 1) ?? null;
     if (!nextTier) {
-        return { tier, nextTier: null, progress: 1, rpIntoTier: rp - tier.rpNeeded, rpForNextTier: null };
+        return { tier, nextTier: null, progress: 1, rpTotal: rp, rpForNextTier: null };
     }
     const span = nextTier.rpNeeded - tier.rpNeeded;
     return {
         tier,
         nextTier,
         progress: Math.min(1, (rp - tier.rpNeeded) / span),
-        rpIntoTier: rp - tier.rpNeeded,
+        rpTotal: rp,
         rpForNextTier: nextTier.rpNeeded,
     };
 }

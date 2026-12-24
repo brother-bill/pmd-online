@@ -235,7 +235,8 @@ describe('every story boss and every Pit guardian has an attack its AI uses (own
             getDungeonLevel: () => dl,
             canMoveTo: (_entity: DungeonEntity, at: GridPosition) => !grid.getAt(at),
             canEntityUseMove: () => true,
-            getRoomIndex: () => 0,
+            // The boss and its target share a 9x9 room.
+            getRoomIndex: ({ x, y }: GridPosition) => (x >= 1 && x < 10 && y >= 1 && y < 10 ? 0 : 0xff),
         } as unknown as TurnEngineContext;
         setGameplayRng(mulberry32(7));
         const used = new Set<string>();

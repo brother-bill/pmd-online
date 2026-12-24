@@ -762,6 +762,21 @@ describe('the previous expedition\'s log (hub "Last Expedition")', () => {
         expect(reloaded.lastRunLog()).toEqual({ ...run, lines: [nested], truncated: false });
     });
 
+    it('folds a foe’s repeated ticks before the line cap, and the count survives a reload (doc 69 §5.3)', () => {
+        const tick = (turn: number): TurnMessage => ({
+            key: 'dungeon.log.status.burn.hurt',
+            params: { name: 'Zubat', amount: 3 },
+            tickOf: '1/enemy-0',
+            turn,
+        });
+        const first: TurnMessage = { key: 'dungeon.log.combat.critical', turn: 0 };
+        const ticks = Array.from({ length: LAST_RUN_LOG_LINES + 5 }, (_, i) => tick(i + 1));
+        service.recordLastRun(run, [first, ...ticks]);
+        const kept = { ...run, lines: [first, { ...ticks[0], times: ticks.length }], truncated: false };
+        expect(service.lastRunLog()).toEqual(kept);
+        expect(reload().lastRunLog()).toEqual(kept);
+    });
+
     it('holds ONE run: the next record overwrites the slot', () => {
         service.recordLastRun(run, lines(3));
         service.recordLastRun({ dungeonName: 'Mt. Steel', outcome: 'defeat', floor: 5 }, lines(1));

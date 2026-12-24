@@ -125,6 +125,18 @@ function setup(opts: { company?: boolean; sceneKey?: string; runActive?: boolean
 describe('SceneLedgerStageService', () => {
     afterEach(() => TestBed.resetTestingModule());
 
+    it('puts back the move links and IQ switches the parked blob does not carry (player report 2026-12-24)', async () => {
+        const t = setup();
+        const linked = { id: 'h', moves: ['Tackle', 'Leer'], moveLinks: [true], iqSkillsOff: ['Item Catcher'], quizNature: 'Calm' };
+        vi.spyOn(TestBed.inject(SaveService), 'getRoster').mockResolvedValue([
+            { ...linked, species: 'Cyndaquil' },
+            { id: 'p', species: 'Totodile', moves: ['Scratch', 'Leer'], moveLinks: [false] },
+        ] as never);
+        t.setControl(true);
+        await t.service.replay('act1.alakazam-sighting', 'story.ledger.scene.act1-alakazam-sighting');
+        expect(t.importBlob).toHaveBeenCalledExactlyOnceWith(REAL_BLOB, { keepPlaytime: true, rosterLocal: [linked] });
+    });
+
     it('stages a scene on a throwaway save, then puts the real one back and walks the player to where they stood', async () => {
         const t = setup();
         t.stage.travelTo.mockImplementationOnce(async () => {

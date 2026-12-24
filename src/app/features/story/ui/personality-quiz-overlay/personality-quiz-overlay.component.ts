@@ -13,7 +13,7 @@ import { DREAM_BACK, DREAM_FRONT, dreamLayerBackground } from './dream-layers';
     imports: [CommonModule, MenuOverlayComponent],
     template: `
         <div class="background-container">
-            <div>
+            <div class="dream">
                 <div
                     class="background-layer infinite-scroll-back brightness-75"
                     [style.background-image]="dreamBackBgUrl"></div>
@@ -42,6 +42,7 @@ import { DREAM_BACK, DREAM_FRONT, dreamLayerBackground } from './dream-layers';
                 --hueTime: 10s;
                 --blurAmount: 4px;
                 --glowOpacity: 0.5;
+                --dreamShrink: 4;
             }
 
             .background-container {
@@ -51,6 +52,29 @@ import { DREAM_BACK, DREAM_FRONT, dreamLayerBackground } from './dream-layers';
                 width: 100%;
                 height: 100%;
                 overflow: hidden;
+            }
+
+            /*
+             * The dream's four layers, laid out at a quarter of the screen and
+             * scaled back up: the same picture for a sixteenth of the memory.
+             * Each is a surface of its own (its filter, blur or fade is
+             * animated), and Safari sizes a surface by its layout times the
+             * device's pixel ratio, whatever a transform outside it scales it
+             * by. This box is the 1080p design's, so on an iPhone on its side
+             * the four were 5844x2700 each, 241 MiB, all the way from the first
+             * question to the partner pick, the most the first run ever held
+             * (e2e/perf/first-run-memory.spec.ts, after an iPhone player's tab
+             * kept being ended there, 2026-12-24). The art is blurred, so the
+             * smaller surface does not show.
+             */
+            .dream {
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: calc(100% / var(--dreamShrink));
+                height: calc(100% / var(--dreamShrink));
+                transform: scale(var(--dreamShrink));
+                transform-origin: 0 0;
             }
 
             .background-layer {
@@ -83,8 +107,8 @@ import { DREAM_BACK, DREAM_FRONT, dreamLayerBackground } from './dream-layers';
                 left: 0;
                 width: 100%;
                 height: 100%;
-                backdrop-filter: blur(var(--blurAmount));
-                -webkit-backdrop-filter: blur(var(--blurAmount));
+                backdrop-filter: blur(calc(var(--blurAmount) / var(--dreamShrink)));
+                -webkit-backdrop-filter: blur(calc(var(--blurAmount) / var(--dreamShrink)));
                 z-index: 1;
                 pointer-events: none;
             }

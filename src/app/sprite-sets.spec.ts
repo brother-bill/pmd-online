@@ -98,6 +98,8 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     Miraidon: ['stand-in 0001 for 0000'],
     'Necrozma-Dawn-Wings': ['stand-in 0000 for 0002'],
     'Necrozma-Dusk-Mane': ['stand-in 0000 for 0001'],
+    // The one female forme with a portrait and no sprite (checked 2026-12-24).
+    'Oinkologne-F': ['stand-in 0000 for 0000/0000/0002'],
     'Pikachu-Alola': ['stand-in 0000 for 0013'],
     'Pikachu-Belle': ['stand-in 0000 for 0003'],
     'Pikachu-Hoenn': ['stand-in 0000 for 0009'],

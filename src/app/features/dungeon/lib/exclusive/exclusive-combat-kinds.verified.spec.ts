@@ -25,6 +25,7 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { specFloorTileAt } from '../../../../../testing/spec-rooms';
 
 /**
  * EX-6f's seven kinds in play (doc 88 §8 EX-6): the combat path and Long
@@ -86,7 +87,7 @@ function floor({ leader = 'Rattata', ally = 'Rattata', foe = 'Rattata', items = 
     const grid = new EntityGrid();
     for (const entity of [hero, partner, enemy]) grid.add(entity);
     const engine = new TurnEngine(
-        store, grid, { getTileAt: () => ({ type: 1, roomIndex: 0 }) } as never, hero as never,
+        store, grid, { getTileAt: specFloorTileAt } as never, hero as never,
         {
             getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [],
             getBuriedItemLocations: () => [], getTileStateAt: () => undefined, setItemAt: () => undefined,

@@ -1,4 +1,5 @@
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
+import { speciesFormVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { loadSpriteStill, type FrameRect, type SpriteStillOptions } from '../../../dungeon/lib/dungeon-player/sprite-still';
 
 /**
@@ -20,9 +21,8 @@ import { loadSpriteStill, type FrameRect, type SpriteStillOptions } from '../../
  * how the portrait gave the answer away.)
  *
  * The coat is the base one: a visitor is a species at the gate, nobody's
- * Pokémon, and the sprite's form is `getPMDSpriteInfo`'s for the species
- * name (`loadSpriteStill` reads `pickSpriteVariant`'s rules through
- * `drawnVariantId`).
+ * Pokémon. The form is the species' own (`speciesFormVariant`): a
+ * Wormadam-Sandy or a Meowstic-F is its own shape, not its base form's.
  *
  * Best-effort, like every portrait: any miss (a species with no sprite, a
  * failed fetch, a sheet the browser will not let a canvas read) is `null`,
@@ -62,7 +62,8 @@ export interface SilhouetteOptions extends SpriteStillOptions {
  */
 export async function loadSentrySilhouette(options: SilhouetteOptions, species: string): Promise<string | null> {
     if (!getPMDSpriteInfo(species).hasSprite) return null;
-    const still = await loadSpriteStill(options, species);
+    const form = speciesFormVariant(species);
+    const still = await loadSpriteStill(options, species, form ? { form } : undefined);
     const frame = still?.frames[0];
     if (!still || !frame) return null;
     try {

@@ -7,4 +7,6 @@ import type { LogLine } from '../lib/log-line/log-line';
  */
 export interface TurnMessage extends LogLine {
     turn: number;
+    /** How many repeated ticks a kept log's line stands for (`foldedMessages`); absent for one. */
+    times?: number;
 }

@@ -9,6 +9,7 @@ import { EnemyAI } from './enemy-ai';
 import { createEntityStats } from './entity-stats-factory';
 import { setGameplayRng, resetGameplayRng } from '../../../../shared/lib/util/rng';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { specRooms } from '../../../../../testing/spec-rooms';
 
 /**
  * `DungeonEntity.spares` (doc 68 §2.4, #6489): Nib, Team Rascal's Shuppet,
@@ -37,7 +38,7 @@ function aiContext(present: DungeonEntity[]): TurnEngineContext {
         canMoveTo: () => true,
         getEntityAt: (pos: { x: number; y: number }) => present.find(e => e.position.x === pos.x && e.position.y === pos.y),
         getEntitiesById: (id: string) => present.find(e => e.id === id),
-        getRoomIndex: () => 1,
+        getRoomIndex: specRooms(1),
         addMessage: () => undefined,
         getDungeonLevel: () => 30,
         hasTrapAt: () => false,

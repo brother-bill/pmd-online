@@ -27,6 +27,15 @@ describe('dungeonLogView (doc 69 §5.2, H8)', () => {
         expect(dungeonLogView(line, translate).tone).toBe('hit');
     });
 
+    it('ends a folded row’s sentence with its count, in the name and on screen (doc 69 §5.3)', () => {
+        const line = logLine('dungeon.log.status.burn.hurt', { name: entityRef('foe', 'Rattata'), amount: 3 });
+        const once = dungeonLogView(line, translate);
+        const view = dungeonLogView(line, translate, 4);
+        expect(view.text).toBe(`${once.text} ×4`);
+        expect(view.segments.map(s => s.text).join('')).toBe(view.text);
+        expect(dungeonLogView(line, translate, 1)).toEqual(once);
+    });
+
     it('has a glyph of its own shape for every tone (colour is never the only cue, SC 1.4.1)', () => {
         const tones = Object.keys(LOG_TONE_GLYPHS);
         expect(new Set(tones)).toEqual(new Set(['hit', 'hurt', 'danger', 'heal', 'levelUp', 'reward', 'status', 'info']));

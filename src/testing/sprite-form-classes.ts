@@ -116,7 +116,7 @@ export const FORM_RULES: readonly FormRule[] = [
     {
         id: 'coat',
         treatment:
-            'A coat under a form, not a form. `Shiny` is drawn for a shiny (`SpriteVariant.shiny`, `<form>/0001`); `Female` and `Male` are never picked, since a coat is not a form change.',
+            'A coat under a form, not a form. `Shiny` is drawn for a shiny (`SpriteVariant.shiny`, `<form>/0001`); `Female` is picked only for a female forme of the dex (Meowstic-F, `formeFormVariant`) and `Male` never, since a coat is not a form change.',
     },
     {
         id: 'special',

@@ -36,7 +36,7 @@ export function heldBagRows(store: HeldRowsSource): BagListRow[] {
             heldBy: {
                 id: member.id,
                 name: entityName(member),
-                portrait: portraitOf({ species, shiny: member.isShiny }),
+                portrait: portraitOf({ ...member.looks, species, shiny: member.isShiny }),
             },
         }];
     });

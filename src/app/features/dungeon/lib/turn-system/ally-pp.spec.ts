@@ -14,6 +14,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { PP_SAVER_CHANCE } from './iq-skills';
 import type { PPTracker } from './pp-tracker';
 import type { DungeonEntity, EntityAction } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 
 /**
@@ -73,16 +74,15 @@ function harness(
     grid.add(leader);
     grid.add(partner);
     grid.add(enemy);
+    const onFloor = (pos: GridPosition) => pos.x >= 0 && pos.x < 5 && pos.y >= 0 && pos.y < 5;
     const engine = new TurnEngine(
         store as never,
         grid,
-        { getTileAt: () => ({ type: 1, roomIndex: 0 }) } as never,
+        { getTileAt: (x: number, y: number) => (onFloor({ x, y }) ? { type: 1, roomIndex: 0 } : null) } as never,
         leader as never,
         {} as never,
     );
-    vi.spyOn(engine, 'isWalkable').mockImplementation(
-        pos => pos.x >= 0 && pos.x < 5 && pos.y >= 0 && pos.y < 5,
-    );
+    vi.spyOn(engine, 'isWalkable').mockImplementation(onFloor);
     engine.setEnemies([enemy]);
     (engine as never as { running: boolean }).running = true;
     const internal = engine as unknown as {

@@ -31,6 +31,7 @@ import type { WeatherType } from './dungeon-turn.store';
 import type { StatusType } from '../../../../shared/types/status';
 import { pushLog } from '../../../../../testing/log-text';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
+import { specRooms } from '../../../../../testing/spec-rooms';
 
 /**
  * Dungeon moves 1/2: the withheld status moves whose target is the user or
@@ -90,7 +91,7 @@ function makeBoard(entities: DungeonEntity[]): Board {
         isWalkable: () => true,
         getTurnNumber: () => 1,
         getPhase: () => 'player',
-        getRoomIndex: () => 1,
+        getRoomIndex: specRooms(1),
         getWeather: () => weather.value,
         getEntitiesById: id => entities.find(e => e.id === id),
         getAllCombatants: () => entities.filter(e => e.stats.hp > 0 && !e.isDecoy),

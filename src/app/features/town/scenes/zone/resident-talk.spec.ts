@@ -116,6 +116,8 @@ describe('talking to a camp resident', () => {
         expect(await faces({ species: 'Marowak-Alola', dexNo: 105 })).toEqual(thrice({ variantId: '0001' }));
         expect(await faces({ species: 'Lilligant-Hisui', dexNo: 549, shiny: true })).toEqual(thrice({ shiny: true, variantId: '0001' }));
         expect(await faces({ species: 'Unown', dexNo: 201, arrivedAs: { name: 'Unown-B' } })).toEqual(thrice({ variantId: '0001' }));
+        expect(await faces({ species: 'Meowstic-F', dexNo: 678 })).toEqual(thrice({ variantId: '0000/0000/0002' }));
+        expect(await faces({ species: 'Bulbasaur', dexNo: 1, look: 1 })).toEqual(thrice({ variantId: '0001' }));
         expect(await faces({ species: 'Onix', shiny: true })).toEqual(thrice({ shiny: true }));
         expect(await faces({ species: 'Onix' })).toEqual(thrice(undefined));
     });

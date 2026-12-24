@@ -20,6 +20,7 @@ import { areHostile, isEnemy } from './entity-queries';
 import { enemyDamageScalarFor } from '../../../../shared/config/balance.config';
 import { pushLog } from '../../../../../testing/log-text';
 import { KEEPER_AWAY, KEEPER_IN_ROOM, REGULAR_SWING, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
+import { specRooms } from '../../../../../testing/spec-rooms';
 
 describe('hitsAllySide (move data)', () => {
     it('flags the room-wide `all` family and nothing else', () => {
@@ -83,7 +84,7 @@ function aiContext(present: DungeonEntity[]): TurnEngineContext {
         getEntityAt: (pos: { x: number; y: number }) =>
             present.find(e => e.position.x === pos.x && e.position.y === pos.y),
         getEntitiesById: (id: string) => present.find(e => e.id === id),
-        getRoomIndex: () => 1,
+        getRoomIndex: specRooms(1),
         addMessage: () => undefined,
         getDungeonLevel: () => 30,
         hasTrapAt: () => false,

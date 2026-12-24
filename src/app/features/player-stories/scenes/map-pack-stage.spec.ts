@@ -5,7 +5,9 @@ import type { MapStageHold } from '../../town/scenes/district/map-stage-host';
 import { mapPlacePoint, mapTilePx } from '../lib/map-anchors';
 import { PAINTED_LEAD_PLACES } from '../lib/painted-anchors';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
+import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { MapPackStage } from './map-pack-stage';
+import type { PaintedLead } from './painted-pack-stage';
 
 /**
  * The map stage (doc 90 §1.4, PS-6) over a scene stand-in whose tweens land
@@ -53,7 +55,7 @@ function fakeObject(x = 0, y = 0): FakeObject {
 const SPAWN = { x: 400, y: 300 };
 const BOARD = { x: 600, y: 200 };
 
-function setup(pack: ScenePack, opts: { reducedMotion?: boolean } = {}) {
+function setup(pack: ScenePack, opts: { reducedMotion?: boolean; hero?: PaintedLead } = {}) {
     const listeners = new Map<string, Set<() => void>>();
     const camera = { width: 320, height: 180, zoom: 1, worldView: { y: 0 }, stopFollow: vi.fn(), centerOn: vi.fn() };
     const scene = {
@@ -124,7 +126,7 @@ function setup(pack: ScenePack, opts: { reducedMotion?: boolean } = {}) {
     const stage = new MapPackStage({
         hold,
         pack,
-        leads: { hero: { species: 'Pikachu' }, partner: { species: 'Eevee' } },
+        leads: { hero: opts.hero ?? { species: 'Pikachu' }, partner: { species: 'Eevee' } },
         music,
         sfx: { play: vi.fn() },
         reducedMotion: () => opts.reducedMotion === true,
@@ -168,6 +170,21 @@ describe('MapPackStage', () => {
         const hero = spawned.find(actor => actor.species === 'Pikachu')!;
         expect(hero.at).toEqual(mapPlacePoint(live, PAINTED_LEAD_PLACES.hero));
         expect(spawned.filter(actor => actor.species === 'Eevee')).toEqual([]);
+    });
+
+    it.each<[string, SpriteVariant]>([
+        ['Marowak-Alola', { form: '0001' }],
+        ['Unown', { form: '0001' }],
+        ['Bulbasaur', { shiny: true, look: '0001' }],
+    ])('draws a %s lead in its whole coat, and a cast member in its own', async (species, variant) => {
+        const p = pack(
+            [scene('s', { blocks: [{ kind: 'direction', do: 'walk', who: 'hero', to: { at: 'board' } }] })],
+            [{ id: 'nib', species: 'Bidoof', present: true }, { id: 'mew', species: 'Mew', shiny: true, present: true }],
+        );
+        const { stage, cast } = setup(p, { hero: { species, variant } });
+        await stage.setScene(p.acts[0]!, p.acts[0]!.scenes[0]!);
+        const drawn = Object.fromEntries((cast.spawn.mock.calls as unknown[][]).map(call => [call[0], call[2]]));
+        expect(drawn).toEqual({ Bidoof: {}, Mew: { variant: { shiny: true } }, [species]: { variant } });
     });
 
     it('spawns every body as a walker on the map’s ground (the stage audit’s rule), and only a cameo in the air', async () => {

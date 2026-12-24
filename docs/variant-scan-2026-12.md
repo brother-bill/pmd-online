@@ -177,9 +177,12 @@ already deliver. They are independent of each other and small.
     variants out, and `SpriteVariantSource` carries no gender.
 -   **The result.** The 57 female base sprites on the CDN (Pikachu, Eevee,
     Wooper, Hippowdon, Unfezant...) never show.
--   **Worse for three formes.** Meowstic-F, Indeedee-F and Basculegion-F have
-    their own stats and moves, and are drawn with the male body under a
-    female portrait (`portraitVariantsFor` does read `'0000/0000/0002'`).
+-   **The three female formes are fixed (2026-12-24).** Meowstic-F,
+    Indeedee-F and Basculegion-F have their own stats and moves, and were
+    drawn with the male body under a female portrait. `formeFormVariant` now
+    names their variant (`'0000/0000/0002'`), so they draw and speak as
+    female. Oinkologne-F speaks as female and keeps the male sprite until
+    SpriteCollab draws one. The other 54 are as described above.
 -   **The fix.** Main-series faithful since Gen 4: carry `gender` into the
     variant source for roster entries, wild bodies and peer presence. **S–M**
     (presence is a wire field).

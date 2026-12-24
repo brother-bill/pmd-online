@@ -11,6 +11,7 @@ import type { AppEvents, EventMap } from '../../../../shared/events/event-types'
 import type { CombatResult } from './combat-result';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
+import type { PortraitLooks } from '../../../../shared/lib/portraits/species-portrait';
 import type { FloorConditionType } from './floor-condition-type';
 import type { LeaderStep } from '../grid-walk';
 import type { WallBreakOptions } from '../wall-break/wall-break';
@@ -650,6 +651,12 @@ export interface DungeonEntity {
     isRaidBoss?: boolean;
     /** Wears the shiny coat (BALANCE.shiny* rolls); recruits keep it. */
     isShiny?: boolean;
+    /**
+     * What its roster entry draws beyond species, coat and forme (the form
+     * it arrived as, its look, a Spinda's spots), for the HUD's faces.
+     * Pictures only: nothing in combat reads it, and it is never sent.
+     */
+    looks?: PortraitLooks;
     /** The floor's coat draw that made it shiny (`EnemyEntity.coatDraw`), which names it on this run. */
     coatDraw?: number;
     /**
@@ -1441,6 +1448,8 @@ export interface DungeonEntitySnapshot {
     isPlayer: boolean;
     isAlly: boolean;
     isShiny?: boolean;
+    /** What its face shows beyond that (`DungeonEntity.looks`). */
+    looks?: PortraitLooks;
     /** Mega forme suffix when mega-evolved (HUD badge). */
     megaForme?: string;
     /**

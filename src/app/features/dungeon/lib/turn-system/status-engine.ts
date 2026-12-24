@@ -21,6 +21,7 @@ import {
     abilityBypassesScreens,
     abilityTeamCurer,
     abilityTeamVeilAgainstStatus,
+    hasAbilityMechanic,
 } from './ability-engine';
 import { MAJOR_STATUSES_AND_DROWSY } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
@@ -1535,6 +1536,33 @@ export function isAsleep(entity: DungeonEntity): boolean {
     return SLEEP_STATUSES.some(type => hasStatus(entity, type));
 }
 
+/** `EntityStatus.turnsLeft` of a state with no clock: it holds until something ends it. */
+const UNTIMED = -1;
+
+/**
+ * Is this a wild Pokémon that was asleep when the team arrived
+ * (`wild-sleep.ts`)? Its Sleep has no clock, and no move, item or trap lays
+ * one like it: theirs always roll `STATUS_META.sleep.duration`. It ends
+ * when somebody walks up or it is hurt (`StatusEngine.rouse`).
+ */
+export function sleepsUntilRoused(entity: DungeonEntity): boolean {
+    return getStatuses(entity).some(s => s.type === 'sleep' && s.turnsLeft === UNTIMED);
+}
+
+/**
+ * Put a wild Pokémon to sleep as the floor is built. No line and no draw: it
+ * was asleep before anybody came. False, and nothing laid, on a body Sleep
+ * cannot land on (Insomnia, Vital Spirit, Comatose…) and on an Early Bird:
+ * Explorers of Sky gives 26 of its 27 species with one of those abilities a
+ * 0% chance (doc 02 §5.2).
+ */
+export function layWildSleep(entity: DungeonEntity): boolean {
+    if (statusRefused(entity, 'sleep') || hasAbilityMechanic(entity, 'sleepDurationScalar')) return false;
+    entity.statuses = [...getStatuses(entity), { type: 'sleep', turnsLeft: UNTIMED }];
+    entity.updateStatusIndicator?.(entity.statuses);
+    return true;
+}
+
 /**
  * Does whatever asks "is this TARGET asleep" count this Pokémon as asleep?
  * A sleeper by any of the three names, or a Comatose holder, which is never
@@ -2956,11 +2984,22 @@ export class StatusEngine {
     }
 
     /**
+     * Wake a wild Pokémon that was asleep when the team arrived
+     * (`sleepsUntilRoused`), with the line any sleep ends on. False on every
+     * other body, one a move put to sleep included.
+     */
+    rouse(entity: DungeonEntity, addMessage?: AddMessage): boolean {
+        return sleepsUntilRoused(entity) && this.cure(entity, 'sleep', addMessage);
+    }
+
+    /**
      * Hook for when the entity takes a damaging hit:
      * sleepers may wake, fire thaws freeze, any hit breaks petrification.
      */
     onDamaged(entity: DungeonEntity, addMessage?: AddMessage, moveType?: string): void {
-        let changed = false;
+        // A wild Pokémon asleep since the floor began always wakes, as in
+        // Explorers of Sky, and draws nothing.
+        let changed = this.rouse(entity, addMessage);
         if (hasStatus(entity, 'sleep') && this.rng() < BALANCE.wakeOnHitChance) {
             this.remove(entity, 'sleep');
             addMessage?.('dungeon.log.status.sleep.expired', { name: who(entity) });

@@ -19,7 +19,7 @@ Tried in this order; the first that takes a name wins.
 
 | Class | Names | Forms | On the CDN | What the game does |
 |---|---|---|---|---|
-| `coat` | 3 | — | — | A coat under a form, not a form. `Shiny` is drawn for a shiny (`SpriteVariant.shiny`, `<form>/0001`); `Female` and `Male` are never picked, since a coat is not a form change. |
+| `coat` | 3 | — | — | A coat under a form, not a form. `Shiny` is drawn for a shiny (`SpriteVariant.shiny`, `<form>/0001`); `Female` is picked only for a female forme of the dex (Meowstic-F, `formeFormVariant`) and `Male` never, since a coat is not a form change. |
 | `special` | 15 | 15 | 0 | SpriteCollab's node 0000, which holds sprites that are no Pokémon. The game draws only `Substitute`, the doll a missing sprite falls back to. |
 | `look` | 2 | 241 | 217 | A palette of the base form (one recolor word: `RECOLOR_WORDS`). Offered at Chansey as a look and drawn in place of the usual colors; a shiny draws its `<form>/0001` and is offered the look only when that exists. |
 | `look-of-mega` | 3 | 10 | 2 | A palette of a Mega (a recolor word and Mega words). Drawn for a Mega whose look is that palette, when SpriteCollab has the art; until then the Mega draws as the Mega rule draws it. |

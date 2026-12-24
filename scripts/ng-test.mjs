@@ -29,6 +29,16 @@
 // NG_BUILD_PARALLEL_TS=0, whose in-process compilation this does not
 // touch), and the build then costs what it did before. scripts/ng-test.test.mjs pins the plugin's shape this relies on.
 //
+// The compilation itself is not the builder's `AotCompilation` either. The
+// worker thread is started from scripts/ng-test-worker.mjs, which hands the
+// builder's `parallel-worker.js` the class in scripts/ng-test-compilation.mjs:
+// the same program, emitted and checked by several type checkers one after the
+// other, so the types resolved for one spec do not stay in memory for all the
+// others (its header; the figures are in vitest.config.ts at `SUITE_MEMORY`).
+// It prints `[ng-test] spec program emitted and type-checked, N type
+// checker(s) one after the other`. No such line means the builder's own
+// one-checker compile ran, which needs a heap of about 8 GiB.
+//
 // Usage (from apps/pmd-online/): node scripts/ng-test.mjs --watch=false [ng test args]
 // Tests: node --test scripts/ng-test.test.mjs (also `test:ng-test`)
 
@@ -41,6 +51,9 @@ const require = createRequire(import.meta.url);
 
 /** Where the builder keeps the files this patches, under @angular/build. */
 export const PARALLEL_COMPILATION = 'src/tools/angular/compilation/parallel-compilation.js';
+export const PARALLEL_WORKER = 'src/tools/angular/compilation/parallel-worker.js';
+export const AOT_COMPILATION = 'src/tools/angular/compilation/aot-compilation.js';
+export const WORKER_POOL = 'src/utils/worker-pool.js';
 export const COMPILER_PLUGIN = 'src/tools/esbuild/angular/compiler-plugin.js';
 
 /** The installed @angular/build's directory, resolved the way `ng` resolves the builder. */
@@ -72,6 +85,49 @@ export function releaseAfterDiagnostics(Compilation, onReleased = () => {}) {
 }
 
 /**
+ * The compile thread's young generation, in MB: three semi-spaces of 64. At
+ * V8's 16 MB each the spec compile scavenged 4874 times, 77 s of its 316 s
+ * (2026-12-24). Set on this one thread, so the vitest workers keep theirs.
+ */
+export const COMPILE_YOUNG_GENERATION_MB = 192;
+
+/**
+ * How far esbuild's heap may grow past what is live before it collects, in
+ * percent (Go's `GOGC`; its default is 100). Bundling comes after the compile
+ * and is the build's other peak: esbuild held 5.9 GiB of it. Bundling every
+ * spec from source, 2026-12-24: 5.14 GiB in 14 s at the default, 3.84 GiB in
+ * 15 s at 50, 2.57 GiB in 18 s at 25.
+ */
+export const ESBUILD_GOGC = '25';
+
+/**
+ * Makes the builder's worker pool start `worker` where it would start its own
+ * `parallel-worker.js`. The pool class is read off its module each time a
+ * compilation is made, so the module's export is what is replaced.
+ */
+export function redirectParallelWorker(workerPoolModule, builderWorker, worker) {
+    const { WorkerPool } = workerPoolModule;
+    workerPoolModule.WorkerPool = class extends WorkerPool {
+        constructor(options) {
+            super(
+                options?.filename === builderWorker
+                    ? {
+                          ...options,
+                          filename: worker,
+                          resourceLimits: { maxYoungGenerationSizeMb: COMPILE_YOUNG_GENERATION_MB },
+                      }
+                    : options,
+            );
+        }
+    };
+}
+
+/** The line printed when the spec program is checked and emitted. */
+export function checkedLine(checkers) {
+    return `[ng-test] spec program emitted and type-checked, ${checkers} type checker(s) one after the other`;
+}
+
+/**
  * The line printed when the compilation is let go, with the seconds since the
  * process started (`performance.now()` counts from Node's time origin).
  */
@@ -86,6 +142,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         process.exit(2);
     }
     const root = angularBuildRoot();
+    // esbuild's service inherits it when the builder starts one.
+    process.env.GOGC ??= ESBUILD_GOGC;
+    redirectParallelWorker(
+        require(join(root, WORKER_POOL)),
+        join(root, PARALLEL_WORKER),
+        fileURLToPath(new URL('ng-test-worker.mjs', import.meta.url)),
+    );
     const { ParallelCompilation } = require(join(root, PARALLEL_COMPILATION));
     releaseAfterDiagnostics(ParallelCompilation, () => console.error(releasedLine(performance.now())));
     // `ng` reads its command line from argv[2] on.

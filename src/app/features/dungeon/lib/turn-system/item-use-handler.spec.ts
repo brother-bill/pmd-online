@@ -28,6 +28,7 @@ import { FloorHost } from '../../../multiplayer/lib/floor-host';
 import { initialFloorState, upsertPeer } from '../../../multiplayer/lib/floor-state';
 import { parseFloorEvent } from '../../../multiplayer/lib/parse';
 import { DungeonScene } from '../../scenes/dungeon.scene';
+import { specRooms } from '../../../../../testing/spec-rooms';
 
 /**
  * Item-effect verification (doc 06 §4): every registry item is exercised
@@ -120,7 +121,7 @@ function makeContext(messages: string[], logged: LogLine[] = []): TurnEngineCont
         getWeather: () => null,
         getEntitiesById: () => undefined,
         isRunning: () => false,
-        getRoomIndex: () => 0,
+        getRoomIndex: specRooms(0),
         getDungeonLevel: () => 1,
         getAllEnemies: () => [],
         warpEntity: () => false,
@@ -646,7 +647,7 @@ describe('room-targeted orbs', () => {
         // Two tiles into the next room: past the user room's 1-tile ring.
         const outside = enemy('outside', 7, 5);
         const { handler, context, store, keys } = makeHandler(['totter_orb'], user);
-        context.getRoomIndex = ({ x }) => x <= 5 ? 0 : 1;
+        context.getRoomIndex = specRooms(({ x }) => (x <= 5 ? 0 : 1));
         context.getAllEnemies = () => [outside];
         context.reportEnemyItemEffect = vi.fn();
 
@@ -661,7 +662,7 @@ describe('room-targeted orbs', () => {
         const user = makeEntity();
         const ally = { ...makeEntity(), id: 'ally', isPlayer: false, isAlly: true, position: { x: 8, y: 5 } };
         const { handler, context } = makeHandler(['all_mach_orb'], user);
-        context.getRoomIndex = ({ x }) => x <= 5 ? 0 : 1;
+        context.getRoomIndex = specRooms(({ x }) => (x <= 5 ? 0 : 1));
         context.getAllAllies = () => [ally];
 
         await handler.useItem('all_mach_orb', user, context);

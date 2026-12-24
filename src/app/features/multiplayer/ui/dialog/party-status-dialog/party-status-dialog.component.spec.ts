@@ -266,6 +266,26 @@ describe('party status dialog', () => {
         expect(portraits.getManifest).toHaveBeenCalledTimes(2);
     });
 
+    it("shows a leader in its alternate colors, and a female forme's own face", async () => {
+        const session = new FakeSession();
+        session.peers.set([{ ...peer('Ash'), species: 'Bulbasaur', lk: 1 }, { ...peer('Bea'), species: 'Meowstic-F' }]);
+        const face = (path: string) => ({ id: path, path, traits: ['Normal'] });
+        const portraits = {
+            ...fakePortraits(),
+            getManifest: vi.fn(async (id: string) => ({
+                id,
+                default_variant: '0000',
+                variants: { '0000': face('0000'), '0001': face('0001'), '0000/0000/0002': face('0000_0000_0002') },
+            })),
+            buildImageUrl: vi.fn((id: string, variant?: { path: string }) => `blob:${id}/${variant?.path}`),
+        };
+        const { fixture, card } = render(session, new FakeFloorSync(), portraits);
+        await flushTasks();
+        fixture.detectChanges();
+        expect(card('Ash')!.querySelector('.portrait img')!.getAttribute('src')).toBe('blob:0001/0001');
+        expect(card('Bea')!.querySelector('.portrait img')!.getAttribute('src')).toBe('blob:0678/0000_0000_0002');
+    });
+
     it('says "poor" in words, not just colour, from the warn-state link line', () => {
         const session = new FakeSession();
         session.peers.set([peer('Slow')]);

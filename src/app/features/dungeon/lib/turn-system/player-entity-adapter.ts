@@ -4,6 +4,7 @@ import type { DungeonPlayer } from '../dungeon-player/dungeon-player';
 import type { ConfusionRedirect, DungeonEntity, EntityAction, EntityStats, EntityStatus, ShownStatStages, SwingGate, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { EntityGrid } from './entity-grid';
+import type { PortraitLooks } from '../../../../shared/lib/portraits/species-portrait';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
@@ -23,6 +24,10 @@ export class PlayerEntityAdapter implements DungeonEntity {
     heldItem?: string | null;
     /** The leader's held item is stuck (Sticky Trap, doc 30 §1.4). */
     heldItemSticky?: boolean;
+    /** The leader's shiny coat (`DungeonEntity.isShiny`), from its roster entry. */
+    isShiny?: boolean;
+    /** What its face shows beyond that (`DungeonEntity.looks`), from its roster entry. */
+    looks?: PortraitLooks;
     /** Mega forme suffix when mega-evolved via a held stone (2026-07-16). */
     megaForme?: string;
     /** The forme Relic Song switched the leader into (`DungeonEntity.formeSpecies`). */

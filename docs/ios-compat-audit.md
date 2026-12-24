@@ -587,3 +587,110 @@ What only a device can settle, in the order worth doing. Test on iOS 16.x,
    conversion).
 7. **Low Power Mode:** the title loop stays a poster, and nothing else
    changes.
+8. **The killed-tab report** (section 7): the steps are under "Checking the
+   killed-tab report on an iPhone" there.
+
+## 7. Memory from the quiz to the first arrival home (2026-12-24)
+
+A player's Safari ended the tab over and over after the starter quiz ("A
+problem repeatedly occurred"). Measured with
+`e2e/perf/first-run-memory.spec.ts`: a new save at 390×844, DPR 3, an iPhone's
+user agent and GPU name, in Chromium on software GL. **It was not reproduced:
+nothing here ran on an iPhone.** What follows is the one step of the first run
+that holds far more than the rest, and WebKit's own rule for why.
+
+Composited layers, MiB, one buffer each:
+
+| At | Live 705654a80, upright | Before, upright | Now, upright | Live, sideways | Before, sideways | Now, sideways |
+|---|---|---|---|---|---|---|
+| Quiz answered | 120 | 107 | 47 | 328 | 343 | 117 |
+| Starter choice | 140 | 127 | 67 | not measured | 362 | 136 |
+| Partner pick | 164 | 130 | 70 | not measured | 367 | 141 |
+| Beach, first line | 52 | 17 | same | not measured | 32 | same |
+
+- **What it was.** The quiz's moving background is four layers (two scrolling,
+  hue-turning strips, a blur and a glow), each laid out at the full design box.
+  Safari sizes a layer by layout × pixel ratio and leaves out a transform
+  around it (`GraphicsLayerCA::updateContentsScale`; the scale-aware path is
+  switched off in WebKit's source), so on its side a phone held four
+  5844×2700 surfaces, 241 MiB. The strips repaint every frame, and a layer that
+  repaints keeps at least a second buffer: about 120 MiB more, by that rule,
+  not measured. The background stays up behind the reveal, the starter choice
+  and the partner pick.
+- **What changed.** The four are laid out at a quarter of the size and scaled
+  back up: 15 MiB sideways. Screenshots at three moments of the animation match
+  to within 9 levels of 255, on a desktop and a phone held both ways.
+- **The rest of the way to the first dungeon is small.** Textures: 0 at the end
+  of the quiz, 7–10 MiB on the beach, 52–80 in Tiny Woods, 29–48 home in 2D.
+  The JS heap goes from 41 to 71 MiB. The front door's art is released on
+  entering the quiz.
+- **The next heaviest is the 3D camp, after the first dungeon.** Everything
+  counted but the layers peaked at 203 MiB home in 2D on its side and at 368 in
+  3D, 165 of it the bloom's multisampled buffers. Auto starts an iPhone at
+  Medium, which has bloom: Safari does not say how much memory a device has,
+  and `GRAPHICS.auto.defaultMemoryGb` counts that as 8 GB. Upright, where Auto
+  had stepped down to Low, the peak was 184 and those buffers 22.
+- **Held longer than needed, and small:** the beach's painting, its sea and
+  their lit copies (about 7 MiB of textures) and Tiny Woods' tiles (5 MiB) are
+  still there at home.
+- **Not measured:** the intro film and the title's loop (H.264, which this
+  Chromium cannot decode), and Safari's own buffers.
+- **A killed tab is reported after the reload**
+  (`core/services/crash-report/tab-crash-marker.ts`). A marker in
+  `sessionStorage`, set while the page is visible and cleared on `pagehide`
+  and when it is hidden, is still set only when the page ended without either.
+  The next boot sends one report, `where: tab-crash`, with the scene, the
+  orientation, the pixel ratio and the build of the page that died, how the new
+  page was reached (`navigation`), and no player id.
+- **Checked by killing the page's process** (2026-12-24). The game in Chromium
+  148: one report after the kill, none after a normal reload before or after
+  it. A small test page in WebKit 26.4 on Linux: `sessionStorage` was still
+  there after the kill, and empty after a normal reload. **Not checked on an
+  iPhone.**
+- **The count is a ceiling.** A crash of the whole browser counts when the
+  browser restores the tab. So does a tab opened with a copy of
+  `sessionStorage` while the first is on screen: in Chromium that one says
+  `navigation: navigate`, and a killed tab that was reloaded says `reload`.
+- **For a real iPhone:** take the quiz to the partner pick with the phone on
+  its side, on a build before this and on one after.
+
+### Checking the killed-tab report on an iPhone
+
+An iPhone has no button that kills a tab, so a Shortcut fills the page's memory
+until Safari ends it. None of this has been run on a device. With a Mac, the
+same lines can go in Web Inspector's console instead, without `completion`.
+
+**Set up.** In the Settings app, open Shortcuts → Advanced and turn on Allow
+Running Scripts. In the Shortcuts app make a shortcut that shows in the share
+sheet and takes Safari web pages, with two actions: "Run JavaScript on Web
+Page" with the script below, then "Show Result".
+
+```js
+const key = 'kill-test';
+if (sessionStorage.getItem(key)) {
+    sessionStorage.removeItem(key);
+    completion('SURVIVED. Marker now: ' + sessionStorage.getItem('pmd-tab-on-screen'));
+} else {
+    sessionStorage.setItem(key, '1');
+    completion('Filling memory. Close this and wait.');
+    const hold = [];
+    setInterval(() => hold.push(new Uint8Array(64 * 1024 * 1024).fill(1)), 100);
+}
+```
+
+1. **Does `sessionStorage` survive?** This needs no new build. Open the game in
+   Safari, run the shortcut from the share sheet, close its message and wait
+   for Safari to reload the page by itself. Run the shortcut again. "SURVIVED"
+   is a yes. "Filling memory" again is a no, and then the report can never be
+   sent from an iPhone.
+2. **Is it reported?** On a build with the marker, note the scene and how the
+   phone is held, and run the shortcut (again, if it answers "SURVIVED"). After the reload, wait for the
+   title screen. The `pmd-online` Sentry project should have one new event
+   under `where:tab-crash` with that scene, orientation, pixel ratio and build.
+   Note its `navigation` tag: what Safari says there is not known.
+3. **Is it quiet otherwise?** Do each of these and come back to the game: the
+   reload button, the Home gesture, locking the phone, closing the tab, and
+   swiping Safari away in the app switcher. None should add an event. The last
+   is the one in doubt.
+4. **From a Home Screen icon,** repeat step 2. Whether the app keeps
+   `sessionStorage` when its page is killed is not known either.

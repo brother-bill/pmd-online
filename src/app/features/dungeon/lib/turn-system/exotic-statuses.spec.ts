@@ -44,6 +44,7 @@ import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, EntityStatus, TurnEngineContext } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
+import { specRooms } from '../../../../../testing/spec-rooms';
 
 /**
  * G4d — the EXOTIC half of doc 30 §1.1's "not in `StatusType`" list: Napping,
@@ -835,7 +836,7 @@ describe('Sleepless (Uproar, Worry Seed)', () => {
         });
         const foe = makeEntity({ id: 'enemy-0', speciesName: 'Rattata', position: { x: 3, y: 1 } });
         const { context, statusEngine, messages } = makeContext([user, ally, foe]);
-        const roomed: TurnEngineContext = { ...context, getRoomIndex: () => 1 };
+        const roomed: TurnEngineContext = { ...context, getRoomIndex: specRooms(1) };
         statusEngine.apply(ally, 'sleep');
 
         const results = cast(user, 'Uproar', roomed);

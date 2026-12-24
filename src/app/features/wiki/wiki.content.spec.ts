@@ -453,6 +453,12 @@ describe('player wiki derived tables', () => {
         for (const row of BLOCKED_MOVES.rows) expect(Number(row[1]), row[0]).toBe(row[2].split(', ').length);
     });
 
+    it('keeps every word whole in the Moves section\'s tables, so a heading never breaks letter by letter', () => {
+        const tables = section('moves').topics.flatMap(topic => topic.table ?? []);
+        expect(tables).toEqual([BLOCKED_MOVES, MOVE_RANK_TABLE]);
+        for (const table of tables) expect(table.wholeWords, table.caption).toBe(true);
+    });
+
     it('links the withheld moves and every ability to the public page of what is still open (#7235)', () => {
         const topic = (id: string, title: string) => section(id).topics.find(t => t.title === title)!;
         for (const [id, title] of [['moves', 'Withheld moves'], ['abilities', 'Every ability']]) {

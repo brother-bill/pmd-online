@@ -126,7 +126,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { LAST_USER_HINT_KEY, PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../../../testing/fake-auth-session';
-import type { DatabaseService } from '../../../../../core/services/database/database.service';
+import type { DatabaseService, PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { makeDb } from '../../../../../../testing/fake-save-db';
 import { TestEventEmitter } from '../../../../../../testing/phaser.mock';
 import type { StoryTextData, StoryTextResult } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -162,15 +162,16 @@ class ReadBoardProbe extends BulletinBoardDialogComponent {
     readCancellation(): Promise<void> { return this.readWrongness(); }
 }
 
-async function readBoard(options: { noPartner?: boolean; hero?: boolean; ready?: boolean; delayedClose?: boolean; realAuth?: PmdAuthService } = {}) {
+async function readBoard(options: { noPartner?: boolean; hero?: boolean; ready?: boolean; delayedClose?: boolean; realAuth?: PmdAuthService;
+    partnerLook?: Partial<PmdRosterEntry>; heroLook?: Partial<PmdRosterEntry> } = {}) {
     const owner = boardOwner(options.realAuth);
     await owner.collections.pmdProfile.insert({ id: 'main', partnerRosterId: options.noPartner ? undefined : 'buddy',
         heroRosterId: options.hero ? 'me' : undefined });
     await owner.collections.pmdRoster.insert({ id: 'buddy', species: 'Raichu', dexNo: 26,
-        partySlot: -1, recruitedAt: '2026-10-14T00:00:00Z' });
+        partySlot: -1, recruitedAt: '2026-10-14T00:00:00Z', ...options.partnerLook });
     if (options.hero) {
         await owner.collections.pmdRoster.insert({ id: 'me', species: 'Riolu', dexNo: 447,
-            partySlot: 0, recruitedAt: '2026-10-13T00:00:00Z' });
+            partySlot: 0, recruitedAt: '2026-10-13T00:00:00Z', ...options.heroLook });
     }
     const save: SaveService = Object.assign(Object.create(SaveService.prototype), { db: owner.db, profileWrites: Promise.resolve() });
     const boardClosed = new Subject<void>();
@@ -234,6 +235,22 @@ describe('an explicitly read canceled-road Partner reaction', () => {
         const heroLine = h.data[0].lines[1];
         expect(typeof heroLine === 'string' ? null : heroLine.speaker).toEqual({ dexNo: 447, name: 'i18n:Riolu', emotion: 'Worried' });
         h.response.close(); await reading;
+    });
+
+    it.each<[string, Partial<PmdRosterEntry>, object]>([
+        ['Marowak-Alola', { species: 'Marowak-Alola', dexNo: 105 }, { variantId: '0001' }],
+        ['an arrived Unown-B', { species: 'Unown', dexNo: 201, arrivedAs: { id: 'unownb', name: 'Unown-B' } }, { variantId: '0001' }],
+        ['a shiny in alternate colors', { species: 'Bulbasaur', dexNo: 1, look: 1, shiny: true }, { shiny: true, variantId: '0001' }],
+    ])('%s speaks with its own face, as the Partner and as the hero', async (_name, look, face) => {
+        const facesOf = async (options: Parameters<typeof readBoard>[0]) => {
+            const h = await readBoard({ hero: true, ...options });
+            const reading = h.board.readCancellation();
+            await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
+            h.response.close(); await reading;
+            return h.data[0].lines.map(line => typeof line === 'string' ? undefined : line.speaker?.variant);
+        };
+        expect(await facesOf({ partnerLook: look })).toEqual([face, undefined, face, face, face]);
+        expect(await facesOf({ heroLook: look })).toEqual([undefined, face, undefined, undefined, undefined]);
     });
 
     it('does not auto-react to an unrelated posting or invent a missing partner', async () => {

@@ -27,6 +27,8 @@ import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../..
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { portraitCoatKey, portraitCoatOf } from '../../../../../shared/lib/portraits/portrait-face';
+import { spriteVariantFor } from '../../../../../shared/lib/sprites/sprite-variant';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import type { NewEgg } from '../../../../../shared/lib/records/egg-records';
@@ -34,7 +36,7 @@ import { noticeEgg } from '../../../lib/eggs/board-egg';
 import { EggService, type EggReceipt } from '../../../services/egg.service';
 import { DungeonSpawnTablesService } from '../../../../dungeon/services/dungeon-spawn-tables.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/database/database.service';
+import type { PmdMissionDoc, PmdRosterEntry, PmdRunState } from '../../../../../core/services/database/database.service';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { getRegion } from '../../../../../shared/config/regions/regions.config';
 import { scopeToRegion } from './region-board-scope';
@@ -1927,10 +1929,19 @@ export class BulletinBoardDialogComponent {
         if (!partner) return null;
         // The hero's one line is said only by a recorded hero; with none, the Partner speaks alone.
         const hero = heroId && heroId !== partnerId ? roster.find(entry => entry.id === heroId) : undefined;
-        const line = (key: string, who: { dexNo: number; species: string }, emotion: string): StoryLine => ({
-            text: String(this.trans.instant(key)),
-            speaker: { dexNo: who.dexNo, name: this.storyState.speciesName(who.species), emotion },
-        });
+        const line = (key: string, who: PmdRosterEntry, emotion: string): StoryLine => {
+            // Its own face: its coat, and its form's portrait.
+            const coat = portraitCoatOf(spriteVariantFor(who));
+            return {
+                text: String(this.trans.instant(key)),
+                speaker: {
+                    dexNo: who.dexNo,
+                    name: this.storyState.speciesName(who.species),
+                    emotion,
+                    ...(portraitCoatKey(coat) ? { variant: coat } : {}),
+                },
+            };
+        };
         // #5072 R42: the pair are rattled by the post and say what little they know
         // (Alakazam's "silence spreads", the guild's W-4), without solving it.
         return [

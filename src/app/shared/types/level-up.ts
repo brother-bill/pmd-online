@@ -1,3 +1,5 @@
+import type { PortraitLooks } from '../lib/portraits/species-portrait';
+
 /** The six rows, in the order the panel lists them (top to bottom). */
 export const LEVEL_UP_STAT_KEYS = ['hp', 'atk', 'def', 'spAtk', 'spDef', 'speed'] as const;
 
@@ -27,6 +29,8 @@ export interface LevelUpSummary {
     /** Species for the portrait. */
     readonly species: string;
     readonly shiny: boolean;
+    /** The form it arrived as, its look and its spots, for the portrait. */
+    readonly looks?: PortraitLooks;
     readonly fromLevel: number;
     readonly toLevel: number;
     readonly stats: Readonly<Record<LevelUpStatKey, LevelUpStatLine>>;

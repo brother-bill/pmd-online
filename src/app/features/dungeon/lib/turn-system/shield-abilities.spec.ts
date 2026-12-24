@@ -37,6 +37,7 @@ import { replicatedHitsFromResults } from './replicated-hits';
 import { sealPresence } from './sealed-fighter';
 import { TurnEngine } from './turn-engine';
 import type { SealDeclaration } from '../../../multiplayer/lib/dojo-seal';
+import { specRooms } from '../../../../../testing/spec-rooms';
 
 /**
  * One-hit shields and disguises (#6486, part 19): Disguise and Ice Face take
@@ -93,7 +94,7 @@ function makeEngine(leader: DungeonEntity, others: DungeonEntity[] = []) {
         isWalkable: () => true,
         getTurnNumber: () => 1,
         getPhase: () => 'player',
-        getRoomIndex: () => 1,
+        getRoomIndex: specRooms(1),
         getEntitiesById: id => entities.find(e => e.id === id),
         getAllCombatants: () => entities.filter(e => e.stats.hp > 0),
         addMessage: pushLog(messages),

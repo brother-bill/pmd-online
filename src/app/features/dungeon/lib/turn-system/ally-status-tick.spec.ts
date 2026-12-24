@@ -61,6 +61,7 @@ function makeEngine(opts: { inventory?: { itemKey: string; count: number }[] } =
         belly: () => 100,
         depleteBelly: () => undefined,
         tickWeather: () => null,
+        floorNumber: () => 1,
         turnNumber: () => 1,
         currentWeather: () => weather,
         inventory: () => opts.inventory ?? [],

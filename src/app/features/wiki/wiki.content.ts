@@ -257,6 +257,7 @@ function splitMoves(): MoveSupportSplit {
 export const MOVE_SUPPORT: MoveSupportSplit = splitMoves();
 
 export const BLOCKED_MOVES: WikiTable = {
+    wholeWords: true,
     caption: 'Moves the game never teaches or uses, and why',
     headings: ['Reason', 'How many', 'Moves'],
     rows: BLOCKED_REASON_ORDER
@@ -274,6 +275,7 @@ export const BLOCKED_MOVES: WikiTable = {
  * so a retuned number changes the page with it.
  */
 export const MOVE_RANK_TABLE: WikiTable = {
+    wholeWords: true,
     caption: 'Move ranks: the points each rank needs, and what it adds in total',
     headings: ['Rank', 'Points to reach it', 'Power', 'Accuracy (some moves)', 'Max PP'],
     rows: BALANCE.moveRanks.thresholds.map((points, i) => {

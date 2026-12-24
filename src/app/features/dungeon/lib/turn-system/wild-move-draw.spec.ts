@@ -8,6 +8,7 @@ import { eosMoveAiWeight, pmdGenerations } from '../../../../shared/lib/pokemon-
 import { isMoveImplemented } from './move-support';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
+import { specRooms } from '../../../../../testing/spec-rooms';
 
 /**
  * A wild Pokémon picks its move the way Explorers of Sky's `ChooseAiMove`
@@ -65,7 +66,7 @@ function field(
             return !occ || occ.id === entity.id;
         },
         canEntityUseMove: (_id: string, name: string) => opts.usable?.(name) ?? true,
-        getRoomIndex: () => 0,
+        getRoomIndex: specRooms(0),
         ...(opts.neutralSides ? { neutralSides: true } : {}),
     } as unknown as TurnEngineContext;
 }

@@ -50,6 +50,21 @@ describe('rank engine (doc 04)', () => {
         expect(max.progress).toBe(1);
     });
 
+    it('counts the total, on the same scale as the next threshold, and never restarts at a rank-up', () => {
+        // Just ranked up: Super is reached at exactly 4,000, Ultra at 7,500.
+        expect(rankProgress(4000)).toMatchObject({ rpTotal: 4000, rpForNextTier: 7500, progress: 0 });
+        // Mid-tier.
+        expect(rankProgress(5750)).toMatchObject({ rpTotal: 5750, rpForNextTier: 7500, progress: 0.5 });
+        // Guildmaster: nothing left to reach, the total still counts.
+        expect(rankProgress(36000)).toMatchObject({ rpTotal: 36000, rpForNextTier: null, progress: 1 });
+
+        // The point before a threshold and the threshold itself are one apart.
+        for (const threshold of RANK_TIER_RP.slice(1)) {
+            expect(rankProgress(threshold - 1)).toMatchObject({ rpTotal: threshold - 1, rpForNextTier: threshold });
+            expect(rankProgress(threshold).rpTotal).toBe(threshold);
+        }
+    });
+
     it('bag/storage caps grow with tier', () => {
         expect(rankForRp(0).bagSlots).toBe(16);
         expect(rankForRp(35000).bagSlots).toBe(56);

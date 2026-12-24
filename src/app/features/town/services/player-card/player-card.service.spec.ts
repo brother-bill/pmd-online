@@ -104,6 +104,13 @@ describe('playerCardTargetOf', () => {
         });
     });
 
+    it("carries the leader's alternate colors and spots off the presence row", () => {
+        const looks = (more: object) => playerCardTargetOf(session(true, false), { ...PEER, ...more }).presence.looks;
+        expect(looks({ lk: 1 })).toEqual({ look: 1 });
+        expect(looks({ species: 'Spinda', sp: 77 })).toEqual({ spotSeed: 77 });
+        expect(looks({ lk: 0, sp: 0 })).toBeUndefined();
+    });
+
     it('reads the Helper badge as worn only for presence helper 1 (#5812)', () => {
         expect(playerCardTargetOf(session(false, true), { ...PEER, helper: 1 }).presence.helper).toBe(true);
         expect(playerCardTargetOf(session(false, true), { ...PEER, helper: 0 }).presence.helper).toBe(false);
@@ -166,6 +173,11 @@ describe('the player\'s own card (#4561)', () => {
             figure: null,
             own: { rosterId: 'r1', origin: null },
         });
+    });
+
+    it("carries the own leader's arrived form and look", () => {
+        const looks = { arrivedAs: { name: 'Unown-B' } };
+        expect(ownCardTargetOf({ ...PEER, peerId: 'self' }, { rosterId: 'r1', species: 'Unown', shiny: false, looks }).presence.looks).toEqual(looks);
     });
 
     it('reads the own nudges off the own presence row (parent #7316)', () => {

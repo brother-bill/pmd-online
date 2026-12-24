@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal, type Provider } from '@angular/core';
 import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
+import { foldedMessages } from '../../../shared/lib/log-line/fold-ticks';
 import type { TurnMessage } from '../../../shared/types/turn-message';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo/dojo.config';
@@ -185,8 +186,9 @@ export function captureLastRunLog(
         chars: LAST_RUN_LOG_MAX_CHARS,
     },
 ): LastRunLog {
-    let lines = messages.slice(-limits.lines).map(message => ({ ...message }));
-    let truncated = lines.length < messages.length;
+    const rows = foldedMessages(messages);
+    let lines = rows.slice(-limits.lines);
+    let truncated = lines.length < rows.length;
     const size = (kept: TurnMessage[]) =>
         serialise({ ...run, lines: kept, truncated: true }).length;
     // Oldest lines go first, a quarter at a time: a handful of passes even
@@ -250,7 +252,8 @@ function isOutcome(value: unknown): value is LastRunOutcome {
 }
 
 function isTurnMessage(value: unknown): value is TurnMessage {
-    return isRecord(value) && isWholeNumber(value['turn']) && isLogLine(value, 0);
+    if (!isRecord(value) || !isWholeNumber(value['turn'])) return false;
+    return (value['times'] === undefined || isWholeNumber(value['times'])) && isLogLine(value, 0);
 }
 
 /** A line nests a line only as a translated param, so a shallow cap is plenty. */

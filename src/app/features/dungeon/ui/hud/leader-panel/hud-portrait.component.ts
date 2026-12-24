@@ -1,6 +1,12 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl, portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
+import {
+    loadSpeciesPortraitUrl,
+    portraitOf,
+    portraitSubjectKey,
+    type PortraitLooks,
+    type PortraitSubject,
+} from '../../../../../shared/lib/portraits/species-portrait';
 import { currentFormeSpecies } from '../../../../../shared/lib/pokemon-data';
 
 /**
@@ -14,6 +20,9 @@ import { currentFormeSpecies } from '../../../../../shared/lib/pokemon-data';
  * Relic Song turns a Meloetta's face to Pirouette and back with its body
  * (owner playtest 2026-12-10). A forme with no portrait of its own shows its
  * base forme's (`portraitVariantsFor` lists the base after it).
+ *
+ * Within that forme it is the Pokémon's own face: its shiny coat, and its
+ * `looks` (the form it arrived as, its alternate colors, a Spinda's spots).
  *
  * Always decoration: the name is printed beside it, so the host is
  * `aria-hidden`. A downed teammate's face is greyscale, and the card says
@@ -73,19 +82,31 @@ export class DungeonHudPortraitComponent {
     /** The forme the body is in (`DungeonEntity.formeSpecies`, presence `fm`); absent = its base. */
     readonly forme = input<string | undefined>(undefined);
     readonly shiny = input(false);
+    /** The body's `DungeonEntity.looks`, or a teammate's presence row (`lk`, `sp`); absent = none. */
+    readonly looks = input<PortraitLooks | undefined>(undefined);
     readonly down = input(false);
 
     protected readonly url = signal<string | null>(null);
 
+    /** Whose face, or null for no species. Equal by key: a presence row is a new object on every tick. */
+    private readonly subject = computed<PortraitSubject | null>(
+        () => {
+            if (!this.species()) return null;
+            const species = currentFormeSpecies(this.species(), this.forme());
+            const { arrivedAs, look, lk, spotSeed, sp } = this.looks() ?? {};
+            return portraitOf({ arrivedAs, look, lk, spotSeed, sp, species, shiny: this.shiny() });
+        },
+        { equal: (a, b) => a === b || (!!a && !!b && portraitSubjectKey(a) === portraitSubjectKey(b)) },
+    );
+
     constructor() {
         effect(onCleanup => {
-            const species = this.species() ? currentFormeSpecies(this.species(), this.forme()) : '';
-            const shiny = this.shiny();
+            const subject = this.subject();
             let live = true;
             onCleanup(() => (live = false));
             this.url.set(null);
-            if (!species) return;
-            loadSpeciesPortraitUrl(this.portraits, portraitOf({ species, shiny }))
+            if (!subject) return;
+            loadSpeciesPortraitUrl(this.portraits, subject)
                 .then(url => {
                     if (live) this.url.set(url);
                 })

@@ -594,7 +594,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 @for (line of transcript(); track line.id) { @if (line.kind === 'dungeon') {
                 <!-- Doc 69 §5.2: the row, its tone glyph and the battle
                      log's colours are DungeonLogLineComponent's. -->
-                @let view = logView(line.message);
+                @let view = logView(line.message, line.times);
                 <p appDungeonLogLine [view]="view"></p>
                 } @else {
                 <ng-container [ngTemplateOutlet]="chatRow" [ngTemplateOutletContext]="{ $implicit: line.entry }" />
@@ -3498,8 +3498,8 @@ export class ChatWidgetComponent {
     }
 
     /** The line as drawn: sentence, tone and segments (doc 69 §5.2). */
-    protected logView(message: TurnMessage): DungeonLogView {
-        return dungeonLogView(message, aprilFoolsTranslate((key, params) => this.t(key, params), this.clock.gameDay()));
+    protected logView(message: TurnMessage, times = 1): DungeonLogView {
+        return dungeonLogView(message, aprilFoolsTranslate((key, params) => this.t(key, params), this.clock.gameDay()), times);
     }
 
     // ─── the dungeon log's place and fold (doc 69 §3 [F], ticket H8) ───

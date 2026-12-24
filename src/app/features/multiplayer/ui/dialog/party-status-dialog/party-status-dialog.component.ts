@@ -458,8 +458,8 @@ export class PartyStatusDialogComponent {
             connectionFor: peerId => this.session.connectionFor(peerId),
             now: Date.now(),
             floorHostId: this.floorSync.hostId(),
-            // Each row's own coat, in the forme its body is in now (`face`).
-        }).map(row => ({ ...row, portrait: portraitOf({ species: row.face, shiny: row.shiny }) }));
+            // Each row's own coat and look, in the forme its body is in now (`face`).
+        }).map(row => ({ ...row, portrait: portraitOf({ ...row.looks, species: row.face, shiny: row.shiny }) }));
     });
 
     /**

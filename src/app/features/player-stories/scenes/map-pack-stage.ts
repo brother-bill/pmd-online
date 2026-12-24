@@ -355,9 +355,9 @@ export class MapPackStage implements PackStage {
         const lead = who === 'hero' || who === 'partner' ? this.deps.leads[who] : null;
         if (!lead && (!member || member.offstage)) return;
         const species = lead?.species ?? member!.species;
-        const shiny = lead ? lead.shiny === true : member!.shiny === true;
+        const variant = lead ? lead.variant : member!.shiny === true ? { shiny: true } : undefined;
         const place: PaintedPlace = lead ? PAINTED_LEAD_PLACES[who as 'hero' | 'partner'] : (member!.place ?? PAINTED_DEFAULT_PLACE);
-        const actor = await bounded(this.deps.hold.stage.spawn(species, this.point(place), { ...(shiny ? { variant: { shiny: true } } : {}) }).catch(() => null));
+        const actor = await bounded(this.deps.hold.stage.spawn(species, this.point(place), variant ? { variant } : {}).catch(() => null));
         if (!actor) return;
         if (!this.isActive() || this.placed.has(who)) {
             actor.destroy();

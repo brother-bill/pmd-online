@@ -106,6 +106,7 @@ export function coopClient(
         depleteBelly: vi.fn(),
         currentWeather: () => null,
         tickWeather: vi.fn(() => null),
+        floorNumber: () => 1,
         inventory: () => [],
         setMaxBelly: vi.fn(),
         markExplored: vi.fn(),

@@ -126,6 +126,42 @@ const MiB = 1024 ** 2;
  * 8.75 ≥ 7.23). A run that bypasses the wrapper (a bare `ng test`) builds at
  * ~8.5 GiB again, and so does one where it prints no `[ng-test]` line.
  *
+ * Re-measured 2026-12-24 (2952 spec files, the same box and method), after
+ * the build ran out of a 7168 MB heap on 2026-12-23. Where the compile's
+ * live heap went, in GiB, each read after a full GC:
+ *
+ *   syntax trees and binding (8614 files)    2.9
+ *   Angular's analysis                       +0.1
+ *   the semantic check of every file         +2.8
+ *   the emit (0.26 of it the output)         +0.9
+ *   the template type-check program          +0.5
+ *
+ * No few types carry the check: 2952 specs share 3.7M symbols, and the 50
+ * heaviest hold 14% of them. What does is that one type checker keeps
+ * everything it resolved until the last file. So `scripts/ng-test-compilation.mjs`
+ * replaces the checker each time it has resolved `CHECKER_LIMIT` symbols and
+ * types (8 checkers a run, ~3 CPU seconds each), over the same syntax trees.
+ * All 6197 emitted files are byte for byte the builder's own, and so are the
+ * diagnostics. Halving the specs instead would have parsed and checked the
+ * app twice. Live, the compile now peaks at ~4.9 GiB, against 7.2.
+ *
+ * Bundling was the next peak, and it is esbuild's (5.9 of 7.4 GiB), so
+ * `ng-test.mjs` has its collector run sooner (`ESBUILD_GOGC`). PSS, one worker:
+ *
+ *                          before       after
+ *   heap limit             8192 MB      6144 MB
+ *   compile                8.11-8.71    6.38-6.57
+ *   bundling               7.41         4.83
+ *   main while testing     -            3.03
+ *   heaviest worker        -            3.32
+ *   tree peak              8.71+        6.51
+ *   compile, wall          325 s        331 s   (run back to back)
+ *
+ * A dash is not measured: the "before" runs were stopped when vitest forked.
+ *
+ * Both rules hold with the numbers below unchanged (7.75 ≥ 6.57). What still
+ * grows with every spec is the trees, ~0.5 MiB a spec.
+ *
  * Not a cost to chase: the summary's "environment" figure (~350–410 s on a
  * ~65 s run). Under `isolate: false` jsdom is set up once per WORKER, but
  * vitest books that worker's ~0.5 s against every file it runs, so 800-odd

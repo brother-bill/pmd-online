@@ -12,6 +12,7 @@ import { CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage
 import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
+import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 import { StoryScript } from '../../story/lib/story-script';
 import { StorySayService } from '../../story/services/story-say.service';
 import { StoryStateService, type StoryCastPair } from '../../story/services/story-state.service';
@@ -22,7 +23,7 @@ import { PackSpeech } from '../lib/pack-speech';
 import { SceneLedgerStageService, type MapStageRefusal, type MapStageVisit } from '../../town/services/story-stage/scene-ledger-stage.service';
 import { isMapStageHost } from '../../town/scenes/district/map-stage-host';
 import { MapPackStage } from '../scenes/map-pack-stage';
-import { PaintedPackStage, type StagePicture } from '../scenes/painted-pack-stage';
+import { PaintedPackStage, type PaintedStageDeps, type StagePicture } from '../scenes/painted-pack-stage';
 import { ScenePackPlayer, type PackPlayOptions, type PackPlayResult, type PackStage } from '../scenes/scene-pack-player';
 import { SwitchingPackStage, type StandingStage } from '../scenes/switching-pack-stage';
 import { PlayerImageStore } from './player-image.store';
@@ -281,10 +282,10 @@ interface StageServices {
 }
 
 /** The reader's two leads as a stage draws them (a display read of the cast). */
-function leadsOf(input: PackStageInput) {
+export function leadsOf(input: Pick<PackStageInput, 'leads'>): PaintedStageDeps['leads'] {
     return {
-        hero: { species: input.leads.hero.species, shiny: input.leads.hero.shiny },
-        partner: { species: input.leads.partner.species, shiny: input.leads.partner.shiny },
+        hero: { species: input.leads.hero.species, variant: spriteVariantFor(input.leads.hero) },
+        partner: { species: input.leads.partner.species, variant: spriteVariantFor(input.leads.partner) },
     };
 }
 

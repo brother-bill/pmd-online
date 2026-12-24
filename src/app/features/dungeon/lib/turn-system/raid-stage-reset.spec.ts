@@ -16,6 +16,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { pushLog } from '../../../../../testing/log-text';
+import { specRooms } from '../../../../../testing/spec-rooms';
 
 /**
  * Raid bosses' answer to stacked boosts (owner 2026-12-03,
@@ -82,7 +83,7 @@ function makeArena(entities: DungeonEntity[]) {
         getTurnNumber: () => clock.turn,
         getPhase: () => 'enemy',
         getWeather: () => null,
-        getRoomIndex: () => 0,
+        getRoomIndex: specRooms(0),
         canMoveTo: (entity: DungeonEntity, pos: GridPosition) => {
             const occ = grid.getAt(pos);
             return !occ || occ.id === entity.id;
