@@ -1,9 +1,9 @@
-import type { AnimationMetadata, PokemonManifest } from '../../../../shared/types/sprite-manifest';
+import type { PokemonManifest } from '../../../../shared/types/sprite-manifest';
 import { isLoopingAnimation } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import { variantTraits } from '../../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariantTraits } from '../../../../shared/lib/sprites/sprite-variant';
 import type { Direction8 } from '../../../../shared/types/grid';
-import { PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
+import { sheetDirections } from '../../../../shared/lib/pokemon-sprite/sheet-directions';
 import { hasSprite } from '../../../../shared/config/sprite-coverage';
 import { SPOT_SEED_MAX, isSpotSeed } from '../../../../shared/lib/sprites/spot-seed';
 import type { SpottedStill } from '../../../../shared/lib/pokemon-sprite/spotted-atlas';
@@ -103,20 +103,16 @@ export interface SpriteViewerAnimation {
 
 const TICK_MS = 1000 / 60;
 
-/** An animation's facings: the manifest's list, or all eight when it lists none. */
-function directionsOf(meta: AnimationMetadata): Direction8[] {
-    const listed = meta.available_directions;
-    if (!listed || listed.length === 0) return [...PMD_DIRECTIONS];
-    return PMD_DIRECTIONS.filter(dir => listed.includes(dir));
-}
-
 /**
  * Every animation a variant's manifest declares, in the manifest's order.
- * Empty when the variant is not in the manifest.
+ * Empty when the variant is not in the manifest. `drawn` answers the facings
+ * of a sheet that is in (`SpriteViewerStage.sheetDirections`); before that
+ * they are the manifest's word for it, which can leave some out.
  */
 export function spriteViewerAnimations(
     manifest: PokemonManifest,
     variantId: string,
+    drawn: (animation: string) => readonly Direction8[] | null | undefined = () => null,
 ): SpriteViewerAnimation[] {
     const animations = manifest.variants[variantId]?.animations ?? {};
     return Object.entries(animations).map(([name, meta]) => {
@@ -130,7 +126,7 @@ export function spriteViewerAnimations(
             durations,
             totalTicks,
             totalMs: Math.round(totalTicks * TICK_MS),
-            directions: directionsOf(meta),
+            directions: drawn(name) ?? sheetDirections(`${name}-Anim`, null, meta.available_directions),
             loops: isLoopingAnimation(name),
             hasShadow: !!meta.files?.Shadow,
             hasOffsets: !!meta.files?.offset_data,
@@ -256,6 +252,8 @@ export interface SpriteViewerStage {
     step(delta: 1 | -1): void;
     /** The loaded sheet's pixel size, or null before it has loaded. */
     sheetSize(animation: string): SheetSize | null;
+    /** The facings the loaded sheet draws, in sheet-row order, or null before it has loaded. */
+    sheetDirections(animation: string): readonly Direction8[] | null;
     /** Files that failed since the last `loadSpecies`. */
     missingFiles(): readonly SpriteViewerMissingFile[];
     destroy(): void;

@@ -188,6 +188,23 @@ describe('WorldMapService stamps where the player set out to', () => {
         expect(here.region()).toBe('the-hometown-wilds');
     });
 
+    it('opens on the dungeon last entered, unless it was opened for a row (owner 2026-12-23)', async () => {
+        const dataOf = (call: number) => (open.mock.calls[call][1] as { data?: unknown }).data;
+        async function openWith(call: number, data?: { focus: string }): Promise<void> {
+            const pending = service.openGate(data);
+            await opened(open, call + 1);
+            closed.next(undefined);
+            await pending;
+        }
+        await openWith(0);
+        expect(dataOf(0)).toBeUndefined();
+        here.enterDungeon(placed.id);
+        await openWith(1);
+        expect(dataOf(1)).toEqual({ lastDungeon: placed.id });
+        await openWith(2, { focus: 'the-hometown-wilds' });
+        expect(dataOf(2)).toEqual({ focus: 'the-hometown-wilds' });
+    });
+
     it('backing out, the Pit or a raid leaves the last region as it was', async () => {
         let pending = service.openGate();
         await opened(open);

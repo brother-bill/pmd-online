@@ -58,7 +58,7 @@ describe('hub rescue lifecycle', () => {
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, auth: { get accountVersion() { return account; } }, scene: { isActive: () => active },
             run: { isActive: () => false }, awaitRejoinFollow: async () => {}, rescueOffers: { reconcile: async () => {} },
-            db: { listRunStates: async () => [state], clearRunState }, save: { mutateProfile, bankToStorage: vi.fn() },
+            db: { listRunStates: async () => [state], clearRunState }, save: { mutateProfile, bankToStorage: vi.fn(), holdSosWallets: async () => {} },
             rescue: { listMine: async () => { await gate; return [{ id: 42, status: 'cancelled' }]; } },
             dialogService: { confirm: async () => true },
         }) as HubWorldScene;

@@ -40,6 +40,29 @@ describe('kit effects that change who fights', () => {
         expect(m.blue.map(s => s.species)).toEqual(['Squirtle']);
     });
 
+    it('an evolution keeps an own Pokémon\'s look and drops the form it arrived as', () => {
+        const own: ColosseumFighterSpec = {
+            ...CHARMANDER,
+            shiny: true,
+            looks: { id: 'mine-1', look: 1, arrivedAs: { id: 'charmanderx', name: 'Charmander-X' } },
+        };
+        const evolved = kittedMatchup(matchup([own, CHARMANDER], [SQUIRTLE]), { red: [piece('linkCable', 'rare')] }).red;
+        expect(evolved[0]).toEqual({ ...CHARMANDER, species: 'Charmeleon', shiny: true, looks: { id: 'mine-1', look: 1 } });
+        expect(evolved[1]).toEqual({ ...CHARMANDER, species: 'Charmeleon' });
+        expect(own.looks!.arrivedAs).toBeDefined();
+        // One that cannot evolve keeps its form.
+        const tauros: ColosseumFighterSpec = { ...f('Tauros', 20, ['Tackle']), looks: { id: 'mine-2', arrivedAs: { id: 't', name: 'T' } } };
+        expect(kittedMatchup(matchup([tauros], [SQUIRTLE]), { red: [piece('linkCable', 'rare')] }).red[0]).toEqual(tauros);
+    });
+
+    it('a reinforcement copied from an own Pokémon carries no looks', () => {
+        const own: ColosseumFighterSpec = { ...CHARMANDER, looks: { id: 'mine-1', look: 1 } };
+        const { red } = kittedMatchup(matchup([own], [SQUIRTLE, SQUIRTLE]), { red: [piece('rescueTeam', 'legendary')] });
+        expect(red.length).toBeGreaterThan(1);
+        expect(red[0]!.looks).toEqual(own.looks);
+        for (const copy of red.slice(1)) expect(copy).toEqual(CHARMANDER);
+    });
+
     it('a tutor replaces the weakest move: a status move first, then the lowest power', () => {
         expect(tutoredMoves(['Ember', 'Scratch', 'Smokescreen', 'Metal Claw'], 'Flamethrower')).toEqual([
             'Ember', 'Scratch', 'Flamethrower', 'Metal Claw',

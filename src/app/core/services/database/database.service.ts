@@ -548,6 +548,14 @@ export interface PmdRunState {
     rescueJobId?: number | null;
     /** Persistent identity of this particular frozen run, not its reusable seed. */
     collapseSettlementId?: string;
+    /**
+     * The whole wallet, in the run from its SOS until the player resumes it
+     * (v23, owner 2026-12-23): named with the freeze (`writeRunState`), moved
+     * by `SaveService.holdSosWallets` (`save/sos-wallet.ts`). A run an
+     * all-clear code thawed keeps it. Absent = frozen before v23, whose
+     * wallet never moved.
+     */
+    walletAtCollapse?: number;
     /** Non-resumable, local-only skip recovery manifest. */
     tutorialSkipSettlement?: TutorialSkipSettlement;
     /** SOS thank-you item (v4): deducted at post, refunded on expiry/cancel. */
@@ -1024,6 +1032,9 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // 2026-12-23 — absent means none has)
             // v22 added optional storyGuest.guards (a cure berry's guard on
             // the story guest, doc 07 §6 — absent means none was up)
+            // v23 added optional walletAtCollapse (the wallet goes down with a
+            // team that sends an SOS, owner 2026-12-23 — absent means frozen
+            // before it, whose Poké is still in the wallet)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1047,6 +1058,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 20: (d: unknown) => d,
                 21: (d: unknown) => d,
                 22: (d: unknown) => d,
+                23: (d: unknown) => d,
             },
         },
     };
@@ -1949,7 +1961,13 @@ export class DatabaseService {
                     for (const doc of docs) {
                         if (doc.dungeonId === row.dungeonId && doc.id !== row.dungeonId) await doc.remove();
                     }
-                    await pmdRunState.upsert({ ...row, id: row.dungeonId });
+                    // A wallet this device's own row still holds is this
+                    // save's, never the cloud run's to replace: a cloud save
+                    // counts it at home (`save/sos-wallet.ts`).
+                    const own = docs.find(doc => doc.id === row.dungeonId);
+                    const holds = own?.walletAtCollapse
+                        ? { walletAtCollapse: own.walletAtCollapse, collapseSettlementId: own.collapseSettlementId } : {};
+                    await pmdRunState.upsert({ ...row, ...holds, id: row.dungeonId });
                     count++;
                 } catch (error) {
                     this.logger.warn('save/adopted-run-refused', row.dungeonId, error);
@@ -1960,9 +1978,23 @@ export class DatabaseService {
         return written ?? 0;
     }
 
-    private async writeRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+    private async writeRunState(written: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+        let state = written;
         if (state.dungeonId === TUTORIAL_SKIP_ACTIVITY || state.tutorialSkipSettlement) throw new Error('Reserved tutorial recovery row');
-        const { pmdRunState } = await this.collections();
+        const { pmdRunState, pmdProfile } = await this.collections();
+        const frozen = state.status === 'awaiting-rescue';
+        // A wallet still in this row is never written over by a save that says
+        // nothing of it (the same SOS saved again): it stays, under its own
+        // receipts. A resume has taken it out by the time the dungeon saves.
+        const own = (await pmdRunState.findOne(state.dungeonId).exec())?.toJSON() as PmdRunState | undefined;
+        if (own?.walletAtCollapse && state.walletAtCollapse === undefined) {
+            state = { ...state, walletAtCollapse: own.walletAtCollapse, collapseSettlementId: own.collapseSettlementId };
+        }
+        // (`?.`: some specs open the run-state collection alone.)
+        const walletAtCollapse = frozen
+            ? (state.walletAtCollapse ?? (await pmdProfile?.findOne('main').exec())?.money)
+            // Rescued by a code and not yet resumed: still holding it.
+            : (state.walletAtCollapse || undefined);
         // One parked run per activity: drop docs for the same dungeon under
         // OTHER primary keys (the pre-multi-run singleton used id 'active')
         const stale = await pmdRunState.find().exec();
@@ -1973,8 +2005,9 @@ export class DatabaseService {
         }
         await pmdRunState.upsert({
             ...state,
-            collapseSettlementId: state.status === 'awaiting-rescue'
+            collapseSettlementId: frozen || walletAtCollapse
                 ? (state.collapseSettlementId ?? crypto.randomUUID()) : undefined,
+            walletAtCollapse,
             id: state.dungeonId,
             updatedAt: new Date().toISOString(),
         });
@@ -2079,6 +2112,14 @@ export class DatabaseService {
         const updated = await doc.incrementalModify(current => current.collapseSettlementId
             ? current : { ...current, collapseSettlementId: crypto.randomUUID() });
         return updated.toJSON() as PmdRunState;
+    }
+
+    /** Caller holds withSaveMutation: what one run holds of the wallet (`save/sos-wallet.ts`). */
+    async setFrozenWallet(state: Pick<PmdRunState, 'id' | 'collapseSettlementId'>, walletAtCollapse: number): Promise<void> {
+        const { pmdRunState } = await this.collections();
+        const doc = await pmdRunState.findOne(state.id).exec();
+        await doc?.incrementalModify(current => current.collapseSettlementId === state.collapseSettlementId
+            ? { ...current, walletAtCollapse } : current);
     }
 
     /** Caller holds withSaveMutation; never remove a replacement frozen run. */

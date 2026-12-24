@@ -73,6 +73,7 @@ function standIn(parked: PmdRunState[]) {
         pitAdvanceTo: vi.fn(),
         setResume: vi.fn((resume: RunResume) => resumes.push(resume)),
         setJoinFloor: vi.fn(),
+        isArenaFloor: () => false,
         setJoiningInProgress: vi.fn(),
         setMissionPlan: vi.fn(),
         setSharedMissions: vi.fn(),

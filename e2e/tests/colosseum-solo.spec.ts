@@ -27,7 +27,8 @@ import { BALANCE } from '@pmd-app/shared/config/balance.config';
  *   (the pick by Enter and surviving a reload are `colosseum-reload`'s,
  *   the arrows' and the pad's walk `colosseum-hud-run.component.spec`'s);
  * - To the sand opens the placement, and its Start seals a bout the arena
- *   plays out at 3×, held on the pause key (P) while it is looked at;
+ *   plays out, held on the pause key (P) while it is looked at: it starts
+ *   at 1×, the default, and 3× is pressed for the rest of it;
  * - the settle is the sealed winner, once: a win's prize into the purse, a
  *   loss's heart, carried Poké untouched; Continue moves the run on to the
  *   recruit, and the one new Pokémon joins the army;
@@ -197,17 +198,19 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
         const scoreboard = page.getByTestId('colosseum-scoreboard');
         await expect(scoreboard).toBeVisible({ timeout: 30_000 });
         // Held on its key (P) at once: bout 1 is a 1v1 the army is tuned to
-        // win and can be over in seconds at 3x (`colosseum-reload`'s header).
-        // The scoreboard and its speed buttons exist only while the bout
-        // plays, so a click on 3x that came after the end waited out the
-        // test's 90s. Paused, the bout waits for every assertion below.
+        // win and can be over in seconds (`colosseum-reload`'s header). The
+        // scoreboard and its speed buttons exist only while the bout plays,
+        // so a click on 3x that came after the end waited out the test's
+        // 90s. Paused, the bout waits for the click and every assertion below.
         await page.keyboard.press('p');
         await expect(page.getByTestId('colosseum-paused')).toBeVisible();
         const sealed = (await colosseum(page))!;
         expect(sealed.phase).toBe('bout');
         expect(sealed.run!.sealed).toMatchObject({ bout: 0 });
-        // 3x is the solo default: the scoreboard says so rather than being
-        // clicked (the buttons' clicks are `colosseum-hud`'s unit spec's).
+        // Bouts start at 1x (owner 2026-12-22). 3x is pressed here so this
+        // test does not watch the whole bout at 1x.
+        await expect(scoreboard.getByTestId('colosseum-speed-1')).toHaveAttribute('aria-pressed', 'true');
+        await scoreboard.getByTestId('colosseum-speed-3').click();
         await expect(scoreboard.getByTestId('colosseum-speed-3')).toHaveAttribute('aria-pressed', 'true');
 
         // ── the 3D view, on its key, mid-bout, and back: one bout, two pictures ──

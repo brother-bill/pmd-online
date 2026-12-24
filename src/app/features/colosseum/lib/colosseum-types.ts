@@ -1,3 +1,4 @@
+import type { ArrivedAs } from '@singularity/pmd-contracts';
 import type { Direction8 } from '../../../shared/types/grid';
 import type { StatusType } from '../../../shared/types/status';
 import type { GridPosition } from '../../../shared/types/grid';
@@ -14,6 +15,19 @@ export function otherSide(side: ColosseumSide): ColosseumSide {
     return side === 'red' ? 'blue' : 'red';
 }
 
+/**
+ * What one of the player's own Pokémon looks like (doc 64 §15.3): the roster
+ * fields its coat is read from (`spriteVariantFor`). Drawing only: nothing
+ * in the sim reads it, and it never enters the event log.
+ */
+export interface ColosseumLooks {
+    /** Its roster id, which an unseeded Spinda's spots derive from. */
+    readonly id: string;
+    readonly arrivedAs?: Readonly<ArrivedAs>;
+    readonly look?: number;
+    readonly spotSeed?: number;
+}
+
 /** One fighter as a matchup names it. Moves are frozen into the row (§2.3). */
 export interface ColosseumFighterSpec {
     species: string;
@@ -24,6 +38,8 @@ export interface ColosseumFighterSpec {
     shiny?: true;
     /** A mega forme suffix ('Mega', 'Mega-X', 'Mega-Y'): its stats, types and coat. */
     mega?: string;
+    /** The player's own Pokémon's looks; absent on everybody else. */
+    looks?: ColosseumLooks;
 }
 
 export interface ColosseumMatchup {

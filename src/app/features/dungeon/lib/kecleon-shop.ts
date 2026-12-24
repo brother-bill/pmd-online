@@ -12,6 +12,8 @@
  *    yours (`holdForPurchase`);
  *  - stepping off the carpet with a held ware opens the pay-up sheet:
  *    pay (money leaves), put it back (tiles restored), or walk (theft);
+ *  - laying a held ware down on the carpet, with Sell or with Place, puts it
+ *    back too, and with nothing left owed no sheet opens;
  *  - leaving the floor with a held ware — stairs, Escape Orb, a Warp Trap —
  *    is theft with no sheet at all, exactly like the original;
  *  - theft makes every Kecleon on the floor hostile and is remembered for
@@ -120,7 +122,8 @@ export function putBackShopItems(
 /**
  * Put back the first held ware of ONE item — what laying it on the carpet
  * through the ground menu's Sell does when Kecleon still owns a copy
- * (`TurnEngine.sellItemToShop`, player report 2026-12-02). Same rules as
+ * (`TurnEngine.sellItemToShop`, player report 2026-12-02), and Place for
+ * each one held (`placeHeldWares`, 2026-12-24). Same rules as
  * `putBackShopItems`: the whole entry or nothing, so a stack with some of it
  * spent stays owed. Null when no entry of that item could go back.
  */

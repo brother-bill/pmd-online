@@ -49,6 +49,16 @@ import { InputBindingsService } from '../input/input-bindings.service';
 export interface DialogInputClaim {
     /** The panel the pad's walk, its A button and its arrows are scoped to. */
     readonly element: HTMLElement;
+    /**
+     * A second box of the same surface, drawn somewhere `element` does not
+     * contain, or null while there is none. The walk goes through `element`,
+     * then through it.
+     *
+     * For the Colosseum on a phone held upright: its top bar stays over the
+     * canvas and its picker is a band sheet under it (`PmdBandSheetDirective`),
+     * and the d-pad has to reach both (Leave is in one, Confirm in the other).
+     */
+    readonly also?: () => HTMLElement | null;
     /** What B does instead of closing the dialog. */
     readonly cancel: () => void;
     /**
@@ -259,6 +269,8 @@ export class DialogService {
      * the beat that raised it is not an answer (`ConfirmGrace`).
      */
     private padConfirmHeld = false;
+    /** A direction key held since before `ignoreHeldDirections` was asked for: its repeats move nothing. */
+    private ignoresHeldKey = false;
 
     /** Full-screen surfaces that are not CDK panes — see `holdModal`. */
     private readonly modalHolds = signal(0);
@@ -356,7 +368,7 @@ export class DialogService {
                     // after it appeared, is not answered (`ConfirmGrace`)
                     if (!confirmAnswers) break;
                     const active = this.documentRef.activeElement as HTMLElement | null;
-                    if (active && this.topPane()?.contains(active)) {
+                    if (active && this.inPanes(active)) {
                         active.click();
                         break;
                     }
@@ -367,7 +379,7 @@ export class DialogService {
                     // multi-control dialogs get focus walked as before. A
                     // scroll region is not a control: a story box whose text
                     // overflows still has exactly one thing A can mean.
-                    const items = this.focusablesIn(this.topPane()).filter(
+                    const items = this.focusables().filter(
                         el => !this.isScrollRegion(el) && !this.isScrollbar(el),
                     );
                     if (items.length === 1) {
@@ -636,7 +648,7 @@ export class DialogService {
     private refusesConfirmKey(event: KeyboardEvent): boolean {
         if (!ConfirmGrace.activates(event.key)) return false;
         const grace = this.topConfirmGrace();
-        if (!grace || !this.topPane()?.contains(event.target as Node | null)) return false;
+        if (!grace || !this.inPanes(event.target as Node | null)) return false;
         const accepted =
             event.type === 'keyup' ? grace.keyup(event) : grace.keydown(event, Date.now());
         if (accepted) return false;
@@ -739,7 +751,7 @@ export class DialogService {
     }
 
     drivesInput(element: Element | null): boolean {
-        return !!element && (this.topPane()?.contains(element) ?? false);
+        return this.inPanes(element);
     }
 
     /**
@@ -772,7 +784,7 @@ export class DialogService {
         if (
             !(active instanceof HTMLInputElement) ||
             active.type !== 'range' ||
-            !this.topPane()?.contains(active)
+            !this.inPanes(active)
         ) {
             return false;
         }
@@ -786,12 +798,23 @@ export class DialogService {
         return true;
     }
 
-    /** Visible focusable controls inside a pane, in DOM order. */
-    private focusablesIn(pane: HTMLElement | null): HTMLElement[] {
-        if (!pane) return [];
-        return Array.from(pane.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-            el => el.offsetParent !== null,
-        );
+    /** The boxes input is driving: `topPane()`, then the claim's second box when it has one (`also`). */
+    private panes(): HTMLElement[] {
+        const top = this.topPane();
+        const claim = this.inputClaims[this.inputClaims.length - 1];
+        const also = claim && this.claimOnTop() ? claim.also?.() : null;
+        return [top, also].filter(pane => !!pane);
+    }
+
+    private inPanes(node: Node | null): boolean {
+        return !!node && this.panes().some(pane => pane.contains(node));
+    }
+
+    /** Visible focusable controls in the driven boxes, in DOM order. */
+    private focusables(): HTMLElement[] {
+        return this.panes()
+            .flatMap(pane => Array.from(pane.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)))
+            .filter(el => el.offsetParent !== null);
     }
 
     /**
@@ -818,7 +841,7 @@ export class DialogService {
      * share one row, and Left/Right are what move between them.
      */
     private walkTarget(direction: 1 | -1, byRow = false): HTMLElement | null {
-        const items = this.focusablesIn(this.topPane());
+        const items = this.focusables();
         if (items.length === 0) return null;
         const active = this.documentRef.activeElement as HTMLElement | null;
         const index = active ? items.indexOf(active) : -1;
@@ -846,8 +869,8 @@ export class DialogService {
     private cycleFocusedRadio(direction: 1 | -1): boolean {
         const active = this.documentRef.activeElement;
         const group = radioGroupOf(active);
-        if (!group || !this.topPane()?.contains(active)) return false;
-        const choices = this.focusablesIn(this.topPane()).filter(el => radioGroupOf(el) === group);
+        if (!group || !this.inPanes(active)) return false;
+        const choices = this.focusables().filter(el => radioGroupOf(el) === group);
         const index = choices.indexOf(active as HTMLElement);
         if (index < 0) return false;
         const next = choices[(index + direction + choices.length) % choices.length];
@@ -879,7 +902,7 @@ export class DialogService {
             this.scrollBy(controlledRegion, direction, 'line');
             return;
         }
-        if (active && this.isScrollRegion(active) && this.topPane()?.contains(active)) {
+        if (active && this.isScrollRegion(active) && this.inPanes(active)) {
             const next = this.walkTarget(direction);
             const nextOnScreen =
                 !!next && next !== active && active.contains(next) && this.inView(next, active);
@@ -900,7 +923,7 @@ export class DialogService {
         // A pane with a page owner in it (a cursor list, an icon grid, a
         // pager) spends the press on that owner's page instead — one press,
         // one action (`PageOwnerService`).
-        if (this.topPane()?.querySelector(`[${PMD_PAGE_OWNER_ATTR}]`)) return false;
+        if (this.panes().some(pane => pane.querySelector(`[${PMD_PAGE_OWNER_ATTR}]`))) return false;
         const target = this.scrollTarget();
         return !!target && this.scrollBy(target, direction, 'page');
     }
@@ -911,18 +934,18 @@ export class DialogService {
      * nothing (a footer button) — the pane's own scroll region.
      */
     private scrollTarget(): HTMLElement | null {
-        const pane = this.topPane();
-        if (!pane) return null;
+        const panes = this.panes();
         const active = this.documentRef.activeElement as HTMLElement | null;
-        if (active && pane.contains(active)) {
+        const pane = active && panes.find(box => box.contains(active));
+        if (active && pane) {
             const controlledRegion = this.scrollbarTarget(active);
             if (controlledRegion && this.scrolls(controlledRegion)) return controlledRegion;
             for (let el: HTMLElement | null = active; el && el !== pane; el = el.parentElement) {
                 if (this.scrolls(el)) return el;
             }
         }
-        const regions = pane.querySelectorAll<HTMLElement>(`[${PMD_SCROLL_REGION_ATTR}]`);
-        return Array.from(regions).find(el => this.scrolls(el)) ?? null;
+        const regions = panes.flatMap(box => Array.from(box.querySelectorAll<HTMLElement>(`[${PMD_SCROLL_REGION_ATTR}]`)));
+        return regions.find(el => this.scrolls(el)) ?? null;
     }
 
     /**
@@ -972,7 +995,7 @@ export class DialogService {
         const targetId = el.getAttribute('aria-controls');
         if (!targetId) return null;
         const target = this.documentRef.getElementById(targetId);
-        return target && this.topPane()?.contains(target) && this.isScrollRegion(target)
+        return target && this.inPanes(target) && this.isScrollRegion(target)
             ? target
             : null;
     }
@@ -1035,7 +1058,7 @@ export class DialogService {
      */
     private forwardToArrowOwner(key: string): boolean {
         const active = this.documentRef.activeElement as HTMLElement | null;
-        if (!active || !this.topPane()?.contains(active)) return false;
+        if (!active || !this.inPanes(active)) return false;
         if (!this.arrowOwner(active, key)) return false;
         active.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
         return true;
@@ -1053,7 +1076,7 @@ export class DialogService {
     private activateFocusedCheckbox(): boolean {
         const active = this.documentRef.activeElement;
         if (!(active instanceof HTMLInputElement) || active.type !== 'checkbox') return false;
-        if (active.disabled || !this.topPane()?.contains(active)) return false;
+        if (active.disabled || !this.inPanes(active)) return false;
         active.click();
         return true;
     }
@@ -1070,7 +1093,7 @@ export class DialogService {
         return (
             target instanceof HTMLInputElement &&
             (target.type === 'range' || target.type === 'radio') &&
-            !!this.topPane()?.contains(target)
+            this.inPanes(target)
         );
     }
 
@@ -1119,7 +1142,35 @@ export class DialogService {
         if (this.driving()) this.refusesConfirmKey(event);
     };
 
+    /**
+     * A direction already held moves nothing until it is let go: an arrow or
+     * W/A/S/D on the keyboard, the d-pad on a pad. For a dialog that opens
+     * with focus on a row it chose, under a player still walking: the
+     * walk's own repeats would step the cursor off that row.
+     */
+    ignoreHeldDirections(): void {
+        this.ignoresHeldKey = true;
+        this.gamepad.armConfirmGrace([PAD_ACTIONS.UP, PAD_ACTIONS.DOWN, PAD_ACTIONS.LEFT, PAD_ACTIONS.RIGHT], {
+            graceMs: 0,
+        });
+    }
+
+    /** True for a repeat of a direction key held from before; any fresh key ends the hold. */
+    private isHeldDirection(event: KeyboardEvent): boolean {
+        if (!this.ignoresHeldKey) return false;
+        if (!event.repeat) {
+            this.ignoresHeldKey = false;
+            return false;
+        }
+        return this.navKeyFor(event, event.target as HTMLElement | null) !== null;
+    }
+
     private readonly onKeydown = (event: KeyboardEvent): void => {
+        if (this.isHeldDirection(event)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         if (!this.driving() || this.selfDriven()) return;
         if (this.refusesConfirmKey(event)) return;
         if (this.pageKey(event)) return;

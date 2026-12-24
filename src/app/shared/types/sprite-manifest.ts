@@ -25,7 +25,12 @@ export interface AnimationMetadata {
     frame_height: number;
     frame_count: number;
     durations: number[];
-    available_directions?: string[]; // New field from Python script
+    /**
+     * The CDN's guess at the rows the sheet draws. It leaves out rows that
+     * are drawn (391 sheets), so only `sheetDirections` reads it, and only
+     * without an atlas.
+     */
+    available_directions?: string[];
     files: {
         Anim?: { image: string; json: string };
         Shadow?: { image: string; json: string };

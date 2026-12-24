@@ -25,6 +25,7 @@ build's. The e2e and community builds do not run the generator.
 | `core/html.ts` | The `html` tagged template (escapes every hole) and `raw()` |
 | `core/head.ts` | The `<head>` and the JSON-LD builders (`itemListNode`, `articleNode`, `faqPageNode`, …) |
 | `core/layout.ts` | Skip link, header nav and search form, breadcrumbs, `<main>`, footer |
+| `core/tables.ts` | The box around every table: it scrolls sideways inside it on a phone |
 | `core/search-index.ts` | The search index, read from every rendered page and written as `/static/search-index.<hash>.json` |
 | `core/sitemap.ts` | `sitemap.xml` |
 | `core/check.ts` | The rules the written output must meet. No pmd imports, so it can move to `libs/kit` |
@@ -52,6 +53,10 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
    escaped; an `Html` value (another `html` template) passes through, arrays
    are joined, and `null`/`false` render nothing. `raw()` is for markup you
    built and vouch for.
+   Write a wide table as a plain `<table>` with a `<caption>`: the frame puts
+   every table in a box (`core/tables.ts`) named after the caption, so on a
+   narrow screen the table scrolls and the page does not. The first column
+   stays in view there, so put what names the row in it.
 4. Link to another page with `site.link(path, label)`: make `body` a
    function `site => html\`…\``. It renders an `<a>` only when that page
    exists, so your page can name a sibling ticket's page before it lands.
@@ -144,9 +149,10 @@ a fragment the page lacks. `/about` is not `/about/`: link the page itself.
 ## The look
 
 The game's colors (`src/brand.config.json`'s `game` block and
-`ui-colours.config.ts`), headings in the game font with Pixel Operator for
-the glyphs it lacks, body text in the system face, and no scripts but a
-page's own (`script` above), which may add behavior and never the look.
+`ui-colours.config.ts`), one plain system face for everything, headings and
+the site's name included (owner, 2026-12-24), so a page downloads no font,
+and no scripts but a page's own (`script` above), which may add behavior and
+never the look.
 `core/site.css.spec.ts` holds every color to its source and every declared
 pair to WCAG AA. A new color is a `--site-*` property with a row in that
 spec, and a new text or ring color goes on a `contrast:` line in the

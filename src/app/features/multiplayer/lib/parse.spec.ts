@@ -924,6 +924,14 @@ describe('parse gate — runStart', () => {
         });
     });
 
+    it('keeps the boss arena\'s word on a whereabouts answer, true or nothing (2026-12-24)', () => {
+        const parse = (arena: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, floor: 4, arena });
+        expect(parse(true)?.arena).toBe(true);
+        expect(parse(false)).not.toHaveProperty('arena');
+        expect(parse(undefined)).not.toHaveProperty('arena');
+        for (const bad of ['yes', 2, {}, null]) expect(parse(bad)).toBeNull();
+    });
+
     it('passes a rescue run\'s contents salt and refuses one that is not a positive int32', () => {
         expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 12345 })?.contentsSalt).toBe(12345);
         expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 0x7fffffff })?.contentsSalt).toBe(0x7fffffff);

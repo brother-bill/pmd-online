@@ -14,6 +14,7 @@ import { ColosseumRunService } from '../services/colosseum-run.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import type { PmdProfile } from '../../../core/services/database/database.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -143,7 +144,8 @@ const panelPhase = (root: HTMLElement) => q(root, 'colosseum-panel')?.getAttribu
 
 /** Start a run from the start panel (it then waits on the starter pick). */
 async function enter(m: Mounted): Promise<void> {
-    q<HTMLButtonElement>(m.root, 'colosseum-start')!.click();
+    // On a phone held upright it is in a sheet, outside the HUD.
+    q<HTMLButtonElement>(document.body, 'colosseum-start')!.click();
     await m.settle();
 }
 
@@ -632,5 +634,88 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         m.pad.next({ type: 'down', action: 'pmdDialogConfirm' });
         await m.settle();
         expect(m.run.receipt()!.daily).toBeDefined();
+    });
+
+    describe('on a phone held upright, the steps and the picker are sheets under the canvas (doc 64 polish, finding 1)', () => {
+        const portrait = signal(true);
+        const phone = { provide: TouchDeviceService, useValue: { isPortraitTouch: portrait, isPhoneSideways: signal(false), isTouchDevice: signal(true) } };
+        const sheet = () => document.querySelector<HTMLElement>('.pmd-band-sheet-pane');
+        const inSheet = (id: string) => q<HTMLButtonElement>(sheet()!, id)!;
+        beforeEach(() => portrait.set(true));
+
+        it('the starter and the recruit are both picked and confirmed there, focus on the first offer', async () => {
+            const m = await mount(777, false, [phone]);
+            expect(panelPhase(m.root)).toBeNull();
+            expect(panelPhase(sheet()!)).toBe('start');
+            expect(active()).toBe(inSheet('colosseum-start'));
+            await enter(m);
+            expect(q(m.root, 'colosseum-army-picker')).toBeNull();
+            expect(active()).toBe(inSheet('army-picker-offer-o0'));
+            // One move card at a time, and it is the sheet's.
+            expect(document.querySelectorAll('app-move-preview')).toHaveLength(1);
+            expect(sheet()!.querySelector('app-move-preview')).not.toBeNull();
+            const starter = m.run.starterOffer()[1]!.species;
+            inSheet('army-picker-offer-o1').click();
+            m.fixture.detectChanges();
+            inSheet('army-picker-confirm').click();
+            await m.settle();
+            expect(q(document.body, 'colosseum-army-picker')).toBeNull();
+            expect(m.run.receipt()!.run.army).toEqual([{ species: starter, from: 'starter' }]);
+            expect(panelPhase(sheet()!)).toBe('place');
+            expect(active()).toBe(inSheet('colosseum-to-sand'));
+            // The scouted moves' card is this sheet's now.
+            expect(document.querySelectorAll('app-move-preview')).toHaveLength(1);
+            expect(sheet()!.querySelector('app-move-preview')).not.toBeNull();
+
+            await fightOffScreen(m);
+            expect(sheet()!.querySelector('[data-mode="recruit"]')).not.toBeNull();
+            expect(active()).toBe(inSheet('army-picker-offer-o0'));
+            inSheet('army-picker-offer-o0').click();
+            m.fixture.detectChanges();
+            inSheet('army-picker-confirm').click();
+            await m.settle();
+            expect(q(document.body, 'colosseum-army-picker')).toBeNull();
+            expect(m.run.receipt()!.run.army).toHaveLength(2);
+        });
+
+        it.each(['arrows', 'pad'] as const)('the %s walk the sheet and the top bar over it, so Leave is reached too', async by => {
+            onTestFinished(makeElementsVisible());
+            const m = await mount(777, false, [phone]);
+            await enter(m);
+            const at = (id: string) => () => active()?.getAttribute('data-testid') === id;
+            const down = () => (by === 'arrows' ? press('ArrowDown') : m.pad.next({ type: 'down', action: 'pmdDialogDown' }));
+            await walkTo(m, down, at('army-picker-confirm'), 80);
+            await walkTo(m, down, at('colosseum-leave'), 80);
+            expect(m.root.contains(active())).toBe(true);
+            await walkTo(m, down, at('army-picker-offer-o0'), 80);
+            expect(sheet()!.contains(active())).toBe(true);
+        });
+
+        it('steps aside for the Kit and takes the focus back when it closes', async () => {
+            const m = await mount(777, false, [phone]);
+            await enter(m);
+            inSheet('army-picker-offer-o2').focus();
+            press('k');
+            await m.settle();
+            expect(q(sheet()!, 'colosseum-army-picker')!.classList).toContain('away');
+            press('k');
+            await m.settle();
+            expect(q(sheet()!, 'colosseum-army-picker')!.classList).not.toContain('away');
+            expect(active()).toBe(inSheet('army-picker-offer-o2'));
+        });
+
+        it('keeps the pick, and the focus on it, when the phone is turned', async () => {
+            const m = await mount(777, false, [phone]);
+            await enter(m);
+            inSheet('army-picker-offer-o1').focus();
+            inSheet('army-picker-offer-o1').click();
+            await m.settle();
+            portrait.set(false);
+            await m.settle();
+            expect(sheet()).toBeNull();
+            const card = q(m.root, 'army-picker-offer-o1')!;
+            expect(card.getAttribute('aria-pressed')).toBe('true');
+            expect(active()).toBe(card);
+        });
     });
 });

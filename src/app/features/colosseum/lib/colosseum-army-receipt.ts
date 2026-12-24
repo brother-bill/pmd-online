@@ -88,6 +88,7 @@ import {
     type ArmyCardEntry,
     type ArmyOpponent,
 } from './colosseum-opponents';
+import { isOwnCopy, ownOffer, ownRefusal, type OwnEntry, type OwnPick } from './colosseum-own';
 import { validFormation } from './colosseum-sim';
 import { KIT_RARITIES, type ColosseumSide, type ConsumableUse, type KitPiece, type KitRarity } from './colosseum-types';
 
@@ -101,7 +102,9 @@ import { KIT_RARITIES, type ColosseumSide, type ConsumableUse, type KitPiece, ty
  * - It stores what cannot be derived: the run seed, the card's row ids, the
  *   army's members, the kit, the pending pick and the open bout. Every
  *   OFFER (the starters, recruit, Spoils, stall) is re-derived from the run
- *   seed, so a reload shows the same ones and cannot reroll them.
+ *   seed, so a reload shows the same ones and cannot reroll them. The one
+ *   member no seed deals is the player's own Pokémon (§15), so its copy is
+ *   stored whole (`OwnCopy`).
  * - The open bout (`boutRecord`) carries the sealed seed, drawn with
  *   `crypto.getRandomValues` when Start is pressed, the formation (kept,
  *   unpriced), the hop-in orders, the seeds and orbs used, the watermark of
@@ -349,8 +352,10 @@ function readPiece(v: unknown): KitPiece | null {
 
 function isMember(v: unknown): v is ArmyMember {
     if (!isObj(v) || !isStr(v['species']) || !ARMY_MEMBER_SOURCES.includes(v['from'] as ArmyMember['from'])) return false;
+    // The player's own Pokémon carries its copy, and nobody else carries one.
+    if (v['from'] === 'own' ? !isOwnCopy(v['own']) : 'own' in v) return false;
     // One body per species: nothing else rides on a member.
-    return Object.keys(v).every(k => k === 'species' || k === 'from' || (k === 'shiny' && v['shiny'] === true));
+    return Object.keys(v).every(k => k === 'species' || k === 'from' || k === 'own' || (k === 'shiny' && v['shiny'] === true));
 }
 
 function isRun(v: unknown): v is ArmyRun {
@@ -750,6 +755,44 @@ export function recruitArmy(
     return stay({ ...next, pick: afterRecruit(next) }, day);
 }
 
+/**
+ * The pick one of the player's own Pokémon could take now (doc 64 §15):
+ * the starter or a recruit, whichever the run waits on. Null at any other
+ * step, with no card to read, and on a Daily Card, which is only a
+ * comparison if everyone drafts from the same offers.
+ */
+export function armyOwnPick(r: ArmyReceipt, bank: ColosseumBank): OwnPick | null {
+    const phase = armyPhase(r);
+    if (r.daily || (phase !== 'starter' && phase !== 'recruit')) return null;
+    const card = armyCard(r, bank);
+    return card && { bout: r.run.bout, army: r.run.army, card: cardSpecies(card) };
+}
+
+/**
+ * One of the player's own Pokémon takes the pick, the starter or a recruit
+ * (doc 64 §15.3): a copy of `entry` joins, and the run moves on as
+ * `chooseArmyStarter` and `recruitArmy` move it. `ownRefusal` is asked again
+ * here, on the entry as the save holds it now; every refusal of it, and a
+ * Daily Card, is 'pick'. The launch switch is the service's.
+ */
+export function chooseArmyOwn(
+    r: ArmyReceipt,
+    expect: ArmyExpect,
+    entry: OwnEntry,
+    bank: ColosseumBank,
+    day: ColosseumDay,
+): ArmyStepResult {
+    if (!fresh(r, expect)) return refuse('stale');
+    const phase = armyPhase(r);
+    if (phase !== 'starter' && phase !== 'recruit') return refuse('phase');
+    const pick = armyOwnPick(r, bank);
+    if (!pick || ownRefusal(entry, pick) !== null) return refuse('pick');
+    const army = addMember(r.run.army, ownOffer(entry), r.run.bout);
+    if (!army) return refuse('pick');
+    const next = bump(r, { run: { ...r.run, army } });
+    return stay({ ...next, pick: phase === 'starter' ? null : afterRecruit(next) }, day);
+}
+
 /** Take Spoils piece `pick` (replacing kit slot `replace` when full), or pass with `pick < 0`. */
 export function takeArmySpoils(
     r: ArmyReceipt,
@@ -1058,4 +1101,35 @@ export function grantArmyItems(r: ArmyReceipt, stacks: readonly ConsumableStack[
     }
     if (!items || !isPouch(items)) return refuse('item');
     return stay(bump(r, { run: { ...r.run, items } }), day);
+}
+
+/**
+ * Tests only (`__pmdTestApi.colosseumStageLastRecruit`): win every bout up to
+ * the Final without playing one, by the same steps a run takes, taking the
+ * first offer after each and nothing else, and stop at the recruit before the
+ * Final. It is the longest pick there is: three offers, up to five foes just
+ * beaten, an army of five and an opponent of six. Refused on a Daily Card,
+ * whose outcomes are kept, and unless the run is between bouts with its
+ * starter taken. `bout` stops at the recruit before an earlier one (0-based):
+ * Kecleon's stall, before bouts 3 and 5, is two picks on from there.
+ */
+export function stageLastRecruit(from: ArmyReceipt, bank: ColosseumBank, day: ColosseumDay, bout = C.bouts - 1): ArmyStepResult {
+    if (from.daily) return refuse('phase');
+    let r = from;
+    // Seal, settle, recruit, Spoils and stall: five steps a bout at most.
+    for (let guard = 0; guard < C.bouts * 5; guard++) {
+        const phase = armyPhase(r);
+        if (phase === 'recruit' && r.run.bout === bout) return stay(r, day);
+        const expect: ArmyExpect = { id: r.id, rev: r.rev };
+        let step: ArmyStepResult;
+        if (phase === 'place') step = sealArmyBout(r, expect, { seed: r.run.bout }, bank, day);
+        else if (phase === 'bout' && r !== from) step = settleArmyBout(r, r.boutRecord!.seed, 'red', bank, day);
+        else if (phase === 'recruit') step = recruitArmy(r, expect, { kind: 'offer', index: 0 }, bank, day);
+        else if (phase === 'spoils') step = takeArmySpoils(r, expect, -1, undefined, day);
+        else if (phase === 'stall') step = closeArmyStall(r, expect, day);
+        else return refuse('phase');
+        if (!step.ok) return step;
+        r = step.step.receipt;
+    }
+    return refuse('phase');
 }

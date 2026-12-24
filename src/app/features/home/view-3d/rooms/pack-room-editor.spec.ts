@@ -195,6 +195,27 @@ describe('decorating a room', () => {
         expect(kept).toHaveLength(1);
     });
 
+    it('counts the steps from the last save, whichever way they went', () => {
+        const { editor, id, state } = start();
+        const move = () => {
+            editor.choose(id('R1_Box_1'));
+            editor.nudge(1, 0);
+            editor.choose(null);
+        };
+        expect(state().edits).toBe(0);
+        move();
+        move();
+        expect(state().edits).toBe(2);
+        editor.undo();
+        expect(state().edits).toBe(1);
+        editor.save();
+        expect(state().edits).toBe(0);
+        editor.undo();
+        expect(state()).toMatchObject({ unsaved: true, edits: 1 });
+        editor.discard();
+        expect(state()).toMatchObject({ unsaved: false, edits: 0 });
+    });
+
     it('shows another arrangement without changing the room, until it is kept', () => {
         const { editor, at, pack, state } = start();
         const other = pack.first.filter(({ name }) => name === 'R1_Box_1');

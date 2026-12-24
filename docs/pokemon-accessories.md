@@ -39,9 +39,15 @@ a phone held upright; on Adjust the direction picker. One source draws them,
   The direction in view is redrawn at once, one picture at a time, so a
   dragged piece follows the finger.
 - A direction the game could not draw while others were says "Cannot be drawn"
-  in its place. No species is known to need it: on 2026-12-23 Farigiraf (no
-  `left` or `right` Idle row) and Galarian Weezing (no `down-left` row) drew
-  all 8, because the driver stands a missing row in (`drawnDirection`).
+  in its place. No species needs it: every sheet on the CDN has all eight rows,
+  or one (2026-12-24). This note used to say Farigiraf's Idle had no `left` or
+  `right` row and Galarian Weezing's no `down-left`. The art has them. The CDN
+  manifest's `available_directions` leaves them out, and the game believed it.
+  It reads the atlas now (`sheetDirections`), and
+  `design/previews/farigiraf-directions/town-and-dungeon.png` shows Farigiraf
+  in all 8, town over dungeon. The rows the list leaves out carry all four
+  offset markers in every frame, so a hat follows its own dot there, and no
+  other row's offsets stand in.
 - When the game draws nothing at all, the portrait and its art note
   ("Portrait only", "No art yet") stand in, and the picker names its
   directions in words.

@@ -24,6 +24,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { unboxTables } from './tables.ts';
 
 /** One path's record: the hash of its text and the date that text first appeared. */
 export interface PageDate {
@@ -39,12 +40,13 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * The text of a page that counts as its content, from its HTML: the title, the
  * meta description and the `<main>` element (the static pages' body, and the
- * root page's static block, `#pmd-about`).
+ * root page's static block, `#pmd-about`), without the boxes the frame puts
+ * around its tables.
  */
 export function pageText(html: string): string {
     const title = /<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? '';
     const description = /<meta\s+name="description"\s+content="([^"]*)"/.exec(html)?.[1] ?? '';
-    const main = /<main\b[\s\S]*?<\/main>/.exec(html)?.[0] ?? '';
+    const main = unboxTables(/<main\b[\s\S]*?<\/main>/.exec(html)?.[0] ?? '');
     return [title, description, main].map(part => part.replace(/\s+/g, ' ').trim()).join('\n');
 }
 

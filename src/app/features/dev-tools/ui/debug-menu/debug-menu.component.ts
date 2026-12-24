@@ -259,6 +259,7 @@ const MAPS_TOGGLES: readonly HubToggle[] = [
     { id: 'colliderMarkers', labelKey: 'devTools.toggle.colliderMarkers', hintKey: 'devTools.toggle.colliderMarkersHint', hotkey: null },
     { id: 'classicCamp', labelKey: 'devTools.toggle.classicCamp', hintKey: 'devTools.toggle.classicCampHint', hotkey: null },
     { id: 'convertFurniture', labelKey: 'devTools.toggle.convertFurniture', hintKey: 'devTools.toggle.convertFurnitureHint', hotkey: null },
+    { id: 'yardPieces', labelKey: 'devTools.toggle.yardPieces', hintKey: 'devTools.toggle.yardPiecesHint', hotkey: null },
 ];
 
 /** Which season the camps wear: the calendar's, or one held for a look at it. */

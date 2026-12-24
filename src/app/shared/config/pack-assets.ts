@@ -1,4 +1,5 @@
 import { environment } from '../../../environments/environment';
+import { packsOn } from './pack-switch';
 
 /**
  * The purchased art packs (owner, 2026-12-22): the camps' seasons and
@@ -14,6 +15,7 @@ import { environment } from '../../../environments/environment';
  * `main.ts` switches them on before the app loads, for some tables read the
  * switch as they are built. A unit spec that wants them calls `usePacks`.
  */
+let yard = false;
 
 /** Where the packs' files are, with a slash at the end. */
 export const PACKS_URL: string = environment.packsUrl || 'http://localhost:8098/';
@@ -26,3 +28,17 @@ export function warePicture(ware: string): string | null {
 
 export { packsOn, usePacks } from './pack-switch';
 export { convertFurniture, furnitureConverts } from './furniture-switch';
+
+/**
+ * Switch the yard's pieces on or off for this page, as `usePacks` does the
+ * packs. They stay off for players until whoever visits a camp is shown them
+ * too (owner 2026-12-23, #7720); a developer has a switch.
+ */
+export function useYardPieces(use = true): void {
+    yard = use;
+}
+
+/** Whether the packs' pieces may stand outside. Never without the packs. */
+export function yardPiecesOn(): boolean {
+    return yard && packsOn();
+}

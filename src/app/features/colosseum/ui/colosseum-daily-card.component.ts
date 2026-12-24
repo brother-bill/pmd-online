@@ -125,7 +125,7 @@ import { colosseumT, dailyEnd, dailyLetters, dailyShareLine, dailyWords } from '
                 field-sizing: content;
                 padding: 8px 10px;
                 font-family: inherit;
-                font-size: calc(13px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1)));
                 line-height: 1.4;
                 color: #fff;
                 background: rgba(0, 0, 0, 0.45);

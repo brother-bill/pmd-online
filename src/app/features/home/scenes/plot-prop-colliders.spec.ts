@@ -25,6 +25,7 @@ import {
     fitHouseModel,
     houseColliderBoxes,
     isStandingPiece,
+    liesFlat,
     plotPropColliders,
     scaleHouseModel,
     yardPieceBox,
@@ -360,6 +361,16 @@ describe('the route guard', () => {
         // The cells the yielding pieces stand on are where the walker goes in and out.
         expect(overlaps(bodyAt(door), yardPieceBox(placed[1], origin)!)).toBe(true);
         expect(overlaps(bodyAt({ x: door.x, y: door.y + CELL_PX }), yardPieceBox(placed[2], origin)!)).toBe(true);
+    });
+
+    it('what stands there besides is solid by the same rule', () => {
+        const input = campInput(id, house, [crate(0, 4)], tier);
+        const free = yardPieceBox(crate(4, 4), origin)!;
+        const porch = yardPieceBox(crate(doorCell.x, doorCell.y + 1), origin)!;
+        const result = plotPropColliders({ ...input, besides: [porch, free] });
+        expect(result.skipped).toEqual(['besides:0']);
+        expect(result.pieces.map(piece => piece.box)).toEqual([yardPieceBox(crate(0, 4), origin), free]);
+        expect(liesFlat(crate(0, 4).furnitureId)).toBe(false);
     });
 
     it('save order decides which of two pieces yields when either alone would be fine', () => {

@@ -21,7 +21,7 @@ export interface LevelsCheckedOn {
 }
 
 /**
- * Every target, about 8 minutes on three shards. Without the
+ * Every target, about 11 minutes on three shards. Without the
  * `COLOSSEUM_ORACLE_RUNS=0` it is about 3 hours, nearly all of it the
  * oracle, which no target reads on its own (doc 64 §9.7).
  */

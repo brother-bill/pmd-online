@@ -123,6 +123,8 @@ describe('a run launched from the square stamps where it goes on the world map',
         run.startRun(def);
         await changeScene(square({ handsOff: true }));
         expect(here.region()).toBe(regionId);
+        // The gate opens on it next time (owner 2026-12-23).
+        expect(here.dungeon()).toBe(def.id);
     });
 
     // These wear a borrowed dungeon's skin, which IS on a region:
@@ -145,11 +147,13 @@ describe('a run launched from the square stamps where it goes on the world map',
         expect(skin).not.toBe('the-worlds-edge');
         await changeScene(square({ handsOff: true }));
         expect(here.region()).toBe('the-worlds-edge');
+        expect(here.dungeon()).toBeNull();
     });
 
     it('a story run leaves the marker alone', async () => {
         expect(run.startStoryRun(RASCAL_CHASE_ID)).toBe(true);
         await changeScene(square({ handsOff: true }));
         expect(here.region()).toBe('the-worlds-edge');
+        expect(here.dungeon()).toBeNull();
     });
 });

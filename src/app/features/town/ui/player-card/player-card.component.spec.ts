@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { computed, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { EMPTY, Subject } from 'rxjs';
@@ -62,6 +64,7 @@ import {
     playerCardWorldActions,
     wearInSlot,
 } from './player-card.model';
+import { APP_ROOT } from '../../../../../testing/ui-font-metrics';
 
 /**
  * The player card (parent #4541): what it shows for each kind of peer, what
@@ -1615,6 +1618,20 @@ describe('PlayerCardComponent', () => {
             await h.settle();
             expect(h.card.isOpen()).toBe(false);
             expect(document.querySelector('.pmd-band-sheet-pane lib-game-popover')).toBeNull();
+        });
+
+        it('stands the sheet on the screen’s bottom edge, the band its least height and not its box', () => {
+            // Its top was the canvas's bottom edge plus the deck's shoulder
+            // row, which is below the screen once the deck hides and the
+            // town's canvas takes its place (screen-options.spec.ts, in a
+            // browser). The rule is the town menu's: menu-panel.layout.spec.
+            const source = readFileSync(join(APP_ROOT, 'src/app/features/town/ui/player-card/player-card.component.ts'), 'utf8');
+            const sheet = /\n\s*\.player-card\.sheet\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
+            expect(sheet).toMatch(/\n\s*top:\s*auto;/);
+            expect(sheet).toMatch(/\n\s*bottom:\s*0;/);
+            expect(sheet).toContain('min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-shoulder-h, 64px));');
+            expect(sheet).toContain('max-height: calc(100% - env(safe-area-inset-top, 0px));');
+            expect(sheet).toMatch(/\n\s*overflow-y:\s*auto;/);
         });
 
         it('turning the phone moves the card between the sheet and the anchor', async () => {

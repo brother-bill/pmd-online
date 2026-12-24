@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { pressActivationKey } from '@singularity/ngx-ui';
@@ -6,6 +8,7 @@ import { initKitchen } from '../../lib/kitchen/kitchen-machine';
 import { RestaurantHudStore } from '../hud/restaurant-hud.store';
 import { RestaurantDayBadgeComponent } from './restaurant-day-badge.component';
 import { DAY_ICON_GLYPHS } from './restaurant-day-card.model';
+import { appSourceFiles, appSourceText } from '../../../../../testing/app-sources';
 import { enText } from '../../../../../testing/en-pack';
 
 /**
@@ -79,4 +82,73 @@ describe('RestaurantDayBadgeComponent', () => {
             expect(rule(el).hidden).toBe(true);
         });
     }
+});
+
+/**
+ * The day's rule was unreadable in the café (owner 2026-12-24): it named no
+ * text color, so it took the HUD's dark ink (`.hud`, for the cream panels)
+ * onto the navy panel, 1.1:1. Read from the styles themselves, because jsdom
+ * resolves neither the tokens nor the HUD around the badge.
+ */
+describe('the café’s navy panels name their own text color', () => {
+    const UI = join(import.meta.dirname, '..');
+    const STYLES = readFileSync(join(import.meta.dirname, '../../../../../styles.scss'), 'utf8');
+    const AA = 4.5;
+
+    /** The rules of a component's styles, comments out: selector and declarations. */
+    function cssRules(text: string): { selector: string; body: string }[] {
+        const css = text.slice(text.indexOf('styles: [')).replace(/\/\*[\s\S]*?\*\//g, '');
+        return [...css.matchAll(/([^{}`]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), body }));
+    }
+
+    function declared(body: string, property: string): string | undefined {
+        return new RegExp(`(?:^|[;\\s])${property}:\\s*([^;]+);`).exec(body)?.[1].trim();
+    }
+
+    /** `#rrggbb` as styles.scss resolves it; anything see-through or inherited is a failure here. */
+    function solid(value: string | undefined): string {
+        const name = /^var\(--([a-z0-9-]+)/.exec(value ?? '')?.[1];
+        const hex = name ? new RegExp(`^\\s*--${name}:\\s*([^;]+);`, 'm').exec(STYLES)?.[1].trim() : value;
+        expect(hex, `${value} is one opaque color`).toMatch(/^#[0-9a-f]{6}$/i);
+        return hex!;
+    }
+
+    function luminance(hex: string): number {
+        const [r, g, b] = [1, 3, 5].map(i => {
+            const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    function contrast(text: string, fill: string): number {
+        const [hi, lo] = [luminance(text), luminance(fill)].sort((a, b) => b - a);
+        return (hi + 0.05) / (lo + 0.05);
+    }
+
+    const badgeRules = cssRules(readFileSync(join(import.meta.dirname, 'restaurant-day-badge.component.ts'), 'utf8'));
+    const bodyOf = (selector: string) => badgeRules.find(r => r.selector === selector)!.body;
+
+    it('the day’s rule and its gold notes hold 4.5:1 on an opaque panel', () => {
+        const panel = solid(declared(bodyOf('.rule'), 'background'));
+        expect(contrast(solid(declared(bodyOf('.rule'), 'color')), panel)).toBeGreaterThanOrEqual(AA);
+        expect(contrast(solid(declared(bodyOf('.note'), 'color')), panel)).toBeGreaterThanOrEqual(AA);
+    });
+
+    it('the badge keeps a solid fill under its title at rest, hovered and pressed', () => {
+        const badgeBody = bodyOf('.badge');
+        for (const property of ['background', '--lib-game-btn-bg-hover', '--lib-game-btn-bg-active']) {
+            expect(contrast('#ffffff', solid(declared(badgeBody, property))), property).toBeGreaterThanOrEqual(AA);
+        }
+    });
+
+    it('no café panel on the navy leaves its text color to whatever is around it', () => {
+        const panels = appSourceFiles(UI, { extensions: ['.ts'] })
+            .filter(file => !file.endsWith('.spec.ts'))
+            .flatMap(file => cssRules(appSourceText(file)).map(rule => ({ ...rule, where: `${relative(UI, file)} ${rule.selector}` })))
+            .filter(rule => /var\(--pmd-panel-(?:bg|surface)\b/.test(declared(rule.body, 'background') ?? ''));
+        // The badge, its rule, the coach card and the portrait hint: the sweep is reading something.
+        expect(panels.length).toBeGreaterThanOrEqual(4);
+        expect(panels.filter(rule => !declared(rule.body, 'color')).map(rule => rule.where)).toEqual([]);
+    });
 });

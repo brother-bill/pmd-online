@@ -57,14 +57,9 @@ async function body(
     key: (name: string, direction: Direction8) => string;
 }> {
     const manifest = makeSpriteManifest(anims, { id: '0008', name: 'Wartortle' });
-    const animations = manifest.variants['0000'].animations as Record<
-        string,
-        { available_directions?: string[] }
-    >;
-    for (const name of DOWN_ONLY) {
-        if (animations[name]) animations[name] = { ...animations[name], available_directions: ['down'] };
-    }
-    const fake = fakePhaserScene(manifest);
+    const fake = fakePhaserScene(manifest, undefined, {
+        sheetRows: Object.fromEntries(DOWN_ONLY.map(name => [name, ['down'] as const])),
+    });
     // `EnemyEntity` asks the camera whether a flash is worth drawing.
     Object.assign(fake.scene, { cameras: { main: undefined } });
     const manager = new PokemonSpriteManager(fake.scene, '0008', { animations: load });

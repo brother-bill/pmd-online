@@ -32,6 +32,7 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
         store.resumeRunState(2, 80, [{ itemKey: 'oran_berry', count: 3 }]);
         const post = vi.fn().mockResolvedValue(opts.posted ?? { kind: 'posted', job: { id: 42 } });
         const saveRunState = vi.fn();
+        const holdSosWallets = vi.fn(async (_active: () => boolean) => {});
         const open = vi.fn(() => ({ closed: of(opts.offer) }));
         const routed = routedOpen(open, opts.sos);
         const confirm = vi.fn(async () => true);
@@ -44,14 +45,15 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
             run: { runSeed: () => 123, restedBellyBonus: () => 0, expLadderScale: () => 0.4, expCatchUp: () => undefined, cafeMealOn: () => null },
             rescue: { post }, db: { saveRunState, getRunState: vi.fn().mockResolvedValue(frozen) },
             rescueOffers: { options, setOffer },
-            saveService: { getProfile: async () => ({ teamName: 'Team' }) },
+            saveService: { getProfile: async () => ({ teamName: 'Team' }), holdSosWallets },
+            crashReports: { reportRejection: () => () => undefined },
             rescueCodes: { sosCodeFor: () => 'SOSCODE' },
             trans: { instant: (key: string) => key },
             dungeonState: { getLootedTiles: () => [], getTrapUses: () => ({}) },
             turnEngine: { getTurnsOnFloor: () => 0 },
             snapshotPartyVitals: () => [],
         }) as DungeonScene;
-        return { subject, store, post, saveRunState, open, confirm, setOffer, options, frozen, sosPrompt: routed.sosPrompt };
+        return { subject, store, post, saveRunState, holdSosWallets, open, confirm, setOffer, options, frozen, sosPrompt: routed.sosPrompt };
     }
 
     // #5810 (owner 2026-12-06): Friends only, asked in the board prompt.
@@ -63,6 +65,47 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
             expect.objectContaining({ data: { body: 'story.rescue.sos.body-board' }, disableClose: true, role: 'alertdialog' }),
             { prompt: true });
         expect(h.post.mock.calls[0][0]).not.toHaveProperty('friendsOnly');
+    });
+
+    // Owner 2026-12-24: the prompt names the Poké at stake, the wallet and what the run found.
+    it.each([['board', true], ['guest', false]] as const)('names all the Poké the team carries (%s), and none when there is none to name', async (kind, signedIn) => {
+        const asked = async (profile: () => Promise<{ teamName: string; money?: number }>, found: number) => {
+            const h = scene({ offer: null, signedIn });
+            h.store.earnRunMoney(found);
+            const instant = vi.fn((key: string, _params?: Record<string, string>) => key);
+            Object.assign(h.subject, { trans: { instant } });
+            (h.subject as unknown as { saveService: object }).saveService = { getProfile: profile, holdSosWallets: h.holdSosWallets };
+            await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0]);
+            TestBed.resetTestingModule();
+            return instant.mock.calls.find(([key]) => key.startsWith(`story.rescue.sos.body-${kind}`))!;
+        };
+        const [key, params] = await asked(async () => ({ teamName: 'Team', money: 200 }), 30);
+        expect(key).toBe(`story.rescue.sos.body-${kind}-held`);
+        expect(params).toMatchObject({ money: '230' });
+        expect((await asked(async () => ({ teamName: 'Team', money: 0 }), 0))[0]).toBe(`story.rescue.sos.body-${kind}`);
+    });
+
+    // Owner 2026-12-23 (#7710): the wallet goes down with the team.
+    it.each([['on the board', true], ['as a code', false]] as const)('takes the wallet into the frozen run once it is saved, %s', async (_label, signedIn) => {
+        const h = scene({ offer: null, signedIn });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
+        expect(h.holdSosWallets).toHaveBeenCalledOnce();
+        expect(h.saveRunState.mock.invocationCallOrder[0]).toBeLessThan(h.holdSosWallets.mock.invocationCallOrder[0]);
+    });
+
+    it('leaves the wallet alone when the run is abandoned instead', async () => {
+        const h = scene({ offer: null, sos: false });
+        await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0]);
+        expect(h.holdSosWallets).not.toHaveBeenCalled();
+    });
+
+    it('still sends the SOS when the wallet could not follow, and reports it', async () => {
+        const h = scene({ offer: null });
+        h.holdSosWallets.mockRejectedValueOnce(new Error('save closed'));
+        const reported = vi.fn();
+        Object.assign(h.subject, { crashReports: { reportRejection: () => reported } });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
+        expect(reported).toHaveBeenCalledOnce();
     });
 
     it('posts friendsOnly when the player ticks Friends only, and still hands out the code', async () => {
@@ -174,7 +217,8 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
             run: { runSeed: () => 123, restedBellyBonus: () => 0, expLadderScale: () => 0.4, expCatchUp: () => undefined, cafeMealOn: () => null },
             rescue: { post: vi.fn().mockResolvedValue(posted) }, db: { saveRunState },
             rescueOffers: { options: vi.fn().mockResolvedValue([]) },
-            saveService: { getProfile: async () => ({ teamName: 'Team' }) },
+            saveService: { getProfile: async () => ({ teamName: 'Team' }), holdSosWallets: async () => {} },
+            crashReports: { reportRejection: () => () => undefined },
             rescueCodes: { sosCodeFor: () => 'SOSCODE' },
             trans: { instant: (key: string) => key },
             dungeonState: { getLootedTiles: () => [], getTrapUses: () => ({}) },

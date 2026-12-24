@@ -177,6 +177,23 @@ describe('ScreenNoticeComponent', () => {
             expect(button.getAttribute('aria-describedby')).toBe(region.id);
             expect(button.textContent!.trim()).toBe('OK');
         });
+
+        it('a standing notice once: back after a passing one, only its visible line has it', () => {
+            const region = rig.el.querySelector<HTMLElement>('[role="status"]')!;
+            rig.notices.show({ text: 'Standing.', dismissLabel: 'OK', stands: true });
+            rig.fixture.detectChanges();
+            expect(region.textContent!.trim()).toBe('Standing.');
+            const passing = rig.notices.show({ text: 'Passing.', dismissLabel: 'OK' });
+            rig.fixture.detectChanges();
+            expect(region.textContent!.trim()).toBe('Passing.');
+            passing.dismiss();
+            rig.fixture.detectChanges();
+            expect(region.textContent!.trim()).toBe('');
+            const line = rig.el.querySelector<HTMLElement>('.screen-notice .text')!;
+            expect(line.textContent!.trim()).toBe('Standing.');
+            expect(line.hasAttribute('aria-hidden')).toBe(false);
+            expect(rig.el.querySelector('.screen-notice button')!.getAttribute('aria-describedby')).toBe(line.id);
+        });
     });
 
     describe('how it goes', () => {

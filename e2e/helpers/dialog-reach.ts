@@ -30,12 +30,19 @@ import type { Page } from '@playwright/test';
  *   that clips it, where it stands, with nothing scrolled to it: "the action
  *   and the line saying why it is refused are always in view". It reads text
  *   as well as controls, and a part that is not drawn at all is a fault.
+ *
+ * `unreachableControls` and `cutOffParts` take another `root` for a surface
+ * that is not a dialog pane: `BAND_SHEET.root`, the sheet under a portrait
+ * phone's canvas.
  */
 
+/** The default surface: the topmost dialog pane. */
+const DIALOG_PANE = '.pmd-dialog-pane';
+
 /** In-page: serialized, so self-contained. */
-const REACH_FAULTS = ({ scope, where }: { scope: string; where: string }): string[] => {
-    const pane = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane')].pop();
-    if (!pane) return [`${where}: no dialog pane`];
+const REACH_FAULTS = ({ root: surface, scope, where }: { root: string; scope: string; where: string }): string[] => {
+    const pane = [...document.querySelectorAll<HTMLElement>(surface)].pop();
+    if (!pane) return [`${where}: no ${surface}`];
     const SLACK = 1;
     const rendered = (el: Element) => {
         const r = el.getBoundingClientRect();
@@ -110,8 +117,8 @@ const REACH_FAULTS = ({ scope, where }: { scope: string; where: string }): strin
 };
 
 /** Every rendered control under `scope` in the open dialog that a finger cannot reach where it is drawn. */
-export async function unreachableControls(page: Page, where: string, scope = '[role="tabpanel"]'): Promise<string[]> {
-    return page.evaluate(REACH_FAULTS, { scope, where });
+export async function unreachableControls(page: Page, where: string, scope = '[role="tabpanel"]', root = DIALOG_PANE): Promise<string[]> {
+    return page.evaluate(REACH_FAULTS, { root, scope, where });
 }
 
 /** In-page: serialized, so self-contained. */
@@ -181,9 +188,9 @@ export async function overlapFaults(
 }
 
 /** In-page: serialized, so self-contained. */
-const CUT_OFF_PARTS = ({ where, parts }: { where: string; parts: readonly string[] }): string[] => {
-    const pane = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane')].pop();
-    if (!pane) return [`${where}: no dialog pane`];
+const CUT_OFF_PARTS = ({ root, where, parts }: { root: string; where: string; parts: readonly string[] }): string[] => {
+    const pane = [...document.querySelectorAll<HTMLElement>(root)].pop();
+    if (!pane) return [`${where}: no ${root}`];
     const SLACK = 1;
     const box = (r: DOMRect) => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
     return parts.flatMap(part => {
@@ -205,6 +212,6 @@ const CUT_OFF_PARTS = ({ where, parts }: { where: string; parts: readonly string
 };
 
 /** Every one of `parts` the open dialog draws cut off, off screen or not at all, without scrolling anything. */
-export async function cutOffParts(page: Page, where: string, parts: readonly string[]): Promise<string[]> {
-    return page.evaluate(CUT_OFF_PARTS, { where, parts });
+export async function cutOffParts(page: Page, where: string, parts: readonly string[], root = DIALOG_PANE): Promise<string[]> {
+    return page.evaluate(CUT_OFF_PARTS, { root, where, parts });
 }

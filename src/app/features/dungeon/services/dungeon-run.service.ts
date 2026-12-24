@@ -566,6 +566,7 @@ export class DungeonRunService implements RunInPlay {
     private seedForNewRun(runSeed?: number | RunSeeds, contents: 'salted' | 'replayed' = 'salted'): number {
         this._runInstanceId = crypto.randomUUID();
         this._followingParty = false;
+        this._arrivesInArena = false;
         this._contentsSalt = contents === 'salted' ? freshContentsSalt() : null;
         this._coatSalt = null;
         this._floorBoosts = NO_FLOOR_BOOSTS;
@@ -816,6 +817,11 @@ export class DungeonRunService implements RunInPlay {
         const dungeonId = this.modeDungeonId();
         if (dungeonId === undefined) return null;
         const payload: RunStartPayload = { dungeonId, runSeed: this._runSeed(), runId: this.runInstanceId() };
+        // A member still loading in has no floor in presence yet: the floor it is bound for.
+        floor = Math.max(floor, this.peekResumeFloor());
+        const inArena = this._onBossFloor() || this._arrivesInArena;
+        // Latched before the store moves on to it (`BossFloor.enterBossFloor`)
+        if (inArena) floor = Math.max(floor, this.isPit() ? this._pitFloor() : this.totalFloors() + 1);
         // The run's public seed, so a rejoiner's Share seed line is the party's.
         if (this.capRunKind() === 'expedition') Object.assign(payload, this.seedRecord());
         // A rejoiner rolls the same contents as the party it rejoins.
@@ -826,10 +832,11 @@ export class DungeonRunService implements RunInPlay {
         if (hasFloorBoosts(this._floorBoosts)) payload.floorBoosts = this._floorBoosts;
         // …and finds the resumed floor as short as the party did; what was
         // taken since is in the host's floor snapshot.
-        const taken = this.floorTakenOn(floor);
+        const taken = this.floorTakenOn(inArena ? this.floorBehindArena(floor) : floor);
         if (taken) payload.floorTaken = taken;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         if (floor > 1) payload.floor = floor;
+        if (inArena) payload.arena = true;
         const weekKey = this._raidWeekKey();
         if (weekKey !== null) payload.raidWeekKey = weekKey;
         if (this.hostFirstClear()) payload.hostFirstClear = true;
@@ -1132,7 +1139,7 @@ export class DungeonRunService implements RunInPlay {
         this._floorTaken = taken && { floor, taken };
     }
 
-    /** What the run had taken on `floor` when it was resumed there; null on any other floor or run. */
+    /** What the run had taken on `floor` when it was resumed there, or when the party left it for the arena; null on any other floor or run. */
     floorTakenOn(floor: number): FloorTaken | null {
         return this._floorTaken?.floor === floor ? this._floorTaken.taken : null;
     }
@@ -1230,6 +1237,7 @@ export class DungeonRunService implements RunInPlay {
         this._resume = null;
         this._followingParty = false;
         this._joiningInProgress = false;
+        this._arrivesInArena = false;
         this._missionPlan = null;
         this._sharedMissions = null;
         this._hostFirstClear = false;
@@ -1749,6 +1757,61 @@ export class DungeonRunService implements RunInPlay {
 
     enterBossFloor(): void {
         this._onBossFloor.set(true);
+    }
+
+    /**
+     * The floor being built is an ordinary one. The latch may not outlive the
+     * arena: with it on, a generated floor spawned the boss in its maze and
+     * its stairs never led to the arena again (player report 2026-12-24).
+     */
+    leaveBossFloor(): void {
+        this._onBossFloor.set(false);
+    }
+
+    /**
+     * This visit's first floor is the party's boss arena (a rejoin or a late
+     * join, `RunStartPayload.arena`): the scene builds the arena there, never
+     * a generated floor of the same number.
+     */
+    private _arrivesInArena = false;
+
+    /**
+     * Arm it, once the join floor or the resume is set. What was taken "on
+     * the arena's floor" belongs to the floor behind it, the only one of the
+     * two a park comes back on.
+     */
+    arriveInArena(): void {
+        this._arrivesInArena = true;
+        const arena = this.peekResumeFloor();
+        const behind = this.floorBehindArena(arena);
+        if (this._floorTaken?.floor === arena) this._floorTaken = { ...this._floorTaken, floor: behind };
+        if (this._coatsTaken?.floor === arena) this._coatsTaken = { ...this._coatsTaken, floor: behind };
+    }
+
+    arrivesInArena(): boolean {
+        return this._arrivesInArena;
+    }
+
+    /** One-shot, like `consumeJoinFloor`: it describes the arrival, not the run. */
+    consumeArenaArrival(): boolean {
+        const arrives = this._arrivesInArena;
+        this._arrivesInArena = false;
+        return arrives;
+    }
+
+    /**
+     * Is `floor` the arena by its number alone? One past the last regular
+     * floor. Never in the Pit, whose resume stands on an ordinary floor of the
+     * trial's number, nor in a run with no arena.
+     */
+    isArenaFloor(floor: number): boolean {
+        if (!this.isActive() || this.isPit() || this.isDojo() || this.isTutorial() || this.isSeeded()) return false;
+        return floor === this.totalFloors() + 1;
+    }
+
+    /** The floor a run parked in the arena on `arenaFloor` comes back on: the last regular one, or in the Pit the arena's own number. */
+    floorBehindArena(arenaFloor: number): number {
+        return this.isPit() ? arenaFloor : Math.min(arenaFloor - 1, this.totalFloors());
     }
 
     /**

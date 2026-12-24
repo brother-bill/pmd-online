@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SAVE_SLOT_POINTER_KEY } from '../../../core/services/save-slots/save-slot-pointer';
-import { WORLD_MAP_HERE_KEY, WorldMapHereService } from './world-map-here.service';
+import { LAST_DUNGEON_KEY, WORLD_MAP_HERE_KEY, WorldMapHereService } from './world-map-here.service';
 
 /** "You are here" survives a reload (doc 41 §9 W4): per device, per save slot. */
 describe('WorldMapHereService', () => {
@@ -55,6 +55,29 @@ describe('WorldMapHereService', () => {
             localStorage.setItem(WORLD_MAP_HERE_KEY, bad);
             expect(boot().region()).toBeNull();
         }
+    });
+
+    it('keeps the dungeon last entered, with its region, per slot', () => {
+        expect(boot().dungeon()).toBeNull();
+        boot().enterDungeon('tiny-woods');
+        const here = boot();
+        expect(here.dungeon()).toBe('tiny-woods');
+        expect(here.region()).toBe('the-hometown-wilds');
+
+        // On no region (the Pit, a raid, a story run): both stay.
+        for (const none of ['no-such-dungeon', '', null, undefined]) here.enterDungeon(none);
+        expect(boot().dungeon()).toBe('tiny-woods');
+        // Visiting a region's map moves the marker, not the dungeon.
+        here.setOutTo('the-sealed-coast');
+        expect(here.dungeon()).toBe('tiny-woods');
+
+        inSlot(2);
+        expect(boot().dungeon()).toBeNull();
+    });
+
+    it('reads a stored dungeon that is gone as null', () => {
+        localStorage.setItem(LAST_DUNGEON_KEY, 'a-dungeon-no-longer-here');
+        expect(boot().dungeon()).toBeNull();
     });
 
     it('lasts for the session, and throws nothing, when storage is blocked', () => {

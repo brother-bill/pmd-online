@@ -152,6 +152,7 @@ import type { SquareWeather } from '../../features/story/lib/square-weather';
 import { ColosseumGateService } from '../../features/colosseum/services/colosseum-gate.service';
 import { ColosseumRunService } from '../../features/colosseum/services/colosseum-run.service';
 import { Colosseum3dViewService } from '../../features/colosseum/services/colosseum-3d-view.service';
+import { ColosseumSpeedService } from '../../features/colosseum/services/colosseum-speed.service';
 import { isConsumableId } from '../../features/colosseum/lib/colosseum-consumables';
 import type { SquareTestChoice } from '../../features/town/services/square-painting.service';
 import { RegistryService } from '../../core/services/registry/registry.service';
@@ -442,6 +443,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly colosseumGate = inject(ColosseumGateService);
     private readonly colosseumRun = inject(ColosseumRunService);
     private readonly colosseumView = inject(Colosseum3dViewService);
+    private readonly colosseumSpeedChoice = inject(ColosseumSpeedService);
     private readonly registry = inject(RegistryService);
     private readonly reads = inject(PmdReadService);
     private readonly dojo = inject(DojoSessionService);
@@ -2933,6 +2935,9 @@ export class TestApiService implements TestApiHookSink {
                     // throttle). The one test of the default clears it
                     // (`colosseumRendererPreference`).
                     this.colosseumView.setChoice('2d');
+                    // A speed one test picked is not the next one's: its bouts
+                    // start at the default, as on a new device.
+                    this.colosseumSpeedChoice.clearChoice();
                     // A map-browser preview left up by a test would keep the
                     // NEXT test's story quiet (`MapPreviewStateService`).
                     this.mapPreview.end();
@@ -3673,7 +3678,7 @@ export class TestApiService implements TestApiHookSink {
                 return (await scene?.debugColosseumExhibition?.(bout, seed)) ?? null;
             },
 
-            /** Playback speed, 1–3 (the scoreboard's control without the click). */
+            /** Playback speed for this visit, 1–3 (the scoreboard's control without the click, and nothing stored). */
             colosseumSpeed: (speed: 1 | 2 | 3) => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     debugColosseumSpeed?: (speed: 1 | 2 | 3) => void;
@@ -3717,6 +3722,20 @@ export class TestApiService implements TestApiHookSink {
                 if (!isDevMode() && !environment.debugHooks) return false;
                 if (!isConsumableId(item) || !Number.isSafeInteger(count) || count < 1) return false;
                 return this.colosseumRun.grantTestItems([{ item, count }]);
+            },
+
+            /**
+             * Take the live run to the recruit before the Final, every bout
+             * won unplayed: the picker at its longest, for a layout check. Or
+             * to the recruit before an earlier `bout` (0-based).
+             * Between bouts only, with the starter taken, and not on a Daily
+             * Card. Resolves true once the receipt is saved.
+             *
+             * Dev and e2e builds only, as `colosseumGrantItems`.
+             */
+            colosseumStageLastRecruit: async (bout?: number) => {
+                if (!isDevMode() && !environment.debugHooks) return false;
+                return this.colosseumRun.stageTestLastRecruit(bout);
             },
 
             /**

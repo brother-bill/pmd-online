@@ -911,6 +911,18 @@ the button's name says "Grasslands, 3 requests, shown".
   otherwise the most recently reached region. A remembered region that is
   unknown or shut falls back the same way. When the Next marker's place is
   in another region, that region's strip button carries the marker.
+- **The gate opens on the last dungeon entered** (owner 2026-12-23, a
+  player's report): its group is unfolded and its row has the cursor and
+  focus. The tab is still the default one. With a story scene waiting that is
+  Story, with the act that lists the dungeon unfolded (the act in progress
+  first, else the latest one done); when no act lists it, and with no scene
+  waiting, it is Free Exploration on the dungeon's region, which wins over
+  the remembered one for that open. A dungeon that is locked or gone changes
+  nothing. "Has requests" stays as the player left it: when it hides the
+  dungeon, the gate still opens on its region or act, with the cursor on the
+  first row. A gate opened for a row (`focus`) goes to that row. The Pit, raids, seeded runs and story runs are not remembered. The
+  record is `WorldMapHereService.dungeon` (doc 41 §5), the pick
+  `last-place.ts`.
 - On a phone the strip scrolls sideways in one line (`lib-game-scroll-strip`,
   as the header does), so a region's name is never cut.
 
@@ -958,6 +970,13 @@ open:**
 - **Local wildlife**: §4.1 unchanged. **Proposed:** the faces load when the
   section is first opened, not when the place is selected, so moving the
   cursor down a list fetches nothing.
+- **Materials** (**Owner**, 2026-12-23): the crafting materials a clear of the
+  place can bring home, each a chip with its icon and name, under Common,
+  Less common and Rare (the wiki's words). The head carries the count,
+  "Materials (3)". The list is the haul's own pool (`haulPoolByBand` over
+  `BALANCE.crafting.haul.table`), so it cannot name a material a clear never
+  pays; no odds. A raid lists its source dungeon's. No section where a clear
+  brings nothing (the Pit, the seeded runs) or on a shut place.
 - **Rules**: the place's rules and flags (Recruiting, Monster House, "The
   story moves on when you clear it", the party cap note).
 

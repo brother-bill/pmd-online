@@ -2,7 +2,6 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import {
     COLOSSEUM_ARCHETYPES,
     COLOSSEUM_GIANTS,
-    COLOSSEUM_IDLE_MOVES,
     COLOSSEUM_LEGENDS,
     COLOSSEUM_LINES,
     COLOSSEUM_MEGAS,
@@ -12,12 +11,12 @@ import {
     type ColosseumArchetype,
 } from '../config/colosseum.config';
 import { mixSeed } from '../../../shared/lib/util/rng';
-import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
 import { isMoveImplemented } from '../../dungeon/lib/turn-system/move-support';
-import { defaultMovesetFrom, getPMDMove, levelUpLearnset, pmdGenerations } from '../../../shared/lib/pokemon-data';
+import { defaultMovesetFrom, levelUpLearnset, pmdGenerations } from '../../../shared/lib/pokemon-data';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { copiesCap } from './colosseum-army';
 import { estimateOdds, favouriteShare, type ColosseumOdds } from './colosseum-odds';
+import { pitMoveDamages, pitMoveUsable } from './colosseum-pit-moves';
 import type { ColosseumFighterSpec, ColosseumMatchup, ColosseumSide } from './colosseum-types';
 
 /**
@@ -40,6 +39,8 @@ import type { ColosseumFighterSpec, ColosseumMatchup, ColosseumSide } from './co
  * learnset loader, and every moveset is frozen into the row it builds, so a
  * client never loads a learnset at bout time.
  */
+
+export { pitMoveUsable };
 
 const C = BALANCE.colosseum;
 type Row = (typeof C.ladder)[number];
@@ -222,22 +223,6 @@ export function proposeCandidate(bout: number, rng: () => number): ColosseumCand
     };
 }
 
-/**
- * Could the pit's AI ever pick this move? `EnemyAI.mayChoose`, less the
- * moves the bank's probe never saw picked (`COLOSSEUM_IDLE_MOVES`).
- */
-export function pitMoveUsable(move: string): boolean {
-    return EnemyAI.mayChoose(move) && !COLOSSEUM_IDLE_MOVES.has(move);
-}
-
-function damaging(move: string): boolean {
-    try {
-        return getPMDMove(move).category !== 'Status';
-    } catch {
-        return false;
-    }
-}
-
 const movePoolCache = new Map<string, Promise<string[] | null>>();
 
 /**
@@ -259,7 +244,7 @@ export function fighterMovePool(species: string, level: number): Promise<string[
                 8,
             );
             const usable = moves.filter(pitMoveUsable);
-            return usable.some(damaging) ? usable : null;
+            return usable.some(pitMoveDamages) ? usable : null;
         });
         movePoolCache.set(key, hit);
     }
@@ -287,7 +272,7 @@ function variedMoves(pool: readonly string[], rng: () => number, first: boolean)
         const from = older.splice(Math.floor(rng() * older.length), 1)[0]!;
         out[Math.floor(rng() * out.length)] = from;
     }
-    return out.some(damaging) ? out : last;
+    return out.some(pitMoveDamages) ? out : last;
 }
 
 async function buildSide(

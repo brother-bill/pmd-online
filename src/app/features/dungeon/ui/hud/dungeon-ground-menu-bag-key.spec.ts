@@ -222,3 +222,41 @@ describe('ground menu — the bag key (dhud.bag, #6105)', () => {
         expect(view.state()).toBe('closed');
     });
 });
+
+/** Discord 2026-12-24: a turn queue that never ended, and a menu that would not open over it. */
+describe('ground menu — a round that is held up', () => {
+    it('stays shut in an ordinary enemy phase, and opens once the round is held', () => {
+        const view = render();
+        view.store.setPhase('world');
+        view.key('Escape');
+        view.key('i');
+        expect(view.state()).toBe('closed');
+
+        view.store.setRoundHeld(true);
+        view.key('Escape');
+        expect(view.state()).toBe('main');
+        view.key('Escape');
+        view.key('i');
+        expect(view.state()).toBe('items');
+    });
+
+    it('never over a cutscene, a dialog, or for a leader who is down', () => {
+        const view = render();
+        view.store.setPhase('world');
+        view.store.setRoundHeld(true);
+        view.dialogOpen.value = true;
+        view.key('Escape');
+        expect(view.state()).toBe('closed');
+        view.dialogOpen.value = false;
+
+        view.store.setCutsceneActive(true);
+        view.key('Escape');
+        expect(view.state()).toBe('closed');
+        view.store.setCutsceneActive(false);
+
+        const [leader] = view.store.entities();
+        view.store.syncEntities([{ ...leader, stats: { ...leader.stats, hp: 0 } }]);
+        view.key('Escape');
+        expect(view.state()).toBe('closed');
+    });
+});

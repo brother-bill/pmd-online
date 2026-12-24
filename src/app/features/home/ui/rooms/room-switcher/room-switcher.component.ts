@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, input, output, signal, viewChild, ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, effect, inject, input, output, signal, viewChild, ElementRef } from '@angular/core';
 import { LibGameButtonDirective, LibGameSearchComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import type { PackRoomSet } from '../../../view-3d/rooms/pack-room';
@@ -19,6 +20,7 @@ import { roomLabel, roomPicture } from '../room-view/room-view.component';
     host: { '(keydown.escape)': 'close($event)' },
     imports: [HudIconComponent, LibGameButtonDirective, LibGameSearchComponent, PmdDialogScrollDirective],
     template: `
+        @if (!titled()) {
         <div class="bar" role="group" [attr.aria-label]="t('packRooms.list')">
             <button type="button" libGameBtn variant="secondary" data-testid="room-back" [attr.aria-label]="t('packRooms.roomBack', { name: label(before()) })" (click)="go(before())">
                 <app-hud-icon name="chevron-left" />
@@ -37,6 +39,7 @@ import { roomLabel, roomPicture } from '../room-view/room-view.component';
                 <app-hud-icon name="chevron-right" />
             </button>
         </div>
+        }
         @if (open()) {
             <section class="gallery" [attr.aria-label]="t('packRooms.list')">
                 <lib-game-search class="search" data-testid="room-search" [label]="t('packRooms.searchRooms')" [clearLabel]="t('packRooms.clearSearch')" [(value)]="query" />
@@ -80,15 +83,21 @@ import { roomLabel, roomPicture } from '../room-view/room-view.component';
 })
 export class RoomSwitcherComponent {
     readonly rooms = input.required<readonly PackRoomSet[]>();
+    /** Opened by the dialog's title, on a phone: only the pictures are over the view then. */
+    readonly titled = input(false);
+    /** The pictures went away with the focus in them, for a title to take it back. */
+    readonly closed = output<void>();
     readonly selected = input.required<PackRoomSet>();
     readonly picked = output<PackRoomSet>();
 
-    protected readonly open = signal(false);
+    readonly open = signal(false);
     protected readonly query = signal('');
     protected readonly picture = roomPicture;
-    private readonly name = viewChild.required<string, ElementRef<HTMLElement>>('name', { read: ElementRef });
+    private readonly name = viewChild<string, ElementRef<HTMLElement>>('name', { read: ElementRef });
     private readonly kindsAt = viewChild<string, ElementRef<HTMLElement>>('kindsAt', { read: ElementRef });
     private readonly injector = inject(Injector);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly dialogs = inject(DialogService);
     private readonly translations = inject(TranslationService);
     private readonly at = computed(() => this.rooms().findIndex(({ id }) => id === this.selected().id));
     protected readonly before = computed(() => this.beside(-1));
@@ -100,11 +109,18 @@ export class RoomSwitcherComponent {
             const label = this.label(set).toLowerCase();
             if (!words.every(word => label.includes(word))) continue;
             // The homes and the design rooms are the player's own: together, first.
-            const key = set.parts[0].home && !set.picture ? 'packRooms.own' : set.parts.length > 1 ? 'packRooms.joined' : set.labelKey;
+            const key = (set.parts[0].home || set.parts[0].yard) && !set.picture ? 'packRooms.own' : set.parts.length > 1 ? 'packRooms.joined' : set.labelKey;
             kinds.set(key, [...(kinds.get(key) ?? []), set]);
         }
         return [...kinds].map(([key, sets]) => ({ key, name: this.t(key), sets }));
     });
+
+    constructor() {
+        // While the pictures are up a controller walks them, and its B puts them away, not the dialog.
+        effect(onCleanup => {
+            if (this.open()) onCleanup(this.dialogs.claimInput({ element: this.host.nativeElement, cancel: () => this.shut() }));
+        });
+    }
 
     protected t(key: string, params?: Record<string, unknown>): string {
         return this.translations.instant(key, params) as string;
@@ -124,7 +140,7 @@ export class RoomSwitcherComponent {
         this.picked.emit(set);
     }
 
-    protected close(event: Event): void {
+    close(event: Event): void {
         if (!this.open()) return;
         event.preventDefault();
         event.stopPropagation();
@@ -132,7 +148,7 @@ export class RoomSwitcherComponent {
     }
 
     /** Open it at the room on show, not at the top of the list. */
-    protected flip(): void {
+    flip(): void {
         this.open.update(open => !open);
         if (!this.open()) return;
         afterNextRender(() => {
@@ -143,6 +159,8 @@ export class RoomSwitcherComponent {
             const [to, from] = [tile.getBoundingClientRect(), kinds.getBoundingClientRect()];
             const zoom = from.height / Math.max(1, kinds.offsetHeight);
             kinds.scrollTop += (to.top - from.top - (from.height - to.height) / 2) / (zoom || 1);
+            // The title is not beside the pictures: whoever opened them by keys or a controller is taken there.
+            if (this.titled()) tile.focus({ preventScroll: true });
         }, { injector: this.injector });
     }
 
@@ -150,6 +168,7 @@ export class RoomSwitcherComponent {
     private shut(): void {
         if (!this.open()) return;
         this.open.set(false);
-        this.name().nativeElement.focus({ preventScroll: true });
+        this.name()?.nativeElement.focus({ preventScroll: true });
+        this.closed.emit();
     }
 }

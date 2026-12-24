@@ -108,6 +108,7 @@ const LAKE_GRASS = join('src', 'app', 'features', 'fishing', 'view-3d', 'lakesid
 
 /** The camp's season (`camp-3d-season.ts`), a chunk of its own: its loader is a dynamic import and a type. */
 const SEASON_LOADER = join('src', 'app', 'features', 'home', 'lib', 'camp-season-load.ts');
+const YARD_PIECES = 'src/app/features/home/services/yard-pieces.service.ts';
 
 const BUNDLE_SCRIPT = String.raw`
 const { createRequire } = require('node:module');
@@ -234,7 +235,10 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
             .filter(path => !path.startsWith(FEATURE_DIR + sep))
             .filter(path => imports.test(appSourceText(path)))
             .map(path => relative(APP_ROOT, path));
-        expect(importers.sort()).toEqual([HOST, OVERLAY, MODEL_VIEWER_STAGE, LAKE_VIEW, LAKE_GRASS, SEASON_LOADER].sort());
+        expect(importers.sort()).toEqual([HOST, OVERLAY, MODEL_VIEWER_STAGE, LAKE_VIEW, LAKE_GRASS, SEASON_LOADER, YARD_PIECES].sort());
+        // The yard of the packs' pieces: its own chunk (`camp-yard.ts`), asked for when something stands there.
+        const yard = readFileSync(join(APP_ROOT, YARD_PIECES), 'utf-8');
+        expect(yard.match(/^.*view-3d\/camp\/.*$/gm)).toEqual(["import type * as YardDrawing from '../view-3d/camp/camp-yard';", "    factory: () => () => import('../view-3d/camp/camp-yard'),"]);
         const lakeGrass = readFileSync(join(APP_ROOT, LAKE_GRASS), 'utf-8');
         expect(lakeGrass.match(/view-3d\/camp\/[\w-]+/g)).toEqual(['view-3d/camp/camp-3d-foliage-geometry', 'view-3d/camp/camp-3d-materials']);
         // The lake takes the camp's camera input and nothing else of the camp.

@@ -106,8 +106,12 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  *
  * On a portrait phone (`TouchDeviceService.isPortraitTouch`) the canvas is a
  * strip a card cannot stand beside, so the same popover renders through
- * `PmdBandSheetDirective` into the band under it, unanchored, with 44px rows
- * and a Close of its own (the deck's B is under the sheet).
+ * `PmdBandSheetDirective` as a sheet, unanchored, with 44px rows and a Close
+ * of its own (the deck's B is under the sheet). It stands on the screen's
+ * bottom edge and fills the band under the canvas at the least. A card
+ * taller than that band goes up over the canvas, so the whole card shows
+ * with the deck up and with it hidden (a controller or a keyboard in use),
+ * when there is no band.
  *
  * ## What it shows
  *
@@ -521,7 +525,15 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
             /* The band under a portrait phone's canvas (PmdBandSheetDirective).
                Out in the overlay container it inherits nothing from the host,
                so it carries its own magnified size, 14px at the least (hub UI
-               audit 2026-11-06), and docks under the deck's shoulder row. */
+               audit 2026-11-06).
+
+               Its box is the town menu's (.ground-menu.sheet in
+               pmd-menu-panel.scss, which says why): on the screen's bottom
+               edge, as tall as the card, the band under the deck's shoulder
+               row its least height. That band was its whole box until
+               2026-12-24, and with the deck hidden a town map's canvas takes
+               the deck's place, so the card opened below the screen (its top
+               at 856px of 844). Only a card taller than the screen scrolls. */
             .player-card.sheet {
                 --lib-game-popover-max-width: 640px;
                 --lib-game-popover-radius: 0;
@@ -530,7 +542,9 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 --lib-game-ring-strong-width: 3px;
                 --lib-game-ring-strong-frame: 2px;
                 position: fixed;
-                top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
+                top: auto;
+                min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-shoulder-h, 64px));
+                max-height: calc(100% - env(safe-area-inset-top, 0px));
                 right: 0;
                 bottom: 0;
                 left: 0;

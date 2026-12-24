@@ -26,12 +26,16 @@ const WALL: Mark = { d: 'M2.5 4.5h19v15h-19z', fill: CREAM };
  * their word or an accessible name, never the only thing that says it.
  */
 export const ROOM_ICONS = {
+    info: [{ d: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Z', fill: SKY }, { d: 'M12 11v6M12 7h.1', line: DUSK, wide: 2.8 }],
+    done: [{ d: 'm4 12.5 5 5L20 6.5', line: MINT, wide: 3.4 }],
     plan: [{ d: 'M3 3h18v18H3z', fill: DUSK, line: CREAM, wide: 2 }, { d: 'M12 3v6m0 5v7M3 13h5m5 0h8', line: GOLD, wide: 2 }],
     sofa: [{ d: 'M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5V13h-17V7A1.5 1.5 0 0 1 5 5.5Z', fill: '#e9b43f' }, { d: 'M2 11a2.2 2.2 0 0 1 4.4 0v2.5h11.2V11a2.2 2.2 0 0 1 4.4 0v6.5H2Z', fill: GOLD }, { d: 'M4 17.5h2.5V20H4zm13.5 0H20V20h-2.5z', fill: WOOD }],
     view: [{ d: 'M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12Z', fill: CREAM }, { d: 'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z', fill: '#3d7fd0' }, { d: 'M12 10.2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Z', fill: DUSK }],
     wand: [{ d: 'm3 19 9.5-9.5 2 2L5 21Z', fill: WOOD }, { d: 'm11.5 10.5 2-2 2 2-2 2Z', fill: CREAM }, { d: 'M17 2l1.2 3.3L21.5 6.5l-3.3 1.2L17 11l-1.2-3.3-3.3-1.2 3.3-1.2Z', fill: GOLD }, { d: 'm7 3 .8 2.2L10 6l-2.2.8L7 9l-.8-2.2L4 6l2.2-.8Zm12.5 10 .7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z', fill: LILAC }],
     save: [{ d: 'M3.5 3.5H17l3.5 3.5v13.5h-17z', fill: MINT }, { d: 'M7 3.5h8V9H7z', fill: DUSK }, { d: 'M7 13h10v7.5H7z', fill: CREAM }],
     undo: [{ d: 'M8.5 6H15a5.5 5.5 0 0 1 0 11H7', line: SKY, wide: 2.6 }, { d: 'M9.5 1.5 3.5 6l6 4.5Z', fill: SKY }],
+    /** Every change since the last save goes back: not a bin, which would be the chosen piece's. */
+    revert: [{ d: 'M13.5 6.5H16a5.2 5.2 0 0 1 0 10.4H8', line: CORAL, wide: 2.6 }, { d: 'M8.5 1.5 2.5 6.5l6 5Z', fill: CORAL }, { d: 'M14.5 1.5 8.5 6.5l6 5Z', fill: CORAL }],
     discard: [{ d: 'M5.5 7h13l-1.2 14H6.7Z', fill: CORAL }, { d: 'M4 4.5h5L10 3h4l1 1.5h5V7H4Z', fill: CREAM }, { d: 'M10 10v8m4-8v8', line: '#8c3b30', wide: 1.6 }],
     size: [{ d: 'M2.5 8.5h19v7h-19z', fill: GOLD }, { d: 'M6 8.5v3m3-3v4.5m3-4.5v3m3-3v4.5m3-4.5v3', line: '#7a5a14', wide: 1.4 }],
     kind: [{ d: 'M12 2.5 22 11h-3v10H5V11H2Z', fill: CORAL }, { d: 'M9.5 14h5v7h-5z', fill: CREAM }],

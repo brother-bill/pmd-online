@@ -11,6 +11,9 @@ import { LogPacer } from '../ui/colosseum-log-pacer';
 import type { ShownEvent } from '../services/colosseum-shown';
 import { ColosseumPresenter, planSource, type BoutStaging, type ColosseumSpeed } from './colosseum-presenter';
 import { freezeSceneClock } from './colosseum-pause';
+import { openBout } from '../services/colosseum-run.service';
+import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
+import type { ColosseumFighterSpec } from '../lib/colosseum-types';
 
 /**
  * The presenter on a hand-cranked clock: the battle log's timing (owner
@@ -688,5 +691,61 @@ describe('an area move lands a number and its particle on every body it reached'
         } finally {
             spy.mockRestore();
         }
+    });
+});
+
+describe('the coat each fighter loads (doc 64 §15.3)', () => {
+    const MOVES = ['Tackle', 'Ember'];
+    const ANIMATIONS = [...animationsForMoves(MOVES), 'Hurt'];
+    const spec = (species: string, patch: Partial<ColosseumFighterSpec> = {}): ColosseumFighterSpec => ({ species, level: 20, moves: [...MOVES], ...patch });
+
+    /** Every sheet asked for when a bout of these fighters is staged, off the sim's own bodies. */
+    async function loads(red: ColosseumFighterSpec[], blue: ColosseumFighterSpec[] = [spec('Squirtle')]) {
+        const { scene, step } = fakeScene();
+        const calls: { species: string; opts: unknown }[] = [];
+        const loader = {
+            loadPokemon: (_scene: unknown, _id: string, species: string, opts: unknown) => {
+                calls.push({ species, opts });
+                return Promise.reject(new Error('no sheets in a spec'));
+            },
+        } as unknown as PokemonLoaderService;
+        const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true }, {
+            offset: { x: 0, y: 0 },
+            speed: 1,
+            reducedMotion: true,
+            gates: { westX: 0, eastX: 7, midY: 2 },
+        });
+        const { opening, sides } = openBout({ id: 'spec', bout: 0, archetype: 'spec', red, blue, pit: { w: 16, h: 10 } }, 1, {}, () => undefined);
+        const staged = presenter.stage({ opening, sides, backed: 'red' });
+        while (await Promise.race([staged.then(() => true), settle().then(() => false)]) === false) step();
+        return calls.filter(c => c.species !== 'Squirtle');
+    }
+
+    it('asks for a body without looks exactly as before: its shiny and mega coat, one sheet a coat', async () => {
+        expect(await loads([spec('Eevee'), spec('Eevee'), spec('Eevee', { shiny: true }), spec('Charizard', { shiny: true, mega: 'Mega-X' })])).toStrictEqual([
+            { species: 'Eevee', opts: { animations: ANIMATIONS } },
+            { species: 'Eevee', opts: { animations: ANIMATIONS, shiny: true } },
+            { species: 'Charizard', opts: { animations: ANIMATIONS, shiny: true, mega: 'Mega-X' } },
+        ]);
+    });
+
+    it('loads an own Pokémon in its form, its colors and its spots, apart from others of its species', async () => {
+        const b = { id: 'unownb', name: 'Unown-B' };
+        expect(await loads([spec('Unown', { looks: { id: 'a', arrivedAs: b } })], [spec('Unown')])).toStrictEqual([
+            { species: 'Unown', opts: { animations: ANIMATIONS, form: '0001' } },
+            { species: 'Unown', opts: { animations: ANIMATIONS } },
+        ]);
+        expect(await loads([spec('Bulbasaur', { looks: { id: 'a', look: 1 } }), spec('Bulbasaur', { shiny: true, looks: { id: 'b', look: 1 } })])).toStrictEqual([
+            { species: 'Bulbasaur', opts: { animations: ANIMATIONS, look: '0001' } },
+            { species: 'Bulbasaur', opts: { animations: ANIMATIONS, shiny: true, look: '0001' } },
+        ]);
+        expect(await loads([spec('Spinda', { looks: { id: 'a', spotSeed: 77 } }), spec('Spinda', { looks: { id: 'b', spotSeed: 78 } })])).toStrictEqual([
+            { species: 'Spinda', opts: { animations: ANIMATIONS, spots: 77 } },
+            { species: 'Spinda', opts: { animations: ANIMATIONS, spots: 78 } },
+        ]);
+    });
+
+    it('shares the plain sheet with an own Pokémon in its usual colors', async () => {
+        expect(await loads([spec('Eevee', { looks: { id: 'a' } }), spec('Eevee')])).toStrictEqual([{ species: 'Eevee', opts: { animations: ANIMATIONS } }]);
     });
 });

@@ -11,7 +11,6 @@ import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
 import { bindOrbitInput } from '../../../../shared/lib/three/orbit-input';
 import type { ParticleFlipbookSheet, ParticleFlipbookSpot } from '../../../../shared/lib/three/particle-flipbook';
-import { createGltfParser, type ModelParser } from '../../../../shared/lib/three/model-parser';
 import { PmdOrbitCamera } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { padButtonPressed, padStick } from '../../../../shared/lib/input/gamepad-poll';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -22,7 +21,6 @@ import { Home3dScene } from '../home/home-3d-scene';
 import {
     ROOM_KIND_OF_FILE,
     PACK_ROOM_SPECIES,
-    PACK_ROOM_URL,
     filesOfKind,
     planOf,
     type FloorPoint,
@@ -45,7 +43,9 @@ import { carry, normalTurn, parseDecor, type DecorPiece, type DecorState } from 
 import { PackRoomEditor } from './pack-room-editor';
 import { PackRoomGizmo, gizmoSize, handleDrag, handleSpot, isAxis, type GizmoHandle, type GizmoPoint } from './pack-room-gizmo';
 import { RoomGuests } from './pack-room-guests';
-import { PackPieces } from './pack-room-pieces';
+import { PackPieces, yardGround } from './pack-room-pieces';
+import { PackFiles } from './pack-files';
+import type { YardScenery } from './pack-yard-plot';
 import { PackSet, type PackUse } from './pack-room-set';
 import type { RoomEffect } from './pack-set-effect';
 import { PriceTags, tagShare } from './pack-room-tags';
@@ -161,7 +161,9 @@ interface Rest {
 
 class LivePackRoomStage implements PackRoomStage {
     private scene: Home3dScene | null = null;
-    private parser: Promise<ModelParser> | null = null;
+    private readonly files: PackFiles;
+    /** The camp round the yard on show. */
+    private around: YardScenery | null = null;
     private set: PackSet | null = null;
     private pack: PackPieces | null = null;
     private shown = '';
@@ -238,6 +240,7 @@ class LivePackRoomStage implements PackRoomStage {
     private disposed = false;
 
     constructor(private readonly deps: PackRoomStageDeps) {
+        this.files = new PackFiles(deps.fetch);
         this.orbit = new PmdOrbitCamera({
             reducedMotion: deps.reducedMotion,
             onPan: (dx, dy) => this.pan(dx, dy),
@@ -361,7 +364,7 @@ class LivePackRoomStage implements PackRoomStage {
         const stale = (): boolean => this.disposed || pick !== this.pick;
         const loaded: { part: PackRoomPart; root: THREE.Object3D }[] = [];
         const free = (): void => loaded.forEach(entry => freeTree(entry.root));
-        const results = await Promise.allSettled(set.parts.map(async part => loaded.push({ part, root: part.home ? (await this.homeKit()).build(part.home) : await this.load(part.file) })));
+        const results = await Promise.allSettled(set.parts.map(async part => loaded.push({ part, root: part.home ? (await this.homeKit()).build(part.home) : part.yard ? yardGround(part.yard) : await this.files.ofPiece(part.file) })));
         if (stale()) {
             free();
             return { kind: 'stale' };
@@ -374,10 +377,10 @@ class LivePackRoomStage implements PackRoomStage {
         }
         const pack = new PackPieces(loaded);
         const kept = parseDecor(this.deps.kept.read(set.id));
-        const [{ home, stock, keeper, placed }] = set.parts;
-        const files = new Set([...((kept ?? placed)?.map(({ file }) => file) ?? []), ...Object.values(stock ?? {}), ...(keeper ? [keeper.file] : [])].filter(file => !pack.hasFile(file)));
+        const [{ home, stock, keeper, placed, yard }] = set.parts;
+        const files = [...Object.values(stock ?? {}), ...(keeper ? [keeper.file] : [])].map(file => ({ file, name: '' }));
         // A piece whose file does not answer is left out below.
-        await Promise.allSettled([...files].map(async file => pack.addFile(file, await this.load(file))));
+        await this.files.into(pack, [...(kept ?? placed ?? []), ...files]);
         if (stale()) {
             pack.roots().forEach(freeTree);
             return { kind: 'stale' };
@@ -385,6 +388,8 @@ class LivePackRoomStage implements PackRoomStage {
         const counter = home && keeper ? counterOf(pack, home, keeper) : null;
         const pieces = (kept ?? placed)?.filter(({ file, name }) => pack.has(file, name)) ?? (home && stock ? [...stocked(pack, home, stock), ...(counter?.pieces ?? [])] : pack.first);
         const next = new PackSet(pack.build(pieces));
+        const around = yard?.around?.() ?? null;
+        next.surround(around);
         this.settle(next, set.id, set.parts[0].home ?? null);
         // In at the front of the shop's hall, or in the middle of a home's room nearest the camera: the home's own middle may be a wall.
         const first = home && floorOf(home, keeper ? roomById(home, keeper.room)! : home.rooms.reduce((a, b) => (b.x + b.w + b.z + b.d > a.x + a.w + a.z + a.d ? b : a)));
@@ -404,11 +409,14 @@ class LivePackRoomStage implements PackRoomStage {
             this.ensureScene().showRoom(this.layout, FLAT_ART, set.id);
         } catch (error) {
             next.dispose();
+            around?.dispose();
             pack.roots().forEach(freeTree);
             throw error;
         }
         this.scene?.dress(next);
         this.set?.dispose();
+        this.around?.dispose();
+        this.around = around;
         this.pack?.roots().forEach(freeTree);
         this.set = next;
         this.pack = pack;
@@ -662,7 +670,7 @@ class LivePackRoomStage implements PackRoomStage {
         for (const file of left.slice(0, IDEA.tries)) {
             shown.add(file);
             if (!pack.hasFile(file)) {
-                const root = await this.load(file).catch(() => null);
+                const root = await this.files.ofPiece(file).catch(() => null);
                 if (!root) continue;
                 if (this.disposed || this.pack !== pack) {
                     freeTree(root);
@@ -694,7 +702,7 @@ class LivePackRoomStage implements PackRoomStage {
         const taken: ReturnType<typeof boxOf>[] = [];
         for (const file of files.slice(0, IDEA.ownFiles)) {
             if (!pack.hasFile(file)) {
-                const root = await this.load(file).catch(() => null);
+                const root = await this.files.ofPiece(file).catch(() => null);
                 if (!root) continue;
                 if (this.disposed || this.pack !== pack) {
                     freeTree(root);
@@ -915,20 +923,23 @@ class LivePackRoomStage implements PackRoomStage {
             case 'startOver': return editor.startOver();
             case 'save': return editor.save();
             case 'discard': return editor.discard();
+            // Put down where it is; one that does not fit there stays in hand.
+            case 'done': return editor.holding && !editor.putDown() ? undefined : editor.choose(null);
         }
     }
 
-    async addPiece(file: number, name: string): Promise<boolean> {
+    async addPiece(file: number, name: string): Promise<boolean | 'indoors'> {
         const { pack, set } = this;
         if (!pack || !set) return false;
         if (!pack.has(file, name)) {
             try {
-                pack.addFile(file, await this.load(file));
+                pack.addFile(file, await this.files.ofPiece(file, name), name);
             } catch {
                 return false;
             }
         }
         if (this.disposed || this.pack !== pack || !pack.has(file, name)) return false;
+        if (pack.parts[0].yard && pack.ways({ file, name }).mount !== 'stand') return 'indoors';
         this.pointer = null;
         this.editor.add(file, name, { x: this.leader.x + this.face.x, z: this.leader.z + this.face.z });
         return true;
@@ -1028,7 +1039,9 @@ class LivePackRoomStage implements PackRoomStage {
         this.sharing = null;
         this.guests.dispose();
         void this.kit?.then(kit => kit.dispose(), () => undefined);
-        void this.parser?.then(parser => parser.dispose(), () => undefined);
+        this.around?.dispose();
+        this.around = null;
+        this.files.dispose();
     }
 
     /** Give a set its place in the game's room, which is as large as the set. */
@@ -1049,7 +1062,7 @@ class LivePackRoomStage implements PackRoomStage {
     private homeKit(): Promise<HomeKit> {
         return this.kit ??= (async () => {
             const request = this.deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
-            const [list, root] = await Promise.all([request(`${HOME_KIT_URL}shell.json`).then(response => response.json() as Promise<unknown>), this.load(0, `${HOME_KIT_URL}shell.glb`)]);
+            const [list, root] = await Promise.all([request(`${HOME_KIT_URL}shell.json`).then(response => response.json() as Promise<unknown>), this.files.load(`${HOME_KIT_URL}shell.glb`)]);
             return new HomeKit(root, new Map(readLooks(list).windows.map(window => [window.id, window])));
         })().catch((error: unknown) => {
             this.kit = null;
@@ -1065,6 +1078,7 @@ class LivePackRoomStage implements PackRoomStage {
         this.built = pieces;
         const next = new PackSet(pack.build(pieces), set);
         next.keep(set);
+        next.surround(this.around);
         next.stand(this.origin.x, this.origin.z);
         this.put(next, set, point => point);
     }
@@ -1101,19 +1115,6 @@ class LivePackRoomStage implements PackRoomStage {
         const radius = Math.hypot(set.width, set.depth) / 2;
         // Seen at a slant the floor is as wide as ever and only half as tall; a small room is as tall as it is wide.
         return Math.max(radius / Math.sin(across), Math.max(radius * 0.88, radius * 0.35 + 3.15) / Math.sin(half)) * 0.96;
-    }
-
-    private async load(file: number, url = `${PACK_ROOM_URL}Room_${file}.glb`): Promise<THREE.Object3D> {
-        const request = this.deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
-        const response = await request(url);
-        if (!response.ok) throw new Error(`Room_${file}.glb: ${response.status}`);
-        const body = await response.arrayBuffer();
-        this.parser ??= createGltfParser();
-        const parser = await this.parser;
-        // A file that will not parse is a failed file, whatever the parser threw.
-        return parser.parse(body, PACK_ROOM_URL).catch((error: unknown) => {
-            throw new Error(`Room_${file}.glb`, { cause: error });
-        });
     }
 
     private ensureScene(): Home3dScene {

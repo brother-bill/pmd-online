@@ -130,7 +130,7 @@ interface MoveCard {
     ],
     host: { '[class.slim]': 'slim()' },
     template: `
-        <div class="cards" data-hud-obstacle libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
+        <div class="cards" data-hud-obstacle data-screen-notice-avoid libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
             @for (card of shownCards(); track card.index) {
             @if (card.slot && card.details; as details) {
             <button

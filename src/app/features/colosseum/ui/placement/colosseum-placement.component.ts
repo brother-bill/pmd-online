@@ -7,6 +7,9 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ColosseumPlacementStore } from '../../services/colosseum-placement.store';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
+import { ColosseumHudStore } from '../../services/colosseum-hud.store';
 import { fighterAt } from '../../lib/colosseum-formation';
 
 const fmt = (n: number): string => Math.round(n).toLocaleString('en-US');
@@ -62,49 +65,78 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
  * (the scene's pointer handlers), and every menu item is clickable. The
  * cursor's tile and its occupant are announced in a polite live region, so
  * the grid is usable by ear as well as by eye.
+ *
+ * On a phone held upright the panel is a sheet under the canvas
+ * (`colosseum-sheet.scss`), so the arena stays in view over it. The grid is
+ * walked with the on-screen stick and A there, so while it is up the sheet is
+ * short, over those: the cursor's tile, what the buttons do, and a Back that
+ * does what B does.
  */
 @Component({
     selector: 'app-colosseum-placement',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, PmdBandSheetDirective],
+    styleUrl: '../colosseum-sheet.scss',
     template: `
-        @if (store.edit(); as edit) {
+        @if (store.edit()) {
+            <ng-template [appPmdBandSheet]="upright()">
             <section
                 #panel
                 class="placement lib-game-focus-strong"
                 data-testid="colosseum-placement"
+                [class.colosseum-sheet]="upright()"
+                [class.pmd-band-sheet]="upright()"
+                [class.short]="gridSheet()"
+                [class.away]="upright() && hud.panel() !== null"
+                [attr.data-screen-notice-avoid]="upright() ? '' : null"
+                [attr.data-hud-obstacle]="upright() ? '' : null"
                 [attr.aria-label]="t('story.colosseum.place.title')"
                 (focusin)="onFocusIn()">
-                <h2 class="title">{{ t('story.colosseum.place.title') }}</h2>
-                <p class="intro">{{ intro() }}</p>
-                <div class="placement-menu" role="group" [attr.aria-label]="t('story.colosseum.place.menuLabel')">
-                    @for (option of options(); track option.value; let first = $first) {
-                        <button
-                            #choice
-                            type="button"
-                            libGameBtn
-                            [variant]="first ? 'primary' : 'secondary'"
-                            [attr.aria-pressed]="option.value === 'bet' ? store.betTaken() : option.value === 'item' ? store.itemAtBell() : null"
-                            [attr.data-testid]="'colosseum-place-' + option.value"
-                            (click)="onSelected(option.value)"
-                            (keydown.escape)="onEscape($event)">
-                            {{ option.label }}
+                @if (gridSheet()) {
+                    <div class="grid-row">
+                        <p class="keys" data-testid="colosseum-placement-keys">{{ gridHelp() }}</p>
+                        <!-- Never focused by the press: the arrows stay the grid's. -->
+                        <button type="button"
+                            libGameBtn variant="secondary"
+                            data-testid="colosseum-place-grid-back"
+                            (mousedown)="$event.preventDefault()"
+                            (click)="store.back()">
+                            {{ t('story.colosseum.place.back') }}
                         </button>
+                    </div>
+                } @else {
+                    <h2 class="title">{{ t('story.colosseum.place.title') }}</h2>
+                    <p class="intro">{{ intro() }}</p>
+                    <div class="placement-menu" role="group" [attr.aria-label]="t('story.colosseum.place.menuLabel')">
+                        @for (option of options(); track option.value; let first = $first) {
+                            <button
+                                #choice
+                                type="button"
+                                libGameBtn
+                                [variant]="first ? 'primary' : 'secondary'"
+                                [attr.aria-pressed]="option.value === 'bet' ? store.betTaken() : option.value === 'item' ? store.itemAtBell() : null"
+                                [attr.data-testid]="'colosseum-place-' + option.value"
+                                (click)="onSelected(option.value)"
+                                (keydown.escape)="onEscape($event)">
+                                {{ option.label }}
+                            </button>
+                        }
+                    </div>
+                    @if (store.itemAtBell()) {
+                        <p class="bet" role="status" aria-live="polite" data-testid="colosseum-placement-item">{{ t('story.colosseum.items.bellTaken') }}</p>
                     }
-                </div>
-                @if (store.itemAtBell()) {
-                    <p class="bet" role="status" aria-live="polite" data-testid="colosseum-placement-item">{{ t('story.colosseum.items.bellTaken') }}</p>
+                    @if (betText(); as text) {
+                        <p class="bet" role="status" aria-live="polite" data-testid="colosseum-placement-bet">{{ text }}</p>
+                    }
+                    @if (store.mode() === 'grid') {
+                        <p class="keys" data-testid="colosseum-placement-keys">{{ gridHelp() }}</p>
+                    }
+                    <p class="keys">{{ t('story.colosseum.place.gridPointer') }}</p>
                 }
-                @if (betText(); as text) {
-                    <p class="bet" role="status" aria-live="polite" data-testid="colosseum-placement-bet">{{ text }}</p>
-                }
-                @if (store.mode() === 'grid') {
-                    <p class="keys" data-testid="colosseum-placement-keys">{{ gridHelp() }}</p>
-                }
-                <p class="keys">{{ t('story.colosseum.place.gridPointer') }}</p>
                 <p class="status" role="status" aria-live="polite" data-testid="colosseum-placement-status">{{ status() }}</p>
             </section>
+            </ng-template>
         }
     `,
     styles: [
@@ -117,7 +149,7 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
                 color: #fff;
             }
             /* Docked in the right-hand column the scene keeps clear of the
-               pit while placing (PLACEMENT_PANEL_PX in colosseum.scene.ts). */
+               pit while placing (PLACEMENT_PANEL_PX in colosseum-hud-room.ts). */
             .placement {
                 pointer-events: auto;
                 position: absolute;
@@ -147,7 +179,7 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
             .keys,
             .status {
                 margin: 6px 0 0;
-                font-size: calc(13px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1)));
                 line-height: 1;
             }
             .keys {
@@ -158,7 +190,7 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
             }
             .bet {
                 margin: 10px 0 0;
-                font-size: calc(13px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1)));
                 line-height: 1;
                 color: var(--pmd-gold, #f8d030);
             }
@@ -167,6 +199,36 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
                 flex-direction: column;
                 gap: 8px;
                 margin-top: 10px;
+            }
+            /* The sheet: two columns, so every button is in view over the
+               text on a short phone too. */
+            .colosseum-sheet .placement-menu {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .colosseum-sheet .placement-menu .lib-game-btn:first-child,
+            .colosseum-sheet .placement-menu .lib-game-btn:nth-child(n + 4) {
+                grid-column: 1 / -1;
+            }
+            .colosseum-sheet .intro,
+            .colosseum-sheet .keys,
+            .colosseum-sheet .status,
+            .colosseum-sheet .bet {
+                line-height: 1.2;
+            }
+            /* The grid is up: only as tall as its text, off the stick and A. */
+            .placement.colosseum-sheet.short {
+                bottom: auto;
+                padding-bottom: 8px;
+            }
+            .grid-row {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            }
+            .grid-row .keys {
+                flex: 1 1 0;
+                margin: 0;
             }
         `,
     ],
@@ -179,6 +241,12 @@ export class ColosseumPlacementComponent {
     private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('choice');
     private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
     private readonly dialogs = inject(DialogService);
+    protected readonly hud = inject(ColosseumHudStore);
+
+    /** A phone held upright: the panel is a sheet under the canvas (the class docblock). */
+    protected readonly upright = inject(TouchDeviceService).isPortraitTouch;
+    /** The sheet while the grid has the stick and the buttons: short, and off them. */
+    protected readonly gridSheet = computed(() => this.upright() && this.store.mode() === 'grid');
 
     /** Set for the rest of the press that took the grid back to the menu. */
     private gridBackPress = false;
@@ -216,13 +284,14 @@ export class ColosseumPlacementComponent {
      * The grid's keys line follows the device the player last USED
      * (`InputDeviceService`), never the lib's `lastDevice`: that flag also
      * answers the virtual pad and an idle connected controller, and showed a
-     * mouse-and-keyboard player the d-pad line (owner, 2026-11-01).
+     * mouse-and-keyboard player the d-pad line (owner, 2026-11-01). A finger
+     * on the sheet has the on-screen pad under it, so it reads the pad's line.
      */
-    protected readonly gridHelp = computed(() =>
-        this.inputDevice.device() === 'gamepad'
-            ? this.t('story.colosseum.place.gridPad')
-            : this.t('story.colosseum.place.gridKeys'),
-    );
+    protected readonly gridHelp = computed(() => {
+        const device = this.inputDevice.device();
+        const pad = device === 'gamepad' || (device === 'touch' && this.gridSheet());
+        return this.t(pad ? 'story.colosseum.place.gridPad' : 'story.colosseum.place.gridKeys');
+    });
 
     /** The cursor's tile and who stands on it, and what is held. */
     protected readonly status = computed(() => {
@@ -289,9 +358,10 @@ export class ColosseumPlacementComponent {
             });
         // Back to the menu (Escape or Ⓑ in the grid): the first button takes
         // focus again, so the focus ring is never left on nothing. So does a
-        // new placement opening.
+        // new placement opening, and a phone turned, which draws them anew.
         effect(() => {
             this.choices();
+            this.upright();
             if (this.store.mode() === 'menu' && this.store.edit()) {
                 queueMicrotask(() => this.buttons()[0]?.nativeElement.focus());
             }

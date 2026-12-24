@@ -29,8 +29,10 @@ describe('the furnished rooms chunk', () => {
     it('loads the stage and the dialogs only on demand', () => {
         expect(importers('pack-room-stage')).toEqual([{ file: 'room-view.component.ts', dynamic: true }]);
         expect(importers('pack-room-editor')).toEqual([{ file: 'pack-room-stage.ts', dynamic: false }]);
-        expect(importers('pack-room-pieces').map(({ file }) => file).sort()).toEqual(['pack-room-set.ts', 'pack-room-stage.ts']);
-        expect(importers('pack-room-set').map(({ file }) => file).sort()).toEqual(['pack-room-editor.ts', 'pack-room-stage.ts']);
+        expect(importers('pack-room-pieces').map(({ file }) => file).sort()).toEqual(['camp-yard.ts', 'pack-room-set.ts', 'pack-room-stage.ts']);
+        expect(importers('pack-room-set').map(({ file }) => file).sort()).toEqual(['camp-yard.ts', 'pack-room-editor.ts', 'pack-room-stage.ts']);
+        // The yard's own chunk, and only once something stands there.
+        expect(importers('camp-yard')).toEqual([{ file: 'yard-pieces.service.ts', dynamic: true }]);
         expect(importers('wares-shop-dialog.component')).toEqual([{ file: 'open-pack-room.ts', dynamic: true }, { file: 'provide-wares-shop.ts', dynamic: true }]);
         expect(importers('pack-room-dialog.component')).toEqual([{ file: 'open-pack-room.ts', dynamic: true }, { file: 'plot.scene.ts', dynamic: true }]);
     });

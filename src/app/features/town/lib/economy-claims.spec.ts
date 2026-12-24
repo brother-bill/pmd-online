@@ -476,8 +476,8 @@ describe('economy claims — the Persian Bank (save.service.ts)', () => {
     it('a collapse takes the carried fraction collapseMoneyLossPct (all of it) and never the bank', () => {
         // The debit itself is `applyCollapsePenalty` (dungeon.scene.ts) and
         // the frozen-collapse settlement (save.service.ts): both are
-        // `floor(money × collapseMoneyLossPct)` off `money`, `bankMoney`
-        // untouched (read, not run here: both need a live scene or save).
+        // `floor(money × collapseMoneyLossPct)` off the carried `money` (the
+        // settlement's is the wallet the frozen run holds), `bankMoney` untouched (read, not run here: both need a live scene or save).
         expect(BALANCE.collapseMoneyLossPct).toBe(1);
     });
 

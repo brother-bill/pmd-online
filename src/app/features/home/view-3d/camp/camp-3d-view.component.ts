@@ -994,7 +994,7 @@ export class Camp3dViewComponent implements OnInit {
         }
         // The walker's keys turn with the camera the screen shows (doc 77 §6,
         // W1), and the yard's Decorate keeps its framing (`decorate-return.ts`).
-        if (!this.editSource) this.walk.reportCamera(scene.stageCamera);
+        if (!this.editSource) this.walk.reportCamera(scene.stageCamera, scene);
         const frame = this.editSource ? this.editSource.frame() : this.walk.plotFrame();
         this.directCamera(scene, frame);
         this.updateFrame(scene, frame);

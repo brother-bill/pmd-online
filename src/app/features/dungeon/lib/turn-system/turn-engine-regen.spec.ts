@@ -225,7 +225,8 @@ describe('reinforcement cadence is per floor, not per run', () => {
         // world phase, on the first appearance of a species.
         const { setCtx, loads } = spawnerEngine();
         setCtx();
-        expect(loads).toEqual(['0010', '0019']);
+        // The Substitute first: what a spawn wears when its own art is late.
+        expect(loads).toEqual(['0000', '0010', '0019']);
     });
 
     it('survives a prewarm failure — it is an optimisation, not a gate', () => {

@@ -8,6 +8,7 @@ import {
     computed,
     effect,
     inject,
+    input,
     signal,
     untracked,
     viewChild,
@@ -31,8 +32,9 @@ import type { Direction8 } from '../../../shared/types/grid';
 import { keyName, padButtonName } from '../../../shared/lib/controls-labels/controls-labels';
 import { PmdDialogScrollDirective } from '../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../shared/components/scrollbar/pmd-scroll-shell.component';
+import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
 import { MovePreviewDirective } from '../../../shared/components/move-details/move-preview.directive';
-import type { MovePreviewSide } from '../../../shared/components/move-details/move-preview.controller';
+import { MovePreviewController, type MovePreviewSide } from '../../../shared/components/move-details/move-preview.controller';
 import { colosseumT } from './colosseum-hud.model';
 
 /** An arrow for each facing, as the order panel shows it. */
@@ -80,6 +82,11 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
  *   A target row is never squeezed: the foes that do not fit scroll, with the
  *   game scrollbar beside them, and the target under the cursor is in view.
  *
+ * In a sheet under a portrait phone's canvas (`sheet`) the three columns are
+ * one that scrolls, with Wait, Switch fighter and Hand back at the foot, and
+ * the move card is this panel's own, over the picture above the sheet: a
+ * finger sees it once it taps a move, so a new turn opens on a clear arena.
+ *
  * Every control is a lib button, so the cursor is the shared gold ring for
  * keyboard, pad and pointer alike; the line under the title names the
  * actual keys or pad buttons for the device in use, or what to tap.
@@ -88,7 +95,8 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
     selector: 'app-colosseum-hop-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, MovePreviewDirective, PmdDialogScrollDirective, PmdScrollShellComponent],
+    imports: [LibGameButtonDirective, MovePreviewComponent, MovePreviewDirective, PmdDialogScrollDirective, PmdScrollShellComponent],
+    host: { '[class.in-sheet]': 'sheet()' },
     template: `
         @if (store.hop(); as hop) {
             <section class="hop" data-testid="colosseum-hop" role="region" aria-labelledby="colosseum-hop-title" [attr.data-phase]="hop.phase">
@@ -219,6 +227,11 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                     </div>
                 }
             </section>
+            @if (sheet()) {
+                <div class="preview-room">
+                    <app-move-preview />
+                </div>
+            }
         }
     `,
     styles: [
@@ -245,7 +258,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                     'body body';
                 column-gap: 18px;
                 row-gap: 8px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
             .title {
@@ -284,7 +297,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
             .keys {
                 grid-area: keys;
                 color: var(--pmd-info, #9fd3ff);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
@@ -328,7 +341,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
             }
             .col-title {
                 color: #c9d4e8;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -361,11 +374,11 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                 color: #10141f;
                 background: #f4f4f4;
                 border-radius: 3px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
             .name {
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -373,7 +386,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                 min-width: 0;
             }
             .sub {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 color: #c9d4e8;
                 overflow: hidden;
@@ -420,14 +433,66 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                 gap: 12px;
                 justify-content: flex-end;
             }
+            /* Under a portrait phone's canvas: one column, the choices scroll
+               and the always-there actions stay at the foot. */
+            :host(.in-sheet) .hop {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: auto auto minmax(0, 1fr) auto;
+                grid-template-areas:
+                    'head'
+                    'keys'
+                    'body'
+                    'foot';
+            }
+            :host(.in-sheet) .keys {
+                white-space: normal;
+            }
+            :host(.in-sheet) .foot {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            :host(.in-sheet) .foot .lib-game-btn {
+                flex: 1 1 auto;
+            }
+            :host(.in-sheet) .order {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+            }
+            /* The column scrolls, so nothing in it does. */
+            :host(.in-sheet) .order > *,
+            :host(.in-sheet) .target-list {
+                flex: none;
+                min-height: auto;
+                overflow: visible;
+            }
+            /* The picture and the deck's row over the sheet: the box the move
+               card is held to, so it never covers a target. */
+            .preview-room {
+                position: fixed;
+                top: 0;
+                right: 0;
+                left: 0;
+                height: var(--colosseum-sheet-top);
+                pointer-events: none;
+            }
+            .preview-room app-move-preview {
+                width: min(440px, 100%);
+            }
         `,
     ],
 })
 export class ColosseumHopPanelComponent {
+    /** Drawn in a sheet under a portrait phone's canvas (`colosseum-sheet.scss`), not in design space. */
+    readonly sheet = input(false);
+
     protected readonly store = inject(ColosseumHudStore);
     private readonly trans = inject(TranslationService);
     private readonly device = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
+    private readonly preview = inject(MovePreviewController);
     protected readonly t = colosseumT(this.trans);
 
     protected readonly moveIndex = signal<number | null>(null);
@@ -542,6 +607,9 @@ export class ColosseumHopPanelComponent {
             focusedKey = key;
             const i = hop.phase === 'order' ? (this.moveIndex() ?? 0) : Math.max(0, hop.fighters.findIndex(f => f.id === hop.current));
             choices[i]?.nativeElement.focus({ preventScroll: true });
+            // The sheet's card lies over the picture, so it waits for a finger
+            // to ask: this focus is the panel's own, not the player's.
+            if (this.sheet() && untracked(this.device.device) === 'touch') this.preview.dismiss();
         });
         let lastFocusTargets = 0;
         afterRenderEffect(() => {
@@ -549,7 +617,8 @@ export class ColosseumHopPanelComponent {
             const first = this.targets()[0];
             if (bump === lastFocusTargets || !first) return;
             lastFocusTargets = bump;
-            first.nativeElement.focus({ preventScroll: true });
+            // The sheet scrolls in its own box, so bringing the row into view moves nothing else.
+            first.nativeElement.focus({ preventScroll: !this.sheet() });
             // The rows outlive a change of move, so the list may still be
             // scrolled down. Only the list moves, never the overlay round it.
             const list = this.targetList()?.nativeElement;

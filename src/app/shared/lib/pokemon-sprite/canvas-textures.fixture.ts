@@ -159,6 +159,7 @@ export function installCanvasTextures(scene: Scene, opts: { fill?: number; atlas
                 getSourceImage: () => ({ width: canvas.width, height: canvas.height, pixels: canvas.pixels }),
                 getFrameNames: () => [...canvas.frames.keys()],
                 get: (name: string) => canvas.frames.get(name),
+                has: (name: string) => canvas.frames.has(name),
             };
         }
         const atlas = atlasOf(key);
@@ -168,6 +169,7 @@ export function installCanvasTextures(scene: Scene, opts: { fill?: number; atlas
             getSourceImage: () => ({ width: atlas.width, height: atlas.height, pixels: atlas.pixels }),
             getFrameNames: () => [...frames.keys()],
             get: (name: string) => frames.get(name),
+            has: (name: string) => frames.has(name),
         };
     };
     textures.createCanvas = (key, width, height) => {

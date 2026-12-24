@@ -103,6 +103,7 @@ async function mount(data: RescueCodeDialogData = {}, options: MountOptions = {}
                         return 'accepted' as const;
                     },
                     getMissions: async () => [],
+                    holdSosWallets: async () => {},
                 },
             },
             { provide: TranslationService, useValue: { instant: en } },

@@ -1,0 +1,239 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
+import { PackFiles } from '../rooms/pack-files';
+import type { DecorPiece } from '../rooms/pack-room-decor';
+import { PackPieces, packLayout, yardGround, type DecorMark } from '../rooms/pack-room-pieces';
+import { plainGeometry } from '../rooms/pack-room-set';
+import type { YardBox, YardScenery } from '../rooms/pack-yard-plot';
+import { camp3dYardOffset } from './camp-3d-props';
+import type { CampStage } from '../rooms/yard-camp-stage';
+
+/**
+ * The yard furnished with the packs' pieces, both ways round: the pieces as
+ * they stand in the camp (`CampYard`), and the camp as it stands round them
+ * while they are arranged (`campAround`). A chunk of its own, loaded once a
+ * player has something out there or goes to put something there.
+ */
+
+/** Where a yard's middle is in the camp, and how large a meter of the packs is there: a cell of the yard's grid. */
+interface YardSpot {
+    readonly at: THREE.Vector3;
+    readonly meter: number;
+}
+
+function yardSpot(field: CampStage['field'], yard: { readonly w: number; readonly h: number }, origin: { readonly x: number; readonly y: number }): YardSpot {
+    const { dx, dz } = camp3dYardOffset(yard, origin, field.worldPerPx);
+    return { at: new THREE.Vector3(dx, field.heightAt(dx / field.worldPerPx, dz / field.worldPerPx), dz), meter: CELL_PX * field.worldPerPx };
+}
+
+/** Between these heights a piece is in a walker's way, and smaller than this it is stepped over, meters. */
+const IN_THE_WAY = { from: 0.12, to: 1.4, least: 0.25 } as const;
+/** The packs' whites are painted pure white: a little under, as in their rooms (`pack-room-set.ts`). */
+const ALBEDO = 0.9;
+const GROUP = 'camp-yard';
+
+/** The pieces a player put in their yard, standing in the camp. */
+export class CampYard {
+    private readonly group = new THREE.Group();
+    private readonly files: PackFiles;
+    private readonly drawn: { readonly geometry: THREE.BufferGeometry; readonly material: THREE.Material }[] = [];
+    private asked = 0;
+
+    constructor(private readonly camp: CampStage, request?: typeof fetch) {
+        this.files = new PackFiles(request);
+        this.group.name = GROUP;
+        camp.scene.add(this.group);
+    }
+
+    /**
+     * Stand these there in place of what stood there before. Answers the
+     * ground each takes up, meters from the yard's middle, or null when
+     * something newer was asked for meanwhile.
+     */
+    async show(pieces: readonly DecorPiece[]): Promise<readonly YardBox[] | null> {
+        const asked = ++this.asked;
+        const { layout, origin } = this.camp.props.editorYard();
+        if (!layout || !pieces.length) {
+            this.clear();
+            return [];
+        }
+        const part = { file: 0, col: 0, row: 0, size: [layout.w, layout.h] as const, yard: { w: layout.w, d: layout.h, taken: [] } };
+        const pack = new PackPieces([{ part, root: yardGround(part.yard) }]);
+        await this.files.into(pack, pieces);
+        if (asked !== this.asked) {
+            free(pack, new Set());
+            return null;
+        }
+        this.clear();
+        const { at, meter } = yardSpot(this.camp.field, layout, origin);
+        this.group.position.copy(at);
+        this.group.scale.setScalar(meter);
+        const [{ root }] = pack.build(pieces);
+        // As the files have it, a room's corner is not its middle.
+        const corner = packLayout([part]).at(part);
+        root.position.set(corner.x, 0, corner.z);
+        root.updateMatrixWorld(true);
+        const byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
+        const boxes = new Map<string, THREE.Box3>();
+        const scratch = new THREE.Vector3();
+        for (const node of root.children) {
+            const mark = node.userData['decor'] as DecorMark | undefined;
+            if (!mark) continue;
+            const box = new THREE.Box3();
+            const size = new THREE.Box3().setFromObject(node, true).getSize(new THREE.Vector3());
+            const steppedOver = Math.max(size.x, size.y, size.z) < IN_THE_WAY.least;
+            node.traverse(object => {
+                const mesh = object as THREE.Mesh;
+                if (!mesh.isMesh) return;
+                const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+                const shape = plainGeometry(mesh.geometry, mesh.matrixWorld);
+                byMaterial.set(material, [...(byMaterial.get(material) ?? []), shape]);
+                if (!steppedOver) widen(box, shape, scratch);
+            });
+            if (!box.isEmpty()) boxes.set(mark.id, box);
+        }
+        for (const [source, shapes] of byMaterial) {
+            const geometry = mergeGeometries(shapes);
+            shapes.forEach(shape => shape.dispose());
+            const material = source.clone();
+            (material as THREE.MeshStandardMaterial).color.multiplyScalar(ALBEDO);
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.name = `${GROUP}-${source.name}`;
+            mesh.castShadow = !material.transparent;
+            mesh.receiveShadow = true;
+            this.group.add(mesh);
+            this.drawn.push({ geometry, material });
+        }
+        this.group.updateMatrixWorld(true);
+        free(pack, new Set(byMaterial.keys()));
+        return [...boxes.values()].map(({ min, max }) => ({ minX: min.x, minZ: min.z, maxX: max.x, maxZ: max.z }));
+    }
+
+    private clear(): void {
+        this.group.clear();
+        for (const { geometry, material } of this.drawn.splice(0)) {
+            geometry.dispose();
+            freeMaterial(material);
+        }
+    }
+
+    dispose(): void {
+        this.asked++;
+        this.clear();
+        this.group.removeFromParent();
+        this.files.dispose();
+    }
+}
+
+/** What of a shape's triangles is between the heights a walker bumps into. */
+function widen(box: THREE.Box3, shape: THREE.BufferGeometry, corner: THREE.Vector3): void {
+    const position = shape.getAttribute('position');
+    const index = shape.getIndex();
+    const count = index ? index.count : position.count;
+    const { from, to } = IN_THE_WAY;
+    for (let i = 0; i + 2 < count; i += 3) {
+        const triangle = new THREE.Box3();
+        for (let j = 0; j < 3; j++) triangle.expandByPoint(corner.fromBufferAttribute(position, index ? index.getX(i + j) : i + j));
+        if (triangle.max.y > from && triangle.min.y < to) box.union(triangle);
+    }
+}
+
+function freeMaterial(material: THREE.Material): void {
+    for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose();
+    material.dispose();
+}
+
+/** Let go of the files' trees; the pictures of what is drawn stay. */
+function free(pack: PackPieces, drawn: ReadonlySet<THREE.Material>): void {
+    for (const root of pack.roots()) {
+        root.traverse(object => {
+            const mesh = object as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            mesh.geometry.dispose();
+            for (const material of [mesh.material].flat()) {
+                if (drawn.has(material)) material.dispose();
+                else freeMaterial(material);
+            }
+        });
+    }
+}
+
+/** What of the camp stands round the yard while it is furnished; no lawn, no sky, nobody. */
+const AROUND: readonly string[] = ['camp-3d-ground', 'camp-3d-foliage', 'camp-3d-scenery', 'camp-3d-wild-flowers', 'camp-3d-props', 'camp-3d-garden'];
+/** Its own shadows lie on the ground there already. */
+const LEFT_OUT = /shadow|smoke|glow|flame|ember/;
+
+/**
+ * The camp as it stands now, to see round the yard in another picture:
+ * copies that share its shapes' numbers and its pictures' files, the yard's
+ * middle at 0, 0 and a cell a meter.
+ */
+export function campAround({ scene, field, props }: CampStage): YardScenery | null {
+    const { layout, origin } = props.editorYard();
+    if (!layout) return null;
+    const { at, meter } = yardSpot(field, layout, origin);
+    const group = new THREE.Group();
+    group.name = 'camp-around';
+    group.scale.setScalar(1 / meter);
+    group.position.copy(at).multiplyScalar(-1 / meter);
+    const geometries = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+    const materials = new Map<THREE.Material, THREE.Material>();
+    const pictures = new Map<THREE.Texture, THREE.Texture>();
+    const far: THREE.Object3D[] = [];
+    const shapeOf = (source: THREE.BufferGeometry): THREE.BufferGeometry => {
+        let shape = geometries.get(source);
+        if (!shape) {
+            shape = new THREE.BufferGeometry().setIndex(source.getIndex());
+            for (const [name, attribute] of Object.entries(source.attributes)) shape.setAttribute(name, attribute);
+            for (const { start, count, materialIndex } of source.groups) shape.addGroup(start, count, materialIndex);
+            shape.setDrawRange(source.drawRange.start, source.drawRange.count);
+            geometries.set(source, shape);
+        }
+        return shape;
+    };
+    const paintOf = (source: THREE.Material): THREE.Material => {
+        let paint = materials.get(source);
+        if (!paint) {
+            paint = source.clone();
+            paint.onBeforeCompile = source.onBeforeCompile;
+            paint.customProgramCacheKey = source.customProgramCacheKey;
+            // Three's own copy leaves these out for most kinds of material.
+            paint.defines = source.defines && { ...source.defines };
+            const slots = paint as unknown as Record<string, unknown>;
+            for (const [slot, value] of Object.entries(paint)) {
+                if (!(value instanceof THREE.Texture) || value.isRenderTargetTexture) continue;
+                let picture = pictures.get(value);
+                if (!picture) pictures.set(value, picture = value.clone());
+                slots[slot] = picture;
+            }
+            materials.set(source, paint);
+        }
+        return paint;
+    };
+    for (const root of scene.children) {
+        if (!AROUND.includes(root.name)) continue;
+        root.updateWorldMatrix(true, true);
+        root.traverseVisible(object => {
+            const mesh = object as THREE.Mesh;
+            if (!mesh.isMesh || LEFT_OUT.test(mesh.name)) return;
+            const copy = mesh.clone(false);
+            copy.geometry = shapeOf(mesh.geometry);
+            copy.material = Array.isArray(mesh.material) ? mesh.material.map(paintOf) : paintOf(mesh.material);
+            copy.matrixAutoUpdate = false;
+            copy.matrix.copy(mesh.matrixWorld);
+            group.add(copy);
+            if (root.name !== 'camp-3d-ground') far.push(copy);
+        });
+    }
+    return {
+        group,
+        far,
+        dispose: () => {
+            group.removeFromParent();
+            for (const child of group.children) if ((child as THREE.InstancedMesh).isInstancedMesh) (child as THREE.InstancedMesh).dispose();
+            for (const each of [...geometries.values(), ...materials.values(), ...pictures.values()]) each.dispose();
+        },
+    };
+}

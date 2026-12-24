@@ -6,12 +6,14 @@ import { hasLiveAnimationFrames } from './animation-lifetime';
 import { spriteLoadMeter } from '../sprites/sprite-load-meter';
 import { ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
 import type { OffsetData } from '../sprites/accessory-pose';
-import { PMD_DIRECTIONS, pmdDirIndex } from '../grid/grid-util';
+import { pmdDirIndex } from '../grid/grid-util';
+import type { Direction8 } from '../../types/grid';
 import { baseVariantId, drawnVariantId, manifestVariants } from '../sprites/sprite-variant';
 import type { SpriteVariant } from '../sprites/sprite-variant';
 import type { SpriteFaultReason } from './sprite-fallback';
 import type { PokemonVariant, AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
 import { isLoopingAnimation } from './looping-animation';
+import { loadedAtlasFrames, sheetDirections } from './sheet-directions';
 import { isSpotSeed } from '../sprites/spot-seed';
 import { nextPaintTask, paintSpottedAtlas, spindaCoatOfVariant, spottedAtlasKey, stockAtlasKey } from './spotted-atlas';
 
@@ -394,29 +396,18 @@ export class PokemonSpriteManager {
     }
 
     /**
-     * Get available directions for a specific animation
+     * The directions `animName`'s sheet draws, read off its loaded atlas
+     * (`sheetDirections`; the manifest's list only while the sheet is not
+     * in). Empty when the variant has no such animation.
      */
-    getAvailableDirections(animName: string, variantId?: string): string[] {
+    getAvailableDirections(animName: string, variantId?: string): Direction8[] {
         const v = variantId ?? this.currentVariant;
-        const animData = this.animEntry(v, animName);
-
-        if (animData?.available_directions) {
-            return animData.available_directions;
-        }
-
-        // Fallback: detect from loaded textures
+        const entry = this.animEntry(v, animName);
+        if (!entry) return [];
         const atlas = this.bodyKey(animName, this.animSource(v, animName));
-        if (!atlas || !this.scene.textures.exists(atlas)) return [];
-
-        const available: string[] = [];
-        for (const [idx, dir] of PMD_DIRECTIONS.entries()) {
-            const frameName = `${animName}-Anim_${idx.toString().padStart(3, '0')}_000.png`;
-            if (this.scene.textures.getFrame(atlas, frameName)) {
-                available.push(dir);
-            }
-        }
-
-        return available;
+        return sheetDirections(
+            `${animName}-Anim`, loadedAtlasFrames(this.scene.textures, atlas), entry.available_directions,
+        );
     }
 
     /**
@@ -769,8 +760,6 @@ export class PokemonSpriteManager {
                     returnFrame:
                         parseInt(anim.querySelector('ReturnFrame')?.textContent || '0') ||
                         undefined,
-                    // Include available_directions from manifest if present
-                    available_directions: variant.animations[name]?.available_directions,
                 };
             } else {
                 animData[name] = { copyOf: copyOf.textContent };
@@ -801,16 +790,10 @@ export class PokemonSpriteManager {
 
             const shouldLoop = isLoopingAnimation(animName);
 
-            // Use available_directions from manifest if present
-            const availableDirections =
-                this.animEntry(variantId, animName)?.available_directions || PMD_DIRECTIONS;
             const source = this.animSource(variantId, animName);
-            const directionIndices = availableDirections
-                .map(pmdDirIndex)
-                .filter(idx => idx >= 0);
 
-            directionIndices.forEach(dirIndex => {
-                const direction = PMD_DIRECTIONS[dirIndex];
+            this.getAvailableDirections(animName, variantId).forEach(direction => {
+                const dirIndex = pmdDirIndex(direction);
                 const animKey = this.getAnimationKey(animName, direction, variantId);
                 const atlasKey = this.bodyKey(animName, source);
 

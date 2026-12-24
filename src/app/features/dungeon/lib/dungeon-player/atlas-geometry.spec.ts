@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
+import { atlasFrameName } from '../../../../shared/lib/pokemon-sprite/sheet-directions';
 import {
-    atlasFrameName,
+    atlasDirectionGaps,
     atlasGeometryFaults,
     describeAtlasFaults,
     expectedFrameRect,
@@ -23,13 +23,13 @@ const EIGHT = ['down', 'down-right', 'right', 'up-right', 'up', 'up-left', 'left
 
 /**
  * A TexturePacker JSON hash that cuts `cell` cells out of the grid of `spec`,
- * `sheetRows` rows tall (the listed directions' highest row, by default).
+ * `sheetRows` rows tall (all eight directions, by default).
  */
 function atlasFor(
     prefix: string,
     spec: AtlasGridSpec,
     cell = { w: spec.frame_width, h: spec.frame_height },
-    sheetRows = Math.max(...(spec.available_directions ?? EIGHT).map(pmdDirIndex)) + 1,
+    sheetRows = 8,
 ): SpriteAtlasJson {
     const rows = sheetRows;
     const frames: SpriteAtlasJson['frames'] = {};
@@ -47,28 +47,44 @@ function atlasFor(
 const IDLE: AtlasGridSpec = { frame_width: 48, frame_height: 64, frame_count: 6, available_directions: EIGHT };
 
 describe('atlas geometry', () => {
-    it('a sheet is at least frame_count cells wide and reaches the last direction row asked for', () => {
-        expect(expectedSheetSize(IDLE)).toEqual({ w: 288, h: 512 });
-        expect(expectedSheetSize({ ...IDLE, frame_count: 2, available_directions: ['down'] })).toEqual({ w: 96, h: 64 });
-        // No list is all eight directions.
-        expect(expectedSheetSize({ frame_width: 24, frame_height: 32, frame_count: 3 })).toEqual({ w: 72, h: 256 });
+    it('a sheet is at least frame_count cells wide and reaches the last row asked for', () => {
+        expect(expectedSheetSize(IDLE, [0, 1, 2, 3, 4, 5, 6, 7])).toEqual({ w: 288, h: 512 });
+        expect(expectedSheetSize({ ...IDLE, frame_count: 2 }, [0])).toEqual({ w: 96, h: 64 });
     });
 
-    it('a row is the direction INDEX, not the place in the list (Weedle\'s Hurt)', () => {
-        // Five directions listed, eight rows on the sheet: rows 0, 3, 4, 5, 6 are cut.
+    it('checks every row the atlas has, not the ones the manifest lists (Weedle\'s Hurt)', () => {
+        // Five directions listed, eight rows on the sheet: the game cuts all eight.
         const hurt: AtlasGridSpec = {
             frame_width: 56, frame_height: 64, frame_count: 2,
             available_directions: ['down', 'up-right', 'up', 'up-left', 'left'],
         };
-        expect(expectedSheetSize(hurt)).toEqual({ w: 112, h: 448 });
         const sheet = atlasFor('Hurt-Anim', hurt, undefined, 8);
         expect(sheet.meta?.size).toEqual({ w: 112, h: 512 });
         expect(atlasGeometryFaults('Hurt-Anim', hurt, sheet, { w: 112, h: 512 })).toEqual([]);
-        // ...and row 6 (left) cut where row 4 should be is a fault on row 6's frames.
-        sheet.frames['Hurt-Anim_006_000.png'] = { frame: { x: 0, y: 256, w: 56, h: 64 } };
+        expect(atlasGeometryFaults('Hurt-Anim', { ...hurt, available_directions: [] }, sheet)).toEqual([]);
+        // ...and row 2 (right), which the list leaves out, cut where row 4 should be is a fault.
+        sheet.frames['Hurt-Anim_002_000.png'] = { frame: { x: 0, y: 256, w: 56, h: 64 } };
         expect(atlasGeometryFaults('Hurt-Anim', hurt, sheet).map(f => f.kind === 'frame-rect' && f.frame)).toEqual([
-            'Hurt-Anim_006_000.png',
+            'Hurt-Anim_002_000.png',
         ]);
+    });
+
+    it('names the directions a sheet truly lacks, which is no fault of its grid', () => {
+        const atlas = atlasFor('Idle-Anim', IDLE);
+        expect(atlasDirectionGaps('Idle-Anim', atlas)).toEqual([]);
+        for (let frame = 0; frame < IDLE.frame_count; frame++) {
+            delete atlas.frames[atlasFrameName('Idle-Anim', 2, frame)];
+            delete atlas.frames[atlasFrameName('Idle-Anim', 6, frame)];
+        }
+        expect(atlasDirectionGaps('Idle-Anim', atlas)).toEqual(['right', 'left']);
+        expect(atlasGeometryFaults('Idle-Anim', IDLE, atlas, { w: 288, h: 512 })).toEqual([]);
+        // One row is a direction-less sheet, not one short of seven.
+        expect(atlasDirectionGaps('Sleep-Anim', atlasFor('Sleep-Anim', IDLE, undefined, 1))).toEqual([]);
+    });
+
+    it('fails an atlas that names none of the frames', () => {
+        const other = atlasFor('Walk-Anim', IDLE);
+        expect(atlasGeometryFaults('Idle-Anim', IDLE, other)).toHaveLength(48);
     });
 
     it('frame F of row D is the cell at (F * w, D * h)', () => {
@@ -81,7 +97,7 @@ describe('atlas geometry', () => {
         expect(atlasGeometryFaults('Idle-Anim', IDLE, atlasFor('Idle-Anim', IDLE), { w: 288, h: 512 })).toEqual([]);
         expect(atlasGeometryFaults('Idle-Shadow', IDLE, atlasFor('Idle-Shadow', IDLE))).toEqual([]);
         const sleep: AtlasGridSpec = { frame_width: 48, frame_height: 48, frame_count: 2, available_directions: ['down'] };
-        expect(atlasGeometryFaults('Sleep-Anim', sleep, atlasFor('Sleep-Anim', sleep), { w: 96, h: 48 })).toEqual([]);
+        expect(atlasGeometryFaults('Sleep-Anim', sleep, atlasFor('Sleep-Anim', sleep, undefined, 1), { w: 96, h: 48 })).toEqual([]);
     });
 
     it('fails the JSON of an older, smaller sheet laid over the new art (the Fezandipiti case)', () => {

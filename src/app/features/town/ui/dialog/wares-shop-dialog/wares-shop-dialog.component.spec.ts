@@ -74,7 +74,7 @@ async function mount(allowed = true, save = homeSave()) {
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => false } },
-            { provide: DialogService, useValue: { walkFocus: vi.fn(), open } },
+            { provide: DialogService, useValue: { walkFocus: vi.fn(), open, claimInput: () => () => undefined } },
             { provide: TranslationService, useValue: enTranslation() },
         ],
     });

@@ -40,7 +40,9 @@ describe('shop state across save/resume', () => {
             dialogService: { open: () => ({ closed: of({ friendsOnly: false }) }) },
             trans: { instant: (key: string) => key },
             pickRescueOffer: async () => null,
-            saveService: { getProfile: async () => ({ teamName: 'Rescuers' }) },
+            saveService: { getProfile: async () => ({ teamName: 'Rescuers' }), holdSosWallets: async () => {} },
+            freezeForRescue: DungeonScene.prototype['freezeForRescue'],
+            crashReports: { reportRejection: () => () => undefined },
             rescue: { post: async () => ({ kind: 'posted', job: { id: 1 } }) },
             // No code beside the post: the snapshot is the subject here, and
             // the code dialog is `rescue-posting.spec.ts`'s.

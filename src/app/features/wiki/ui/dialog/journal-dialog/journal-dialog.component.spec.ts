@@ -33,6 +33,8 @@ describe('Journal modal input and focus', () => {
             const journal = document.querySelector<HTMLElement>('app-journal-dialog')!;
             expect(getComputedStyle(journal).getPropertyValue('--ui-dialog-zoom-inv').trim()).toBe('1');
             expect(document.documentElement.style.getPropertyValue('--ui-dialog-zoom-inv')).toBe('0.333333');
+            // The frame draws its title and header in this: the wiki's plain face, not the game's.
+            expect(getComputedStyle(journal).getPropertyValue('--font-family-base').trim()).toBe('system-ui, sans-serif');
             const region = document.querySelector('app-journal-dialog .journal-scroll')!;
             expect(region.hasAttribute('data-pmd-scroll-region')).toBe(true);
             expect(region.querySelector('app-wiki')?.getAttribute('lang')).toBe('en');

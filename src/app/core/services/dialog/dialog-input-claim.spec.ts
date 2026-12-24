@@ -4,6 +4,7 @@ import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { makeElementsVisible } from '../../../../testing/fakes/offset-parent';
 import { DialogService } from './dialog.service';
 
 /**
@@ -240,5 +241,39 @@ describe('DialogService.claimInput — a panel that takes the pad', () => {
         releaseInner();
         padDown(PAD.CANCEL);
         expect(outer).toHaveBeenCalledTimes(1);
+    });
+
+    it('walks a claim\'s second box after its first, wraps, and lets go of it when it is gone (`also`)', () => {
+        // The Colosseum on a phone held upright: the top bar over the canvas,
+        // the picker in a sheet the overlay's box does not contain.
+        onTestFinished(makeElementsVisible());
+        panel.removeAttribute('data-pmd-arrow-owner');
+        const sheet = document.createElement('div');
+        const inSheet = document.createElement('button');
+        inSheet.type = 'button';
+        sheet.appendChild(inSheet);
+        document.body.appendChild(sheet);
+        onTestFinished(() => sheet.remove());
+        const clicked = vi.fn();
+        inSheet.addEventListener('click', clicked);
+        let also: HTMLElement | null = sheet;
+        service.claimInput({ element: panel, also: () => also, cancel: () => undefined });
+
+        panelButton.focus();
+        padDown(PAD.DOWN);
+        expect(document.activeElement).toBe(inSheet);
+        expect(service.drivesInput(inSheet)).toBe(true);
+        padDown(PAD.CONFIRM);
+        expect(clicked).toHaveBeenCalledTimes(1);
+        // The arrow keys are the same walk, and it wraps round both boxes.
+        inSheet.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+        expect(document.activeElement).toBe(panelButton);
+        padDown(PAD.UP);
+        expect(document.activeElement).toBe(inSheet);
+
+        also = null;
+        expect(service.drivesInput(inSheet)).toBe(false);
+        padDown(PAD.CONFIRM);
+        expect(clicked).toHaveBeenCalledTimes(1);
     });
 });

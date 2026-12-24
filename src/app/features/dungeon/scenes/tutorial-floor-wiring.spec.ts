@@ -304,6 +304,36 @@ describe('DungeonScene scripted tutorial floor', () => {
         });
     });
 
+    it('a held round is reported with what holds it, but not while the game waits on the player', () => {
+        const { scene } = fixture();
+        const loop = {
+            stage: { label: 'world-phase', ms: 10_000 },
+            awaiting: [{ label: 'world-phase', ms: 10_000 }, { label: 'faint:wild-2', ms: 9_000 }],
+        };
+        const engine = { loopDiagnostics: () => loop };
+        const captureDegradation = vi.fn();
+        const dialog = { open: true };
+        Object.assign(scene, {
+            turnEngine: engine, crashReports: { captureDegradation }, cutsceneActive: false,
+            dialogService: { hasOpenDialogs: () => dialog.open },
+        });
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        call(scene, 'reportHeldRound', engine);
+        expect(captureDegradation).not.toHaveBeenCalled();
+
+        dialog.open = false;
+        // The last floor's engine has nothing to say about this one.
+        call(scene, 'reportHeldRound', { loopDiagnostics: () => loop });
+        expect(captureDegradation).not.toHaveBeenCalled();
+
+        call(scene, 'reportHeldRound', engine);
+        expect(warn).toHaveBeenCalledExactlyOnceWith(expect.any(String), loop);
+        expect(captureDegradation).toHaveBeenCalledExactlyOnceWith(
+            'dungeon/round-held', 'A dungeon round is held at world-phase > world-phase > faint', {}, 'warning', { loop },
+        );
+        warn.mockRestore();
+    });
+
     it('advances tutorial stairs through the ordinary rebuild instead of the boss or exit', async () => {
         const { scene } = fixture();
         const advance = vi.spyOn(scene as unknown as { advanceFloor(): Promise<void> }, 'advanceFloor').mockResolvedValue();

@@ -677,6 +677,9 @@ Four visual states, and **none of them is carried by color alone** (SC 1.4.1)
     never passed this player's gate and counts too. A run that stands on no
     region (the Pit, a raid, a seeded run, a story run) leaves the marker
     where it was.
+  - *The dungeon beside it.* A run launched from the square also records its
+    dungeon (`pmd.worldMap.lastDungeon`, same rules), and the gate opens on
+    it next time (doc 69 §4).
   - *The fallback.* When nothing has been set out to yet in this slot on this
     device, or the kept region is one the save has not arrived in, it is the
     furthest region in config order that `isRegionArrived()` reports
@@ -1140,8 +1143,9 @@ Stated because a map looks like it should change more than it does:
 - **No new persistence and no save migration.** Every state the map draws is
   derived from `unlockedIds`, `arrivedRegionIds` and `clearedIds`. *One
   exception since 2026-12-22:* "you are here" (§5) is one localStorage key per
-  save slot, `pmd.worldMap.here`. It stays on the device and is not synced,
-  so there is still no save field and no migration.
+  save slot, `pmd.worldMap.here`, and since 2026-12-23 the dungeon last
+  entered is another, `pmd.worldMap.lastDungeon`. Both stay on the device and
+  are not synced, so there is still no save field and no migration.
 - **No server call.** Doc 21 §6's offline rule holds structurally: the config
   module is dependency-free and the art is a static file.
 - **The flat list does not go away** (§7.1).

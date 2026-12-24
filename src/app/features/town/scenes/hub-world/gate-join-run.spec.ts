@@ -70,6 +70,7 @@ function standIn(options: StandInOptions = {}) {
         startRaidRun: vi.fn(() => options.raidReachable ?? true),
         setResume: vi.fn(),
         setJoinFloor: vi.fn(),
+        isArenaFloor: () => false,
         setJoiningInProgress: vi.fn(),
         setMissionPlan: vi.fn(),
         setSharedMissions: vi.fn(),

@@ -11,6 +11,12 @@
  * header) against the manifest's grid, by `atlasGeometryFaults`, the rule
  * `atlas-geometry.spec.ts` pins.
  *
+ * It also lists every direction a sheet truly lacks, read off its atlas
+ * (`atlasDirectionGaps`), with whether the picture is tall enough to hold the
+ * row anyway, and counts the manifests' `available_directions` that disagree
+ * with their atlas. That list is not a gap: 391 of them leave out drawn rows
+ * (2026-12-24, `sheet-directions.ts`).
+ *
  * It prints the broken files as a markdown table: those are files for the
  * asset pipeline to re-publish, never something for the game to work
  * around. A broken file is one whose JSON does not tile its sheet at the
@@ -28,6 +34,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 import {
+    atlasDirectionGaps,
+    atlasDirections,
     atlasGeometryFaults,
     describeAtlasFaults,
     type AtlasGeometryFault,
@@ -73,6 +81,18 @@ interface Finding {
     jsonIsGrid: boolean;
     faults: AtlasGeometryFault[];
     verdict: Verdict;
+}
+
+/** A sheet of several rows whose atlas lacks some of the eight. */
+interface DirectionGap {
+    dex: string;
+    species: string;
+    variant: string;
+    animation: string;
+    layer: 'Anim' | 'Shadow';
+    lacks: string[];
+    /** The PNG's height in rows; null under `--no-images`. */
+    pictureRows: number | null;
 }
 
 /**
@@ -178,6 +198,9 @@ interface AuditRun {
     manifests: number;
     checked: number;
     findings: Finding[];
+    directionGaps: DirectionGap[];
+    /** Anim sheets whose manifest list is not the rows their atlas has. */
+    wrongLists: number;
     unreachable: string[];
 }
 
@@ -207,8 +230,6 @@ async function scan(): Promise<AuditRun> {
         for (const [variantId, variant] of Object.entries(manifest.variants)) {
             const rel = `sprites/${dex}/${variant.metadata?.path ?? variantId}/`;
             for (const [animation, spec] of Object.entries(variant.animations)) {
-                // The sprite manager registers nothing for an empty direction list.
-                if (spec.available_directions && spec.available_directions.length === 0) continue;
                 for (const layer of ['Anim', 'Shadow'] as const) {
                     const file = spec.files[layer];
                     if (!file) continue;
@@ -228,7 +249,9 @@ async function scan(): Promise<AuditRun> {
     }
 
     const findings: Finding[] = [];
+    const directionGaps: DirectionGap[] = [];
     const unreachable: string[] = [];
+    let wrongLists = 0;
     let checked = 0;
     await pool(jobs, async job => {
         const [atlas, png] = await Promise.all([
@@ -240,7 +263,25 @@ async function scan(): Promise<AuditRun> {
             unreachable.push(job.json);
             return;
         }
-        const faults = atlasGeometryFaults(`${job.animation}-${job.layer}`, job.spec, atlas.body, png?.size);
+        const prefix = `${job.animation}-${job.layer}`;
+        const lacks = atlasDirectionGaps(prefix, atlas.body);
+        if (lacks.length > 0) {
+            directionGaps.push({
+                dex: job.dex,
+                species: job.species,
+                variant: job.variant,
+                animation: job.animation,
+                layer: job.layer,
+                lacks,
+                pictureRows: png ? png.size.h / job.spec.frame_height : null,
+            });
+        }
+        const listed = job.spec.available_directions;
+        const drawn = atlasDirections(prefix, atlas.body);
+        if (job.layer === 'Anim' && listed && (listed.length !== drawn.length || drawn.some(d => !listed.includes(d)))) {
+            wrongLists++;
+        }
+        const faults = atlasGeometryFaults(prefix, job.spec, atlas.body, png?.size);
         if (faults.length === 0) return;
         findings.push({
             dex: job.dex,
@@ -261,18 +302,23 @@ async function scan(): Promise<AuditRun> {
         });
     });
 
-    return { manifests: manifests.size, checked, findings, unreachable };
+    return { manifests: manifests.size, checked, findings, directionGaps, wrongLists, unreachable };
 }
 
 const from = option('--from');
 const run: AuditRun = from ? (JSON.parse(readFileSync(from, 'utf8')) as AuditRun) : await scan();
 const { checked, findings, unreachable } = run;
+// A run saved before 2026-12-24 has neither.
+const directionGaps = run.directionGaps ?? [];
+const wrongLists = run.wrongLists ?? 0;
 for (const f of findings) f.verdict = atlasVerdict(f);
 
-const order = (a: Finding, b: Finding) =>
+type SheetId = Pick<Finding, 'dex' | 'variant' | 'animation' | 'layer'>;
+const order = (a: SheetId, b: SheetId) =>
     a.dex.localeCompare(b.dex) || a.variant.localeCompare(b.variant) ||
     a.animation.localeCompare(b.animation) || a.layer.localeCompare(b.layer);
 findings.sort(order);
+directionGaps.sort(order);
 unreachable.sort();
 
 const day = (stamp: string | null) => (stamp ? new Date(stamp).toISOString().slice(0, 10) : '?');
@@ -286,6 +332,8 @@ if (flag('--json')) {
         `${run.manifests} manifests, ${checked} atlases checked (Anim + Shadow, every coat and animation),` +
             ` ${checkImages ? 'PNG headers read' : 'PNG headers NOT read (--no-images)'}.`,
         `${findings.length} atlases break the manifest's grid; ${unreachable.length} atlas JSONs were not on the CDN.`,
+        `${directionGaps.length} sheets lack a direction their atlas should have; ${wrongLists} manifest lists` +
+            ' (`available_directions`) are not the rows their atlas has, and the game does not read those.',
         '',
         'Rule: `atlasGeometryFaults` (`src/app/features/dungeon/lib/dungeon-player/atlas-geometry.ts`).',
         'Every row is an ASSET fix, to re-publish on the CDN; the game cuts frames where the JSON says and does not work around it.',
@@ -314,6 +362,15 @@ if (flag('--json')) {
                 `| ${f.dex} | ${f.species} | ${f.variant} | ${f.animation} | \`${f.json}\` | ${f.grid} |` +
                     ` ${size(f.jsonSize)} | ${size(f.imageSize)} | ${describeAtlasFaults(f.faults)} |` +
                     ` ${day(f.lastModifiedJson)} | ${day(f.lastModifiedImage)} |`,
+            );
+        }
+    }
+    if (directionGaps.length) {
+        lines.push('', '## Directions a sheet lacks', '');
+        lines.push('| dex | species | coat | animation | layer | lacks | rows in the picture |', '|---|---|---|---|---|---|---|');
+        for (const g of directionGaps) {
+            lines.push(
+                `| ${g.dex} | ${g.species} | ${g.variant} | ${g.animation} | ${g.layer} | ${g.lacks.join(', ')} | ${g.pictureRows ?? '?'} |`,
             );
         }
     }

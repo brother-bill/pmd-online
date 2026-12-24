@@ -11,7 +11,8 @@ import { ColosseumHudComponent } from './colosseum-hud.component';
 /**
  * Pausing a bout from the HUD (owner 2026-10-27): the top bar's Pause
  * button (pressed while paused), P on the keyboard, and Escape when it has
- * nothing to close; a PAUSED card with Resume while the bout waits. The
+ * nothing to close; a PAUSED card with Resume while the bout waits. A bout
+ * starting puts focus on the button when nothing else has it. The
  * scene is the actions' far end; here it just records what was asked.
  */
 
@@ -58,6 +59,68 @@ function key(k: string): KeyboardEvent {
     document.dispatchEvent(event);
     return event;
 }
+
+describe('ColosseumHudComponent: focus as a bout starts', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+        TestBed.resetTestingModule();
+        document.body.innerHTML = '';
+    });
+
+    /** Between bouts, with focus on nothing, then the bout starts. */
+    function start(before: (m: ReturnType<typeof mount>) => void = () => undefined): ReturnType<typeof mount> {
+        const m = mount();
+        m.store.setStage('placing');
+        m.fixture.detectChanges();
+        (document.activeElement as HTMLElement | null)?.blur();
+        expect(document.activeElement).toBe(document.body);
+        before(m);
+        m.store.setStage('watching');
+        m.fixture.detectChanges();
+        return m;
+    }
+
+    it('focus on nothing goes to Pause, at every bout', () => {
+        const { fixture, store, root } = start();
+        expect(toggle(root)).not.toBeNull();
+        expect(document.activeElement).toBe(toggle(root));
+
+        store.setStage('settled');
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(document.body);
+        store.setStage('watching');
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(toggle(root));
+    });
+
+    it('a control that has focus keeps it', () => {
+        const { root } = start(m => m.root.querySelector<HTMLElement>('[data-testid=colosseum-log-toggle]')!.focus());
+        expect(document.activeElement).toBe(root.querySelector('[data-testid=colosseum-log-toggle]'));
+    });
+
+    it('focus lost later in the bout is not pulled back to Pause', () => {
+        const { fixture, store, root } = start();
+        toggle(root)!.blur();
+        store.setWatch({ ...WATCH, turn: 5 });
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it('the Enter that started the bout, still held, does not press Pause; the next one does', () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { root } = start();
+        const press = (type: 'keydown' | 'keyup', repeat = false): boolean => {
+            const event = new KeyboardEvent(type, { key: 'Enter', repeat, bubbles: true, cancelable: true });
+            toggle(root)!.dispatchEvent(event);
+            // `defaultPrevented` is the browser's click on Enter called off.
+            return !event.defaultPrevented;
+        };
+        vi.setSystemTime(Date.now() + 5000);
+        expect(press('keydown', true)).toBe(false);
+        press('keyup');
+        expect(press('keydown')).toBe(true);
+    });
+});
 
 describe('ColosseumHudComponent — pausing a bout', () => {
     afterEach(() => {

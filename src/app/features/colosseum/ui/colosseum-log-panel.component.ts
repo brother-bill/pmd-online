@@ -112,7 +112,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .lede,
             .empty {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 color: #c9d4e8;
             }
@@ -132,7 +132,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 display: flex;
                 flex-direction: column;
                 gap: 4px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
             .line {
@@ -187,7 +187,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .jump {
                 flex: none;
                 align-self: center;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
             }
             .line.turn {
                 margin-top: 8px;
@@ -196,7 +196,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .turn {
                 color: var(--pmd-gold, #f8d030);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
             .line.faint .text,
             .line.ko .text {
@@ -223,7 +223,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 border-radius: 3px;
                 text-align: center;
                 color: #fff;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
             .chip.red {
                 background: #b8322a;
@@ -232,7 +232,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 background: #2d5fc4;
             }
             .tag {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 padding: 1px 4px;
                 border-radius: 3px;
                 border: 1px solid currentColor;

@@ -135,6 +135,14 @@ function fakeStore(inventory: { itemKey: string; count: number; sticky?: boolean
             if (slot.count <= 0) inventory.splice(inventory.indexOf(slot), 1);
             return took;
         },
+        /** The bag UI's own verb: one whole slot, never a sticky one. */
+        removeInventorySlot(index: number) {
+            const slot = inventory[index];
+            if (!slot || slot.sticky) return null;
+            inventory.splice(index, 1);
+            return slot;
+        },
+        takeChosenStack: () => undefined,
         runMoney: () => money,
         earnRunMoney(amount: number) {
             money = Math.max(0, money + amount);
@@ -1265,5 +1273,217 @@ describe('kecleon shop — stepping from the carpet onto a thrown ware', () => {
         expect(store.unpaidItems()).toEqual([]);
         expect(store.looseCount(APPLE)).toBe(0);
         expect(lying(state, DOOR)).toMatchObject({ itemKey: APPLE });
+    });
+});
+
+/**
+ * In-game report, 2026.12.24 (build 705654a80): wares picked up by walking
+ * over them, put down again for lack of money, and the pay-up sheet opened
+ * on every step after leaving. That build asked on every step while anything
+ * was owed (once per departure since 33f4b5222), and what was still owed was
+ * the ware the player had PLACED: only Sell put a held ware back, while the
+ * bag's Place laid it on the carpet as plain loot and left it on the ledger,
+ * so the stairs still made a thief of a player carrying nothing.
+ */
+describe('kecleon shop — a held ware put down with Place', () => {
+    const THORN = 'iron_thorn';
+
+    function placeHarness(choice: ShopCheckoutChoice = 'put-back') {
+        const h = harness();
+        h.state.setShopItemAt(3, 3, APPLE, 1, 60);
+        const position = { x: 0, y: 0 };
+        const settled: { x: number; y: number }[][] = [];
+        let asked = 0;
+        const engine = Object.assign(Object.create(TurnEngine.prototype) as object, {
+            store: h.store,
+            dungeonState: h.state,
+            playerAdapter: { position },
+            addMessage: (line: string | { key: string }) =>
+                void h.store.messages.push(typeof line === 'string' ? line : line.key),
+            recordShopCheckoutBoundary: () => undefined,
+            isWalkable: () => true,
+            onShopCheckoutPrompt: async () => {
+                asked++;
+                return choice;
+            },
+            onShopDebtSettled: (_action: string, items: { from: { x: number; y: number } }[]) =>
+                void settled.push(items.map(i => ({ ...i.from }))),
+        }) as unknown as { resolveShopCheckout(): Promise<void>; placeBagItem(itemKey: string): boolean };
+        const step = async (x: number, y: number) => {
+            position.x = x;
+            position.y = y;
+            const result = h.handler.checkTile(h.player, { x, y }, h.context);
+            if (result.type === 'shop-checkout') await engine.resolveShopCheckout();
+            return result;
+        };
+        /** Out of the shop by its left side, and on across the floor. */
+        const leaveShop = async () => {
+            for (const [x, y] of [[1, 3], [0, 3], [0, 4], [0, 5], [1, 5]]) await step(x, y);
+        };
+        const lying = (x: number, y: number) => {
+            const item = h.state.getTileStateAt(x, y)?.hasItem;
+            return item && !item.pickedUp ? item : null;
+        };
+        const takeStairs = () => h.handler.leaveByStairs({ x: 5, y: 5 }, h.context);
+        return { ...h, step, leaveShop, lying, takeStairs, settled, place: (key: string) => engine.placeBagItem(key), asked: () => asked };
+    }
+
+    it.each([
+        { where: 'its own tile', at: [2, 2] },
+        { where: 'another tile of the carpet', at: [3, 2] },
+    ])('on $where it is back on the shelf: no window on any step, no theft at the stairs', async ({ at: [x, y] }) => {
+        const { step, place, leaveShop, takeStairs, lying, store, asked, settled } = placeHarness();
+        await step(2, 2);
+        await step(x, y);
+
+        expect(place(ORAN)).toBe(true);
+
+        expect(store.unpaidItems()).toEqual([]);
+        expect(store.inventory()).toEqual([]);
+        expect(lying(2, 2)).toMatchObject({ itemKey: ORAN, count: 1, shopPrice: 120 });
+        if (x !== 2) expect(lying(x, y)).toBeNull();
+        expect(store.messages).toContain('dungeon.log.shop.put-back');
+        // Co-op: the host's ledger hears the ware's own tile
+        expect(settled).toEqual([[{ x: 2, y: 2 }]]);
+
+        await leaveShop();
+        expect(asked()).toBe(0);
+        takeStairs();
+        expect(store.shopHostile()).toBe(false);
+        expect(store.shopTheftValue()).toBe(0);
+    });
+
+    it('several wares put down one by one leave nothing owed', async () => {
+        const { step, place, leaveShop, store, asked } = placeHarness();
+        await step(2, 2);
+        await step(3, 3);
+        place(ORAN);
+        expect(store.unpaidItems().map(e => e.itemKey)).toEqual([APPLE]);
+        place(APPLE);
+
+        await leaveShop();
+        expect(store.unpaidItems()).toEqual([]);
+        expect(asked()).toBe(0);
+    });
+
+    it('two held wares of one item are one stack in the bag, and both go back', async () => {
+        const { state, step, place, lying, store } = placeHarness();
+        state.setShopItemAt(2, 3, ORAN, 1, 120);
+        await step(2, 2);
+        await step(2, 3);
+        expect(store.inventory()).toEqual([{ itemKey: ORAN, count: 2 }]);
+
+        place(ORAN);
+
+        expect(store.unpaidItems()).toEqual([]);
+        expect(store.inventory()).toEqual([]);
+        expect(lying(2, 2)).toMatchObject({ itemKey: ORAN, count: 1, shopPrice: 120 });
+        expect(lying(2, 3)).toMatchObject({ itemKey: ORAN, count: 1, shopPrice: 120 });
+    });
+
+    it('own copies in the same stack stay in the bag; the next Place lays them down as yours', async () => {
+        const { state, step, place, lying, store } = placeHarness();
+        store.addToInventory(THORN, 3);
+        state.setShopItemAt(3, 2, THORN, 4, 200);
+        await step(3, 2);
+        await step(2, 3);
+
+        place(THORN);
+        expect(store.unpaidItems()).toEqual([]);
+        expect(lying(3, 2)).toMatchObject({ itemKey: THORN, count: 4, shopPrice: 200 });
+        expect(store.inventory()).toEqual([{ itemKey: THORN, count: 3 }]);
+
+        place(THORN);
+        expect(store.inventory()).toEqual([]);
+        expect(lying(2, 3)).toMatchObject({ itemKey: THORN, count: 3 });
+        expect(lying(2, 3)?.shopPrice).toBeUndefined();
+    });
+
+    it('part of a stack does not go back: it stays in the bag and owed, asked about once per departure', async () => {
+        const { state, step, place, leaveShop, takeStairs, lying, store, asked } = placeHarness();
+        state.setShopItemAt(3, 2, THORN, 4, 200);
+        await step(3, 2);
+        store.removeFromInventory(THORN, 1);
+        state.setItemAt(5, 2, THORN, 1);
+
+        // Refused, so it costs no turn, and the parts are not scattered
+        expect(place(THORN)).toBe(false);
+        expect(store.messages).toContain('dungeon.log.shop.still-owed');
+        expect(store.inventory()).toEqual([{ itemKey: THORN, count: 3 }]);
+        expect(lying(3, 2)).toBeNull();
+
+        await leaveShop();
+        expect(asked()).toBe(1);
+        expect(store.unpaidItems()).toHaveLength(1);
+
+        // The missing one found: the whole stack goes back
+        await step(5, 2);
+        await step(3, 2);
+        expect(place(THORN)).toBe(true);
+        expect(store.unpaidItems()).toEqual([]);
+        expect(lying(3, 2)).toMatchObject({ itemKey: THORN, count: 4, shopPrice: 200 });
+        await leaveShop();
+        expect(asked()).toBe(1);
+        takeStairs();
+        expect(store.shopHostile()).toBe(false);
+    });
+
+    it('just outside the carpet it is not back: still owed, asked once per departure, theft at the stairs', async () => {
+        const { state, step, place, leaveShop, takeStairs, lying, store, asked } = placeHarness();
+        await step(2, 2);
+        // Thrown out and walked past, then picked up and put down out there
+        store.removeFromInventory(ORAN, 1);
+        state.setItemAt(1, 1, ORAN, 1);
+        await step(1, 2);
+        expect(asked()).toBe(1);
+        await step(1, 1);
+        expect(place(ORAN)).toBe(true);
+        expect(lying(1, 1)).toMatchObject({ itemKey: ORAN, count: 1 });
+        expect(store.unpaidItems()).toHaveLength(1);
+
+        await leaveShop();
+        expect(asked()).toBe(1);
+        takeStairs();
+        expect(store.shopHostile()).toBe(true);
+        expect(store.shopTheftValue()).toBe(120);
+    });
+
+    it('with one ware put back and one still held, the window opens for the held one', async () => {
+        const { step, place, leaveShop, store, asked } = placeHarness();
+        await step(2, 2);
+        await step(3, 3);
+        place(ORAN);
+        await step(3, 2);
+
+        await leaveShop();
+
+        expect(asked()).toBe(1);
+        // …and its Put back settles that one too
+        expect(store.unpaidItems()).toEqual([]);
+    });
+
+    it('an item of your own on the carpet is only laid down, never priced', async () => {
+        const { step, place, lying, store } = placeHarness();
+        store.addToInventory(THORN, 2);
+        await step(3, 2);
+
+        expect(place(THORN)).toBe(true);
+
+        expect(lying(3, 2)).toMatchObject({ itemKey: THORN, count: 2 });
+        expect(lying(3, 2)?.shopPrice).toBeUndefined();
+        expect(store.messages).not.toContain('dungeon.log.shop.put-back');
+    });
+
+    it('once Kecleon is hostile nothing is taken back: the ware stays stolen', async () => {
+        const { step, place, takeStairs, lying, store } = placeHarness();
+        await step(2, 2);
+        store.setShopHostile(true);
+
+        expect(place(ORAN)).toBe(true);
+
+        expect(lying(2, 2)?.shopPrice).toBeUndefined();
+        expect(store.unpaidItems()).toHaveLength(1);
+        takeStairs();
+        expect(store.shopTheftValue()).toBe(120);
     });
 });

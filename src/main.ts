@@ -3,7 +3,7 @@
 // even though it is caught (zod-jitless.ts, audit 2026-11 PMD-02).
 import './app/core/boot/zod-jitless';
 import { devToolStorage, readDevToolToggles } from './app/core/services/dev-state/dev-tool-toggles';
-import { convertFurniture, usePacks } from './app/shared/config/pack-assets';
+import { convertFurniture, usePacks, useYardPieces } from './app/shared/config/pack-assets';
 import { environment } from './environments/environment';
 import { captureBrowserAuthCallback, returnBrowserAuthCallback } from './app/core/services/auth/browser-auth-callback';
 import { CHUNK_RETRY_DELAYS_MS, inlineBootFallback } from './app/core/boot/boot-watch';
@@ -16,6 +16,7 @@ captureBrowserAuthCallback();
 const devTools = readDevToolToggles(devToolStorage());
 if (environment.packsUrl && !devTools.classicCamp) usePacks();
 if (environment.furnitureConversion || (environment.packsUrl && devTools.convertFurniture)) convertFurniture();
+if (environment.packsUrl && devTools.yardPieces) useYardPieces();
 
 // The app is dynamic-imported so the heavy chunks (Phaser, game code, CDN
 // asset loading) stay out of the first script. The pre-bootstrap password gate
