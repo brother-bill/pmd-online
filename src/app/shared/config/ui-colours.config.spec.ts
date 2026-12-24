@@ -730,6 +730,8 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         ['--pmd-warn on the panel', 'pmd-warn', PANEL],
         // The rail's "down" chip on a teammate's card, in the low-HP red.
         ['--dhud-hp-low on the panel', 'dhud-hp-low', PANEL],
+        // The leader's EXP to the next level, in the ring's color.
+        ['--dhud-exp on the panel', 'dhud-exp', PANEL],
         // The minimap's X-Ray Specs and Blinder notice, on its own panel.
         ['--pmd-gold on the panel', 'pmd-gold', PANEL],
     ];
