@@ -313,7 +313,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
             .step {
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.2;
-                min-width: 2.25em;
+                min-width: max(2.25em, var(--ui-target-min, 24px));
                 padding: 6px 8px;
             }
 

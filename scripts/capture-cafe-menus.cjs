@@ -1,21 +1,23 @@
 /**
  * Spinda's Café on every size of screen, with its menus open (owner,
  * 2026-12-24: "Make sure I can preview how this looks on all types of
- * devices/sizes with various menus open"): the title card, a day being
- * served in each layout (the clock, the day's ribbon and the counters under
- * them), the pause menu, and the Recipes page from both.
+ * devices/sizes with various menus open"): the title card, two days being
+ * served with the day's panel closed and open, the pause menu, and the
+ * Recipes page from both.
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &
- *   node scripts/capture-cafe-menus.cjs http://localhost:4201 [outDir] [lang] [size,...] [layout,...]
+ *   node scripts/capture-cafe-menus.cjs http://localhost:4201 [outDir] [lang] [size,...] [layout,...] [recipe screens]
  *
- * One browser, one size after another: about a minute a size. Writes `<size>-<what>.png` to `outDir` (default
- * `records/review/cafe-menus`). For a "before", serve a build of the commit
+ * One browser, one size after another: about a minute a size. Writes
+ * `<size>-<what>.png` to `outDir` (default `records/review/cafe-menus`). For a "before", serve a build of the commit
  * to compare with and give another outDir: a page that build has not got is
  * skipped and said.
  *
- * Beside the ribbon it MEASURES: the top bar's lowest edge in game px,
- * against `HUD_BANDS.top`, what the room keeps clear for it. Printed as
- * `ribbon`, one line per size and layout.
+ * It MEASURES the top bar's lowest edge in game px against
+ * `HUD_BANDS.top`, what the room keeps clear for it (`ribbon`), and whether
+ * the open day panel leaves the screen, cuts its text or crosses another part
+ * of the HUD, as it is and with the longest text a day can have (`panel`). A
+ * phone's compact bar has no day badge, and the run says so.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -29,17 +31,19 @@ const LANG = process.argv[4] || 'en';
 const SIZES = {
     '1920x1080': { viewport: { width: 1920, height: 1080 } },
     '1366x768': { viewport: { width: 1366, height: 768 } },
+    '1280x720': { viewport: { width: 1280, height: 720 } },
+    '1024x768': { viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true },
     '844x390': { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
     '390x844': { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
 };
 const ONLY = process.argv[5] ? process.argv[5].split(',') : Object.keys(SIZES);
-const LAYOUTS = process.argv[6] ? process.argv[6].split(',') : ['open', 'diner', 'split', 'terrace'];
+/** Layouts to serve a day in beside the default room's two, `diner`, `split` or `terrace`. */
+const LAYOUTS = process.argv[6] ? process.argv[6].split(',') : [];
 /** Any one step of the walk, at most: a step that takes longer is stuck. */
 const WAIT_MS = 20_000;
 /** Screens of the Recipes page at most: more than thirteen dishes fill. */
-const MAX_SCREENS = 12;
+const MAX_SCREENS = Number(process.argv[7] || 12);
 
-const state = page => page.evaluate(() => window.__pmdTestApi.restaurantState());
 const phase = async (page, wanted) => {
     await page.waitForFunction(want => want.includes(window.__pmdTestApi.restaurantState()?.phase), wanted, { timeout: WAIT_MS });
 };
@@ -72,6 +76,37 @@ const ribbonEdge = () => {
         return el ? Math.round((el.getBoundingClientRect().bottom - canvas.top) * perPx) : null;
     };
     return { clock: edge('.clock'), ribbon: edge('.ribbon'), badge: edge('.day-badge') };
+};
+
+/** The open day panel in CSS px: what it runs past or lies under, as it is and with the longest text a day can have. */
+const panelFit = () => {
+    const el = document.querySelector('#restaurant-day-rule');
+    const look = () => {
+        const r = el.getBoundingClientRect();
+        const faults = [];
+        if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) faults.push('off the screen');
+        if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight) faults.push('text cut off');
+        for (const other of ['app-restaurant-hud .rail', 'app-restaurant-hud .menu', 'app-chat-widget .log-head', 'app-hud-dock']) {
+            for (const box of document.querySelectorAll(other)) {
+                const b = box.getBoundingClientRect();
+                if (b.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top) faults.push(`crosses ${other}`);
+            }
+        }
+        for (const [x, y] of [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4]]) {
+            if (!el.contains(document.elementFromPoint(x, y))) faults.push(`covered at ${Math.round(x)},${Math.round(y)}`);
+        }
+        return { box: [r.left, r.top, r.right, r.bottom].map(Math.round), faults };
+    };
+    const now = look();
+    // Day 1 has the longest rule, a later day up to four dishes under its own.
+    const extra = document.createElement('span');
+    extra.className = 'note';
+    extra.textContent = 'On order today: Blaze Fritter, Leppa Smoothie, Lum Cure-All Soup and Wonder Parfait. '.repeat(2);
+    for (const a of el.attributes) if (a.name.startsWith('_ngcontent')) extra.setAttribute(a.name, '');
+    el.append(extra);
+    const longest = look();
+    extra.remove();
+    return { now, longest };
 };
 
 async function shot(page, name) {
@@ -110,6 +145,55 @@ async function openRoom(page, layout) {
     await title.waitFor({ timeout: WAIT_MS });
 }
 
+/** The doors open: past the day's card, into the service, and its pictures: the room, then the day's panel open. */
+async function serve(page, name) {
+    await page.waitForFunction(() => window.__pmdTestApi.restaurantState()?.run, undefined, { timeout: WAIT_MS });
+    const card = page.locator('app-restaurant-day-card .card');
+    await card.waitFor({ timeout: 5000 }).catch(() => undefined);
+    for (let i = 0; i < 20 && (await card.count()); i++) {
+        await page.keyboard.press('Space');
+        await card.waitFor({ state: 'detached', timeout: 1500 }).catch(() => undefined);
+    }
+    await phase(page, ['service']);
+    await page.waitForFunction(() => window.__pmdTestApi.restaurantState().tick > 140, undefined, { timeout: WAIT_MS });
+    await shot(page, name);
+    const badge = page.locator('app-restaurant-day-badge button');
+    if (!(await badge.count())) {
+        // A phone's compact bar has the day's number and no badge.
+        console.log(`${name}: no day badge on this screen`);
+        return;
+    }
+    console.log('ribbon', name, JSON.stringify(await page.evaluate(ribbonEdge)));
+    await badge.click();
+    await shot(page, `${name}-panel`);
+    console.log('panel', name, JSON.stringify(await page.evaluate(panelFit)));
+    await badge.click();
+    await badge.blur();
+    await page.mouse.move(0, 0);
+}
+
+/** The solo pause, by a real Escape held until the scene has read it. */
+async function openPause(page) {
+    const pause = page.locator('app-restaurant-pause');
+    for (let i = 0; i < 10 && !(await pause.count()); i++) {
+        await page.keyboard.down('Escape');
+        await pause.waitFor({ timeout: 1500 }).catch(() => undefined);
+        await page.keyboard.up('Escape');
+    }
+    await pause.waitFor({ timeout: WAIT_MS });
+}
+
+/** Out to the grounds by the pause's last row, and in again: the title card is up. */
+async function leave(page) {
+    await page.locator('app-restaurant-pause .menu button').last().click();
+    const ask = page.locator('.cdk-overlay-container [role=alertdialog]');
+    await ask.getByRole('button', { name: /^(Leave|Salir|でる)$/ }).click();
+    await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'DistrictNorthScene', undefined, { timeout: WAIT_MS });
+    await requirePlayerPos(page, 'the Guild Grounds');
+    await page.evaluate(() => void window.__pmdTestApi.openDistrictStation('restaurant'));
+    await page.locator('app-restaurant-title').waitFor({ timeout: WAIT_MS });
+}
+
 async function capture(browser, size, view) {
     const context = await browser.newContext({ baseURL: BASE, ...view });
     const page = await context.newPage();
@@ -146,48 +230,35 @@ async function capture(browser, size, view) {
     await waitForPlayerControl(page, WAIT_MS);
     await page.evaluate(() => void window.__pmdTestApi.openDistrictStation('restaurant'));
     await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'RestaurantScene', undefined, { timeout: WAIT_MS });
-    await page.locator('app-restaurant-title').waitFor({ timeout: WAIT_MS });
     const title = page.locator('app-restaurant-title');
+    await title.waitFor({ timeout: WAIT_MS });
+
+    // Day 1, and a won day planted from it: the title card then has a run to
+    // continue, and its Recipes page leads with that run's own menu.
+    await title.locator('.menu button[data-choice=new], .menu button.lead').first().click();
+    await serve(page, `${size}-day-1`);
+    const planted = await page.evaluate(() => window.__pmdTestApi.restaurantPlantRun());
+    if (!planted) throw new Error(`${size}: no run was planted`);
+    await openPause(page);
+    await leave(page);
     await shot(page, `${size}-title`);
     await recipes(page, 'app-restaurant-title', `${size}-recipes-title`);
 
-    const phone = view.isMobile === true;
-    for (const layout of phone ? LAYOUTS.slice(0, 1) : LAYOUTS) {
-        if (layout !== 'open') await openRoom(page, layout);
-        await title.locator('.menu button.lead').click();
-        await page.waitForFunction(() => window.__pmdTestApi.restaurantState()?.run, undefined, { timeout: WAIT_MS });
-        const card = page.locator('app-restaurant-day-card .card');
-        for (let i = 0; i < 20 && (await card.count()); i++) {
-            await page.keyboard.press('Space');
-            await page.evaluate(() => new Promise(r => requestAnimationFrame(r)));
-            await card.waitFor({ state: 'detached', timeout: 1500 }).catch(() => undefined);
-        }
-        await phase(page, ['service']);
-        await page.waitForFunction(() => window.__pmdTestApi.restaurantState().tick > 420, undefined, { timeout: WAIT_MS });
-        await shot(page, `${size}-day-${layout}`);
-        if (!phone) console.log('ribbon', size, layout, JSON.stringify(await page.evaluate(ribbonEdge)));
-        const pause = page.locator('app-restaurant-pause');
-        for (let i = 0; i < 10 && !(await pause.count()); i++) {
-            await page.keyboard.down('Escape');
-            await pause.waitFor({ timeout: 1500 }).catch(() => undefined);
-            await page.keyboard.up('Escape');
-        }
-        if (layout === LAYOUTS[0]) {
-            await shot(page, `${size}-pause`);
-            await recipes(page, 'app-restaurant-pause', `${size}-recipes-pause`);
-        }
-        console.log('phase', size, layout, (await state(page)).phase);
-        // Out to the grounds and in again: a run given up leaves the room as it was.
-        await pause.locator('.menu button').last().click();
-        await page.locator('.cdk-overlay-container [role=alertdialog] button').filter({ hasText: /./ }).last().waitFor();
-        await page.evaluate(() => {
-            const ask = document.querySelector('.cdk-overlay-container [role=alertdialog]');
-            const yes = [...ask.querySelectorAll('button')].find(b => /^(Leave|Salir|でる)$/.test(b.textContent.trim()));
-            yes.click();
-        });
-        await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'DistrictNorthScene', undefined, { timeout: WAIT_MS });
-        await page.evaluate(() => void window.__pmdTestApi.openDistrictStation('restaurant'));
-        await title.waitFor({ timeout: WAIT_MS });
+    // Day 2 of it, with its real menu.
+    await title.locator('.menu button.lead').click();
+    await page.locator('app-restaurant-planning button.primary').click({ timeout: WAIT_MS });
+    await serve(page, `${size}-day-2`);
+    await openPause(page);
+    await shot(page, `${size}-pause`);
+    await recipes(page, 'app-restaurant-pause', `${size}-recipes-pause`);
+    await leave(page);
+
+    for (const layout of LAYOUTS) {
+        await openRoom(page, layout);
+        await title.locator('.menu button[data-choice=new]').click();
+        await serve(page, `${size}-day-${layout}`);
+        await openPause(page);
+        await leave(page);
     }
     await context.close();
 }
