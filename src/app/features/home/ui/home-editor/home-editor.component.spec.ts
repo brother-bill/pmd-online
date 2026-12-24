@@ -1423,7 +1423,7 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         // A touch landscape screen anchors the dock top-right while its
         // touch buttons are up (TouchDeckService.corners), so the
         // reserve moves to the panel's top there.
-        const landscape = /@media \(hover: none\) and \(pointer: coarse\) and \(orientation: landscape\) \{\s*:host\(\.deck-corners\) \.palette-frame \{([^}]*)\}/.exec(
+        const landscape = /@media \(hover: none\) and \(pointer: coarse\) and \(orientation: landscape\) \{\s*:host\(\.deck-corners:not\(\.docked\)\) \.palette-frame \{([^}]*)\}/.exec(
             EDITOR_SOURCE,
         );
         expect(landscape, 'no touch landscape rule').not.toBeNull();

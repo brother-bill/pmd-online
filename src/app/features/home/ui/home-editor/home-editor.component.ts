@@ -755,11 +755,11 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                reserve moves to this panel's top, and its reach is measured
                from that edge. Same query as TOUCH_DEVICE_QUERY. */
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                :host(.deck-corners) .palette-frame {
+                :host(.deck-corners:not(.docked)) .palette-frame {
                     top: calc(16px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
                     bottom: calc(16px + env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
                 }
-                :host(.deck-corners) .palette-frame.bag-shut {
+                :host(.deck-corners:not(.docked)) .palette-frame.bag-shut {
                     bottom: auto;
                 }
             }
