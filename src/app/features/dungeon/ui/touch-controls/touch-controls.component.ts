@@ -1095,6 +1095,7 @@ export class TouchControlsComponent {
      */
     private updateStick(x: number, y: number, gameplay: readonly [number, number] = [x, y]): void {
         if (x === 0 && y === 0) this.activeNotch.set(null);
+        // First: ngx-ui presses no stick direction while this one is off center (touch-menu-stick.ts).
         setPadStick(gameplay[0], gameplay[1]); // gameplay movement (analog in town, notched on a floor)
         this.gamepad.setVirtualStick(x, y); // move-wheel spoke flicks
         this.syncMenuDpad(x, y); // menu navigation
