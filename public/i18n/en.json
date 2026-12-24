@@ -13293,7 +13293,8 @@
                     "lose": "Defeat",
                     "draw": "A draw!"
                 },
-                "prize": "+{{amount}} P to the purse."
+                "prize": "+{{amount}} P to the purse.",
+                "topDamage": "{{species}} did the most damage: {{amount}}."
             },
             "refusal": {
                 "liveRun": "You already have a run going.",

@@ -11424,7 +11424,8 @@
                     "lose": "Derrota",
                     "draw": "¡Empate!"
                 },
-                "prize": "+{{amount}} P a la bolsa."
+                "prize": "+{{amount}} P a la bolsa.",
+                "topDamage": "{{species}} fue quien más daño hizo: {{amount}}."
             },
             "refusal": {
                 "liveRun": "Ya tienes una partida en curso.",
