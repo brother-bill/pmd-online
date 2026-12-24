@@ -639,6 +639,11 @@ describe('GiftsDialogComponent', () => {
             expect(text(root, '.letter-body')).toBe('Thank you. We looked into it.');
         });
 
+        it('says a player report in Spanish with the report form\'s own word', async () => {
+            const { root } = await setup({ mode: 'arrival', gifts: [playerReport('chat')] }, { instant: esInstant });
+            expect(text(root, 'h3.about')).toMatch(/^Sobre la denuncia que enviaste el .*2026/);
+        });
+
         it('every reason a player report can carry has words in the pack', async () => {
             for (const reason of PLAYER_REPORT_REASONS) {
                 const { root } = await setup({ mode: 'arrival', gifts: [playerReport(reason)] }, { instant: esInstant });

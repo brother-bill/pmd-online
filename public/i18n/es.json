@@ -6950,7 +6950,7 @@
             "answers": {
                 "ticket": "Sobre tu informe n.º {{number}}",
                 "youWrote": "Escribiste:",
-                "playerReport": "Sobre el informe de jugador que enviaste el {{date}}",
+                "playerReport": "Sobre la denuncia que enviaste el {{date}}",
                 "reasonStory": "Una historia que compartió"
             },
             "letter": {
