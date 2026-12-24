@@ -23407,7 +23407,7 @@
             "actsBack": "Earlier buttons",
             "actsOn": "More buttons",
             "fineInfo": "Fine steps: every nudge and turn is much smaller",
-            "choose": "Click a piece in the room to see it here."
+            "choose": "Choose a piece in the room to see it here."
         },
         "leave": {
             "title": "Save your changes?",
@@ -23599,7 +23599,7 @@
             "kindInfo": "What this room is for. \"Decorate for me\" fills it with furniture of this type. It changes nothing else.",
             "size": "Size",
             "sizeInfo": "Half a meter a press. A wall between two rooms moves for both of them.",
-            "wallsInfo": "Choose a wall here, or click it in the room. Each side of a wall can have its own look.",
+            "wallsInfo": "Choose a wall here, or in the room. Each side of a wall can have its own look.",
             "slide": "Move the opening"
         },
         "roomBack": "Previous room: {{name}}",

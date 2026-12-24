@@ -23036,7 +23036,7 @@
             "actsBack": "Botones anteriores",
             "actsOn": "Más botones",
             "fineInfo": "Pasos finos: cada movimiento y giro es mucho menor",
-            "choose": "Haz clic en un mueble de la sala para verlo aquí."
+            "choose": "Elige un mueble de la sala para verlo aquí."
         },
         "leave": {
             "title": "¿Guardar los cambios?",
@@ -23228,7 +23228,7 @@
             "kindInfo": "Para qué sirve esta sala. «Decorar por mí» la llena con muebles de este tipo. No cambia nada más.",
             "size": "Tamaño",
             "sizeInfo": "Medio metro por pulsación. Una pared entre dos salas se mueve para ambas.",
-            "wallsInfo": "Elige una pared aquí o haz clic en ella en la sala. Cada lado de una pared puede tener su propio aspecto.",
+            "wallsInfo": "Elige una pared aquí o en la sala. Cada lado de una pared puede tener su propio aspecto.",
             "slide": "Mover la abertura"
         },
         "roomBack": "Sala anterior: {{name}}",

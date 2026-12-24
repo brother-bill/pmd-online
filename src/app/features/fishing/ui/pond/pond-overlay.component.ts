@@ -430,6 +430,11 @@ export type PondPanel = 'log' | 'rods';
             .unseen {
                 opacity: 0.7;
             }
+            /* What opens a rod takes half the row at most, so what the rod does stays readable. */
+            .rod-row .stat {
+                max-width: 45%;
+                text-align: end;
+            }
             .rod-row.locked {
                 opacity: 0.6;
             }
