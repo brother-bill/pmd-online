@@ -172,7 +172,10 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'poochyena-outlaw',
         titleKey: 'story.quest-title.poochyena-outlaw',
-        requires: {},
+        // Zapdos (Lv 10) keeps the floor under this job. Mt. Thunder is open
+        // from Tiny Woods on, so without this the board sends a team there
+        // before the guild does (`ACT1_DESK_LEADS`: Frosty Forest first).
+        requires: { dungeonCleared: 'frosty-forest' },
         intro: [
             'story.quest.poochyena-outlaw.intro.1',
             'story.quest.poochyena-outlaw.intro.2',

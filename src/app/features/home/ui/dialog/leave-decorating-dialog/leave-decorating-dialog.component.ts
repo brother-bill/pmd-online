@@ -27,7 +27,7 @@ export type LeaveDecorating = 'save' | 'discard';
     styles: [
         `
             :host { display: block; width: 360px; max-width: 100%; }
-            .body { margin: 0 0 12px; font-size: 0.8125rem; line-height: 1.5; }
+            .body { margin: 0 0 12px; font-size: max(var(--ui-text-floor, 0px), 0.8125rem); line-height: 1.5; }
             .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
         `,
     ],

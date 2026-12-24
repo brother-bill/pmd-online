@@ -28,6 +28,7 @@ import { getItemDef } from '../../../shared/config/item-registry';
 import type { DungeonStateManager } from './dungeon-state';
 import type { DungeonTurnStore, UnpaidItem } from './turn-system/dungeon-turn.store';
 import type { AddMessage } from '../../../shared/lib/log-line/log-line';
+import type { GridPosition } from '../../../shared/types/grid';
 
 /** What the pay-up sheet came back with. */
 export type ShopCheckoutChoice = 'pay' | 'put-back' | 'steal';
@@ -76,10 +77,28 @@ export function payShopDebt(store: DungeonTurnStore): boolean {
     return true;
 }
 
+/** An item lying loose on a floor tile. */
+export interface LooseFloorItem {
+    itemKey: string;
+    count: number;
+}
+
+/** What a put-back may take off the ground, and what it does with an item in its way. */
+export interface PutBackGround {
+    /**
+     * The leader's own tile: a thrown ware lying there goes back from the
+     * ground when the bag had no room for it (player report 2026-12-23).
+     */
+    feet?: GridPosition;
+    /** `item` lay on the shelf tile `from` a ware just went back on: the caller lays it elsewhere. */
+    onDisplaced?: (item: LooseFloorItem, from: GridPosition) => void;
+}
+
 /**
  * Put the wares back where they came from: out of the bag, onto their own
  * carpet tiles, priced again. The tile is re-stocked even if something else
- * has since been dropped there — Kecleon rearranges his own shelf.
+ * has since been dropped there — Kecleon rearranges his own shelf, and
+ * `ground.onDisplaced` is told what lay there.
  *
  * A ware a Sticky Trap has glued down (doc 30 §1.2 meeting §1.4) CANNOT go
  * back — that is what stuck means — so it stays in the bag and stays on the
@@ -93,8 +112,9 @@ export function payShopDebt(store: DungeonTurnStore): boolean {
 export function putBackShopItems(
     store: DungeonTurnStore,
     dungeonState: DungeonStateManager,
+    ground: PutBackGround = {},
 ): UnpaidItem[] {
-    return store.unpaidItems().filter(entry => putBackEntry(store, dungeonState, entry));
+    return store.unpaidItems().filter(entry => putBackEntry(store, dungeonState, entry, ground));
 }
 
 /**
@@ -108,19 +128,60 @@ export function putBackShopItem(
     store: DungeonTurnStore,
     dungeonState: DungeonStateManager,
     itemKey: string,
+    ground: PutBackGround = {},
 ): UnpaidItem | null {
     return store
         .unpaidItems()
-        .find(entry => entry.itemKey === itemKey && putBackEntry(store, dungeonState, entry)) ?? null;
+        .find(entry => entry.itemKey === itemKey && putBackEntry(store, dungeonState, entry, ground)) ?? null;
+}
+
+/**
+ * Is what lies on `at` a ware the leader owes for and no longer carries: one
+ * thrown off the carpet, come to rest as a plain floor item?
+ */
+export function owedWareLiesAt(
+    store: DungeonTurnStore,
+    dungeonState: DungeonStateManager,
+    at: GridPosition,
+): boolean {
+    const item = looseItemAt(dungeonState, at);
+    if (!item) return false;
+    const owed = store
+        .unpaidItems()
+        .reduce((sum, entry) => (entry.itemKey === item.itemKey ? sum + entry.count : sum), 0);
+    return owed > store.looseCount(item.itemKey);
+}
+
+/** The unpriced item lying on a tile, or null. A quest item is not one: it is a job's. */
+function looseItemAt(dungeonState: DungeonStateManager, at: GridPosition): LooseFloorItem | null {
+    const item = dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
+    if (!item || item.pickedUp || item.shopPrice !== undefined || item.missionId !== undefined) return null;
+    return { itemKey: item.itemKey, count: item.count ?? 1 };
 }
 
 function putBackEntry(
     store: DungeonTurnStore,
     dungeonState: DungeonStateManager,
     entry: UnpaidItem,
+    ground: PutBackGround,
 ): boolean {
-    if (store.looseCount(entry.itemKey) < entry.count) return false;
-    store.removeFromInventory(entry.itemKey, entry.count);
+    const loose = store.looseCount(entry.itemKey);
+    if (loose < entry.count) {
+        const lying = ground.feet ? looseItemAt(dungeonState, ground.feet) : null;
+        if (
+            !ground.feet ||
+            lying?.itemKey !== entry.itemKey ||
+            lying.count > entry.count ||
+            loose + lying.count < entry.count
+        ) {
+            return false;
+        }
+        takeOffGround(dungeonState, ground.feet, lying);
+        if (lying.count < entry.count) store.removeFromInventory(entry.itemKey, entry.count - lying.count);
+    } else {
+        store.removeFromInventory(entry.itemKey, entry.count);
+    }
+    const inTheWay = looseItemAt(dungeonState, entry.from);
     dungeonState.setShopItemAt(
         entry.from.x,
         entry.from.y,
@@ -129,7 +190,15 @@ function putBackEntry(
         entry.price,
     );
     store.releaseUnpaid(entry.itemKey, entry.from);
+    if (inTheWay) ground.onDisplaced?.(inTheWay, entry.from);
     return true;
+}
+
+/** A pickup that skips the bag. Announced as any other, so a party's floor host hears the tile is spent. */
+function takeOffGround(dungeonState: DungeonStateManager, at: GridPosition, item: LooseFloorItem): void {
+    const own = dungeonState.getTileStateAt(at.x, at.y)?.hasItem?.own ? { own: true as const } : {};
+    dungeonState.pickUpItem(at.x, at.y);
+    EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: at.x, y: at.y, ...item, ...own });
 }
 
 /**

@@ -3,7 +3,7 @@ import { itemConfigOf } from '../../../../shared/types/dungeon-item-types';
 import { POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import type { DungeonStateManager, TileState } from '../dungeon-state';
 import type { KeeperKind } from '../../config/secret-bazaar.config';
-import { commitShopTheft } from '../kecleon-shop';
+import { commitShopTheft, owedWareLiesAt } from '../kecleon-shop';
 import { emitColumn } from '../sheets/column-vfx';
 import { chance } from '../../../../shared/lib/util/rng';
 import type { DungeonTurnStore } from './dungeon-turn.store';
@@ -202,6 +202,17 @@ export class TileInteractionHandler {
         const unpaid = this.store.unpaidItems?.() ?? [];
         if (!onCarpet && !this.checkoutAsked && unpaid.length > 0 && !this.store.shopHostile?.()) {
             this.checkoutAsked = true;
+            // A thrown ware lying on this very tile is taken first, so the
+            // sheet's Put back has it to put back. The step from the carpet
+            // onto it was a departure every time: the sheet asked, Put back
+            // found no ware in the bag, and the step back armed it again
+            // (player report 2026-12-23, "infinitely select put it back").
+            // With no room in the bag it stays here, and Put back takes it
+            // off the ground (`putBackShopItems`).
+            const tile = this.dungeonState.getTileStateAt(pos.x, pos.y);
+            if (tile && owedWareLiesAt(this.store, this.dungeonState, pos)) {
+                this.pickUpTileItem(tile, pos, context);
+            }
             return { type: 'shop-checkout' };
         }
 

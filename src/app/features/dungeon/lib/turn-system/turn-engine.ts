@@ -35,7 +35,7 @@ import {
     putBackShopItem,
     putBackShopItems,
 } from '../kecleon-shop';
-import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../kecleon-shop';
+import type { LooseFloorItem, PutBackGround, ShopCheckoutChoice, ShopCheckoutSheet } from '../kecleon-shop';
 import {
     dungeonBuyPrice,
     dungeonSellPrice,
@@ -1400,6 +1400,9 @@ export class TurnEngine implements TurnEngineContext {
     /** Party floors: did what lies on `at` come out of a player's bag? Solo has none. */
     floorItemIsGoods?: (at: GridPosition) => boolean;
 
+    /** Party floors: is what lies on `at` ANOTHER player's goods? Solo has none. */
+    floorItemIsOthers?: (at: GridPosition) => boolean;
+
     /** Wild Pokémon holding an item that came out of a player's bag (`wildPickUp`). */
     private readonly carriesGoods = new WeakSet<DungeonEntity>();
 
@@ -1562,7 +1565,7 @@ export class TurnEngine implements TurnEngineContext {
             // the debt being written off (the sheet's canPay says so too).
             this.addMessage('dungeon.log.shop.short');
         }
-        this.announceShopReturn(putBackShopItems(this.store, this.dungeonState));
+        this.returnWares(ground => putBackShopItems(this.store, this.dungeonState, ground));
         // What could not go back (thrown, eaten, stuck in the bag) is still
         // his, and the sheet is not asked again until the next departure
         // from the carpet, so say so now rather than leave a silent Put back.
@@ -1571,6 +1574,33 @@ export class TurnEngine implements TurnEngineContext {
                 item: getItemDef(entry.itemKey)?.name ?? entry.itemKey,
             });
         }
+    }
+
+    /**
+     * Run a put-back and announce it. What the player had lying on a shelf
+     * tile a ware went back on is laid on the nearest free tile, and only
+     * once the return is announced: the floor host's ledger puts the ware on
+     * that tile over whatever it held, so the drop has to come after it.
+     * Somebody else's goods stay the shelf's, as before: laid down again by
+     * us they would count as ours, past the daily limit on received goods
+     * (doc 100 §4.8).
+     */
+    private returnWares(putBack: (ground: PutBackGround) => UnpaidItem[]): UnpaidItem[] {
+        const at = this.playerAdapter.position;
+        const displaced: { item: LooseFloorItem; from: GridPosition }[] = [];
+        const returned = putBack({
+            feet: this.floorItemRefusal?.(at) ? undefined : { x: at.x, y: at.y },
+            onDisplaced: (item, from) => {
+                if (!this.floorItemIsOthers?.(from)) displaced.push({ item, from });
+            },
+        });
+        this.announceShopReturn(returned);
+        for (const { item, from } of displaced) {
+            if (this.scatterItem(item.itemKey, from, false, item.count)) continue;
+            if (this.scatterItem(item.itemKey, at, false, item.count)) continue;
+            this.store.addToInventory(item.itemKey, item.count);
+        }
+        return returned;
     }
 
     /** Wares that went back on the carpet: drawn, logged, and told to the host's ledger. */
@@ -1632,9 +1662,11 @@ export class TurnEngine implements TurnEngineContext {
         // sells one of those. A stack with some of it spent cannot go back
         // whole, and is not bought from you either: it stays owed.
         if (this.store.unpaidItems().some(entry => entry.itemKey === itemKey)) {
-            const returned = putBackShopItem(this.store, this.dungeonState, itemKey);
-            if (returned) this.announceShopReturn([returned]);
-            else this.addMessage('dungeon.log.shop.still-owed', { item: name });
+            const returned = this.returnWares(ground => {
+                const entry = putBackShopItem(this.store, this.dungeonState, itemKey, ground);
+                return entry ? [entry] : [];
+            });
+            if (returned.length === 0) this.addMessage('dungeon.log.shop.still-owed', { item: name });
             return;
         }
         const dungeonLevel = this.shopDungeonLevel();

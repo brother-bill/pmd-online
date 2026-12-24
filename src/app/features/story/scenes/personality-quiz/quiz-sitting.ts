@@ -102,8 +102,8 @@ export const QUIZ_STARTER_SPECIES: readonly string[] = [...new Set(Object.values
  * so the quiz never suggests one and its results, its fairness simulation
  * and the register's `NATURE_STARTERS` are the table's alone. A hero chosen
  * from here carries no nature, like any pick outside the verdict's three, and
- * its gender is rolled from the species (`starterGender`, a species the
- * table never names). The deviation is written up in
+ * the gender its tile starts on is rolled from the species (`starterGender`, a
+ * species the table never names). The deviation is written up in
  * `docs/implementation/personality-quiz-length.md`, "Starters outside the
  * table".
  */

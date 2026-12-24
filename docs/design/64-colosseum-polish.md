@@ -59,6 +59,10 @@ move names, and START covers the scoreboard.
 **Fix:** hide the pad's face buttons, R and START while a Colosseum panel is
 open. Every panel button can be tapped directly.
 
+*Built 2026-12-24, for a phone held sideways: R, the face buttons, START and
+the ! beside it (it covered the scoreboard too) are hidden from the start panel
+until you leave. The stick and L stay.*
+
 ### 3. Winning the whole run looks like winning bout 1 (medium)
 
 I won the Final with the double-or-nothing bet on, for 5,300 P. The game showed
@@ -75,7 +79,8 @@ the air and the beaten Pokémon still standing.
 **Fix:** hold on the winners for about 1.5 s after every last blow. After the
 Final, show a Champion screen with your six Pokémon, the payout added up line by
 line, and the gong and the crowd. After other bouts, add one line naming the
-Pokémon that did the most damage.
+Pokémon that did the most damage. *Built 2026-12-24: the hold on the winners
+(`winnersHoldMs`), which any press skips.*
 
 ### 4. Fights end before you can watch or do anything (small)
 
@@ -129,6 +134,10 @@ again, and the reference player now wins 70, 63, 61, 60, 57 and 47% of bouts
 1 to 6. One money target of the check still failed (`restart2` loses Poké),
 because of the 100 Poké fee, not the levels. The owner dropped that target the
 same day, and the check passes.
+
+**Guard built 2026-12-24** (`retune-guard`): a unit test now fails when the
+opponent file changes and the check has not been run on it
+([doc 64 §13.2](64-colosseum.md)).
 
 ### 6. Cash out ends the run on one press (small)
 
@@ -208,7 +217,7 @@ the manual: 1,416 words, about seven screens, inside the wiki.
 **Fix:** on each card, add a short line such as "Strong against Vigoroth" or
 "Weak to Vigoroth", in words and not as odds. Before a bout, show both teams side
 by side as faces and types, with moves on demand. Open the manual on a half-page
-summary.
+summary. *Built 2026-12-24: the manual's summary.*
 
 ### 12. Scoreboard and header words that mislead (small)
 

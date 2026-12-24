@@ -285,6 +285,9 @@ export class ColosseumPresenter {
     /** Numbers popped this bout, merges included (the frame report's `numbersShown`). */
     private numbersShown = 0;
     private frameTimes: number[] = [];
+    /** Bodies knocked out and still spinning or fading, and who waits for the last of them (`lastFall`). */
+    private readonly falling = new Set<Fighter>();
+    private fallWaiters: (() => void)[] = [];
     private destroyed = false;
     private stopRequested = false;
     /** Paused playback: turns and waves wait here. */
@@ -1046,7 +1049,9 @@ export class ColosseumPresenter {
             f.statuses = [];
             this.badges.get(f.id)?.setStatuses([]);
             const targets = [f.sprite, f.shadow, f.ring, f.glow].filter(Boolean) as Phaser.GameObjects.Components.Alpha[];
-            const fade = () => void this.scene.tweens.add({ targets, alpha: 0, duration: 320, ease: 'Quad.easeIn' });
+            this.falling.add(f);
+            const fade = () =>
+                void this.scene.tweens.add({ targets, alpha: 0, duration: 320, ease: 'Quad.easeIn', onComplete: () => this.fallen(f) });
             // One turn on the spot first, at the bout's speed; the bout plays on.
             const standing = () => this.fighters.get(f.id) === f && !!f.sprite?.scene;
             const spin = f.driver && !this.opts.reducedMotion
@@ -1067,6 +1072,22 @@ export class ColosseumPresenter {
             this.barsDirty = true;
             this.changed();
         }
+    }
+
+    /** `f` has finished its fall: the last one lets `lastFall` go. */
+    private fallen(f: Fighter): void {
+        this.falling.delete(f);
+        if (this.falling.size > 0) return;
+        for (const resolve of this.fallWaiters.splice(0)) resolve();
+    }
+
+    /**
+     * Resolves once every knocked-out body has spun and faded (now, when
+     * none is falling). It runs on the scene's clock, so it never resolves
+     * once the scene has stopped: race it against leaving.
+     */
+    lastFall(): Promise<void> {
+        return this.falling.size === 0 ? Promise.resolve() : new Promise(resolve => this.fallWaiters.push(resolve));
     }
 
     // ─── Numbers ───────────────────────────────────────────────────────────
@@ -1606,6 +1627,7 @@ export class ColosseumPresenter {
             f.glow.destroy();
         }
         this.fighters.clear();
+        this.falling.clear();
         for (const rig of this.badges.values()) rig.destroy();
         this.badges.clear();
         this.bars.clear();

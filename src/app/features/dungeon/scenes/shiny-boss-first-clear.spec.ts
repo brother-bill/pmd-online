@@ -23,7 +23,8 @@ import { DungeonScene } from './dungeon.scene';
  * A shiny boss also asks to join on the player's first clear of its dungeon
  * (owner, 2026-12-23; doc 03 §2): the next run rolls a new coat, so the
  * player could not go back for it. A plain boss still asks on a revisit only,
- * on the shared roll.
+ * on the shared roll. In a boss that fights as a group only the shiny members
+ * ask, each once, and a plain one never does.
  *
  * Every case runs the scene's real settlement (`returnToHub`) into the real
  * `BossFloor.maybeRecruitBoss`, over the real run service and the database's
@@ -32,7 +33,7 @@ import { DungeonScene } from './dungeon.scene';
  */
 
 const DEF = getDungeonById('mt-thunder')!;
-const SWARM = getDungeonById('tiny-woods')!;
+const GROUP = getDungeonById('tiny-woods')!;
 
 const seedWhere = (def: DungeonDef, asks: (roll: number) => boolean): number => {
     for (let seed = 1; ; seed++) if (asks(bossRecruitRoll(seed * 7919, def.id))) return seed * 7919;
@@ -49,9 +50,14 @@ interface ClearOptions {
     def?: DungeonDef;
     seed?: number;
     shiny?: boolean;
-    accept?: boolean;
+    /** Which members of a group are shiny; `shiny` is slot 0. */
+    shinySlots?: readonly number[];
+    /** One answer for every offer, or one an offer in turn. */
+    accept?: boolean | readonly boolean[];
     passed?: boolean;
     full?: boolean;
+    /** Room on the roster for this many more. */
+    room?: number;
     owned?: boolean;
     party?: boolean;
     raid?: boolean;
@@ -102,10 +108,10 @@ function device(cleared: readonly string[] = []) {
             grants: { grant: async (g: { source: string }) => void steps.push(`grant:${g.source}`) },
             crafting: { load: async () => new Set<string>(), learn: async () => [] },
             saveService: {
-                hasBossRecruit: async () => options.owned === true,
+                hasBossRecruit: async (species: string) => options.owned === true || roster.some(p => p.species === species),
                 getProfile: async () => ({ rankPoints: 0 }),
                 getLeader: async () => ({ heldItem: '' }),
-                canAddToRoster: async () => options.full !== true,
+                canAddToRoster: async () => options.full !== true && roster.length < (options.room ?? Infinity),
                 addToRoster: async (species: string, _level: number, o: { shiny?: boolean }) => {
                     roster.push({ species, shiny: o.shiny === true });
                     return {};
@@ -124,7 +130,8 @@ function device(cleared: readonly string[] = []) {
                 confirm: async (o: { title: string }) => {
                     steps.push('offer');
                     offers.push(o.title);
-                    return options.accept !== false;
+                    const { accept } = options;
+                    return typeof accept === 'object' ? accept[offers.length - 1] : accept !== false;
                 },
                 open: (component: unknown) => {
                     const results = component === ExpeditionResultsDialogComponent;
@@ -142,7 +149,7 @@ function device(cleared: readonly string[] = []) {
             cleanupTurnSystem: () => undefined, refundUnsentItems: () => undefined, changeScene: () => undefined,
         });
         const boss = (scene as unknown as { bossFloor: BossFloor }).bossFloor;
-        boss.guardianShiny = options.shiny === true;
+        boss.shinySlots = options.shinySlots ?? (options.shiny ? [0] : []);
         boss.bossPassedWithoutFight = options.passed === true;
         const raidReward = vi.spyOn(boss, 'maybeClaimRaidReward').mockResolvedValue(undefined);
         const settled = (scene as unknown as { returnToHub(): Promise<void> }).returnToHub();
@@ -215,8 +222,6 @@ describe('a revisit is as it was', () => {
 
 describe('who never asks, shiny or not', () => {
     it.each([
-        ['a swarm boss on a first clear', [], { def: SWARM }],
-        ['a swarm boss on a revisit', [SWARM.id], { def: SWARM }],
         ['a boss passed without a fight on a first clear', [], { passed: true }],
         ['a boss passed without a fight on a revisit', [DEF.id], { passed: true }],
         ['a story run', [], { storyRun: true }],
@@ -232,6 +237,88 @@ describe('who never asks, shiny or not', () => {
         const { offers, raidReward } = await d.clear({ raid: true, shiny: true });
         expect(raidReward).toHaveBeenCalledOnce();
         expect(offers).toEqual([]);
+    });
+});
+
+describe('a boss that fights as a group', () => {
+    const SHINY = { species: GROUP.boss.species, shiny: true };
+    const ASKED = seedWhere(GROUP, roll => roll < bossRecruitChance());
+    const VISITS = [['a first clear', []], ['a revisit', [GROUP.id]]] as const;
+
+    describe.each(VISITS)('on %s', (_visit, cleared) => {
+        it.each([['solo', false], ['in a party', true]] as const)('%s: only the shiny members ask, each once, and join shiny', async (_who, party) => {
+            for (const shinySlots of [[], [0], [1], [0, 1]]) {
+                const d = device(cleared);
+                const { offers, log, steps } = await d.clear({ def: GROUP, party, shinySlots, seed: ASKED });
+                expect(offers, String(shinySlots)).toEqual(shinySlots.map(() => SHINY_TITLE));
+                expect(d.roster).toEqual(shinySlots.map(() => SHINY));
+                expect(log).toEqual([]);
+                expect(steps.at(-1)).toBe('results');
+            }
+        });
+    });
+
+    it('in a party, a member who already had one is not asked by either, and is told once; solo it is asked', async () => {
+        const owned = { def: GROUP, shinySlots: [0, 1], owned: true };
+        const party = await device().clear({ ...owned, party: true });
+        expect(party.offers).toEqual([]);
+        expect(party.log).toEqual(['dungeon.log.recruit.boss-owned-party']);
+        expect((await device().clear(owned)).offers).toHaveLength(2);
+    });
+
+    it('a full roster refuses, once in the log, and one with room for one takes one', async () => {
+        const full = await device().clear({ def: GROUP, shinySlots: [0, 1], full: true });
+        expect(full.offers).toEqual([]);
+        expect(full.log).toEqual(['story.register.cap.boss']);
+
+        const d = device();
+        const one = await d.clear({ def: GROUP, shinySlots: [0, 1], room: 1 });
+        expect(one.offers).toHaveLength(1);
+        expect(one.log).toEqual(['story.register.cap.boss']);
+        expect(d.roster).toEqual([SHINY]);
+    });
+
+    it.each([
+        ['the first', [false, true]],
+        ['the second', [true, false]],
+    ] as const)('%s declined: the other one still joins', async (_which, accept) => {
+        const d = device();
+        const { offers, log } = await d.clear({ def: GROUP, shinySlots: [0, 1], accept });
+        expect(offers).toHaveLength(2);
+        expect(log).toEqual(['dungeon.log.recruit.boss-declined']);
+        expect(d.roster).toEqual([SHINY]);
+    });
+
+    it('a declined one may ask again on a resume, and the one that joined does not', async () => {
+        const d = device();
+        const group = { def: GROUP, shinySlots: [0, 1] };
+        await d.clear({ ...group, accept: [false, true], boxStaysUp: true });
+        await vi.waitFor(() => expect(d.roster).toHaveLength(1));
+        const row = (await d.rowOf(GROUP.id))!;
+        expect(row.bossTakenFloor).toBeUndefined();
+        const again = await d.clear({ ...group, from: row });
+        expect(again.offers).toEqual([SHINY_TITLE]);
+        expect(d.roster).toEqual([SHINY, SHINY]);
+    });
+
+    it.each([['solo', false], ['in a party', true]] as const)('%s: a reload on the first one\'s "joined" box asks for the second alone, then for neither', async (_who, party) => {
+        const d = device();
+        const group = { def: GROUP, shinySlots: [0, 1], party };
+        await d.clear({ ...group, boxStaysUp: true });
+        await vi.waitFor(() => expect(d.roster).toHaveLength(1));
+        const row = (await d.rowOf(GROUP.id))!;
+        // One of two: the floor is not settled yet
+        expect(row.bossTakenFloor).toBeUndefined();
+
+        const again = await d.clear({ ...group, from: row, boxStaysUp: true });
+        await vi.waitFor(() => expect(d.roster).toHaveLength(2));
+        expect(again.offers).toEqual([SHINY_TITLE]);
+
+        const settled = (await d.rowOf(GROUP.id))!;
+        expect(settled.bossTakenFloor).toBe(settled.floorNumber);
+        const third = await d.clear({ ...group, from: settled });
+        expect(third.offers).toEqual([]);
+        expect(d.roster).toHaveLength(2);
     });
 });
 
@@ -281,7 +368,7 @@ it('a new run forgets the last guardian\'s coat', () => {
     });
     const boss = (scene as unknown as { bossFloor: BossFloor }).bossFloor;
     Object.assign(boss, { decideBossVisit: async () => 'first', decideBossRewardOwed: async () => false });
-    boss.guardianShiny = true;
+    boss.shinySlots = [0];
     boss.beginRun();
     expect(boss.guardianShiny).toBe(false);
 });

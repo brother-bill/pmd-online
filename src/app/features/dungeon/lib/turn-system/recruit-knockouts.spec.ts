@@ -96,7 +96,7 @@ function harness() {
         await pending;
     };
     const alive = () => engine.getAllEnemies().includes(quarry);
-    return { engine, internal, leader, quarry, partner, strike, alive, offered };
+    return { engine, internal, grid, leader, quarry, partner, strike, alive, offered };
 }
 
 type Harness = ReturnType<typeof harness>;
@@ -181,5 +181,70 @@ describe('the recruit offer carries what the fallen wild wore', () => {
         const offer = await offerFor();
         expect(offer).toBeDefined();
         expect(offer).not.toHaveProperty('spotSeed');
+    });
+});
+
+/**
+ * Two wilds felled by one move (in-game report 2026-12-23: a Heat Wave took
+ * out both of Tiny Woods' Bidoof and nobody asked to join). That pair is a
+ * group boss, which never asks (doc 03 §2), but two wilds each keep their own
+ * offer, and the second waits for the first to be answered.
+ */
+describe('one move that fells two wilds', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        setGameplayRng(() => 0);
+    });
+    afterEach(() => {
+        resetGameplayRng();
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+    });
+
+    function pairFelledByHeatWave(boss: boolean) {
+        const h = harness();
+        h.leader.moves = ['Heat Wave'];
+        h.internal.ppTracker.initEntity(h.leader.id, h.leader.moves);
+        const second = body('enemy-2', 'wild', QUARRY_LEVEL, ['Peck'], 1);
+        second.position = { x: 1, y: 2 };
+        h.grid.add(second);
+        // Open ground with no room: a room move reaches two tiles, both wilds.
+        vi.spyOn(h.engine, 'getRoomIndex').mockReturnValue(0xff);
+        h.engine.setEnemies([...h.engine.getAllEnemies(), second]);
+        for (const wild of [h.quarry, second]) {
+            wild.stats.hp = 1;
+            wild.isBoss = boss;
+        }
+        second.isShiny = true;
+        const offers: { shiny?: boolean }[] = [];
+        const answers: (() => void)[] = [];
+        h.internal.onWildRecruit = (candidate: { species: string; shiny?: boolean }) => {
+            offers.push(candidate);
+            return new Promise(resolve => answers.push(() => resolve(null)));
+        };
+        return { h, second, offers, answers };
+    }
+
+    it('asks for both, one at a time', async () => {
+        const { h, second, offers, answers } = pairFelledByHeatWave(false);
+        const struck = h.internal.executeAttackStrike({ type: 'attack', direction: 'right', moveName: 'Heat Wave' }, true);
+        await vi.runAllTimersAsync();
+        expect(offers).toHaveLength(1);
+        answers[0]();
+        await vi.runAllTimersAsync();
+        expect(offers).toHaveLength(2);
+        answers[1]();
+        await vi.runAllTimersAsync();
+        await struck;
+        expect(offers.filter(offer => offer.shiny)).toHaveLength(1);
+        expect(h.engine.getAllEnemies()).not.toContain(h.quarry);
+        expect(h.engine.getAllEnemies()).not.toContain(second);
+    });
+
+    it('asks for neither when the two are a boss floor\'s, shiny or not: a boss asks at the clear', async () => {
+        const { h, second, offers } = pairFelledByHeatWave(true);
+        await h.strike('Heat Wave');
+        expect(offers).toEqual([]);
+        expect(h.engine.getAllEnemies()).not.toContain(second);
     });
 });

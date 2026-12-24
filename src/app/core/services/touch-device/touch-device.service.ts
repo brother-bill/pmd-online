@@ -3,6 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { map } from 'rxjs/operators';
 
+import { UI_PHONE_MAX_SHORT_SIDE_PX } from '../../../shared/config/ui-scale.config';
+
 /**
  * "Primary pointer is a touchscreen and can't hover" — true on phones and
  * tablets, false on desktops INCLUDING touch-screen laptops (their primary
@@ -23,6 +25,15 @@ export const TOUCH_DEVICE_QUERY = '(hover: none) and (pointer: coarse)';
  */
 export const TOUCH_PORTRAIT_QUERY = `${TOUCH_DEVICE_QUERY} and (orientation: portrait)`;
 
+/**
+ * A phone held on its side: the deck floats over the game, and the screen is
+ * short enough that its buttons land on whatever panel is up. A tablet on
+ * its side is taller and is not one. The deck's own `max-height` block for
+ * this shape (touch-controls.component.ts) uses the same height.
+ */
+export const TOUCH_PHONE_SIDEWAYS_QUERY =
+    `${TOUCH_DEVICE_QUERY} and (orientation: landscape) and (max-height: ${UI_PHONE_MAX_SHORT_SIDE_PX}px)`;
+
 @Injectable({ providedIn: 'root' })
 export class TouchDeviceService {
     private readonly breakpoints = inject(BreakpointObserver);
@@ -36,6 +47,12 @@ export class TouchDeviceService {
     /** Live signal for {@link TOUCH_PORTRAIT_QUERY}: there is a band under the canvas. */
     readonly isPortraitTouch = toSignal(
         this.breakpoints.observe(TOUCH_PORTRAIT_QUERY).pipe(map(state => state.matches)),
+        { initialValue: false },
+    );
+
+    /** Live signal for {@link TOUCH_PHONE_SIDEWAYS_QUERY}. */
+    readonly isPhoneSideways = toSignal(
+        this.breakpoints.observe(TOUCH_PHONE_SIDEWAYS_QUERY).pipe(map(state => state.matches)),
         { initialValue: false },
     );
 }

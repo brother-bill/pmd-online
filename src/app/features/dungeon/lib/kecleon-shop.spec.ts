@@ -470,6 +470,7 @@ describe('kecleon shop — paying, putting back, and not', () => {
         const engine = Object.assign(Object.create(TurnEngine.prototype) as object, {
             store,
             dungeonState: state,
+            playerAdapter: { position: { x: 1, y: 2 } },
             addMessage: (key: string) => void store.messages.push(key),
             recordShopCheckoutBoundary: () => undefined,
             onShopCheckoutPrompt: async (sheet: ShopCheckoutSheet) => {
@@ -495,6 +496,7 @@ describe('kecleon shop — paying, putting back, and not', () => {
         const engine = Object.assign(Object.create(TurnEngine.prototype) as object, {
             store,
             dungeonState: state,
+            playerAdapter: { position: { x: 1, y: 2 } },
             addMessage: (key: string) => void store.messages.push(key),
             recordShopCheckoutBoundary: () => undefined,
             onShopCheckoutPrompt: async (sheet: ShopCheckoutSheet) => {
@@ -1004,7 +1006,8 @@ describe('kecleon shop — a ware that left the bag does not lock the floor', ()
     it('the sheet opens on the step off the carpet, and not again on the next steps', () => {
         const { handler, context, player, store, state } = thrownOffCarpet();
 
-        expect(handler.checkTile(player, { x: 1, y: 2 }, context).type).toBe('shop-checkout');
+        // Off by the tile beside the ware (onto the ware itself: the block below)
+        expect(handler.checkTile(player, { x: 1, y: 3 }, context).type).toBe('shop-checkout');
         // Put back: nothing to put back, the ware is not in the bag
         expect(putBackShopItems(store as unknown as DungeonTurnStore, state)).toEqual([]);
         expect(store.unpaidItems()).toHaveLength(1);
@@ -1023,7 +1026,8 @@ describe('kecleon shop — a ware that left the bag does not lock the floor', ()
 
     it('back on the carpet and off again asks again, and now the ware can go back', () => {
         const { handler, context, player, store, state } = thrownOffCarpet();
-        expect(handler.checkTile(player, { x: 1, y: 2 }, context).type).toBe('shop-checkout');
+        // Off by the tile beside the ware (onto the ware itself: the block below)
+        expect(handler.checkTile(player, { x: 1, y: 3 }, context).type).toBe('shop-checkout');
         putBackShopItems(store as unknown as DungeonTurnStore, state);
         // Picked back up off the floor on a later step
         handler.checkTile(player, { x: 0, y: 2 }, context);
@@ -1057,6 +1061,7 @@ describe('kecleon shop — a ware that left the bag does not lock the floor', ()
         const engine = Object.assign(Object.create(TurnEngine.prototype) as object, {
             store,
             dungeonState: state,
+            playerAdapter: { position: { x: 1, y: 2 } },
             addMessage: (key: string) => void store.messages.push(key),
             recordShopCheckoutBoundary: () => undefined,
             onShopCheckoutPrompt: async () => 'put-back' as ShopCheckoutChoice,
@@ -1067,5 +1072,198 @@ describe('kecleon shop — a ware that left the bag does not lock the floor', ()
         expect(store.unpaidItems()).toHaveLength(1);
         expect(store.messages).toContain('dungeon.log.shop.still-owed');
         expect(store.messages).not.toContain('dungeon.log.shop.put-back');
+    });
+});
+
+/**
+ * In-game report, 2026.12.22 (build 1fb500b7): "threw an item outside of
+ * kecleon shop and can just infinitely select "put it back" but it never
+ * gets placed back inside". The ware lay on the tile right beside the
+ * carpet. Once per departure (above) did not cover that tile: stepping onto
+ * the ware from the carpet IS a departure, so the sheet opened instead of
+ * the pickup, Put back found nothing in the bag, and the step back onto the
+ * carpet armed the sheet again. The step now takes the ware before the sheet
+ * asks, and Put back takes it off the ground when the bag has no room.
+ */
+describe('kecleon shop — stepping from the carpet onto a thrown ware', () => {
+    const DOOR = { x: 1, y: 2 };
+
+    function thrownBesideCarpet(choice: ShopCheckoutChoice = 'put-back') {
+        const h = harness();
+        const position = { x: 2, y: 2 };
+        const settled: { action: string; from: { x: number; y: number }[] }[] = [];
+        let asked = 0;
+        const engine = Object.assign(Object.create(TurnEngine.prototype) as object, {
+            store: h.store,
+            dungeonState: h.state,
+            playerAdapter: { position },
+            addMessage: (key: string) => void h.store.messages.push(key),
+            recordShopCheckoutBoundary: () => undefined,
+            isWalkable: () => true,
+            onShopCheckoutPrompt: async () => {
+                asked++;
+                return choice;
+            },
+            onShopDebtSettled: (action: string, items: { from: { x: number; y: number } }[]) =>
+                void settled.push({ action, from: items.map(i => ({ ...i.from })) }),
+        });
+        /** A leader's step as the engine runs it: the tile, then the sheet it asks for. */
+        const step = async (x: number, y: number) => {
+            position.x = x;
+            position.y = y;
+            const result = h.handler.checkTile(h.player, { x, y }, h.context);
+            if (result.type === 'shop-checkout') {
+                await (engine as unknown as { resolveShopCheckout(): Promise<void> }).resolveShopCheckout();
+            }
+            return result;
+        };
+        /** A missed throw's landing (`ItemUseHandler.throwItem`): a plain floor item. */
+        const land = (itemKey: string, at: { x: number; y: number }) => {
+            h.store.removeFromInventory(itemKey, 1);
+            h.state.setItemAt(at.x, at.y, itemKey, 1);
+        };
+        return { ...h, engine, settled, step, land, asked: () => asked };
+    }
+
+    /** Sixteen own stacks: no room for the ware. */
+    function fillBag(store: FakeStore) {
+        for (let i = 0; store.inventory().length < 16; i++) store.addToInventory(`own_${i}`, 1);
+    }
+
+    const lying = (state: DungeonStateManager, at: { x: number; y: number }) => {
+        const item = state.getTileStateAt(at.x, at.y)?.hasItem;
+        return item && !item.pickedUp ? item : null;
+    };
+
+    it('reproduction: Put back puts it on the shelf, and the sheet does not come back', async () => {
+        const { step, land, state, store, asked, settled } = thrownBesideCarpet();
+        await step(2, 2);
+        land(ORAN, DOOR);
+
+        await step(DOOR.x, DOOR.y);
+
+        expect(asked()).toBe(1);
+        expect(store.unpaidItems()).toEqual([]);
+        expect(store.inventory()).toEqual([]);
+        expect(lying(state, DOOR)).toBeNull();
+        expect(lying(state, { x: 2, y: 2 })).toMatchObject({ itemKey: ORAN, count: 1, shopPrice: 120 });
+        expect(settled).toEqual([{ action: 'returned', from: [{ x: 2, y: 2 }] }]);
+        expect(store.messages).not.toContain('dungeon.log.shop.still-owed');
+
+        // In and out by the same tile: nothing is owed, nothing is asked
+        await step(3, 2);
+        await step(DOOR.x, DOOR.y);
+        expect(asked()).toBe(1);
+    });
+
+    it('with a full bag, Put back takes it off the ground and claims the tile', async () => {
+        const { step, land, state, store, asked } = thrownBesideCarpet();
+        await step(2, 2);
+        land(ORAN, DOOR);
+        fillBag(store);
+        const own = store.inventory().map(i => ({ ...i }));
+        const picked: { x: number; y: number; itemKey: string }[] = [];
+        const onPick = (d: { x: number; y: number; itemKey: string }) => void picked.push(d);
+        EventBus.on(AppEvents.ITEM_PICKED_UP, onPick);
+        try {
+            await step(DOOR.x, DOOR.y);
+        } finally {
+            EventBus.off(AppEvents.ITEM_PICKED_UP, onPick);
+        }
+
+        expect(asked()).toBe(1);
+        expect(store.unpaidItems()).toEqual([]);
+        expect(store.inventory()).toEqual(own);
+        expect(lying(state, DOOR)).toBeNull();
+        expect(lying(state, { x: 2, y: 2 })).toMatchObject({ itemKey: ORAN, shopPrice: 120 });
+        // A party's floor host hears the ground copy was taken, once
+        expect(picked).toEqual([{ x: DOOR.x, y: DOOR.y, itemKey: ORAN, count: 1 }]);
+    });
+
+    it('with every carpet tile taken, the ware gets its own tile and what lay there moves off it', async () => {
+        const { step, land, state, store } = thrownBesideCarpet();
+        for (const at of [{ x: 3, y: 2 }, { x: 2, y: 3 }, { x: 3, y: 3 }]) state.setShopItemAt(at.x, at.y, APPLE, 1, 60);
+        await step(2, 2);
+        land(ORAN, DOOR);
+        // An item of the player's own came to rest on the empty shelf tile
+        state.setItemAt(2, 2, 'iron_thorn', 3);
+
+        await step(DOOR.x, DOOR.y);
+
+        expect(store.unpaidItems()).toEqual([]);
+        expect(lying(state, { x: 2, y: 2 })).toMatchObject({ itemKey: ORAN, shopPrice: 120 });
+        const moved = state.getLyingItems();
+        expect(moved).toHaveLength(1);
+        expect(moved[0]).toMatchObject({ itemKey: 'iron_thorn', count: 3 });
+        expect(state.isShopTileAt(moved[0].x, moved[0].y)).toBe(false);
+    });
+
+    it("in a party, another player's goods on the shelf tile are never laid down again as ours", async () => {
+        const { engine, step, land, state, store } = thrownBesideCarpet();
+        Object.assign(engine, { floorItemIsOthers: (at: { x: number; y: number }) => at.x === 2 && at.y === 2 });
+        await step(2, 2);
+        land(ORAN, DOOR);
+        state.setItemAt(2, 2, 'iron_thorn', 3);
+
+        await step(DOOR.x, DOOR.y);
+
+        expect(store.unpaidItems()).toEqual([]);
+        expect(lying(state, { x: 2, y: 2 })).toMatchObject({ itemKey: ORAN, shopPrice: 120 });
+        expect(state.getLyingItems()).toEqual([]);
+    });
+
+    it("a thrown ware lying on another ware's tile is not lost when that one goes back", async () => {
+        const { step, land, state, store } = thrownBesideCarpet();
+        state.setShopItemAt(3, 3, APPLE, 1, 60);
+        await step(2, 2);
+        await step(3, 3);
+        land(ORAN, { x: 3, y: 3 });
+
+        await step(4, 3);
+
+        expect(lying(state, { x: 3, y: 3 })).toMatchObject({ itemKey: APPLE, shopPrice: 60 });
+        // Still owed, still on the floor, so it can still go back
+        expect(store.unpaidItems().map(e => e.itemKey)).toEqual([ORAN]);
+        const [stray] = state.getLyingItems();
+        expect(stray).toMatchObject({ itemKey: ORAN, count: 1 });
+        await step(stray.x, stray.y);
+        expect(store.looseCount(ORAN)).toBe(1);
+    });
+
+    it('the leftover of a stack is one bill: the rock on the ground completes it', async () => {
+        const { step, land, state, store } = thrownBesideCarpet();
+        state.setShopItemAt(3, 2, 'iron_thorn', 4, 200);
+        await step(3, 2);
+        land('iron_thorn', DOOR);
+
+        await step(DOOR.x, DOOR.y);
+
+        expect(store.unpaidItems()).toEqual([]);
+        expect(lying(state, { x: 3, y: 2 })).toMatchObject({ itemKey: 'iron_thorn', count: 4, shopPrice: 200 });
+    });
+
+    it('paying for it keeps it: it is already in the bag', async () => {
+        const { step, land, store, state } = thrownBesideCarpet('pay');
+        store.setRunMoney(200);
+        await step(2, 2);
+        land(ORAN, DOOR);
+
+        await step(DOOR.x, DOOR.y);
+
+        expect(store.runMoney()).toBe(80);
+        expect(store.inventory()).toEqual([{ itemKey: ORAN, count: 1 }]);
+        expect(lying(state, DOOR)).toBeNull();
+    });
+
+    it('any other item on that tile still waits for the shopkeeper, as before', async () => {
+        const { step, state, store } = thrownBesideCarpet();
+        await step(2, 2);
+        state.setItemAt(DOOR.x, DOOR.y, APPLE, 1);
+
+        await step(DOOR.x, DOOR.y);
+
+        expect(store.unpaidItems()).toEqual([]);
+        expect(store.looseCount(APPLE)).toBe(0);
+        expect(lying(state, DOOR)).toMatchObject({ itemKey: APPLE });
     });
 });

@@ -134,7 +134,7 @@ function shinyClient(
         dungeonTurnStore: { addMessage: (key: string, params: unknown) => void log.push({ key, params }), floorNumber: () => 4 },
     }) as unknown as DungeonScene;
     const floor = (scene as unknown as { bossFloor: BossFloor }).bossFloor;
-    floor.guardianShiny = opts.shiny;
+    floor.shinySlots = opts.shiny ? [0] : [];
     return { recruit: () => floor.maybeRecruitBoss(DEF), offers, added, held, log };
 }
 

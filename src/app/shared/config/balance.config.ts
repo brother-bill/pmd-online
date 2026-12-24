@@ -7041,6 +7041,14 @@ export const BALANCE = {
          */
         opponentLevelGap: [1, 1, 3, 6, 11, 6],
         /**
+         * The opponents those levels were last checked on: the sim's
+         * fingerprint and a hash of the bank file. Never edit it by hand:
+         * `pnpm sim:colosseum runs --check` prints this line when every
+         * target passes, and `colosseum-levels-checked.spec.ts` fails while
+         * it names other opponents than the shipped ones (doc 64 §13.2).
+         */
+        opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'fded9ae3' },
+        /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
          */
@@ -7111,6 +7119,20 @@ export const BALANCE = {
         pouchSlots: 4,
         /** A stall stack's price in Poké, from the purse, by family (§4.4). */
         stallStackPrices: { seed: 80, orb: 150 },
+
+        // ─── Renown (doc 64 §17): looks, never power, never Poké ───
+        /**
+         * The switch, off until the launch ticket: while it is off nothing is
+         * earned, granted or written (`ColosseumRenownService`).
+         */
+        renownOpen: false as boolean,
+        /** Renown for winning each bout, the Final last. A perfect run is 25. */
+        renownPerBout: [1, 2, 3, 4, 5, 10],
+        /**
+         * The Renown each look opens at. After launch a step may go down but
+         * never up: raising one closes a look somebody already has.
+         */
+        renownSteps: { flags: 10, sash: 40, fans: 100, laurel: 250 },
     },
 
     /**
@@ -7134,6 +7156,12 @@ export const BALANCE = {
         soloSpeed: 3,
         /** Strikes with all-distinct fighters that play at once. */
         maxPerWave: 8,
+        /**
+         * How long the arena stays on the winners after a run's last blow,
+         * from their celebration to the result box (owner 2026-12-22, doc 64
+         * polish, finding 3). Any press skips it.
+         */
+        winnersHoldMs: 1500,
         /** Concurrent move emitters at High; Medium and Low halve it. */
         vfxMaxConcurrent: 8,
         vfxMediumConcurrent: 4,
@@ -7362,6 +7390,15 @@ export const BALANCE = {
      * so a straight push steps exactly where it did before the notches.
      */
     touchStickNotchEngage: 0.3,
+    /**
+     * The on-screen D-pad (Settings, Touch controls). `armMinPx`: the least
+     * an arm's touch cell measures each way, CSS px (the touch-target
+     * floor); where the drawn pad is smaller, its touch box reaches past it.
+     * `center` and `holdSlack` are fractions of half that box: how close to
+     * the middle presses nothing, and how far a sliding thumb goes into the
+     * next cell before it lets go of the one it holds.
+     */
+    touchDpad: { armMinPx: 44, center: 0.12, holdSlack: 0.06 },
     /**
      * How long a fine pointer must rest on a cell before the hover detail
      * pops out (`appPmdHoverDetail`). Only the FIRST cell pays it — moving
@@ -8103,6 +8140,17 @@ export const BALANCE = {
      * checkpoint window (doc 09 §2). Never a write per placement.
      */
     homePublishThrottleMs: 5 * 60 * 1000,
+    /**
+     * Sending a change of who may visit again until the server confirms it
+     * (`HomeVisitorRetryService`). After a try that got no answer the next
+     * ones wait `waitsMs` in turn, and then stop until the next start,
+     * sign-in or return to online. A connection that comes and goes asks at
+     * most once per `onlineGapMs`.
+     */
+    homeVisitorRetry: {
+        waitsMs: [60_000, 5 * 60_000, 15 * 60_000],
+        onlineGapMs: 30_000,
+    },
     /** One wallpaper or floor swatch, any theme (doc 22 §5.3). */
     wallpaperPrice: 300,
     /** Swatches sell back for a fraction of their price (registry ratio). */

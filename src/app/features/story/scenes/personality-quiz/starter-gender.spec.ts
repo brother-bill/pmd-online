@@ -8,7 +8,7 @@ import {
     quizNewcomer,
     quizStarterPair,
 } from './quiz-sitting';
-import { columnCounts, starterGender, tableLeaning } from './starter-gender';
+import { columnCounts, keptStarterGender, starterGender, tableLeaning } from './starter-gender';
 
 /**
  * The starter's gender comes from the nature (owner 2026-12-02: "I got bold
@@ -142,6 +142,26 @@ describe('starterGender', () => {
         expect(starterGender('Chansey', ['Chansey', 'Tauros'])).toBe('F');
         expect(starterGender('Magnemite', ['Magnemite', 'Pikachu'], () => 'M')).toBeUndefined();
         expect(starterGender('Tauros', null, () => 'F')).toBe('M');
+    });
+});
+
+describe('keptStarterGender: the player\'s own answer from the full list (owner 2026-12-23)', () => {
+    it('keeps either gender the species can have, against its leaning', () => {
+        for (const species of Object.keys(LEANING)) {
+            for (const gender of ['M', 'F'] as const) {
+                expect(keptStarterGender(species, { gender, genderChosen: true }), species).toBe(gender);
+            }
+        }
+    });
+
+    it('is nothing when the dialog offered no choice', () => {
+        expect(keptStarterGender('Shinx', { gender: 'F' })).toBeNull();
+        expect(keptStarterGender('Shinx', { genderChosen: true })).toBeNull();
+    });
+
+    it('is nothing for a gender the species cannot have', () => {
+        expect(keptStarterGender('Tauros', { gender: 'F', genderChosen: true })).toBeNull();
+        expect(keptStarterGender('Magnemite', { gender: 'M', genderChosen: true })).toBeNull();
     });
 });
 

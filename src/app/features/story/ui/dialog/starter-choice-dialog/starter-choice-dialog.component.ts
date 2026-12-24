@@ -10,7 +10,7 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { TYPE_LABEL_KEYS } from '../../../../../shared/config/type-labels.config';
-import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data/pmd-species-adapter';
+import { getPMDSpecies, speciesGenders } from '../../../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
@@ -33,11 +33,17 @@ export type { StarterGender };
 /**
  * What the player chose. The dialog has no cancel, so it always closes with
  * a species: one of the three cards, or any of the full list. `gender` is the one
- * its card or tile showed (`starterGender`), absent for a genderless species.
+ * the confirm step showed, absent for a genderless species.
  */
 export interface StarterChoiceResult {
     readonly species: string;
     readonly gender?: StarterGender;
+    /**
+     * The confirm step offered Male and Female (the full list, a species that
+     * can be either), so `gender` is the player's own answer and the scene
+     * keeps it. Absent, the gender is the rule's (`starterGender`).
+     */
+    readonly genderChosen?: true;
 }
 
 interface StarterCard {
@@ -80,16 +86,23 @@ interface StarterCard {
  * story and the dialog has no cancel, so one mis-tap is never the decision;
  * Choose again hands the focus back to the card.
  *
- * ## Gender comes from the nature, never a choice
+ * ## Gender: the nature's on the cards, the player's in the full list
  *
- * The quiz asks no gender question and the confirm step offers none (owner
- * 2026-12-02: "the gender assigned to the pokemon is based on their nature
- * too … could have the gender icon by the starter"). Every card and tile
- * shows its gender as an icon with the word beside it for a screen reader
- * (`starterGender`: the pair's first is male, its second female, the newcomer
- * what its row says, any other starter its leaning in the tables or one roll). Each species' gender is
- * decided once per dialog, so Choose again and Back show the same one, and
- * what the card showed is what `completeQuiz` registers.
+ * The quiz asks no gender question. Every card and tile shows its gender as
+ * an icon with the word beside it for a screen reader (`starterGender`: the
+ * pair's first is male, its second female, the newcomer what its row says,
+ * any other starter its leaning in the tables or one roll). That is decided
+ * once per dialog, so Choose again and Back show the same one.
+ *
+ * - The three suggested cards keep it: their confirm step offers no choice
+ *   (owner 2026-12-02: "the gender assigned to the pokemon is based on their
+ *   nature too").
+ * - In the full list the confirm step offers Male and Female for a species
+ *   that can be either, the tile's gender already pressed (owner 2026-12-23,
+ *   for a player who wanted a female Shinx). The nature's own three get the
+ *   choice too when they are picked there. A change shows on the question
+ *   and the tile, never on a suggested card (`picked` is the list's alone),
+ *   and the result says it was the player's (`genderChosen`).
  */
 @Component({
     selector: 'app-starter-choice-dialog',
@@ -203,9 +216,30 @@ interface StarterCard {
                  it holds the hint and the way to the other view. -->
             <div pmdDialogFooter class="confirm" [class.in-grid]="view() === 'grid'" aria-live="polite">
                 @if (selected(); as name) {
-                    <!-- The gender again beside the question, so the live
-                         region says it with the name: what Yes saves. -->
-                    <p class="question">{{ t('personality_quiz.choice.confirm', { name }) }}@if (genderOf(name); as g) {<ng-container *ngTemplateOutlet="genderMark; context: { $implicit: g }" />}</p>
+                    <div class="asking">
+                        <!-- The gender again beside the question, so the live
+                             region says it with the name: what Yes saves. -->
+                        <p class="question">{{ t('personality_quiz.choice.confirm', { name }) }}@if (shownGender(name); as g) {<ng-container *ngTemplateOutlet="genderMark; context: { $implicit: g }" />}</p>
+                        <!-- Before the answers, so Yes is one step away in the
+                             walk and Left or Up from it comes back here. -->
+                        @if (genderOptions().length > 1) {
+                        <div class="genders" role="group" [attr.aria-label]="t('personality_quiz.choice.gender')">
+                            @for (option of genderOptions(); track option) {
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                class="gender"
+                                [attr.data-gender]="option"
+                                [attr.aria-pressed]="shownGender(name) === option"
+                                (click)="pickGender(name, option)">
+                                <span class="gender-symbol" aria-hidden="true">{{ option === 'M' ? '♂' : '♀' }}</span>
+                                {{ t(option === 'M' ? 'personality_quiz.choice.male' : 'personality_quiz.choice.female') }}
+                            </button>
+                            }
+                        </div>
+                        }
+                    </div>
                     <div class="answers">
                         <button #yes type="button" libGameBtn class="yes" (click)="confirm()">
                             {{ t('personality_quiz.choice.yes') }}
@@ -484,7 +518,8 @@ interface StarterCard {
                 text-align: center;
             }
 
-            .answers {
+            .answers,
+            .genders {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
@@ -499,7 +534,12 @@ interface StarterCard {
                 line-height: 1.2;
             }
 
-            .answers button {
+            .gender-symbol {
+                margin-inline-end: 0.25em;
+            }
+
+            .answers button,
+            .genders button {
                 min-height: 44px;
                 padding: 8px 12px;
                 font-size: 0.875rem;
@@ -511,11 +551,16 @@ interface StarterCard {
                a row of tiles. The same height before and after a pick, so
                choosing never re-pages the list. */
             @media (min-width: 501px) {
+                /* The question, the genders and the answers keep to one row
+                   (a second would cost a row of tiles, and on a phone held
+                   sideways push Choose again off the screen); only a box
+                   too narrow for all three takes a second. */
                 .confirm.in-grid {
                     display: flex;
+                    flex-wrap: wrap;
                     align-items: center;
                     justify-content: center;
-                    gap: 14px;
+                    gap: 4px 14px;
                     margin-top: 4px;
                 }
 
@@ -524,11 +569,122 @@ interface StarterCard {
                     margin: 0;
                 }
 
+                .confirm.in-grid .asking {
+                    display: flex;
+                    align-items: center;
+                    gap: 14px;
+                }
+
                 .confirm.in-grid button {
                     min-height: max(24px, var(--ui-target-min));
                     margin: 0;
                     padding: 5px 14px;
                     font-size: 0.875rem;
+                }
+
+                .confirm.in-grid .answers,
+                .confirm.in-grid .genders {
+                    flex-wrap: nowrap;
+                }
+
+                /* Its border is thicker than Back's, which it replaces: the
+                   row stays Back's height. */
+                .confirm.in-grid .yes {
+                    margin-block: -1px;
+                }
+
+                /* Japanese is set in the wider fallback face: smaller and
+                   tighter, or the row is too long at every size. */
+                .confirm.in-grid:lang(ja),
+                .confirm.in-grid:lang(ja) .asking {
+                    column-gap: 10px;
+                }
+
+                .confirm.in-grid:lang(ja) .question {
+                    font-size: 0.8125rem;
+                }
+
+                .confirm.in-grid:lang(ja) button {
+                    padding-inline: 8px;
+                    font-size: 0.75rem;
+                }
+            }
+
+            /* A phone held sideways, or a small tablet. */
+            @media (min-width: 501px) and (max-width: 900px) {
+                .confirm.in-grid,
+                .confirm.in-grid .asking {
+                    column-gap: 8px;
+                }
+
+                .confirm.in-grid .answers,
+                .confirm.in-grid .genders {
+                    gap: 6px;
+                }
+
+                .confirm.in-grid button {
+                    padding-inline: 8px;
+                }
+
+                .confirm.in-grid:lang(ja),
+                .confirm.in-grid:lang(ja) .asking,
+                .confirm.in-grid:lang(ja) .answers,
+                .confirm.in-grid:lang(ja) .genders {
+                    column-gap: 2px;
+                }
+
+                .confirm.in-grid:lang(ja) .question {
+                    font-size: 0.75rem;
+                }
+
+                /* The least that keeps the focus ring off the words. */
+                .confirm.in-grid:lang(ja) button {
+                    padding-inline: 5px;
+                }
+            }
+
+            /* The full list on an upright phone or a small upright tablet:
+               two rows, the question with the genders over the answers, each
+               as tall as the hint and Back they replace. Choosing must not
+               move the list here either: a list that loses a row re-chunks,
+               and @angular/aria's grid then takes the focus back from Yes
+               (2026-12-24). A long question takes two lines in its row. */
+            @media (max-width: 500px), (max-width: 680px) and (orientation: portrait) {
+                .confirm.in-grid {
+                    display: flex;
+                    flex-flow: column nowrap;
+                    align-items: center;
+                    gap: 6px;
+                    margin-top: 4px;
+                }
+
+                .confirm.in-grid .asking,
+                .confirm.in-grid .hint {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 8px;
+                    min-height: 44px;
+                    margin: 0;
+                }
+
+                .confirm.in-grid .question {
+                    margin: 0;
+                }
+
+                .confirm.in-grid .genders {
+                    flex: none;
+                    flex-wrap: nowrap;
+                    gap: 6px;
+                }
+
+                .confirm.in-grid button {
+                    min-height: 44px;
+                    margin: 0;
+                }
+
+                .confirm.in-grid .genders button {
+                    padding-inline: 8px;
                 }
             }
 
@@ -603,9 +759,21 @@ export class StarterChoiceDialogComponent {
     private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
     /** Each species' gender, decided once per dialog: a roll is never shown twice differently. */
     private readonly genders = new Map<string, StarterGender | undefined>();
+    /** The genders the player pressed in the full list, which the suggested cards never read. */
+    private readonly picked = signal<ReadonlyMap<string, StarterGender>>(new Map());
 
-    protected readonly suitedCards = computed((): StarterCard[] => this.cardsFor(this.suited));
-    protected readonly allCards = computed((): StarterCard[] => this.cardsFor(CHOOSABLE_STARTER_SPECIES));
+    protected readonly suitedCards = computed((): StarterCard[] =>
+        this.cardsFor(this.suited, species => this.genderOf(species)));
+    protected readonly allCards = computed((): StarterCard[] =>
+        this.cardsFor(CHOOSABLE_STARTER_SPECIES, species => this.listGender(species)));
+
+    /** What the confirm step offers: both genders in the full list for a species that has both, else nothing. */
+    protected readonly genderOptions = computed((): readonly StarterGender[] => {
+        const species = this.selected();
+        if (!species || this.view() !== 'grid') return [];
+        const options = speciesGenders(species);
+        return options.length > 1 ? options : [];
+    });
 
     constructor() {
         // The nature's three first, then the full list (the cache skips the three).
@@ -622,8 +790,15 @@ export class StarterChoiceDialogComponent {
     protected confirm(): void {
         const species = this.selected();
         if (!species) return;
-        const gender = this.genderOf(species);
-        this.dialogRef.close(gender ? { species, gender } : { species });
+        const gender = this.shownGender(species);
+        if (!gender) this.dialogRef.close({ species });
+        else if (this.genderOptions().length > 1) this.dialogRef.close({ species, gender, genderChosen: true });
+        else this.dialogRef.close({ species, gender });
+    }
+
+    /** Male or Female on the full list's confirm step. */
+    protected pickGender(species: string, gender: StarterGender): void {
+        this.picked.update(picked => new Map(picked).set(species, gender));
     }
 
     /** Back to the cards, on the one that was chosen, with nothing chosen. */
@@ -662,19 +837,29 @@ export class StarterChoiceDialogComponent {
     }
 
     /** The gender the quiz gives `species` (`starterGender`), decided on first ask and kept. */
-    protected genderOf(species: string): StarterGender | undefined {
+    private genderOf(species: string): StarterGender | undefined {
         if (!this.genders.has(species)) {
             this.genders.set(species, starterGender(species, this.data.pair, undefined, this.data.newcomer));
         }
         return this.genders.get(species);
     }
 
-    private cardsFor(species: readonly string[]): StarterCard[] {
+    /** The gender the full list shows: the player's own pick, or the quiz's. */
+    private listGender(species: string): StarterGender | undefined {
+        return this.picked().get(species) ?? this.genderOf(species);
+    }
+
+    /** The gender the current view shows for `species`, which is what Yes saves. */
+    protected shownGender(species: string): StarterGender | undefined {
+        return this.view() === 'grid' ? this.listGender(species) : this.genderOf(species);
+    }
+
+    private cardsFor(species: readonly string[], genderOf: (species: string) => StarterGender | undefined): StarterCard[] {
         return species.map(name => ({
             species: name,
             types: this.typesOf(name),
             portraitUrl: this.art.url(speciesPortrait(name)),
-            gender: this.genderOf(name),
+            gender: genderOf(name),
             suggested: this.suited.includes(name),
         }));
     }

@@ -40,6 +40,7 @@ export function setVirtualStick(x: number, y: number): void {
  * slower repeat), so a menu that ALSO steps on the left stick's analog
  * (the ground menu, the chat keyboard) skips the analog while this holds:
  * otherwise one flick was two steps (player reports 2026-12-05, #5850).
+ * ngx-ui's own menus are held to it by `provideTouchMenuStick`.
  */
 export function virtualStickDeflected(): boolean {
     return state.enabled && (state.stickX !== 0 || state.stickY !== 0);

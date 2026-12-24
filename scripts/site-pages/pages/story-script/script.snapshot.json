@@ -435,8 +435,9 @@
         {"id": "zapdos", "title": "Zapdos at Mt. Thunder", "where": "Mt. Thunder boss floor, first visit (ZAPDOS_FIRST).", "rows": [
             {"kind":"direction","depth":0,"text":"Zapdos arrives (loud)."},
             {"kind":"line","depth":0,"speaker":"Zapdos","key":"story.keeper.zapdos.first.intro.1"},
-            {"kind":"line","depth":0,"speaker":"partner","key":"story.keeper.zapdos.first.intro.2"},
-            {"kind":"line","depth":0,"speaker":"Zapdos","key":"story.keeper.zapdos.first.intro.3"},
+            {"kind":"condition","depth":0,"text":"If you have already cleared Frosty Forest"},
+            {"kind":"line","depth":1,"speaker":"partner","key":"story.keeper.zapdos.first.intro.2"},
+            {"kind":"line","depth":1,"speaker":"Zapdos","key":"story.keeper.zapdos.first.intro.3"},
             {"kind":"condition","depth":0,"text":"If you sided with Zapdos on Mt. Blaze"},
             {"kind":"line","depth":1,"speaker":"Zapdos","key":"story.keeper.zapdos.first.blaze.zapdos"},
             {"kind":"condition","depth":0,"text":"If you sided with Moltres on Mt. Blaze"},

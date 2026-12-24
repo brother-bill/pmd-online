@@ -175,7 +175,7 @@ world map's graph (doc 41 §2 stands); §9 adds a story layer over it.
 | Move wheel | hold Q / LT / RT; four spokes with name and PP; casts through `DungeonActionService.submitAction`. **No always-on move cards** | `dungeon-move-wheel.component.ts:62`, cast `:527-533`; `MoveSlotSnapshot` `features/dungeon/lib/turn-system/entity-types.ts:787` |
 | Ground menu | Tab/Esc/Start/X; pages main, moves, items, throw, party, tactics, more. **No item quick slots** | `dungeon-ground-menu.component.ts:190`, toggles `:1080-1099`, `:1174-1196` |
 | HUD dock | `app-hud-dock`, screen space, bottom-right desktop / top-right touch-landscape | `shared/components/overlays/hud-dock/hud-dock.component.ts` |
-| Touch deck | shoulders, Start, stick, face diamond into `virtual-pad.ts` | `features/dungeon/ui/touch-controls/touch-controls.component.ts:39` |
+| Touch deck | shoulders, Start, stick (or the D-pad, Settings → Controls), face diamond into `virtual-pad.ts` | `features/dungeon/ui/touch-controls/touch-controls.component.ts:39` |
 | Folding | only automatic: `PhoneLayoutService.hudFolded` (phone, cutscene); the chat's resting/idle fade. **No player-facing collapse, no persisted HUD prefs** | `features/dungeon/services/phone-layout/phone-layout.service.ts:34`; prefs `core/services/ui-settings/ui-settings.service.ts:9-19` |
 
 Input today: arrows/WASD move, Space attacks (`dungeon-player.ts:1252-1260`),

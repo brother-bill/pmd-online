@@ -11,6 +11,7 @@ import {
     UiSettingsService,
     type OnScreenControls,
     type TouchFaceLayout,
+    type TouchPad,
 } from './ui-settings.service';
 
 const STORAGE_KEY = 'pmd:ui-settings';
@@ -312,6 +313,38 @@ describe('Touch face-button layout persistence', () => {
         const service = freshService();
         service.setTouchFaceLayout('xbox');
         expect(service.touchFaceLayout()).toBe('xbox');
+    });
+});
+
+describe('Touch controls (stick or D-pad) persistence', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is the stick until the player picks the D-pad, and writes nothing while it is the stick', () => {
+        expect(freshService().touchPad()).toBe('stick');
+        freshService().setScale(1.25);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('touchPad');
+    });
+
+    it('survives a reload on the D-pad, beside the other settings, and goes when the stick is back', () => {
+        const service = freshService();
+        service.setTouchFaceLayout('xbox');
+        service.setTouchPad('dpad');
+        const reloaded = freshService();
+        expect(reloaded.touchPad()).toBe('dpad');
+        expect(reloaded.touchFaceLayout()).toBe('xbox');
+        reloaded.setTouchPad('stick');
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('touchPad');
+    });
+
+    it('takes only a known choice, from storage and from the setter', () => {
+        for (const touchPad of ['DPAD', 'wheel', true, 1, null, [], {}]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, touchPad }));
+            expect(freshService().touchPad(), JSON.stringify(touchPad)).toBe('stick');
+        }
+        const service = freshService();
+        service.setTouchPad('dpad');
+        service.setTouchPad('wheel' as TouchPad);
+        expect(service.touchPad()).toBe('dpad');
     });
 });
 

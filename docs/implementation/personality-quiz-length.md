@@ -28,11 +28,11 @@ the data, `quiz-sitting.ts` the rules, and the scene asks the questions.
 - **Starter.** The nature offers three Pokémon, both of its pair and then its
   newcomer ("Generation 5 to 9 starters" below), and the player picks which one
   they are, or opens the full list with "None of these, let me choose".
-- **Gender.** There is no gender question. It comes from the nature
-  (`starter-gender.ts`): the pair's first Pokémon is male, its second female,
-  and the newcomer what its row says. A starter picked outside the three takes
-  the gender most of its rows give it, and on a tie one roll from the species'
-  ratio.
+- **Gender.** There is no gender question. On the three suggested cards it
+  comes from the nature (`starter-gender.ts`): the pair's first Pokémon is
+  male, its second female, and the newcomer what its row says. In the full list
+  the player chooses it (owner, 2026-12-23; "Male or female in the full list"
+  below).
 
 ## Against the original games
 
@@ -48,7 +48,7 @@ questions and its own table.
 | Asked | eight drawn at random (nine in some write-ups), then the gender question | 10 in a balanced random draw, no gender question |
 | Threshold or early finish | none described in the sources below | none |
 | Tie-break | not described in the sources below | one of the tied natures, at random |
-| Starter | nature x gender, a two-column table | nature; the player picks either column, and the column gives the gender |
+| Starter | nature x gender, a two-column table | nature; the player picks either column, and the column gives the gender (in the full list the player chooses it) |
 
 - **Starter table.** It is Explorers of Sky's, row for row. 12 of the 16
   rows match Time/Darkness's table exactly. Four differ: Jolly's second column is Eevee (Munchlax there), Hasty's first
@@ -67,6 +67,32 @@ Sources: Mystery Dungeon Franchise Wiki, "Explorers TD: Personality Test";
 Bulbapedia, "Personality Quiz (Mystery Dungeon)" (search summary; the page
 itself refused automated reads).
 
+## Male or female in the full list
+
+The owner, 2026-12-23, for a player who wanted a female Shinx: "Yes, let's add
+an option for neither, let me choose". Until then every gender came from the
+nature (owner, 2026-12-02), so a Shinx was always male.
+
+| | Computer | Phone |
+|---|---|---|
+| Confirm step | ![Male and Female beside Yes on a computer](personality-quiz-gender-computer.png) | ![Male and Female beside the question on a phone](personality-quiz-gender-phone.png) |
+
+- **Where.** On "Start as …?" after "None of these, let me choose", for every
+  species that can be either gender. All 35 can today, the nature's own three
+  included. A species with one gender, or none, would show no choice.
+- **What is preselected.** The gender the tile shows: the nature's own for its
+  three, else the gender most of the species' rows give it, else one roll from
+  the species' ratio. Yes alone keeps it.
+- **What a change does.** It shows beside the question, and on the tile after
+  Choose again. It never reaches a suggested card: those offer no choice and
+  keep the table's gender.
+- **The list stays put.** The confirm step is as tall as the hint and Back it
+  replaces, so choosing never changes how many tiles a page holds.
+- **How it is saved.** The dialog's result carries `genderChosen` when the
+  player was asked. The scene then keeps the gender if the species can have it
+  (`keptStarterGender`), and works any other out by the rule.
+- **The Partner's gender** is still random.
+
 ## Starters outside the table
 
 **A deviation from Explorers of Sky** (owner, 2026-12-06, on a players'
@@ -83,9 +109,9 @@ there and nowhere else:
   `CHOOSABLE_STARTER_SPECIES` (all 35, A to Z) is what the grid shows and what
   `isQuizStarter` accepts (`quiz-sitting.ts`).
 - **What an extra hero gets.** It carries no nature, like any pick outside
-  the verdict's three, so the Guild Register files no quiz mint for it. Its
-  gender is rolled once from the species' ratio, because the table never
-  names it (`starter-gender.ts`). Its home is the regular tent and house,
+  the verdict's three, so the Guild Register files no quiz mint for it. The
+  gender its tile starts on is rolled once from the species' ratio, because the
+  table never names it (`starter-gender.ts`); the player can change it. Its home is the regular tent and house,
   as every hero's is in 2D; no starter needs home art (doc 56 §3).
 - **Adding another.** Add the species to `EXTRA_STARTER_SPECIES`. It must
   already have a sprite and portrait on the CDN. The specs that walk the grid
@@ -347,8 +373,8 @@ What each part involves:
   pairs: the pairs stay pinned to Explorers of Sky's. The scoring and the
   draw are not touched.
 - **Gender.** `starterGender` answers a nature's own newcomer with the
-  table's gender. A newcomer picked from the full list takes the gender its
-  rows lean to, and Grookey, with one of each, takes the roll. The nature's
+  table's gender. A newcomer in the full list starts on the gender its
+  rows lean to, and Grookey, with one of each, on the roll. The nature's
   own newcomer is `starterGender`'s last argument: the scene and the dialog
   both pass it, or a Naive Grookey's card would show a roll.
 - **The dialog.** Three cards, the newcomer third and marked suggested in the

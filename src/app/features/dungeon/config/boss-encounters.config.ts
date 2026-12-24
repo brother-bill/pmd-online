@@ -356,23 +356,23 @@ function voicedTemplate(dungeonId: GuardianVoiceId): BossEncounterScript {
     };
 }
 
-/** Every voiced script, so `isGuardianTemplate` knows one when it sees it. */
-const VOICED_TEMPLATES = new Set<BossEncounterScript>();
+/** Every voiced or save-bound template script, so `isGuardianTemplate` knows one when it sees it. */
+const TEMPLATE_VARIANTS = new WeakSet<BossEncounterScript>();
 
 /** A voiced boss's row: its voice on the first visit and every one after. */
 function voicedRow(dungeonId: GuardianVoiceId): BossEncounter {
     const script = voicedTemplate(dungeonId);
-    VOICED_TEMPLATES.add(script);
+    TEMPLATE_VARIANTS.add(script);
     return { first: script, revisit: script };
 }
 
 /**
- * Is this the guardian template, plain or voiced? It asks no party
+ * Is this the guardian template, plain, voiced or bound to the save? It asks no party
  * question, so a co-op floor with a peer that cannot vote still plays it
  * (`boss-floor.ts`).
  */
 export function isGuardianTemplate(script: BossEncounterScript): boolean {
-    return script === GUARDIAN_TEMPLATE || script === GUARDIAN_TEMPLATE_SHORT || VOICED_TEMPLATES.has(script);
+    return script === GUARDIAN_TEMPLATE || script === GUARDIAN_TEMPLATE_SHORT || TEMPLATE_VARIANTS.has(script);
 }
 
 /**
@@ -385,6 +385,20 @@ const BIDOOF_FIRST: BossEncounterScript = {
     intro: playBossIntro,
     outro: ctx => playBossOutro(ctx, { savingsChoice: BIDOOF_SAVINGS_CHOICE_ID }),
 };
+
+/**
+ * Bidoof on a revisit: the short template, with the empty chest's line read
+ * off the answer this save gave the first time.
+ */
+function bidoofRevisit(storyState: EncounterStory): BossEncounterScript {
+    const script: BossEncounterScript = {
+        ...GUARDIAN_TEMPLATE_SHORT,
+        outro: async ctx =>
+            playBossOutro(ctx, { dots: 1, savingsAnswer: await storyState.getChoice(BIDOOF_SAVINGS_CHOICE_ID) }),
+    };
+    TEMPLATE_VARIANTS.add(script);
+    return script;
+}
 
 /** Doc 15 A1-7: the Testing-mood replacement, never spliced into the template. */
 const MEWTWO_FIRST: BossEncounterScript = {
@@ -420,7 +434,7 @@ const MEW_FIRST: BossEncounterScript = {
  * there too, which is what it played before the table existed.
  */
 export const BOSS_ENCOUNTERS: Readonly<Record<string, BossEncounter>> = {
-    'tiny-woods': { first: BIDOOF_FIRST, revisit: GUARDIAN_TEMPLATE_SHORT },
+    'tiny-woods': { first: BIDOOF_FIRST, revisit: GUARDIAN_TEMPLATE_SHORT, revisitWithStory: bidoofRevisit },
     'frosty-forest': keeperRow({ intro: playArticunoIntro, outro: playArticunoOutro }, ARTICUNO_REVISIT),
     'mt-thunder': keeperRow(ZAPDOS_FIRST, ZAPDOS_REVISIT),
     'mt-blaze': { ...keeperRow(moltresEncounter(NO_SAVE), MOLTRES_REVISIT), firstWithStory: moltresEncounter },

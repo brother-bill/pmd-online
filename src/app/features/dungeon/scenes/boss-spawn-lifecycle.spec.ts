@@ -4,6 +4,7 @@ import type { BossFloor } from './boss-floor';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { EnemyEntity } from '../lib/turn-system/enemy-entity';
+import { storyBossShiny } from '../lib/boss/boss-variant';
 
 /** `spawnBosses` on the stand-in's boss floor — a real controller over its fields. */
 const spawn = (scene: object): Promise<EnemyEntity[]> =>
@@ -31,6 +32,7 @@ function harness(count: number) {
         dungeonTurnStore: { floorNumber: () => 3 },
         session: { isActive: () => false },
         pokemonLoader: { loadPokemon: vi.fn() },
+        battleSfx: { preload: vi.fn() },
     });
     return { scene, grid, bodies };
 }
@@ -74,5 +76,43 @@ describe('combat boss spawn visit ownership', () => {
         expect(nextGrid.getAllEnemies()).toEqual([]);
         expect(h.bodies).toHaveLength(1);
         expect(h.bodies[0].destroy).toHaveBeenCalledOnce();
+    });
+});
+
+describe('the members of a group boss that may ask to join are the ones that sparkle (doc 03 §2)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    /** A contents seed whose boss floor (3) draws exactly these of the two slots shiny. */
+    const seedFor = (slots: readonly number[]): number => {
+        for (let seed = 1; ; seed++) if ([0, 1].every(i => storyBossShiny(seed, 3, i) === slots.includes(i))) return seed;
+    };
+    const arena = (slots: readonly number[]) => {
+        const h = harness(2);
+        const seed = seedFor(slots);
+        Object.assign(h.scene.run, { contentsRunSeed: () => seed });
+        h.scene.pokemonLoader.loadPokemon.mockResolvedValue({});
+        return { ...h, floor: (h.scene as unknown as { bossFloor: BossFloor }).bossFloor };
+    };
+
+    it.each([[[]], [[0]], [[1]], [[0, 1]]])('shiny slots %j', async slots => {
+        const { floor } = arena(slots);
+        const bodies = await floor.spawnBosses();
+        expect(bodies.map(body => body.isShiny)).toEqual([0, 1].map(i => slots.includes(i)));
+        expect(floor.shinySlots).toEqual(slots);
+        expect(floor.guardianShiny).toBe(slots.length > 0);
+    });
+
+    it('a shiny member already beaten when the floor is rebuilt still counts', async () => {
+        const { floor } = arena([0]);
+        const bodies = await floor.spawnBosses([{ id: 'boss-1', position: { x: 2, y: 1 }, hp: 3 }]);
+        expect(bodies.map(body => body.id)).toEqual(['boss-1']);
+        expect(floor.shinySlots).toEqual([0]);
+    });
+
+    it('a story crew of several is not the dungeon\'s boss: none of it asks', async () => {
+        const { floor, scene } = arena([0, 1]);
+        Object.assign(scene.run, { storyRun: () => ({ crew: [{ species: 'Bidoof', dexNo: 399 }, { species: 'Bidoof', dexNo: 399 }] }) });
+        expect((await floor.spawnBosses()).map(body => body.isShiny)).toEqual([true, true]);
+        expect(floor.shinySlots).toEqual([]);
     });
 });

@@ -13,6 +13,7 @@ function presenter(opts: { reducedMotion: boolean }) {
     const subject = Object.assign(Object.create(ColosseumPresenter.prototype), {
         scene: { time: { delayedCall: (ms: number, run: () => void) => timers.push({ ms, run }) }, tweens: { add: tween } },
         opts, speed: 3, hooks: {}, fighters: new Map([['b0', fighter]]), badges: new Map(), changed: vi.fn(),
+        falling: new Set(), fallWaiters: [],
     }) as ColosseumPresenter;
     const faint = () => ColosseumPresenter.prototype['faint'].call(subject, [{ k: 'faint', id: 'b0' }]);
     return { subject, fighter, tween, timers, faint };
@@ -45,5 +46,18 @@ describe('a Colosseum faint', () => {
         h.faint();
         expect(h.fighter.driver.playEmote).not.toHaveBeenCalled();
         expect(h.tween).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets `lastFall` go once the body has spun and faded, and at once when nobody is falling', async () => {
+        const h = presenter({ reducedMotion: false });
+        await h.subject.lastFall();
+        h.faint();
+        const fell = vi.fn();
+        void h.subject.lastFall().then(fell);
+        h.timers[0]!.run();
+        await vi.waitFor(() => expect(h.tween).toHaveBeenCalledTimes(1));
+        expect(fell).not.toHaveBeenCalled();
+        (h.tween.mock.calls[0]![0] as { onComplete: () => void }).onComplete();
+        await vi.waitFor(() => expect(fell).toHaveBeenCalledTimes(1));
     });
 });

@@ -218,7 +218,7 @@ export interface WildRecruit {
 
 export interface BossRecruit {
     dungeon: DungeonFacts;
-    /** False for a group fight (`boss.count` above 1): `maybeRecruitBoss` never offers one. */
+    /** False for a group fight (`boss.count` above 1): no revisit roll, `maybeRecruitBoss` offers only its shiny members. */
     recruitable: boolean;
 }
 

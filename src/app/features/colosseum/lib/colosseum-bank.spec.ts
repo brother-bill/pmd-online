@@ -11,7 +11,8 @@ const C = BALANCE.colosseum;
 /**
  * The pinned fingerprint (doc 64 §9.3). If a combat change moves it, the
  * shipped bank was measured on other code: regenerate it in the same PR
- * with `pnpm sim:colosseum bank` and pin the new value here.
+ * with `pnpm sim:colosseum bank` and pin the new value here. Then check the
+ * opponent levels on it (`colosseum-levels-checked.spec.ts` says how).
  */
 const SIM_VERSION = 'c6614ebc';
 /**

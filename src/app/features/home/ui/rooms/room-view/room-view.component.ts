@@ -18,6 +18,7 @@ import { ParticleLoaderService } from '../../../../dungeon/lib/particle/particle
 import { AssetService } from '../../../../../core/services/asset.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PageOwnerService } from '../../../../../core/services/input/page-owner.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import type { StageTime } from '../../../../../shared/lib/three/stage-time';
@@ -83,6 +84,10 @@ export interface RoomPress {
     readonly menu: boolean;
 }
 
+/** The pad's face buttons, as the dialogs read them: what Enter does, and what Escape does. */
+const PAD_USE = 0;
+const PAD_BACK = 1;
+
 /**
  * A furnished room of the pack in the game's own 3D view, for the dialogs
  * that show one: the picture, what the view says, and under it one row: the
@@ -116,7 +121,7 @@ export interface RoomPress {
             <div class="float" #float [hidden]="!anchored()"><ng-content select="[roomViewFloat]" /></div>
             <div class="corner">
                 <p class="status" [class.sr-only]="shown() || status().kind === 'loading'" role="status" data-testid="pack-room-status">{{ statusText() }}</p>
-                <p class="hint" [hidden]="!hintText()" role="status" data-testid="pack-room-use">{{ hintText() }}</p>
+                <p class="hint" [hidden]="!hintText()" role="status" data-testid="pack-room-use"><span aria-hidden="true">{{ hintText() }}</span><span class="sr-only">{{ hintSpoken() }}</span></p>
             </div>
         </div>
         <div class="foot">
@@ -187,10 +192,10 @@ export class RoomViewComponent {
         return near ? this.t(`packRooms.menu.act.${near}`) : '';
     });
     protected readonly anchored = signal(false);
-    protected readonly hintText = computed(() => {
-        const hint = this.hint();
-        return hint ? this.t(`packRooms.use.${hint}`) : '';
-    });
+    private readonly device = inject(InputDeviceService);
+    protected readonly hintText = computed(() => this.hintFor(button => this.device.padGlyph(button)));
+    /** The hint as a screen reader should say it: a pad's buttons by name. */
+    protected readonly hintSpoken = computed(() => this.hintFor(button => this.device.spokenShortcut([], [button], (key, params) => this.t(key, { ...params }))));
     protected readonly shown = computed(() => this.status().kind === 'shown');
     protected readonly statusText = computed(() => {
         const status = this.status();
@@ -223,6 +228,17 @@ export class RoomViewComponent {
     private boot: Promise<PackRoomStage | null> | null = null;
     private resizes: ResizeObserver | null = null;
     private destroyed = false;
+
+    /** What can be done under the pointer or in front, in the words of the device in hand. */
+    private hintFor(name: (button: number) => string): string {
+        const hint = this.hint();
+        if (!hint) return '';
+        switch (this.device.device()) {
+            case 'touch': return this.t(`packRooms.tap.${hint}`);
+            case 'gamepad': return this.t(`packRooms.pad.${hint}`, { use: name(PAD_USE), back: name(PAD_BACK) });
+            default: return this.t(`packRooms.use.${hint}`);
+        }
+    }
 
     constructor() {
         // Whatever 3D the game has behind this rests while it is up.

@@ -194,6 +194,20 @@ export class FakeCollection<T extends Row> {
         this.written.next();
     }
 
+    /** RxDB's: a row the collection already holds is an error in the answer, never a throw. */
+    async bulkInsert(rows: readonly T[]): Promise<{ error: { documentId: string; status: number }[] }> {
+        const error: { documentId: string; status: number }[] = [];
+        for (const row of rows) {
+            await this.insert(row).catch(() => error.push({ documentId: String(row[this.primaryKey]), status: 409 }));
+        }
+        return { error };
+    }
+
+    async bulkRemove(docs: readonly { remove(): Promise<unknown> }[]): Promise<{ error: never[] }> {
+        for (const doc of docs) await doc.remove();
+        return { error: [] };
+    }
+
     async upsert(row: T): Promise<void> {
         const index = this.rows.findIndex(r => r[this.primaryKey] === row[this.primaryKey]);
         if (index >= 0) this.rows[index] = { ...row };
