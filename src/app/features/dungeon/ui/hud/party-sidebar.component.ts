@@ -41,6 +41,10 @@ import type { StatusType } from '../../lib/turn-system';
 import { clamp } from '../../../../shared/lib/util/clamp';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
+import { xpToNextLevel } from '../../lib/progression';
+import type { XpToNextLevel } from '../../../../shared/lib/xp-engine/xp-engine';
+import type { DungeonEntitySnapshot } from '../../lib/turn-system/entity-types';
+import { DungeonHudExpRingComponent, expRingLabel } from './leader-panel/hud-exp-ring.component';
 import { DungeonHudNameRowComponent } from './leader-panel/hud-name-row.component';
 import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.component';
 import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
@@ -93,6 +97,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
         BufferedActionIndicatorComponent,
         DungeonHudMeterComponent,
         DungeonHudNameRowComponent,
+        DungeonHudExpRingComponent,
         DungeonHudPortraitComponent,
         HudIconComponent,
     ],
@@ -300,6 +305,11 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
             folded, each face still carries its name and HP for a screen
             reader. Rendered at the top of both rails, so solo and party
             read the same.
+            A partner's face wears the leader's EXP ring, folded or not
+            (owner 2026-12-24), named by the leader's line; the number is
+            printed on the leader's row alone. Nobody's EXP is guessed: a
+            peer's presence does not carry it, and an escort or a story
+            guest keeps none, so their faces have no ring.
             Every card, folded or not, is also a button (its .member-hit,
             owner 2026-12-06): it opens that member's page of the ground
             menu, through openMember and the overlay.
@@ -332,14 +342,20 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                             libRovingToolbarItem
                             [attr.data-member-id]="ally.id"
                             [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: nameOf(ally) })"
+                            [attr.aria-describedby]="ringed(ally) ? 'dhud-exp-' + ally.id : null"
                             (mousedown)="$event.preventDefault()"
                             (click)="openMember.emit(ally.id)"></button>
-                        <app-dungeon-hud-portrait
-                            class="mini-portrait"
-                            [species]="ally.speciesName"
-                            [forme]="ally.formeSpecies"
-                            [shiny]="!!ally.isShiny"
-                            [down]="ally.stats.hp <= 0" />
+                        <div class="face-box" [class.ringed]="ringed(ally)">
+                            <app-dungeon-hud-portrait
+                                class="mini-portrait"
+                                [species]="ally.speciesName"
+                                [forme]="ally.formeSpecies"
+                                [shiny]="!!ally.isShiny"
+                                [down]="ally.stats.hp <= 0" />
+                            @if (ringed(ally)) {
+                            <app-dungeon-hud-exp-ring [id]="'dhud-exp-' + ally.id" [exp]="expOf(ally)" [label]="expLabel(ally)" />
+                            }
+                        </div>
                         <span class="sr-only" [id]="'dhud-card-' + ally.id">{{ nameOf(ally) }}</span>
                         <span
                             class="mini-track"
@@ -395,14 +411,20 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                             libRovingToolbarItem
                             [attr.data-member-id]="ally.id"
                             [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: nameOf(ally) })"
+                            [attr.aria-describedby]="ringed(ally) ? 'dhud-exp-' + ally.id : null"
                             (mousedown)="$event.preventDefault()"
                             (click)="openMember.emit(ally.id)"></button>
-                        <app-dungeon-hud-portrait
-                            class="portrait"
-                            [species]="ally.speciesName"
-                            [forme]="ally.formeSpecies"
-                            [shiny]="!!ally.isShiny"
-                            [down]="ally.stats.hp <= 0" />
+                        <div class="face-box" [class.ringed]="ringed(ally)">
+                            <app-dungeon-hud-portrait
+                                class="portrait"
+                                [species]="ally.speciesName"
+                                [forme]="ally.formeSpecies"
+                                [shiny]="!!ally.isShiny"
+                                [down]="ally.stats.hp <= 0" />
+                            @if (ringed(ally)) {
+                            <app-dungeon-hud-exp-ring [id]="'dhud-exp-' + ally.id" [exp]="expOf(ally)" [label]="expLabel(ally)" />
+                            }
+                        </div>
                         <div class="card-body">
                             <app-dungeon-hud-name-row
                                 class="ally-name"
@@ -881,6 +903,16 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 @include chrome.member-hit;
             }
 
+            /* A partner's face and its EXP ring: the leader's, a size down */
+            .face-box {
+                @include chrome.ringed-face(chrome.$member-face, 4px, 3px, 2);
+            }
+
+            .mini .face-box {
+                width: chrome.$member-face-compact;
+                height: chrome.$member-face-compact;
+            }
+
             .portrait {
                 flex: none;
                 width: chrome.$member-face;
@@ -952,6 +984,13 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 height: chrome.$member-face-compact;
                 border: 1px solid var(--dhud-frame);
                 border-radius: 50%;
+            }
+
+            .face-box > app-dungeon-hud-portrait {
+                flex: 1 1 auto;
+                width: auto;
+                height: auto;
+                min-width: 0;
             }
 
             .mini .mini-track {
@@ -1254,6 +1293,8 @@ export class PartySidebarComponent implements OnDestroy {
      * their page of the menu with.
      */
     readonly openMember = output<string>();
+    /** False where nothing pays EXP (a dojo bout): no partner has a ring. */
+    readonly earnsExp = input(true);
 
     /** An online teammate's id in the ground menu's Party pages. */
     protected peerMenuId(peerId: string): string {
@@ -1385,6 +1426,20 @@ export class PartySidebarComponent implements OnDestroy {
     protected readonly cardsCollapsed = computed(
         () => this.ui.dungeonHudPrefs(this.layout.phone()).partyCards === 'collapsed',
     );
+
+    /** A ring only where the EXP is really known: our own partners, where EXP is paid. */
+    protected ringed(ally: DungeonEntitySnapshot): boolean {
+        return this.earnsExp() && ally.isRosterMember === true;
+    }
+
+    /** EXP toward the partner's next REAL level, as the leader's; null at the top level. */
+    protected expOf(ally: DungeonEntitySnapshot): XpToNextLevel | null {
+        return xpToNextLevel(ally.stats.level, ally.stats.xp);
+    }
+
+    protected expLabel(ally: DungeonEntitySnapshot): string {
+        return expRingLabel(this.expOf(ally), (key, params) => this.t(key, params));
+    }
 
     protected hpPercent(hp: number, max: number): number {
         return max > 0 ? clamp(Math.round((hp / max) * 100), 0, 100) : 0;

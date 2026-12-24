@@ -25,6 +25,21 @@ describe('teachMoveFromTm', () => {
         expect(outcome).toEqual({ kind: 'cannot' });
     });
 
+    it.each(['Deoxys-Attack', 'Deoxys-Defense', 'Deoxys-Speed'])("teaches %s a TM Deoxys learns, and refuses one it does not", async speciesName => {
+        const learner = { speciesName, moves: ['Wrap'] };
+        expect(await teachMoveFromTm(learner, 'Ice Beam', never)).toEqual({
+            kind: 'learned',
+            moves: ['Wrap', 'Ice Beam'],
+            forgot: null,
+        });
+        expect(await teachMoveFromTm(learner, 'Flamethrower', never)).toEqual({ kind: 'cannot' });
+    });
+
+    it("refuses a form with its own list a TM only its base species learns", async () => {
+        expect(await teachMoveFromTm({ speciesName: 'Ninetales', moves: [] }, 'Flamethrower', never)).toMatchObject({ kind: 'learned' });
+        expect(await teachMoveFromTm({ speciesName: 'Ninetales-Alola', moves: [] }, 'Flamethrower', never)).toEqual({ kind: 'cannot' });
+    });
+
     it('a full set replaces the chosen move in place, and leaves the input alone', async () => {
         const moves = ['Tackle', 'Growl', 'Vine Whip', 'Razor Leaf'];
         const outcome = await teachMoveFromTm({ speciesName: 'Bulbasaur', moves }, 'Energy Ball', async () => 'Growl');

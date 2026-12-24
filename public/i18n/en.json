@@ -13812,6 +13812,17 @@
                 "bellOffer": "Use an item at the bell",
                 "bellDrop": "No item at the bell",
                 "bellTaken": "The item panel opens at the bell."
+            },
+            "champion": {
+                "title": "Champion!",
+                "lede": "Marowak strikes the gong, and the whole crowd is on its feet.",
+                "team": "Your winning army",
+                "purse": "Your purse",
+                "bet": "Double or nothing",
+                "prize": "The Final's prize",
+                "total": "Paid out",
+                "amount": "{{amount}} P",
+                "plus": "+{{amount}} P"
             }
         },
         "loading": {
@@ -21384,6 +21395,12 @@
         },
         "hud": {
             "level": "Lv {{level}}",
+            "exp": {
+                "to_next": "{{remaining}} EXP to Lv {{level}}",
+                "aria": "EXP: {{remaining}} more to Lv {{level}}",
+                "max": "Max level",
+                "max_aria": "EXP: full, at the max level"
+            },
             "mega": "MEGA",
             "hp": "HP",
             "belly": "Belly",

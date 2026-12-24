@@ -153,6 +153,7 @@ function makeParty(leader: PmdRosterEntry, ...partners: PmdRosterEntry[]) {
         runDungeonName: () => 'Test Woods',
         carryBagIn: async () => undefined,
         openAcquisitionRun: () => undefined,
+        settleEntryRecruits: async () => undefined,
         crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         leaderDriver: () => ({ name: 'driver' }),
     }) as unknown as Scene;
