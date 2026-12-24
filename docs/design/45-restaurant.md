@@ -3199,6 +3199,81 @@ a beginner they come close to a day's Gummis, but 30 berries are about ten
 beginner runs' worth. IQ 999 from berries alone takes 100 days and 3,000
 berries.
 
+## §22 A cleaner look for every café screen (owner, 2026-12-24; first stage built)
+
+The owner: "improve the UI in spinda's cafe as a whole." Every screen was
+photographed at 1920x1080, 844x390 and 390x844 with
+`scripts/capture-cafe-screens.cjs`, which also measures text size, contrast
+and touch targets. The standard is the two newest windows, Sudowoodo Wares
+and the Crafting window (doc 53): pictures beside names, tinted sections, one
+gold card, and one filled button that never leaves the screen.
+
+### §22.1 What was wrong, worst first
+
+1. **Planning, the layout editor on a phone.** The panel filled the screen,
+   so the room being rearranged could not be seen or tapped. The editor could
+   not be used by touch at all.
+2. **The chef's table.** A new tab kept the old one's scroll, so Chefs could
+   open blank after a scroll down the menu. Outline rows of the first build,
+   37 px tall under a finger. No pictures. Solo looked like every other
+   button, and on a phone it was below the fold.
+3. **The day's results.** On a phone on its side they opened scrolled to the
+   end, past the stars. Day 1 listed three dishes nobody could order at 0 and
+   never the steaks served. Served and Lost were each said twice.
+4. **Planning, the panel.** "Open the doors" looked the same as "Close the
+   café", which ends the run, and stood beside it. The till was said three
+   times. The same kept scroll as the chef's table.
+5. **The title card.** Three of its eight choices show at 1920x1080; the rest
+   are under a scroll. Eight equal rows, so cooking and reading look alike.
+6. **The phone's service bar.** The day was cream on light red, 3.38:1. The
+   eye (Glance) was white on cream, 1.1:1. Table numbers are 10.5 px.
+7. **The service HUD.** The same red on the day's ribbon and on "Last
+   orders!". The order slips are the smallest thing on the screen.
+8. **The day card on a phone.** Its icon is cut off by the top edge, and the
+   title is a row of its own under it.
+9. **The run summary.** On a phone on its side it opens past the day tiles,
+   as the results did. Days not reached are 3.3:1.
+10. **The juice bar on an upright phone.** The pane that says what an item
+    does is a screen away from the shelf.
+11. **The records board.** Readable, but all text: no pictures, and its title
+    is out of line with the café's name.
+
+### §22.2 Built: planning, the chef's table, the day's results
+
+Pictures, before beside after: `docs/design/previews/cafe-screens/`.
+
+- **Shared** by the three: `ui/cafe-panel.scss` (sections, the gold card, the
+  rows), `CafeDishArtComponent` (the ticket's own dish picture) and
+  `openTabAtTop`. Every row is an ngx-ui card button.
+- **One filled button** a screen: Solo, Start or Ready; Open the doors; Plan
+  day N. On a phone the footer stays on the screen's bottom edge
+  (`pinFooter`, a new opt-in of `PmdDialogFrameComponent`).
+- **The layout editor on a phone** is a strip over the room: along the bottom
+  held upright, at the right edge on its side. The close camera follows the
+  editor's cursor, and the strip carries Pick up, Rotate and Put back for a
+  finger. Taking a piece off the palette folds the open panel back to it.
+- **Planning**: "Close the café" is last and apart. The till is said once.
+  Tomorrow has the day's icon. Dishes and songs are two to a row.
+- **The chef's table**: layouts beside assists, dishes as pictures three to a
+  row, and what stops Solo said over it. Its own Close is gone: the X, B and
+  Escape close it, as on every window.
+- **The results** open on the stars and the pay. The dishes are the day's
+  (`dayDishes`), so day 1 says Steak.
+- **The red text** on every café screen is the palette's `#a83830` under
+  cream, 5.59:1. `cafe-contrast.spec.ts` holds it, and the eye is ink.
+
+Pay, timing and rules did not change, and no line a player reads was reworded.
+
+### §22.3 Proposed next, in this order
+
+- **The title card**: Continue and New run large, then the other six as
+  two columns of tiles, so all eight are in view at once.
+- **The service HUD and the phone's bar**: bigger table numbers and slips.
+- **The day card and the run summary**: the phone header and the pinned
+  footer the results have.
+- **The juice bar**: on an upright phone, the pane right under the shelf.
+- **The records board**: stars, dish and trophy pictures on the same cards.
+
 ## Open items
 
 Checked against the code on 2026-12-12. The tickets are built (commit
@@ -3207,6 +3282,10 @@ the café atlas (§19). These are what the doc proposed and the build did not
 take up: the weekly board (designed since, §20), an idea ticket, and two
 ideas dropped.
 
+- none (the owner picks from §22's pictures before a ticket is filed) **The
+  café screens not redrawn yet** (§22.3): the title card, the service HUD and
+  the phone's bar, the day card, the run summary, the juice bar and the
+  records board.
 - #6476 **A weekly café leaderboard.** Left out of v1 (§1.5, §9), unfrozen
   by the owner on 2026-12-22 and designed in §20 as the Weekly Shift and its
   friends board. The shift is built, with the player's own best on their save

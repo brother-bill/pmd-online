@@ -126,14 +126,14 @@ interface PayLine {
             }
             .cafe-name {
                 margin: 0 0 2px;
-                font-size: 12px;
+                font-size: 0.75rem;
                 line-height: 1.3;
                 letter-spacing: 1px;
                 color: var(--pmd-gold);
             }
             .title {
                 margin: 0;
-                font-size: 18px;
+                font-size: 1.125rem;
             }
             /* One column, or on a wide panel two: how it went, and the numbers. */
             .body {
@@ -141,7 +141,7 @@ interface PayLine {
                 grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
                 gap: var(--ui-space-4);
                 align-items: start;
-                font-size: 13px;
+                font-size: 0.8125rem;
                 line-height: 1.35;
             }
             p {
@@ -158,7 +158,7 @@ interface PayLine {
                 align-items: center;
             }
             .glyphs {
-                font-size: 28px;
+                font-size: 1.75rem;
                 line-height: 1;
                 color: var(--pmd-gold);
                 letter-spacing: 2px;
@@ -170,7 +170,7 @@ interface PayLine {
             }
             .pay p:first-child {
                 color: var(--pmd-gold);
-                font-size: 15px;
+                font-size: 0.9375rem;
             }
             .dishes {
                 width: 100%;
