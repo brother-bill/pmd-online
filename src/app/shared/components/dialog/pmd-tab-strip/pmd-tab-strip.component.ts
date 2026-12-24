@@ -518,7 +518,7 @@ const FOCUSABLE_SELECTOR = [
 
             .badge {
                 margin-left: 4px;
-                opacity: 0.7;
+                opacity: 0.85;
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
 

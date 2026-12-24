@@ -11063,7 +11063,6 @@
                 "propose": "Propose",
                 "start": "Start",
                 "leave": "Leave the table",
-                "close": "Close",
                 "problem": {
                     "layout": "Pick a layout.",
                     "palette": "Pick where the customers come from.",
