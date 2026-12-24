@@ -3167,7 +3167,7 @@ fine (your 2026-10-27 brief). If the farm check misses, the size limits
 |---|---|---|
 | 1. Core (built, §15.7) | the rules, the receipt and the run service, switched off | the answers to §15.2 |
 | 2. Screen | Bring your own in the picker, and the roster dialog | 1 |
-| 3. Looks | its form, alternate colors and spots in the arena, 2D and 3D | 1 |
+| 3. Looks (built, §15.8) | its form, alternate colors and spots in the arena, 2D and 3D | 1 |
 | 4. Measure | the two bots, and the size limits if they need it | 1 |
 | 5. Launch | the switch, the start panel's words and the manual | 2, 3, 4 |
 
@@ -3193,6 +3193,20 @@ Tickets 2, 3 and 4 share no file, so they can run side by side.
   fights in its base one: the copy has no field for it.
 - For the screen: `armyFighter(species, …)` still reads the bank's moves, so a
   card for an own member has to show `own.moves`, as `armyFighters` does.
+
+### §15.8 As built: the looks (2026-12-24)
+
+- `ColosseumFighterSpec.looks` (the roster id, `arrivedAs`, `look`,
+  `spotSeed`) is filled by `armyFighters` from the member's copy. The sim puts
+  it on the body (`ColosseumBody`) and no rule reads it, so `simVersion` and
+  every event log are as they were.
+- `ColosseumPresenter.stage` draws a body with looks in `spriteVariantFor`'s
+  coat, and one sheet is loaded per species and coat. An own Pokémon in its
+  usual colors shares the plain sheet. The 3D view copies the 2D sprites.
+- Link Cable's evolution keeps the look and drops the form it arrived as,
+  which names a form of the old species. The look is a number, so the evolved
+  species wears its own alternate colors where it has them, and its usual ones
+  where it does not. A reinforcement copied from an own Pokémon is a plain one.
 
 ---
 
