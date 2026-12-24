@@ -19,6 +19,8 @@ import {
     buyArmyStallStack,
     callOffArmyRun,
     cashOutArmyRun,
+    armyOwnPick,
+    chooseArmyOwn,
     chooseArmyStarter,
     closeArmyStall,
     grantArmyItems,
@@ -45,6 +47,7 @@ import {
     type ColosseumDay,
 } from './colosseum-army-receipt';
 import { FINAL_BOUT, cardSpecies, drawOpponents } from './colosseum-opponents';
+import type { OwnEntry } from './colosseum-own';
 import { ColosseumSim, spawnTiles } from './colosseum-sim';
 import { EMPTY_DAILY_RECORD, dailyBoutSeed, dailyRunSeed, finishDaily, type DailyRecord } from './colosseum-daily';
 import { armyStallOpen, stallPrice } from './colosseum-army-run';
@@ -1064,8 +1067,148 @@ describe('the Daily Card through the receipt (doc 64 §16.3)', () => {
         }
         // The longest pick the picker has to hold.
         expect(Math.max(...sizes)).toBe(8);
+        // An earlier stop: the recruit before bout 5, two picks from the stall.
+        const early = ok(stageLastRecruit(started(), bank, TODAY, 4)).receipt;
+        expect([armyPhase(early), early.run.bout, armyStallOpen(early.run)]).toEqual(['recruit', 4, true]);
         const sealed = ok(sealArmyBout(started(), expectOf(started()), { seed: 7 }, bank, TODAY)).receipt;
         expect(stageLastRecruit(sealed, bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
         expect(stageLastRecruit(entered(), bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
+    });
+});
+
+describe('one of the player\'s own Pokémon takes a pick (§15)', () => {
+    /** Small, never in the bank, so never on a card and with no moves but its own. */
+    const lechonk = (patch: Partial<OwnEntry> = {}): OwnEntry => ({
+        id: 'roster-7',
+        species: 'Lechonk',
+        moves: ['Tackle', 'Tail Whip', 'Disarming Voice', 'Echoed Voice'],
+        nickname: 'Truffle',
+        ...patch,
+    });
+    const bring = (r: ArmyReceipt, entry = lechonk()) => chooseArmyOwn(r, expectOf(r), entry, bank, TODAY);
+    const member = { species: 'Lechonk', from: 'own', own: { id: 'roster-7', moves: lechonk().moves, nickname: 'Truffle' } };
+
+    /** The receipt as saved, with its one own member edited by hand. */
+    const forged = (r: ArmyReceipt, edit: (m: Record<string, unknown>, own: Record<string, unknown>) => void): string => {
+        const copy = JSON.parse(writeArmyReceipt(r)) as { run: { army: Record<string, unknown>[] } };
+        const m = copy.run.army.find(a => a['from'] === 'own')!;
+        edit(m, m['own'] as Record<string, unknown>);
+        return JSON.stringify(copy);
+    };
+    const read = (value: string) => readArmyReceipt({ [COLOSSEUM_ARMY_RUN_KEY]: value });
+
+    it('as the starter: the army\'s first, no Poké moved, and on to bout 1', () => {
+        const r = entered();
+        const step = ok(bring(r));
+        expect(step.moneyDelta).toBe(0);
+        expect(step.receipt).toMatchObject({ rev: r.rev + 1, pick: null, run: { bout: 0, army: [member] } });
+        expect(armyPhase(step.receipt)).toBe('place');
+        expect(reload(step.receipt)).toEqual(step.receipt);
+        // The seal's "every member has moves" check passes for a species outside the bank.
+        const settled = fight(step.receipt, 'red').receipt;
+        expect(armyPhase(settled)).toBe('recruit');
+    });
+
+    it('as a recruit: beside the starter, then the Spoils after a win and straight on after a loss', () => {
+        for (const winner of ['red', 'blue'] as const) {
+            const r = fight(started(), winner).receipt;
+            const plain = ok(recruitArmy(r, expectOf(r), { kind: 'offer', index: 0 }, bank, TODAY)).receipt;
+            const after = ok(bring(r)).receipt;
+            expect(after.run.army).toEqual([r.run.army[0], member]);
+            expect(armyPhase(after)).toBe(armyPhase(plain));
+            expect(reload(after)).toEqual(after);
+        }
+    });
+
+    it('once a run: a second is refused, and Marowak\'s offers go on', () => {
+        const r = fight(ok(bring(entered())).receipt, 'red').receipt;
+        expect(bring(r, lechonk({ id: 'roster-8', species: 'Fidough' }))).toEqual({ ok: false, reason: 'pick' });
+        expect(ok(recruitArmy(r, expectOf(r), plainRecruit(r), bank, TODAY)).receipt.run.army).toHaveLength(2);
+    });
+
+    it('is refused stale, out of phase, for any rule it breaks, and on a Daily Card', () => {
+        const r = entered();
+        expect(chooseArmyOwn(r, { id: r.id, rev: r.rev + 1 }, lechonk(), bank, TODAY)).toEqual({ ok: false, reason: 'stale' });
+        const placed = started();
+        expect(bring(placed)).toEqual({ ok: false, reason: 'phase' });
+        expect(armyOwnPick(placed, bank)).toBeNull();
+        expect(bring(r, lechonk({ species: 'Garchomp' }))).toEqual({ ok: false, reason: 'pick' });
+        expect(bring(r, lechonk({ species: 'Mewtwo' }))).toEqual({ ok: false, reason: 'pick' });
+        expect(bring(r, lechonk({ moves: ['Tail Whip'] }))).toEqual({ ok: false, reason: 'pick' });
+        // The rules are asked of this run's own army and card.
+        expect(armyOwnPick(r, bank)).toEqual({ bout: 0, army: [], card: cardSpecies(armyCard(r, bank)!) });
+        const daily = ok(startDailyRunReceipt(null, TODAY, EMPTY_DAILY_RECORD, bank, MONEY)).receipt;
+        expect(armyOwnPick(daily, bank)).toBeNull();
+        expect(bring(daily)).toEqual({ ok: false, reason: 'pick' });
+    });
+
+    it('leaves its species out of every later offer', () => {
+        const recruit = fight(started(), null).receipt;
+        // What the plain run is offered after bout 2: brought after bout 1 instead.
+        const offered = armyRecruitOffer(fight(toPlacement(recruit), null).receipt, bank).offers.map(o => o.species);
+        for (const species of offered) {
+            const brought = ok(bring(recruit, lechonk({ species }))).receipt;
+            const { offers } = armyRecruitOffer(fight(toPlacement(brought), null).receipt, bank);
+            expect(offers.map(o => o.species)).not.toContain(species);
+        }
+        expect(offered).toHaveLength(C.recruitOffers);
+    });
+
+    it('replays the sealed bout from the copy, after the roster entry changed', () => {
+        const entry = lechonk({ arrivedAs: { id: 'lechonk', name: 'Lechonk' }, look: 1 });
+        const placed = ok(bring(entered(), entry)).receipt;
+        const sealed = ok(sealArmyBout(placed, expectOf(placed), { seed: 4242 }, bank, TODAY)).receipt;
+        const first = replay(sealed);
+        const saved = writeArmyReceipt(sealed);
+        entry.species = 'Oinkologne';
+        entry.moves.splice(0, 4, 'Body Slam');
+        entry.arrivedAs!.name = 'Changed';
+        expect(writeArmyReceipt(sealed)).toBe(saved);
+        expect(replay(read(saved)!)).toEqual(first);
+    });
+
+    it('still reads after the rules were tuned under a run in progress', () => {
+        const tuned = C as { ownPerRun: number; ownSizeBelow: { small: number; mid: number } };
+        const shipped = { ownPerRun: tuned.ownPerRun, ownSizeBelow: tuned.ownSizeBelow };
+        const r = ok(bring(entered())).receipt;
+        try {
+            Object.assign(tuned, { ownPerRun: 0, ownSizeBelow: { small: 1, mid: 1 } });
+            expect(reload(r)).toEqual(r);
+            expect(bring(entered())).toEqual({ ok: false, reason: 'pick' });
+        } finally {
+            Object.assign(tuned, shipped);
+        }
+    });
+
+    it('reads a receipt from before the field, byte for byte as it was', () => {
+        const old = writeArmyReceipt(fight(started(), 'red').receipt);
+        expect(old).not.toContain('own');
+        expect(writeArmyReceipt(read(old)!)).toBe(old);
+    });
+
+    it('refuses a forged copy', () => {
+        const r = ok(bring(entered(), lechonk({ look: 1, arrivedAs: { id: 'a', name: 'A' } }))).receipt;
+        expect(read(forged(r, () => undefined))).toEqual(r);
+        const forgeries: Record<string, (m: Record<string, unknown>, own: Record<string, unknown>) => void> = {
+            'no copy': m => delete m['own'],
+            'a copy on a starter': m => (m['from'] = 'starter'),
+            'a copy that is no object': m => (m['own'] = ['Tackle']),
+            'no moves': (_, own) => (own['moves'] = []),
+            'five moves': (_, own) => (own['moves'] = ['Tackle', 'Growl', 'Tail Whip', 'Ember', 'Cut']),
+            'one move twice': (_, own) => (own['moves'] = ['Tackle', 'Tackle']),
+            'one move twice, spelled another way': (_, own) => (own['moves'] = ['Tackle', 'tackle']),
+            'an unknown move': (_, own) => (own['moves'] = ['Tackle', 'Win The Run']),
+            'a move that is no string': (_, own) => (own['moves'] = [7]),
+            'no id': (_, own) => delete own['id'],
+            'a name too long': (_, own) => (own['nickname'] = 'x'.repeat(101)),
+            'a name that is no string': (_, own) => (own['nickname'] = { a: 1 }),
+            'an unbounded form': (_, own) => (own['arrivedAs'] = { id: 'a', name: 'x'.repeat(101) }),
+            'a form with more on it': (_, own) => (own['arrivedAs'] = { id: 'a', name: 'A', level: 100 }),
+            'a look out of range': (_, own) => (own['look'] = 10),
+            'spots out of range': (_, own) => (own['spotSeed'] = 0),
+            'a level of its own': (_, own) => (own['level'] = 100),
+            'a held item on the member': m => (m['heldItem'] = 'choice_band'),
+        };
+        for (const [name, edit] of Object.entries(forgeries)) expect(() => read(forged(r, edit)), name).toThrow();
     });
 });

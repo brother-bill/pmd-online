@@ -6109,6 +6109,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
         if (inProgress) this.run.setJoiningInProgress();
+        // The party is in the boss arena: that is the floor to stand on, never
+        // a generated one of its number (player report 2026-12-24). Read after
+        // the story word, which decides how many floors the run has. A party
+        // on a build that does not say so is read off the number.
+        if (payload.arena || (inProgress && payload.floor && this.run.isArenaFloor(payload.floor))) this.run.arriveInArena();
         await descentSettled;
         // A dungeon that fails to load treats a follower as the Rest door does
         // (`dungeon-load-recovery.ts`): its run stays saved, never merged.

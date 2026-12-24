@@ -56,6 +56,8 @@ import type { EntityAction } from '../../dungeon/lib/turn-system/entity-types';
 import { ColosseumPlacementStore } from '../services/colosseum-placement.store';
 import { Colosseum3dViewService } from '../services/colosseum-3d-view.service';
 import { ColosseumSpeedService } from '../services/colosseum-speed.service';
+import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
+import { hudRoom } from './colosseum-hud-room';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
 import {
     ColosseumPresenter,
@@ -133,22 +135,8 @@ const CROWD_ANIMATIONS = ['Idle'] as const;
 /** The hosts on the north apron: Marowak by the gong, Hitmonchan calling the gates. */
 export const HOSTS = ['Marowak', 'Hitmonchan'] as const;
 
-/**
- * Design-space room the overlay takes (`colosseum-hud.component`): the top
- * bar, and between bouts the phase panel down the right (it was a 380 px
- * band along the bottom, which held the pit to 1.5x; down the side the pit
- * gets the full height).
- */
-export const HUD_TOP_PX = 72;
-/** The placement panel's column on the right (design px), kept clear of the pit. */
-export const PLACEMENT_PANEL_PX = 440;
 /** The ring texture and the darkness outside the bowl. */
 const DARK_HEX = `#${ARENA_DARK.map(c => c.toString(16).padStart(2, '0')).join('')}`;
-export const HUD_SCOREBOARD_PX = 132;
-/** The kit and log panels' width, on the right, which the camera keeps clear of. */
-export const HUD_SIDE_PANEL_PX = 656;
-/** The hop-in's order panel, over the scoreboard, while the bout waits on it. */
-export const HUD_HOP_PANEL_PX = 370;
 
 /** The scoreboard's fastest redraw while hits land (ms). */
 const SCORE_FLUSH_MS = 80;
@@ -194,6 +182,7 @@ export class ColosseumScene extends BaseScene {
     private readonly view3d = inject(Colosseum3dViewService);
     private detach3d: (() => void) | null = null;
     private readonly speedChoice = inject(ColosseumSpeedService);
+    private readonly touchDevice = inject(TouchDeviceService);
 
     private returnTo: string = Scenes.DistrictNorth;
     private visitId = 0;
@@ -827,14 +816,14 @@ export class ColosseumScene extends BaseScene {
      * The screen the camera may use, in canvas px: under the top bar, above
      * the scoreboard while a bout plays (and above the hop-in's order panel
      * while the bout waits on it), and left of the right-hand panel whenever
-     * one is up (the phase panel between bouts, the kit or the log).
+     * one is up (the phase panel between bouts, the kit or the log, the
+     * placement). On a phone held upright the panels are under the canvas.
      */
-    private view(stage: 'ready' | 'watching'): { x: number; y: number; w: number; h: number } {
-        const watching = stage === 'watching';
-        const side = !watching || this.hud.panel() !== null ? HUD_SIDE_PANEL_PX : 0;
-        const bottom = watching ? HUD_SCOREBOARD_PX + (this.hud.hop() ? HUD_HOP_PANEL_PX : 0) : 16;
-        const canvas = this.canvasSize();
-        return { x: 0, y: HUD_TOP_PX, w: canvas.w - side, h: canvas.h - HUD_TOP_PX - bottom };
+    private view(stage: 'ready' | 'watching' | 'placing'): { x: number; y: number; w: number; h: number } {
+        return hudRoom(
+            { stage, panel: this.hud.panel() !== null, hop: this.hud.hop() !== null, upright: this.touchDevice.isPortraitTouch() },
+            this.canvasSize(),
+        );
     }
 
     /** A world point shows on screen, in the room the HUD leaves (canvas px as fractions of the canvas). */
@@ -852,10 +841,10 @@ export class ColosseumScene extends BaseScene {
         return this.view('watching');
     }
 
-    /** The camera's room changed (a panel opened or closed): re-fit. */
+    /** The camera's room changed (a panel opened or closed, the phone turned): re-fit. */
     private viewKey = '';
     private refitOnViewChange(): void {
-        const key = `${this.hud.stage()}:${this.hud.panel()}:${this.hud.hop() ? 1 : 0}`;
+        const key = `${this.hud.stage()}:${this.hud.panel()}:${this.hud.hop() ? 1 : 0}:${this.touchDevice.isPortraitTouch() ? 1 : 0}`;
         if (key === this.viewKey) return;
         const first = this.viewKey === '';
         this.viewKey = key;
@@ -883,12 +872,7 @@ export class ColosseumScene extends BaseScene {
             w: (layout.pit.w + margin * 2) * TILE,
             h: (layout.pit.h + margin * 2) * TILE,
         };
-        const canvas = this.canvasSize();
-        const view =
-            stage === 'placing'
-                ? { x: 0, y: HUD_TOP_PX, w: canvas.w - PLACEMENT_PANEL_PX, h: canvas.h - HUD_TOP_PX - 16 }
-                : this.view(stage);
-        return fitCamera(world, view, BALANCE.colosseumPresenter.zoomSteps, canvas);
+        return fitCamera(world, this.view(stage), BALANCE.colosseumPresenter.zoomSteps, this.canvasSize());
     }
 
     /**
