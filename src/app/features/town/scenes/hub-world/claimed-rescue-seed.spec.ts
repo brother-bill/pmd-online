@@ -73,6 +73,30 @@ describe("a claimed rescue replays the fallen team's seed", () => {
             .toEqual({ seeds: offlineSeeds(987654), startJobIds: [], rewardGone: false });
     });
 
+    // Discord 2026-12-24: one seed is played, but every rescue carried here is
+    // staged on its floors. The ones never started lapsed at their start-by
+    // time while the rescuer was on the way.
+    const carrying = (...ids: number[]) => ids.map(id => (
+        { id: `player-rescue-${id}`, status: 'accepted', missionJson: rescueJobToMission(job({ id })) }
+    ));
+
+    it('names every carried rescue in this dungeon for the set-out signal', async () => {
+        const mine = [job(), job({ id: 43, seed: '1' }), job({ id: 44, seed: '2' })];
+        expect(await plain(seedFor(mine, [], 'tiny-woods', carrying(42, 43, 44)).seed))
+            .toEqual({ seeds: offlineSeeds(987654), startJobIds: [42, 43, 44], rewardGone: false });
+    });
+
+    it('names only the claims that are live, carried, in this dungeon and not started', async () => {
+        const mine = [
+            job({ startedAt: '2026-11-10T01:00:00Z' }),
+            job({ id: 43 }),
+            job({ id: 44, status: 'rescued' }),
+            job({ id: 45, dungeonId: 'mt-steel' }),
+            job({ id: 46 }),
+        ];
+        expect((await seedFor(mine, [], 'tiny-woods', carrying(42, 43, 44, 45)).seed)?.startJobIds).toEqual([43]);
+    });
+
     // api-time #552: a claim past its 6 hours is cleared off `mine`, and the
     // job goes back on the board. The rescuer still walks the same floors.
     it('finds a lapsed claim on the open board', async () => {

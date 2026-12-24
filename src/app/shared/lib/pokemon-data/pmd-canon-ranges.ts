@@ -22,7 +22,8 @@ import type { PMDMoveRange, PMDMoveTarget } from './pmd-types';
  * for a move EoS never had.
  *
  * Resolution order in the adapter: PMD_MOVE_OVERRIDES (our game's explicit
- * tuning) → CANON_MOVE_RANGES (this table) → classifier inference (new moves).
+ * tuning) → CANON_MOVE_RANGES (this table) → CHOSEN_MOVE_RANGES (the owner's
+ * hand choices, pmd-chosen-ranges.ts) → classifier inference (new moves).
  */
 export interface CanonMoveRange {
     range: PMDMoveRange;
