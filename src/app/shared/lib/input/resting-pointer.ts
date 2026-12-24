@@ -23,9 +23,13 @@ export class RestingPointer {
         this.document.removeEventListener('pointerdown', this.keep, true);
     }
 
-    /** This `pointerenter` came to the pointer, not the pointer to it. */
+    /**
+     * This `pointerenter` came to the pointer, not the pointer to it. So is
+     * one before any move was heard: the menu was made under a mouse that
+     * has been still since (a floor entered by keyboard).
+     */
     isResting(event: PointerEvent): boolean {
-        return this.last !== null && this.last.x === event.clientX && this.last.y === event.clientY;
+        return this.last === null || (this.last.x === event.clientX && this.last.y === event.clientY);
     }
 
     private readonly keep = (event: PointerEvent): void => {

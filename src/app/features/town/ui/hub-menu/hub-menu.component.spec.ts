@@ -2429,7 +2429,9 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
     it('gives a move that does not rank no chip and no bar, and its detail says so', async () => {
         const { rankLine, row, fixture } = await openMoves();
         expect(row('Growl').querySelector('app-move-rank-meter')).toBeNull();
-        row('Growl').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+        // A mouse the player moves: from somewhere else, onto the row.
+        document.dispatchEvent(new PointerEvent('pointermove', { clientX: 5, clientY: 5 }));
+        row('Growl').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', clientX: 40, clientY: 90 }));
         fixture.detectChanges();
         expect(rankLine()).toBe("Doesn't rank");
     });

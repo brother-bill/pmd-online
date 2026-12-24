@@ -11,9 +11,9 @@ describe('RestingPointer', () => {
         pointer.release();
     });
 
-    it('a press counts as a place too, and nothing is at rest before the first event or heard after release', () => {
+    it('a press counts as a place too, a pointer not heard from yet has not moved, and nothing is heard after release', () => {
         const pointer = new RestingPointer(document);
-        expect(pointer.isResting(at('pointerenter', 0, 0))).toBe(false);
+        expect(pointer.isResting(at('pointerenter', 3, 4))).toBe(true);
         document.dispatchEvent(at('pointerdown', 7, 8));
         expect(pointer.isResting(at('pointerenter', 7, 8))).toBe(true);
         pointer.release();

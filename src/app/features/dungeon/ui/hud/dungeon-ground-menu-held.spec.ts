@@ -222,13 +222,17 @@ describe('ground menu — the bag lists what the team is holding', () => {
 
     it('a mouse at rest where the page opens leaves the cursor on the first own item; a moved one takes it', () => {
         const view = render({ leader: { heldItem: 'power_band' }, fill: withBerries });
-        document.dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 80 }));
         openItems(view);
         const held = (view.fixture.nativeElement as HTMLElement).querySelector('.menu-scroll .item-entry')!;
         const enter = (clientY: number) => {
             held.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', clientX: 50, clientY }));
             view.fixture.detectChanges();
         };
+        // Not heard from on this floor (the player came in by keyboard)…
+        enter(80);
+        expect(cursorRow(view)).toBe('Oran Berry, 3');
+        // …and heard from, but still since.
+        document.dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 80 }));
         enter(80);
         expect(cursorRow(view)).toBe('Oran Berry, 3');
         enter(70);
