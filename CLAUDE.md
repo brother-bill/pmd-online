@@ -1156,10 +1156,10 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   `overflow: hidden`), so the directive renders the template in place, or
   into a CDK overlay pane where it docks itself (`position: fixed`, top =
   `100vw / --pmd-game-aspect` + `--pmd-touch-shoulder-h`, so L / START / R
-  stay usable). The hub's Tab menu instead stands on the screen's bottom
-  edge with that band as its least height (2026-12-23): in a portrait-fill
-  scene the band is shorter than the menu, and is below the screen once the
-  deck hides. Its Bag page, and the dungeon menu's bag pages, have a box of
+  stay usable). The hub's Tab menu (2026-12-23) and the player card
+  (2026-12-24) instead stand on the screen's bottom edge with that band as
+  their least height: in a portrait-fill scene the band is shorter than the
+  menu, and is below the screen once the deck hides. The menu's Bag page, and the dungeon menu's bag pages, have a box of
   their own around the L / START / R row (`.bag-sheet`, doc 85 §4), because a
   windowed list needs a definite height. It is not a dialog: no focus trap and nothing counted by
   `hasOpenDialogs()`. Out there is screen space, so the sheet sets
