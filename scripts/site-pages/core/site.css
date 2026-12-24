@@ -219,6 +219,73 @@ table {
     border-collapse: collapse;
 }
 
+/*
+ * The box around every table (core/tables.ts): a table wider than the column
+ * scrolls inside it, so the page never scrolls sideways. The first column
+ * stays put while the others pass under it, and the caption keeps to the
+ * box's width.
+ */
+.site-table {
+    margin: 0 0 1em;
+    overflow-x: auto;
+    container-type: inline-size;
+}
+
+.site-table > table {
+    margin: 0;
+}
+
+.site-table:focus {
+    outline: 3px solid var(--site-gold);
+    outline-offset: 3px;
+}
+
+@media (max-width: 63.99rem) {
+    .site-table caption {
+        position: sticky;
+        left: 0;
+        max-width: 100cqi;
+    }
+
+    /* A collapsed border stays behind when its cell sticks, so each cell draws its own right and bottom rule. */
+    .site-table > table {
+        border-collapse: separate;
+        border-spacing: 0;
+        border-top: 1px solid var(--site-rule);
+    }
+
+    .site-table th,
+    .site-table td {
+        border-width: 0 1px 1px 0;
+    }
+
+    .site-table tr > :first-child {
+        position: sticky;
+        left: 0;
+        border-left-width: 1px;
+    }
+
+    .site-table td:first-child {
+        background: var(--site-bg);
+    }
+}
+
+/*
+ * A computer has the room, so there is no box: hidden, it is no tab stop and
+ * takes no focus from a click, and its table shows as if it stood alone.
+ */
+@media (min-width: 64rem) {
+    .site-table {
+        overflow-x: visible;
+        container-type: normal;
+        visibility: hidden;
+    }
+
+    .site-table > table {
+        visibility: visible;
+    }
+}
+
 caption {
     text-align: left;
     font-weight: 600;
