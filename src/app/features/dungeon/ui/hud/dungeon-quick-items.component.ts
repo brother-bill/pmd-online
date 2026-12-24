@@ -133,6 +133,7 @@ import {
             #strip
             class="strip"
             data-hud-obstacle
+            data-screen-notice-avoid
             data-hud-group="items"
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
