@@ -13639,6 +13639,10 @@
                     "starter": "Pick your starter",
                     "recruit": "Pick your next Pokémon"
                 },
+                "fit": {
+                    "strong": "Strong against {{foes}}",
+                    "weak": "Weak to {{foes}}"
+                },
                 "pickCount": "Pick {{count}}",
                 "picked": "Picked {{picked}} of {{limit}}",
                 "busy": "One moment…",

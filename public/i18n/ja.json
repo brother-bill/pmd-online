@@ -11760,6 +11760,10 @@
                     "starter": "最初の　ポケモンを　選ぼう",
                     "recruit": "次の　ポケモンを　選ぼう"
                 },
+                "fit": {
+                    "strong": "{{foes}}に　強い",
+                    "weak": "{{foes}}に　弱い"
+                },
                 "pickCount": "{{count}}体えらぶ",
                 "picked": "{{limit}}体中{{picked}}体えらんだ",
                 "busy": "少し待ってね…",

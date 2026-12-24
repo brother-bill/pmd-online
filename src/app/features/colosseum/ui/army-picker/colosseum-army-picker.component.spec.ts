@@ -9,6 +9,7 @@ import { ColosseumArmyPickerComponent } from './colosseum-army-picker.component'
 import {
     ARMY_PICKER_CARD_COLUMNS,
     ARMY_PICKER_OFFER_COLUMNS,
+    cardFit,
     cardNickname,
     cardPortrait,
     pickLimit,
@@ -367,6 +368,91 @@ describe('ColosseumArmyPickerComponent', () => {
             expect(cardNickname(unown)).toBe('Bee');
             expect(cardNickname(spinda)).toBeNull();
             expect(cardNickname(OFFERS[0]!)).toBeNull();
+        });
+    });
+
+    describe('says in words how a choice suits the next fight (doc 64 polish, finding 11)', () => {
+        const foe = (species: string, moves: string[], mega?: string): ArmyPickerCard =>
+            card(`foe:${species}`, species, moves, { source: 'opponent', fighter: { species, level: 12, moves, ...(mega ? { mega } : {}) } });
+        const geodude = foe('Geodude', ['Tackle', 'Defense Curl']);
+        const oddish = foe('Oddish', ['Absorb', 'Growth']);
+        const rattata = foe('Rattata', ['Tackle', 'Tail Whip']);
+        const squirtle = card('o0', 'Squirtle', ['Water Gun', 'Tackle', 'Withdraw']);
+
+        it('strong: an attack of its own is super effective on the foe', () => {
+            expect(cardFit(squirtle, [rattata, geodude])).toEqual({ strong: ['Geodude'], weak: [] });
+        });
+
+        it('weak: an attack of the foe\'s is super effective on it', () => {
+            expect(cardFit(squirtle, [rattata, oddish])).toEqual({ strong: [], weak: ['Oddish'] });
+        });
+
+        it('both, on two foes or on the one', () => {
+            expect(cardFit(squirtle, [oddish, geodude])).toEqual({ strong: ['Geodude'], weak: ['Oddish'] });
+            const zapper = foe('Geodude', ['Thunder Punch']);
+            expect(cardFit(squirtle, [zapper])).toEqual({ strong: ['Geodude'], weak: ['Geodude'] });
+        });
+
+        it('neither, and nothing with no foe known', () => {
+            expect(cardFit(squirtle, [rattata])).toEqual({ strong: [], weak: [] });
+            expect(cardFit(squirtle, [])).toEqual({ strong: [], weak: [] });
+        });
+
+        it('names two foes at most: the most super effective first, then the opponent\'s order', () => {
+            const vulpix = foe('Vulpix', ['Ember']);
+            const ponyta = foe('Ponyta', ['Ember']);
+            // Water into Rock and Ground is super effective twice.
+            expect(cardFit(squirtle, [vulpix, ponyta, geodude]).strong).toEqual(['Geodude', 'Vulpix']);
+            const bellsprout = foe('Bellsprout', ['Vine Whip']);
+            const pikachu = foe('Pikachu', ['Thunder Shock']);
+            expect(cardFit(squirtle, [pikachu, oddish, bellsprout]).weak).toEqual(['Pikachu', 'Oddish']);
+        });
+
+        it('reads the attacks known, not the types worn, and no attack whose damage reads no type', () => {
+            const gastly = foe('Gastly', ['Night Shade']);
+            const abra = (moves: string[]) => card('o0', 'Abra', moves);
+            // A Water type with no Water attack; a status move of the right type.
+            expect(cardFit(card('o0', 'Squirtle', ['Tackle', 'Water Sport']), [geodude]).strong).toEqual([]);
+            expect(cardFit(abra(['Teleport']), [gastly])).toEqual({ strong: [], weak: [] });
+            expect(cardFit(abra(['Teleport']), [foe('Gastly', ['Shadow Ball'])]).weak).toEqual(['Gastly']);
+            for (const move of ['Counter', 'Seismic Toss', 'Fissure']) {
+                expect(cardFit(card('o0', 'Machop', [move]), [geodude, rattata]).strong).toEqual([]);
+            }
+        });
+
+        it('a super effective half against a resisting half is neither, and a mega is met by its own types', () => {
+            expect(cardFit(squirtle, [foe('Charizard', ['Scratch'])]).strong).toEqual(['Charizard']);
+            // Mega Charizard X is Fire and Dragon: Water is ×1.4 and ×0.7.
+            expect(cardFit(squirtle, [foe('Charizard', ['Scratch'], 'Mega-X')]).strong).toEqual([]);
+        });
+
+        const line = (el: HTMLElement, id: string, which: 'strong' | 'weak') =>
+            el.querySelector(`[data-testid="army-picker-offer-${id}"] [data-testid="army-picker-${which}"]`)?.textContent!.trim() ?? null;
+
+        it('is on each choice, inside its button and so in its accessible name, with no number in it', async () => {
+            const offers = [squirtle, card('o1', 'Rattata', ['Tackle'], { source: 'defeated' })];
+            const { el, offer, fixture } = await setup({ mode: 'recruit', offers, opponent: [oddish, geodude, foe('Vulpix', ['Ember'])] }, { picks: 1 });
+            expect([line(el, 'o0', 'strong'), line(el, 'o0', 'weak')]).toEqual(['Strong against Geodude and Vulpix', 'Weak to Oddish']);
+            expect([line(el, 'o1', 'strong'), line(el, 'o1', 'weak')]).toEqual([null, null]);
+            // The name is the button's own content: nothing replaces it, and the lines are not hidden from it.
+            expect(offer('o0').hasAttribute('aria-label') || offer('o0').hasAttribute('aria-labelledby')).toBe(false);
+            const lines = [...el.querySelectorAll('.fit')];
+            expect(lines.every(l => l.closest('[aria-hidden]') === null)).toBe(true);
+            expect(lines.map(l => l.textContent).join(' ')).not.toMatch(/[\d%×]/);
+            // The one brought from the roster says it too; the foes' own cards do not.
+            fixture.componentRef.setInput('own', { count: 1, card: card('own:a', 'Pikachu', ['Surf'], { source: 'own' }) });
+            fixture.detectChanges();
+            expect(line(el, 'own:a', 'strong')).toBe('Strong against Geodude and Vulpix');
+            expect(el.querySelector('[data-column="opponent"] .fit')).toBeNull();
+        });
+
+        it('says nothing while the next opponent is not revealed, and on a phone\'s sheet the same lines', async () => {
+            const { el, fixture } = await setup({ mode: 'recruit', offers: [squirtle] }, { picks: 1 });
+            expect(el.querySelector('.fit')).toBeNull();
+            fixture.componentRef.setInput('view', { mode: 'recruit', offers: [squirtle], opponent: [geodude] });
+            fixture.componentRef.setInput('sheet', true);
+            fixture.detectChanges();
+            expect(line(document.body, 'o0', 'strong')).toBe('Strong against Geodude');
         });
     });
 
