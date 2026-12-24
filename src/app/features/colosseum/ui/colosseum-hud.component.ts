@@ -58,7 +58,8 @@ const PAD_HOLDER = 'colosseum-hud';
  *   §1.4 R8), the purse, carried Poké, and the Kit (K / Y) and Log (L / X)
  *   buttons and How to play (the manual, `JournalService`), which are
  *   always there, and Leave.
- *   While a bout plays, Pause (P / START, or Escape with nothing to close).
+ *   While a bout plays, Pause (P / START, or Escape with nothing to close),
+ *   which takes focus as the bout starts when nothing else has it.
  * - **Paused** (owner 2026-10-27): a card over the field while the bout
  *   waits, with Resume. The log, the kit and the hop-in all still work.
  * - **Right column**: between bouts the run's current step
@@ -69,11 +70,14 @@ const PAD_HOLDER = 'colosseum-hud';
  *   column's place, for the starter before bout 1 (1 of the starter offers,
  *   §1.2 R1) and the new Pokémon after every bout: your army, the offers
  *   (and after a win the foes just beaten), and the next opponent (§1.3).
- *   Neither pick is skippable: the army grows by one a bout.
+ *   Neither pick is skippable: the army grows by one a bout. On a phone
+ *   held upright it is a sheet in the band under the canvas (`pickerSheet`),
+ *   outside this overlay's box: the input claim and the focus go with it.
  * - **Scoreboard** (bottom, while a bout plays): per side, fighters standing
  *   of the total, a total-HP bar with its percentage, and the knock-outs it
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
- *   shares, the momentum of the last few turns, and the speed.
+ *   shares, the momentum of the last few turns, and the speed (1× until the
+ *   player picks one, which this device remembers: `ColosseumSpeedService`).
  * - **The hold on the winners** (owner 2026-12-22): after the last blow the
  *   scoreboard stays a moment before the result. Any key, pad button or tap
  *   skips it, and does nothing else (`listenForAnyPress`).
@@ -266,8 +270,11 @@ const PAD_HOLDER = 'colosseum-hud';
                             [army]="pickerArmy()"
                             [picks]="p.picks"
                             [busy]="store.busy()"
+                            [sheet]="pickerSheet()"
+                            [away]="store.panel() !== null"
+                            [refusal]="refusalText()"
                             (chosen)="choose($event)" />
-                        @if (refusalText(); as refusal) {
+                        @if (!pickerSheet() && refusalText(); as refusal) {
                             <p class="refusal strip" data-testid="colosseum-refusal">{{ refusal }}</p>
                         }
                     </div>
@@ -345,8 +352,11 @@ const PAD_HOLDER = 'colosseum-hud';
                     </section>
                 }
                 <p class="sr-only" aria-live="polite">{{ announce() }}</p>
-                <!-- What a move does, beside whichever move list it was asked from. -->
-                <app-move-preview />
+                <!-- What a move does, beside whichever move list it was asked from.
+                     The picker's sheet mounts its own: one card at a time. -->
+                @if (!pickerSheet()) {
+                    <app-move-preview />
+                }
             </div>
         }
     `,
@@ -736,7 +746,8 @@ export class ColosseumHudComponent {
     private readonly device = inject(InputDeviceService);
     private readonly journal = inject(HANDBOOK);
     private readonly deckYield = inject(TouchDeckYieldService);
-    private readonly phoneSideways = inject(TouchDeviceService).isPhoneSideways;
+    private readonly touchDevice = inject(TouchDeviceService);
+    private readonly phoneSideways = this.touchDevice.isPhoneSideways;
     private readonly documentRef = inject(DOCUMENT);
     protected readonly t = colosseumT(this.trans);
 
@@ -756,6 +767,7 @@ export class ColosseumHudComponent {
     private readonly pauseToggle = viewChild<ElementRef<HTMLElement>>('pauseToggle');
     private readonly resumeButton = viewChild<ElementRef<HTMLElement>>('resume');
     private readonly howToButton = viewChild<ElementRef<HTMLElement>>('howTo');
+    private readonly armyPicker = viewChild(ColosseumArmyPickerComponent);
 
     /** The manual (the wiki's Colosseum section) is open over the arena. */
     protected readonly manualOpen = signal(false);
@@ -803,6 +815,23 @@ export class ColosseumHudComponent {
         ];
         return { view: { mode: 'recruit', offers: cards, ...(opponent ? { opponent } : {}) }, picks: 1 };
     });
+
+    /**
+     * The picker is up on a phone held upright, where the canvas is a strip
+     * too short to hold it: it is drawn in the band under the strip instead
+     * (doc 64 polish, finding 1).
+     */
+    protected readonly pickerSheet = computed(() => this.touchDevice.isPortraitTouch() && this.picker() !== null);
+
+    /** The picker's sheet while it is out of this overlay's box, else null. */
+    private sheetPanel(): HTMLElement | null {
+        return this.pickerSheet() ? (this.armyPicker()?.panel()?.nativeElement ?? null) : null;
+    }
+
+    /** Is this element the HUD's: in the overlay, or in the picker's sheet under it? */
+    private holds(el: HTMLElement): boolean {
+        return !!this.root()?.nativeElement.contains(el) || !!this.sheetPanel()?.contains(el);
+    }
 
     /** The army as it stands, one card a Pokémon, at the next bout's level. */
     protected readonly pickerArmy = computed<readonly ArmyPickerCard[]>(() => {
@@ -943,18 +972,27 @@ export class ColosseumHudComponent {
         let releaseClaim: (() => void) | null = null;
         // The result appears under whatever the player was pressing, so its
         // Continue asks for a fresh press (`guardConfirm`): a key held through
-        // the hold does not run on into it. Not taken again under an open
-        // dialog, which would lose the pad to it.
-        let guarded = false;
+        // the hold does not run on into it. So does a starting bout, whose
+        // Pause takes focus under the press that started it. Each is its own
+        // claim. Not taken again under an open dialog, which would lose the
+        // pad to it.
+        let guarded: 'watching' | 'settled' | null = null;
         afterRenderEffect(() => {
             const el = this.root()?.nativeElement ?? null;
-            const guard = this.store.stage() === 'settled';
+            const stage = this.store.stage();
+            const guard = stage === 'watching' || stage === 'settled' ? stage : null;
             if (releaseClaim && (!el || (guard !== guarded && !this.dialogs.hasOpenDialogs()))) {
                 releaseClaim();
                 releaseClaim = null;
             }
             if (el && !releaseClaim) {
-                releaseClaim = this.dialogs.claimInput({ element: el, cancel: () => this.cancel(), guardConfirm: guard });
+                releaseClaim = this.dialogs.claimInput({
+                    element: el,
+                    // The top bar in the strip, then the picker's sheet under it.
+                    also: () => untracked(() => this.sheetPanel()),
+                    cancel: () => this.cancel(),
+                    guardConfirm: guard !== null,
+                });
                 guarded = guard;
             }
         });
@@ -1037,6 +1075,24 @@ export class ColosseumHudComponent {
             }
         });
 
+        // Focus that is on nothing goes to the Pause button.
+        const pauseIfUnfocused = (): void => {
+            const active = this.documentRef.activeElement;
+            if (active && active !== this.documentRef.body && active.isConnected) return;
+            this.pauseToggle()?.nativeElement.focus({ preventScroll: true });
+        };
+
+        // A bout starting takes the button that started it away with its
+        // panel, so the keyboard would be left on nothing. Whatever still has
+        // focus (an open panel, a dialog) keeps it.
+        let lastWatching = false;
+        afterRenderEffect(() => {
+            const watching = this.store.active() && this.store.stage() === 'watching';
+            if (watching === lastWatching) return;
+            lastWatching = watching;
+            if (watching && !untracked(this.dialogs.hasOpenDialogs)) pauseIfUnfocused();
+        });
+
         // Pausing puts focus on Resume, unless the player is in a panel or
         // the hop-in (they paused to use it); resuming from Resume hands it
         // to the Pause button, so the keyboard is never left on nothing.
@@ -1045,26 +1101,35 @@ export class ColosseumHudComponent {
             const paused = this.store.paused() && this.store.stage() === 'watching';
             if (paused === lastPaused) return;
             lastPaused = paused;
-            const root = this.root()?.nativeElement;
-            const active = root?.ownerDocument.activeElement as HTMLElement | null | undefined;
             if (paused) {
                 const busy = this.store.panel() !== null || this.store.hop() !== null || this.store.item() !== null || this.manualOpen();
                 if (!busy) this.resumeButton()?.nativeElement.focus({ preventScroll: true });
-            } else if (root && (!active || active === root.ownerDocument.body || !active.isConnected)) {
-                this.pauseToggle()?.nativeElement.focus({ preventScroll: true });
+            } else {
+                pauseIfUnfocused();
             }
         });
 
         // A new starter pick or recruit puts focus on its first offer (keyboard and pad
-        // players land on what the picker is asking for).
+        // players land on what the picker is asking for). A phone turned with
+        // the picker up draws it anew in the other place, which drops the
+        // focus: it goes back to the pick made, or the first offer.
         let lastPick = '';
+        let lastPanelEl: HTMLElement | null = null;
         afterRenderEffect(() => {
             const p = this.picker();
-            const key = p ? `${p.view.mode}:${this.receipt()?.rev ?? -1}` : '';
-            if (key === lastPick) return;
+            const box = this.armyPicker()?.panel()?.nativeElement ?? null;
+            const key = p && box ? `${p.view.mode}:${this.receipt()?.rev ?? -1}` : '';
+            const fresh = key !== lastPick;
+            const moved = box !== lastPanelEl;
             lastPick = key;
-            const first = this.root()?.nativeElement.querySelector<HTMLElement>('[data-testid^="army-picker-offer-"]');
-            first?.focus({ preventScroll: true });
+            lastPanelEl = box;
+            if (!box || !(fresh || moved)) return;
+            const active = box.ownerDocument.activeElement;
+            if (!fresh && active && active !== box.ownerDocument.body) return;
+            const offer = '[data-testid^="army-picker-offer-"]';
+            const target = box.querySelector<HTMLElement>(`${offer}[aria-pressed="true"]`) ?? box.querySelector<HTMLElement>(offer);
+            // The sheet scrolls in its own box, so bringing the card into view moves nothing else.
+            target?.focus({ preventScroll: !this.pickerSheet() });
         });
 
         destroyRef.onDestroy(() => {
@@ -1087,7 +1152,7 @@ export class ColosseumHudComponent {
     protected toggle(panel: ColosseumPanel): void {
         if (this.store.panel() === null) {
             const active = this.root()?.nativeElement.ownerDocument.activeElement as HTMLElement | null;
-            this.returnFocus = active && this.root()?.nativeElement.contains(active) ? active : null;
+            this.returnFocus = active && this.holds(active) ? active : null;
         }
         this.store.togglePanel(panel);
     }
@@ -1123,7 +1188,7 @@ export class ColosseumHudComponent {
 
     protected onKeydown(event: KeyboardEvent): void {
         if (!this.store.active() || event.defaultPrevented || event.repeat) return;
-        if (this.dialogs.hasOpenDialogs() && !this.root()?.nativeElement.contains(event.target as Node)) return;
+        if (this.dialogs.hasOpenDialogs() && !this.holds(event.target as HTMLElement)) return;
         if (event.key === 'Escape') {
             // Ahead of the scene's own Escape (leave), which listens on the
             // window. With nothing to close while a bout plays, it pauses.

@@ -30,6 +30,7 @@ import {
     recruitArmy,
     sealArmyBout,
     settleArmyBout,
+    stageLastRecruit,
     startArmyRunReceipt,
     startDailyRunReceipt,
     takeArmySpoils,
@@ -1047,5 +1048,24 @@ describe('the Daily Card through the receipt (doc 64 §16.3)', () => {
         expect(r.daily).toBeUndefined();
         for (const step of steps) expect(Object.keys(step).sort()).toEqual(['day', 'moneyDelta', 'receipt']);
         expect(writeArmyReceipt(r)).not.toContain('daily');
+    });
+
+    it('stages the recruit before the Final as a legal receipt, and only from between bouts of a normal run', () => {
+        const sizes = new Set<number>();
+        for (const seed of [1, 2, 3, 4, 5, 20261224]) {
+            const r = ok(stageLastRecruit(started(seed), bank, TODAY)).receipt;
+            expect(armyPhase(r)).toBe('recruit');
+            expect(r.run.bout).toBe(FINAL_BOUT);
+            expect(r.run.army).toHaveLength(FINAL_BOUT);
+            // What a reload would check.
+            expect(readArmyReceipt({ [COLOSSEUM_ARMY_RUN_KEY]: writeArmyReceipt(r) })).toEqual(r);
+            const { offers, defeated } = armyRecruitOffer(r, bank);
+            sizes.add(offers.length + defeated.length);
+        }
+        // The longest pick the picker has to hold.
+        expect(Math.max(...sizes)).toBe(8);
+        const sealed = ok(sealArmyBout(started(), expectOf(started()), { seed: 7 }, bank, TODAY)).receipt;
+        expect(stageLastRecruit(sealed, bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
+        expect(stageLastRecruit(entered(), bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
     });
 });

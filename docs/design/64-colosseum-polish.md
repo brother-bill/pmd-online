@@ -48,6 +48,10 @@ phone sideways is the way out, and nothing says so. Text in the strip is about
 column wide, as the hub menu already does (`PmdBandSheetDirective`). Start with
 the picker, because it is the one that blocks a player.
 
+*Built 2026-12-24: the picker, for the starter and the recruit. The choices come
+first, then the next opponent, then your army, and Confirm stays at the foot of
+the sheet. The other panels are still in the strip (`portrait-panels`).*
+
 ### 2. Phone sideways: the on-screen pad covers the buttons (small)
 
 At 844 × 390 the pad's Y sits on the middle of "Pay 100 P and enter", so a tap
@@ -104,7 +108,8 @@ Pause button.
 control from turn 1 in every bout. Doc 64 §2.2 already recommends that, but the
 older numbers are still in the game (`hopInChance`, `hopInBellTurns`,
 `hopInPerRun`). It does not change the computer-played odds. Put focus on Pause
-when a bout starts. *Built 2026-12-23: control from turn 1.*
+when a bout starts. *Built 2026-12-23: control from turn 1. Built 2026-12-24:
+the 1× start, the remembered speed, and focus on Pause.*
 
 ### 5. Difficulty zigzags (small)
 
