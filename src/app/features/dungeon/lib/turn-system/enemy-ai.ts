@@ -1549,6 +1549,9 @@ export class EnemyAI {
             );
         }
 
+        // A guard stays by what it guards
+        if (entity.holdsPost) return { type: 'wait' };
+
         // No target — wander (corridor-aware)
         return this.wander(entity, context, moveWalkable);
     }

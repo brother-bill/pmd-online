@@ -15,6 +15,7 @@ import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { EventBus } from '../../../../shared/events/event-bus';
+import { entityRef, type LogEntityRef } from '../../../../shared/lib/log-line/log-line';
 import { AppEvents } from '../../../../shared/events/event-types';
 import type { EntityAction } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
@@ -264,6 +265,21 @@ describe('offerStairs — when it asks at all', () => {
         expect(await f.engine.offerStairs()).toBe(false);
         expect(ask).not.toHaveBeenCalled();
         expect(f.promptOpen()).toBe(true);
+    });
+
+    it('refuses while a Pit mini boss keeps the stairs shut, and asks once it fell (doc 103 §2.1)', async () => {
+        const f = fixture();
+        const ask = f.answerStairs(false);
+        let guard: LogEntityRef | null = entityRef('foe', 'Dwebble');
+        f.engine.stairsGuard = () => guard;
+        await f.atPrompt();
+        expect(f.engine.stairsOfferHere()).toBeNull();
+        expect(await f.engine.offerStairs()).toBe(false);
+        expect(ask).not.toHaveBeenCalled();
+        guard = null;
+        expect(f.engine.stairsOfferHere()).toBe('plain');
+        await f.engine.offerStairs();
+        expect(ask).toHaveBeenCalledOnce();
     });
 
     it('refuses mid-round: before the loop runs, and outside the player phase', async () => {

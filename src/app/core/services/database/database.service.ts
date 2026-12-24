@@ -643,7 +643,8 @@ export interface PmdRunState {
     /**
      * The boss floor of this run whose boss already joined this save, or
      * whose Pit trial already paid its prize (v21, owner 2026-12-23): a
-     * resume fights it again but is offered and paid nothing for it.
+     * resume fights it again but is offered and paid nothing for it. Or the
+     * Pit floor whose mini boss fell (doc 103 §6): a resume finds nobody.
      * Absent = none has; a declined offer leaves it absent.
      */
     bossTakenFloor?: number;

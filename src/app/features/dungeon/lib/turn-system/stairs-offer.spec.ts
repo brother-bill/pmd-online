@@ -15,6 +15,7 @@ import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { EventBus } from '../../../../shared/events/event-bus';
+import { entityRef } from '../../../../shared/lib/log-line/log-line';
 import { AppEvents } from '../../../../shared/events/event-types';
 import type { EntityAction } from './entity-types';
 import type { PlayerInput } from './player-input';
@@ -555,5 +556,63 @@ describe('onPlayerInput (doc 87 §5.3, SR-6): every command the engine accepts',
         await f.run();
         // Unwired stairs leave at once: the step is the only command.
         expect(inputs).toEqual([{ kind: 'action', action: { type: 'move', direction: 'right', targetPosition: REAL_STAIRS } }]);
+    });
+});
+
+describe('shut stairs (a Pit mini boss, doc 103 §2.1)', () => {
+    const GUARD = entityRef('foe', 'Dwebble');
+
+    it.each([
+        ['the exit', REAL_STAIRS, 'advance:5'],
+        ['the hidden staircase', HIDDEN_STAIRS, 'hidden-taken'],
+        ['the sealed staircase, Key in hand', SEALED_STAIRS, 'sealed-taken'],
+    ])('%s asks nothing while the guard stands, and opens when it falls', async (_name, target, left) => {
+        for (const guard of [GUARD, null]) {
+            const f = fixture({ target, keys: 1 });
+            f.engine.stairsGuard = () => guard;
+            const asks = [f.answerStairs(true), vi.fn(async () => true), vi.fn(async () => true)];
+            f.engine.onHiddenStairs = asks[1] as () => Promise<boolean>;
+            f.engine.onSealedStairs = asks[2] as () => Promise<boolean>;
+            await f.run();
+            const asked = asks.reduce((sum, ask) => sum + vi.mocked(ask!).mock.calls.length, 0);
+            if (guard) {
+                expect(asked).toBe(0);
+                expect(f.store.addMessage).toHaveBeenCalledWith('dungeon.log.stairs.shut', { name: GUARD });
+                expect(f.order).not.toContain(left);
+                // The step was still a step, and no Key was spent
+                expect(f.leader.position).toEqual(target);
+                expect(f.turns()).toBe(1);
+                expect(f.store.looseCount(SEALED_KEY_ITEM_ID)).toBe(1);
+            } else {
+                expect(asked).toBe(1);
+                expect(f.order).toContain(left);
+            }
+        }
+    });
+
+    it('still lets the leader pick up what lies on them', async () => {
+        const f = fixture();
+        f.engine.stairsGuard = () => GUARD;
+        f.state.setItemAt(REAL_STAIRS.x, REAL_STAIRS.y, APPLE, 1);
+        await f.run();
+        expect(f.bag()).toEqual([{ itemKey: APPLE, count: 1 }]);
+    });
+
+    it('is never got past through a Pitfall a Random Trap turned out to be', () => {
+        const f = fixture();
+        const fall = () => (f.engine as unknown as { applyPitfall(body: unknown): boolean }).applyPitfall(f.leader);
+        const advanced = vi.fn();
+        EventBus.on(AppEvents.FLOOR_ADVANCED, advanced);
+        try {
+            f.engine.stairsGuard = () => GUARD;
+            expect(fall()).toBe(false);
+            expect(advanced).not.toHaveBeenCalled();
+            expect(f.order).toContain('log:dungeon.log.trap.scrambled-out');
+            f.engine.stairsGuard = () => null;
+            expect(fall()).toBe(true);
+            expect(advanced).toHaveBeenCalledOnce();
+        } finally {
+            EventBus.off(AppEvents.FLOOR_ADVANCED, advanced);
+        }
     });
 });
