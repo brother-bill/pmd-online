@@ -899,10 +899,17 @@ it carries status**:
 | **Story** | The current act, "Act 2 · The Toll"; "The story so far" once the approved story is done | The story line's heading or picker, then its acts as folds (below) |
 | **Free Exploration** | none | The region strip, then the picked region's places (below) |
 | **Events** | "{{count}} on now" | Everything time-boxed or special, with the type chips (All / Events / Raids / Trials), as built |
+| **Favorites** (**Owner**, 2026-12-24) | none | The dungeons the player starred ([O]), from every region, flat, in the registry's order. Hidden until something is starred, and kept while it is the open tab |
 
 The default tab is unchanged: Story when a story scene waits in an open
 place of the current act (`storyWaiting`), otherwise Free Exploration.
 LB/RB (Q/E) cycle the tabs from anywhere (§6.2).
+
+Four tabs are taller than the rail on a phone held sideways, so there the rail
+scrolls in its own height (`overflow="scroll"` on `app-pmd-tab-strip`), with
+the selected tab kept in view and a ▴ or ▾ at the edge while there are tabs
+past it, and the columns beside it stay put. Japanese at 1280×720 is the other
+case: its footer takes two lines.
 
 ### [O] Place list
 
@@ -926,7 +933,8 @@ a row opens its detail page ([P]).
 3. **Requests**: the board's notices for this place plus the ones taken,
    one number (`2`). **Proposed:** taken and on-the-board are told apart
    inside the Requests section, not on the row.
-4. **Cleared**: ★.
+4. **Cleared**: ✓, the mark the detail's Cleared kicker carries. It was ★
+   until 2026-12-24, when ★ became the favorite star beside the row.
 
 The first two that apply are shown. The ones left over are not lost: the
 row's accessible name still says every one, in words, and the detail
@@ -934,6 +942,21 @@ carries each in full. **Proposed:** a lock and its reason, and the Story
 tab's Required / Side trip, are words on the row's second line, not badges,
 so they never compete for the two places. A locked row still says why in
 words (`lockLabel`).
+
+**The favorite star** (**Owner**, 2026-12-24, a player's request): every
+dungeon's row, on every tab that lists dungeons, has a star beside it, hollow
+or filled. It is a button of its own (`aria-pressed`, "Favorite: Tiny Woods"),
+not a badge, so it is outside the cap of two. Pressing it never enters, and on
+a phone never opens the detail page. Right (or Tab) from a row is its star, on
+a pad too, and Left is back. A shut place has none until it opens; the Pit, the
+raid and the seeded runs have none, because Events already lists them on their
+own. Taking a star off on the Favorites tab moves focus to the row that takes
+its place. The stars are in the save, not on the device: one comma-separated
+string of dungeon ids in the profile's synced settings bag
+(`FAVORITE_DUNGEONS_SETTING`, `core/services/save/favorite-dungeons.ts`), so
+there is no schema bump and an older save reads as none starred.
+**Owner**, 2026-12-24: ✓ is Cleared and ★ is a favorite only. Pictures, in en,
+es and ja: `docs/design/previews/gate-favorites/`.
 
 **"Has requests"** (**Owner**: kept): the pressed-state filter chip over the
 list on Story and Free Exploration. On Free Exploration it filters the
@@ -1034,6 +1057,11 @@ open:**
   `BALANCE.crafting.haul.table`), so it cannot name a material a clear never
   pays; no odds. A raid lists its source dungeon's. No section where a clear
   brings nothing (the Pit, the seeded runs) or on a shut place.
+- **The kind of place** (**Owner**, 2026-12-24) is one open line right over
+  Materials, not a section: "Kind of place: ice, forest". It is the place's
+  theme tags, which also decide its materials, in the crafting window's words
+  (`story.crafting.biome.*`). A raid says its source dungeon's; none on the
+  Pit, the seeded runs or a shut place.
 - **Rules**: the place's rules and flags (Recruiting, Monster House, "The
   story moves on when you clear it", the party cap note).
 

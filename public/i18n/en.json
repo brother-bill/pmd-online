@@ -440,13 +440,17 @@
                 "name": "Events",
                 "detail": "Nothing on",
                 "detail_on": "{{count}} on now"
+            },
+            "favorites": {
+                "name": "Favorites"
             }
         },
         "empty": {
             "story": "No act of the story is open yet.",
             "events": "Nothing is on right now. Events, the weekly raid and the Pit of 104 Trials show up here.",
             "free": "No open places yet.",
-            "filtered": "No place here has a request. Turn \"Has requests\" off to see them all."
+            "filtered": "No place here has a request. Turn \"Has requests\" off to see them all.",
+            "favorites": "No favorites yet. Press the star beside a dungeon to keep it here."
         },
         "row": {
             "cleared": "Cleared",
@@ -462,7 +466,8 @@
             "required": "Required",
             "optional": "Side trip",
             "story_floors": "Story: {{story}} of {{total}} floors",
-            "story_floors_hidden": "Story: {{story}} floors"
+            "story_floors_hidden": "Story: {{story}} floors",
+            "favorite": "Favorite: {{place}}"
         },
         "detail": {
             "label": "About this place",
@@ -515,7 +520,8 @@
                 "requests_count_one": "1 request",
                 "requests_count_many": "{{count}} requests",
                 "requests_taken": "{{taken}} of {{max}} taken overall"
-            }
+            },
+            "kind": "Kind of place"
         },
         "footer": {
             "setting_out": "Setting out",
