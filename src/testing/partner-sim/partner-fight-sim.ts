@@ -1224,6 +1224,7 @@ export class PartnerFightSim {
                 return this.options.watch?.order?.(ally) ?? this.tactic;
             },
             leaderVacatedTile: () => this.vacated,
+            leaderWalked: () => this.vacated !== null,
             leaderRoute: () => this.leaderTrail,
             getEntitiesById: id => byId(id),
             getRoomIndex: pos => this.board.roomIndex(pos),

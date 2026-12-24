@@ -17,8 +17,8 @@
  * `special-front` against `special-line` the reach alone.
  *
  * The rules in `RULES` are tried out HERE, on top of the shipped AI. The
- * game has none of them but `shipped` and `go-after-foes` (an order the
- * player can give).
+ * game has `shipped`, `go-after-foes` (an order the player can give) and
+ * `gap-prober` (for a Pokémon with that IQ skill); the rest it does not.
  */
 import { BALANCE } from '../../app/shared/config/balance.config';
 import { allyDamageOptions } from '../../app/features/dungeon/lib/turn-system/ally-move-scoring';
@@ -29,7 +29,6 @@ import type { DungeonEntity, TurnEngineContext } from '../../app/features/dungeo
 import { getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import { movementCornersClear } from '../../app/features/dungeon/lib/turn-system/movement-corners';
 import { ALL_OFFSETS, chebyshev } from '../../app/shared/lib/grid/grid-util';
-import { ITEM_REGISTRY } from '../../app/shared/config/item-registry';
 import { getPMDMove, MOVE_RANGE_TILES, pmdGenerations } from '../../app/shared/lib/pokemon-data';
 import type { GridPosition } from '../../app/shared/types/grid';
 import {
@@ -173,26 +172,24 @@ export const PLACES: readonly Place[] = [
 /**
  * - `shipped`: the game today, under its default order ("Let's go together").
  * - `go-after-foes`: the game today, both partners under that order.
- * - `gap-prober`: a partner's line move passes teammates, as Gap Prober makes
- *   it do in Explorers of Sky. Played through Slip Scarf's shipped effect,
- *   which is the same rule (`allyPassThrough`).
+ * - `gap-prober`: the game today, both partners with the Gap Prober IQ skill,
+ *   whose line moves pass teammates.
  * - `shoot-back`: a partner whose move reaches, from the tile it stands on, a
  *   foe that has hit the team from range uses it, whoever that foe stands
- *   beside. It takes no step for it.
- * - `shoot-standing`: the same at any foe in reach, on a round the leader did
- *   not step.
+ *   beside. It takes no step for it. (`shipped` does this at any foe, on a
+ *   round the leader did not step.)
  * - `close-in`: with nothing to fight beside it or the leader, a partner that
  *   sees a foe that has hit the team from range acts as under "Go after
  *   foes" while it is inside the leash, so it walks up to it too.
  * - `trade-places`: a partner with nothing to hit because a teammate is in
  *   the way trades tiles with its fellow partner, when both then have
  *   something to hit.
- * - `gap-prober + standing`, `gap-prober + trade`: two of them together.
+ * - `gap-prober + trade`: the two together.
  * - `line-4`: every line move, the foes' too, reaches 4 tiles, not 10.
  */
 export const RULES = [
-    'shipped', 'go-after-foes', 'gap-prober', 'shoot-back', 'shoot-standing', 'close-in',
-    'trade-places', 'gap-prober + standing', 'gap-prober + trade', 'line-4',
+    'shipped', 'go-after-foes', 'gap-prober', 'shoot-back', 'close-in',
+    'trade-places', 'gap-prober + trade', 'line-4',
 ] as const;
 export type Rule = (typeof RULES)[number];
 
@@ -205,8 +202,8 @@ export type Rule = (typeof RULES)[number];
  *   together" may fight) and only teammates are in the way: its move would
  *   reach if they were not standing there, or they hold every tile it could
  *   step to and strike from, or there is no way round them to one;
- * - `held`: its move reaches a foe from where it stands, and the order says
- *   to leave that foe alone;
+ * - `held`: its move reaches a foe from where it stands, and it does not use
+ *   it (the leader is walking, so its order has it leave that foe alone);
  * - `walked` / `stood`: a foe it may fight is there, nothing it has reaches
  *   it and there is a way to it: it took a step, or it did not;
  * - `away`: every foe in sight is neither in reach nor one it may fight.
@@ -245,9 +242,6 @@ export interface TeamTally {
 
 const SIGHT = BALANCE.roomSight;
 
-/** The bag item whose shipped effect is the rule `gap-prober` tries. */
-const PASSES_TEAM = Object.keys(ITEM_REGISTRY).find(id => ITEM_REGISTRY[id]?.exclusive?.effect.kind === 'allyPassThrough');
-
 class TeamWatcher implements FightWatcher {
     readonly tallies = new Map<string, PartnerTally>();
     lost = 0;
@@ -283,9 +277,8 @@ class TeamWatcher implements FightWatcher {
                 firstHit: null,
                 fainted: false,
             });
-            if (this.passes) p.stats.exclusiveGrant = { ...p.stats.exclusiveGrant, mechanics: [PASSES_TEAM!] };
+            if (this.passes) p.stats.iqSkills = ['Gap Prober'];
         });
-        if (this.passes && !PASSES_TEAM) throw new Error('no item steps a line past teammates any more');
     }
 
     private unlessTeam(body: DungeonEntity | undefined): DungeonEntity | undefined {
@@ -377,9 +370,6 @@ class TeamWatcher implements FightWatcher {
             // "Wait there" is the order that fires at whatever its moves reach and never steps.
             case 'shoot-back':
                 return this.free(entity) && this.canHit(entity, context, shotBy) ? 'wait-there' : undefined;
-            case 'shoot-standing':
-            case 'gap-prober + standing':
-                return this.free(entity) && !context.leaderVacatedTile?.() && this.canHit(entity, context) ? 'wait-there' : undefined;
             case 'close-in':
                 return this.free(entity) &&
                     chebyshev(entity.position, leader.position) < BALANCE.allyLeashTiles &&

@@ -4,8 +4,9 @@ A player wrote on Discord on 2026-12-24 that the partner AI "doesn't know
 when to attack exactly and is fine getting sniped from afar". The owner's
 answer the same day was to study it first: play matched physical and special
 partners in teams of three, count what each one does, then propose at most
-three changes with numbers. **Nothing here is built.** The rules in §4 were
-tried out in the test harness only, and no game code changed.
+three changes with numbers. He approved the first two the same day, and they
+are built: §6 says how, and what they measure in the game. §1 to §5 are the
+study as he read it, so "today" there is the game before both.
 
 Measured on `1b8ff0338`, after the move ranges of #7785. Paths are under
 `src/app/` unless they say otherwise.
@@ -191,6 +192,45 @@ foes" gives the player the same behavior and more damage today.
   range from 0.08 to 0.07 bodies and leaves the total within 0.01. It would
   also shorten every line move the player has.
 
+## 6. As built (2026-12-24)
+
+The owner approved §5.1 and §5.2 and left §5.3 out.
+
+- **Gap Prober on line moves.** `RangeResolver` lets the line of a Pokémon
+  with the skill pass its teammates, on the condition Slip Scarf already had,
+  so a confused shot passes them too. The leader, partners and other players'
+  Pokémon all get it, and partners aim by it.
+- **The shot while the leader stands.** `EnemyAI.standingShot`, on "Let's go
+  together" only. Whether he walked comes from `TurnEngine.leaderWalked`,
+  which also answers on a co-op floor, where the partners' turn comes on the
+  shared round after his step.
+
+**Behavior (decided)**, where the approved text did not say:
+
+- A wild Pokémon asleep since the floor began is not shot at. The team may
+  walk past it, and a shot would wake it. One put to sleep by a move is.
+- A foe beside the partner or the leader still comes first, even when a
+  teammate is in the way of it. The trial in §4 shot at another foe then,
+  which is why it reads slightly higher than the game does.
+- Status moves that reach join the choice, as for any shot at range.
+- A mission escort shoots like a partner. In co-op, one that follows a
+  teammate does not, because that player's steps are not reported to it.
+
+**Measured** against the game before both, on the same seeds. Damage share is
+both partners' together, in points.
+
+| | Two line partners: share | HP lost | One of each: share | HP lost |
+|---|---|---|---|---|
+| Partners without Gap Prober | +4.4 ± 0.4 | −0.08 ± 0.01 | +2.5 ± 0.2 | −0.05 ± 0.00 |
+| Partners with it | +22.1 ± 0.6 | −0.41 ± 0.01 | +11.7 ± 0.4 | −0.20 ± 0.01 |
+| Leader stands in a room, without it | +21.7 ± 1.2 | −0.47 ± 0.03 | +12.2 ± 0.9 | −0.31 ± 0.03 |
+
+Two physical partners play exactly as before. Neither rule moves a combat
+golden or the Colosseum bank.
+
+`pnpm sim:team-of-three` now plays the game with the second rule, so its
+`shipped` is no longer §3's table, and `shoot-standing` is gone from its list.
+
 ## Sources
 
 - [D] pret/pmd-sky decompilation, commit
@@ -208,7 +248,6 @@ foes" gives the player the same behavior and more damage today.
 
 ## Open items
 
-- none (§5.1, Gap Prober on line moves, waits for the owner's yes; the
-  2026-12-24 answer was that nothing is built without one)
-- none (§5.2, shooting while the leader stands, waits for the same yes)
-- none (§5.3, closing in, is measured and not recommended; it needs a yes too)
+- none (§5.1 and §5.2 are built, §6)
+- none (§5.3, closing in on a foe that shoots, was left out by the owner on
+  2026-12-24)

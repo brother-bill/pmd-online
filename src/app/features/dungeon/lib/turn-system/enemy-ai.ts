@@ -69,6 +69,7 @@ import {
 import {
     drawsAttacks,
     countsAsAsleep,
+    sleepsUntilRoused,
     hasAfflictingStatus,
     hasStatus,
     isBlinded,
@@ -1258,11 +1259,18 @@ export class EnemyAI {
 
             // "Let's go together": a foe outside the engagement set is seen
             // (memory above) and left alone. The ally walks with the leader
-            // instead — no chase, no Dedicated Traveler gap-closing, no
-            // setup-state turn and no shot at range against it (owner report
-            // 2026-12-04: the partner left a retreating leader to fight a foe
-            // a tile or two off).
+            // instead — no chase, no Dedicated Traveler gap-closing and no
+            // setup-state turn against it (owner report 2026-12-04: the
+            // partner left a retreating leader to fight a foe a tile or two
+            // off), and no shot at range but the one below.
             if (orders && engages && !engages(player)) {
+                // While the leader stands, a move that reaches a foe from
+                // here is used (owner 2026-12-24: partners stood and were
+                // sniped from afar).
+                if (!movementOnly) {
+                    const shot = this.standingShot(entity, leader, context);
+                    if (shot) return shot;
+                }
                 // The one turn it may spend on that foe without leaving the
                 // leader: a self stat boost, cast standing beside a leader
                 // who did not step away this round (#5608). Casting moves
@@ -2618,6 +2626,41 @@ export class EnemyAI {
         // A followed teammate's own step is not reported here: beside him is with him.
         if (!this.isRouteLeader(leader, context)) return true;
         return !context.leaderVacatedTile?.();
+    }
+
+    /**
+     * "Let's go together" with nothing to fight beside the ally or the
+     * leader (owner 2026-12-24, docs/audit/partner-physical-special.md
+     * §5.2): on a round the leader did not step, the shot at range its
+     * scorer likes best from the tile it stands on, or null when nothing
+     * reaches. It never takes a step for one, and a leader on the move is
+     * followed, never shot behind. Null as well for an escort following a
+     * teammate, whose steps nobody reports here (`isRouteLeader`).
+     *
+     * Weighed against the status moves that reach, as any shot at range is
+     * (`pickPartnerMove`). A foe asleep since the floor began is left to
+     * sleep: the team may walk past it, and a shot would wake it.
+     */
+    private static standingShot(
+        entity: DungeonEntity,
+        leader: DungeonEntity | undefined,
+        context: TurnEngineContext,
+    ): EntityAction | null {
+        if (!isScoredPartner(entity, context) || !leader || leader.stats.hp <= 0) return null;
+        if (!this.isRouteLeader(leader, context) || context.leaderWalked?.() !== false) return null;
+        const shot = bestAllyDamageOption(
+            entity,
+            context,
+            (moveName, dir) => this.wouldHitOwnSide(entity, moveName, dir, context),
+            foe => !sleepsUntilRoused(foe) && entity.spares?.has(foe.id) !== true,
+        );
+        if (!shot) return null;
+        const choice = this.pickPartnerMove(entity, shot.targets, context, shot.direction, shot, true);
+        return {
+            type: 'attack',
+            direction: choice.direction,
+            moveName: this.allyMoveChoice(entity, choice.moveName, context),
+        };
     }
 
     /**
