@@ -34,14 +34,13 @@ export interface ArmyPickerView {
 }
 
 /**
- * The column geometry, in design px (the picker is in the overlay's design
- * space, so lengths are raw 1920x1080 px and only font sizes scale). Every
- * column is the same fixed width and the grid never wraps: three columns
- * (army, offers, opponent) are 3 x 480 + 2 x 20 = 1480 px, against the side
- * column's 640.
+ * The offers stand three to a row (owner 2026-12-22, doc 64 polish, finding 8):
+ * the three starters, or the three recruit offers, are one row, always in
+ * view together, and a win's beaten species follow in rows under them. Equal
+ * shares of the room there is, so three fit at every width.
  */
-export const ARMY_PICKER_COLUMN_PX = 480;
-export const ARMY_PICKER_GAP_PX = 20;
+export const ARMY_PICKER_OFFERS_PER_ROW = 3;
+export const ARMY_PICKER_OFFERS_GRID = `repeat(${ARMY_PICKER_OFFERS_PER_ROW}, minmax(0, 1fr))`;
 
 /**
  * A card's own columns: the portrait, the species (the one flexible track),
@@ -51,22 +50,19 @@ export const ARMY_PICKER_GAP_PX = 20;
  */
 export const ARMY_PICKER_CARD_COLUMNS = '64px minmax(0, 1fr) 6ch 4ch';
 
-/** The columns grid's template: `count` fixed columns, no auto-fill, no fr. */
-export function armyPickerGrid(count: number): string {
-    return `repeat(${Math.max(1, count)}, ${ARMY_PICKER_COLUMN_PX}px)`;
-}
+/** An offer's own columns: a pick is always one Pokémon, so the copies' width goes to its name. */
+export const ARMY_PICKER_OFFER_COLUMNS = '64px minmax(0, 1fr) 6ch';
 
 /** One group of cards: your army, the cards a pick is made from, or the next opponent. */
 export type ArmyPickerColumn = 'army' | 'offers' | 'opponent';
 
 /**
- * The groups in reading order. Side by side, the offers stand between the two
- * sides; in a portrait phone's one column (`sheet`) what the player came to do
- * is first, then who it is for, then what they have. No opponent, no group.
+ * The groups in reading order, side by side or in a portrait phone's one
+ * column: what the player came to do is first, then who it is for, then what
+ * they have. No opponent, no group.
  */
-export function armyPickerColumns(sheet: boolean, opponent: boolean): readonly ArmyPickerColumn[] {
-    const order: readonly ArmyPickerColumn[] = sheet ? ['offers', 'opponent', 'army'] : ['army', 'offers', 'opponent'];
-    return opponent ? order : order.filter(column => column !== 'opponent');
+export function armyPickerColumns(opponent: boolean): readonly ArmyPickerColumn[] {
+    return opponent ? ['offers', 'opponent', 'army'] : ['offers', 'army'];
 }
 
 /** The dex name the card's art and types come from: a mega's own forme ("Charizard-Mega-X"). */

@@ -191,6 +191,14 @@ because every move is a stop.
 **Fix:** put the three choices side by side so all fit. Never place the move card
 over Confirm. Move focus to Confirm once a Pokémon is picked.
 
+*Built 2026-12-24: the choices stand three to a row, the next opponent and your
+army share a column beside them, and what does not fit scrolls beside a
+scrollbar, with Confirm always on screen. On a phone held sideways the picker
+stands right of the stick and L, and on the narrower ones the opponent and the
+army go under the choices. A pick moves focus to Confirm, and the key or button
+that picked has to be let go before it can confirm. Where the move card opens is
+the ticket `move-card-place`.*
+
 ### 9. Taking control: the target list is unreadable (small)
 
 With five foes standing, the target rows are squashed into each other and their
