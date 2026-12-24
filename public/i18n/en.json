@@ -21105,6 +21105,8 @@
                 "stranded": "Nobody on your team is left standing in the dungeon. Your team was sent back...",
                 "awaiting-return": "{{name}} lost connection. Your run waits up to {{minutes}} minutes for your team to come back...",
                 "caught-up": "You caught up with your team!",
+                "fell-behind": "{{name}} fell behind, and will catch up with you on the next floor.",
+                "went-home": "{{name}} went back to town. In a party, each player brings only their leader.",
                 "peer-defeated": "A teammate defeated {{name}}!",
                 "strike-lost": "{{name}}'s move didn't go through!",
                 "throw-lost": "{{name}}'s {{item}} throw didn't go through!",
