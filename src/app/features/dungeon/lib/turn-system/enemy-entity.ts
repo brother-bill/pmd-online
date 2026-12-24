@@ -64,6 +64,8 @@ export class EnemyEntity implements DungeonEntity {
     isRaidBoss = false;
     /** A boss Perish Song reaches (`DungeonEntity.hearsPerishSong`); bosses resist it otherwise. */
     hearsPerishSong = false;
+    /** A boss whose row names its attacks (`DungeonEntity.ignoresPowerCap`): the power cap does not bind them. */
+    ignoresPowerCap = false;
     /** Ids it never attacks (`DungeonEntity.spares`): a story crew member's tell. */
     spares?: ReadonlySet<string>;
     isShiny = false;

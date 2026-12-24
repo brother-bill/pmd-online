@@ -92,11 +92,16 @@ export interface BossDef {
     /**
      * The moves this guardian fights with as a boss, in its own dungeon and
      * as a Pit trial, in place of `getBossMoveset`: for one whose learnset
-     * holds no attack the game plays (owner 2026-12-24, Cosmog and Cosmoem).
-     * One that joins the team keeps its own moves. Set with `attackKit`,
-     * read only through `bossAttackKit`.
+     * holds no attack the game plays (owner 2026-12-24, Cosmog and Cosmoem),
+     * or whose attacks are all over the boss power cap at its depth (Deoxys,
+     * every one of its `phases` formes). The cap does not bind these moves
+     * (`DungeonEntity.ignoresPowerCap`): they were picked by hand. One that
+     * joins the team keeps its own moves. Set with `attackKit`, read only
+     * through `bossAttackKit`.
      */
     attackKit?: readonly string[];
+    /** The `attackKit` holds in the guardian's own dungeon only: its Pit trial keeps the guardian kit (Deoxys). */
+    attackKitSkipsPit?: true;
     /**
      * Perish Song reaches this guardian. Bosses resist the song by default
      * (owner 2026-12-07: "bosses resisting Perish Song is the norm"), so
@@ -138,10 +143,17 @@ export function bossFixedKit(boss: Pick<BossDef, 'kit' | 'species'>, species: st
 /**
  * The attacks `species` fights with as a boss in place of its guardian kit
  * (`BossDef.attackKit`), or undefined where the guardian kit stands: for a
- * boss with no such row, and for any body but the guardian itself.
+ * boss with no such row, for any body but the guardian itself or one of its
+ * formes, and on a Pit trial of a boss whose list stays home
+ * (`attackKitSkipsPit`).
  */
-export function bossAttackKit(boss: Pick<BossDef, 'attackKit' | 'species'>, species: string): readonly string[] | undefined {
-    return species === boss.species ? boss.attackKit : undefined;
+export function bossAttackKit(
+    boss: Pick<BossDef, 'attackKit' | 'attackKitSkipsPit' | 'species' | 'phases'>,
+    species: string,
+    where: { pit: boolean },
+): readonly string[] | undefined {
+    if (where.pit && boss.attackKitSkipsPit) return undefined;
+    return species === boss.species || boss.phases?.includes(species) ? boss.attackKit : undefined;
 }
 
 /**
@@ -652,9 +664,13 @@ export function levelKit(dungeon: DungeonDef, moves?: readonly string[]): Dungeo
     return { ...dungeon, boss: { ...dungeon.boss, kit: moves ?? 'level' } };
 }
 
-/** Wrap a registry row with the attacks its guardian fights with wherever it is the boss (`BossDef.attackKit`), as `darkened` does darkness. */
-export function attackKit(dungeon: DungeonDef, moves: readonly string[]): DungeonDef {
-    return { ...dungeon, boss: { ...dungeon.boss, attackKit: moves } };
+/**
+ * Wrap a registry row with the attacks its guardian fights with wherever it
+ * is the boss (`BossDef.attackKit`), as `darkened` does darkness. `skipsPit`
+ * leaves its Pit trial on the guardian kit.
+ */
+export function attackKit(dungeon: DungeonDef, moves: readonly string[], opts: { skipsPit?: true } = {}): DungeonDef {
+    return { ...dungeon, boss: { ...dungeon.boss, attackKit: moves, ...(opts.skipsPit ? { attackKitSkipsPit: true } : {}) } };
 }
 
 /**
@@ -797,6 +813,16 @@ export const WESTERN_CAVE_MEWTWO_KIT: readonly string[] = ['Disable', 'Confusion
 export const COSMOG_LINE_BOSS_KIT: readonly string[] = ['Psychic', 'Moonblast', 'Shadow Ball', 'Night Daze'];
 
 /**
+ * What all three Deoxys formes fight with at Meteor Cave (`attackKit`'s
+ * list; owner 2026-12-24: "Let it use its two strong attacks"). They are the
+ * only attacks its level-up list has taught it by its Lv 28, at 65 and 80
+ * power, and the boss cap at that depth is 60, so it swung the Tackle
+ * fallback. Its Pit trial, past every cap, keeps the guardian kit (Hyper
+ * Beam, Extreme Speed).
+ */
+export const DEOXYS_BOSS_KIT: readonly string[] = ['Knock Off', 'Psyshock'];
+
+/**
  * Doc 02 §4 — the full boss ↔ dungeon mapping, strict National Dex order.
  *
  * `deepSections` rows (#7034): each dungeon whose tileset family has a
@@ -849,7 +875,7 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(19, 'Magma Cavern', 'MagmaCavern2', 'Groudon', 383, ['fire', 'cave']),
     def(20, 'Sky Tower', 'SkyTower', 'Rayquaza', 384, ['sky']),
     deepSections(def(21, 'Wish Cave', 'WishCave1', 'Jirachi', 385, ['cave']), [{ tileset: 'WishCave2', after: [1, 2] }]),
-    def(22, 'Meteor Cave', 'MeteorCave', 'Deoxys', 386, ['space', 'cave'], undefined, 'phases', DEOXYS_PHASES),
+    attackKit(def(22, 'Meteor Cave', 'MeteorCave', 'Deoxys', 386, ['space', 'cave'], undefined, 'phases', DEOXYS_PHASES), DEOXYS_BOSS_KIT, { skipsPit: true }),
     def(23, 'Foggy Forest', 'FoggyForest', 'Uxie', 480, ['forest', 'spooky']),
     // Explorers of Sky: Quicksand Cave's 10 floors, then Quicksand Pit's 10.
     deepSections(def(24, 'Quicksand Cave', 'QuicksandCave', 'Mesprit', 481, ['desert', 'cave']), [{ tileset: 'QuicksandPit', after: [10, 20] }]),

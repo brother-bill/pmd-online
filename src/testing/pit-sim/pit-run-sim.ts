@@ -240,7 +240,7 @@ export class PitRunSim extends OpeningRunSim {
         const level = pitBossLevel(this.floor);
         const isSwarm = count > 1;
         const scale = bossHpMultiplier({ extraMembers: this.teamBodies().length - 1, isSwarm, isRaid: false });
-        const moves = bossAttackKit(this.def.boss, species) ?? (isSwarm
+        const moves = bossAttackKit(this.def.boss, species, { pit: true }) ?? (isSwarm
             ? await getDefaultMoveset(species, level)
             : await getBossMoveset(species, level, 9, Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.dl))));
         const out: DungeonEntity[] = [];

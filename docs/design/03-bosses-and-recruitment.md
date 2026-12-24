@@ -49,8 +49,15 @@ combat starts on the same turn engine.
   Moonblast is the tile in front since 2026-12-24 (doc 83, the owner's 40
   ranges). Their levels and stats are unchanged, and
   one that joins the team keeps its own moves. `boss-level-kit.spec.ts` holds
-  every story boss and Pit trial to an attack its AI uses, bar the one listed
-  under Open items.
+  every story boss and Pit trial to an attack its AI uses.
+- **Deoxys fights with its two strong attacks** (owner 2026-12-24: "Let it
+  use its two strong attacks"). At Meteor Cave all three formes fight with
+  `DEOXYS_BOSS_KIT`: Knock Off (65) and Psyshock (80). A boss at that depth
+  may pick nothing above 60, so it only swung the Tackle fallback. A boss
+  whose row names an `attackKit` is exempt from the cap
+  (`DungeonEntity.ignoresPowerCap`, set by the boss floor); the cap stands
+  for every other boss. Its Pit trial keeps the guardian kit (Hyper Beam,
+  Extreme Speed), and one that joins the team keeps its own moves.
 - **Which scene plays** (owner brief 2026-10-13) is a keyed table,
   `BOSS_ENCOUNTERS` in `features/dungeon/config/boss-encounters.config.ts`:
   dungeon id → `{ first, revisit }`, each an encounter script (an `intro`
@@ -370,6 +377,3 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - none (built: every box in the Definition of done shipped,
   and the 2026-12-03 odds audit, #5448, holds §2, §3 and §5 to the code in
   `odds-claims.spec.ts`)
-- none (proposed in the handoff of PR #3483, no ticket filed): Meteor Cave's
-  Deoxys has no attack its AI uses. Each forme's attacks, Knock Off (65) and
-  Psyshock (80), are over the 60-power cap at that depth.

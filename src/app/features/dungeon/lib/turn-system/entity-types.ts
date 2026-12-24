@@ -629,6 +629,13 @@ export interface DungeonEntity {
      */
     hearsPerishSong?: boolean;
     /**
+     * A boss fighting with the attacks its registry row names
+     * (`BossDef.attackKit`): the AI may pick them whatever their power. Set
+     * by the boss floor on every client from the same dungeon data; absent
+     * on every other body, which the enemy and boss power caps bind.
+     */
+    ignoresPowerCap?: boolean;
+    /**
      * Entity ids this body never attacks (doc 68 §2.4: Nib never targets
      * the Partner). The AI's target search walks past them and refuses any
      * move that would catch one (`EnemyAI.findTarget`, `wouldHitOwnSide`).
