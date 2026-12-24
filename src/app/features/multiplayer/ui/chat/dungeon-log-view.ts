@@ -1,6 +1,7 @@
 import type { LogLine, LogTone, Translate } from '../../../../shared/lib/log-line/log-line';
 import { segmentLine, toneOf, type LogSegment } from '../../../../shared/lib/log-tone/log-tone';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
+import { timesSuffix } from '../../../../shared/lib/log-line/fold-ticks';
 
 /**
  * One dungeon log line as the chat widget draws it (doc 69 §5.2, ticket
@@ -14,8 +15,15 @@ export interface DungeonLogView {
     readonly segments: readonly LogSegment[];
 }
 
-export function dungeonLogView(line: LogLine, translate: Translate): DungeonLogView {
-    return { text: translateLine(line, translate), tone: toneOf(line), segments: segmentLine(line, translate) };
+/** `times`: how many repeated ticks the row stands for; its count ends the sentence ("×3", doc 69 §5.3). */
+export function dungeonLogView(line: LogLine, translate: Translate, times = 1): DungeonLogView {
+    const suffix = timesSuffix(times);
+    const segments = segmentLine(line, translate);
+    return {
+        text: translateLine(line, translate) + suffix,
+        tone: toneOf(line),
+        segments: suffix ? [...segments, { kind: 'number', text: suffix }] : segments,
+    };
 }
 
 /**
