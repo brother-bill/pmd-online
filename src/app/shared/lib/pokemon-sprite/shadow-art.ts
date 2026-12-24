@@ -139,8 +139,7 @@ function readMark(frame: Textures.Frame): ShadowMark | null {
 
 /**
  * Draw `shadow` as the fixed oval of `size` and `tone`, its center on the
- * mark of the sheet frame its animation is on. Nothing to draw before the
- * first play.
+ * mark of the sheet frame its animation is on.
  */
 export function drawShadowFrame(textures: Textures.TextureManager, shadow: GameObjects.Sprite, size: ShadowSize, tone: ShadowTone): void {
     const sheet = shadow.anims.currentFrame?.frame;

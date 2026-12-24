@@ -1127,6 +1127,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     private drawShadow(shadow: GameObjects.Sprite): void {
+        // Nothing to draw before the first play.
+        if (!shadow.anims?.currentFrame) return;
         drawShadowFrame(this.scene.textures, shadow, this.shadowSize, this.shadowTone);
     }
 

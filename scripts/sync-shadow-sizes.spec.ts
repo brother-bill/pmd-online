@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { buildTable, opaqueWidth, parseShadowSize, renderTable, SHADOW_SIZES_FILE, withVeryLarge } from './sync-shadow-sizes.ts';
+import { buildTable, opaqueWidth, parseShadowSize, renderTable, SHADOW_SIZES_FILE, withVeryLarge, type Sweep } from './sync-shadow-sizes.ts';
 import * as committed from '../src/app/shared/config/shadow-sizes.generated.ts';
 
 test('reads ShadowSize off AnimData.xml: 0 small, 1 medium, 2 large, anything else unknown', () => {
@@ -24,15 +24,16 @@ test('measures the opaque columns of one atlas rect, not its neighbors', () => {
 });
 
 test('lists a species once and only the forms that differ from what they inherit', () => {
-    const table = buildTable(new Map([
-        [25, new Map([['0000', 'medium' as const], ['0000/0001', 'medium' as const]])],
-        [6, new Map([
-            ['0000', 'large' as const], ['0000/0001', 'large' as const],
-            ['0001', 'veryLarge' as const], ['0001/0001', 'veryLarge' as const],
-            ['0002', null], ['0003', 'large' as const], ['0003/0001', 'small' as const],
-        ])],
-        [10, new Map([['0000', 'small' as const]])],
-    ]));
+    const forms = (sizes: Record<string, committed.ShadowSize | null>) => new Map(Object.entries(sizes));
+    const sweep: Sweep = new Map([
+        [25, forms({ '0000': 'medium', '0000/0001': 'medium' })],
+        [6, forms({
+            '0000': 'large', '0000/0001': 'large', '0001': 'veryLarge', '0001/0001': 'veryLarge',
+            '0002': null, '0003': 'large', '0003/0001': 'small',
+        })],
+        [10, forms({ '0000': 'small' })],
+    ]);
+    const table = buildTable(sweep);
     assert.deepEqual(table.species, { small: [10], large: [6], veryLarge: [] });
     assert.deepEqual(table.forms, { '0006/0001': 'veryLarge', '0006/0003/0001': 'small' });
 });
