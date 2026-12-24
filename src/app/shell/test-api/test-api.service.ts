@@ -3720,6 +3720,19 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
+             * Take the live run to the recruit before the Final, every bout
+             * won unplayed: the picker at its longest, for a layout check.
+             * Between bouts only, with the starter taken, and not on a Daily
+             * Card. Resolves true once the receipt is saved.
+             *
+             * Dev and e2e builds only, as `colosseumGrantItems`.
+             */
+            colosseumStageLastRecruit: async () => {
+                if (!isDevMode() && !environment.debugHooks) return false;
+                return this.colosseumRun.stageTestLastRecruit();
+            },
+
+            /**
              * Pin the Colosseum presenter's degrade tier for the next bout
              * ('high' | 'medium' | 'low'), or null to let frame times decide.
              */

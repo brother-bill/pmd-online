@@ -21,6 +21,7 @@ import { BAND_SHEET, phoneFloorFaultLines } from '../helpers/phone-floors';
 import { expectPartyChoiceFits, expectStoryBoxClearOfDeck } from '../helpers/story-box';
 import { phoneMoveWheel } from '../helpers/move-wheel';
 import { BALANCE } from '@pmd-app/shared/config/balance.config';
+import { COLOSSEUM_RENDERER_STORAGE_KEY } from '@pmd-app/features/colosseum/config/colosseum-3d.config';
 import { TITLE_SCREEN_POSTER } from '@pmd-app/shared/config/title-registry';
 import { filmRect, rectInside, type FilmRect } from '@pmd-app/shared/lib/video/film-fit';
 import {
@@ -166,6 +167,14 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   All of that on one page load is more than 90s on a loaded runner, so
  *   this one test is `test.slow()` (its comment has the measurements); a
  *   further fold goes to another test, not into this one.
+ *   So the Colosseum's picker is the same phone's second test, a COLD BOOT
+ *   of its own (doc 64 polish, finding 1: Confirm stood at x = 436 of 390
+ *   and a paid run was stuck). The band sheet holds the starter's three
+ *   offers and then the longest recruit there is, eight, staged by
+ *   `colosseumStageLastRecruit` rather than five bouts fought: title and
+ *   Confirm on screen with nothing scrolled, every control where a finger
+ *   reaches it, the phone floors, and the last card tapped and confirmed
+ *   (`expectPickerSheet`). It takes about 11s on a quiet box.
  * - **Small phone, 360x640, every station** (hub audit 2026-11-06): COLD
  *   BOOT, for the same reason as the 390x844 phone (the touch media queries
  *   are context options), and a second one because CDP's touch emulation,
@@ -1456,6 +1465,45 @@ async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
     if (!startedExpanded) await press('the end', false);
 }
 
+/**
+ * The Colosseum's picker on a phone held upright (doc 64 polish, finding 1:
+ * Confirm stood at x = 436 of 390, so a player paid and was stuck). The sheet
+ * is under the canvas, its title and Confirm wholly on screen with nothing
+ * scrolled, every control reachable by a finger where it is drawn, no target
+ * under 44px and no text under 14px. Then the LAST offer, the one furthest
+ * down, is tapped, with a move's card opened on the way, and Confirm takes it.
+ */
+async function expectPickerSheet(page: Page, where: string, offers: number): Promise<void> {
+    const at = `portrait phone, ${where}`;
+    const sheet = page.locator(BAND_SHEET.root).getByTestId('colosseum-army-picker');
+    await expect(sheet, `${at}: the picker is the band sheet`).toBeVisible();
+    const cards = sheet.locator('[data-testid^="army-picker-offer-"]');
+    await expect(cards, at).toHaveCount(offers);
+    const confirm = sheet.getByTestId('army-picker-confirm');
+    const canvas = await page.locator('#game-container canvas').boundingBox();
+    expect((await sheet.boundingBox())!.y, `${at}: the sheet is under the canvas`).toBeGreaterThanOrEqual(canvas!.y + canvas!.height);
+    const pinned = ['.picker-title', '[data-testid="army-picker-status"]', '[data-testid="army-picker-confirm"]'];
+    expect(await cutOffParts(page, at, pinned, BAND_SHEET.root), 'with nothing scrolled').toEqual([]);
+    expect(await sheet.locator('.columns').evaluate(el => el.scrollWidth - el.clientWidth), `${at}: nothing runs off the side`).toBeLessThanOrEqual(0);
+
+    // A move's card stands between the title and the foot, never on Confirm.
+    const move = cards.last().locator('xpath=..').locator('button.move').first();
+    await move.tap();
+    const details = sheet.getByTestId('move-preview');
+    await expect(details, `${at}: a tapped move says what it does`).toBeVisible();
+    expect(await cutOffParts(page, `${at}, a move's card`, ['[data-testid="move-preview"]'], BAND_SHEET.root)).toEqual([]);
+    expect(await phoneFloorFaultLines(page, at, BAND_SHEET), '44px targets, no text under 14px').toEqual([]);
+    await sheet.locator('.picker-title').tap();
+    await expect(details).toBeHidden();
+
+    await cards.last().tap();
+    await expect(cards.last()).toHaveAttribute('aria-pressed', 'true');
+    // Confirm can be pressed now, so its tap is checked with the rest.
+    expect(await unreachableControls(page, at, '[data-testid="colosseum-army-picker"]', BAND_SHEET.root)).toEqual([]);
+    await confirm.tap();
+    await expect(sheet, `${at}: Confirm takes the pick`).toHaveCount(0);
+}
+
 /** Where the story box is held clear of the touch deck: two phones upright, one sideways. */
 const STORY_DECK_VIEWPORTS = [
     { width: 360, height: 640 },
@@ -1837,6 +1885,48 @@ test.describe('portrait phone, 390x844', () => {
         // ─── the move wheel, by touch, on the same floor ───
         // Last because it casts: the floor's turn moves on after it.
         await phoneMoveWheel(page);
+    });
+
+    test('the Colosseum picker is a sheet under the canvas: a finger picks the starter and a recruit of eight, and Confirm never leaves the screen', async ({
+        page,
+    }) => {
+        // The arena's picture is not what this measures, and 3D is slow on a runner.
+        await page.addInitScript(key => localStorage.setItem(key, '2d'), COLOSSEUM_RENDERER_STORAGE_KEY);
+        await openApp(page);
+        test.skip(!(await assetsReachable(page, ['feature/district/north.png'])), 'asset CDN unreachable');
+        await playFromMenu(page);
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            await api.arrange(async () => {
+                await api.markStoryBeat('act1.lugia');
+                await api.markStoryBeat('square.dojo');
+                await api.earnMoney(1000);
+            });
+            api.colosseumGate(true);
+        });
+        await enterNorth(page);
+        await waitForPlayerControl(page, 30_000);
+        // Not awaited: the handler resolves after the transition it starts.
+        await page.evaluate(() => {
+            void (window as any).__pmdTestApi.openDistrictStation('colosseum');
+        });
+        const panel = page.getByTestId('colosseum-panel');
+        await expect(panel).toHaveAttribute('data-phase', 'start', { timeout: 30_000 });
+        // The start panel is still in the strip (`portrait-panels`, doc 64
+        // polish), so its button is pressed by key, not by finger.
+        await page.getByTestId('colosseum-start').press('Enter');
+
+        const { starterOffers, recruitOffers } = BALANCE.colosseum;
+        await expectPickerSheet(page, 'the starter', starterOffers);
+        await expect(panel).toHaveAttribute('data-phase', 'place');
+
+        // Every bout to the Final won unplayed: three offers and the five
+        // foes just beaten, the opponent's six and the army's five under them.
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.colosseumStageLastRecruit())).toBe(true);
+        await expectPickerSheet(page, 'the recruit before the Final', recruitOffers + 5);
+        await expect
+            .poll(() => page.evaluate(() => (window as any).__pmdTestApi.colosseumState().run.army.length))
+            .toBe(BALANCE.colosseum.bouts);
     });
 });
 
