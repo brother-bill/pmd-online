@@ -181,6 +181,16 @@ describe('the week\'s one rewarded attempt at the gate (doc 87 §10.3)', () => {
         expect(seededEventPanel({ ...input, reward: PAID }, 'daily').notes).toEqual([]);
     });
 
+    it('never says ready of a week this build cannot play: Enter asks nothing there, and the row says why instead', () => {
+        const unplayable = { ...input, reward: { kind: 'unspent', weekKey } as const, generatorVersion: generatorVersion + 1 };
+        expect(seededGateEntries(unplayable).weekly.reward).toBeUndefined();
+        const { notes } = seededEventPanel(unplayable, 'weekly');
+        expect(notes).not.toContain(enText('set_out.seeded.reward.panel.unspent'));
+        expect(seededEventPanel({ ...unplayable, reward: { kind: 'unanswered' } }, 'weekly').notes).not.toContain(enText('set_out.seeded.reward.panel.unanswered'));
+        // What an earlier attempt paid is still true.
+        expect(seededGateEntries({ ...unplayable, reward: PAID }).weekly.reward).toBe('Practice only: Seal II');
+    });
+
     it('Enter asks while it is unspent, and never when there is nothing to choose', () => {
         const ask = (reward?: SeededRewardStand, record = {}) => weeklyAttemptAsk({ ...input, record, reward });
         expect(ask({ kind: 'unspent', weekKey })).toBe('choose');

@@ -128,7 +128,7 @@ export function seededRewardStandFor(stand: SeededRewardStand | undefined, weekK
  */
 export function weeklyAttemptAsk(input: SeededGateInput): 'choose' | 'read' | 'unreachable' | 'none' {
     if (seededStatus(input.record, 'weekly', input.weekKey).kind === 'in-progress') return 'none';
-    if (seededGeneratorStatus(input.t, 'weekly', input.weekKey, input.generatorVersion, input.pins) !== null) return 'none';
+    if (weeklyUnplayable(input)) return 'none';
     const stand = seededRewardStandFor(input.reward, input.weekKey);
     if (stand.kind === 'unspent') return 'choose';
     if (stand.kind === 'asking') return 'read';
@@ -141,12 +141,17 @@ function rewardedInPlay(input: SeededGateInput): boolean {
     return status.kind === 'in-progress' && status.attempt.rewarded === true;
 }
 
-/** The row's few words on the week's reward, or '' while there is nothing to say. */
+/** Whether this build lays other floors than the week's run, so Enter only says why it cannot start one. */
+function weeklyUnplayable(input: SeededGateInput): boolean {
+    return seededGeneratorStatus(input.t, 'weekly', input.weekKey, input.generatorVersion, input.pins) !== null;
+}
+
+/** The row's few words on the week's reward, or '' while there is nothing to say (never "ready" on a run this build cannot play). */
 function rewardStatus(input: SeededGateInput): string {
     const { t } = input;
     if (rewardedInPlay(input)) return t('set_out.seeded.reward.status.in_play');
     const stand = seededRewardStandFor(input.reward, input.weekKey);
-    if (stand.kind === 'unspent') return t('set_out.seeded.reward.status.unspent');
+    if (stand.kind === 'unspent') return weeklyUnplayable(input) ? '' : t('set_out.seeded.reward.status.unspent');
     if (stand.kind === 'guest') return t('set_out.seeded.reward.status.guest');
     if (stand.kind !== 'spent') return '';
     return stand.paid
@@ -167,9 +172,9 @@ function rewardNote(input: SeededGateInput): string | null {
         case 'asking':
             return t('set_out.seeded.reward.panel.asking');
         case 'unanswered':
-            return t('set_out.seeded.reward.panel.unanswered');
+            return weeklyUnplayable(input) ? null : t('set_out.seeded.reward.panel.unanswered');
         case 'unspent':
-            return t('set_out.seeded.reward.panel.unspent');
+            return weeklyUnplayable(input) ? null : t('set_out.seeded.reward.panel.unspent');
         case 'spent':
             if (!stand.paid) return t('set_out.seeded.reward.panel.spent_open');
             if (stand.paid.seal === 0) return t('set_out.seeded.reward.panel.spent_none');
