@@ -303,21 +303,18 @@ export const SAVE_CLOSED_BY_VERSIONCHANGE_REPORT = {
  */
 export const SAVE_REOPENED_REPORT = { where: 'save/reopened', message: 'Save database reopened after the browser closed it' } as const;
 
-/**
- * What Dexie hands on of IndexedDB's own event: `newVersion` (a
- * `versionchange`'s, null for a delete) and `target` (the connection it
- * fired on).
- */
+/** What Dexie hands on of IndexedDB's `versionchange`: `newVersion`, null for a delete. */
 export interface SaveConnectionEvent {
     newVersion?: number | null;
-    target?: unknown;
 }
 
-/** The two events of a Dexie connection that mean it is going away (`Dexie.on`). */
+/** What `watchSaveConnection` needs of a Dexie (`Dexie.on`, `Dexie.backendDB`). */
 export interface SaveConnectionEvents {
-    on(event: 'versionchange' | 'close', listener: (event?: SaveConnectionEvent) => void): void;
-    /** The IndexedDB connection Dexie holds now (`Dexie.backendDB`). */
-    backendDB?(): unknown;
+    on(event: 'versionchange', listener: (event?: SaveConnectionEvent) => void): void;
+    /** Dexie has opened a connection; `sticky` hears every open, not only the next. */
+    on(event: 'ready', listener: () => void, sticky: boolean): void;
+    /** The IndexedDB connection Dexie holds now, null while it holds none. */
+    backendDB(): unknown;
 }
 
 /** `rxdb-dexie-pmd_online_db--9--pmdTownRecords` → `pmdTownRecords`; undefined for any other name. */
@@ -344,7 +341,14 @@ export function saveCollectionOf(dexieName: string | undefined): string | undefi
  *   storage backend lost. A `close` from a connection Dexie has already
  *   replaced (the tab reopened it, and the old one's event came late) is
  *   not passed on. One that comes while Dexie holds no connection at all
- *   is: Dexie's own reopen failed, and the connection is gone.
+ *   is: Dexie drops the connection itself before this is told.
+ *
+ * `close` is IndexedDB's own event, listened for on each connection Dexie
+ * opens, and never Dexie's event of that name. Up to 4.0 Dexie handed on
+ * IndexedDB's; since 4.4 (rxdb 17) it fires its own on every `close()`,
+ * the tab's too, with no connection in it. Read as the browser's, that
+ * failed the first open of every save with a migration to run, and a
+ * save the browser really had closed was not noticed at all.
  *
  * Neither fires for a `close()` this tab makes itself, nor for one already
  * closed; `DatabaseService` still ignores both while no save is open (the
@@ -362,15 +366,19 @@ export function watchSaveConnection(
         const change = newVersion === null ? 'delete' : typeof newVersion === 'number' ? 'upgrade' : undefined;
         closed('versionchange', change ? { ...named, change } : named);
     });
-    db.on('close', event => {
-        const target = event?.target;
-        // Dexie holding no connection at all is not a replacement: its own
-        // reopen ("Need to reopen db") failed and dropped the connection
-        // before this event came, and the save needs reopening all the same.
-        const held = db.backendDB?.();
-        if (target !== undefined && held !== undefined && held !== null && held !== target) return;
-        closed('close', named);
-    });
+    // Fired in the open's own microtasks, so no `close` can come before it.
+    // On a Dexie already open it comes a microtask later, when the tab may
+    // have closed it again: nothing to listen to then, and a throw here
+    // would land in Dexie's open.
+    db.on('ready', () => {
+        const opened = db.backendDB() as EventTarget | null;
+        if (!opened) return;
+        opened.addEventListener('close', () => {
+            const held = db.backendDB();
+            if (held !== null && held !== opened) return;
+            closed('close', named);
+        });
+    }, true);
 }
 
 /** The slice of an `RxCollection` `watchSaveCollections` reads. */
