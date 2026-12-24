@@ -1081,6 +1081,39 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "The Life Seed's item icon (item/Seed_Life.None.png)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Author",
+                                    "value": [
+                                        {
+                                            "text": "A recolor of PMDO's blue seed, made for this game on 2026-12-24 with a script that swaps its five colors"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "License or terms",
+                                    "value": [
+                                        {
+                                            "text": "The seed sprite it recolors keeps the terms of the PMDO row above"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "docs/art/orders/2026-12-04-berry-seed-icons.md"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Zone paintings (feature/zone/*.png: 58 friend areas and 11 boss arenas)"
                                 }
                             ],
