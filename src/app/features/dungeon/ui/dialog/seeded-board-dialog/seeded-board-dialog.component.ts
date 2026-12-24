@@ -2,13 +2,14 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibIconComponent } from '@singularity/ngx-ui';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import {
+    SEEDED_FRIENDS_BOARD_KEYS,
     SEEDED_PUBLIC_BOARD_KEYS,
     seededBoardLines,
     seededBoardRunLine,
@@ -84,9 +85,14 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
  * (`sendPendingEnds`), so an attempt that ended offline is on the board it
  * opens.
  *
+ * **The weekly ranks rewarded attempts only** (doc 87 §10.5), and a Seal
+ * column says which seal each one reached, on both boards: "Seal II" or "No
+ * seal" in words, with an icon beside them, never a color. The column is
+ * there when the server sent seals, so the daily has none.
+ *
  * ## The public board (doc 87 §5.3, SR-7)
  *
- * Both runs also have a public board: every account's best attempt. A
+ * Both runs also have a public board: every account's attempt. A
  * second pair of buttons (Friends / Everyone, again `aria-pressed`) picks
  * it. A guest reads the public board too, and opens on it; the friends
  * board still tells them it needs an account.
@@ -118,7 +124,7 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
     selector: 'app-seeded-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, NgTemplateOutlet, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
+    imports: [LibGameButtonDirective, LibIconComponent, NgTemplateOutlet, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -190,6 +196,9 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                                 <th scope="col">{{ t('dungeon.seeded.board.col.floor') }}</th>
                                 <th scope="col">{{ t('dungeon.seeded.board.col.time') }}</th>
                                 <th scope="col">{{ t('dungeon.seeded.board.col.end') }}</th>
+                                @if (sealed()) {
+                                <th scope="col">{{ t('dungeon.seeded.board.col.seal') }}</th>
+                                }
                                 <th scope="col">{{ t('dungeon.seeded.board.col.review') }}</th>
                                 @if (reportOffered) {
                                 <th scope="col"><span class="sr-only">{{ t('dungeon.seeded.board.col.report') }}</span></th>
@@ -204,7 +213,7 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                         @if (board.own; as own) {
                         <tbody class="own" data-testid="seeded-board-own">
                             <tr>
-                                <th scope="rowgroup" class="own-heading" [attr.colspan]="reportOffered ? 7 : 6">
+                                <th scope="rowgroup" class="own-heading" [attr.colspan]="6 + (sealed() ? 1 : 0) + (reportOffered ? 1 : 0)">
                                     {{ t(publicKeys().own) }}
                                 </th>
                             </tr>
@@ -261,6 +270,9 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                     <td>{{ line.floor }}</td>
                     <td>{{ line.time }}</td>
                     <td>{{ line.end }}</td>
+                    @if (sealed()) {
+                    <td><ng-container *ngTemplateOutlet="sealCell; context: { $implicit: line.seal }" /></td>
+                    }
                     <td [attr.data-review]="line.review">{{ line.reviewText }}</td>
                     @if (reportOffered) {
                     <td>
@@ -289,6 +301,11 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                     }
                 </tr>
             </ng-template>
+            <ng-template #sealCell let-seal>
+                @if (seal) {
+                <span class="seal" data-testid="seeded-board-seal"><lib-icon class="seal-icon" [name]="seal.icon" />{{ seal.text }}</span>
+                }
+            </ng-template>
             @if (lines().length > 0) {
             <app-pmd-scroll-shell fill>
                 <div class="rows" appPmdDialogScroll>
@@ -301,6 +318,9 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                                 <th scope="col">{{ t('dungeon.seeded.board.col.floor') }}</th>
                                 <th scope="col">{{ t('dungeon.seeded.board.col.time') }}</th>
                                 <th scope="col">{{ t('dungeon.seeded.board.col.end') }}</th>
+                                @if (sealed()) {
+                                <th scope="col">{{ t('dungeon.seeded.board.col.seal') }}</th>
+                                }
                             </tr>
                         </thead>
                         <tbody>
@@ -311,6 +331,9 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                                 <td>{{ line.floor }}</td>
                                 <td>{{ line.time }}</td>
                                 <td>{{ line.end }}</td>
+                                @if (sealed()) {
+                                <td><ng-container *ngTemplateOutlet="sealCell; context: { $implicit: line.seal }" /></td>
+                                }
                             </tr>
                             }
                         </tbody>
@@ -396,6 +419,18 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
 
             .board tbody th {
                 font-weight: normal;
+            }
+
+            /* One line, the icon in the words' own color. */
+            .seal {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                white-space: nowrap;
+            }
+
+            .seal-icon {
+                font-size: 1.1em;
             }
 
             .board .own-heading {
@@ -524,8 +559,14 @@ export class SeededBoardDialogComponent {
         return state.kind === 'public' ? state : null;
     });
     protected readonly aboutLine = computed(() =>
-        this.t(this.scope() === 'public' ? this.publicKeys().about : 'dungeon.seeded.board.about'),
+        this.t(this.scope() === 'public' ? this.publicKeys().about : SEEDED_FRIENDS_BOARD_KEYS[this.mode()].about),
     );
+    /** The board on show carries seals (doc 87 §10.5): the column is there. */
+    protected readonly sealed = computed(() => {
+        const board = this.publicBoard();
+        const rows = board ? [...board.lines, ...(board.own ? [board.own] : [])] : this.lines();
+        return rows.some(line => line.seal !== null);
+    });
     /** The review hold in words, once a public board says how many rows it covers. */
     protected readonly holdLine = computed(() => {
         const board = this.publicBoard();
@@ -539,7 +580,7 @@ export class SeededBoardDialogComponent {
         if (state.kind === 'public') {
             return state.lines.length === 0 && !state.own ? this.t(this.publicKeys().empty) : '';
         }
-        return state.lines.length === 0 ? this.t('dungeon.seeded.board.empty') : '';
+        return state.lines.length === 0 ? this.t(SEEDED_FRIENDS_BOARD_KEYS[this.mode()].empty) : '';
     });
     /** The row the report form is open on. */
     protected readonly reportingLine = computed(() => {

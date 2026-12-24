@@ -5,7 +5,8 @@ import { SEEDED_DAILY_ID, SEEDED_REFUSAL_KEYS, SEEDED_WEEKLY_ID } from '../../..
 import { specialRows } from '../dungeon-select-dialog/gate-rows';
 import { seededEntryInfo } from '../dungeon-select-dialog/gate-info';
 import { gateDetail, gateDetailIcon } from './detail/gate-detail';
-import { seededEventPanel, seededGateEntries, seededPresetInfo } from './seeded-gate';
+import { seededEventPanel, seededGateEntries, seededPresetInfo, weeklyAttemptAsk } from './seeded-gate';
+import type { SeededRewardStand } from '../../../services/seeded-attempts.service';
 import { seededOmenLines } from '../../../lib/seeded-omen';
 
 /**
@@ -136,5 +137,61 @@ describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
         );
         // The same build: open, and no such note.
         expect(seededEventPanel(input, 'daily').notes).toEqual([]);
+    });
+});
+
+describe('the week\'s one rewarded attempt at the gate (doc 87 §10.3)', () => {
+    const weekKey = input.weekKey;
+    const PAID: SeededRewardStand = { kind: 'spent', weekKey, paid: { seal: 2, vaultPoke: 800 } };
+    const attempt = { key: weekKey, salt: null, startedAt: '', floor: 12, turns: 0, elapsedMs: 0, team: [] };
+    const playing = (rewarded: boolean) => ({
+        weekly: { attempt: { ...attempt, recording: { attemptKey: 'k' }, ...(rewarded ? { rewarded: true as const } : {}) } },
+    });
+    const rowOf = (reward?: SeededRewardStand, record = {}) => {
+        const seeded = seededGateEntries({ ...input, record, reward });
+        const [, weekly] = specialRows({ t }, { pit: false, raid: null, seeded });
+        return { reward: seeded.weekly.reward, blurb: weekly.blurb };
+    };
+    const notesOf = (reward?: SeededRewardStand, record = {}) => seededEventPanel({ ...input, record, reward }, 'weekly').notes;
+
+    it('the row says where it stands, before anything the line could cut off', () => {
+        expect(rowOf({ kind: 'unspent', weekKey }).blurb).toMatch(/^Rewarded attempt ready · /);
+        expect(rowOf(PAID).reward).toBe('Practice only: Seal II');
+        expect(rowOf({ kind: 'spent', weekKey, paid: { seal: 0, vaultPoke: 0 } }).reward).toBe('Practice only: No seal');
+        expect(rowOf({ kind: 'spent', weekKey, paid: null }).reward).toBe('Practice only');
+        expect(rowOf({ kind: 'guest' }).reward).toBe('Sign in to earn this week\'s seals');
+        expect(rowOf(PAID, playing(true)).reward).toBe('Rewarded attempt in play');
+        // Nothing known, nothing said: the row reads as it did.
+        for (const stand of [undefined, { kind: 'off' }, { kind: 'asking' }, { kind: 'unanswered' }] as const) {
+            expect(rowOf(stand).reward).toBeUndefined();
+            expect(rowOf(stand).blurb).toBe(rowOf().blurb);
+        }
+        expect(seededGateEntries({ ...input, reward: PAID }).daily.reward).toBeUndefined();
+    });
+
+    it('the panel says it in full, and what the seals pay, from the contract\'s table', () => {
+        expect(notesOf({ kind: 'unspent', weekKey })).toContain(enText('set_out.seeded.reward.panel.unspent'));
+        expect(notesOf({ kind: 'guest' })).toContain(enText('set_out.seeded.reward.panel.guest'));
+        expect(notesOf(PAID)).toContain(enInstant('set_out.seeded.reward.panel.spent', { seal: 'Seal II', poke: '800' }));
+        expect(notesOf(PAID, playing(true))).toContain(enText('set_out.seeded.reward.panel.in_play'));
+        expect(notesOf({ kind: 'unspent', weekKey }, playing(false))).toContain(enText('set_out.seeded.reward.panel.unspent'));
+        const paragraphs = (reward?: SeededRewardStand) => seededEventPanel({ ...input, reward }, 'weekly').paragraphs.join(' ');
+        expect(paragraphs({ kind: 'unspent', weekKey })).toContain('I at B10F, II at B25F, III at B50F, IV at B75F');
+        expect(paragraphs({ kind: 'off' })).not.toContain('B10F');
+        expect(seededEventPanel({ ...input, reward: PAID }, 'daily').notes).toEqual([]);
+    });
+
+    it('Enter asks while it is unspent, and never when there is nothing to choose', () => {
+        const ask = (reward?: SeededRewardStand, record = {}) => weeklyAttemptAsk({ ...input, record, reward });
+        expect(ask({ kind: 'unspent', weekKey })).toBe('choose');
+        expect(ask({ kind: 'asking' })).toBe('read');
+        expect(ask({ kind: 'unanswered' })).toBe('unreachable');
+        for (const stand of [PAID, { kind: 'guest' }, { kind: 'off' }, undefined] as const) expect(ask(stand)).toBe('none');
+        // An attempt in play comes back as what it is; a build on other floors is told so by the launch.
+        expect(ask({ kind: 'unspent', weekKey }, playing(false))).toBe('none');
+        expect(weeklyAttemptAsk({ ...input, reward: { kind: 'unspent', weekKey }, generatorVersion: generatorVersion + 1 })).toBe('none');
+        // Last week's answer, the gate still open as the week turned over, is read again.
+        expect(ask({ kind: 'unspent', weekKey: '2026-W44' })).toBe('read');
+        expect(rowOf({ kind: 'unspent', weekKey: '2026-W44' }).reward).toBeUndefined();
     });
 });

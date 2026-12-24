@@ -8,6 +8,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { seededStatus, type PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
 import {
+    seededGeneratorStatus,
     seededPresetName,
     seededRunForKey,
     seededStatusLine,
@@ -17,6 +18,8 @@ import {
 import { GENERATOR_VERSION } from '../../../lib/dungeon-generator/generator-version';
 import { seededGeneratorRefusal, seededModifier } from '../../../lib/seeded-run';
 import { seededOmenForWeek, seededOmenLines, seededOmenName } from '../../../lib/seeded-omen';
+import { seededPoke, seededSealName, seededSealTableParams } from '../../../lib/seeded-reward-lines';
+import type { SeededRewardStand } from '../../../services/seeded-attempts.service';
 import type { LogParams } from '../../../../../shared/lib/log-line/log-line';
 
 import type { GateTranslate, SeededGateEntry } from '../dungeon-select-dialog/gate-rows';
@@ -36,6 +39,11 @@ import { eventPanelTimer, type EventPanel, type EventPanelClock } from './detail
  * one names the day its floors start). The time left runs to 02:00 New York
  * time (the game day's rollover) for the daily, and to the next game week
  * for the weekly.
+ *
+ * The weekly also says where the week's one rewarded attempt stands (doc 87
+ * §10.3, `SeededRewardStand`): ready to use, in play, spent with the seal it
+ * reached, or, for a guest, to sign in for it. `weeklyAttemptAsk` says what
+ * Enter has to ask before the run starts.
  */
 
 /** What the gate's seeded pieces read. */
@@ -52,6 +60,8 @@ export interface SeededGateInput {
      * that one. Absent or for another key, the public seed (phase 1).
      */
     readonly released?: SeededTodayResponse | null;
+    /** Where the week's rewarded attempt stands (`SeededAttemptsService.weeklyReward`); absent, nothing is said of it. */
+    readonly reward?: SeededRewardStand;
     /** The build's floor generator (`SEEDED_BUILD_GENERATOR`); `GENERATOR_VERSION` when absent. */
     readonly generatorVersion?: number;
     /** The pin table; pmd-contracts' `SEEDED_GENERATOR_PINS` when absent. */
@@ -96,9 +106,84 @@ function weeklyOmenName(t: GateTranslate, weekKey: string): { omen?: string } {
     return omen ? { omen: seededOmenName(t, omen) } : {};
 }
 
+/**
+ * The reward's stand for `weekKey`. An answer about another week (the week
+ * turned over with the gate open) is no answer about this one.
+ */
+export function seededRewardStandFor(stand: SeededRewardStand | undefined, weekKey: string): SeededRewardStand {
+    if (!stand) return { kind: 'off' };
+    return (stand.kind === 'unspent' || stand.kind === 'spent') && stand.weekKey !== weekKey ? { kind: 'asking' } : stand;
+}
+
+/**
+ * What Enter on the Weekly Trial asks before the run starts (doc 87 §10.3):
+ *
+ * - `choose`: the reward is unspent, so Rewarded attempt or Practice.
+ * - `read`: not known yet; read it, then look again.
+ * - `unreachable`: asked, and the server did not answer. The player is told
+ *   rather than started on a practice they might take for the real one.
+ * - `none`: nothing to ask. An attempt in play comes back as what it is, a
+ *   build on other floors is told so by the launch, and with the reward
+ *   spent, or none to have, every attempt is practice.
+ */
+export function weeklyAttemptAsk(input: SeededGateInput): 'choose' | 'read' | 'unreachable' | 'none' {
+    if (seededStatus(input.record, 'weekly', input.weekKey).kind === 'in-progress') return 'none';
+    if (seededGeneratorStatus(input.t, 'weekly', input.weekKey, input.generatorVersion, input.pins) !== null) return 'none';
+    const stand = seededRewardStandFor(input.reward, input.weekKey);
+    if (stand.kind === 'unspent') return 'choose';
+    if (stand.kind === 'asking') return 'read';
+    return stand.kind === 'unanswered' ? 'unreachable' : 'none';
+}
+
+/** Whether the attempt in play is the week's rewarded one. */
+function rewardedInPlay(input: SeededGateInput): boolean {
+    const status = seededStatus(input.record, 'weekly', input.weekKey);
+    return status.kind === 'in-progress' && status.attempt.rewarded === true;
+}
+
+/** The row's few words on the week's reward, or '' while there is nothing to say. */
+function rewardStatus(input: SeededGateInput): string {
+    const { t } = input;
+    if (rewardedInPlay(input)) return t('set_out.seeded.reward.status.in_play');
+    const stand = seededRewardStandFor(input.reward, input.weekKey);
+    if (stand.kind === 'unspent') return t('set_out.seeded.reward.status.unspent');
+    if (stand.kind === 'guest') return t('set_out.seeded.reward.status.guest');
+    if (stand.kind !== 'spent') return '';
+    return stand.paid
+        ? t('set_out.seeded.reward.status.spent', { seal: seededSealName(t, stand.paid.seal) })
+        : t('set_out.seeded.reward.status.spent_open');
+}
+
+/** The panel's sentence on the week's reward, or null while there is nothing to say. */
+function rewardNote(input: SeededGateInput): string | null {
+    const { t } = input;
+    if (rewardedInPlay(input)) return t('set_out.seeded.reward.panel.in_play');
+    const stand = seededRewardStandFor(input.reward, input.weekKey);
+    switch (stand.kind) {
+        case 'off':
+            return null;
+        case 'guest':
+            return t('set_out.seeded.reward.panel.guest');
+        case 'asking':
+            return t('set_out.seeded.reward.panel.asking');
+        case 'unanswered':
+            return t('set_out.seeded.reward.panel.unanswered');
+        case 'unspent':
+            return t('set_out.seeded.reward.panel.unspent');
+        case 'spent':
+            if (!stand.paid) return t('set_out.seeded.reward.panel.spent_open');
+            if (stand.paid.seal === 0) return t('set_out.seeded.reward.panel.spent_none');
+            return t('set_out.seeded.reward.panel.spent', {
+                seal: seededSealName(t, stand.paid.seal),
+                poke: seededPoke(stand.paid.vaultPoke),
+            });
+    }
+}
+
 /** Both rows' words (`GateSpecials.seeded`). */
 export function seededGateEntries(input: SeededGateInput): { daily: SeededGateEntry; weekly: SeededGateEntry } {
     const { t, clock } = input;
+    const reward = rewardStatus(input);
     return {
         daily: {
             status: seededStatusLine(input, 'daily'),
@@ -109,6 +194,7 @@ export function seededGateEntries(input: SeededGateInput): { daily: SeededGateEn
             timeLeft: seededTimeLeftLabel(t, seededTimeLeftMs('weekly', clock.now)),
             preset: seededPresetInfo(t, input.weekKey).presetName,
             ...weeklyOmenName(t, input.weekKey),
+            ...(reward ? { reward } : {}),
         },
     };
 }
@@ -135,6 +221,8 @@ export function seededEventPanel(input: SeededGateInput, mode: SeededRunMode): E
         status.kind === 'open' && run ? seededGeneratorRefusal(run, input.generatorVersion ?? GENERATOR_VERSION, input.pins) : null;
     if (refusal) notes.push(t(refusal.key, stringParams(refusal.params)));
     if (mode === 'weekly') {
+        const reward = rewardNote(input);
+        if (reward) notes.push(reward);
         const preset = seededPresetInfo(t, key);
         if (preset.presetName) {
             notes.push(
@@ -180,8 +268,11 @@ export function seededEventPanel(input: SeededGateInput, mode: SeededRunMode): E
             t(daily ? 'set_out.seeded.panel.what_daily' : 'set_out.seeded.panel.what_weekly', {
                 floors: run?.floors ?? SEEDED_RUN_FLOORS_BY_MODE[mode],
             }),
+            ...(daily || seededRewardStandFor(input.reward, input.weekKey).kind === 'off'
+                ? []
+                : [t('set_out.seeded.reward.panel.table', seededSealTableParams())]),
             t('set_out.seeded.panel.share'),
-            t('set_out.seeded.panel.recorded'),
+            t(daily ? 'set_out.seeded.panel.recorded' : 'set_out.seeded.panel.recorded_weekly'),
         ].filter(Boolean),
         notes,
         board: { label: t('dungeon.seeded.board.open'), mode },
