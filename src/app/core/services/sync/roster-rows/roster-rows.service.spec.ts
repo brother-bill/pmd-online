@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ROSTER_ROWS, type PmdSaveBlob } from '@singularity/pmd-contracts';
+import { getUnderlyingPersistentStorage } from 'rxdb';
 import { provideFakePmdSave } from '../../../../../testing/fake-pmd-save';
 import { PmdAuthService } from '../../auth/pmd-auth.service';
 import { CrashReportService } from '../../crash-report/crash-report.service';
@@ -63,7 +64,7 @@ describe('RosterRowsService', () => {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
-                ...provideFakePmdSave(({ body }) => server.answer(body)),
+                ...provideFakePmdSave(request => server.respond(request)),
                 { provide: DatabaseService, useValue: db },
                 { provide: CrashReportService, useValue: crashes },
                 {
@@ -86,7 +87,7 @@ describe('RosterRowsService', () => {
     async function begin(): Promise<void> {
         const held = await roster();
         server.storeWhole(held);
-        rows().serverSaid(ACCOUNT, { rosterRows: { generation: server.generation, seq: 2 } });
+        rows().serverSaid(ACCOUNT, { rosterRows: server.said });
         rows().agreed({ account: ACCOUNT, server: held, device: held, stored: true });
         await vi.waitFor(() => expect(readRosterRows()?.started).toBe(true));
     }
@@ -404,6 +405,289 @@ describe('RosterRowsService', () => {
         expect(migrated.map(doc => doc.toJSON())).toEqual(expect.arrayContaining([expect.objectContaining({ id, level: 6 })]));
         expect(migrated).toHaveLength(2);
         await closeSaveDatabase(next);
+    });
+
+    // ─── other devices' changes (doc 96 §13) ───
+
+    /** A save PUT was answered, naming the highest row there is. */
+    function answered(): void {
+        rows().serverSaid(ACCOUNT, { rosterRows: server.said });
+        rows().afterPut('answered');
+    }
+
+    const level = async (species: string) => (await named(species))?.level;
+
+    it('asks for nothing while the server holds no row it has not read', async () => {
+        await begin();
+        answered();
+        await pause(60);
+        expect(server.pulls).toEqual([]);
+    });
+
+    it('takes in a recruit, a level and a release from another device, from where it had read to', async () => {
+        await begin();
+        const { id } = await named('Pikachu');
+        const eevee = await named('Eevee');
+        const from = server.seq;
+        server.put({ ...server.entry(id)!, level: 30 });
+        server.put({ ...server.entry(id)!, id: 'theirs', species: 'Vulpix', dexNo: 37, partySlot: -1 });
+        server.put(null, eevee.id);
+        answered();
+        await vi.waitFor(async () => expect((await roster()).map(entry => entry.species).sort()).toEqual(['Pikachu', 'Vulpix']));
+        await vi.waitFor(async () => expect(await level('Pikachu')).toBe(30));
+        expect(server.pulls).toEqual([from]);
+        await flushed();
+        expect(server.batches).toEqual([]);
+
+        // Its next change goes up against the row that came down.
+        await save().updateRosterEntry('theirs', { level: 8 });
+        await flushed();
+        expect(server.entry('theirs')).toMatchObject({ level: 8 });
+        // …and what this device pushed itself is no news.
+        answered();
+        await vi.waitFor(() => expect(server.pulls).toHaveLength(2));
+        await pause(40);
+        expect(server.changes).toHaveLength(1);
+    });
+
+    it('goes on from its checkpoint on the next page', async () => {
+        await begin();
+        server.put({ ...server.entry((await named('Pikachu')).id)!, level: 30 });
+        answered();
+        await vi.waitFor(async () => expect(await level('Pikachu')).toBe(30));
+        await flushed();
+        const { seq } = server;
+        rows().pause();
+        await page.close();
+        page = await openRosterSave(page.name);
+        newPage();
+        server.put({ ...server.entry((await named('Eevee')).id)!, level: 31 });
+        const held = await roster();
+        rows().serverSaid(ACCOUNT, { rosterRows: server.said });
+        rows().agreed({ account: ACCOUNT, server: held, device: held });
+        await vi.waitFor(async () => expect(await level('Eevee')).toBe(31));
+        expect(server.pulls.at(-1)).toBe(seq);
+    });
+
+    it('leaves a Pokémon with a change of its own to the push, which the server settles', async () => {
+        restore();
+        restore = fastRosterRows({ settleMs: 200 });
+        await begin();
+        const { id } = await named('Pikachu');
+        server.pageRead = () => save().updateRosterEntry(id, { level: 6 });
+        server.put({ ...server.entry(id)!, level: 30 });
+        answered();
+        await vi.waitFor(() => expect(server.changes).toHaveLength(1));
+        await vi.waitFor(async () => expect(await level('Pikachu')).toBe(30));
+        expect(server.entry(id)).toMatchObject({ level: 30 });
+    });
+
+    it.each([
+        ['not up yet', false],
+        ['up already', true],
+    ])('does not take a Pokémon that came back here (%s) for the one that had left', async (_when, up) => {
+        await begin();
+        const eevee = await named('Eevee');
+        await save().removeFromRoster([eevee.id]);
+        await flushed();
+        server.put(null, eevee.id, 'brobot');
+        // Home again while the page that still says it left is on its way.
+        server.pageRead = async () => {
+            server.pageRead = null;
+            server.rows.delete(eevee.id);
+            await (await db.collections()).pmdRoster.insert({ ...eevee });
+            if (up) await vi.waitFor(() => expect(server.entry(eevee.id)).toBeTruthy());
+        };
+        answered();
+        await vi.waitFor(() => expect(server.entry(eevee.id)).toBeTruthy());
+        await pause(60);
+        expect(TestBed.inject(TransferNoticeService).notice()).toBeNull();
+        expect(await named('Eevee')).toBeTruthy();
+        expect(server.entry(eevee.id)).toBeTruthy();
+    });
+
+    it('takes a Pokémon off that went to brobot elsewhere, says so, and leaves one another account holds', async () => {
+        await begin();
+        const { id } = await save().addToRoster('Vulpix', 7);
+        await flushed();
+        server.put(null, (await named('Eevee')).id, 'brobot');
+        server.put(null, id, 'foreign');
+        answered();
+        await vi.waitFor(async () => expect(await named('Eevee')).toBeUndefined());
+        expect(TestBed.inject(TransferNoticeService).notice()).toMatchObject({ key: 'transfer.sync.droppedOne', params: { species: 'Eevee' } });
+        await vi.waitFor(() => expect(readRosterRows()?.unbacked).toEqual([id]));
+        expect(await named('Vulpix')).toBeTruthy();
+    });
+
+    it('never sends a delete the server told it of, a page closed right after it included', async () => {
+        restore();
+        restore = fastRosterRows({ settleMs: 5_000 });
+        await begin();
+        server.put(null, (await named('Eevee')).id);
+        answered();
+        await vi.waitFor(async () => expect(await named('Eevee')).toBeUndefined());
+        await pause(60);
+        rows().pause();
+        await page.close();
+        page = await openRosterSave(page.name);
+        newPage();
+        const held = await roster();
+        rows().serverSaid(ACCOUNT, { rosterRows: server.said });
+        rows().agreed({ account: ACCOUNT, server: held, device: held });
+        await flushed();
+        expect(server.changes).toEqual([]);
+    });
+
+    it('pushes the release of a Pokémon that had left and come back', async () => {
+        await begin();
+        const eevee = await named('Eevee');
+        const entry = server.entry(eevee.id)!;
+        server.put(null, eevee.id, 'brobot');
+        answered();
+        await vi.waitFor(async () => expect(await named('Eevee')).toBeUndefined());
+        await flushed();
+        server.put({ ...entry, level: 12 });
+        answered();
+        await vi.waitFor(async () => expect(await level('Eevee')).toBe(12));
+        await flushed();
+        await save().removeFromRoster([eevee.id]);
+        await flushed();
+        expect(server.rows.get(eevee.id)).toMatchObject({ entry: null, deletedReason: 'client' });
+    });
+
+    it('reads the whole roster again when its checkpoint is too old (410), and keeps what is not up yet', async () => {
+        await begin();
+        const pikachu = await named('Pikachu');
+        const eevee = await named('Eevee');
+        // Released elsewhere, and its tombstone swept since.
+        server.rows.delete(eevee.id);
+        server.put({ ...server.entry(pikachu.id)!, level: 30 });
+        server.floorSeq = server.seq;
+        server.pageRead = () => {
+            server.pageRead = null;
+            return save().addToRoster('Vulpix', 7);
+        };
+        const from = server.seq - 1;
+        answered();
+        await vi.waitFor(async () => expect((await roster()).map(entry => entry.species).sort()).toEqual(['Pikachu', 'Vulpix']));
+        await vi.waitFor(async () => expect(await level('Pikachu')).toBe(30));
+        expect(server.pulls.slice(0, 2)).toEqual([from, 0]);
+        await vi.waitFor(async () => expect(server.entry((await named('Vulpix')).id)).toBeTruthy());
+        expect(server.rows.has(eevee.id)).toBe(false);
+    });
+
+    it('brings in what a start against a roster that differs has never seen', async () => {
+        const held = await roster();
+        server.storeWhole(held);
+        const theirs = { ...held[0]!, id: 'theirs', partySlot: -1 };
+        server.put(theirs);
+        rows().serverSaid(ACCOUNT, { rosterRows: server.said });
+        rows().agreed({ account: ACCOUNT, server: [...held, theirs], device: held, since: server.seq });
+        await vi.waitFor(async () => expect((await roster()).map(entry => entry.id)).toContain('theirs'));
+    });
+
+    it('asks when the page is looked at again, and never during a dungeon run', async () => {
+        await begin();
+        server.put({ ...server.entry((await named('Pikachu')).id)!, level: 30 });
+        playing = true;
+        document.dispatchEvent(new Event('visibilitychange'));
+        answered();
+        await pause(60);
+        expect(server.pulls).toEqual([]);
+        playing = false;
+        await pause(20);
+        document.dispatchEvent(new Event('visibilitychange'));
+        await vi.waitFor(async () => expect(await level('Pikachu')).toBe(30));
+    });
+
+    it('goes on pushing when a pull gets no answer, and asks again at the next chance', async () => {
+        await begin();
+        server.put({ ...server.entry((await named('Pikachu')).id)!, level: 30 });
+        server.refusePulls.push('offline');
+        answered();
+        await vi.waitFor(() => expect(server.pulls).toHaveLength(1));
+        const { id } = await save().addToRoster('Vulpix', 7);
+        await flushed();
+        expect(server.entry(id)).toBeTruthy();
+        answered();
+        await vi.waitFor(async () => expect(await level('Pikachu')).toBe(30));
+    });
+
+    it('never writes a pulled row into the save that replaced the one it was for', async () => {
+        await begin();
+        server.put({ ...server.entry((await named('Pikachu')).id)!, id: 'theirs' });
+        const replaced: Promise<void>[] = [];
+        server.pageRead = () => {
+            replaced.push(db.replaceSave(async () => {
+                for (const doc of await (await db.collections()).pmdRoster.find().exec()) await doc.remove();
+            }));
+        };
+        answered();
+        await vi.waitFor(() => expect(replaced).toHaveLength(1));
+        await Promise.all(replaced);
+        await pause(80);
+        expect(await roster()).toEqual([]);
+        expect(server.batches).toEqual([]);
+    });
+
+    it('has a restore wait for pulled rows already being written, rather than land them in it', async () => {
+        await begin();
+        const { pmdRoster } = await db.collections();
+        const storage = getUnderlyingPersistentStorage(pmdRoster.storageInstance);
+        const write = storage.bulkWrite.bind(storage);
+        const replaced: Promise<void>[] = [];
+        vi.spyOn(storage, 'bulkWrite').mockImplementation(async (rows, context) => {
+            if (context.startsWith('replication-downstream') && replaced.length === 0) {
+                replaced.push(db.replaceSave(async () => {
+                    for (const doc of await pmdRoster.find().exec()) await doc.remove();
+                }));
+                await pause(40);
+            }
+            return write(rows, context);
+        });
+        server.put({ ...server.entry((await named('Pikachu')).id)!, id: 'theirs' });
+        answered();
+        await vi.waitFor(() => expect(replaced).toHaveLength(1));
+        await Promise.all(replaced);
+        await pause(80);
+        expect(await roster()).toEqual([]);
+        expect(server.batches).toEqual([]);
+    });
+
+    it('tells of a replaced slot once, however often the server says so', async () => {
+        const superseded = vi.fn();
+        rows().listen({ superseded, pulling: async () => () => undefined });
+        for (let round = 0; round < 2; round++) {
+            server.generation = 0;
+            await begin();
+            server.generation = 3;
+            await save().updateRosterEntry((await named('Pikachu')).id, { level: 20 + round });
+            await vi.waitFor(() => expect(readRosterRows()).toBeNull());
+        }
+        expect(superseded).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the whole roster once, then only what came after', async () => {
+        server.storeWhole(await roster());
+        const read = () => rows().readRoster(ACCOUNT, server.said);
+        const first = await read();
+        expect(first).toMatchObject({ kind: 'read', since: server.seq });
+        expect(first.kind === 'read' && first.roster).toEqual(await roster());
+        await read();
+        expect(server.pulls).toEqual([0]);
+
+        const { seq } = server;
+        server.put(null, (await named('Eevee')).id);
+        const second = await read();
+        expect(second.kind === 'read' && second.roster.map(entry => entry.species)).toEqual(['Pikachu']);
+        expect(server.pulls).toEqual([0, seq]);
+
+        server.floorSeq = server.seq + 5;
+        server.seq += 9;
+        await read();
+        expect(server.pulls).toEqual([0, seq, seq + 1, 0]);
+        await rows().readRoster(ACCOUNT, { generation: 1, seq: 1 });
+        expect(server.pulls.at(-1)).toBe(0);
     });
 
     // ─── beside the PUT ───

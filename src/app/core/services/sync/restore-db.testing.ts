@@ -83,6 +83,18 @@ export class FakeCollection {
         return Promise.resolve(this.wrap(doc));
     }
 
+    bulkInsert(docs: readonly Row[]) {
+        for (const doc of docs) this.byId.set(String(doc[this.primaryKey]), { ...doc });
+        this.written.next();
+        return Promise.resolve({ success: docs.map(doc => this.wrap(doc)), error: [] });
+    }
+
+    bulkRemove(docs: readonly Row[]) {
+        for (const doc of docs) this.byId.delete(String(doc[this.primaryKey]));
+        this.written.next();
+        return Promise.resolve({ success: docs, error: [] });
+    }
+
     upsert(doc: Row) {
         this.byId.set(String(doc[this.primaryKey]), { ...doc });
         this.written.next();

@@ -16,7 +16,7 @@ import {
     saveBlobHash,
     withoutParkedSlots,
 } from '@singularity/pmd-contracts';
-import type { PmdSaveBlob, RunLoadout, SuspendedRunRecord, WorldTicketRequest } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob, RunLoadout, SaveRosterRows, SuspendedRunRecord, WorldTicketRequest } from '@singularity/pmd-contracts';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { DatabaseService, type PmdRunState } from '../database/database.service';
 import { repairedAny } from '../database/level-cap-repair';
@@ -73,7 +73,7 @@ import { townRecordsForSave } from '../../../shared/lib/records/device-only-reco
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
 import { AWAY_NOTICES } from './away-notices';
-import { ROSTER_ROWS_SYNC } from './roster-rows/roster-rows-sync';
+import { ROSTER_ROWS_SYNC, type RosterMerge, type WireRoster } from './roster-rows/roster-rows-sync';
 import { isAccountMismatch, isOtherAccount } from './save-account';
 import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 import { parsedBy } from '../../../shared/lib/http/pmd-request';
@@ -495,8 +495,12 @@ export class SyncService {
     private readonly scenes = inject(SceneService);
     /** Is a dungeon run being played? The background checkpoint waits for its end (`RUN_IN_PLAY`). */
     private readonly runInPlay = inject(RUN_IN_PLAY);
-    /** The roster's changes pushed as rows beside this service's PUTs (doc 96 §9 step 6); nothing without a provider. */
+    /** The roster as rows, pushed and pulled beside this service's PUTs and GETs (doc 96 §9 steps 6, 7); nothing without a provider. */
     private readonly rosterRows = inject(ROSTER_ROWS_SYNC);
+    /** For a roster the server answered with: how far into its rows it was read (`RosterAgreement.since`). */
+    private readonly rosterReadTo = new WeakMap<WireRoster, number>();
+    /** How many PUTs are being built or are out (`put`). */
+    private putsOut = 0;
     /** A parked run rewritten or removed: the server's copy of it is over (`runStateTouched`). */
     private readonly runStateEvents = inject(RunStateEvents);
 
@@ -735,12 +739,17 @@ export class SyncService {
         const onVisibility = () => this.pageVisibilityChanged();
         if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
         const runStates = this.runStateEvents.listen(dungeonId => this.runStateTouched(dungeonId));
+        const rosterRows = this.rosterRows.listen({
+            superseded: () => this.rosterSuperseded(),
+            pulling: () => this.rosterPulling(),
+        });
         inject(DestroyRef).onDestroy(() => {
             sessions.unsubscribe();
             elsewhere.unsubscribe();
             signedOut.unsubscribe();
             followed.unsubscribe();
             runStates();
+            rosterRows();
             if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
             if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
         });
@@ -1484,7 +1493,8 @@ export class SyncService {
      * (review of #1388, item 3).
      */
     private async put(options: PutOptions = {}): Promise<PutOutcome> {
-        const outcome = await this.putOnce(options);
+        this.putsOut++;
+        const outcome = await this.putOnce(options).finally(() => this.putsOut--);
         this.lastPut = outcome;
         this.rosterRows.afterPut(outcome === 'unanswered' ? 'unknown' : 'answered');
         return outcome;
@@ -1850,6 +1860,7 @@ export class SyncService {
     private async raiseConflictFrom(body: unknown, local: PmdSaveBlob): Promise<void> {
         const parsed = PmdSaveBlobSchema.safeParse((body as { blob?: unknown } | null)?.blob);
         const server = parsed.success ? this.withAnswerStamp(oneSlot(parsed.data), body, this.userId()) : await this.pullSnapshot();
+        if (server && parsed.success) this.noteRosterRead(server, body);
         if (server) this.raiseConflict(server, local, await this.suspendedRunNotes(server));
     }
 
@@ -1876,6 +1887,7 @@ export class SyncService {
         const refusal = readFreshOverProgress(body);
         const server = refusal?.blob ? this.withAnswerStamp(oneSlot(refusal.blob), body, this.userId()) : await this.pullSnapshot();
         if (session !== this.session) return;
+        if (server && refusal?.blob) this.noteRosterRead(server, body);
         if (!server) {
             this.reconciledSession = null;
             this.pullOwedAfterRefusal = true;
@@ -2044,6 +2056,22 @@ export class SyncService {
      * no save (or an admin reset it). Null when signed out or unreachable.
      */
     private async pullServerSave(): Promise<ServerSave | null> {
+        for (let tries = 0; tries < ROSTER_PULL_TRIES; tries++) {
+            const answer = await this.pullOnce();
+            if (answer !== 'again') return answer;
+        }
+        return null;
+    }
+
+    /**
+     * `pullServerSave`, once. From a server that keeps the roster as rows the
+     * save comes without it, and the rows are read after it, all of them
+     * before anything here is weighed or replaced (doc 96 §13): a save whose
+     * roster did not all arrive is no answer. `'again'` when the slot was
+     * replaced between the two, or the rows cannot be read and the save has to
+     * be asked for whole.
+     */
+    private async pullOnce(): Promise<ServerSave | null | 'again'> {
         if (!this.auth.isSignedIn()) return null;
         const session = this.session;
         try {
@@ -2052,9 +2080,10 @@ export class SyncService {
             const slot = this.slot === DEFAULT_SAVE_SLOT ? undefined : (String(this.slot) as '1' | '2');
             // Asked as this account; an answer about another is not ours.
             const askedAs = this.userId();
+            const asRows = askedAs !== null && this.rosterRows.reads();
             const res = await pmdRoute(
                 pmdSave.pmdGetSave,
-                { query: { slot } },
+                { query: { slot, rows: asRows ? 'true' : undefined } },
                 // An answer that is not a JSON object (a 2xx with no body, or
                 // an edge's page) says nothing about the cloud save, so it is
                 // no answer: never read as "no save", which would push.
@@ -2086,11 +2115,74 @@ export class SyncService {
                 const parsed = PmdSaveBlobSchema.safeParse(body.blob);
                 if (!parsed.success) return this.cloudSaveUnreadable(new CloudSaveUnreadableError(parsed.error));
                 blob = this.withAnswerStamp(oneSlot(parsed.data), body, askedAs);
+                const rows = rosterRowsOf(body);
+                if (rows && asRows && blob.roster.length === 0) {
+                    const read = await this.rosterRows.readRoster(askedAs, rows);
+                    if (read.kind === 'superseded' || read.kind === 'unreadable') return 'again';
+                    if (read.kind === 'signed-out') this.pauseForAuth(session);
+                    if (read.kind === 'not-ours') this.sessionNotOurs();
+                    if (read.kind !== 'read') return null;
+                    blob = { ...blob, roster: read.roster };
+                    this.rosterReadTo.set(read.roster, read.since);
+                } else {
+                    this.noteRosterRead(blob, body);
+                }
             }
             return { blob, revision: responseRevision(body), perSlot: responseIsPerSlot(body) };
         } catch {
             return null;
         }
+    }
+
+    /** A stored save that came with its roster in it: made from the rows up to the answer's own `seq`. */
+    private noteRosterRead(blob: PmdSaveBlob, body: unknown): void {
+        const rows = rosterRowsOf(body);
+        if (rows) this.rosterReadTo.set(blob.roster, rows.seq);
+    }
+
+    /**
+     * The slot's rows say its save was replaced (`RosterRowsListener`): read it
+     * and adopt it now, as a PUT refused `save.superseded` does. A PUT already
+     * under way is refused for the same reason and adopts it itself. During
+     * floor play it waits for the run's exit push.
+     */
+    private rosterSuperseded(): void {
+        if (this.putsOut > 0) return;
+        if (this.runInPlay.inPlay()) {
+            this.markDirty();
+            return;
+        }
+        this.reconciledSession = null;
+        void this.reconcileSession();
+    }
+
+    /**
+     * Rows another device pushed are about to be written into this roster
+     * (`RosterRowsListener`). They came from the server, so they are nothing
+     * to send: what this device counts as synced takes them in. Otherwise a
+     * page nobody played on would find itself changed and PUT its older bag
+     * and profile over the other device's. What was unsent before stays so.
+     */
+    private async rosterPulling(): Promise<(merge: RosterMerge) => void> {
+        let local: PmdSaveBlob;
+        try {
+            local = await this.buildSaveBlob();
+        } catch {
+            return () => undefined;
+        }
+        return merge => {
+            const merged = { ...local, roster: merge(local.roster) };
+            const progress = progressHash(local);
+            if (progress !== null && this.syncedProgress === progress) this.syncedProgress = progressHash(merged);
+            const stamp = this.acceptedStamp();
+            if (!stamp) return;
+            const content = saveContentHash(local);
+            writeLastSynced({
+                ...stamp,
+                ...(content !== null && stamp.contentHash === content ? { contentHash: saveContentHash(merged) } : {}),
+                ...(progress !== null && stamp.progressHash === progress ? { progressHash: progressHash(merged) } : {}),
+            });
+        };
     }
 
     /**
@@ -2316,7 +2408,9 @@ export class SyncService {
             (async () => {
                 const importsBefore = this.imports;
                 const noticeBefore = this.notices.notice();
-                await this.restoreFromServer(this.withAnswerStamp(blob, body, account), account);
+                const stored = this.withAnswerStamp(blob, body, account);
+                this.noteRosterRead(stored, body);
+                await this.restoreFromServer(stored, account);
                 // The line the reload parks (at the title nothing reloads,
                 // and the list itself is told at once).
                 if (this.playingPastFrontDoor()) this.notices.show(SAVE_CORRECTED_RELOAD_NOTICE);
@@ -2802,7 +2896,9 @@ export class SyncService {
 
     /** `local` and the server's `server` are one save, for `userId`: the roster's rows may be pushed from here. */
     private rosterRowsAgreed(userId: number | null, server: PmdSaveBlob, local: PmdSaveBlob): void {
-        if (userId !== null) this.rosterRows.agreed({ account: userId, server: server.roster, device: local.roster });
+        if (userId === null) return;
+        const since = this.rosterReadTo.get(server.roster);
+        this.rosterRows.agreed({ account: userId, server: server.roster, device: local.roster, ...(since === undefined ? {} : { since }) });
     }
 
     /**
@@ -3711,6 +3807,15 @@ async function withinMs(work: Promise<unknown>, ms: number): Promise<void> {
 
 function oneSlot(blob: PmdSaveBlob): PmdSaveBlob {
     return withoutParkedSlots(blob) as PmdSaveBlob;
+}
+
+/** How often one pull starts over (`SyncService.pullOnce`). */
+const ROSTER_PULL_TRIES = 3;
+
+/** What a save answer says about the server's roster rows, if it keeps any. */
+function rosterRowsOf(body: unknown): SaveRosterRows | undefined {
+    const parsed = SaveResponseSchema.pick({ rosterRows: true }).safeParse(body);
+    return parsed.success ? parsed.data.rosterRows : undefined;
 }
 
 /** A `GET /pmd/save` answer worth reading: a JSON object. Its fields are checked where they are read. */

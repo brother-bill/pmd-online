@@ -4234,14 +4234,11 @@ export class SaveService {
             await wipe(collections.pmdProfile);
             await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
         });
-        await wipe(collections.pmdRoster);
+        await this.replaceRoster(collections.pmdRoster, blob.roster);
         await wipe(collections.pmdBag);
         await wipe(collections.pmdStorage);
         await wipe(collections.pmdProgress);
 
-        for (const entry of blob.roster) {
-            await collections.pmdRoster.insert(rosterEntryDoc(entry));
-        }
         for (const entry of blob.bag) {
             await collections.pmdBag.insert(entry);
         }
@@ -4309,6 +4306,24 @@ export class SaveService {
         // rows are balanced like any other save's.
         await this.normalizeStorageOverflowOwned();
         return { recipesKept, playtimeRaised, runsKept };
+    }
+
+    /**
+     * The import's roster: every Pokémon off, then the blob's in, one write
+     * each. A thousand of them one by one was a thousand transactions, and as
+     * many places for a closed tab to stop between.
+     */
+    private async replaceRoster(
+        collection: Awaited<ReturnType<DatabaseService['collections']>>['pmdRoster'],
+        roster: PmdSaveBlob['roster'],
+    ): Promise<void> {
+        // One document an id: a second one would refuse the whole insert,
+        // with the old roster already gone.
+        const incoming = [...new Map(roster.map(entry => [entry.id, rosterEntryDoc(entry)])).values()];
+        const removed = await collection.bulkRemove(await collection.find().exec());
+        const inserted = removed.error.length > 0 ? null : await collection.bulkInsert(incoming);
+        const [refused] = inserted?.error ?? removed.error;
+        if (refused) throw new Error(`The save's roster was not replaced: ${refused.documentId} (${refused.status})`);
     }
 
     /**
