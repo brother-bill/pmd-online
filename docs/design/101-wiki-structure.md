@@ -1,7 +1,8 @@
 # 101. The wiki: a clearer structure, with moves easy to find
 
 _Provenance: **a plan written by an automated job** (fleet job 11540,
-2026-12-24). Nothing here is built. The owner asked for it the same day: "I
+2026-12-24). Nothing here was built when it was written; the Open items say
+what is since. The owner asked for it the same day: "I
 feel like moves should be more easily reviewed/accessible from the wiki. We
 should dispatch a ticket to reorganize the wiki." The owner's words are the
 only owner decision here. The questions in §1 are open, each with a
