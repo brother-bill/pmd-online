@@ -9035,7 +9035,8 @@
             },
             "row": {
                 "town": "Usable",
-                "town_aria": "usable in town"
+                "town_aria": "usable in town",
+                "held_by": "Held by {{name}}"
             }
         },
         "shop": {
@@ -18996,6 +18997,7 @@
             "use": "Use…",
             "use-aria": "Use the {{item}} on a Pokémon",
             "menu_hint": "Tap, Enter or Ⓐ to use it on a Pokémon.",
+            "menu_hint_take": "Tap, Enter or Ⓐ to take it back into the bag.",
             "in-party": "(party)",
             "no-roster": "No Pokémon on your team yet.",
             "left": {
@@ -21153,6 +21155,8 @@
                 "stranded": "Nobody on your team is left standing in the dungeon. Your team was sent back...",
                 "awaiting-return": "{{name}} lost connection. Your run waits up to {{minutes}} minutes for your team to come back...",
                 "caught-up": "You caught up with your team!",
+                "fell-behind": "{{name}} fell behind, and will catch up with you on the next floor.",
+                "went-home": "{{name}} went back to town. In a party, each player brings only their leader.",
                 "peer-defeated": "A teammate defeated {{name}}!",
                 "strike-lost": "{{name}}'s move didn't go through!",
                 "throw-lost": "{{name}}'s {{item}} throw didn't go through!",

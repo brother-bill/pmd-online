@@ -813,14 +813,12 @@ are `BALANCE.duplicateThanks` and the arithmetic is `duplicateThanks`
 - **What pays**: a copy that leaves at least one of its `duplicateKey` on the
   roster, party included. When every copy goes, one of them earns nothing, and
   that is a copy that would not have paid anyway if there is one. Only `wild`,
-  `boss`, `pond`, `egg` and `unfiled` pay. Quiz retakes are unlimited and
-  arrivals from Minecraft and Twitch have no daily limit (doc 100 P3), so
-  `quiz`, `partner`, `minecraft`, `brobot`, `vault`, `gift` and `raid` never do.
+  `boss`, `pond`, `egg` and `unfiled` pay. The others
+  can be had without a limit, so `quiz`, `partner`, `minecraft`, `brobot`, `vault`, `gift` and `raid` never do.
 - **Where**: any release at the team desk, from the select mode or one cell's
   menu. A pond catch let go on its card is not one. The reward is an item in the
-  player's own save, never a Pokémon, a seal, tickets or Post Poké (doc 100
-  §1.2, §4.6), and setting free works the same without it, offline or as a
-  guest.
+  player's own save, never a Pokémon, a seal, tickets or Post Poké, and
+  setting free works the same without it, offline or as a guest.
 - **Once**: the save works it out from what was really freed. The day's count
   and what is owed are one profile write (`settings.spareThanks`) in the
   release's own save operation, then the grant row, then what is owed is struck

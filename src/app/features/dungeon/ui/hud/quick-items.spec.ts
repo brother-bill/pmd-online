@@ -14,6 +14,7 @@ import { PORTRAIT_QUERY } from '../../services/phone-layout/phone-layout.service
 import { QUICK_SLOT_COLUMNS, focusablePositions, quickCells, restOfBag, slimSlotCount, stripMove, stripPages } from './quick-items';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { HUD_ANNOUNCE_INTERVAL_MS, HudAnnouncerService } from './hud-announcer.service';
+import type { DungeonEntitySnapshot } from '../../lib/turn-system/entity-types';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { InventoryItem } from '../../lib/turn-system';
 import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
@@ -142,6 +143,7 @@ type Screen = 'desktop' | 'phone-portrait' | 'phone-landscape';
 function render(bag: InventoryItem[], slots: (string | null)[] = slotsOf(), screen: Screen = 'desktop', extra: Provider[] = []) {
     TestBed.resetTestingModule();
     const inventory = signal(bag);
+    const allyEntities = signal<DungeonEntitySnapshot[]>([]);
     const assigned = signal(slots);
     const load = vi.fn(async () => undefined);
     const media = new FakeMediaMatcher({
@@ -151,7 +153,7 @@ function render(bag: InventoryItem[], slots: (string | null)[] = slotsOf(), scre
     TestBed.configureTestingModule({
         imports: [DungeonQuickItemsComponent],
         providers: [
-            { provide: DungeonTurnStore, useValue: { inventory } },
+            { provide: DungeonTurnStore, useValue: { inventory, playerEntity: () => null, allyEntities } },
             { provide: QuickSlotsService, useValue: { slots: assigned.asReadonly(), load } },
             media.provider(),
             {
@@ -182,6 +184,7 @@ function render(bag: InventoryItem[], slots: (string | null)[] = slotsOf(), scre
         comp: fixture.componentInstance,
         flush,
         inventory,
+        allyEntities,
         assigned,
         load,
         media,
@@ -494,6 +497,14 @@ describe('the Bag and Menu buttons', () => {
         expect(view.bagOpens()).toBe(0);
         // The Menu stays live: it is how the player still reaches everything else.
         expect(view.host.querySelector<HTMLButtonElement>('button.menu')!.disabled).toBe(false);
+    });
+
+    it('keeps the Bag live over an empty bag while the team holds an item, which it lists (owner 2026-12-24)', () => {
+        const view = render([]);
+        view.allyEntities.set([{ id: 'mate', speciesName: 'Pikachu', heldItem: 'power_band' } as DungeonEntitySnapshot]);
+        view.fixture.detectChanges();
+        view.host.querySelector<HTMLButtonElement>('button.bag')!.click();
+        expect(view.bagOpens()).toBe(1);
     });
 
     it("names the bag key in the Bag's title and name, and follows a remap (#6105, doc 69 §6.2)", () => {

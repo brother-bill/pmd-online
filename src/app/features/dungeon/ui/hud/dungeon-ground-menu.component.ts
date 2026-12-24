@@ -119,7 +119,7 @@ import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
 import { MOVE_BOX_LINES, MoveBoxComponent } from '../../../../shared/components/move-box/move-box.component';
-import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
+import { BAG_ROW_KEYS, bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
 import type { TmLearnerNames } from '../../../../shared/components/bag-row/bag-row-label';
 import { BAG_ROW_ART_PX, MOVE_BOX_SIZE } from '../../../../shared/config/list-rows.config';
 import { AppEvents, EventBus } from '../../../../shared/events';
@@ -131,9 +131,12 @@ import {
     INPUT_ACTIONS,
     floorFreeButtons,
 } from '../../../../shared/config/input-bindings.config';
+import { RestingPointer } from '../../../../shared/lib/input/resting-pointer';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
+import { heldBagRows } from './bag-held-rows';
+import type { BagListRow } from './bag-held-rows';
 import { HudAnnouncerService } from './hud-announcer.service';
 import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -171,6 +174,11 @@ type MenuState =
      */
     | 'quick-slot'
     | 'give-target'
+    /**
+     * An item a team member holds, picked from the Items page's first rows
+     * (owner 2026-12-24): Take, the same row the member's own page has.
+     */
+    | 'held-item'
     /**
      * Who the item is used ON (owner, 2026-09-21). ONE picker, two lists,
      * because there are exactly two answers to "who?" and no item asks both:
@@ -263,6 +271,14 @@ const PAD_ACTIONS = {
 /** A row of the party-member submenu (`memberActions`). */
 type MemberAction = 'status' | 'tactics' | 'moves' | 'switch' | 'take';
 
+/** What `memberActions` says about one of them. */
+interface MemberActionRow {
+    readonly id: MemberAction;
+    readonly label: string;
+    readonly refused: boolean;
+    readonly aria: string | null;
+}
+
 /** One step of the cursor, from whichever of the four inputs sent it. */
 type MenuDirection = 'up' | 'down' | 'left' | 'right';
 
@@ -347,7 +363,7 @@ function groundRow(
 
 /** The Items and Throw pages, and what opens from an item on them. */
 const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
-    'items', 'throw', 'item-action', 'quick-slot', 'give-target', 'use-target',
+    'items', 'throw', 'item-action', 'held-item', 'quick-slot', 'give-target', 'use-target',
 ]);
 
 @Component({
@@ -410,7 +426,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
             <div class="pane">
                 <ul
                     class="menu-scroll"
-                    [appPmdCursorList]="inventoryItems()"
+                    [appPmdCursorList]="bagRows()"
                     pageSize="auto"
                     arrowsOut="pass"
                     [pageKeepsRow]="true"
@@ -435,7 +451,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                             [attr.aria-label]="bagRowLabel(item)"
                             [attr.aria-describedby]="slot.active ? itemBoxId : null"
                             (pointerenter)="hoverItem($event, itemList, slot.index)"
-                            (click)="menuState() === 'items' ? selectItem(slot.index) : throwSlot(slot.index)">
+                            (click)="menuState() === 'items' ? selectRow(slot.index) : throwSlot(slot.index)">
                             <!-- The bag row (doc 85 §4): the sprite, the name,
                                  a TM's type badge, the Sticky marker (a lock
                                  AND its word, never colour alone, WCAG 1.4.1),
@@ -443,6 +459,8 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                                  (doc 88 §6), the quick slot chip and the
                                  count, every word in the row's aria-label
                                  too. Never Usable here: town only.
+                                 An item a team member holds says who, with
+                                 their face, where the count would be.
                                  The sprite in a fixed 16px box, under the
                                  text's line, so the rows keep nine a page. -->
                             <app-bag-row
@@ -450,13 +468,14 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                                 [name]="getItemName(item.itemKey)"
                                 [count]="item.count"
                                 [sticky]="!!item.sticky"
+                                [holder]="item.heldBy ?? null"
                                 [artPx]="bagArtPx">
                                 <!-- In a quick slot (owner playtest 2026-12-10):
                                      the slot's number in words on a chip, never
                                      color alone, and in the row's name too. The
                                      same list is where an empty slot's item is
                                      chosen, so the mark shows there as well. -->
-                                @if (quickSlotOf(item.itemKey); as slot) {
+                                @if (item.heldBy ? null : quickSlotOf(item.itemKey); as slot) {
                                 <span class="quick-mark" aria-hidden="true">{{ t('dungeon.hud.menu.quick_mark', { slot }) }}</span>
                                 }
                             </app-bag-row>
@@ -573,7 +592,8 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 [name]="getItemName(key)"
                 [description]="describeItem(key)"
                 [helps]="boxHelps()"
-                [learners]="boxLearners()" />
+                [learners]="boxLearners()"
+                [notice]="boxNotice()" />
             } @else if (boxMove(); as box) {
             <!-- The move box (doc 85 §3) in the info line's place on every
                  move page (the leader's Moves, a partner's Moves, the
@@ -724,6 +744,13 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 box-sizing: border-box;
                 min-height: var(--pmd-ground-row-h);
                 line-height: var(--pmd-ground-row-line);
+                /* A holder's face: the row's own height (its line box and
+                   6px over and under it), less a pixel each side. */
+                --bag-row-face: calc(var(--pmd-ground-row-line) * 1em + 10px);
+            }
+
+            .ground-menu.sheet .menu-scroll .menu-item {
+                --bag-row-face: 1.5em;
             }
 
             /* Room-wide moves hit teammates too (canon) — flag it in the
@@ -829,6 +856,7 @@ export class DungeonGroundMenuComponent {
     /** Read by `t()`, so everything it translates follows a language switch. */
     private readonly language = inject(PAGE_LANGUAGE);
     private readonly doc = inject(DOCUMENT);
+    private readonly restingPointer = new RestingPointer(this.doc);
 
     protected readonly tactics = ALLY_TACTICS;
     protected readonly labelKey = allyTacticLabelKey;
@@ -977,6 +1005,31 @@ export class DungeonGroundMenuComponent {
         return this.store.inventory();
     });
 
+    /** What the team is holding (`heldBagRows`), leader first. */
+    private readonly heldRows = computed(() => heldBagRows(this.store));
+    /**
+     * The held items the page on show lists: all of them on Items, none on
+     * Throw or while choosing for a quick slot, which list the bag alone.
+     */
+    private readonly listedHeld = computed((): readonly BagListRow[] =>
+        this.menuState() === 'throw' || this.choosingSlot() !== null ? [] : this.heldRows(),
+    );
+    /**
+     * The Items and Throw pages' rows: what the team is holding, always
+     * first, then the bag's stacks (owner 2026-12-24). So a ROW index is not
+     * a BAG index: the list's cursor, `selectRow` and the return stack go by
+     * rows, while quick slots, `selectItem`, `throwSlot` and every action's
+     * `bagIndex` go by the bag, and `rowOfStack` is the one way across.
+     */
+    protected readonly bagRows = computed((): readonly BagListRow[] => [...this.listedHeld(), ...this.inventoryItems()]);
+
+    /** The row the bag's stack `bagIndex` is on, under the held items. */
+    private rowOfStack(bagIndex: number): number {
+        return this.listedHeld().length + bagIndex;
+    }
+    /** Nothing to list on the Items page: an empty bag, and a team holding nothing. */
+    private readonly itemsEmpty = computed(() => this.inventoryItems().length === 0 && this.heldRows().length === 0);
+
     /**
      * The bag rows' sprite box, in design px (doc 85 §4, owner question Q2,
      * 2026-12-20: "16 px item art, keeping 9 items a page in the dungeon").
@@ -1056,13 +1109,20 @@ export class DungeonGroundMenuComponent {
         const state = this.menuState();
         if (state === 'items' || state === 'throw') {
             const idx = this.itemList()?.cursor() ?? this.selectedIndex();
-            return this.inventoryItems()[idx]?.itemKey ?? null;
+            return this.bagRows()[idx]?.itemKey ?? null;
         }
         if (state === 'use-target' && this.pendingItemRevives()) return null;
-        if (state === 'item-action' || state === 'quick-slot' || state === 'give-target' || state === 'use-target') {
+        if (state === 'item-action' || state === 'held-item' || state === 'quick-slot' || state === 'give-target' || state === 'use-target') {
             return this.pendingItemKey() || null;
         }
         return null;
+    });
+
+    /** The box's notice on a held item's page: what Take does there, or why it cannot. */
+    protected readonly boxNotice = computed(() => {
+        if (this.menuState() !== 'held-item') return '';
+        const refusal = this.takeRefusal();
+        return refusal ? this.translate(this.takeRefusalLine(refusal)) : this.t('story.party.menu.take_hint');
     });
 
     /** The TM in the item box, if it shows one: the move its learners line is about. */
@@ -1117,7 +1177,7 @@ export class DungeonGroundMenuComponent {
     });
 
     /** The bag row's accessible name: `itemAriaLabel`'s words, then a TM's type. */
-    protected bagRowLabel(item: InventoryItem): string {
+    protected bagRowLabel(item: BagListRow): string {
         return bagRowAriaLabel(
             this.itemAriaLabel(item),
             { tmType: bagTmFacts(item.itemKey)?.type ?? null },
@@ -1181,7 +1241,7 @@ export class DungeonGroundMenuComponent {
             return this.t('story.moves.reorder.hint');
         }
         if (state === 'items' || state === 'throw') {
-            const item = this.inventoryItems()[idx];
+            const item = this.bagRows()[idx];
             if (!item) return '';
             // Who an exclusive item helps goes FIRST, so the info box never
             // clips it under the long effect text (doc 88 §6).
@@ -1456,12 +1516,7 @@ export class DungeonGroundMenuComponent {
             // a disabled button hides the row from the screen reader that
             // would have announced it (doc 29 §3.2, same call).
             case 'party-member':
-                return this.memberActions().map(action =>
-                    groundRow(action.label, () => this.selectMemberAction(action.id), {
-                        refused: action.refused,
-                        ariaLabel: action.aria ?? undefined,
-                    }),
-                );
+                return this.memberActions().map(action => this.memberActionRow(action));
             // The order is chosen by the list itself (chosenIndex), so a row
             // has nothing more to run; the marker is the standing order.
             case 'tactics': {
@@ -1505,6 +1560,9 @@ export class DungeonGroundMenuComponent {
                 return this.itemActions().map(action =>
                     groundRow(this.t(ITEM_ACTION_KEYS[action]), () => this.selectItemAction(action)),
                 );
+            // The member's own Take row, reached from the bag.
+            case 'held-item':
+                return this.takeRows();
             case 'quick-slot':
                 return this.quickSlotRows();
             // Body rows are never greyed out and never range-gated (doc 10 §5,
@@ -1560,6 +1618,18 @@ export class DungeonGroundMenuComponent {
         }
     });
 
+    private memberActionRow(action: MemberActionRow): GroundOption {
+        return groundRow(action.label, () => this.selectMemberAction(action.id), {
+            refused: action.refused,
+            ariaLabel: action.aria ?? undefined,
+        });
+    }
+
+    /** The open member's Take row alone: a held item's page. */
+    private takeRows(): GroundOption[] {
+        return this.memberActions().filter(action => action.id === 'take').map(action => this.memberActionRow(action));
+    }
+
     /**
      * The top page. Stairs, Fish, Rest, Mega and the tutorial skip come and go.
      *
@@ -1577,7 +1647,7 @@ export class DungeonGroundMenuComponent {
      * screen, whose chat panel is the log only (`FLOOR_CHAT`).
      */
     private readonly mainRows = computed((): GroundOption[] => {
-        const bagEmpty = this.store.inventory().length === 0;
+        const bagEmpty = this.itemsEmpty();
         const rows = [
             groundRow(this.t('dungeon.hud.menu.moves'), () => this.openMoves()),
             groundRow(this.t('dungeon.hud.menu.items'), () => this.openItems(), { disabled: bagEmpty }),
@@ -1723,7 +1793,8 @@ export class DungeonGroundMenuComponent {
                     move: this.arrangedSlots()[this.linkFrom()]?.name ?? '',
                 });
             case 'reorder-moves': return this.t('story.moves.reorder.title');
-            case 'item-action': return this.getItemName(this.pendingItemKey());
+            case 'item-action':
+            case 'held-item': return this.getItemName(this.pendingItemKey());
             case 'quick-slot': return this.t('dungeon.hud.menu.quick_title', { item: this.getItemName(this.pendingItemKey()) });
             case 'use-target': return this.useTargetTitle();
             case 'restore-move': return this.t('story.bag.restore.title');
@@ -1796,7 +1867,7 @@ export class DungeonGroundMenuComponent {
     private readonly rowList = viewChild('rowList', { read: ElementRef });
     private readonly reorderList = viewChild(MoveReorderListComponent);
     private readonly reorderHost = viewChild(MoveReorderListComponent, { read: ElementRef });
-    private readonly itemList = viewChild<PmdCursorListDirective<InventoryItem>>('itemList');
+    private readonly itemList = viewChild<PmdCursorListDirective<BagListRow>>('itemList');
     private readonly browseRestore = signal<number | null>(null);
 
     constructor() {
@@ -1847,6 +1918,7 @@ export class DungeonGroundMenuComponent {
 
         this.doc.addEventListener('keydown', this.onBagKeyCapture, true);
         this.destroyRef.onDestroy(() => this.doc.removeEventListener('keydown', this.onBagKeyCapture, true));
+        this.destroyRef.onDestroy(() => this.restingPointer.release());
 
         this.gamepad
             .buttonEvents()
@@ -2093,7 +2165,7 @@ export class DungeonGroundMenuComponent {
             this.dismissMenu();
             return true;
         }
-        if (this.store.inventory().length === 0) {
+        if (this.itemsEmpty()) {
             this.announcer.announce(this.t('dungeon.hud.items.bag_empty'));
             return true;
         }
@@ -2339,6 +2411,7 @@ export class DungeonGroundMenuComponent {
     /** Enter a submenu, remembering where the cursor was for the way back. */
     private pushMenu(state: MenuState): void {
         this.returnStack.push({ state: this.menuState(), index: this.currentIndex() });
+        this.browseRestore.set(null);
         this.menuState.set(state);
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
@@ -2507,13 +2580,16 @@ export class DungeonGroundMenuComponent {
     /** Keep the bag cursor and the menu's submenu return point in one place. */
     protected hoverItem(
         event: PointerEvent,
-        list: PmdCursorListDirective<InventoryItem>,
+        list: PmdCursorListDirective<BagListRow>,
         index: number,
     ): void {
         // A touch press must activate the row it landed on, not preview a
         // different row on pointerenter before the tap (the cursor-list
         // contract used by the town menu makes the same distinction).
         if (event.pointerType !== 'mouse') return;
+        // The page opened under a mouse that has not moved (it pressed Items
+        // there): the cursor stays on the first of the bag's own items.
+        if (this.restingPointer.isResting(event)) return;
         if (index === list.cursor()) return;
         list.pointTo(index);
         // Focus is the cursor here too, so it follows the pointer's row.
@@ -2939,9 +3015,16 @@ export class DungeonGroundMenuComponent {
     }
 
     protected openItems(): void {
-        if (this.store.inventory().length === 0) return;
+        if (this.itemsEmpty()) return;
         this.choosingSlot.set(null);
         this.pushMenu('items');
+        // The cursor opens on the first of the bag's OWN items, under what
+        // the team is holding, so using a berry is as quick as it was before
+        // held items were listed (owner 2026-12-24).
+        if (this.inventoryItems().length === 0) return;
+        const first = this.rowOfStack(0);
+        this.selectedIndex.set(first);
+        if (first > 0) this.browseRestore.set(first);
     }
 
     // ─── Party: standing orders + the leader switch (doc 30 §1.5) ───
@@ -3038,7 +3121,7 @@ export class DungeonGroundMenuComponent {
      * count) all read this list, so a row moving can't strand a handler.
      */
     protected readonly memberActions = computed(() => {
-        const rows: { id: MemberAction; label: string; refused: boolean; aria: string | null }[] =
+        const rows: MemberActionRow[] =
             [{ id: 'status', label: this.t('dungeon.hud.party.status'), refused: false, aria: null }];
         // An online teammate's body is theirs: Status is the one thing you
         // can do with it from here (owner 2026-11-03).
@@ -3513,6 +3596,30 @@ export class DungeonGroundMenuComponent {
         this.openItemActions(item.itemKey, 'bag', index);
     }
 
+    /** A row of the Items page pressed: a held item's own page, or the stack's. */
+    protected selectRow(row: number): void {
+        const held = this.listedHeld()[row];
+        if (held?.heldBy) this.openHeldItem(held.heldBy.id, held.itemKey);
+        else this.selectItem(row - this.listedHeld().length);
+    }
+
+    /**
+     * An item a team member holds, from the Items page: its own page, with
+     * the Take the member's page has (`doTakeHeld`, one rule and one engine
+     * action, a turn like Give). One stuck on answers in the log, as a stuck
+     * stack's row does.
+     */
+    private openHeldItem(memberId: string, itemKey: string): void {
+        this.pendingMemberId.set(memberId);
+        if (this.takeRefusal() === 'stuck') {
+            this.store.addMessage(this.takeRefusalLine('stuck'));
+            this.playSound('menuCancel');
+            return;
+        }
+        this.pendingItemKey.set(itemKey);
+        this.pushMenu('held-item');
+    }
+
     /**
      * The ONE item action list, the bag's and a quick slot's (`itemActions`).
      * From the bag it is a submenu (Back returns to the stack, the cursor on
@@ -3810,11 +3917,12 @@ export class DungeonGroundMenuComponent {
     sortBag(): void {
         if (this.menuState() !== 'items') return;
         const list = this.itemList();
-        const under = this.inventoryItems()[list?.cursor() ?? 0];
+        // A held item under the cursor stays where it is: Sort is the bag's.
+        const under = this.inventoryItems()[(list?.cursor() ?? 0) - this.listedHeld().length];
         const sorted = this.store.sortInventory();
         if (sorted && list && under) {
             const at = this.store.inventory().indexOf(under);
-            if (at >= 0) list.moveTo(at);
+            if (at >= 0) list.moveTo(this.rowOfStack(at));
         }
         this.playSound(sorted ? 'menuConfirm' : 'menuSelect');
         this.announcer.announce(this.t(sorted ? 'story.bag.sort.done' : 'story.bag.sort.already'));
@@ -3878,9 +3986,13 @@ export class DungeonGroundMenuComponent {
     /**
      * Screen-reader label: the name, the count, whether it's stuck, whether
      * it works from the bag, and the quick slot it is in ("Oran Berry, 3,
-     * in quick slot 2").
+     * in quick slot 2"). An item a team member holds says who instead.
      */
-    protected itemAriaLabel(item: InventoryItem): string {
+    protected itemAriaLabel(item: BagListRow): string {
+        if (item.heldBy) {
+            const held = `${this.getItemName(item.itemKey)}, ${this.t(BAG_ROW_KEYS.heldBy, { name: item.heldBy.name })}`;
+            return item.sticky ? `${held}, ${this.stickyMark()}` : held;
+        }
         const base = `${this.getItemName(item.itemKey)}, ${item.count}`;
         const stuck = item.sticky ? `${base}, ${this.stickyMark()}` : base;
         const marked = this.isExclusive(item.itemKey) ? `${stuck}, ${this.exclusiveMark()}` : stuck;
@@ -3946,6 +4058,7 @@ export class DungeonGroundMenuComponent {
 
     protected closeMenu(): void {
         this.returnStack.length = 0;
+        this.browseRestore.set(null);
         this.quickReturn = null;
         this.choosingSlot.set(null);
         this.menuState.set('closed');
@@ -4028,7 +4141,7 @@ export class DungeonGroundMenuComponent {
                 this.goBack();
                 break;
             case 'items':
-                this.selectItem(idx);
+                this.selectRow(idx);
                 break;
             case 'throw':
                 this.throwSlot(idx);
@@ -4066,7 +4179,7 @@ export class DungeonGroundMenuComponent {
 
     private getItemCount(): number {
         const state = this.menuState();
-        if (state === 'items' || state === 'throw') return this.inventoryItems().length;
+        if (state === 'items' || state === 'throw') return this.bagRows().length;
         return this.rows().length;
     }
 

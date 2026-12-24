@@ -1,7 +1,8 @@
 # 101. The wiki: a clearer structure, with moves easy to find
 
 _Provenance: **a plan written by an automated job** (fleet job 11540,
-2026-12-24). Nothing here is built. The owner asked for it the same day: "I
+2026-12-24). Nothing here was built when it was written; the Open items say
+what is since. The owner asked for it the same day: "I
 feel like moves should be more easily reviewed/accessible from the wiki. We
 should dispatch a ticket to reorganize the wiki." The owner's words are the
 only owner decision here. The questions in §1 are open, each with a
@@ -297,7 +298,14 @@ English only today, and this plan does not change that.
 
 ## Open items
 
-- none (tickets 1, 2 and 5 of §8 need no answer; they are proposed here and not filed yet)
+- none (tickets 1 and 2 of §8 need no answer from the owner)
+- none (ticket 5 is built: `src/app/features/wiki/lib/move-facts.ts` has every
+  move's facts and, from `speciesMoves` and `moveLearners`, who learns it by
+  level, TM or egg and on which page of Electivire's counter. Measured there on
+  2026-12-24: of the 892 moves the game performs 843. The 992 Pokémon with a
+  public page learn 718 of them, the 1,086 the game's wiki lists learn 746, and
+  every form in the data learns 757. Ticket 8 counts its pages from it, not
+  from the 759 above)
 - none (tickets 3 and 4 wait for the owner's answer to Q1)
 - none (tickets 6, 7 and 11 follow ticket 5)
 - none (tickets 8 and 10 wait for Q2, ticket 9 for Q3, ticket 12 for Q4 and ticket 13 for Q5)
