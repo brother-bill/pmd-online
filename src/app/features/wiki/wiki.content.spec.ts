@@ -1830,7 +1830,7 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(sides('After the rescue')[1]).toContain('up to 1,000 Poké');
         expect(BALANCE.collapseMoneyLossPct).toBe(1);
         expect(BALANCE.collapseItemLossPct).toBe(0.5);
-        expect(COLLAPSE_COST_TEXT).toBe('all the Poké you carry and 50% of every stack in the bag, rounded against you. What is left of the bag goes to storage');
+        expect(COLLAPSE_COST_TEXT).toBe('all the Poké you carried when it fell and 50% of every stack in the bag, rounded against you. What is left of the bag goes to storage');
         // "Rounded against you": a stack of 3 keeps 1.
         expect(applyCollapseItemLoss([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]).inventory[0].qty).toBe(1);
     });

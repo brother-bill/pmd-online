@@ -4,6 +4,8 @@ import { COLOSSEUM_IDLE_MOVES, COLOSSEUM_LEGENDS } from '../config/colosseum.con
 import { armyFighters, armyLevelFor, armyMoves, bankFields, validArmy, type ArmyMember } from './colosseum-army';
 import * as generator from './colosseum-generator';
 import { isOwnCopy, ownOffer, ownRefusal, ownSizeLimit, type OwnEntry, type OwnPick } from './colosseum-own';
+import { ColosseumSim } from './colosseum-sim';
+import type { ColosseumEvent, ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
 import { pitMoveDamages, pitMoveKnown, pitMoveUsable } from './colosseum-pit-moves';
 
 /** The rules and the copy of doc 64 §15.3; the receipt's step is `colosseum-army-receipt.spec.ts`'s. */
@@ -133,7 +135,7 @@ describe('an own member in the army', () => {
     it('fights at the army\'s level with the same moves in every bout, a species the bank never fields included', () => {
         expect(bankFields(bank, 'Lechonk')).toBe(false);
         for (let bout = 0; bout < C.bouts; bout++) {
-            expect(armyFighters(bank, [own('Lechonk')], bout)).toEqual([{ species: 'Lechonk', level: armyLevelFor(bout), moves: MOVES }]);
+            expect(armyFighters(bank, [own('Lechonk')], bout)).toEqual([{ species: 'Lechonk', level: armyLevelFor(bout), moves: MOVES, looks: { id: 'mine-1' } }]);
             // One the bank does field keeps its own moves too, and the rest of the army the bank's.
             const [pikachu, eevee] = armyFighters(bank, [own('Pikachu'), { species: 'Eevee', from: 'recruit' }], bout);
             expect(pikachu!.moves).toEqual(MOVES);
@@ -145,6 +147,44 @@ describe('an own member in the army', () => {
         const member = own('Pikachu');
         armyFighters(bank, [member], 0)[0]!.moves.pop();
         expect(member.own!.moves).toEqual(MOVES);
+    });
+
+    it('brings its looks to the fighter, a copy of the receipt\'s, and nobody else has any', () => {
+        const patch = { look: 1, arrivedAs: { id: 'pikachualolabias', name: 'Pikachu-Alola' }, nickname: 'Volt' };
+        const member = ownOffer(mine('Pikachu', patch));
+        const [pikachu, eevee] = armyFighters(bank, [member, { species: 'Eevee', from: 'recruit' }], 0);
+        expect(pikachu!.looks).toEqual({ id: 'mine-1', look: 1, arrivedAs: patch.arrivedAs });
+        expect(pikachu!.looks!.arrivedAs).not.toBe(member.own!.arrivedAs);
+        expect(eevee).not.toHaveProperty('looks');
+        expect(armyFighters(bank, [ownOffer(mine('Spinda', { spotSeed: 77 }))], 0)[0]!.looks).toEqual({ id: 'mine-1', spotSeed: 77 });
+    });
+
+    it('puts the looks on the body, and the bout plays out the same with and without them', () => {
+        const bout = (red: ColosseumFighterSpec, seed: number) => {
+            const matchup: ColosseumMatchup = {
+                id: 'spec',
+                bout: 0,
+                archetype: 'spec',
+                red: [red],
+                blue: [{ species: 'Eevee', level: red.level, moves: ['Tackle', 'Bite', 'Sand Attack', 'Quick Attack'] }],
+                pit: { w: 16, h: 10 },
+            };
+            const sim = new ColosseumSim(matchup, { seed, record: true });
+            const looks = sim.entities.map(e => e.looks);
+            const events: ColosseumEvent[] = [];
+            while (!sim.result) events.push(...sim.step());
+            return { looks, events };
+        };
+        const [dressed] = armyFighters(bank, [ownOffer(mine('Spinda', { spotSeed: 77, look: 1, arrivedAs: { id: 'a', name: 'A' } }))], 0);
+        const { looks: _looks, ...plain } = dressed!;
+        for (let seed = 1; seed <= 5; seed++) {
+            const a = bout(dressed!, seed);
+            const b = bout(plain, seed);
+            expect(a.looks).toEqual([dressed!.looks, undefined]);
+            expect(b.looks).toEqual([undefined, undefined]);
+            expect(a.events.length).toBeGreaterThan(1);
+            expect(a.events).toEqual(b.events);
+        }
     });
 
     it('is valid with its copy, and a copy is valid on nobody else', () => {

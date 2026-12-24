@@ -22,9 +22,10 @@
  * 10, so pass --shards on a box with a CPU or memory quota.
  *
  * Reports land in node_modules/.cache/colosseum/*.txt (COLOSSEUM_OUT overrides).
- * `runs` reads COLOSSEUM_RUNS (2000 a bot), COLOSSEUM_ORACLE_RUNS (300) and
- * COLOSSEUM_BOTS (a comma list) from the environment. COLOSSEUM_ORACLE_RUNS=0
- * cuts the check from about 3 hours to 8 minutes and still checks every target.
+ * `runs` reads COLOSSEUM_RUNS (2000 a bot), COLOSSEUM_ORACLE_RUNS (300),
+ * COLOSSEUM_TRIAL_RUNS (80 for each plan of `ownerMax`) and COLOSSEUM_BOTS (a
+ * comma list) from the environment. COLOSSEUM_ORACLE_RUNS=0 cuts the check
+ * from about 3 hours to 11 minutes and still checks every target.
  */
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -107,7 +108,7 @@ async function run(cmd) {
             throw new Error(
                 `\nruns --check missed ${missed.length} target(s):\n` +
                     missed.map(c => `  ${c.name}: ${c.value} (target ${c.target})`).join('\n') +
-                    '\nIf this was a full check, tune opponentLevelGap (doc 64 §13.2) and run it again; leave opponentLevelGapCheckedOn as it is.',
+                    '\nIf this was a full check, tune opponentLevelGap (doc 64 §13.2), or ownSizeBelow for an owner bot (§15.5), and run it again; leave opponentLevelGapCheckedOn as it is.',
             );
         }
     }

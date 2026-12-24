@@ -79,7 +79,7 @@ import {
 import type { ArmyOpponent } from '../lib/colosseum-opponents';
 import { ownRefusal, type OwnRefusal } from '../lib/colosseum-own';
 import type { ConsumableStack } from '../lib/colosseum-consumables';
-import { ColosseumSim } from '../lib/colosseum-sim';
+import { ColosseumSim, type ColosseumBody } from '../lib/colosseum-sim';
 import { annotateTurn, type ShownEvent } from './colosseum-shown';
 import { orderAction, orderFighter, type ColosseumHop, type HopOrder } from '../lib/colosseum-hop-in';
 import type { GridPosition } from '../../../shared/types/grid';
@@ -92,7 +92,6 @@ import type {
     ConsumableUse,
     KitPiece,
 } from '../lib/colosseum-types';
-import type { DungeonEntity } from '../../dungeon/lib/turn-system/entity-types';
 import { ColosseumRenownService, type RenownSettle } from './colosseum-renown.service';
 
 /**
@@ -121,7 +120,7 @@ export interface ColosseumBoutPlan {
     seed: number;
     kits: ColosseumKits;
     /** Fighters at the gates before turn 1 (positions, HP, species). */
-    opening: readonly DungeonEntity[];
+    opening: readonly ColosseumBody[];
     sides: ReadonlyMap<string, ColosseumSide>;
     /** One entry per turn: that turn's events. */
     turns: readonly ShownEvent[][];
@@ -180,7 +179,7 @@ export function planBout(
  */
 export interface LiveBout {
     sim: ColosseumSim;
-    opening: readonly DungeonEntity[];
+    opening: readonly ColosseumBody[];
     sides: ReadonlyMap<string, ColosseumSide>;
     /** The turn the next `step()` plays. */
     nextTurn(): number;
