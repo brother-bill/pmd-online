@@ -6,7 +6,7 @@
  * mouse wheel, a finger, the keyboard and a controller.
  *
  * Boots a BUILT e2e app as a guest, places a Crafting Table in the plot's
- * house, seeds the recipes, table level, stock and unlocked dungeons through
+ * house, seeds the recipes, table level and stock through
  * the save, walks up and presses E. From apps/pmd-online:
  *
  *   pnpm --filter @singularity/pmd-capture run build
@@ -51,11 +51,11 @@ const SIZES = [
 ].filter(size => !ONLY.length || ONLY.includes(size.tag));
 
 const BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat-intro'];
-/** A new table: the starters, a handful of wood, the first dungeon cleared. */
-const LEVEL_1 = { level: 1, known: [], cleared: 1, stock: [['wood', 1]] };
-/** Most scrolls learned (a few of each trade are not), next to no stock, eight dungeons cleared. */
+/** A new table: the starters, a handful of wood, nothing else. */
+const LEVEL_1 = { level: 1, known: [], stock: [['wood', 1]] };
+/** Most scrolls learned (a few of each trade are not), next to no stock. */
 const LEVEL_3 = {
-    level: 3, cleared: 8, stock: [['wood', 9], ['saw', 1], ['twigs', 2]],
+    level: 3, stock: [['wood', 9], ['saw', 1], ['twigs', 2]],
     known: [
         'well', 'treasure_chest_deluxe', 'clock', 'wreath_flower', 'explorer_campfire_set', 'watering_can_copper', 'berry_basket_blue', 'pelipper_post_box',
         'iron_ingot', 'iron_fence', 'lantern', 'string', 'yarn', 'cloth', 'rug_red', 'glass', 'paper', 'dye',
@@ -74,8 +74,8 @@ const SHOWN = [
 ];
 const TABS = ['Woodwork', 'Metal', 'Yarn', 'Weaving', 'Sewing', 'Clay and glass'];
 
-/** Recipes known, the table's level, dungeons cleared and stock, straight into the save. */
-async function seed(page, { level, known, cleared, stock }) {
+/** Recipes known, the table's level and stock, straight into the save. */
+async function seed(page, { level, known, stock }) {
     await page.evaluate(async want => {
         const api = window.__pmdTestApi;
         const blob = await api.exportSave();
@@ -85,9 +85,8 @@ async function seed(page, { level, known, cleared, stock }) {
         const upgrades = [2, 3].filter(n => n <= want.level).map(n => `crafting_table_level_${n}`);
         row.crafting = { ...(row.crafting ?? {}), known: [...want.known, ...upgrades] };
         await api.importSave(blob);
-        await api.clearDungeonsThrough(want.cleared);
         for (const [id, qty] of want.stock) await api.addToBag(id, qty);
-    }, { level, known, cleared, stock });
+    }, { level, known, stock });
 }
 
 async function standAtTable(page) {

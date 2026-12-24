@@ -528,9 +528,10 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
 
             .recipe {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
                 justify-content: space-between;
-                gap: var(--ui-space-4);
+                gap: 0 var(--ui-space-4);
                 box-sizing: border-box;
                 width: 100%;
                 min-height: 26px;
@@ -546,7 +547,8 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
             }
 
             .recipe-name {
-                flex: 1;
+                /* Never less than this: a long state goes under it instead. */
+                flex: 1 1 7em;
                 min-width: 0;
                 overflow-wrap: anywhere;
             }
@@ -558,6 +560,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
             .recipe-state {
                 flex: 0 1 auto;
                 min-width: 0;
+                margin-inline-start: auto;
                 font-size: var(--craft-note);
                 line-height: 1.2;
                 text-align: end;
@@ -776,6 +779,13 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 --lib-game-btn-padding: 1px var(--ui-space-5);
             }
 
+            /* Under a finger the stepper is 1.75 of its text, or 44 real px. */
+            @media (pointer: coarse) {
+                .craft {
+                    --lib-game-btn-min-height: calc(1.75 * var(--craft-body));
+                }
+            }
+
             /* Room for a reason and the last result, so neither moves the
                Craft button when it comes or goes. */
             .said {
@@ -809,23 +819,6 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 }
             }
 
-            /* The state under the name where a row has no width for both. */
-            @container (max-width: 240px) {
-                .recipe {
-                    flex-wrap: wrap;
-                    justify-content: flex-start;
-                }
-
-                .recipe-name {
-                    flex: 1 1 60%;
-                }
-
-                .recipe-state {
-                    flex: 1 1 100%;
-                    text-align: start;
-                }
-            }
-
             /* A phone on its side: the height goes to the materials. The filter
                stands over the list alone, the piece is one line, and why
                Craft refuses is said beside it, not under it. */
@@ -852,6 +845,11 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
 
                     .tab-panel:not(.cramped) .about-body {
                         gap: 3px;
+                    }
+
+                    .tab-panel:not(.cramped) .need {
+                        padding-block: 2px;
+                        gap: 0 var(--ui-space-4);
                     }
 
                     .output {
