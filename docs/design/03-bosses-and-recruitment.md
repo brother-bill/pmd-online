@@ -113,17 +113,28 @@ bossRecruitChance = 20%                        // base, per user spec
   The roll is `bossRecruitRoll`, a hash of the shared run seed, so the
   whole party draws the same number.
 
-- A swarm boss (`boss.count` above 1, Tiny Woods' Bidoof ×2) never rolls,
-  and nor does a guardian the party passes without a fight.
+- **A boss that fights as a group** (`boss.count` above 1: Tiny Woods'
+  Bidoof ×2, Mt. Steel's Meltan ×4) never rolls. Only its shiny members ask,
+  each always, in its shiny coat, on a first clear or a revisit (owner,
+  2026-12-23; until then no group boss ever asked). A plain one never asks.
+  - Each member has its own coat, the roll its body is built with.
+    `BossFloor.shinySlots` holds the ones that are shiny. A story crew of
+    several standing in the arena is not the dungeon's boss and never asks.
+  - Two shinies in one group each ask once, one after the other. In a party,
+    "already has one" (below) is read before the first of them asks, so the
+    first joining does not stop the second.
+  - Each is marked as taken on its own (once per run, below).
+- A guardian the party passes without a fight never rolls and never asks.
 - A boss that rolled shiny (§1, `BALANCE.shinyBossChance`) skips the roll:
   beaten on a first clear or a revisit, it always asks to join, and joins
   shiny (owner, 2026-12-06, #5810: a boss cannot be rescued, so a failed
   roll lost the shiny for good). The coat is a hash of the shared run seed,
-  so the whole party is asked. The swarm and no-fight rules above, the
+  so the whole party is asked. The no-fight rule above, the
   ownership rule below and the roster cap still hold.
 
 - Owning one already (owner, 2026-12-20, #7036). This covers every
-  single-boss guardian, legendary or not, and changes no reward.
+  guardian, legendary or not, a group boss's shinies too, and changes no
+  reward.
   - **Solo**, a revisit boss asks even if you already have one of its
     species, in either coat.
   - **In a party** (an active session with another entrant in the run,
@@ -153,6 +164,9 @@ bossRecruitChance = 20%                        // base, per user spec
   host's resume of that run is not asked twice either. The mark names the
   run by its seed and its coat salt: a seed played again is a fresh run, and
   its boss asks as ever.
+  A group boss's shinies are each marked in the save by their spawn slot, so
+  a reload after the first of two has joined asks for the second alone. The
+  parked row holds one mark a floor and takes it with the last of them.
 
 ### The weekly raid's prize (#7153, doc 100 §4.4)
 

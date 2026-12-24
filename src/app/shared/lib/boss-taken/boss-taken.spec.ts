@@ -14,6 +14,15 @@ describe('boss-taken', () => {
         }
     });
 
+    it('knows each member of a group boss by its slot, and never one for the other', () => {
+        const record = withBossTaken(undefined, boss({ slot: 1 }), true);
+        expect(bossWasTaken(record, boss({ slot: 1 }))).toBe(true);
+        expect(bossWasTaken(record, boss({ slot: 0 }))).toBe(false);
+        expect(bossWasTaken(record, boss())).toBe(false);
+        expect(bossWasTaken(withBossTaken(undefined, boss(), true), boss({ slot: 0 }))).toBe(false);
+        expect(withBossTaken(record, boss({ slot: 1 }), false).marks).toEqual([]);
+    });
+
     it('takes a mark back, and keeps the others', () => {
         const both = withBossTaken(withBossTaken(undefined, boss(), true), boss({ floor: 5 }), true);
         const one = withBossTaken(both, boss(), false);
