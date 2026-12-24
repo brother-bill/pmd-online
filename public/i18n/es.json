@@ -11760,6 +11760,10 @@
                     "starter": "Elige tu Pokémon inicial",
                     "recruit": "Elige tu próximo Pokémon"
                 },
+                "fit": {
+                    "strong": "Fuerte contra {{foes}}",
+                    "weak": "Débil contra {{foes}}"
+                },
                 "pickCount": "Elige {{count}}",
                 "picked": "Elegidos {{picked}} de {{limit}}",
                 "busy": "Un momento…",

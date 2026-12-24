@@ -288,6 +288,15 @@ long at 1920 × 1080, in the same 863 px. On an upright phone the teams stack.*
 
 ![The Final's panel with both teams side by side](previews/colosseum-polish/11-both-teams.jpg)
 
+*Also built 2026-12-24: the line on each choice. It reads types and moves only, names two foes at most (the most super effective
+first), and leaves out attacks whose damage reads no type, such as Night Shade.*
+
+![The picker at 1280 x 720: Dugtrio's card says Strong against Nosepass and Weak to Corphish](previews/colosseum-polish/11-matchup-words-1280x720.jpg)
+
+![The same picker on a phone held sideways, 844 x 390](previews/colosseum-polish/11-matchup-words-844x390.jpg)
+
+![The same picker on a phone held upright, 390 x 844](previews/colosseum-polish/11-matchup-words-390x844.jpg)
+
 ### 12. Scoreboard and header words that mislead (small)
 
 - Panels say "Your army" and "Opponent", but the scoreboard says "Red" and
