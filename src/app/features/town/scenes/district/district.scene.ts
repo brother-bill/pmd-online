@@ -89,6 +89,7 @@ import type { RewardSceneHost } from '../../../story/services/reward-scene.servi
 import type { MapStageHold, MapStageHost } from './map-stage-host';
 import type { CutsceneDirectorSfx } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import type { CutsceneAnimationDecl, StageActorFrame } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { leaderStandIn } from '../../../story/lib/leader-stand-in';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryMoment } from '../../../story/lib/campaign';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
@@ -3941,13 +3942,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected async buildLeaderStandInScript(): Promise<StoryScript | null> {
         const leader = await this.save.getLeader();
         if (!leader) return null;
-        const stand = {
-            rosterId: leader.id,
-            species: leader.species,
-            dexNo: leader.dexNo,
-            name: this.storyState.memberName(leader),
-            shiny: leader.shiny === true,
-        };
+        const stand = leaderStandIn(leader, this.storyState.memberName(leader));
         return new StoryScript(this.trans, { hero: stand, partner: stand }, await this.storyState.storyParams());
     }
 

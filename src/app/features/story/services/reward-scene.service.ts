@@ -17,6 +17,7 @@ import type {
     RewardSceneStaging,
 } from '../lib/reward-scene';
 import type { StorySceneSkip } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
+import { leaderStandIn } from '../lib/leader-stand-in';
 import { StoryScript } from '../lib/story-script';
 import type { StorySpeakerInfo } from '../lib/story-script';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
@@ -226,13 +227,7 @@ export class RewardSceneService {
         if (cast) return new StoryScript(this.trans, cast.current);
         const leader = await this.save.getLeader();
         if (!leader) return null;
-        const stand = {
-            rosterId: leader.id,
-            species: leader.species,
-            dexNo: leader.dexNo,
-            name: this.storyState.memberName(leader),
-            shiny: leader.shiny === true,
-        };
+        const stand = leaderStandIn(leader, this.storyState.memberName(leader));
         return new StoryScript(this.trans, { hero: stand, partner: stand });
     }
 }

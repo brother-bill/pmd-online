@@ -142,7 +142,7 @@ function setup(pack: ScenePack, opts: { reducedMotion?: boolean } = {}) {
         director: director as unknown as PaintedStageDeps['director'],
         cast: cast as unknown as PaintedStageDeps['cast'],
         pack,
-        leads: { hero: { species: 'Pikachu', shiny: true }, partner: { species: 'Eevee' } },
+        leads: { hero: { species: 'Pikachu', variant: { shiny: true } }, partner: { species: 'Eevee' } },
         music,
         sfx,
         reducedMotion: () => opts.reducedMotion === true,
