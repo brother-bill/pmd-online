@@ -18,7 +18,7 @@ import {
 } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob, RunLoadout, SaveRosterRows, SuspendedRunRecord, WorldTicketRequest } from '@singularity/pmd-contracts';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
-import { DatabaseService, type PmdRunState } from '../database/database.service';
+import { DatabaseService, type PmdProfile, type PmdRunState } from '../database/database.service';
 import { repairedAny } from '../database/level-cap-repair';
 import { ServerClock } from '../clock/server-clock.service';
 import { SaveService } from '../save/save.service';

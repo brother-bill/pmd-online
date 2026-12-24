@@ -13636,6 +13636,12 @@ export class DungeonScene extends BaseScene {
             const decision = entryOverParked(saved, this.run.runSeed());
             if (decision === 'none') return null;
             if (decision === 'adopt' && !this.run.isFollowingParty()) {
+                // A way back in like the board's, so the wallet it holds
+                // comes out the same way (`save/sos-wallet.ts`).
+                if (saved.walletAtCollapse) {
+                    const account = this.auth.accountVersion;
+                    await this.saveService.resumeSosWallet(saved, () => this.auth.accountVersion === account);
+                }
                 this.run.resumeSaved(saved);
                 return null;
             }

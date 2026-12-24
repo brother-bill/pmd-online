@@ -1978,10 +1978,18 @@ export class DatabaseService {
         return written ?? 0;
     }
 
-    private async writeRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+    private async writeRunState(written: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+        let state = written;
         if (state.dungeonId === TUTORIAL_SKIP_ACTIVITY || state.tutorialSkipSettlement) throw new Error('Reserved tutorial recovery row');
         const { pmdRunState, pmdProfile } = await this.collections();
         const frozen = state.status === 'awaiting-rescue';
+        // A wallet still in this row is never written over by a save that says
+        // nothing of it (the same SOS saved again): it stays, under its own
+        // receipts. A resume has taken it out by the time the dungeon saves.
+        const own = (await pmdRunState.findOne(state.dungeonId).exec())?.toJSON() as PmdRunState | undefined;
+        if (own?.walletAtCollapse && state.walletAtCollapse === undefined) {
+            state = { ...state, walletAtCollapse: own.walletAtCollapse, collapseSettlementId: own.collapseSettlementId };
+        }
         // (`?.`: some specs open the run-state collection alone.)
         const walletAtCollapse = frozen
             ? (state.walletAtCollapse ?? (await pmdProfile?.findOne('main').exec())?.money)

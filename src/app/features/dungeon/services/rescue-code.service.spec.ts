@@ -60,8 +60,6 @@ function harness(
         cancelAnswer?: Partial<RescueJob> | null;
         /** Whether taking an offer back actually brings it home. */
         offerComesBack?: boolean;
-        /** False: the save changed hands before the held wallet came back. */
-        walletComesBack?: boolean;
         /** What the server says about a salted code: its layout seed (the default), or a refusal. */
         layout?: 'answers' | LayoutSeedRefusal;
     } = {},
@@ -81,18 +79,15 @@ function harness(
             else states.push(next);
         },
     };
-    const walletAskedAt: (string | undefined)[] = [];
+    const statusAtHold: string[] = [];
     const save = {
         acceptMission: async (mission: Mission) => {
             if (acceptResult === 'accepted') missions.push(mission);
             return acceptResult;
         },
         getMissions: async () => [...(seed.carried ?? [])],
-        /** The status of the row when its wallet was asked back: a thawed row holds none. */
-        returnSosWallet: vi.fn(async (state: Pick<PmdRunState, 'id'>): Promise<number | null> => {
-            walletAskedAt.push(states.find(s => s.id === state.id)?.status);
-            return seed.walletComesBack === false ? null : 200;
-        }),
+        /** A wallet on its way into an SOS goes the rest of the way before the thaw. */
+        holdSosWallets: vi.fn(async () => { statusAtHold.push(...states.map(s => s.status)); }),
     };
     const progress = {
         whenLoaded: async () => undefined,
@@ -163,7 +158,7 @@ function harness(
         rescue,
         rescueOffers,
         states,
-        walletAskedAt,
+        statusAtHold,
         missions,
         launches,
         dialogs,
@@ -398,18 +393,16 @@ describe('an all-clear for an SOS that is also on the board', () => {
     const board = (overrides: Partial<PmdRunState> = {}) =>
         runState({ rescueJobId: 42, rescueCode: 'X'.repeat(20), collapseSettlementId: 'settle-1', ...overrides });
 
-    // Owner 2026-12-23 (#7710): a rescue by code brings the wallet back too.
+    // Owner 2026-12-23 (#7710): the thawed run holds the wallet until it is
+    // resumed (doc 05 section 4's table, S04).
     it.each([
-        ['a board SOS', board()],
-        ['a code-only SOS', board({ rescueJobId: null })],
-    ])('brings the held wallet home before %s thaws, and thaws nothing without it', async (_label, frozen) => {
+        ['a board SOS', board({ walletAtCollapse: 200 })],
+        ['a code-only SOS', board({ rescueJobId: null, walletAtCollapse: 200 })],
+    ])('S04 thaws %s with the wallet still in it', async (_label, frozen) => {
         const kit = harness({ states: [frozen] });
         expect(await kit.codes.redeemAokCode(aokFor(kit, frozen))).toBe('revived');
-        expect(kit.walletAskedAt).toEqual(['awaiting-rescue']);
-
-        const lost = harness({ states: [frozen], walletComesBack: false });
-        expect(await lost.codes.redeemAokCode(aokFor(lost, frozen))).not.toBe('revived');
-        expect(lost.states[0].status).toBe('awaiting-rescue');
+        expect(kit.statusAtHold).toEqual(['awaiting-rescue']);
+        expect(kit.states[0]).toMatchObject({ status: 'active', walletAtCollapse: 200, collapseSettlementId: 'settle-1' });
     });
 
     it('takes the board job down, then thaws the run', async () => {

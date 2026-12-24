@@ -366,6 +366,7 @@ import type { StoryScript } from '../../../story/lib/story-script';
 import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../../../core/services/database/database.service';
+import { parkedRunPoke } from '../../../../core/services/save/sos-wallet';
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../../../dungeon/services/rescue.service';
@@ -5413,7 +5414,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * A parked run ended from town: its locked loot banks to STORAGE and its
-     * locked money is credited (each once per park, `returnParkedItems` and
+     * locked money is credited, with a wallet it holds from its SOS (each once per park, `returnParkedItems` and
      * `creditParkedRunMoney`), THEN the park is cleared. The park holds the run's whole bag, so a clear
      * without this loses every item in it.
      */
@@ -5624,14 +5625,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * the save changed hands, and then the run is not entered.
      */
     private async handBackSosWallet(state: PmdRunState): Promise<boolean> {
-        if (!state.walletAtCollapse) return true;
         const account = this.auth.accountVersion;
         return (await this.save.resumeSosWallet(state, () => this.auth.accountVersion === account)) !== null;
     }
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
-        if (!(await this.handBackSosWallet(state))) return;
+        if (state.walletAtCollapse && !(await this.handBackSosWallet(state))) return;
         // An all-clear code thaws the run back to `active` rather than
         // leaving a job row to say so, wherever it is resumed from (this
         // board or the gate): it comes back rested all the same.
@@ -6034,7 +6034,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
         // Our own run, rescued by a code and rejoined through the party: the
         // same way back in as the board's Resume.
-        if (ownRun && !(await this.handBackSosWallet(ownRun.parked))) return 'stayed';
+        if (ownRun?.parked.walletAtCollapse && !(await this.handBackSosWallet(ownRun.parked))) return 'stayed';
         this.closeGateUi();
         if (payload.dungeonId === PIT_ID) {
             this.run.startPitRun(payload.runSeed);

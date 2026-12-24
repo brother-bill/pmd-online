@@ -3164,9 +3164,10 @@ export class SaveService {
         });
     }
 
-    /** What the run parked in `dungeonId` hands back on a resume (`resumeSosWallet`); 0 when it holds none. */
+    /** What going back into the run parked in `dungeonId` hands back (`resumeSosWallet`); 0 for none, or an SOS still open. */
     async heldSosWallet(dungeonId: string): Promise<number> {
-        return (await this.db.getRunState(dungeonId))?.walletAtCollapse ?? 0;
+        const run = await this.db.getRunState(dungeonId);
+        return run?.status === 'active' ? (run.walletAtCollapse ?? 0) : 0;
     }
 
     /** A frozen collapse is recoverable: each debit/credit carries its receipt

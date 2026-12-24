@@ -69,7 +69,7 @@ function boardHub(states: PmdRunState[]) {
                 (to === 'bag' ? returned : banked).push(...state.inventory);
             },
             creditParkedRunMoney: async (state: PmdRunState) => { if (state.money) earned.push(state.money); },
-            holdSosWallets: async () => {}, returnSosWallet: async () => 0,
+            holdSosWallets: async () => {},
         },
         sayStory: vi.fn(async () => undefined),
         runDisplayName: (id: string) => id,
@@ -157,7 +157,7 @@ describe("a parked raid from a past week (the week gate's stale case)", () => {
             save: {
                 returnParkedItems: async (state: PmdRunState) => { banked.push(...state.inventory); },
                 creditParkedRunMoney: async (state: PmdRunState) => { if (state.money) earned.push(state.money); },
-            holdSosWallets: async () => {}, returnSosWallet: async () => 0,
+            holdSosWallets: async () => {},
             },
             session: { isActive: () => false },
             storyText: (key: string) => key,
