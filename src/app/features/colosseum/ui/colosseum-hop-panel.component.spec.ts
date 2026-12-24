@@ -146,6 +146,12 @@ describe('ColosseumHopPanelComponent — the panel', () => {
         expect(preview.move()).toBe('Karate Chop');
         // Above the panel, so the card never covers the targets column.
         expect(preview.active()!.sides()[0]).toBe('above');
+        // And past the title and the keys line, which are between it and the
+        // moves, without stepping onto the rest of the panel instead.
+        for (const kept of ['#colosseum-hop-title', '[data-testid=colosseum-hop-keys]', '.targets', '.aim', '[data-testid=colosseum-hop-release]']) {
+            expect(el.querySelector(kept)!.closest('[data-move-preview-avoid]'), kept).not.toBeNull();
+        }
+        expect(move.closest('[data-move-preview-avoid]')).toBeNull();
         move.blur();
         expect(preview.move()).toBeNull();
         move.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));

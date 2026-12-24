@@ -41,7 +41,7 @@ function fakeScene() {
         cameras: { main: { setAlpha: vi.fn(), setZoom: vi.fn(), zoom: 1 } },
         debugTools: { canUseDevTools: () => false, isOn: () => false },
         currentMapName: 'TinyWoods',
-        run: { peekResumeFloor: () => null },
+        run: { peekResumeFloor: () => null, isActive: () => false },
         buildDungeon: vi.fn(async () => undefined),
         leaderSpriteVariant: () => ({}),
         pokemonLoader: { unloadAllExcept: vi.fn() },

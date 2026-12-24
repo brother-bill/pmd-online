@@ -259,6 +259,17 @@ describe('a suspended run on the wire', () => {
             expect(parkedRunOf({ ...base, detail: { bossTakenFloor: 9 } })).not.toHaveProperty('bossTakenFloor');
         });
 
+        it('a beaten shiny still waiting for its answer rides both copies, also when the floor\'s own parts are dropped', () => {
+            const recruitAsks = [{ species: 'Zubat', level: 7, moves: ['Absorb'], floor: 9, draw: 4, x: 5, y: 6 }];
+            const row: PmdRunState = { ...SKY_TOWER, coatSalt: 77, coatsTaken: [4], recruitAsks };
+            expect(parkedRunOf(record(row))?.recruitAsks).toEqual(recruitAsks);
+            expect(carriedRunOf(row)?.recruitAsks).toEqual(recruitAsks);
+            const crowded = suspendedRunState({ ...row, lootedTiles: Array.from({ length: 4000 }, (_, i) => `${i},${i}`) })!;
+            expect((crowded.detail as Record<string, unknown>)['recruitAsks']).toEqual(recruitAsks);
+            expect(carriedRunOf({ ...row, recruitAsks: [{ species: 'Zubat' }] })).not.toHaveProperty('recruitAsks');
+            expect(parkedRunOf({ ...base, detail: { recruitAsks } })).not.toHaveProperty('recruitAsks');
+        });
+
         it('a device-to-device carry keeps both, and drops what does not read', () => {
             const parked: PmdRunState = { ...SKY_TOWER, coatSalt: 77, coatsTaken: [3] };
             const wire = JSON.parse(JSON.stringify({ suspendedRuns: suspendedRunsForBlob([parked]) })) as { suspendedRuns: unknown };

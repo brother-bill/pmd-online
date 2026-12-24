@@ -60,7 +60,13 @@
  *   `wildIllusionGuise`'s `anySpecies` draw and its salt (`illusion.ts`),
  *   which the floor fingerprint does not build but a seeded floor shows.
  *   `hallucination.spec.ts` pins them. The stream was added (2026-12-22)
- *   without a bump: no week before the omen's first had it.
+ *   without a bump: no week before the omen's first had it,
+ * - who is asleep on arrival (`wild-sleep.ts`: its stream,
+ *   `BALANCE.wildSleepByDL`, and the bodies `layWildSleep` turns down).
+ *   Built 2026-12-24 and off until `WILD_SLEEP_GENERATOR`, 22: the bump to
+ *   22 turns it on and must say so in its History entry. It moves no tile,
+ *   item, trap, species, level, moveset or gameplay draw, so the floor
+ *   fingerprint does not see it; `wild-sleep.spec.ts` pins its draws.
  *
  * You do not have to remember that list. `floor-purity.spec.ts` pins the
  * fingerprint of three fixed floors to literals; change any of the above

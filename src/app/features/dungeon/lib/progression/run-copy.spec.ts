@@ -5,7 +5,7 @@ import { applyLevelSync } from '../dojo/level-sync';
 import { firstClearEntrant } from './first-clear-cap';
 import { toggleMoveLink } from './move-links';
 import { writePitMovePick } from './pit-move-picks';
-import { keptPitMoves, pickedPitMoves, pitCopyOf, runCopyMoveLinks } from './run-copy';
+import { keptPitMoves, pausedPitTeam, pickedPitMoves, pitCopyOf, runCopyMoveLinks } from './run-copy';
 import { relearnableMoves } from './move-learn';
 
 /**
@@ -131,6 +131,18 @@ describe('pitCopyOf', () => {
         expect(copy.moveLinks).toEqual([true, false]);
         expect(entry).toEqual(before);
         expect(entry.moveLinks).toEqual([true, true, false]);
+    });
+});
+
+describe('a Pit run parked with dex number 0 (`ownDexNo`)', () => {
+    const parked: PmdPitPartyMember = {
+        rosterId: 'tranquill', species: 'Tranquill', dexNo: 0, level: 9, xp: 400, moves: ['Gust'],
+    };
+
+    it('resumes under its species’ own number, on the roster or off it', async () => {
+        const own = rosterEntry({ id: 'tranquill', species: 'Tranquill', dexNo: 520 });
+        expect((await pitCopyOf(own, parked, levelFiveMoveset)).dexNo).toBe(520);
+        expect(pausedPitTeam([parked], []).map(member => member.dexNo)).toEqual([520]);
     });
 });
 

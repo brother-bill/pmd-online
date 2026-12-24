@@ -438,7 +438,7 @@ export function fakeDatabaseService(seed: {
             // The save opened (this double always does) and was never
             // thrown away by the recovery screen.
             openFailure: () => null,
-            recreated: () => false,
+            recreated: () => false, dexNoRepair: () => null,
             // The unlock audit ledger's snapshot reads progress (owner
             // 2026-09-21). Present here so a spec that seeds a save with
             // clears gets a snapshot that names them, rather than one the

@@ -3,6 +3,7 @@ import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
 import type { StatusType } from '../../../shared/types/status';
 import { currentFormeSpecies, megaFormeByName } from '../../../shared/lib/pokemon-data';
+import { portraitLooksOf, type PortraitLooks } from '../../../shared/lib/portraits/species-portrait';
 
 /**
  * The co-op party status screen's model: who is in the party, how healthy
@@ -82,6 +83,9 @@ export interface PartyStatusPresence {
     species: string;
     /** 1 for a shiny leader (`PeerPresence.shiny`): the row's portrait is its recolor. */
     shiny?: number;
+    /** The leader's look and a Spinda's spot seed (`PeerPresence.lk`, `sp`), for the portrait. */
+    lk?: number;
+    sp?: number;
     badge: string;
     rankTier?: number;
     location?: PresenceLocation;
@@ -157,6 +161,8 @@ export interface PartyStatusRow {
     face: string;
     /** The leader wears its shiny coat, so the row's portrait is the shiny one. */
     shiny: boolean;
+    /** The leader's look and spots, as its presence carries them; the arrived form does not travel. */
+    looks?: PortraitLooks;
     badge: string;
     rankTier: number;
     level: number | null;
@@ -227,6 +233,7 @@ function toRow(
         (connection?.state === 'disconnected' ||
             now - presence.lastSeen >= BALANCE.partyPresenceStaleMs);
     const level = finite(presence.level);
+    const looks = portraitLooksOf({ species: presence.species, lk: presence.lk, sp: presence.sp });
     return {
         peerId: presence.peerId,
         isSelf,
@@ -234,6 +241,7 @@ function toRow(
         species: presence.species,
         face: currentFormeSpecies(presence.species, presenceBattleForme(presence)),
         shiny: presence.shiny === 1,
+        ...(looks ? { looks } : {}),
         badge: presence.badge,
         rankTier: finite(presence.rankTier),
         level: level > 0 ? level : null,

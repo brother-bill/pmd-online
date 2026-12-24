@@ -82,7 +82,7 @@ function standIn(proto: object, options: { at: { x: number; y: number }; station
         exitAnnouncer: { announce },
         exitSignsHere: NORTH_SIGNS,
         interactPrompt: prompt,
-        player: { sprite, inputLocked: false },
+        player: { sprite, inputLocked: false, halt: vi.fn() },
         dialogService: { hasOpenDialogs: () => false },
         hubMenu: { open: () => false },
         playerCard: { isOpen: () => false, capturesInput: () => false },
@@ -296,11 +296,16 @@ describe('the Guild Grounds: the road south to Pokémon Square', () => {
         const { scene, call } = standIn(GuildGroundsScene.prototype, { at: { x: 160, y: 688 } });
         const exit = NORTH_DESCRIPTOR.exits['hub'];
         Object.assign(scene['player'] as object, { isMoving: true, direction: 'up' });
+        const { halt } = scene['player'] as { halt: ReturnType<typeof vi.fn> };
         call('maybeDepart', 'hub', exit);
         expect(scene.departing).toBe(false);
+        expect(halt).not.toHaveBeenCalled();
         Object.assign(scene['player'] as object, { direction: 'down' });
         call('maybeDepart', 'hub', exit);
         expect(scene.departing).toBe(true);
+        // The body too, not only the keys: a slow frame's leftover steps carried
+        // the walker over the forest camp's strip (e2e plot-round-trip, 2026-12-24).
+        expect(halt).toHaveBeenCalledOnce();
     });
 });
 

@@ -186,6 +186,9 @@ export interface EventMap {
             /** Authoritative echo of a hit resolved elsewhere — render only,
          *  NEVER re-report to the host (that would double-apply damage). */
         replicated?: boolean;
+        /** Dealt by a trap nobody could see when it was stepped on. No fault
+         *  of the player's, so it never turns a calm shopkeeper. */
+        hiddenTrap?: boolean;
     };
     [AppEvents.ENTITY_DEFEATED]: { entityId: string; defeatedBy: string };
     [AppEvents.ITEM_PICKED_UP]: {

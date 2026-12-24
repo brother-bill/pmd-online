@@ -1481,7 +1481,8 @@ export class BossFloor {
                 this.waveMercy = hpScales;
                 this.waveStanding = this.waveIndex = wave;
             }
-            grid.add(boss);
+            // `claim`: a teammate's mirror on the tile yields to the boss.
+            grid.claim(boss);
             bosses.push(boss);
         }
         if (engine && crewTells.size > 0) this.listenForCrewTells(engine, crewTells);

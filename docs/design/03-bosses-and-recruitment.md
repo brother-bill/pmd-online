@@ -262,6 +262,25 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   built by `DungeonScene.spawnAllyEntity`; the flag is `DungeonEntity.isAlly`
   in `entity-types.ts`.)
 
+- **A closed page keeps the question** (2026-12-24, #7776). From the knockout
+  until the player answers, a beaten shiny waits on the parked run
+  (`PmdRunState.recruitAsks`, `recruit-ask.ts`): its species, level, moves,
+  coat draw and tile, written together with the mark that it was knocked
+  out. A resume asks again once the floor is up
+  (`DungeonScene.askOpenRecruits`), on the tile it fell on when that is this
+  floor and free, otherwise beside the leader. The question goes with the run
+  when the run is given up.
+- **A knockout heard of late still asks** (2026-12-24). In a party a guest's
+  own knockout comes back from the floor host. When that report is lost and
+  the host's floor snapshot stands in for it, the snapshot names who landed
+  the kill (`FloorSimState.enemyDefeatedBy`), and a shiny of our own opens
+  the same question (`DungeonScene.catchUpOnKnockout`), also after a reload,
+  which gives the player a new peer id (`RememberedParty.peerIds`). A shiny
+  this run already has down as knocked out is never asked about again.
+- **A yes is written at once.** The Pokémon is on the roster before the
+  register is asked for its slot; a grant then gives that entry its identity
+  (doc 28 §3.1.9).
+
 ## §4 Party model
 
 - **Roster** (the list of recruited Pokémon) lives in RxDB (doc 09). It is

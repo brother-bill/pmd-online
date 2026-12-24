@@ -186,6 +186,13 @@ describe('ColosseumArmyPickerComponent', () => {
             // The card stands beside the list the move is in, never over it.
             expect(moves.every(b => b.closest('[data-move-list]') !== null)).toBe(true);
         });
+
+        it('marks the row Confirm is in, and only it, for the card to keep clear of', async () => {
+            const { el } = await setup();
+            const marked = [...el.querySelectorAll('[data-move-preview-avoid]')];
+            expect(marked).toHaveLength(1);
+            expect(marked[0]!.contains(el.querySelector('[data-testid="army-picker-confirm"]'))).toBe(true);
+        });
     });
 
     describe('portraits', () => {
