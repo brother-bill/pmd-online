@@ -104,6 +104,7 @@ function member(parked: PmdRunState[] = []) {
         startPartyRun: (id: string, resume?: Parameters<typeof startPartyRun>[2]) => startPartyRun(deps, id, resume),
         runDisplayName: () => 'Mt. Thunder',
         closeGateUi: () => undefined,
+        signalCarriedRescues: () => undefined,
         changeScene: async () => undefined,
     });
     const call = (name: string, ...args: unknown[]) =>

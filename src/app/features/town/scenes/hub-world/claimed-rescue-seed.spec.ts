@@ -14,7 +14,7 @@ const job = (extra: Partial<RescueJob> = {}): RescueJob => ({
     teamName: 'Team Fallen', leaderSpecies: 'Pikachu', status: 'claimed', createdAt: '2026-11-10T00:00:00Z', ...extra,
 });
 
-interface ClaimedSeed { seeds: RunSeeds | LayoutSeedRefusal; startJobId: number | null; rewardGone: boolean; job: RescueJob | null }
+interface ClaimedSeed { seeds: RunSeeds | LayoutSeedRefusal; startJobIds: number[] | null; rewardGone: boolean; job: RescueJob | null }
 
 /** The stand-in server's answer for a salted code: its layout seed, or a refusal. */
 type LayoutAnswer = 'answers' | LayoutSeedRefusal;
@@ -62,7 +62,7 @@ const plain = async (seed: Promise<ClaimedSeed | null>) => {
 describe("a claimed rescue replays the fallen team's seed", () => {
     it('reads the seed off my live claim, and names it for the set-out signal', async () => {
         const h = seedFor([job()], []);
-        expect(await plain(h.seed)).toEqual({ seeds: offlineSeeds(987654), startJobId: 42, rewardGone: false });
+        expect(await plain(h.seed)).toEqual({ seeds: offlineSeeds(987654), startJobIds: [42], rewardGone: false });
         expect(h.listOpen).not.toHaveBeenCalled();
     });
 
@@ -70,7 +70,7 @@ describe("a claimed rescue replays the fallen team's seed", () => {
     // second entry after a faint) replays the seed and sends nothing.
     it('names no set-out signal for a claim that already started', async () => {
         expect(await plain(seedFor([job({ startedAt: '2026-11-10T01:00:00Z' })], []).seed))
-            .toEqual({ seeds: offlineSeeds(987654), startJobId: null, rewardGone: false });
+            .toEqual({ seeds: offlineSeeds(987654), startJobIds: [], rewardGone: false });
     });
 
     // api-time #552: a claim past its 6 hours is cleared off `mine`, and the
@@ -78,7 +78,7 @@ describe("a claimed rescue replays the fallen team's seed", () => {
     it('finds a lapsed claim on the open board', async () => {
         const h = seedFor([], [job({ id: 7, seed: '1' }), job({ status: 'open' })]);
         // No live claim, so nothing to start: reaching the marker offers the claim again.
-        expect(await plain(h.seed)).toEqual({ seeds: offlineSeeds(987654), startJobId: null, rewardGone: false });
+        expect(await plain(h.seed)).toEqual({ seeds: offlineSeeds(987654), startJobIds: [], rewardGone: false });
     });
 
     it('has no seed when the job is gone, or for another dungeon', async () => {
@@ -116,7 +116,7 @@ describe('a carried rescue whose reward another rescuer took', () => {
     it('is rewardGone when the carried mission promises an item and the job says it was paid', async () => {
         const live = job({ rewardClaimed: true });
         const read = await seedFor([live], []).seed;
-        expect(read).toEqual({ seeds: offlineSeeds(987654), startJobId: 42, rewardGone: true, job: live });
+        expect(read).toEqual({ seeds: offlineSeeds(987654), startJobIds: [42], rewardGone: true, job: live });
         // The job read back is what the mission is rebuilt from: points only.
         expect(rescueJobToMission(read!.job!).reward.item).toBeUndefined();
     });
@@ -137,7 +137,7 @@ describe('a carried rescue whose reward another rescuer took', () => {
     it('is never rewardGone for a rescue taken off a code, which has no server to ask', async () => {
         const code = [{ id: 'player-rescue-code-ABCDEFGH', status: 'accepted', missionJson: { dungeonId: 'tiny-woods', reward: { money: 0, rp: 10, item: 'joy_seed' } } }];
         const h = seedFor([job({ rewardClaimed: true })], [], 'tiny-woods', code, () => ({ ok: true, seed: 55, code: { offline: true }, dungeon: { id: 'tiny-woods' } }));
-        expect(await h.seed).toEqual({ seeds: offlineSeeds(55), startJobId: null, rewardGone: false, job: null });
+        expect(await h.seed).toEqual({ seeds: offlineSeeds(55), startJobIds: null, rewardGone: false, job: null });
         expect(h.listMine).not.toHaveBeenCalled();
     });
 });
@@ -164,9 +164,21 @@ describe('a code rescue and the layout salt', () => {
     });
 });
 
+describe('several board rescues carried into one dungeon', () => {
+    const missions = [42, 43, 44, 45].map(id => ({ id: `player-rescue-${id}`, status: 'accepted', missionJson: rescueJobToMission(job({ id })) }));
+
+    it('names every live claim that has not started, and nobody else\'s', async () => {
+        const h = seedFor(
+            [job(), job({ id: 43 }), job({ id: 44, startedAt: '2026-11-10T01:00:00Z' }), job({ id: 45, status: 'rescued' }), job({ id: 99 })],
+            [], 'tiny-woods', missions,
+        );
+        expect((await h.seed)?.startJobIds).toEqual([42, 43]);
+    });
+});
+
 describe('setting out on a claimed rescue (pmdStartRescue)', () => {
     function launch(
-        claim: ClaimedSeed | { seeds: RunSeeds | LayoutSeedRefusal; startJobId: number | null } | null,
+        claim: ClaimedSeed | { seeds: RunSeeds | LayoutSeedRefusal; startJobIds: number[] | null } | null,
         start = vi.fn(async () => ({ kind: 'unsupported' as const })),
         answer: string | undefined = undefined,
     ) {
@@ -197,7 +209,7 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
     const gone = job({ rewardClaimed: true });
 
     it('asks Continue or Leave, once, when the reward is gone', async () => {
-        const h = launch({ seeds: offlineSeeds(987654), startJobId: 42, rewardGone: true, job: gone }, undefined, 'leave');
+        const h = launch({ seeds: offlineSeeds(987654), startJobIds: [42], rewardGone: true, job: gone }, undefined, 'leave');
         await h.done;
         expect(h.sayStory).toHaveBeenCalledExactlyOnceWith([{
             text: 'story.hub.rescue.reward-gone.line',
@@ -212,7 +224,7 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
     });
 
     it.each([['leave'], [undefined]])('Leave (%s) starts no run, sends no start and keeps the mission as it was', async answer => {
-        const h = launch({ seeds: offlineSeeds(987654), startJobId: 42, rewardGone: true, job: gone }, undefined, answer);
+        const h = launch({ seeds: offlineSeeds(987654), startJobIds: [42], rewardGone: true, job: gone }, undefined, answer);
         await h.done;
         expect(h.startRun).not.toHaveBeenCalled();
         expect(h.start).not.toHaveBeenCalled();
@@ -221,7 +233,7 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
     });
 
     it('Continue rewrites the mission to points only, then sets out and signals the start', async () => {
-        const h = launch({ seeds: offlineSeeds(987654), startJobId: 42, rewardGone: true, job: gone }, undefined, 'continue');
+        const h = launch({ seeds: offlineSeeds(987654), startJobIds: [42], rewardGone: true, job: gone }, undefined, 'continue');
         await h.done;
         expect(h.refreshAcceptedMission).toHaveBeenCalledExactlyOnceWith(rescueJobToMission(gone));
         expect(h.refreshAcceptedMission.mock.invocationCallOrder[0]).toBeLessThan(h.startRun.mock.invocationCallOrder[0]);
@@ -231,7 +243,7 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
     });
 
     it('Continue on a claim already started sets out with no start signal', async () => {
-        const h = launch({ seeds: offlineSeeds(987654), startJobId: null, rewardGone: true, job: gone }, undefined, 'continue');
+        const h = launch({ seeds: offlineSeeds(987654), startJobIds: [], rewardGone: true, job: gone }, undefined, 'continue');
         await h.done;
         expect(h.startRun).toHaveBeenCalledWith({ id: 'tiny-woods' }, offlineSeeds(987654));
         expect(h.start).not.toHaveBeenCalled();
@@ -239,14 +251,14 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
     });
 
     it('asks nothing while the reward is there', async () => {
-        const h = launch({ seeds: offlineSeeds(987654), startJobId: 42, rewardGone: false, job: job() });
+        const h = launch({ seeds: offlineSeeds(987654), startJobIds: [42], rewardGone: false, job: job() });
         await h.done;
         expect(h.sayStory).not.toHaveBeenCalled();
         expect(h.startRun).toHaveBeenCalledOnce();
     });
 
     it('signals once, on the claimed job, and enters whatever the answer (a 404 included)', async () => {
-        const h = launch({ seeds: offlineSeeds(987654), startJobId: 42 });
+        const h = launch({ seeds: offlineSeeds(987654), startJobIds: [42] });
         await h.done;
         expect(h.start).toHaveBeenCalledExactlyOnceWith(42);
         expect(h.startRun).toHaveBeenCalledWith({ id: 'tiny-woods' }, offlineSeeds(987654));
@@ -254,7 +266,7 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
     });
 
     it('sends nothing for an ordinary run, a code rescue or a claim already started', async () => {
-        for (const claim of [null, { seeds: offlineSeeds(5), startJobId: null }]) {
+        for (const claim of [null, { seeds: offlineSeeds(5), startJobIds: [] }]) {
             const h = launch(claim);
             await h.done;
             expect(h.start).not.toHaveBeenCalled();
@@ -267,7 +279,7 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
         await fresh.done;
         expect(fresh.takeFresh).toHaveBeenCalledOnce();
         expect(fresh.startRun).toHaveBeenCalledWith({ id: 'tiny-woods' }, saltedSeeds(1234, layoutFor(1234)));
-        const rescue = launch({ seeds: saltedSeeds(55, 66), startJobId: null });
+        const rescue = launch({ seeds: saltedSeeds(55, 66), startJobIds: [] });
         await rescue.done;
         expect(rescue.takeFresh).not.toHaveBeenCalled();
         expect(rescue.startRun).toHaveBeenCalledWith({ id: 'tiny-woods' }, saltedSeeds(55, 66));
@@ -278,7 +290,7 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
             ['seed-unreachable', 'story.hub.seed.unreachable.1'],
             ['seed-retired', 'story.hub.seed.retired.1'],
         ] as const) {
-            const h = launch({ seeds: refusal, startJobId: null });
+            const h = launch({ seeds: refusal, startJobIds: [] });
             await h.done;
             expect(h.sayStory).toHaveBeenCalledExactlyOnceWith([line]);
             expect(h.startRun).not.toHaveBeenCalled();
