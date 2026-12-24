@@ -19,8 +19,8 @@ export interface HeldRowsSource {
 
 /**
  * The items the player's own team is holding, leader first: the Items page's
- * rows after the bag's stacks (owner 2026-12-24), where Take is found without
- * going through Team. A teammate's Pokémon is never in the store's entities,
+ * first rows, over the bag's stacks (owner 2026-12-24), where Take is found
+ * without going through Team. A teammate's Pokémon is never in the store's entities,
  * so only what this player may take off is listed. `sticky` is the held
  * item's own (doc 30 §1.4): stuck to the holder, not to the bag.
  */

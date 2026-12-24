@@ -20,7 +20,7 @@ import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
- * The Items page lists what the team is holding, after the bag's stacks,
+ * The Items page lists what the team is holding, before the bag's stacks,
  * and Take is on that item's own page (owner 2026-12-24). Over the REAL
  * `DungeonTurnStore`, as `dungeon-ground-menu-take.spec.ts` is; the engine's
  * half of Take is `turn-system/take-held-item.spec.ts`.
@@ -129,6 +129,10 @@ function openItems(view: ReturnType<typeof render>): void {
     view.click('Items');
 }
 
+/** The row the cursor is on, by accessible name. */
+const cursorRow = (view: ReturnType<typeof render>) =>
+    (view.fixture.nativeElement as HTMLElement).querySelector('.menu-scroll .item-entry.selected')?.getAttribute('aria-label');
+
 const boxNotice = (view: ReturnType<typeof render>) =>
     (view.fixture.nativeElement as HTMLElement).querySelector('app-item-box .notice')?.textContent?.trim();
 
@@ -137,21 +141,22 @@ const withBerries = (store: InstanceType<typeof DungeonTurnStore>) => {
 };
 
 describe('ground menu — the bag lists what the team is holding', () => {
-    it('after the stacks, leader first, each with its holder in words', () => {
+    it('before the stacks, leader first, each with its holder in words, the cursor on the first own item', () => {
         const view = render({
             leader: { heldItem: 'power_band' },
             ally: { heldItem: 'pecha_scarf', nickname: 'Ember' },
             fill: withBerries,
         });
         openItems(view);
-        expect(bagLabels(view)).toEqual(['Oran Berry, 3', 'Power Band, Held by Squirtle', 'Pecha Scarf, Held by Ember']);
+        expect(bagLabels(view)).toEqual(['Power Band, Held by Squirtle', 'Pecha Scarf, Held by Ember', 'Oran Berry, 3']);
+        expect(cursorRow(view)).toBe('Oran Berry, 3');
         expect((view.fixture.nativeElement as HTMLElement).querySelectorAll('app-bag-holder')).toHaveLength(2);
     });
 
     it('picking one opens its Take, which spends the engine action the member page does', () => {
         const view = render({ ally: { heldItem: 'power_band' }, fill: withBerries });
         openItems(view);
-        view.key('ArrowDown');
+        view.key('ArrowUp');
         view.key('Enter');
         expect(view.rowLabels()).toEqual(['Take the Power Band']);
         expect(boxNotice(view)).toBe('Back into the bag.');
@@ -162,11 +167,10 @@ describe('ground menu — the bag lists what the team is holding', () => {
     it('Back from it lands on the row it came from', () => {
         const view = render({ ally: { heldItem: 'power_band' }, fill: withBerries });
         openItems(view);
-        view.press('dungeonGroundMenuDown');
+        view.press('dungeonGroundMenuUp');
         view.press('dungeonGroundMenuConfirm');
         view.press('dungeonGroundMenuBack');
-        const selected = (view.fixture.nativeElement as HTMLElement).querySelector('.menu-scroll .item-entry.selected');
-        expect(selected?.getAttribute('aria-label')).toBe('Power Band, Held by Charmander');
+        expect(cursorRow(view)).toBe('Power Band, Held by Charmander');
     });
 
     it('a full bag says so on the page and refuses the press', () => {
@@ -178,7 +182,7 @@ describe('ground menu — the bag lists what the team is holding', () => {
             },
         });
         openItems(view);
-        view.key('ArrowDown');
+        view.key('ArrowUp');
         view.key('Enter');
         expect(boxNotice(view)).toContain('The bag is full (1/1)');
         expect(view.row('Take the Power Band')!.getAttribute('aria-disabled')).toBe('true');
@@ -189,9 +193,9 @@ describe('ground menu — the bag lists what the team is holding', () => {
     it('a stuck one is marked and answers its press in the log', () => {
         const view = render({ leader: { heldItem: 'power_band', heldItemSticky: true }, fill: withBerries });
         openItems(view);
-        expect(bagLabels(view)[1]).toBe('Power Band, Held by Squirtle, Stuck');
+        expect(bagLabels(view)[0]).toBe('Power Band, Held by Squirtle, Stuck');
         const before = view.store.messages().length;
-        view.key('ArrowDown');
+        view.key('ArrowUp');
         view.key('Enter');
         expect(view.store.messages().slice(before).map(m => m.key)).toEqual(['story.bag.sticky.heldBlocked']);
         expect(bagLabels(view)).toHaveLength(2);
@@ -205,6 +209,62 @@ describe('ground menu — the bag lists what the team is holding', () => {
         const none = render();
         none.key('Escape');
         expect(none.row('Items')!.getAttribute('aria-disabled') ?? String(none.row('Items')!.disabled)).toBe('true');
+    });
+
+    it('a berry is as quick as with nothing held: open, confirm, Use, and Back lands on it', () => {
+        const view = render({ leader: { heldItem: 'power_band' }, ally: { heldItem: 'pecha_scarf' }, fill: withBerries });
+        openItems(view);
+        view.key('Enter');
+        expect(view.rowLabels()[0]).toBe('Use');
+        view.key('Backspace');
+        expect(cursorRow(view)).toBe('Oran Berry, 3');
+    });
+
+    it('acts on the stack under the cursor, not the one a held row pushed it past', () => {
+        const view = render({
+            leader: { heldItem: 'power_band' },
+            // Two stacks of one item: only its bag index tells them apart.
+            fill: store => store.resumeRunState(1, 100, [
+                { itemKey: 'oran_berry', count: 99 },
+                { itemKey: 'iron_thorn', count: 5 },
+                { itemKey: 'oran_berry', count: 2 },
+            ]),
+        });
+        openItems(view);
+        view.key('ArrowDown');
+        view.key('ArrowDown');
+        expect(cursorRow(view)).toBe('Oran Berry, 2');
+        view.key('Enter');
+        view.click('Place');
+        expect(view.submitAction).toHaveBeenCalledWith({ type: 'placeItem', itemKey: 'oran_berry', bagIndex: 2 });
+    });
+
+    it('Sort orders the stacks under the held items, and the cursor stays on its own', () => {
+        const view = render({
+            leader: { heldItem: 'power_band' },
+            fill: store => store.resumeRunState(1, 100, [
+                { itemKey: 'iron_thorn', count: 5 },
+                { itemKey: 'oran_berry', count: 2 },
+            ]),
+        });
+        openItems(view);
+        expect(cursorRow(view)).toBe('Iron Thorn, 5');
+        view.fixture.componentInstance.sortBag();
+        view.fixture.detectChanges();
+        expect(bagLabels(view)).toEqual(['Power Band, Held by Squirtle', 'Oran Berry, 2', 'Iron Thorn, 5']);
+        expect(cursorRow(view)).toBe('Iron Thorn, 5');
+    });
+
+    it('Throw lists the bag alone, the cursor on its first row, after an Items page that never drew', () => {
+        const view = render({ leader: { heldItem: 'power_band' }, fill: store => { withBerries(store); store.addToInventory('iron_thorn', 5); } });
+        const menu = view.fixture.componentInstance as unknown as { openFromHud(page: 'main' | 'items'): void; closeMenu(): void; openThrow(): void };
+        menu.openFromHud('items');
+        menu.closeMenu();
+        menu.openFromHud('main');
+        menu.openThrow();
+        view.fixture.detectChanges();
+        expect(bagLabels(view)).toEqual(['Oran Berry, 3', 'Iron Thorn, 5']);
+        expect(cursorRow(view)).toBe('Oran Berry, 3');
     });
 
     it('choosing for a quick slot lists the bag alone', () => {

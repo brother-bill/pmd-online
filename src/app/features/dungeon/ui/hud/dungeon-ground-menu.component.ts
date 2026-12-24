@@ -174,7 +174,7 @@ type MenuState =
     | 'quick-slot'
     | 'give-target'
     /**
-     * An item a team member holds, picked from the Items page's last rows
+     * An item a team member holds, picked from the Items page's first rows
      * (owner 2026-12-24): Take, the same row the member's own page has.
      */
     | 'held-item'
@@ -450,7 +450,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                             [attr.aria-label]="bagRowLabel(item)"
                             [attr.aria-describedby]="slot.active ? itemBoxId : null"
                             (pointerenter)="hoverItem($event, itemList, slot.index)"
-                            (click)="menuState() === 'items' ? selectItem(slot.index) : throwSlot(slot.index)">
+                            (click)="menuState() === 'items' ? selectRow(slot.index) : throwSlot(slot.index)">
                             <!-- The bag row (doc 85 §4): the sprite, the name,
                                  a TM's type badge, the Sticky marker (a lock
                                  AND its word, never colour alone, WCAG 1.4.1),
@@ -1006,17 +1006,25 @@ export class DungeonGroundMenuComponent {
     /** What the team is holding (`heldBagRows`), leader first. */
     private readonly heldRows = computed(() => heldBagRows(this.store));
     /**
-     * The Items and Throw pages' rows. Items lists the bag's stacks, then
-     * what the team is holding (owner 2026-12-24: the bag is where a player
-     * looks to take an item off). The stacks come first, so a stack's row
-     * index is still its bag index, which quick slots and `bagIndex` go by.
-     * Throw, and choosing for a quick slot, list the bag alone.
+     * The held items the page on show lists: all of them on Items, none on
+     * Throw or while choosing for a quick slot, which list the bag alone.
      */
-    protected readonly bagRows = computed((): readonly BagListRow[] =>
-        this.menuState() === 'throw' || this.choosingSlot() !== null
-            ? this.inventoryItems()
-            : [...this.inventoryItems(), ...this.heldRows()],
+    private readonly listedHeld = computed((): readonly BagListRow[] =>
+        this.menuState() === 'throw' || this.choosingSlot() !== null ? [] : this.heldRows(),
     );
+    /**
+     * The Items and Throw pages' rows: what the team is holding, always
+     * first, then the bag's stacks (owner 2026-12-24). So a ROW index is not
+     * a BAG index: the list's cursor, `selectRow` and the return stack go by
+     * rows, while quick slots, `selectItem`, `throwSlot` and every action's
+     * `bagIndex` go by the bag, and `rowOfStack` is the one way across.
+     */
+    protected readonly bagRows = computed((): readonly BagListRow[] => [...this.listedHeld(), ...this.inventoryItems()]);
+
+    /** The row the bag's stack `bagIndex` is on, under the held items. */
+    private rowOfStack(bagIndex: number): number {
+        return this.listedHeld().length + bagIndex;
+    }
     /** Nothing to list on the Items page: an empty bag, and a team holding nothing. */
     private readonly itemsEmpty = computed(() => this.inventoryItems().length === 0 && this.heldRows().length === 0);
 
@@ -2400,6 +2408,7 @@ export class DungeonGroundMenuComponent {
     /** Enter a submenu, remembering where the cursor was for the way back. */
     private pushMenu(state: MenuState): void {
         this.returnStack.push({ state: this.menuState(), index: this.currentIndex() });
+        this.browseRestore.set(null);
         this.menuState.set(state);
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
@@ -3003,6 +3012,13 @@ export class DungeonGroundMenuComponent {
         if (this.itemsEmpty()) return;
         this.choosingSlot.set(null);
         this.pushMenu('items');
+        // The cursor opens on the first of the bag's OWN items, under what
+        // the team is holding, so using a berry is as quick as it was before
+        // held items were listed (owner 2026-12-24).
+        if (this.inventoryItems().length === 0) return;
+        const first = this.rowOfStack(0);
+        this.selectedIndex.set(first);
+        if (first > 0) this.browseRestore.set(first);
     }
 
     // ─── Party: standing orders + the leader switch (doc 30 §1.5) ───
@@ -3559,12 +3575,8 @@ export class DungeonGroundMenuComponent {
      * the same channel the engine refuses on.
      */
     protected selectItem(index: number): void {
-        const item = this.bagRows()[index];
+        const item = this.inventoryItems()[index];
         if (!item) return;
-        if (item.heldBy) {
-            this.openHeldItem(item.heldBy.id, item.itemKey);
-            return;
-        }
         // Choosing for an empty quick slot: any stack, a stuck one too
         const choosing = this.choosingSlot();
         if (choosing !== null) {
@@ -3576,6 +3588,13 @@ export class DungeonGroundMenuComponent {
             return;
         }
         this.openItemActions(item.itemKey, 'bag', index);
+    }
+
+    /** A row of the Items page pressed: a held item's own page, or the stack's. */
+    protected selectRow(row: number): void {
+        const held = this.listedHeld()[row];
+        if (held?.heldBy) this.openHeldItem(held.heldBy.id, held.itemKey);
+        else this.selectItem(row - this.listedHeld().length);
     }
 
     /**
@@ -3892,11 +3911,12 @@ export class DungeonGroundMenuComponent {
     sortBag(): void {
         if (this.menuState() !== 'items') return;
         const list = this.itemList();
-        const under = this.inventoryItems()[list?.cursor() ?? 0];
+        // A held item under the cursor stays where it is: Sort is the bag's.
+        const under = this.inventoryItems()[(list?.cursor() ?? 0) - this.listedHeld().length];
         const sorted = this.store.sortInventory();
         if (sorted && list && under) {
             const at = this.store.inventory().indexOf(under);
-            if (at >= 0) list.moveTo(at);
+            if (at >= 0) list.moveTo(this.rowOfStack(at));
         }
         this.playSound(sorted ? 'menuConfirm' : 'menuSelect');
         this.announcer.announce(this.t(sorted ? 'story.bag.sort.done' : 'story.bag.sort.already'));
@@ -4032,6 +4052,7 @@ export class DungeonGroundMenuComponent {
 
     protected closeMenu(): void {
         this.returnStack.length = 0;
+        this.browseRestore.set(null);
         this.quickReturn = null;
         this.choosingSlot.set(null);
         this.menuState.set('closed');
@@ -4114,7 +4135,7 @@ export class DungeonGroundMenuComponent {
                 this.goBack();
                 break;
             case 'items':
-                this.selectItem(idx);
+                this.selectRow(idx);
                 break;
             case 'throw':
                 this.throwSlot(idx);

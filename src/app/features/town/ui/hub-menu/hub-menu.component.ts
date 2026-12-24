@@ -367,15 +367,15 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * ## The Bag lists what the team is holding too (owner 2026-12-24)
  *
  * A player could not find where a held item comes off ("It seems there isn't
- * UI for removing a held item"): it was Chansey's desk alone. So after the
- * bag's own stacks the Bag lists each party member's held item, with the
- * holder's face and name (`app-bag-holder`). Pressing one takes it off, into
+ * UI for removing a held item"): it was Chansey's desk alone. So the Bag
+ * lists each party member's held item, always before the bag's own stacks,
+ * with the holder's face and name (`app-bag-holder`). Pressing one takes it off, into
  * the bag, through `HeldItemService.take`, Chansey's own call: the bag's cap
  * and its make-room offer, a stuck item, and the leader's presence are all
  * its. The menu stays open with the cursor on the item where it now is, so
  * the next press gives it to somebody else, and what happened, or why not,
  * is in the item box and the page's live region. The rows are not bag slots:
- * the counter leaves them out, Sort leaves them last, and a bag with nothing
+ * the counter leaves them out, Sort leaves them first, and a bag with nothing
  * else in it still opens on them.
  *
  * ## On a phone held upright, a sheet under the canvas
@@ -1224,7 +1224,7 @@ export class HubMenuComponent {
     protected readonly shownBag = computed(() =>
         this.bagSorted() ? sortBagRows(this.bag(), row => row.itemId) : this.bag(),
     );
-    /** Each party member's held item, leader first: the Bag's last rows. */
+    /** Each party member's held item, leader first: the Bag's first rows. */
     private readonly heldEntries = computed<MenuEntry[]>(() =>
         this.party().flatMap(member => {
             const itemId = member.heldItem;
@@ -1383,7 +1383,7 @@ export class HubMenuComponent {
                 townUse: isTownUsable(item.itemId),
                 exclusive: isExclusiveItem(item.itemId),
             }));
-            return [...stacks, ...this.heldEntries()];
+            return [...this.heldEntries(), ...stacks];
         }
         if (this.menuState() === 'moves') {
             const points = this.rankPoints();
@@ -1705,7 +1705,7 @@ export class HubMenuComponent {
         const under = this.entries()[list?.cursor() ?? 0]?.key;
         this.bagSorted.set(true);
         if (!already && list && under !== undefined) {
-            const at = this.shownBag().findIndex(row => row.itemId === under);
+            const at = this.entries().findIndex(entry => entry.key === under);
             if (at >= 0) list.moveTo(at);
         }
         this.playSound(already ? 'menuSelect' : 'menuConfirm');

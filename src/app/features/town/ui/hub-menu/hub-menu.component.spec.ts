@@ -2916,20 +2916,18 @@ describe('hub menu — the Bag lists what the team is holding (owner 2026-12-24)
 
     afterEach(() => TestBed.resetTestingModule());
 
-    it('after the stacks, with the holder named, and says what a press does', async () => {
+    it('before the stacks, with the holder named, the cursor on the first row, and says what a press does', async () => {
         const view = setup({ mate: { heldItem: 'power_band', nickname: 'Ember' } });
         await view.open();
-        expect(view.labels()).toEqual(['Oran Berry, 3', 'Power Band, Held by Ember']);
+        expect(view.labels()).toEqual(['Power Band, Held by Ember', 'Oran Berry, 3']);
         expect(view.root.querySelector('app-bag-holder .words')?.textContent).toBe('Held by Ember');
-        view.key('ArrowDown');
+        expect(view.selected()).toBe('Power Band, Held by Ember');
         expect(view.box('town')).toBe('Tap, Enter or Ⓐ to take it back into the bag.');
     });
 
     it('a press takes it into the bag, and the cursor follows it so the next press gives it on', async () => {
         const view = setup({ bag: [{ itemId: 'apple_red', qty: 1 }, { itemId: 'oran_berry', qty: 3 }], mate: { heldItem: 'power_band' } });
         await view.open();
-        view.key('ArrowDown');
-        view.key('ArrowDown');
         view.pad.next({ type: 'down', action: 'hubMenuConfirm' });
         await vi.waitFor(() => {
             view.fixture.detectChanges();
@@ -2951,7 +2949,7 @@ describe('hub menu — the Bag lists what the team is holding (owner 2026-12-24)
         const view = setup({ mate: { heldItem: 'power_band' } });
         await view.open();
         const at = (index: number) => view.root.querySelectorAll<HTMLElement>('.menu-scroll .item-entry')[index];
-        at(1).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 40, clientY: 90 }));
+        at(0).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 40, clientY: 90 }));
         await vi.waitFor(() => {
             view.fixture.detectChanges();
             expect(view.box('notice')).toBe('Took the Power Band back.');
@@ -2970,7 +2968,6 @@ describe('hub menu — the Bag lists what the team is holding (owner 2026-12-24)
     it('a full bag keeps it on and says why', async () => {
         const view = setup({ mate: { heldItem: 'power_band' }, refuse: 'no-room' });
         await view.open();
-        view.key('ArrowDown');
         view.key('Enter');
         await vi.waitFor(() => {
             view.fixture.detectChanges();
@@ -2988,10 +2985,22 @@ describe('hub menu — the Bag lists what the team is holding (owner 2026-12-24)
     it('a stuck one is marked, and the box says why before any press', async () => {
         const view = setup({ mate: { heldItem: 'power_band', heldItemSticky: true }, refuse: 'stuck' });
         await view.open();
-        expect(view.labels()[1]).toBe('Power Band, Held by Charmander, Stuck');
-        view.key('ArrowDown');
+        expect(view.labels()[0]).toBe('Power Band, Held by Charmander, Stuck');
         expect(view.box('notice')).toContain('stuck to Charmander');
         expect(view.box('town')).toBeUndefined();
+    });
+
+    it('Sort leaves the held items first, and the cursor on the item it was on', async () => {
+        const view = setup({
+            bag: [{ itemId: 'reviver_seed', qty: 1 }, { itemId: 'oran_berry', qty: 3 }],
+            mate: { heldItem: 'power_band' },
+        });
+        await view.open();
+        view.key('ArrowDown');
+        expect(view.selected()).toBe('Reviver Seed, 1');
+        view.key('s');
+        expect(view.labels()).toEqual(['Power Band, Held by Charmander', 'Oran Berry, 3', 'Reviver Seed, 1']);
+        expect(view.selected()).toBe('Reviver Seed, 1');
     });
 
     it('an empty bag still opens on what the team holds', async () => {
