@@ -7352,10 +7352,13 @@ export class DungeonScene extends BaseScene {
             // Only for a hit WE resolved: a replicated one was reported as an
             // assault by whoever did resolve it (the attacker, or the floor
             // host's `strikeResolved`), and a second report here would name
-            // the wrong thief and print the line twice.
+            // the wrong thief and print the line twice. Nor for the blast of
+            // a trap nobody could see (owner 2026-12-24); one the player
+            // could see still counts.
             if (
                 BALANCE.kecleonAggro.onDamage &&
                 !data.replicated &&
+                !data.hiddenTrap &&
                 data.damage > 0 &&
                 this.shopkeeper?.isPassive &&
                 data.entityId === this.shopkeeper.id
