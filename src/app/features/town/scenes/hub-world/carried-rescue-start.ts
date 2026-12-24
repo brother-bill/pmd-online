@@ -18,14 +18,23 @@ export function carriedRescues(
 }
 
 /**
- * The claims in `mine` to signal set-out for: every carried job whose claim
- * is live, in the mission's dungeon and not started. The server settles lapsed claims before it
- * answers `mine`, so `claimed` there IS live; the device's clock is not asked.
+ * The rescues this account claimed and carries, in `mine`'s order: a live
+ * claim, in the mission's dungeon. `mine` lists the calls the account POSTED
+ * too, and one of those reads `claimed` while somebody else is on the way to
+ * it, so `claimed` alone is not "a rescue of mine". An older server may leave
+ * `postedByMe` out; the carried mission is the proof then. The server settles
+ * lapsed claims before it answers `mine`, so `claimed` there IS live; the
+ * device's clock is not asked.
  */
-export function unstartedClaims(mine: readonly RescueJob[], carried: ReadonlyMap<number, Mission>): number[] {
+export function carriedClaims(mine: readonly RescueJob[], carried: ReadonlyMap<number, Mission>): RescueJob[] {
     return mine.filter(job => (
-        job.status === 'claimed' && !job.startedAt && carried.get(job.id)?.dungeonId === job.dungeonId
-    )).map(job => job.id);
+        job.status === 'claimed' && job.postedByMe !== true && carried.get(job.id)?.dungeonId === job.dungeonId
+    ));
+}
+
+/** The carried claims to signal set-out for: those not started yet. */
+export function unstartedClaims(mine: readonly RescueJob[], carried: ReadonlyMap<number, Mission>): number[] {
+    return carriedClaims(mine, carried).filter(job => !job.startedAt).map(job => job.id);
 }
 
 /**

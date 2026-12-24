@@ -303,8 +303,9 @@ The `moves` section's `tool: 'move-list'` draws every move above its topics
 (`move-list/`, doc 101 §8 ticket 11): the facts of `lib/move-facts.ts`, the
 filters of `lib/move-filter.ts`, and a move that opens in place on what it
 does, its range in words and who learns it. The reader loads it with
-`@defer`, as it does the calculator. The public /wiki/moves/ page does not
-draw a section's `tool`.
+`@defer`, as it does the calculator. The public /wiki/moves/ page draws its
+own list from the same facts (the site generator's `moves` page module) and
+does not read `tool`.
 
 A move's address is `/wiki#moves?move=flamethrower` (`move-list/move-link.ts`,
 which imports nothing). `scrollTo` lands on the section and hands the move to

@@ -317,12 +317,17 @@ English only today, and this plan does not change that.
   every form in the data learns 757. Ticket 8 counts its pages from it, not
   from the 759 above)
 - none (tickets 3 and 4 wait for the owner's answer to Q1)
+- none (ticket 6 is built: `scripts/site-pages/pages/moves/move-list.ts` puts
+  all 892 moves first on `/wiki/moves/`, each name opening its row on its type's
+  page, with a line of links to the headings below. A withheld move says why
+  under its name. Ticket 8 points the names at the move pages, and gives the
+  other moves without a page their reason)
 - none (ticket 11 is built: `src/app/features/wiki/move-list/` draws every move
   in the Moves section of the game's wiki, with the filters of ticket 7's list
   except My team, which is ticket 12's. A move opens in place, also from
   `/wiki#moves?move=flamethrower`. It shows 25 moves at first and more on
   request, so the text below it stays near)
-- none (tickets 6 and 7, the same list on the public page, follow ticket 5;
-  `lib/move-filter.ts` has the filters for them to use)
+- none (ticket 7, the filters on the public list, follows ticket 6;
+  `src/app/features/wiki/lib/move-filter.ts` has them ready to use)
 - none (tickets 8 and 10 wait for Q2, ticket 9 for Q3, ticket 12 for Q4 and ticket 13 for Q5)
 - #7321 the Discuss links, which join the move pages of ticket 8
