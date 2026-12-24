@@ -79,7 +79,8 @@ the air and the beaten Pokémon still standing.
 **Fix:** hold on the winners for about 1.5 s after every last blow. After the
 Final, show a Champion screen with your six Pokémon, the payout added up line by
 line, and the gong and the crowd. After other bouts, add one line naming the
-Pokémon that did the most damage.
+Pokémon that did the most damage. *Built 2026-12-24: the hold on the winners
+(`winnersHoldMs`), which any press skips.*
 
 ### 4. Fights end before you can watch or do anything (small)
 

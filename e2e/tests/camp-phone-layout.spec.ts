@@ -22,8 +22,9 @@ import { waitForPlayerControl } from '../helpers/walk';
  * - no two HUD controls overlap, none stands under an inset, and every one
  *   is a 44 px target;
  * - the chat, opened by touch, has a usable height, its transcript at least
- *   `MIN_LOG_PX` tall, on top where it stands; on its side it opens top left,
- *   beside L and the stick and over none of the deck's buttons;
+ *   `MIN_LOG_PX` tall (`MIN_LOG_SIDEWAYS_PX` on its side), on top where it
+ *   stands; on its side it opens where its icon was, over none of the deck's
+ *   buttons (beside L at 844x300, which has no height over it);
  * - decorating in 3D (owner 2026-12-01), at each screen and at Safari's
  *   390x664 upright: no header bar; the sheet inside the safe area, the
  *   bottom half at 390x844 and full screen everywhere else; Done, the tabs
@@ -88,6 +89,8 @@ const SHAPES: readonly Shape[] = [UPRIGHT, ...SIDEWAYS];
 
 /** The open chat's transcript, the room it has at the least: four lines of the log. */
 const MIN_LOG_PX = 96;
+/** On its side the chat opens over L (owner 2026-12-24), which leaves the transcript nearly three; it scrolls. */
+const MIN_LOG_SIDEWAYS_PX = 64;
 
 interface Box { readonly name: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 
@@ -285,8 +288,8 @@ test('the chat opened by touch has a usable height on every screen, clear of the
                 const grow = Math.min(cap(getComputedStyle(logEl).maxHeight), cap(getComputedStyle(el).maxHeight) - (r.height - log.height), innerHeight);
                 return { x: r.x, y: r.y, w: r.width, h: r.height, log: Math.max(log.height, Number.isFinite(grow) ? grow : log.height), onTop: !!hit && el.contains(hit) };
             });
-            const { width } = shape;
-            expect(read.log, `the open transcript's room at ${shape.name} is ${read.log.toFixed(0)} px`).toBeGreaterThanOrEqual(MIN_LOG_PX);
+            const { insets, width, height } = shape;
+            expect(read.log, `the open transcript's room at ${shape.name} is ${read.log.toFixed(0)} px`).toBeGreaterThanOrEqual(sideways ? MIN_LOG_SIDEWAYS_PX : MIN_LOG_PX);
             expect(read.onTop, `the open chat is on top at ${shape.name}`).toBe(true);
             expect(faults([{ name: 'the open chat panel', ...read }], shape), `the open chat at ${shape.name}`).toEqual([]);
             if (sideways) {
@@ -294,6 +297,7 @@ test('the chat opened by touch has a usable height on every screen, clear of the
                 expect(deck.length, `the deck is up at ${shape.name}`).toBeGreaterThan(0);
                 const covered = deck.filter(b => b.x < read.x + read.w && read.x < b.x + b.w && b.y < read.y + read.h && read.y < b.y + b.h);
                 expect(covered.map(b => b.name), `the deck's buttons under the open chat at ${shape.name}`).toEqual([]);
+                if (height > 300) expect(read.x, `the open chat starts where its icon was at ${shape.name}`).toBeCloseTo(insets.left + 12, 0);
                 expect(read.x + read.w / 2, `the open chat keeps to the left at ${shape.name}`).toBeLessThan(width / 2);
             }
             // The corner arrow puts it away, by touch, back to the way in.

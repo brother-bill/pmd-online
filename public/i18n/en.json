@@ -6668,6 +6668,10 @@
                         "private": "Your door is shut. Nobody will find your house on the register.",
                         "friends": "Your door is open to friends.",
                         "public": "Your door is open. Anyone walking the road may come in."
+                    },
+                    "unsent": {
+                        "text": "This change has not reached the server yet. Until it does, your home may still be open to the people it was open to before. We'll keep trying.",
+                        "dismiss": "OK"
                     }
                 },
                 "door": "{{team}}'s Door",

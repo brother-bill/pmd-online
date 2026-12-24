@@ -14,7 +14,8 @@ import { waitForSceneRevealed } from '../helpers/scene-reveal';
  *   themselves out; on Always it stays. The choice is saved. Held upright,
  *   the town menu's first page is wholly on screen with the deck hidden and
  *   with it up: the canvas takes the deck's place, and the menu, a sheet
- *   under the canvas there, opened below the screen (job 11334's find).
+ *   under the canvas there, opened below the screen (job 11334's find). So
+ *   is the player card, whose sheet had the same box (its own test, last).
  * - Interface → "Full screen" asks the browser's Fullscreen API, the box
  *   follows what the browser reports (`fullscreenchange`), and the Settings
  *   dialog that sent the page there stays above the canvas and clickable
@@ -76,30 +77,64 @@ async function tapCanvas(page: Page): Promise<void> {
     await page.touchscreen.tap(box.x + box.width * 0.5, box.y + 12);
 }
 
+/** The town menu's sheet, and what a player must see of its page: the title, Close and every row. */
+const MENU_SHEET = '.pmd-band-sheet-pane .ground-menu.sheet';
+const MENU_PARTS = ['.menu-title', '.sheet-dismiss', 'button.menu-item'];
+
+/** The player card's sheet, and the same of it: the figure, the name and every button, Close among them. */
+const CARD_SHEET = '.pmd-band-sheet-pane lib-game-popover.player-card.sheet';
+const CARD_PARTS = ['.stage', '.name', 'button.edit-look', 'button.close', 'button'];
+
 /**
- * What of the open town menu's page a player cannot see, upright: the title,
- * the Close button and every row, each wholly on screen and the topmost thing
- * at its middle. Empty when the whole page shows with nothing to scroll.
+ * What of an open sheet a player cannot see, upright: the sheet's own box,
+ * and each of `parts` (at least one of each), wholly on screen and the
+ * topmost thing at its middle. Empty when it all shows with nothing to scroll.
  */
-function hiddenMenuParts(page: Page): Promise<string[]> {
-    return page.evaluate(() => {
-        const sheet = document.querySelector('.pmd-band-sheet-pane .ground-menu.sheet');
-        if (!sheet) return ['no menu sheet'];
-        const rows = [...sheet.querySelectorAll('button.menu-item')];
-        const faults = rows.length > 0 ? [] : ['no rows'];
-        for (const part of [sheet.querySelector('.menu-title'), sheet.querySelector('.sheet-dismiss'), ...rows]) {
-            if (!part) {
-                faults.push('no title or no Close button');
-                continue;
-            }
-            const r = part.getBoundingClientRect();
-            const top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-            if (r.top < -0.5 || r.bottom > window.innerHeight + 0.5 || !top || !part.contains(top)) {
-                faults.push(`${part.textContent?.trim().replace(/\s+/g, ' ')}: ${r.top.toFixed(1)}..${r.bottom.toFixed(1)} of ${window.innerHeight}`);
+function hiddenSheetParts(page: Page, sheetSelector: string, parts: readonly string[]): Promise<string[]> {
+    return page.evaluate(({ sheetSelector, parts }) => {
+        const sheet = document.querySelector(sheetSelector);
+        if (!sheet) return ['no sheet'];
+        const faults: string[] = [];
+        const offScreen = (r: DOMRect): boolean => r.top < -0.5 || r.bottom > window.innerHeight + 0.5;
+        const span = (r: DOMRect): string => `${r.top.toFixed(1)}..${r.bottom.toFixed(1)} of ${window.innerHeight}`;
+        const box = sheet.getBoundingClientRect();
+        if (offScreen(box)) faults.push(`the sheet: ${span(box)}`);
+        for (const selector of parts) {
+            const found = [...sheet.querySelectorAll(selector)];
+            if (found.length === 0) faults.push(`no ${selector}`);
+            for (const part of found) {
+                const r = part.getBoundingClientRect();
+                const top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+                if (offScreen(r) || !top || !part.contains(top)) {
+                    faults.push(`${selector} ${part.textContent?.trim().replace(/\s+/g, ' ')}: ${span(r)}`);
+                }
             }
         }
         return faults;
-    });
+    }, { sheetSelector, parts });
+}
+
+/** The two phones held upright that a sheet is measured on: a tall one and a small one. */
+const UPRIGHT_PHONES = [{ width: 390, height: 844 }, { width: 360, height: 640 }];
+
+/**
+ * Upright, the town's canvas has taken the room the deck leaves (or all but
+ * the HUD dock's band once it is hidden), and the game has been sized to it.
+ * The sheets read that size (`--pmd-game-aspect`), and it lands some frames
+ * after the deck comes or goes, so a check made before then measures the
+ * layout that is on its way out.
+ */
+async function uprightLayoutSettled(page: Page, deckUp: boolean): Promise<void> {
+    await page.waitForFunction(up => {
+        const canvasBox = document.querySelector('#game-container')?.getBoundingClientRect();
+        const deck = document.querySelector('app-touch-controls')?.getBoundingClientRect();
+        if (!canvasBox || !!deck !== up) return false;
+        const root = getComputedStyle(document.documentElement);
+        const aspect = Number(root.getPropertyValue('--pmd-game-aspect'));
+        const dockBand = 52; // --pmd-touch-dock-reserve
+        const floor = deck ? deck.top : window.innerHeight - dockBand;
+        return Math.abs(canvasBox.bottom - floor) < 1.5 && Math.abs(window.innerWidth / aspect - canvasBox.height) < 1.5;
+    }, deckUp, { timeout: 10_000 });
 }
 
 test.describe('screen options, landscape phone 844x390', () => {
@@ -136,16 +171,18 @@ test.describe('screen options, landscape phone 844x390', () => {
         // its whole first page is on screen. Then a tap on its title strip
         // brings the deck back under the open menu, and it still is.
         const menu = await openHubMenu(page);
-        for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
+        for (const size of UPRIGHT_PHONES) {
             const at = `${size.width}x${size.height}`;
             await page.setViewportSize(size);
             await page.keyboard.press('Shift');
             await expect(deck).toHaveCount(0);
-            await expect.poll(() => hiddenMenuParts(page), { message: `${at}, deck hidden: the menu's first page` }).toEqual([]);
+            await uprightLayoutSettled(page, false);
+            await expect.poll(() => hiddenSheetParts(page, MENU_SHEET, MENU_PARTS), { message: `${at}, deck hidden: the menu's first page` }).toEqual([]);
             await testInfo.attach(`2c-menu-${at}-deck-hidden`, { body: await page.screenshot(), contentType: 'image/png' });
             await menu.locator('.menu-title').tap({ position: { x: 8, y: 8 } });
             await expect(deck).toHaveCount(1);
-            await expect.poll(() => hiddenMenuParts(page), { message: `${at}, deck up: the menu's first page` }).toEqual([]);
+            await uprightLayoutSettled(page, true);
+            await expect.poll(() => hiddenSheetParts(page, MENU_SHEET, MENU_PARTS), { message: `${at}, deck up: the menu's first page` }).toEqual([]);
             await testInfo.attach(`2d-menu-${at}-deck-up`, { body: await page.screenshot(), contentType: 'image/png' });
         }
         await menu.locator('.sheet-dismiss').tap();
@@ -322,5 +359,52 @@ test.describe('the touch buttons shortcut, tablet with a keyboard 1204x625', () 
         await expect(deck).toHaveCount(0);
         await page.keyboard.press('x');
         await expect(deck).toHaveCount(1);
+    });
+});
+
+test.describe('the player card, upright phone 390x844', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+    // Its own boot rather than more of the first test above: with this in it,
+    // that one took 66s of the 90s limit on a loaded box (2026-12-24).
+    test('is wholly on screen in the square with the touch deck hidden and with it up', async ({ page }, testInfo) => {
+        await openApp(page);
+        await atMainMenu(page);
+        await playFromMenu(page);
+        const deck = page.locator('app-touch-controls');
+        await expect(deck.getByRole('button', { name: /^A button/ })).toBeVisible({ timeout: 30_000 });
+        await waitForSceneRevealed(page, 'the square, upright');
+
+        // The menu's Friends → Your card.
+        const menu = await openHubMenu(page);
+        await menu.getByTestId('hub-menu-friends').tap();
+        await menu.getByRole('button', { name: /^your card$/i }).tap();
+        const card = page.locator(CARD_SHEET);
+        await expect(card).toHaveCount(1);
+        for (const size of UPRIGHT_PHONES) {
+            const at = `${size.width}x${size.height}`;
+            await page.setViewportSize(size);
+            await page.keyboard.press('Shift');
+            await expect(deck).toHaveCount(0);
+            await uprightLayoutSettled(page, false);
+            await expect.poll(() => hiddenSheetParts(page, CARD_SHEET, CARD_PARTS), { message: `${at}, deck hidden: the player card` }).toEqual([]);
+            await testInfo.attach(`card-${at}-deck-hidden`, { body: await page.screenshot(), contentType: 'image/png' });
+            await card.locator('.name').tap();
+            await expect(deck).toHaveCount(1);
+            await uprightLayoutSettled(page, true);
+            await expect.poll(() => hiddenSheetParts(page, CARD_SHEET, CARD_PARTS), { message: `${at}, deck up: the player card` }).toEqual([]);
+            await testInfo.attach(`card-${at}-deck-up`, { body: await page.screenshot(), contentType: 'image/png' });
+        }
+        // Edit look, the card at its tallest, scrolls inside the small screen rather than leaving it.
+        await card.locator('button.edit-look').tap();
+        await expect(card.locator('.look input[type=radio]').first()).toBeAttached();
+        await expect.poll(() => hiddenSheetParts(page, CARD_SHEET, []), { message: 'Edit look, deck up' }).toEqual([]);
+        await page.keyboard.press('Shift');
+        await expect(deck).toHaveCount(0);
+        await uprightLayoutSettled(page, false);
+        await expect.poll(() => hiddenSheetParts(page, CARD_SHEET, []), { message: 'Edit look, deck hidden' }).toEqual([]);
+        await testInfo.attach('card-edit-look-deck-hidden', { body: await page.screenshot(), contentType: 'image/png' });
+        await card.locator('button.close').tap();
+        await expect(card).toHaveCount(0);
     });
 });

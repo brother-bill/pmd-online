@@ -438,14 +438,36 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     right: 0;
                 }
 
-                /* The chat opened there: over L there is no height for a
-                   transcript, so it stands RIGHT of L and the stick, from
-                   the top down to START (barBand, touch-deck-band.ts). */
+                /* The chat opened there opens where its icon stood, over L
+                   (owner 2026-12-24): --lane-over is the height it has
+                   before L and R (barBand, touch-deck-band.ts). Under 120px
+                   there is no room for a transcript (844x300 with Safari's
+                   tabs, the cafe under its bar), and it stands RIGHT of L
+                   and the stick instead, from the top down to START. The
+                   clamp and the max are that switch: (120px - over) x 1000
+                   is below 0 where it fits and past everything where it
+                   does not. */
                 :host(.deck-corners) .hud-dock-start:has(.chat-panel:not(.resting, .in-dungeon)) {
-                    left: max(0px, calc(var(--pmd-touch-bar-left, 0px) - var(--hud-dock-host-left)));
-                    width: min(30em, 46vw);
+                    --lane-beside: max(0px, calc(var(--pmd-touch-bar-left, 0px) - var(--hud-dock-host-left)));
+                    --lane-down: calc(100dvh - var(--hud-dock-host-top) - var(--pmd-touch-bar-bottom, 0px));
+                    --lane-over: calc(var(--pmd-touch-shoulder-room, 48dvh) - var(--hud-dock-host-top));
+                    left: clamp(0px, (120px - var(--lane-over)) * 1000, var(--lane-beside));
+                    --lane-room: min(max(var(--lane-over), (120px - var(--lane-over)) * 1000), var(--lane-down));
+                    width: min(30em, 56vw);
                     max-width: none;
-                    --lane-room: calc(100dvh - var(--hud-dock-host-top) - var(--pmd-touch-bar-bottom, 0px));
+                }
+
+                /* Team / Town / Friends share the footer's row there. */
+                :host(.deck-corners) .hud-dock-start:has(.chat-panel:not(.resting, .in-dungeon) .channel-group) {
+                    width: 68vw;
+                }
+
+                /* Quick Chat, the on-screen keyboard and the friend picker
+                   are taller than the room over L: always beside it. */
+                :host(.deck-corners) .hud-dock-start:has(.chat-panel.tall:not(.resting, .in-dungeon)) {
+                    left: var(--lane-beside);
+                    --lane-room: var(--lane-down);
+                    width: min(30em, 46vw);
                 }
             }
         `,

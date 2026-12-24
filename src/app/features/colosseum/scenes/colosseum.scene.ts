@@ -169,6 +169,9 @@ const DEPTH = {
 const CURSOR_GOLD = 0xf8d030;
 const CURSOR_KEYLINE = 0x101828;
 
+/** How a bout ended, from the presenter: its end event. */
+type BoutEnd = NonNullable<Awaited<ReturnType<ColosseumPresenter['play']>>>;
+
 interface HostBody {
     driver: PMDAnimationDriver;
     sprite: Phaser.GameObjects.Sprite;
@@ -220,6 +223,8 @@ export class ColosseumScene extends BaseScene {
     private unbindHud: (() => void) | null = null;
     private lastFrameStats: PresenterFrameStats | null = null;
     private syncing: Promise<void> = Promise.resolve();
+    /** Ends the hold on the winners now (a press, or the arena being left); null while there is none. */
+    private cutHold: (() => void) | null = null;
     /** The hop-in prompt the bout is paused on: its resolver, its choices and (an order) its aim. */
     private hopWait: {
         resolve: (choice: HopOrderChoice | HopPickChoice) => void;
@@ -307,6 +312,7 @@ export class ColosseumScene extends BaseScene {
             setSpeed: speed => this.setSpeed(speed),
             setPaused: paused => this.setPaused(paused),
             leave: () => this.leave(),
+            skipHold: () => this.cutHold?.(),
             hopPick: choice => this.answerHop(choice),
             hopOrder: choice => this.answerHop(choice),
             hopToggle: () => this.toggleControl(),
@@ -404,10 +410,13 @@ export class ColosseumScene extends BaseScene {
         }
         this.refitOnViewChange();
         this.drawPlacement(time);
-        if (this.boutRunning && this.hud.stage() === 'watching') this.trackAction(time, delta);
+        if (this.onTheSand() && this.hud.stage() === 'watching') this.trackAction(time, delta);
     }
 
     protected override onShutdown(): void {
+        // The scene's clock has stopped, so the hold's timer never fires now.
+        this.cutHold?.();
+        this.cutHold = null;
         document.removeEventListener('visibilitychange', this.onVisibility);
         this.setPaused(false);
         this.detach3d?.();
@@ -843,9 +852,15 @@ export class ColosseumScene extends BaseScene {
         if (key === this.viewKey) return;
         const first = this.viewKey === '';
         this.viewKey = key;
-        if (!first && this.layout && !this.boutRunning) this.frameCamera(true);
+        const live = this.onTheSand();
+        if (!first && this.layout && !live) this.frameCamera(true);
         // While a bout runs the action camera re-fits on its own next frame.
-        if (this.boutRunning) this.actionZoomAt = 0;
+        if (live) this.actionZoomAt = 0;
+    }
+
+    /** The action camera's time: a bout is playing, or the arena holds on its winners. */
+    private onTheSand(): boolean {
+        return this.boutRunning || this.cutHold !== null;
     }
 
     private cameraFit(stage: 'ready' | 'watching' | 'placing'): { zoom: number; centerX: number; centerY: number } {
@@ -1163,9 +1178,11 @@ export class ColosseumScene extends BaseScene {
      * plan is the fallback when the live bout cannot be opened. Both are the
      * same `ColosseumSim` run from the same seed with the same saved orders
      * and uses, so the settle (which re-runs the plan) agrees with what was
-     * shown.
+     * shown. The settle is saved before the hold on the winners, so a reload
+     * during it finds the bout already settled.
      */
     private async playSealedBout(): Promise<void> {
+        const visit = this.visitId;
         const plan = this.runService.openBoutPlan();
         const record = this.runService.receipt()?.boutRecord;
         if (!record) return;
@@ -1179,12 +1196,13 @@ export class ColosseumScene extends BaseScene {
         const bell = this.runService.hopInBellTurn();
         const live = this.runService.openLiveBout();
         const title = this.boutTitle(record.bout);
+        let end: BoutEnd | null;
         if (live) {
             this.liveBout = live;
             this.pendingItem = this.itemAtBell;
             this.itemAtBell = false;
             try {
-                await this.playBout({ matchup: plan.matchup, opening: live.opening, sides: live.sides, backed: plan.backed }, this.liveSource(live, record.seed, bell), title, false);
+                end = await this.playBout({ matchup: plan.matchup, opening: live.opening, sides: live.sides, backed: plan.backed }, this.liveSource(live, record.seed, bell), title, false);
             } finally {
                 this.liveBout = null;
                 this.controlBell = null;
@@ -1195,11 +1213,17 @@ export class ColosseumScene extends BaseScene {
                 this.presenter?.setSquare(null);
             }
         }
-        else await this.playBout(plan, planSource(plan), title, false);
+        else end = await this.playBout(plan, planSource(plan), title, false);
         // The bout as it was fought, with the orders and uses saved while it
         // played: the plan the settle reads, and gone once it has.
         const fought = this.runService.openBoutPlan();
-        const settled = await this.runService.settle(record.seed);
+        const saving = this.runService.settle(record.seed);
+        if (end) {
+            await this.holdOnWinners(end.winner, saving);
+            // Left during the hold: the overlay is another scene's by now.
+            if (!this.visitActive(visit)) return;
+        }
+        const settled = await saving;
         if (settled) {
             const last = this.runService.receipt()?.last ?? null;
             this.hud.setSettled(last, fought && topDamage(fought, ARMY));
@@ -1209,6 +1233,41 @@ export class ColosseumScene extends BaseScene {
         }
         this.presenter?.setPilot(null);
         this.frameCamera(true);
+    }
+
+    /**
+     * After the last blow (owner 2026-12-22, doc 64 polish, finding 3): once
+     * the settle is saved and the last body has fallen, the winners
+     * celebrate, and the arena stays on them for `winnersHoldMs` before the
+     * result shows. A press ends it at any point (`skipHold`), though never
+     * ahead of the save, and so does leaving the arena.
+     */
+    private async holdOnWinners(winner: ColosseumSide | null, saving: Promise<unknown>): Promise<void> {
+        const visit = this.visitId;
+        let end = () => {};
+        const cut = new Promise<void>(resolve => (end = resolve));
+        this.cutHold = end;
+        this.hud.setHolding(true);
+        try {
+            await saving;
+            await Promise.race([this.presenter?.lastFall(), cut]);
+            if (!this.visitActive(visit)) return;
+            this.celebrate(winner);
+            const held = new Promise<void>(resolve => this.time.delayedCall(BALANCE.colosseumPresenter.winnersHoldMs, () => resolve()));
+            await Promise.race([held, cut]);
+        } finally {
+            // Leaving has taken it down already, and a newer visit may own it.
+            if (this.cutHold === end) {
+                this.cutHold = null;
+                this.hud.setHolding(false);
+            }
+        }
+    }
+
+    /** The winners bounce and the stands go up. */
+    private celebrate(winner: ColosseumSide | null): void {
+        this.presenter?.celebrate(winner);
+        this.cheer(0.9);
     }
 
     /**
@@ -1595,14 +1654,14 @@ export class ColosseumScene extends BaseScene {
     private logWriter: LogWriter | null = null;
     private logRoster: ReadonlyMap<string, LogFighter> = new Map();
 
+    /** Play a bout to its last blow. Resolves with how it ended, or null when it was stopped first. */
     private async playBout(
         staging: BoutStaging & Pick<ColosseumBoutPlan, 'matchup'>,
         source: TurnSource,
         title: string,
         exhibition: boolean,
-    ): Promise<PresenterFrameStats | null> {
-        const presenter = this.presenter;
-        if (!presenter) return null;
+    ): Promise<BoutEnd | null> {
+        if (!this.presenter) return null;
         this.boutRunning = true;
         try {
             const bodies = staging.opening.length;
@@ -1680,13 +1739,9 @@ export class ColosseumScene extends BaseScene {
             this.flushScore = () => {
                 this.scoreDirty = false;
             };
-            if (result) {
-                publish(lastTurn);
-                this.presenter!.celebrate(result.winner);
-            }
-            this.cheer(0.9);
+            if (result) publish(lastTurn);
             this.lastFrameStats = this.presenter!.frameStats();
-            return this.lastFrameStats;
+            return result;
         } finally {
             this.setPaused(false);
             this.boutRunning = false;
@@ -1747,12 +1802,13 @@ export class ColosseumScene extends BaseScene {
         if (!row) return null;
         const plan = planBout(row.matchup, seed, {});
         const title = row.matchup.bout >= FINAL_ROW ? this.boutTitle(FINAL_BOUT) : this.trans.instant('story.colosseum.title.bout', { n: row.matchup.bout + 1 });
-        const stats = await this.playBout(plan, planSource(plan), title, true);
+        const end = await this.playBout(plan, planSource(plan), title, true);
+        if (end) this.celebrate(end.winner);
         this.stagedKey = null;
         this.hud.setWatch(null);
         this.hud.setStage('ready');
         this.frameCamera(true);
-        return stats;
+        return this.lastFrameStats;
     }
 
     debugColosseumState() {

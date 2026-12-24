@@ -3661,13 +3661,12 @@ describe('ChatWidgetComponent — a taller log, within limits (owner 2026-11-10)
  * The landscape pass (owner 2026-11-30, an iPhone 13 Pro held sideways, at
  * 844x390 and about 844x300 with Safari's tabs: "the chat bar takes up no
  * height"). On a touch screen that short, off a floor, the chat rests as its
- * icon top left and opens beside L and the stick, from the top down to START
- * (owner 2026-12-23; a full-height side panel on the right before that). It
- * replaced the operator's one row (2026-11-23), whose composer
+ * icon top left and opens in that corner, over L (owner 2026-12-24; a
+ * full-height side panel on the right before 2026-12-23). It replaced the operator's one row (2026-11-23), whose composer
  * kept the transcript to nothing. The browser half (a usable height at
  * 844x300, the safe area) is `e2e/tests/camp-phone-layout.spec.ts`.
  */
-describe('ChatWidgetComponent — a phone on its side: the icon, then the panel beside L', () => {
+describe('ChatWidgetComponent — a phone on its side: the icon, then the panel over L', () => {
     const icon = (ui: Awaited<ReturnType<typeof setup>>) =>
         ui.root.querySelector<HTMLButtonElement>('app-hud-dock button.chat-icon');
     const corner = (ui: Awaited<ReturnType<typeof setup>>) =>
@@ -3715,15 +3714,34 @@ describe('ChatWidgetComponent — a phone on its side: the icon, then the panel 
         expect(floor.root.querySelector('.log-rest')).not.toBeNull();
     });
 
-    it('stands the opened chat right of L and the stick, down to START', () => {
+    it('stands beside L for what is taller than a few lines: Quick Chat and the on-screen keyboard', async () => {
+        const ui = await setup(Scenes.HubWorld, { touch: true, short: true });
+        icon(ui)!.click();
+        ui.detect();
+        expect(ui.panel()!.classList).not.toContain('tall');
+        ui.root.querySelector<HTMLButtonElement>('.keyboard-toggle')!.click();
+        ui.detect();
+        expect(ui.panel()!.classList).toContain('tall');
+        ui.root.querySelector<HTMLButtonElement>('.keyboard-toggle')!.click();
+        ui.detect();
+        expect(ui.panel()!.classList).not.toContain('tall');
+        ui.root.querySelector<HTMLButtonElement>('.quick-btn')!.click();
+        ui.detect();
+        expect(ui.panel()!.classList).toContain('tall');
+    });
+
+    it('opens in the dock\'s own left inset over L, and beside L only where that has no height', () => {
         const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
         const read = (path: string) => readFileSync(join(appRoot, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
         const dock = read('src/app/shared/components/overlays/hud-dock/hud-dock.component.ts');
         const at = dock.indexOf('.hud-dock-start:has(.chat-panel:not(.resting, .in-dungeon)) {');
         expect(at).toBeGreaterThan(-1);
         const rule = dock.slice(at, dock.indexOf('}', at));
-        expect(rule).toMatch(/left: max\(0px, calc\(var\(--pmd-touch-bar-left, 0px\) - var\(--hud-dock-host-left\)\)\);/);
-        expect(rule).toMatch(/--lane-room: calc\(100dvh - var\(--hud-dock-host-top\) - var\(--pmd-touch-bar-bottom, 0px\)\);/);
+        expect(rule).toMatch(/--lane-over: calc\(var\(--pmd-touch-shoulder-room, 48dvh\) - var\(--hud-dock-host-top\)\);/);
+        // 0 while 120px or more is free over L, else right of L and the stick.
+        expect(rule).toMatch(/left: clamp\(0px, \(120px - var\(--lane-over\)\) \* 1000, var\(--lane-beside\)\);/);
+        expect(rule).toMatch(/--lane-beside: max\(0px, calc\(var\(--pmd-touch-bar-left, 0px\) - var\(--hud-dock-host-left\)\)\);/);
+        expect(rule).toMatch(/--lane-room: min\(max\(var\(--lane-over\), \(120px - var\(--lane-over\)\) \* 1000\), var\(--lane-down\)\);/);
         const chat = read('src/app/features/multiplayer/ui/chat/chat-widget.component.ts');
         expect(chat).toMatch(/\.dock-left:not\(\.resting, \.in-dungeon\) \{\s*max-height: var\(--lane-room, 48dvh\);/);
     });

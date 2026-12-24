@@ -397,6 +397,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.idle]="logIdle() && logFolded() && !store.dungeonActive()"
             [class.log-only]="logOnly()"
             [class.compact-log]="compactRest()"
+            [class.tall]="tallContent()"
             [class.floating]="!inDock && floating()"
             [class.tabbed]="inDock ? cornerPanel() : floating()"
             [class.with-handles]="movable()"
@@ -1648,11 +1649,53 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 }
             }
 
-            /* A phone's composer off a floor stands beside L and the stick,
-               down to START (hud-dock.component.ts, --lane-room). */
+            /* A phone's composer off a floor: the room its lane has, over L
+               or beside it (hud-dock.component.ts, --lane-room). Two rows,
+               not three, so the transcript gets the height: the lines, then
+               the footer with the corner arrow (and the channels) at its
+               end. The head comes first in the document and so in the Tab
+               order; the dense flow puts it after the footer in its row. */
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
                 .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon) {
                     max-height: var(--lane-room, 48dvh);
+                }
+
+                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon, .tall) {
+                    display: grid;
+                    grid-template-columns: minmax(0, 1fr) auto;
+                    grid-template-rows: minmax(0, 1fr);
+                    grid-auto-flow: row dense;
+                    align-items: center;
+                    padding: 6px;
+                    gap: 6px;
+                }
+
+                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon, .tall) > * {
+                    grid-column: 1 / -1;
+                }
+
+                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon, .tall) > .chat-log {
+                    grid-row: 1;
+                    align-self: stretch;
+                    min-height: 0;
+                }
+
+                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon, .tall) > .log-head {
+                    grid-column: 2;
+                    order: 1;
+                    min-height: 0;
+                }
+
+                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon, .tall) > .input-row {
+                    grid-column: 1;
+                    order: 1;
+                    min-width: 0;
+                    padding-top: 0;
+                    border-top: 0;
+                }
+
+                .chat-panel:where(.deck-corners).in-dock.dock-left:not(.resting, .in-dungeon, .tall) .log-title {
+                    display: none;
                 }
             }
 
@@ -2169,6 +2212,16 @@ export class ChatWidgetComponent {
      */
     protected readonly compactRest = computed(
         () => this.phoneLayout.sideways() && this.store.dungeonActive() && !this.chat.panelOpen(),
+    );
+
+    /**
+     * The panel holds more than its lines and its footer: Quick Chat, a
+     * line's actions, the on-screen keyboard, or a friend's conversation
+     * with its picker. On a phone on its side that does not fit over L, and
+     * the open panel stands beside it (`.tall`, hud-dock.component.ts).
+     */
+    protected readonly tallContent = computed(
+        () => this.quickOpen() || this.actionsFor() !== null || this.keyboardOpen() || this.friendsChannel(),
     );
 
     /** The docked panel is the bottom-left corner's own, with its tab and strip (`.dock-start`). */

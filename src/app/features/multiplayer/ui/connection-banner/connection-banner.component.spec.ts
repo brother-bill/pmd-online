@@ -17,6 +17,7 @@ import { PartyRejoinService } from '../../services/party-rejoin.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { CONNECTION_STATUS_PAD_BUTTON } from '../../../../shared/config/connection.config';
+import { SCREEN_NOTICE_AVOID_ATTR } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { ConnectionStatusDialogComponent } from '../../../../shared/components/dialog/connection-status-dialog/connection-status-dialog.component';
 import { ServerNoticeService } from '../../services/server-notice.service';
@@ -283,6 +284,11 @@ describe('ConnectionBannerComponent', () => {
     });
 
     describe('beside the planned restart notice (2026-12-03)', () => {
+        it('keeps every screen notice off it, by the box the lib positions', async () => {
+            const { root } = await setup();
+            expect(root.querySelector('lib-connection-health-banner')!.hasAttribute(SCREEN_NOTICE_AVOID_ATTR)).toBe(true);
+        });
+
         it('yields the red can\'t-reach notice once the restart has begun, and only that one', async () => {
             const { health, availability, restartBegun, fixture, root, pressY, open } = await setup();
             health.set('unreachable');

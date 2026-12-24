@@ -1140,13 +1140,15 @@ describe('player wiki lines the #5448 audits corrected', () => {
         expect(recruiting).toContain('one from the weekly raid or a trial of the Pit');
         expect(recruiting).toContain('the log tells the one who was passed over why');
         expect(recruiting).toContain('A beaten boss that is not shiny can join only on a later visit');
-        expect(recruiting).toContain('A swarm boss never asks to join');
+        expect(recruiting).toContain('A boss that fights as a group (Tiny Woods’ Bidoof, Mt. Steel’s Meltan) asks to join only if it is shiny. A shiny one always asks.');
+        expect(recruiting).not.toMatch(/swarm boss/i);
         const bossRow = SHINY_TABLE.rows[1][2];
         expect(bossRow).not.toContain('One of each boss species');
         expect(bossRow).toContain('always asks to join');
         expect(bossRow).toContain('even if you already have that boss');
         expect(bossRow).toContain('In a party, a teammate who already has it is not asked');
-        expect(bossRow).toContain('Never a swarm boss');
+        expect(bossRow).toContain('In a group boss, only the shiny ones ask.');
+        expect(bossRow).not.toMatch(/swarm boss/i);
         // A shiny boss asks on the first clear too (owner 2026-12-23)
         expect(recruiting).toContain('A shiny boss always asks');
         expect(bossRow).toContain('Yes. A shiny boss you beat always asks to join');
