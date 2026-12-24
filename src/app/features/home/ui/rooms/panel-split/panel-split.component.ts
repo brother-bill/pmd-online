@@ -80,7 +80,7 @@ const LARGE_STEP = 0.1;
             .covered .stage { flex: 0 0 0; visibility: hidden; overflow: hidden; }
             .covered .panel { flex: 1 1 0; }
             /* A phone held sideways: the panel is one scroll, wider. */
-            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .panel { flex-basis: calc(var(--panel-share, 0.48) * 100%); overflow-y: auto; } }
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .panel { flex-basis: calc(var(--panel-share, 0.48) * 100%); overflow-y: auto; scroll-padding-block-start: var(--panel-pinned, 0px); } }
             @media (max-aspect-ratio: 1/1) {
                 .split { flex-direction: column; }
                 .panel { flex-basis: calc(var(--panel-share, var(--panel-under, 0.66)) * 100%); }

@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, input, output, signal, viewChild, ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, effect, inject, input, output, signal, viewChild, ElementRef } from '@angular/core';
 import { LibGameButtonDirective, LibGameSearchComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import type { PackRoomSet } from '../../../view-3d/rooms/pack-room';
@@ -95,6 +96,8 @@ export class RoomSwitcherComponent {
     private readonly name = viewChild<string, ElementRef<HTMLElement>>('name', { read: ElementRef });
     private readonly kindsAt = viewChild<string, ElementRef<HTMLElement>>('kindsAt', { read: ElementRef });
     private readonly injector = inject(Injector);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly dialogs = inject(DialogService);
     private readonly translations = inject(TranslationService);
     private readonly at = computed(() => this.rooms().findIndex(({ id }) => id === this.selected().id));
     protected readonly before = computed(() => this.beside(-1));
@@ -111,6 +114,13 @@ export class RoomSwitcherComponent {
         }
         return [...kinds].map(([key, sets]) => ({ key, name: this.t(key), sets }));
     });
+
+    constructor() {
+        // While the pictures are up a controller walks them, and its B puts them away, not the dialog.
+        effect(onCleanup => {
+            if (this.open()) onCleanup(this.dialogs.claimInput({ element: this.host.nativeElement, cancel: () => this.shut() }));
+        });
+    }
 
     protected t(key: string, params?: Record<string, unknown>): string {
         return this.translations.instant(key, params) as string;
@@ -130,7 +140,7 @@ export class RoomSwitcherComponent {
         this.picked.emit(set);
     }
 
-    protected close(event: Event): void {
+    close(event: Event): void {
         if (!this.open()) return;
         event.preventDefault();
         event.stopPropagation();
@@ -149,6 +159,8 @@ export class RoomSwitcherComponent {
             const [to, from] = [tile.getBoundingClientRect(), kinds.getBoundingClientRect()];
             const zoom = from.height / Math.max(1, kinds.offsetHeight);
             kinds.scrollTop += (to.top - from.top - (from.height - to.height) / 2) / (zoom || 1);
+            // The title is not beside the pictures: whoever opened them by keys or a controller is taken there.
+            if (this.titled()) tile.focus({ preventScroll: true });
         }, { injector: this.injector });
     }
 

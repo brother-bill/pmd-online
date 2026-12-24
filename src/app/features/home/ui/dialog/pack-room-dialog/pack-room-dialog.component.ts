@@ -191,7 +191,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             @if (allowed && compact()) {
                 <div class="head" pmdDialogHeader style="padding-block: var(--pmd-frame-pad-y)">
                     <h2 class="title">
-                        <button #titleButton type="button" libGameBtn variant="secondary" class="place" data-testid="room-title" [attr.aria-label]="t('packRooms.titlePlace', { name: label(selected()) })" [attr.aria-expanded]="switcher()?.open() ?? false" (click)="switcher()?.flip()">
+                        <button #titleButton type="button" libGameBtn variant="secondary" class="place" data-testid="room-title" [attr.aria-label]="t('packRooms.titlePlace', { name: label(selected()) })" [attr.aria-expanded]="switcher()?.open() ?? false" (click)="switcher()?.flip()" (keydown.escape)="switcher()?.close($event)">
                             <span class="cut">{{ label(selected()) }}</span>
                             <app-hud-icon [name]="switcher()?.open() ? 'chevron-up' : 'chevron-down'" />
                         </button>
@@ -200,7 +200,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                         <div #pendingActs class="pending" libRovingToolbar [attr.aria-label]="t('packRooms.decor.unsaved')" data-testid="pack-room-pending">
                             @for (act of changeActs; track act) {
                                 <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-act]="act" [attr.aria-label]="t(actKey(act))" [libTooltip]="t(actKey(act))" libTooltipPosition="below" [attr.aria-disabled]="(act === 'undo' && !canUndo()) || null" (click)="change(act)">
-                                    <app-room-icon [name]="act" />
+                                    <app-room-icon [name]="act === 'discard' ? 'revert' : act" />
                                 </button>
                             }
                         </div>
@@ -466,6 +466,9 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                 .top .wide { grid-column: auto; }
                 .top button { padding-inline: 5px; }
                 .tab, .list { flex: none; overflow: visible; }
+                /* The panel is one scroll: what is chosen stays at the top of it, and the focus never lands under that. */
+                app-panel-split { --panel-pinned: calc(var(--ui-target-min) + var(--ui-space-4)); }
+                .one { position: sticky; top: 0; z-index: 1; background: var(--pmd-dialog-frame-pin-bg, rgb(36, 50, 92)); border-radius: var(--ui-radius-sm); }
             }
         `,
     ],

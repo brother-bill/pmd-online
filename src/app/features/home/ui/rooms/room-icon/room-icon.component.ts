@@ -34,6 +34,8 @@ export const ROOM_ICONS = {
     wand: [{ d: 'm3 19 9.5-9.5 2 2L5 21Z', fill: WOOD }, { d: 'm11.5 10.5 2-2 2 2-2 2Z', fill: CREAM }, { d: 'M17 2l1.2 3.3L21.5 6.5l-3.3 1.2L17 11l-1.2-3.3-3.3-1.2 3.3-1.2Z', fill: GOLD }, { d: 'm7 3 .8 2.2L10 6l-2.2.8L7 9l-.8-2.2L4 6l2.2-.8Zm12.5 10 .7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z', fill: LILAC }],
     save: [{ d: 'M3.5 3.5H17l3.5 3.5v13.5h-17z', fill: MINT }, { d: 'M7 3.5h8V9H7z', fill: DUSK }, { d: 'M7 13h10v7.5H7z', fill: CREAM }],
     undo: [{ d: 'M8.5 6H15a5.5 5.5 0 0 1 0 11H7', line: SKY, wide: 2.6 }, { d: 'M9.5 1.5 3.5 6l6 4.5Z', fill: SKY }],
+    /** Every change since the last save goes back: not a bin, which would be the chosen piece's. */
+    revert: [{ d: 'M13.5 6.5H16a5.2 5.2 0 0 1 0 10.4H8', line: CORAL, wide: 2.6 }, { d: 'M8.5 1.5 2.5 6.5l6 5Z', fill: CORAL }, { d: 'M14.5 1.5 8.5 6.5l6 5Z', fill: CORAL }],
     discard: [{ d: 'M5.5 7h13l-1.2 14H6.7Z', fill: CORAL }, { d: 'M4 4.5h5L10 3h4l1 1.5h5V7H4Z', fill: CREAM }, { d: 'M10 10v8m4-8v8', line: '#8c3b30', wide: 1.6 }],
     size: [{ d: 'M2.5 8.5h19v7h-19z', fill: GOLD }, { d: 'M6 8.5v3m3-3v4.5m3-4.5v3m3-3v4.5m3-4.5v3', line: '#7a5a14', wide: 1.4 }],
     kind: [{ d: 'M12 2.5 22 11h-3v10H5V11H2Z', fill: CORAL }, { d: 'M9.5 14h5v7h-5z', fill: CREAM }],

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { AssetService } from '../../../../../core/services/asset.service';
-import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { DialogService, type DialogInputClaim } from '../../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { InputDeviceService, type InputDevice } from '../../../../../core/services/input/input-device.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
@@ -59,6 +59,8 @@ const LAMP: DecorState = {
 };
 
 const attach = vi.fn((_stage: unknown) => () => undefined);
+const released = vi.fn();
+const claimInput = vi.fn((_claim: DialogInputClaim) => released);
 
 async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' }, stay: HomeStay | null = null, save = homeSave()) {
     usePacks(allowed);
@@ -91,7 +93,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => false } },
-            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true, open } },
+            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true, open, claimInput } },
             { provide: DialogRef, useValue: { close } },
             { provide: TranslationService, useValue: enTranslation() },
         ],
@@ -527,9 +529,18 @@ describe('the player\'s own home', () => {
         expect(title.textContent?.trim()).toBe('Your yard');
         await click('[data-testid="room-title"]');
         expect(title.getAttribute('aria-expanded')).toBe('true');
+        expect(document.activeElement).toBe(root.querySelector('.gallery [aria-pressed="true"]'));
         root.querySelector('.gallery')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         await settle();
         expect(title.getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(title);
+        // A controller's B does the same, and the dialog stays.
+        released.mockClear();
+        await click('[data-testid="room-title"]');
+        claimInput.mock.lastCall![0].cancel();
+        await settle();
+        expect(title.getAttribute('aria-expanded')).toBe('false');
+        expect(released).toHaveBeenCalledTimes(1);
         expect(document.activeElement).toBe(title);
 
         await say({ chosen: 'Chair', piece: CHAIR, fits: true });
