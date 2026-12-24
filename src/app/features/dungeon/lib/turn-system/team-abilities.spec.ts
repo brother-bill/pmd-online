@@ -26,6 +26,7 @@ import { TurnEngine } from './turn-engine';
 import type { DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import { pushLog } from '../../../../../testing/log-text';
+import { specRooms } from '../../../../../testing/spec-rooms';
 
 /**
  * The team abilities (#6486, part 3): Healer, Flower Veil, Sweet Veil, Aroma
@@ -337,7 +338,7 @@ describe('Telepathy: a teammate\'s hit passes it by', () => {
             const mate = body('partner', 'Golem', 2, 'ally');
             plain.stats.hp = plain.stats.maxHp = holder.stats.hp = holder.stats.maxHp = 999;
             const ctx = makeContext([holder, plain, mate]);
-            ctx.context.getRoomIndex = () => 0;
+            ctx.context.getRoomIndex = specRooms(0);
             CombatResolver.resolve(mate, cast(move), ctx.context);
             expect(holder.stats.hp, move).toBe(999);
             expect(plain.stats.hp, move).toBeLessThan(999);

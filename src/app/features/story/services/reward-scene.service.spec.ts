@@ -5,7 +5,10 @@ import { vi } from 'vitest';
 import { enInstant } from '../../../../testing/en-pack';
 import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
+import type { StandInSource } from '../lib/leader-stand-in';
 import type { RewardSceneSpec, RewardSceneStaging } from '../lib/reward-scene';
+import { speakerOf, type StoryScript } from '../lib/story-script';
+import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import { StorySayService } from './story-say.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
@@ -51,7 +54,8 @@ describe('RewardSceneService', () => {
     let said: string[][];
     let sayHook: (() => Promise<void>) | null;
     let cast: typeof CAST | null;
-    let leader: { id: string; species: string; dexNo: number; nickname?: string } | undefined;
+    let leader: (StandInSource & { nickname?: string }) | undefined;
+    let script: StoryScript | null;
     const playAsset = vi.fn(async () => undefined);
     const updateLocalStatus = vi.fn();
     const preloadPortraitsFor = vi.fn(async () => undefined);
@@ -62,6 +66,7 @@ describe('RewardSceneService', () => {
         sayHook = null;
         cast = { ...CAST };
         leader = undefined;
+        script = null;
         playAsset.mockClear();
         updateLocalStatus.mockClear();
         preloadPortraitsFor.mockClear();
@@ -107,8 +112,9 @@ describe('RewardSceneService', () => {
     function hostScene(opts: { busy?: boolean } = {}) {
         const calls: { dexNos: number[]; species: string[] }[] = [];
         const host: RewardSceneHost = {
-            stageRewardScene(_script, dexNos, animations, play) {
+            stageRewardScene(staged, dexNos, animations, play) {
                 if (opts.busy) return null;
+                script = staged;
                 calls.push({ dexNos, species: animations.map(need => need.species) });
                 const staging = {
                     stage: {
@@ -217,7 +223,7 @@ describe('RewardSceneService', () => {
     it('thanks the leader by name on a save with no Partner', async () => {
         hostScene();
         cast = null;
-        leader = { id: 'l', species: 'Bulbasaur', dexNo: 1 };
+        leader = { id: 'l', species: 'Bulbasaur', dexNo: 1, moves: [] };
         await TestBed.inject(RewardSceneService).play({ ...SPEC, rewards: [] });
 
         expect(said).toEqual([[enInstant('story.reward.thanks.client.1', { player: 'Bulbasaur' })]]);
@@ -226,9 +232,24 @@ describe('RewardSceneService', () => {
     it('thanks a nicknamed leader by its nickname (owner 2026-12-06)', async () => {
         hostScene();
         cast = null;
-        leader = { id: 'l', species: 'Bulbasaur', dexNo: 1, nickname: 'Bulby' };
+        leader = { id: 'l', species: 'Bulbasaur', dexNo: 1, moves: [], nickname: 'Bulby' };
         await TestBed.inject(RewardSceneService).play({ ...SPEC, rewards: [] });
 
         expect(said).toEqual([[enInstant('story.reward.thanks.client.1', { player: 'Bulby' })]]);
+    });
+
+    it.each<[string, Partial<StandInSource>, object]>([
+        ['Marowak-Alola', { species: 'Marowak-Alola', dexNo: 105 }, { variantId: '0001' }],
+        ['an arrived Unown-B', { species: 'Unown', dexNo: 201, arrivedAs: { id: 'unownb', name: 'Unown-B' } }, { variantId: '0001' }],
+        ['a shiny in alternate colors', { look: 1, shiny: true }, { shiny: true, variantId: '0001' }],
+    ])('%s leading with no Partner stands in for both in its own look', async (_name, look, face) => {
+        hostScene();
+        cast = null;
+        leader = { id: 'l', species: 'Bulbasaur', dexNo: 1, moves: [], ...look };
+        await TestBed.inject(RewardSceneService).play({ ...SPEC, rewards: [] });
+
+        expect(speakerOf(script!.cast.hero, 'Happy').variant).toEqual(face);
+        expect(speakerOf(script!.cast.partner, 'Happy').variant).toEqual(face);
+        expect(spriteVariantFor(script!.cast.hero)).toEqual(spriteVariantFor(leader));
     });
 });

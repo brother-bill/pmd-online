@@ -235,6 +235,15 @@ describe('the leader enters a dungeon in the forme chosen in town', () => {
         expect(method('leaderSpriteVariant').call(h.scene)).toEqual({ form: '0001' });
     });
 
+    it("carries the leader's coat, arrived form and look for its HUD face", async () => {
+        const worn = await leaderScene(meloetta({ shiny: true, look: 1, arrivedAs: { id: 'x', name: 'Meloetta-X' } })).enterRun();
+        expect(worn.isShiny).toBe(true);
+        expect(worn.looks).toEqual({ look: 1, arrivedAs: { id: 'x', name: 'Meloetta-X' } });
+        const plain = await leaderScene(meloetta()).enterRun();
+        expect(plain.isShiny).toBe(false);
+        expect(plain.looks).toBeUndefined();
+    });
+
     it('the next run starts in the town choice again', async () => {
         const h = leaderScene(meloetta({ forme: 'Pirouette' }));
         h.relicSong(await h.enterRun(), 'Meloetta');
@@ -287,6 +296,12 @@ describe('a party ally enters in the forme chosen in town', () => {
             'Meloetta',
             expect.objectContaining({ shiny: true, form: '0001' }),
         );
+    });
+
+    it('carries its arrived form and look for its HUD face', async () => {
+        const body = await allyScene().spawn(ally({ look: 1, arrivedAs: { id: 'x', name: 'Meloetta-X' } }));
+        expect(body.looks).toEqual({ look: 1, arrivedAs: { id: 'x', name: 'Meloetta-X' } });
+        expect((await allyScene().spawn(ally())).looks).toBeUndefined();
     });
 
     it('an Aria choice, or a Pirouette that forgot Relic Song: the base body and art', async () => {
