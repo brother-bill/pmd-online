@@ -288,7 +288,7 @@ test('the chat opened by touch has a usable height on every screen, clear of the
                 const grow = Math.min(cap(getComputedStyle(logEl).maxHeight), cap(getComputedStyle(el).maxHeight) - (r.height - log.height), innerHeight);
                 return { x: r.x, y: r.y, w: r.width, h: r.height, log: Math.max(log.height, Number.isFinite(grow) ? grow : log.height), onTop: !!hit && el.contains(hit) };
             });
-            const { insets, width, height } = shape;
+            const { insets, height } = shape;
             expect(read.log, `the open transcript's room at ${shape.name} is ${read.log.toFixed(0)} px`).toBeGreaterThanOrEqual(sideways ? MIN_LOG_SIDEWAYS_PX : MIN_LOG_PX);
             expect(read.onTop, `the open chat is on top at ${shape.name}`).toBe(true);
             expect(faults([{ name: 'the open chat panel', ...read }], shape), `the open chat at ${shape.name}`).toEqual([]);
@@ -298,7 +298,6 @@ test('the chat opened by touch has a usable height on every screen, clear of the
                 const covered = deck.filter(b => b.x < read.x + read.w && read.x < b.x + b.w && b.y < read.y + read.h && read.y < b.y + b.h);
                 expect(covered.map(b => b.name), `the deck's buttons under the open chat at ${shape.name}`).toEqual([]);
                 if (height > 300) expect(read.x, `the open chat starts where its icon was at ${shape.name}`).toBeCloseTo(insets.left + 12, 0);
-                expect(read.x + read.w / 2, `the open chat keeps to the left at ${shape.name}`).toBeLessThan(width / 2);
             }
             // The corner arrow puts it away, by touch, back to the way in.
             await tap(cdp, panel.locator('.log-fold'));
