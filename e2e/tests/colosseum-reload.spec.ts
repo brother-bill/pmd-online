@@ -53,9 +53,10 @@ import { waitForPlayerControl } from '../helpers/walk';
  * every frame, and this test ran out its 90s on a loaded CI runner (runs
  * 41149371168, 41155499683, 41178710021). Under a 4x CPU throttle on the
  * e2e build it took a median of 62s in 3D and 48s in 2D (2026-10-31): the
- * arena's every step is slower in 3D, and so is the reload's boot. The
- * replay plays at 3x, the solo default, from its first frame: the scoreboard
- * says so rather than being clicked.
+ * arena's every step is slower in 3D, and so is the reload's boot. 3x is
+ * pressed before the reload (a bout starts at 1x until the player picks a
+ * speed), and the device remembers it, so the replay plays at 3x from its
+ * first frame with no second press.
  */
 
 interface ColosseumView {
@@ -160,6 +161,9 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         // Control of turn 1, asked for by mouse; the seed comes first.
         await page.getByTestId('colosseum-control-toggle').click();
         await expect(page.getByTestId('colosseum-control-status')).toHaveAttribute('data-state', 'pending');
+        // 3x, by mouse: the speed the replay after the reload starts at.
+        await page.getByTestId('colosseum-speed-3').click();
+        await expect(page.getByTestId('colosseum-speed-3')).toHaveAttribute('aria-pressed', 'true');
         // The pouch: Enter takes its one stack (the click left the cursor on the button).
         await page.getByTestId('colosseum-items-stack-0').press('Enter');
         // The target: the cursor is on the first foe; Enter throws it.
@@ -209,6 +213,7 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         // The starter picked before the reload is still the army.
         expect(replay.run!.army).toEqual([{ species: starter, from: 'starter' }]);
         expect(replay.sealedWinner).toBe(before.sealedWinner);
+        // The speed pressed before the reload, not the 1x default.
         await expect(scoreboard.getByTestId('colosseum-speed-3')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.getByTestId('colosseum-3d-canvas')).toBeHidden();
         // The use and the order are replayed, never asked for again. The

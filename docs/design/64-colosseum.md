@@ -37,8 +37,8 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 ### Polish (2026-12-22)
 
 **Owner:** fix all 12 findings of the [polish report](64-colosseum-polish.md).
-Three of them change this design once their tickets land: fights start at 1×
-(§2.4 has 3×), control is open from turn 1 in every bout (§2.2, built
+Three of them change this design: fights start at 1× (§2.4, built
+2026-12-24), control is open from turn 1 in every bout (§2.2, built
 2026-12-23), and `opponentLevelGap` is tuned again (done 2026-12-23, §9.7).
 Each ticket updates the section it changes.
 
@@ -557,8 +557,14 @@ boundary. §4.3 covers what they do, the cap per bout and how they are saved.
 
 ### §2.4 Speed
 
-Unchanged from v1: 1×, 2× or 3×, with 3× the solo default
-(`colosseumPresenter.soloSpeed`). The bout pauses for picks.
+1×, 2× or 3×. A bout starts at **1×** (`colosseumPresenter.soloSpeed`; owner
+2026-12-22, it was 3×, and bout 1 was over in 1.1 s) until the player presses a
+speed on the scoreboard. The device remembers that one (localStorage, as it does
+the 2D/3D choice; `ColosseumSpeedService`) and every later bout starts at it. A
+stored value that is not a speed counts as 1×. The bout pauses for picks.
+
+When a bout starts and nothing has focus, the Pause button takes it. The press
+that started the bout has to be let go before Enter or Ⓐ can press Pause.
 
 ---
 
@@ -2071,7 +2077,7 @@ the HUD button calls `openJournal('colosseum')`.
 - start the run (v2.1: carried Poké drops by exactly the entry fee; since
   2026-10-31 the run opens on the starter pick, and the card clicked is the
   army);
-- Start a bout at 3×;
+- Start a bout, and press 3×;
 - win or lose to the result;
 - the new Pokémon (no skip);
 - cash out;
@@ -2282,9 +2288,9 @@ log that is fully simulated before its first frame:
 
 | Speed | Move beat | Strike wave |
 |---|---|---|
-| 1× | 540 ms | 800 ms |
+| **1× (solo default)** | 540 ms | 800 ms |
 | 2× | 270 ms | 400 ms |
-| **3× (solo default)** | 180 ms | 270 ms |
+| 3× | 180 ms | 270 ms |
 
 **Sim cost** (measured, `pnpm sim:colosseum bench`, after the AI pass):
 

@@ -55,6 +55,19 @@ export function armyPickerGrid(count: number): string {
     return `repeat(${Math.max(1, count)}, ${ARMY_PICKER_COLUMN_PX}px)`;
 }
 
+/** One group of cards: your army, the cards a pick is made from, or the next opponent. */
+export type ArmyPickerColumn = 'army' | 'offers' | 'opponent';
+
+/**
+ * The groups in reading order. Side by side, the offers stand between the two
+ * sides; in a portrait phone's one column (`sheet`) what the player came to do
+ * is first, then who it is for, then what they have. No opponent, no group.
+ */
+export function armyPickerColumns(sheet: boolean, opponent: boolean): readonly ArmyPickerColumn[] {
+    const order: readonly ArmyPickerColumn[] = sheet ? ['offers', 'opponent', 'army'] : ['army', 'offers', 'opponent'];
+    return opponent ? order : order.filter(column => column !== 'opponent');
+}
+
 /** The dex name the card's art and types come from: a mega's own forme ("Charizard-Mega-X"). */
 export function cardDexName(fighter: ColosseumFighterSpec): string {
     return fighter.mega ? `${fighter.species}-${fighter.mega}` : fighter.species;
