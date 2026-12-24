@@ -84,9 +84,6 @@ export const LIB_ALLOWLIST = {
             count: 5,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-            count: 5,
-            reason: 'Café overlays with custom-styled controls; migrate to libGameBtn (card/primary) when the café is next touched.',
-        },
     },
     'pmd/no-component-interaction-styles': {
         'src/app/features/fishing/view-3d/lakeside-view.component.ts': {
@@ -156,9 +153,6 @@ export const LIB_ALLOWLIST = {
         'src/app/shared/components/overlays/pmd-menu-panel.scss': {
             count: 1,
             reason: 'The town Tab menu\'s rows and the ground menu\'s bag rows still draw their own .selected cursor; the ground menu\'s list pages moved onto lib-game-menu (2026-11-01). Goes when the hub menu does.',
-        },
-            count: 1,
-            reason: 'Café overlays with custom-styled controls; migrate to libGameBtn (card/primary) when the café is next touched.',
         },
     },
     'pmd/no-private-scale': {
