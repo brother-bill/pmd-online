@@ -943,6 +943,16 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
     await expect
       .poll(async () => (await cafe(page))?.phase, { timeout: 15_000 })
       .toBe('service');
+    // The day's ribbon and badge stand in the clock's row, never under it
+    // over the counters' pictures (Discord 2026-12-24).
+    const under = await page.evaluate(() => {
+      const bottom = (part: string) =>
+        document
+          .querySelector(`app-restaurant-hud ${part}`)!
+          .getBoundingClientRect().bottom;
+      return Math.max(bottom('.ribbon'), bottom('.badge')) - bottom('.clock');
+    });
+    expect(under).toBeLessThanOrEqual(1);
     await measureKitchenMovement(page);
     await sprintAndClickOnShift(page);
     await captureCafeLight(page);
@@ -967,6 +977,18 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
     await expect(
       pause.getByRole('button', { name: 'Resume', exact: true })
     ).toBeVisible();
+    expect((await cafe(page))!.tick).toBe(paused);
+
+    // The Recipes page (Discord 2026-12-24) over the stopped kitchen, today's
+    // menu first; Escape goes back to the pause, not to the kitchen.
+    await click(pause.getByRole('button', { name: 'Recipes', exact: true }));
+    const recipes = page.locator('app-restaurant-recipes');
+    await expect(
+      recipes.getByRole('heading', { name: "On today's menu" })
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(recipes).toBeHidden();
+    await expect(pause).toBeVisible();
     expect((await cafe(page))!.tick).toBe(paused);
 
     // ── out, from the pause: Leave, and yes (day 1 has no checkpoint to keep) ──

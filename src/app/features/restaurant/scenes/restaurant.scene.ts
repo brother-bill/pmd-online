@@ -94,6 +94,9 @@ import { RestaurantRecordsBoardComponent } from '../ui/records/restaurant-record
 import { recordsBoardOf } from '../ui/records/restaurant-records-board.model';
 import type { RecordsBoardView } from '../ui/records/restaurant-records-board.model';
 import { RestaurantPauseComponent } from '../ui/pause/restaurant-pause.component';
+import { RestaurantRecipesComponent } from '../ui/recipes/restaurant-recipes.component';
+import { pauseRecipesOf, titleRecipesOf } from '../ui/recipes/restaurant-recipes.model';
+import type { RestaurantRecipesData } from '../ui/recipes/restaurant-recipes.model';
 import { pauseConfirmOf, pauseDataOf } from '../ui/pause/restaurant-pause.model';
 import type {
     RestaurantPauseChoice,
@@ -1214,7 +1217,7 @@ export class RestaurantScene extends DistrictScene {
 
     /**
      * What walking in shows: *Continue — Day N*, *New run*, *Cook together*,
-     * *Weekly Shift*, *Juice Bar*, *Records*, *Settings*. Closing it leaves the player in the café, where
+     * *Weekly Shift*, *Recipes*, *Juice Bar*, *Records*, *Settings*. Closing it leaves the player in the café, where
      * the chef's table and Spinda are still a walk-up away.
      */
     private async openTitle(): Promise<void> {
@@ -1259,6 +1262,12 @@ export class RestaurantScene extends DistrictScene {
             case 'weekly':
                 if (await this.offerTutorialFirst()) return;
                 await this.openWeeklyShift();
+                return;
+            case 'recipes':
+                this.dialogBusy = true;
+                await this.openRecipes(titleRecipesOf(record));
+                this.dialogBusy = false;
+                await this.openTitle();
                 return;
             case 'juiceBar':
                 // Not cooking: the kitchen's tutorial does not gate it.
@@ -2331,7 +2340,7 @@ export class RestaurantScene extends DistrictScene {
     /**
      * The pause menu: the runner stops (no frames, so the state does not
      * move — pause is a runner flag, never a machine field), and every choice
-     * but *Settings* ends it. The two destructive ones ask first, with the
+     * but *Recipes* and *Settings* ends it. The two destructive ones ask first, with the
      * safe answer as the default.
      */
     private async openPause(kitchen: KitchenLink): Promise<void> {
@@ -2348,6 +2357,11 @@ export class RestaurantScene extends DistrictScene {
                 const choice = ((await firstValueFrom(ref.closed)) as RestaurantPauseChoice | undefined) ?? 'resume';
                 if (!this.scene.isActive() || this.kitchen !== kitchen) return;
                 if (choice === 'resume') return;
+                if (choice === 'recipes') {
+                    await this.openRecipes(pauseRecipesOf(kitchen.state, this.records.record()));
+                    if (!this.scene.isActive() || this.kitchen !== kitchen) return;
+                    continue;
+                }
                 if (choice === 'settings') {
                     const settings = this.dialogService.openDialog(SETTINGS_DIALOG);
                     await firstValueFrom(settings.closed);
@@ -2378,6 +2392,13 @@ export class RestaurantScene extends DistrictScene {
                 kitchen.resume();
             }
         }
+    }
+
+    /** The Recipes page, until it is closed. The menu it came from holds `dialogBusy` and opens again after. */
+    private async openRecipes(data: RestaurantRecipesData): Promise<void> {
+        await firstValueFrom(
+            this.dialogService.open<RestaurantRecipesComponent, RestaurantRecipesData>(RestaurantRecipesComponent, { data }).closed,
+        );
     }
 
     /** The day a *Save & leave* resumes at — this run's newest checkpoint, if it has one. */

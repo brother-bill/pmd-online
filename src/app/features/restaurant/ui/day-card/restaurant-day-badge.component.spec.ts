@@ -51,6 +51,9 @@ describe('RestaurantDayBadgeComponent', () => {
         expect(button.getAttribute('aria-label')).toContain(title);
         expect(button.getAttribute('aria-controls')).toBe('restaurant-day-rule');
         expect(button.querySelector('.glyph')!.textContent!.trim()).toBe(DAY_ICON_GLYPHS['day-picky']);
+        // Only the icon stands over the room; the panel it opens has the day's name and rule.
+        expect(button.textContent!.trim()).toBe(DAY_ICON_GLYPHS['day-picky']);
+        expect(rule(el).textContent).toContain(title);
         expect(rule(el).textContent).toContain(enText('story.restaurant.day.2.rule'));
     });
 

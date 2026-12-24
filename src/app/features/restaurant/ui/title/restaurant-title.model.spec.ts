@@ -11,14 +11,14 @@ const MENU = ['apple_slices', 'oran_stew', 'sitrus_sizzle'];
 describe('the title card (doc 45 §16.5)', () => {
     it('leads with Continue — Day N when the save holds a run', () => {
         const rows = titleOptions(titleDataOf([CHECKPOINT], true));
-        expect(rows.map(row => row.choice)).toEqual(['continue', 'new', 'together', 'weekly', 'juiceBar', 'records', 'settings']);
+        expect(rows.map(row => row.choice)).toEqual(['continue', 'new', 'together', 'weekly', 'recipes', 'juiceBar', 'records', 'settings']);
         expect(rows[0].params).toEqual({ day: 6 });
         expect(rows[0].detailKey).toBe('story.restaurant.blueprint.terrace');
     });
 
     it('offers no Continue with nothing to continue, and Spinda\'s shift on a first visit', () => {
         const rows = titleOptions(titleDataOf(undefined, false));
-        expect(rows.map(row => row.choice)).toEqual(['new', 'together', 'juiceBar', 'records', 'settings']);
+        expect(rows.map(row => row.choice)).toEqual(['new', 'together', 'recipes', 'juiceBar', 'records', 'settings']);
         expect(rows[0].labelKey).toBe('story.restaurant.title.firstShift');
     });
 
@@ -48,11 +48,11 @@ describe('the solo pause (doc 45 §12)', () => {
     it('offers Restart only while a day is served, and says whether leaving keeps the run', () => {
         const s = initKitchen({ seed: 3, blueprintId: 'diner', menu: MENU, chefs: SOLO, run: { dishes: MENU } });
         const unsaved = pauseDataOf(s, null);
-        expect(pauseOptions(unsaved).map(row => row.choice)).toEqual(['resume', 'settings', 'restart', 'leave']);
+        expect(pauseOptions(unsaved).map(row => row.choice)).toEqual(['resume', 'recipes', 'settings', 'restart', 'leave']);
         expect(pauseConfirmOf('leave', unsaved).bodyKey).toBe('story.restaurant.pause.leaveUnsavedBody');
         const planning = { ...s, phase: 'planning' as const };
         const saved = pauseDataOf(planning, 4);
-        expect(pauseOptions(saved).map(row => row.choice)).toEqual(['resume', 'settings', 'leave']);
+        expect(pauseOptions(saved).map(row => row.choice)).toEqual(['resume', 'recipes', 'settings', 'leave']);
         expect(pauseConfirmOf('leave', saved).params).toEqual({ day: 4 });
     });
 });

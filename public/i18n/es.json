@@ -9939,6 +9939,23 @@
                 "upgrades": "Mejoras prestadas",
                 "start": "Empezar",
                 "back": "Volver"
+            },
+            "recipes": {
+                "title": "Recetas",
+                "intro": "Coge cada ingrediente de su caja y sigue los pasos. Luego sirve el plato en la mesa que lo pidió.",
+                "today": "En el menú de hoy",
+                "savedRun": "En el menú de tu partida guardada",
+                "others": "Los otros platos del café",
+                "open": "Platos que puedes cocinar",
+                "locked": "Platos que se abren con más nivel de cafetería",
+                "pay": "{{money}} Poké",
+                "seconds": "{{seconds}} s",
+                "timed": "Retíralo en el punto que indica la comanda.",
+                "step": {
+                    "board": "Picar en la tabla de cortar",
+                    "stove": "Cocinar en un fogón",
+                    "plate": "Poner en un plato limpio"
+                }
             }
         },
         "rescue_code": {
