@@ -6297,8 +6297,10 @@ export const BALANCE = {
      * faint; when it lands, every foe of the singer on the floor hears it
      * (Protect and Soundproof still hold), with no accuracy roll on top, so
      * this number is the whole rarity. Bosses and decoys never sing.
+     * 1% until 2026-12-24, when players said it only drained resources and
+     * the owner made it rarer ("Make it .25%").
      */
-    pitFaintPerishSongChance: 0.01,
+    pitFaintPerishSongChance: 0.0025,
     /**
      * The level a Daily Descent's team enters at (doc 87 §4.1, SR-2): every
      * member a copy at exactly this level, with that level's learnset
@@ -8895,6 +8897,13 @@ export const BALANCE = {
      * text-size preference multiplies both.
      */
     canvasTextMinCssPx: 14,
+    /**
+     * How long the move preview card outlives the pointer leaving its move
+     * when the card stands apart from the move list (`placeMovePreview`
+     * stepping past a panel's title): the time to cross the ground between
+     * them, about 110 design px. A card against its list needs none.
+     */
+    movePreviewCrossMs: 300,
     /**
      * How long the viewport meta carries `maximum-scale=1` when a text field
      * a player tapped left the page zoomed in (`provideFocusZoomReset`). iOS
