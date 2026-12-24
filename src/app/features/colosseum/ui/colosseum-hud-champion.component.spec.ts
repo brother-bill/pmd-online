@@ -9,6 +9,7 @@ import { enTranslation } from '../../../../testing/fakes/translation';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { SpeciesArtCache } from '../../../shared/components/species-art-note/species-art-cache';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import type { ArmyMember } from '../lib/colosseum-army';
 import { settleArmyRun, startArmyRun, type BoutOutcome } from '../lib/colosseum-army-run';
@@ -33,8 +34,8 @@ const ARMY: ArmyMember[] = [
     { species: 'Vulpix', from: 'recruit' },
 ];
 
-function mount({ outcome = 'win', bet = false, upright = false }: { outcome?: BoutOutcome; bet?: boolean; upright?: boolean } = {}) {
-    const run = settleArmyRun({ ...startArmyRun(ARMY[0]!), army: ARMY, bout: FINAL_BOUT, purse: 1900 }, outcome, bet);
+function mount({ outcome = 'win', bet = false, upright = false, army = ARMY }: { outcome?: BoutOutcome; bet?: boolean; upright?: boolean; army?: ArmyMember[] } = {}) {
+    const run = settleArmyRun({ ...startArmyRun(ARMY[0]!), army, bout: FINAL_BOUT, purse: 1900 }, outcome, bet);
     const pad = new Subject<{ type: 'down' | 'up'; action: string }>();
     const isPortraitTouch = signal(upright);
     TestBed.configureTestingModule({
@@ -167,9 +168,12 @@ describe('ColosseumHudComponent: the Champion screen', () => {
                 render();
                 expect(store.panel()).toBe('kit');
                 expect(document.activeElement).toBe(at('colosseum-kit-close'));
+                // One at a time: the Kit is in the same place on an upright phone.
+                expect(at('colosseum-champion')!.classList.contains('away')).toBe(true);
                 document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', bubbles: true, cancelable: true }));
                 render();
                 expect(store.panel()).toBeNull();
+                expect(at('colosseum-champion')!.classList.contains('away')).toBe(false);
                 expect(document.activeElement).toBe(at('colosseum-continue'));
             });
         });
@@ -181,5 +185,26 @@ describe('ColosseumHudComponent: the Champion screen', () => {
         render();
         expect(hud.contains(at('colosseum-champion'))).toBe(true);
         expect(document.activeElement).toBe(at('colosseum-continue'));
+    });
+
+    it('turning the phone under an open Kit leaves the focus in the Kit', () => {
+        const { store, at, isPortraitTouch, render } = mount({ upright: true });
+        store.togglePanel('kit');
+        render();
+        isPortraitTouch.set(false);
+        render();
+        expect(document.activeElement).toBe(at('colosseum-kit-close'));
+    });
+
+    it('asks for each face in its own coat, and the player\'s own Pokémon in the look its copy kept', () => {
+        const own: ArmyMember = { species: 'Unown', from: 'own', shiny: true, own: { id: 'r1', moves: ['Hidden Power'], look: 2, arrivedAs: { id: 'unownb', name: 'Unown-B' } } };
+        const load = vi.spyOn(SpeciesArtCache.prototype, 'load').mockResolvedValue();
+        mount({ army: [ARMY[0]!, ARMY[1]!, own] });
+        expect(load.mock.calls[0]![0]).toMatchObject([
+            { species: 'Machop', shiny: false, arrivedAs: null },
+            { species: 'Gyarados', shiny: true, arrivedAs: null },
+            { species: 'Unown', shiny: true, arrivedAs: own.own!.arrivedAs },
+        ]);
+        load.mockRestore();
     });
 });

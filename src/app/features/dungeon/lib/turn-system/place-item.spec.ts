@@ -237,4 +237,28 @@ describe('placing a bag item in a dungeon (Discord 2026-12-17)', () => {
         expect(store.messages().some(m => m.key === 'dungeon.log.item.place-stairs')).toBe(true);
         expect(committed.filter(a => a.type === 'placeItem')).toEqual([]);
     });
+
+    it("on Kecleon's carpet, a ware still owed for goes back on his shelf: a turn, and no party drop", async () => {
+        const { engine, store, tiles, committed } = fixture([{ type: 'placeItem', itemKey: 'oran_berry' }]);
+        Object.assign((engine as unknown as { dungeonState: object }).dungeonState, {
+            isShopTileAt: () => true,
+            setShopItemAt: (x: number, y: number, itemKey: string, count: number, shopPrice: number) =>
+                void tiles.set(`${x},${y}`, { hasItem: { itemKey, count, pickedUp: false, shopPrice } }),
+        });
+        const settled = vi.fn();
+        engine.onShopDebtSettled = settled;
+        store.addToInventory('oran_berry', 1);
+        store.holdForPurchase({ itemKey: 'oran_berry', count: 1, price: 120, from: { x: 4, y: 4 } });
+
+        const dropped = await runCollecting(engine);
+
+        expect(store.unpaidItems()).toEqual([]);
+        expect(count(store, 'oran_berry')).toBe(0);
+        expect(tiles.get('4,4')?.hasItem).toMatchObject({ itemKey: 'oran_berry', shopPrice: 120 });
+        expect(tiles.get('3,4')?.hasItem).toBeUndefined();
+        // The host hears a put-back, not a `dropItem` (`shopReturn`)
+        expect(dropped).toEqual([{ x: 4, y: 4, itemKey: 'oran_berry', count: 1, shopReturn: true }]);
+        expect(settled).toHaveBeenCalledWith('returned', [expect.objectContaining({ from: { x: 4, y: 4 } })]);
+        expect(committed[0]).toEqual({ type: 'placeItem', itemKey: 'oran_berry' });
+    });
 });

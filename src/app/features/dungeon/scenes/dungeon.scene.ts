@@ -430,7 +430,7 @@ import {
 } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import type { DungeonDetour } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import type { BossMet } from '../../../shared/lib/boss-taken/boss-taken';
-import { bazaarRowsSold, takenInRoom, withBazaarRowsSold, withTakenInRoom } from '../../../shared/lib/floor-taken/floor-taken';
+import { bazaarRowsSold, sharedFloorTaken, takenInRoom, withBazaarRowsSold, withTakenInRoom } from '../../../shared/lib/floor-taken/floor-taken';
 import type { FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
 import { applyBazaarOffer, bazaarSheet } from '../lib/secret-bazaar';
 import type { BazaarMember, BazaarParty } from '../lib/secret-bazaar';
@@ -3941,6 +3941,8 @@ export class DungeonScene extends BaseScene {
         // dug open holds no buried item any more.
         this.player.runStopAt = tile => this.dungeonState.hasBuriedItemAt(tile.x, tile.y);
 
+        /** The visit opens in the boss arena, beside a party already there. */
+        let joinsArena = false;
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
             this.tutorialReturn = undefined;
@@ -3979,6 +3981,7 @@ export class DungeonScene extends BaseScene {
             if (savedRunNote) this.dungeonTurnStore.addMessage('dungeon.log.floor.parked-returned', savedRunNote);
             const resume = this.run.consumeResume();
             this.runResumed = resume !== null;
+            joinsArena = this.run.consumeArenaArrival?.() === true;
             // The scene outlives a visit: no box of the last run's is in this bag
             DungeonScene.treasures(this).reset();
             this.seededResumedEntry = resume !== null && this.run.isSeeded?.() === true;
@@ -4017,7 +4020,9 @@ export class DungeonScene extends BaseScene {
                     ? { party: resume.party ?? [], rescued, storyGuest }
                     : null;
                 this.fillRescuedBelly = rescued;
-                this.markFloorTaken(resume);
+                // Taken on the floor behind the arena, not in it
+                if (joinsArena) this.standBeyond(resume);
+                else this.markFloorTaken(resume);
                 this.dungeonTurnStore.addMessage('dungeon.log.floor.resumed', {
                     floor: resume.floor,
                 });
@@ -4033,8 +4038,10 @@ export class DungeonScene extends BaseScene {
                 }
                 // A teammate's resume: what the party had taken there is gone
                 // from our copy of the floor too (`RunStartPayload.floorTaken`).
-                const taken = this.run.floorTakenOn?.(this.dungeonTurnStore.floorNumber());
-                if (taken) this.markFloorTaken(taken);
+                const floor = this.dungeonTurnStore.floorNumber();
+                const taken = this.run.floorTakenOn?.(joinsArena ? this.run.floorBehindArena(floor) : floor);
+                if (joinsArena) this.standBeyond(taken ?? {});
+                else if (taken) this.markFloorTaken(taken);
             }
             // Well rested (doc 58 §4.2, item 5): an expedition spends the
             // stamp here, a resume keeps the bonus it was parked with.
@@ -4081,7 +4088,7 @@ export class DungeonScene extends BaseScene {
             this.openAcquisitionRun();
         }
 
-        const bossFloor = this.run.isActive() && this.run.onBossFloor() && !!this.bossArena;
+        const bossFloor = this.inBossArena();
         /** The bout on the mat, or null outside the dojo (dojo-config). */
         const dojoBout = this.dojoArena ? this.run.dojoBout() : null;
 
@@ -4691,6 +4698,9 @@ export class DungeonScene extends BaseScene {
         // a boss floor is never a guest's first. The missions below are no
         // boss floor's, so it is spawned here rather than with them.
         if (runActive && bossFloor && !this.run.isPit() && !this.run.isRaid()) {
+            // Joined in the arena: the run's jobs, which every other member
+            // read on its first floor, are still to be paid at its end.
+            if (freshEntry) await this.loadActiveMissions();
             await this.spawnStoryGuest(this.dungeonTurnStore.floorNumber(), { bossFloor: true });
         }
 
@@ -5470,7 +5480,11 @@ export class DungeonScene extends BaseScene {
                 // Hiding floor's walk asked once already (a same-floor rebuild).
                 if (!this.bossFloor.hidingWalkOpen()) this.bossFloor.askStoryBeat();
                 const engine = this.turnEngine;
-                if (await this.bossFloor.hidingFloorDue()) {
+                if (joinsArena && await this.bossFloor.joinFight(enemyPool, spawnOptions)) {
+                    // The party's fight is on: straight into it, no intro.
+                    if (this.turnEngine !== engine || !this.scene.isActive()) return;
+                    this.bossIntroDone = true;
+                } else if (await this.bossFloor.hidingFloorDue()) {
                     // A Hiding floor (doc 71 §15 item 7): no boss on the board
                     // yet. The turn loop starts below and the party walks the
                     // peeks; the intro plays on the live floor at the last one.
@@ -5882,6 +5896,8 @@ export class DungeonScene extends BaseScene {
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
     private async performFloorAdvance(): Promise<void> {
+        // The arena has no stairs: only its fight, or its Pit trial, ends it.
+        if (this.inBossArena()) return;
         // The Egg's steps are written as the floor changes (doc 91 §2.2).
         void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
         // Regenerator: the team leaving by the stairs (or a pitfall) heals
@@ -5912,15 +5928,18 @@ export class DungeonScene extends BaseScene {
             this.turnEngine?.stop();
             return;
         }
-        if (
-            this.run.isActive() &&
-            !this.run.onBossFloor() &&
-            this.run.stairsLeadToBoss(this.dungeonTurnStore.floorNumber())
-        ) {
+        // From any floor at or past the last regular one: a party that got past
+        // the arena (player report 2026-12-24) is led back to it.
+        if (this.run.isActive() && this.run.stairsLeadToBoss(this.dungeonTurnStore.floorNumber())) {
             // Read before the arena replaces the floor's state. A Pit resumes
             // on the arena's own number, so it has no floor behind.
             if (this.run.isPit()) DungeonScene.floorBehind.delete(this);
-            else DungeonScene.floorBehind.set(this, DungeonScene.floorLedger(this));
+            else {
+                const behind = DungeonScene.floorLedger(this);
+                DungeonScene.floorBehind.set(this, behind);
+                // …and for whoever joins the party in the arena
+                this.run.setFloorTaken?.(behind.floorNumber, sharedFloorTaken(behind));
+            }
             await this.bossFloor.enterBossFloor();
         } else {
             await this.advanceFloor();
@@ -6090,6 +6109,10 @@ export class DungeonScene extends BaseScene {
     private joinTeammateStairsVote(payload: StairsVotePayload, fromPeerId: string): void {
         const floor = this.dungeonTurnStore.floorNumber();
         if (payload.floor !== floor) return;
+        // A member who rebuilt this number as an ordinary floor (a build from
+        // before `RunStartPayload.arena`) may find stairs on it. They are not
+        // the arena's: following them left the fight (2026-12-24).
+        if (this.inBossArena()) return;
         if (this.stairsVote) {
             this.markStairsReady(fromPeerId);
             return;
@@ -8908,8 +8931,15 @@ export class DungeonScene extends BaseScene {
      */
     private builtFloorSpawn(): GridPosition {
         if (this.secretRoom) return { ...this.secretRoom.spawn };
+        // …or the boss arena's, joined with a party already in it
+        if (this.bossArena) return { ...this.bossArena.playerSpawn };
         const info = this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_generation_info;
         return { x: info.player_spawn_x, y: info.player_spawn_y };
+    }
+
+    /** Standing in the boss arena: the run says so, and the arena is what was built. */
+    private inBossArena(): boolean {
+        return !!this.bossArena && this.run.isActive() && this.run.onBossFloor();
     }
 
     /**
@@ -8998,6 +9028,12 @@ export class DungeonScene extends BaseScene {
         // What the floor card announces — the store is still on the PREVIOUS
         // floor at this point (advanceFloor moves it after the rebuild).
         this.builtFloorNumber = floorNumber;
+        // A party found in the boss arena is joined there; every other floor
+        // built here is no arena, whatever the floor before it (or the last
+        // visit's: Phaser reuses the scene instance) was.
+        const intoArena = entry && this.run.arrivesInArena?.() === true;
+        this.bossArena = undefined;
+        if (!intoArena) this.run.leaveBossFloor?.();
         // A guest scene timed for the floor being left never plays (its timer
         // went with the old build, and `sayStoryGuestLines` stops off its floor).
         this.storyGuestScenePending = false;
@@ -9027,6 +9063,13 @@ export class DungeonScene extends BaseScene {
         DungeonScene.floorBehind.delete(this);
         this.exitPlace = 0;
         this.clearBazaarStalls();
+
+        if (intoArena) {
+            this.currentMapName = mapName;
+            await this.bossFloor.raiseArena(floorNumber);
+            this.dungeonLoader.unloadAllExcept(this, this.currentMapName);
+            return;
+        }
 
         if (this.run.isTutorial?.() && floorNumber === 2) {
             await this.buildDetourFloor(mapName, floorNumber, 'room');
@@ -13422,6 +13465,21 @@ export class DungeonScene extends BaseScene {
             this.dungeonState.restoreTrapUses(taken.trapUses);
             this.drawVisibleTraps();
         }
+    }
+
+    /**
+     * We join a party in the boss arena, so the floor a park comes back on is
+     * one this client did not stand on: what was taken there, as our own row
+     * or the party told it, for the park to keep (`floorBehind`). The Pit
+     * parks on the arena's own number and has no floor behind.
+     */
+    private standBeyond(taken: Partial<FloorTaken>): void {
+        if (this.run.isPit()) return;
+        DungeonScene.floorBehind.set(this, {
+            floorNumber: this.run.floorBehindArena(this.dungeonTurnStore.floorNumber()),
+            lootedTiles: taken.lootedTiles ?? [],
+            trapUses: taken.trapUses ?? {},
+        });
     }
 
     /** The id this run is parked under, or null for a run that never parks (`quicksaveRun`). */

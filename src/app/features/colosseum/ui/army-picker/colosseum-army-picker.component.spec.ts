@@ -67,7 +67,7 @@ const VIEW: ArmyPickerView = { mode: 'recruit', offers: OFFERS, opponent: OPPONE
 
 const mounted: HTMLElement[] = [];
 
-async function setup(view: ArmyPickerView = VIEW, opts: { picks?: number; busy?: boolean; army?: ArmyPickerCard[] } = {}) {
+async function setup(view: ArmyPickerView = VIEW, opts: { picks?: number; busy?: boolean; army?: ArmyPickerCard[]; sheet?: boolean } = {}) {
     TestBed.configureTestingModule({
         imports: [ColosseumArmyPickerComponent, TranslateModule.forRoot()],
         providers: [{ provide: PortraitLoaderService, useValue: portraits }],
@@ -80,6 +80,7 @@ async function setup(view: ArmyPickerView = VIEW, opts: { picks?: number; busy?:
     fixture.componentRef.setInput('picks', opts.picks ?? 3);
     fixture.componentRef.setInput('busy', opts.busy ?? false);
     if (opts.army) fixture.componentRef.setInput('army', opts.army);
+    fixture.componentRef.setInput('sheet', opts.sheet ?? false);
     const chosen: (readonly ArmyPickerCard[])[] = [];
     fixture.componentInstance.chosen.subscribe(cards => chosen.push(cards));
     // The HUD mounts the preview card beside the picker; so does this. (A
@@ -335,6 +336,57 @@ describe('ColosseumArmyPickerComponent', () => {
             expect(new Set(heads.map(h => h.style.gridTemplateColumns.replace(/\s+/g, ' ')))).toEqual(new Set([expected]));
             // The two numeric tracks are fixed widths, not content-sized.
             expect(ARMY_PICKER_CARD_COLUMNS.split(' ').slice(-2)).toEqual(['6ch', '4ch']);
+        });
+    });
+
+    describe('on a phone held upright, a sheet under the canvas', () => {
+        const ARMY = [card('a0', 'Geodude', ['Rock Throw'], { source: 'starter' })];
+        const sheet = () => document.querySelector<HTMLElement>('.pmd-band-sheet-pane [data-testid="colosseum-army-picker"]');
+        const inSheet = (id: string) => sheet()!.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
+
+        it('is drawn out of the host in one column: the choices, the next opponent, then the army', async () => {
+            const { el } = await setup(VIEW, { picks: 1, army: ARMY, sheet: true });
+            expect(el.querySelector('[data-testid="colosseum-army-picker"]')).toBeNull();
+            const columns = sheet()!.querySelector<HTMLElement>('[data-testid="army-picker-columns"]')!;
+            expect([...columns.children].map(c => c.getAttribute('data-column'))).toEqual(['offers', 'opponent', 'army']);
+            expect(columns.style.gridTemplateColumns).toBe('');
+            // Each group is still named by its own heading.
+            for (const column of columns.children) {
+                const heading = document.getElementById(column.getAttribute('aria-labelledby')!);
+                expect(column.contains(heading)).toBe(true);
+            }
+            // Confirm is outside what scrolls, and there is no way back to press.
+            expect(columns.contains(inSheet('army-picker-confirm'))).toBe(false);
+            const others = [...sheet()!.querySelectorAll('button')].filter(b => !columns.contains(b));
+            expect(others.map(b => b.textContent!.trim())).toEqual(['Confirm']);
+            expect(sheet()!.hasAttribute('data-hud-obstacle')).toBe(true);
+        });
+
+        it('picks and confirms, and a pick outlives the phone being turned', async () => {
+            const { fixture, chosen, click, offer } = await setup(VIEW, { picks: 1, sheet: true });
+            click(inSheet('army-picker-offer-o2'));
+            fixture.componentRef.setInput('sheet', false);
+            fixture.detectChanges();
+            expect(sheet()).toBeNull();
+            expect(offer('o2').getAttribute('aria-pressed')).toBe('true');
+            fixture.componentRef.setInput('sheet', true);
+            fixture.detectChanges();
+            expect(inSheet('army-picker-offer-o2').getAttribute('aria-pressed')).toBe('true');
+            click(inSheet('army-picker-confirm'));
+            expect(chosen).toEqual([[OFFERS[2]]]);
+        });
+
+        it('says over Confirm why the last press did nothing, and only there', async () => {
+            const { fixture, el } = await setup(VIEW, { picks: 1, sheet: true });
+            const refusal = () => document.querySelector('[data-testid="colosseum-refusal"]');
+            expect(refusal()).toBeNull();
+            fixture.componentRef.setInput('refusal', 'Not now.');
+            fixture.detectChanges();
+            expect(refusal()!.textContent).toBe('Not now.');
+            expect(sheet()!.contains(refusal())).toBe(true);
+            fixture.componentRef.setInput('sheet', false);
+            fixture.detectChanges();
+            expect(el.querySelector('[data-testid="colosseum-refusal"]')).toBeNull();
         });
     });
 });

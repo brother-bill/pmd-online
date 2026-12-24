@@ -7,6 +7,7 @@ import {
     inject,
     input,
     output,
+    untracked,
     viewChild,
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -15,7 +16,7 @@ import { TouchDeviceService } from '../../../../core/services/touch-device/touch
 import { SpeciesArtCache } from '../../../../shared/components/species-art-note/species-art-cache';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
-import { portraitOf } from '../../../../shared/lib/portraits/species-portrait';
+import { portraitOf, type PortraitSubject } from '../../../../shared/lib/portraits/species-portrait';
 import type { ArmyMember } from '../../lib/colosseum-army';
 import { colosseumT } from '../colosseum-hud.model';
 import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './colosseum-champion.model';
@@ -30,8 +31,8 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
  *
  * - **In design space** (inside `.overlay-wrapper`) everywhere but an
  *   upright phone: the team beside the payout.
- * - **On an upright phone** (`isPortraitTouch`) the canvas is a strip, so it
- *   is a sheet in the band under it (`PmdBandSheetDirective`), one column,
+ * - **On an upright phone** (`sheet`) the canvas is a strip, so it
+ *   is a sheet in the band under it (`colosseum-sheet.scss`), one column,
  *   and the arena keeps the whole strip.
  *
  * The lines come in one after the other. Under reduced motion they are all
@@ -42,12 +43,18 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
     selector: 'app-colosseum-champion',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    styleUrl: '../colosseum-sheet.scss',
     imports: [LibGameButtonDirective, PmdBandSheetDirective],
     template: `
         <ng-template [appPmdBandSheet]="sheet()">
             <section #screen
                 class="champion lib-game-focus-strong"
                 [class.sheet]="sheet()"
+                [class.colosseum-sheet]="sheet()"
+                [class.pmd-band-sheet]="sheet()"
+                [class.away]="away()"
+                [attr.data-screen-notice-avoid]="sheet() ? '' : null"
+                [attr.data-hud-obstacle]="sheet() ? '' : null"
                 [class.sideways]="sideways()"
                 data-testid="colosseum-champion"
                 aria-labelledby="colosseum-champion-title">
@@ -128,6 +135,10 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                 -webkit-font-smoothing: none;
                 /* Three times the portrait's own 40px, so its pixels stay square. */
                 --portrait: 120px;
+            }
+            /* Under an open Kit or Log. */
+            .champion.away {
+                display: none;
             }
             .head {
                 grid-area: head;
@@ -243,33 +254,17 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                 min-height: 104px;
             }
 
-            /* The band under an upright phone's canvas (PmdBandSheetDirective).
-               Screen space: its box and its ring tokens are the town menu's
-               sheet's (pmd-menu-panel.scss, .ground-menu.sheet), which says why
-               each is what it is, and its one font size reads the magnification
-               itself, as the player card's does. */
+            /* The band under an upright phone's canvas. The box is
+               colosseum-sheet.scss's, shared with the other panels. */
             .champion.sheet {
-                --lib-game-ring-strong-width: 3px;
-                --lib-game-ring-strong-frame: 2px;
                 --portrait: 80px;
-                position: fixed;
-                right: 0;
-                bottom: 0;
-                left: 0;
                 transform: none;
-                width: auto;
-                max-width: 640px;
-                min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-shoulder-h, 64px));
-                max-height: calc(100% - env(safe-area-inset-top, 0px));
-                margin: 0 auto;
                 padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
                 gap: 10px;
-                font-size: max(17px, calc(17px * var(--ui-magnification, 1)));
-                /* Opaque: the deck's stick and buttons are right under it. */
-                background: rgb(16, 24, 48);
+                font-size: calc(17px * var(--ui-font-scale, 1));
                 overscroll-behavior: contain;
             }
             .sheet .champion-title {
@@ -305,18 +300,18 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
     ],
 })
 export class ColosseumChampionComponent {
-    private readonly touch = inject(TouchDeviceService);
-
     readonly view = input.required<ChampionView>();
+    /** Draw it as a sheet in the band under an upright phone's canvas. */
+    readonly sheet = input(false);
+    /** The Kit or the Log is open over it. */
+    readonly away = input(false);
     /** Continue was pressed. */
     readonly continued = output<void>();
 
-    /** The screen's own box: outside the HUD's DOM while it is a sheet. */
+    /** The screen's own box: the band sheet's pane, not the HUD's DOM, while it is a sheet. */
     readonly element = viewChild<ElementRef<HTMLElement>>('screen');
-    /** In the band under an upright phone's canvas. */
-    readonly sheet = this.touch.isPortraitTouch;
     /** A phone on its side: clear of the stick, which stays, and a finger's size for Continue. */
-    protected readonly sideways = this.touch.isPhoneSideways;
+    protected readonly sideways = inject(TouchDeviceService).isPhoneSideways;
 
     private readonly continueButton = viewChild<ElementRef<HTMLElement>>('continue');
     private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
@@ -324,17 +319,19 @@ export class ColosseumChampionComponent {
 
     constructor() {
         effect(() => {
-            void this.art.load(this.view().team.map(portraitOf));
+            void this.art.load(this.view().team.map(memberPortrait));
         });
         // Continue takes focus when it appears, and again when turning the
         // phone moves the screen in or out of the band (a new button).
         afterRenderEffect(() => {
-            this.continueButton()?.nativeElement.focus({ preventScroll: true });
+            const button = this.continueButton()?.nativeElement;
+            // An open Kit or Log has the focus, and hands it back as it closes.
+            if (!untracked(this.away)) button?.focus({ preventScroll: true });
         });
     }
 
     protected portrait(member: ArmyMember): string | null {
-        return this.art.url(portraitOf(member));
+        return this.art.url(memberPortrait(member));
     }
 
     protected lineKey(kind: ChampionLineKind): string {
@@ -344,4 +341,9 @@ export class ColosseumChampionComponent {
     protected fmt(n: number): string {
         return Math.round(n).toLocaleString('en-US');
     }
+}
+
+/** A member's own face: its coat, and for the player's own Pokémon the look, form and spots its copy kept. */
+function memberPortrait({ species, shiny, own }: ArmyMember): PortraitSubject {
+    return portraitOf({ species, shiny, id: own?.id, look: own?.look, arrivedAs: own?.arrivedAs, spotSeed: own?.spotSeed });
 }

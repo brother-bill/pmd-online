@@ -1603,6 +1603,38 @@ export class TurnEngine implements TurnEngineContext {
         return returned;
     }
 
+    /**
+     * Place on the carpet, for an item Kecleon is still owed for: every held
+     * ware of it goes back on its own shelf tile, off the ledger. Laid down
+     * as plain loot it stayed owed with nothing in the bag to put back, so
+     * the sheet asked on the way out and the stairs were theft (player
+     * report 2026-12-24).
+     *
+     * Own copies in the same stack stay in the bag, and the next Place lays
+     * them down, as Sell's next lay-down sells one. `short`: part of the
+     * ware is gone (thrown, spent), so none of it can go back; the rest
+     * stays in the bag, where finding the missing part completes it.
+     * `not-held` leaves the item to an ordinary Place: off the carpet, with
+     * nothing owed for it, or once the shop is hostile.
+     */
+    private placeHeldWares(itemKey: string): 'returned' | 'short' | 'not-held' {
+        const at = this.playerAdapter.position;
+        if (!this.store.unpaidItems().some(entry => entry.itemKey === itemKey)) return 'not-held';
+        if (this.store.shopHostile() || !this.dungeonState.isShopTileAt(at.x, at.y)) return 'not-held';
+        const returned = this.returnWares(ground => {
+            const entries: UnpaidItem[] = [];
+            let entry = putBackShopItem(this.store, this.dungeonState, itemKey, ground);
+            while (entry) {
+                entries.push(entry);
+                entry = putBackShopItem(this.store, this.dungeonState, itemKey, ground);
+            }
+            return entries;
+        });
+        if (returned.length > 0) return 'returned';
+        this.addMessage('dungeon.log.shop.still-owed', { item: getItemDef(itemKey)?.name ?? itemKey });
+        return 'short';
+    }
+
     /** Wares that went back on the carpet: drawn, logged, and told to the host's ledger. */
     private announceShopReturn(returned: UnpaidItem[]): void {
         for (const entry of returned) {
@@ -2843,6 +2875,9 @@ export class TurnEngine implements TurnEngineContext {
      * stack to the floor host's ledger, and a drop the host can never receive
      * is refunded by its listener (#6482), which needs the bag to have let go
      * of it already.
+     *
+     * On Kecleon's carpet a ware still on his ledger is put BACK instead
+     * (`placeHeldWares`), as Sell does with one.
      */
     private placeBagItem(itemKey: string): boolean {
         const at = this.playerAdapter.position;
@@ -2856,6 +2891,8 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage(placeRefusalLogLine(refusal, itemKey));
             return false;
         }
+        const ware = this.placeHeldWares(itemKey);
+        if (ware !== 'not-held') return ware === 'returned';
         const picked = this.store.takeChosenStack(itemKey);
         const slot = this.store.removeInventorySlot(placeSlotIndex(this.store.inventory(), itemKey, picked));
         if (!slot) return false;

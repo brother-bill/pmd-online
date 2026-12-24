@@ -160,6 +160,7 @@ async function main() {
         if (localStorage.getItem('pmd:ui-settings')) return;
         localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, ...(phone ? { onScreenControls: 'always' } : {}) }));
         localStorage.setItem('pmd:colosseum-renderer', '2d');
+        localStorage.setItem('pmd:colosseum-speed', '3');
     }, PHONE);
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
@@ -190,6 +191,7 @@ async function main() {
                 await page.evaluate(language => {
                     localStorage.setItem('pmd:ui-settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('pmd:ui-settings')), language }));
                     localStorage.setItem('pmd:colosseum-renderer', '2d');
+                    localStorage.setItem('pmd:colosseum-speed', '3');
                 }, LANGUAGE);
                 await openApp(page);
                 await page.getByRole('option').first().click();

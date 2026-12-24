@@ -13,7 +13,6 @@ import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-lo
 import { provideBadgeSheets } from '../../dungeon/lib/badges/badge-sheets';
 import { ParticleLoaderService } from '../../dungeon/lib/particle/particle-loader.service';
 import { playParticleEvent } from '../../dungeon/lib/particle/play-particle-event';
-import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { ColosseumSim, colosseumTurnLimit, frontColumn } from '../lib/colosseum-sim';
 import { openFormation, type FormationEdit } from '../lib/colosseum-formation';
@@ -56,6 +55,9 @@ import {
 import type { EntityAction } from '../../dungeon/lib/turn-system/entity-types';
 import { ColosseumPlacementStore } from '../services/colosseum-placement.store';
 import { Colosseum3dViewService } from '../services/colosseum-3d-view.service';
+import { ColosseumSpeedService } from '../services/colosseum-speed.service';
+import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
+import { hudRoom } from './colosseum-hud-room';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
 import {
     ColosseumPresenter,
@@ -134,32 +136,8 @@ const CROWD_ANIMATIONS = ['Idle'] as const;
 /** The hosts on the north apron: Marowak by the gong, Hitmonchan calling the gates. */
 export const HOSTS = ['Marowak', 'Hitmonchan'] as const;
 
-/**
- * Design-space room the overlay takes (`colosseum-hud.component`): the top
- * bar, and between bouts the phase panel down the right (it was a 380 px
- * band along the bottom, which held the pit to 1.5x; down the side the pit
- * gets the full height).
- */
-export const HUD_TOP_PX = 72;
-/** The placement panel's column on the right (design px), kept clear of the pit. */
-export const PLACEMENT_PANEL_PX = 440;
 /** The ring texture and the darkness outside the bowl. */
 const DARK_HEX = `#${ARENA_DARK.map(c => c.toString(16).padStart(2, '0')).join('')}`;
-export const HUD_SCOREBOARD_PX = 132;
-/** The kit and log panels' width, on the right, which the camera keeps clear of. */
-export const HUD_SIDE_PANEL_PX = 656;
-/** The hop-in's order panel, over the scoreboard, while the bout waits on it. */
-export const HUD_HOP_PANEL_PX = 370;
-/**
- * The Champion screen's room along the foot of the arena (canvas px). A
- * phone on its side magnifies the HUD more than the canvas, so the same
- * screen takes more of it; on an upright phone it is in the band under the
- * canvas and takes none.
- */
-export function championRoomPx(touch: Pick<TouchDeviceService, 'isPortraitTouch' | 'isPhoneSideways'>): number {
-    if (touch.isPortraitTouch()) return 16;
-    return touch.isPhoneSideways() ? 700 : 570;
-}
 
 /** The gong's sound: the dungeon's own Heal Bell, the one bell in the game's sounds. */
 const GONG_SFX = 'DUN_Heal_Bell';
@@ -204,11 +182,11 @@ export class ColosseumScene extends BaseScene {
     private readonly music = inject(MusicService);
     private readonly trans = inject(TranslationService);
     private readonly battleSfx = inject(BattleSfxService);
-    /** How the device is held: the room the Champion screen takes. */
-    private readonly touch = inject(TouchDeviceService);
     /** colo3d lane: the 3D view mirrors this scene while it is up. */
     private readonly view3d = inject(Colosseum3dViewService);
     private detach3d: (() => void) | null = null;
+    private readonly speedChoice = inject(ColosseumSpeedService);
+    private readonly touchDevice = inject(TouchDeviceService);
 
     private returnTo: string = Scenes.DistrictNorth;
     private visitId = 0;
@@ -236,6 +214,7 @@ export class ColosseumScene extends BaseScene {
     /** What the sand shows between bouts: the army against the next opponent (`stagedKey`). */
     private stagedKey: string | null = null;
     private boutRunning = false;
+    /** What bouts play at: the player's pick, read at each visit (`onCreate`). */
     private speed: ColosseumSpeed = BALANCE.colosseumPresenter.soloSpeed as ColosseumSpeed;
     private forcedTier: DegradeTier | null = null;
     private unbindHud: (() => void) | null = null;
@@ -304,6 +283,7 @@ export class ColosseumScene extends BaseScene {
     protected override async onCreate(): Promise<void> {
         const visit = ++this.visitId;
         this.reducedMotion = prefersReducedMotion();
+        this.speed = this.speedChoice.choice();
         this.particleLoader.initFromCache(this);
         // The dungeon's status badges over fighters (`StatusBadgeRig`) read
         // their icon sheets through this scene-scoped handoff.
@@ -327,7 +307,10 @@ export class ColosseumScene extends BaseScene {
                 this.hud.setStage('ready');
                 this.queueSync();
             },
-            setSpeed: speed => this.setSpeed(speed),
+            setSpeed: speed => {
+                this.speedChoice.setChoice(speed);
+                this.setSpeed(speed);
+            },
             setPaused: paused => this.setPaused(paused),
             leave: () => this.leave(),
             skipHold: () => this.cutHold?.(),
@@ -840,19 +823,21 @@ export class ColosseumScene extends BaseScene {
      * The screen the camera may use, in canvas px: under the top bar, above
      * the scoreboard while a bout plays (and above the hop-in's order panel
      * while the bout waits on it), and left of the right-hand panel whenever
-     * one is up (the phase panel between bouts, the kit or the log). Over the
-     * Champion screen, or the whole strip when that is in the band under it.
+     * one is up (the phase panel between bouts, the kit or the log, the
+     * placement), and over the Champion screen. On a phone held upright the
+     * panels are under the canvas.
      */
-    private view(stage: 'ready' | 'watching'): { x: number; y: number; w: number; h: number } {
-        const watching = stage === 'watching';
-        if (this.championShot()) {
-            const { w, h } = this.canvasSize();
-            return { x: 0, y: HUD_TOP_PX, w, h: h - HUD_TOP_PX - championRoomPx(this.touch) };
-        }
-        const side = !watching || this.hud.panel() !== null ? HUD_SIDE_PANEL_PX : 0;
-        const bottom = watching ? HUD_SCOREBOARD_PX + (this.hud.hop() ? HUD_HOP_PANEL_PX : 0) : 16;
-        const canvas = this.canvasSize();
-        return { x: 0, y: HUD_TOP_PX, w: canvas.w - side, h: canvas.h - HUD_TOP_PX - bottom };
+    private view(stage: 'ready' | 'watching' | 'placing'): { x: number; y: number; w: number; h: number } {
+        return hudRoom(
+            {
+                stage: this.hud.champion() ? 'champion' : stage,
+                panel: this.hud.panel() !== null,
+                hop: this.hud.hop() !== null,
+                upright: this.touchDevice.isPortraitTouch(),
+                sideways: this.touchDevice.isPhoneSideways(),
+            },
+            this.canvasSize(),
+        );
     }
 
     /** The camera is on the gong: the Champion screen is up, with no Kit or Log open over it. */
@@ -875,10 +860,11 @@ export class ColosseumScene extends BaseScene {
         return this.view('watching');
     }
 
-    /** The camera's room changed (a panel opened or closed): re-fit. */
+    /** The camera's room changed (a panel opened or closed, the phone turned): re-fit. */
     private viewKey = '';
     private refitOnViewChange(): void {
-        const key = `${this.hud.stage()}:${this.hud.panel()}:${this.hud.hop() ? 1 : 0}:${this.hud.champion() ? championRoomPx(this.touch) : 0}`;
+        const held = this.touchDevice.isPortraitTouch() ? 'upright' : this.touchDevice.isPhoneSideways() ? 'sideways' : '';
+        const key = `${this.hud.stage()}:${this.hud.panel()}:${this.hud.hop() ? 1 : 0}:${held}`;
         if (key === this.viewKey) return;
         const first = this.viewKey === '';
         this.viewKey = key;
@@ -904,12 +890,7 @@ export class ColosseumScene extends BaseScene {
             ? championFrame(layout)
             : { x: layout.pit.x - margin, y: layout.pit.y - margin, w: layout.pit.w + margin * 2, h: layout.pit.h + margin * 2 };
         const world = { x: ground.x * TILE, y: ground.y * TILE, w: ground.w * TILE, h: ground.h * TILE };
-        const canvas = this.canvasSize();
-        const view =
-            stage === 'placing'
-                ? { x: 0, y: HUD_TOP_PX, w: canvas.w - PLACEMENT_PANEL_PX, h: canvas.h - HUD_TOP_PX - 16 }
-                : this.view(stage);
-        return fitCamera(world, view, BALANCE.colosseumPresenter.zoomSteps, canvas);
+        return fitCamera(world, this.view(stage), BALANCE.colosseumPresenter.zoomSteps, this.canvasSize());
     }
 
     /**
@@ -1835,6 +1816,7 @@ export class ColosseumScene extends BaseScene {
         this.hud.setPaused(paused);
     }
 
+    /** Play at `speed` from now on. Remembering it is the HUD action's (a press), not this. */
     private setSpeed(speed: ColosseumSpeed): void {
         this.speed = speed;
         this.presenter?.setSpeed(speed);
