@@ -17635,7 +17635,11 @@
                     "about": "Ha superado la incursión semanal en diez semanas distintas."
                 }
             },
-            "guild": "Gremio: {{guild}}"
+            "guild": "Gremio: {{guild}}",
+            "visit-home": {
+                "label": "Visitar su casa",
+                "name": "Visitar la casa de {{name}}"
+            }
         },
         "tradeSummary": {
             "empty": {
@@ -17769,6 +17773,9 @@
                 "rank": "Puntos de rango: +{{points}}.",
                 "practice": "Guardia de práctica: sin paga. La guardia con paga de hoy ya está hecha."
             }
+        },
+        "guild-corner": {
+            "stand-in": "{{species}} de {{player}}"
         },
         "guild_roll": {
             "title": "Registro de Gremios",

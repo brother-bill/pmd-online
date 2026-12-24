@@ -8,14 +8,16 @@ import type { DistrictStationDef } from './district-stations';
  * `DistrictStationDef`, and a station is a SERVICE: a keeper, a dialog of
  * its own, a Charter gate. Townsfolk who only say something, and points of
  * interest that only show something, have none of that — so they are their
- * own row, with exactly three things they can do (`InteractableResponse`):
+ * own row, with exactly four things they can do (`InteractableResponse`):
  *
  * - `talk` — one line out of an ordered list, in the story dialog (the DOM
  *   box: keyboard, gamepad and screen reader all reach it);
  * - `emote` — a row of the emote catalogue, on the scene's emote stage;
  * - `service` — open a station that ALREADY exists on the same map, so a
  *   townsfolk can send you to a real counter. Never a new service: anything
- *   that is a service is a station.
+ *   that is a service is a station;
+ * - `card` — the player card of somebody this body stands in for (a
+ *   guildmate in the hall's corner, doc 102 §4), which only the map knows.
  *
  * The rows are declared by the maps (and by a station's `StationSitter`); the
  * scene keeps them in an `InteractableRegistry` per visit and hands any key
@@ -108,7 +110,12 @@ export interface InteractableService {
     station: string;
 }
 
-export type InteractableResponse = InteractableTalk | InteractableEmote | InteractableService;
+/** Open the player card of whoever this body stands for: the map answers whose (`InteractableHost.openCard`). */
+export interface InteractableCard {
+    kind: 'card';
+}
+
+export type InteractableResponse = InteractableTalk | InteractableEmote | InteractableService | InteractableCard;
 
 /** One walk-up thing on a map that is not a counter. */
 export interface DistrictInteractable {
@@ -281,6 +288,8 @@ export interface InteractableHost {
     /** Persist a validated answer under the same ownership and save queue barrier. */
     recordChoice?(id: string, value: string, owned: () => boolean): Promise<boolean>;
     emote(key: string, emoteId: string): void;
+    /** Put up the player card a `card` row stands for; false when there is none. */
+    openCard?(key: string): boolean;
 }
 
 /**
@@ -304,6 +313,8 @@ export async function runInteractable(
         case 'emote':
             host.emote(key, response.emoteId);
             return true;
+        case 'card':
+            return host.openCard?.(key) ?? false;
         case 'talk': {
             const talks = registry.takeTalk(key);
             const line = pickTalkLine(response, {

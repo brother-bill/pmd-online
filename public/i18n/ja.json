@@ -17635,7 +17635,11 @@
                     "about": "10週にわたって、週替わりのレイドをクリアしました。"
                 }
             },
-            "guild": "ギルド：{{guild}}"
+            "guild": "ギルド：{{guild}}",
+            "visit-home": {
+                "label": "いえを たずねる",
+                "name": "{{name}}の いえを たずねる"
+            }
         },
         "tradeSummary": {
             "empty": {
@@ -17769,6 +17773,9 @@
                 "rank": "ランクポイント：+{{points}}。",
                 "practice": "れんしゅうの みはり：ほうしゅうなし。今日の ほうしゅうつきの みはりは もう終わっている。"
             }
+        },
+        "guild-corner": {
+            "stand-in": "{{player}}の {{species}}"
         },
         "guild_roll": {
             "title": "ギルドめいぼ",

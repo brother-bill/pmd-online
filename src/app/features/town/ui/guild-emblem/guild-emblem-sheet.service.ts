@@ -94,12 +94,27 @@ export class GuildEmblemSheetService {
         const key = `${kind}:${cell}:${size}:${color}`;
         const known = this.parts.get(key);
         if (known !== undefined) return known;
-        const drawn = this.draw(image, cell, size, color);
+        const drawn = this.url(this.draw(image, cell, size, color));
         this.parts.set(key, drawn);
         return drawn;
     }
 
-    private draw(image: HTMLImageElement, cell: number, size: GuildEmblemArtSize, color: GuildEmblemColor): string | null {
+    /**
+     * The same part as a canvas of its own, for a picture put together from
+     * several (`guild-banner.ts`); null as `part` is. Not kept: the caller
+     * keeps what it made of it.
+     */
+    partCanvas(kind: GuildEmblemStripKind, cell: number, size: GuildEmblemArtSize, color: GuildEmblemColor): HTMLCanvasElement | null {
+        const image = this.images.get(`${kind}:${size}`);
+        if (!image || cell < 0 || cell >= GUILD_EMBLEM_STRIP_CELLS[kind]) return null;
+        return this.draw(image, cell, size, color);
+    }
+
+    private url(canvas: HTMLCanvasElement | null): string | null {
+        return canvas?.toDataURL('image/png') ?? null;
+    }
+
+    private draw(image: HTMLImageElement, cell: number, size: GuildEmblemArtSize, color: GuildEmblemColor): HTMLCanvasElement | null {
         try {
             const canvas = document.createElement('canvas');
             canvas.width = size;
@@ -111,7 +126,7 @@ export class GuildEmblemSheetService {
             const pixels = context.getImageData(0, 0, size, size);
             recolorGuildEmblemPixels(pixels.data, color);
             context.putImageData(pixels, 0, 0);
-            return canvas.toDataURL('image/png');
+            return canvas;
         } catch {
             // A tainted canvas (a CDN that dropped its CORS header) cannot be
             // read back: this part stays the vector drawing.
