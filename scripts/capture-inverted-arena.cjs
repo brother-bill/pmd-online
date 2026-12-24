@@ -150,7 +150,8 @@ const DEVICES = {
 };
 (async () => {
     fs.mkdirSync(OUT, { recursive: true });
-    await Promise.all(Object.entries(DEVICES).map(async ([name, { viewport, args, extra }]) => {
+    // One browser at a time: each is about a hundred processes and threads.
+    for (const [name, { viewport, args, extra }] of Object.entries(DEVICES)) {
         const browser = await chromium.launch({ args: ['--mute-audio', '--disable-dev-shm-usage', ...args] });
         try {
             await shoot(await run(browser, name, viewport, extra), name);
@@ -160,5 +161,5 @@ const DEVICES = {
         } finally {
             await browser.close();
         }
-    }));
+    }
 })();
