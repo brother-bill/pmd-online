@@ -244,6 +244,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`capture-home-swatch-drop.cjs`](capture-home-swatch-drop.cjs) | The nine 2D walls and floors with no strip (#7148 item 5): `before` on the old build shoots the Bag's Wall & floor list, each of the five named swatches applied and the bare dome and hut; `after` reopens that save on the new build (two walls retired, three floors kept). The before sheet is `docs/art/home-surfaces/dropped/before.png` |
 | [`capture-home-yard.cjs`](capture-home-yard.cjs) | The home yard at noon and at night, in 2D and 3D |
 | [`capture-boss-arenas.cjs`](capture-boss-arenas.cjs) | Every boss arena's scene and fight camera at 16:9, 4:3, 21:9 and a portrait phone (`records/review/boss-arena-framing/README.md`) |
+| [`capture-inverted-arena.cjs`](capture-inverted-arena.cjs) | Giratina's inverted arena as it is and as three clearer mock-ups, desktop and phone (`docs/design/previews/giratina-arena/README.md`) |
 | [`capture-camp-3d-table.cjs`](capture-camp-3d-table.cjs) | The 3D yard at 2560×1440: a driftwood table a crate high and a candle on its top |
 | [`capture-wares-stall.cjs`](capture-wares-stall.cjs) | Sudowoodo's stall on a camp in 3D and 2D at any viewport, the Wares prompt up, and (with `square`) the square where it stood |
 | [`capture-house-v2.cjs`](capture-house-v2.cjs) | The V2 house on the Luminous Spring camp, before and after, by day and by night |
