@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { DOCUMENT } from '@angular/common';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { type InputAction } from '../../../shared/config/input-bindings.config';
+import { UiSettingsService } from '../ui-settings/ui-settings.service';
 import { InputBindingsService } from './input-bindings.service';
 import { padFamilyOf, padGlyph, type PadFamily } from './pad-glyphs';
 import { padButtonName, padNamesJoined } from '../../../shared/lib/controls-labels/controls-labels';
@@ -85,9 +86,20 @@ export class InputDeviceService {
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
     private readonly bindings = inject(InputBindingsService);
+    private readonly uiSettings = inject(UiSettingsService);
     private readonly current = signal<InputDevice>('keyboard');
     readonly device = this.current.asReadonly();
     readonly isTouch = computed(() => this.device() === 'touch');
+    /**
+     * The device a prompt in the WORLD names its control for (`worldPrompt`):
+     * `device`, except that a touch with the touch buttons hidden by their
+     * shortcut reads as the keyboard. The deck's button is not on screen
+     * then, and the player who hid it did so with a key.
+     */
+    readonly promptDevice = computed<InputDevice>(() =>
+        this.device() === 'touch' && this.uiSettings.touchButtonsHidden() ? 'keyboard' : this.device(),
+    );
+    private beforePress: InputDevice = 'keyboard';
     private readonly family = signal<PadFamily>('xbox');
     /**
      * The printing of the hardware pad the player last pressed something on
@@ -133,6 +145,16 @@ export class InputDeviceService {
         for (const listener of this.inputListeners) listener(at);
     }
 
+    /**
+     * The device in use before the key or pad press being handled, its held
+     * modifiers included: the press itself has already switched `device` by
+     * the time a shortcut hears it. On Auto that is whether the touch deck
+     * was up when the player pressed (`TouchButtonsShortcutComponent`).
+     */
+    deviceBeforePress(): InputDevice {
+        return this.beforePress;
+    }
+
     /** Mounted by the app, including before Phaser/menu startup. */
     start(): void {
         const win = this.document.defaultView;
@@ -148,6 +170,7 @@ export class InputDeviceService {
         const key = (event: KeyboardEvent) => {
             if (!event.isTrusted) return;
             this.stampInput();
+            if (startsPress(event)) this.beforePress = this.device();
             if (softKeyboardKey(event)) return;
             if (touchFirst() && this.device() === 'touch' && acceptsTypedText(event.target)) return;
             this.use('keyboard');
@@ -201,6 +224,7 @@ export class InputDeviceService {
         this.frames = step.frames;
         if (step.touched) {
             this.family.set(padFamilyOf(step.touched.pad.id));
+            this.beforePress = this.device();
             this.use('gamepad');
         }
         if (step.held) this.stampInput();
@@ -211,14 +235,16 @@ export class InputDeviceService {
         return this.device() === 'touch' ? touch : this.device() === 'gamepad' ? gamepad : keyboard;
     }
 
-    shortcut(keys: readonly string[], buttons: readonly number[]): string {
+    /** The key or pad button to press on `device` (the one in use by default); nothing on touch. */
+    shortcut(keys: readonly string[], buttons: readonly number[], device: InputDevice = this.device()): string {
+        if (device === 'touch') return '';
+        if (device === 'gamepad') return buttons.map(button => this.padGlyph(button)).join('/');
         const names: Record<string, string> = {
             arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→',
             enter: 'Enter', escape: 'Esc', backspace: 'Backspace', space: 'Space',
             pageup: 'PgUp', pagedown: 'PgDn', delete: 'Del',
         };
-        const key = keys[0]?.split('+').map(part => names[part] ?? part.toUpperCase()).join('+') ?? '';
-        return this.choose(key, buttons.map(button => this.padGlyph(button)).join('/'));
+        return keys[0]?.split('+').map(part => names[part] ?? part.toUpperCase()).join('+') ?? '';
     }
 
     /** A pad button as text, in the printing of the pad in use (`padFamily`). */
@@ -263,10 +289,12 @@ export class InputDeviceService {
      * lettered as the deck letters it (`TOUCH_DECK_FAMILY`): `[Ⓧ] To
      * Pokémon Square`. A prompt ON a control (a button's own label) stays
      * `prompt` / `boundPrompt`, bare on touch, where the control is the
-     * thing you press.
+     * thing you press. With the buttons hidden by their shortcut there is
+     * no such button, so it names the key (`promptDevice`).
      */
     worldPrompt(label: string, keys: readonly string[], buttons: readonly number[]): string {
-        if (this.device() !== 'touch') return this.prompt(label, keys, buttons);
+        const device = this.promptDevice();
+        if (device !== 'touch') return formatBoundPrompt(this.shortcut(keys, buttons, device), label);
         const button = buttons[0];
         return formatBoundPrompt(button === undefined ? '' : padGlyph(button, TOUCH_DECK_FAMILY), label);
     }
@@ -284,4 +312,20 @@ export class InputDeviceService {
  */
 function softKeyboardKey(event: KeyboardEvent): boolean {
     return event.isComposing || event.key === 'Unidentified' || event.keyCode === 229;
+}
+
+/**
+ * Does this keydown begin a press, rather than repeat one or land on
+ * modifiers already held? Shift, then X with Shift down, is one press that
+ * began at Shift.
+ */
+function startsPress(event: KeyboardEvent): boolean {
+    if (event.repeat) return false;
+    const held: readonly (readonly [boolean, string])[] = [
+        [event.shiftKey, 'Shift'],
+        [event.ctrlKey, 'Control'],
+        [event.altKey, 'Alt'],
+        [event.metaKey, 'Meta'],
+    ];
+    return !held.some(([down, key]) => down && key !== event.key);
 }

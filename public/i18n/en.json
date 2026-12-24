@@ -2061,7 +2061,7 @@
                 "material": "material"
             },
             "learn": {
-                "scroll-haul": "You have not learned this recipe yet. Kecleon's workshop shelf sells its recipe scroll, and a clear in {{biomes}} dungeons can turn one up.",
+                "scroll-haul": "You have not learned this recipe yet. The Workshop shelf at Sudowoodo Wares sells its recipe scroll, and a clear in {{biomes}} dungeons can turn one up.",
                 "rank": "You have not learned this recipe yet. You learn it on reaching {{rank}} rank.",
                 "story": "You have not learned this recipe yet. You learn it as the story goes on."
             },
@@ -2070,10 +2070,11 @@
                 "craft": "craft it under {{stations}}",
                 "haul": "clears in {{biomes}} dungeons",
                 "fishing": "fishing at the pond",
-                "workshop": "Kecleon's workshop shelf",
+                "workshop": "the Workshop shelf at Sudowoodo Wares",
                 "shop": "Kecleon's counter",
                 "dungeon": "dungeon floors",
-                "garden": "your garden"
+                "garden": "your garden",
+                "wares": "Sudowoodo Wares"
             },
             "biomes-more": "{{list}} and {{more}} more",
             "biome": {
@@ -8287,6 +8288,11 @@
                     "stick": "Stick",
                     "dpad": "D-pad"
                 },
+                "touchButtons": {
+                    "show": "Show buttons",
+                    "shown": "Touch buttons shown",
+                    "hidden": "Touch buttons hidden"
+                },
                 "faceLayout": {
                     "label": "Touch button layout",
                     "hint": "Where X, Y, A and B sit on the touch buttons. Each button keeps its letter and what it does.",
@@ -9029,7 +9035,8 @@
             },
             "row": {
                 "town": "Usable",
-                "town_aria": "usable in town"
+                "town_aria": "usable in town",
+                "held_by": "Held by {{name}}"
             }
         },
         "shop": {
@@ -12027,7 +12034,8 @@
                 "dungeonBag": "Open the bag",
                 "bagSort": "Sort the bag",
                 "audioMute": "Mute or unmute all sound",
-                "performanceOverlay": "Show or hide performance"
+                "performanceOverlay": "Show or hide performance",
+                "touchButtons": "Show or hide the touch buttons"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -13626,6 +13634,22 @@
                     "defeated": "Defeated foe",
                     "own": "Yours",
                     "opponent": "Opponent"
+                }
+            },
+            "own": {
+                "title": "Bring your own",
+                "count": "{{count}} can come now",
+                "hint": "One a run. A copy of it fights at your army's level with its own moves, and your Pokémon risks nothing.",
+                "nobody": "None of your Pokémon can come at this pick.",
+                "failed": "Your Pokémon couldn't be read. Close this and try again.",
+                "refusal": {
+                    "spent": "This run already has one of yours",
+                    "legend": "Legendary and Mythical Pokémon can't come",
+                    "size": "Too big for this pick; bigger ones can come later in the run",
+                    "army": "One like it is already in your army",
+                    "card": "One like it is already on this card",
+                    "sprite": "It has no sprites to fight with yet",
+                    "moves": "It knows no attack it would use here"
                 }
             },
             "hearts": "Hearts {{n}} of {{max}}",
@@ -18969,6 +18993,7 @@
             "use": "Use…",
             "use-aria": "Use the {{item}} on a Pokémon",
             "menu_hint": "Tap, Enter or Ⓐ to use it on a Pokémon.",
+            "menu_hint_take": "Tap, Enter or Ⓐ to take it back into the bag.",
             "in-party": "(party)",
             "no-roster": "No Pokémon on your team yet.",
             "left": {
@@ -21123,6 +21148,8 @@
                 "stranded": "Nobody on your team is left standing in the dungeon. Your team was sent back...",
                 "awaiting-return": "{{name}} lost connection. Your run waits up to {{minutes}} minutes for your team to come back...",
                 "caught-up": "You caught up with your team!",
+                "fell-behind": "{{name}} fell behind, and will catch up with you on the next floor.",
+                "went-home": "{{name}} went back to town. In a party, each player brings only their leader.",
                 "peer-defeated": "A teammate defeated {{name}}!",
                 "strike-lost": "{{name}}'s move didn't go through!",
                 "throw-lost": "{{name}}'s {{item}} throw didn't go through!",

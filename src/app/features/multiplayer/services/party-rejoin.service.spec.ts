@@ -1131,6 +1131,11 @@ describe('PartyRejoinService', () => {
             TestBed.tick();
         }
 
+        // A page that is kept closes Dexie's change channel too, and only the
+        // page's return opens it again. Specs share one process, so a hide
+        // left open here failed the next file that writes a real database.
+        afterEach(() => pageTransition('pageshow', true));
+
         it('says goodbye to the party on pagehide, and keeps the code for the reload', () => {
             session.joinParty('QK7PW3');
             session.peerAppears();

@@ -71,9 +71,10 @@ export function isNeverCraftable(itemId: string): boolean {
  * One place an ingredient comes from.
  * - `haul`     — a clear in a dungeon with one of these theme tags (doc 53 §2.1)
  * - `fishing`  — the pond's flotsam (doc 53 §2.2)
- * - `workshop` — Kecleon's workshop shelf (doc 53 §2.3)
+ * - `workshop` — the Workshop shelf at Sudowoodo Wares (doc 53 §2.3)
  * - `craft`    — made at one of these stations
- * - `shop`     — Kecleon's everyday counter, or its garden shelf (the cans)
+ * - `shop`     — Kecleon's everyday counter
+ * - `wares`    — the garden shelf at Sudowoodo Wares (the watering cans)
  * - `dungeon`  — picked up on a dungeon floor
  * - `garden`   — the player's own plot: a picked bloom, a clover patch's
  *                Lucky Clover, a Combee's Honey (doc 31 v2)
@@ -84,6 +85,7 @@ export type MaterialSource =
     | { kind: 'workshop' }
     | { kind: 'craft'; stations: readonly CraftStationId[] }
     | { kind: 'shop' }
+    | { kind: 'wares' }
     | { kind: 'dungeon' }
     | { kind: 'garden' };
 
@@ -115,9 +117,10 @@ export function materialSources(itemId: string): MaterialSource[] {
     if (WORKSHOP_MATERIALS.includes(itemId) || WORKSHOP_TOOLS.includes(itemId)) sources.push({ kind: 'workshop' });
     const def = getItemDef(itemId);
     const counter = def !== undefined && def.shopWeight > 0 && !['furniture', 'tm', 'material', 'tool'].includes(def.category);
+    if (counter) sources.push({ kind: 'shop' });
     // The watering cans are never in a roll: the Wares counter's garden
     // shelf always offers the next one up (`gardenShelf`).
-    if (counter || itemId === WATERING_CAN_ID || GARDEN_CAN_IDS.includes(itemId)) sources.push({ kind: 'shop' });
+    if (itemId === WATERING_CAN_ID || GARDEN_CAN_IDS.includes(itemId)) sources.push({ kind: 'wares' });
     if (def?.floorLoot) sources.push({ kind: 'dungeon' });
     if (GARDEN_GROWN.has(itemId)) sources.push({ kind: 'garden' });
     return sources;

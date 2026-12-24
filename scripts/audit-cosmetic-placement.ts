@@ -56,6 +56,7 @@ import type { AccessoryDefinition, AccessoryPose, AccessorySlot, CosmeticBodyFit
 import { accessoryArt, lensCut } from '../src/app/shared/lib/sprites/eyewear-lenses.ts';
 import type { AccessoryArt, LensColumns } from '../src/app/shared/lib/sprites/eyewear-lenses.ts';
 import { encodeBodyFit, FIT_SLOTS } from '../src/app/shared/lib/sprites/cosmetic-fit.ts';
+import { substituteVariantOf } from '../src/app/shared/lib/sprites/substitute-doll.ts';
 import { NECK_SHARE } from '../src/app/shared/lib/sprites/body-joints.ts';
 import { PMD_DIRECTIONS } from '../src/app/shared/lib/grid/grid-util.ts';
 
@@ -133,7 +134,9 @@ async function bodiesOf(cache: AssetCache, dexNo: number): Promise<BodyRef[]> {
     if (!manifest?.variants) return [];
     const ids = Object.keys(manifest.variants);
     // `default_variant` is not always one of the keys: the game's pick falls back to the first.
-    const def = manifest.default_variant && manifest.variants[manifest.default_variant] ? manifest.default_variant : ids[0];
+    // The Substitute's default is the doll, as `baseVariantId` picks it.
+    const def = substituteVariantOf({ id, variants: manifest.variants })
+        ?? (manifest.default_variant && manifest.variants[manifest.default_variant] ? manifest.default_variant : ids[0]);
     const out: BodyRef[] = [];
     for (const variantId of ids) {
         const variant = manifest.variants[variantId];
