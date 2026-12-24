@@ -8,7 +8,7 @@
     <!-- The camp's 3D view (#3303, B3D-10), in place under the HUD: up
          while the camp is shown in 3D, interrupted, or offered again after
          a failure (the host then only declares the dock's "3D view"). -->
-    @if (camp3dWalk.isOpen() || camp3dWalk.interrupted() || camp3dWalk.offered()) {
+    @if (camp3dWalk.coming() || camp3dWalk.isOpen() || camp3dWalk.interrupted() || camp3dWalk.offered()) {
         <app-camp-3d-walk-host />
     }
     <!-- colo3d lane: the Colosseum in 3D, in place under the HUD. -->

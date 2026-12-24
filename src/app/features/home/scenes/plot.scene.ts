@@ -1158,6 +1158,7 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override onDistrictPreload(): void {
+        if (!this.roomScene) this.camp3dWalk.announce();
         // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the
         // animated plot props (A6) and the structure sheet read their
         // geometry from here. The terrain's own map and painting are NOT

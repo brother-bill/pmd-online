@@ -23,11 +23,13 @@ import { Camp3dWalkHostComponent } from './camp-3d-walk-host.component';
 async function render() {
     const open = signal(true);
     const offered = signal(true);
+    const coming = signal(false);
     const interrupted = signal(false);
     const binding = signal('J');
     const walk = {
         isOpen: open,
         offered,
+        coming,
         interrupted,
         to3d: vi.fn(),
         contextLost: vi.fn(),
