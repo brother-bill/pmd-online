@@ -9,10 +9,9 @@ import { RestaurantResultsComponent } from './restaurant-results.component';
 import type { RestaurantResultsData, RestaurantResultsRun } from './restaurant-results.model';
 
 /**
- * The day result's pay lines (doc 45 §16.4). A run day's share is held by
- * Spinda, not paid, and a player who read only "banked" waited for Poké
- * that never came (Discord #bugs 2026-12-18). While the run goes on, the
- * card says what pays the bank; once the run has ended, it says what it paid.
+ * The day result's pay lines (doc 45 §16.4): what went into the wallet as
+ * the day closed, the sum on the day that adds the run's bonus, and what the
+ * run has paid. Every amount carries the shops' coin (owner, 2026-12-24).
  */
 describe('RestaurantResultsComponent pay lines', () => {
     afterEach(() => TestBed.resetTestingModule());
@@ -21,8 +20,8 @@ describe('RestaurantResultsComponent pay lines', () => {
         share: 120,
         capped: 0,
         fresh: true,
-        paid: 0,
-        bank: 340,
+        paid: 120,
+        runTotal: 340,
         run: null,
         stale: 0,
         starItem: null,
@@ -66,31 +65,67 @@ describe('RestaurantResultsComponent pay lines', () => {
 
     function payLines(payout: RestaurantPayout, status: RestaurantResultsRun['status'] | null): string[] {
         const host = render(payout, status);
-        return [...host.querySelectorAll('.pay p')].map(p => p.textContent?.trim() ?? '');
+        return [...host.querySelectorAll('.pay p')].map(p => p.textContent?.replace(/\s+/g, ' ').trim() ?? '');
     }
 
-    it('says the share is held, how much, and what pays it while the run goes on', () => {
+    it('says what went into the wallet, what the run has paid, and when a day pays', () => {
         expect(payLines(PAYOUT, 'on')).toEqual([
-            'story.restaurant.results.banked',
-            'story.restaurant.results.bank',
+            '💰 story.restaurant.results.paidRun',
+            '💰 story.restaurant.results.runSoFar',
             'story.restaurant.results.whenPaid',
         ]);
     });
 
+    it('does not repeat a first day’s pay as the run’s', () => {
+        expect(payLines({ ...PAYOUT, runTotal: 120 }, 'on')).toEqual([
+            '💰 story.restaurant.results.paidRun',
+            'story.restaurant.results.whenPaid',
+        ]);
+    });
+
+    it('gives the sum on the day that adds the bonus for finishing day 10, and on no other', () => {
+        const over = { total: 1200, earned: 1000, completed: true, newBestRun: false };
+        const bonus = { ...PAYOUT, paid: 320, runTotal: null, run: over };
+        expect(payLines(bonus, 'complete')).toEqual([
+            '💰 story.restaurant.results.paidRun',
+            '💰 story.restaurant.results.rate',
+            '💰 story.restaurant.results.runPaid',
+        ]);
+    });
+
+    it('gives what an earlier run was owed its own line, never as a reason for the day’s pay', () => {
+        const lines = payLines({ ...PAYOUT, paid: 150, stale: 30 }, 'on');
+        expect(lines).toContain('💰 story.restaurant.results.stale');
+        expect(lines).not.toContain('💰 story.restaurant.results.rate');
+    });
+
+    it('says so when the wallet could not be written, and claims no Poké that is not there', () => {
+        expect(payLines({ ...PAYOUT, late: true, stale: 30 }, 'on')).toEqual([
+            '💰 story.restaurant.results.late',
+            'story.restaurant.results.whenPaid',
+        ]);
+    });
+
+    it('hides the coin from a screen reader, which hears the word', () => {
+        const coins = [...render(PAYOUT, 'on').querySelectorAll('.coin')];
+        expect(coins.length).toBeGreaterThan(0);
+        expect(coins.every(coin => coin.getAttribute('aria-hidden') === 'true')).toBe(true);
+    });
+
     it('says what the run paid once it has ended, with no promise of later pay', () => {
         const lines = payLines(
-            { ...PAYOUT, bank: null, paid: 368, run: { pay: 368, banked: 460, mult: 0.8, completed: false, newBestRun: false } },
+            { ...PAYOUT, runTotal: null, run: { total: 460, earned: 460, completed: false, newBestRun: false } },
             'lost',
         );
-        expect(lines).toEqual(['story.restaurant.results.lastShare', 'story.restaurant.results.runPaid']);
+        expect(lines).toEqual(['💰 story.restaurant.results.paidRun', '💰 story.restaurant.results.runPaid']);
     });
 
     describe('the Weekly Shift (§20.3)', () => {
-        const WEEKLY: RestaurantPayout = { ...PAYOUT, bank: null, paid: 120, weekly: { kept: true, newBest: true, best: { takings: 120, served: 4 } } };
+        const WEEKLY: RestaurantPayout = { ...PAYOUT, runTotal: null, weekly: { kept: true, newBest: true, best: { takings: 120, served: 4 } } };
 
         it('says what the first try paid, and your best of the week', () => {
             expect(payLines(WEEKLY, null)).toEqual([
-                'story.restaurant.results.paid',
+                '💰 story.restaurant.results.paid',
                 'story.restaurant.weekly.newBest',
                 'story.restaurant.weekly.best',
             ]);

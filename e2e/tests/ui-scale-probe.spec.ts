@@ -175,7 +175,9 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   on screen with nothing scrolled, every control where a finger reaches
  *   it, the phone floors): the start, the next bout, the Kit, the placement
  *   and its grid (short, off the stick and A), the pouch, a seed's target,
- *   taking control, the order, the result. The Spoils, the stall, the
+ *   taking control, the order, the paused scoreboard, the result; and the
+ *   top bar's own row between START and the sheets (`expectColosseumBar`).
+ *   The Spoils, the stall, the
  *   longest recruit there is, eight (`expectPickerSheet`), and the Final's
  *   placement with its bet are staged by `colosseumStageLastRecruit` rather
  *   than fought for.
@@ -1511,26 +1513,39 @@ async function expectPickerSheet(page: Page, where: string, offers: number): Pro
 /**
  * One of the Colosseum's other panels as a sheet on a phone held upright (doc
  * 64 polish, finding 1: 8px text and 19 to 23px buttons in the strip). It
- * stands under the canvas and the deck's L / START / R row, `pinned` is wholly
+ * stands under the canvas, the deck's L / START / R row and the top bar, `pinned` is wholly
  * drawn with nothing scrolled, nothing runs off the side, every control is
  * where a finger reaches it, no target is under 44px and no text under 14px.
  */
 async function expectColosseumSheet(page: Page, where: string, testId: string, pinned: readonly string[]): Promise<Locator> {
     const at = `portrait phone, ${where}`;
-    const root = page.locator(BAND_SHEET.root).last();
+    // The sheet in front: the scoreboard's stays mounted, stepped aside, under the others.
+    const front = { ...BAND_SHEET, root: `${BAND_SHEET.root}:has(.colosseum-sheet:not(.away))` };
+    const root = page.locator(front.root);
     const sheet = root.getByTestId(testId);
     await expect(sheet, `${at}: a sheet`).toBeVisible({ timeout: 30_000 });
     const box = (await root.locator('.colosseum-sheet').boundingBox())!;
-    const start = (await page.locator('.pill.start').boundingBox())!;
-    expect(box.y, `${at}: under the canvas and START`).toBeGreaterThanOrEqual(start.y + start.height);
-    expect(await cutOffParts(page, at, pinned.map(id => `[data-testid="${id}"]`), BAND_SHEET.root), 'with nothing scrolled').toEqual([]);
+    const bar = await expectColosseumBar(page, at);
+    expect(box.y, `${at}: under the top bar`).toBeGreaterThanOrEqual(bar.y + bar.height - 0.5);
+    expect(await cutOffParts(page, at, pinned.map(id => `[data-testid="${id}"]`), front.root), 'with nothing scrolled').toEqual([]);
     expect(
         await root.evaluate(el => [...el.querySelectorAll('*')].filter(n => getComputedStyle(n).overflowX === 'auto' && n.scrollWidth > n.clientWidth + 1).map(n => n.className)),
         `${at}: nothing runs off the side`,
     ).toEqual([]);
-    expect(await phoneFloorFaultLines(page, at, BAND_SHEET), '44px targets, no text under 14px').toEqual([]);
-    expect(await unreachableControls(page, at, '.colosseum-sheet', BAND_SHEET.root)).toEqual([]);
+    expect(await phoneFloorFaultLines(page, at, front), '44px targets, no text under 14px').toEqual([]);
+    expect(await unreachableControls(page, at, '.colosseum-sheet', front.root)).toEqual([]);
     return sheet;
+}
+
+/** The Colosseum's top bar on a phone held upright: a row under START, off the picture, held to the same floors. Its box. */
+async function expectColosseumBar(page: Page, at: string): Promise<{ y: number; height: number }> {
+    const surface = { ...BAND_SHEET, root: `${BAND_SHEET.root}:has(.colosseum-bar)` };
+    const box = (await page.locator('.colosseum-bar').boundingBox())!;
+    const start = (await page.locator('.pill.start').boundingBox())!;
+    expect(box.y, `${at}: the top bar is under the canvas and START`).toBeGreaterThanOrEqual(start.y + start.height);
+    expect(await phoneFloorFaultLines(page, `${at}, the top bar`, surface), '44px targets, no text under 14px').toEqual([]);
+    expect(await page.getByTestId('colosseum-hud').locator('button, .strip, .panel').count(), `${at}: nothing over the picture`).toBe(0);
+    return box;
 }
 
 /** Where the story box is held clear of the touch deck: two phones upright, one sideways. */
@@ -2001,13 +2016,29 @@ test.describe('portrait phone, 390x844', () => {
         await order.locator('button.move:not([aria-disabled="true"])').first().tap();
         const card = page.locator(BAND_SHEET.root).getByTestId('move-preview');
         await expect(card).toBeVisible();
-        const [cardBox, orderBox] = [(await card.boundingBox())!, (await order.boundingBox())!];
+        // Over the bar as well, so Pause under it still takes a finger (below).
+        const [cardBox, barBox] = [(await card.boundingBox())!, (await page.locator('.colosseum-bar').boundingBox())!];
         expect(cardBox.y).toBeGreaterThanOrEqual(0);
-        expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(orderBox.y);
+        expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(barBox.y);
+
+        // ── the scoreboard with the pause card under it, off the stick and A ──
+        await page.getByTestId('colosseum-pause-toggle').tap();
         await page.getByTestId('colosseum-hop-release').tap();
+        const board = ['colosseum-turn', 'colosseum-speed-1', 'colosseum-speed-2', 'colosseum-speed-3', 'colosseum-paused', 'colosseum-resume'];
+        await expectColosseumSheet(page, 'the paused scoreboard', 'colosseum-scoreboard', board);
+        const boardBox = (await page.locator('.bout.colosseum-sheet').boundingBox())!;
+        for (const control of ['.stick-base', '.diamond']) {
+            expect((await page.locator(control).boundingBox())!.y, `${control} is clear of the scoreboard`).toBeGreaterThanOrEqual(boardBox.y + boardBox.height);
+        }
+        // The smallest phone, where it takes the band: the same floors, nothing cut off.
+        await page.setViewportSize({ width: 360, height: 640 });
+        await expect.poll(async () => (await page.locator('#game-container canvas').boundingBox())!.height, { message: 'the strip is refitted, 16:9 at this size' }).toBeCloseTo((360 * 9) / 16, 0);
+        await expectColosseumSheet(page, 'the paused scoreboard at 360x640', 'colosseum-scoreboard', board);
+        await page.setViewportSize(VIEWPORT);
 
         // ── the bout plays out, and its result ──
         await page.getByTestId('colosseum-speed-3').tap();
+        await page.getByTestId('colosseum-resume').tap();
         await expectColosseumSheet(page, 'the result', 'colosseum-result', ['colosseum-result-line', 'colosseum-continue']);
         await page.getByTestId('colosseum-continue').tap();
         const picker = page.getByTestId('colosseum-army-picker');

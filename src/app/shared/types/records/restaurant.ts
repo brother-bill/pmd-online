@@ -46,7 +46,18 @@ export interface RestaurantRecordOf<Checkpoint> {
     // ── the run (§13.4) ──
     /** Newest first, at most `checkpointsKept`. */
     runs?: Checkpoint[];
+    /**
+     * Banks from before each day paid as it closed (2026-12-24). Only read:
+     * the next walk into the café pays each in full (`payOldBanks`).
+     */
     bank?: RestaurantBank[];
+    /** What each run has earned so far, one per run id, until the run ends; the newest `runPayKept`. */
+    runPay?: RestaurantRunPay[];
+    /**
+     * Pay on the ledger that may not have reached the wallet yet: written in
+     * the same mutation as the pay-once key, gone once the credit has landed.
+     */
+    owed?: RestaurantOwed[];
     runsCompleted?: number;
     // ── rewards (§16.4) — R14 and R16 fill these; they ride the record from v1 ──
     quests?: { dayKey: string; progress: Record<string, number>; claimed: string[] };
@@ -66,15 +77,28 @@ export interface RestaurantWeekly {
     paid: boolean;
 }
 
-/** A run's bank on this player's save — one per run id, until the run pays. */
+/** What a run's settled days have earned, each paid in full as it closed. */
+export interface RestaurantRunPay {
+    runId: string;
+    /** The days' shares, summed: what the bonus for finishing day 10 is counted on. */
+    earned: number;
+}
+
+/** One payment on its way to the wallet. `id` is its receipt there (`owedPokeFlag`). */
+export interface RestaurantOwed {
+    id: string;
+    amount: number;
+}
+
+/** A run's bank, as saves held it before each day paid as it closed. */
 export interface RestaurantBank {
     runId: string;
     days: RestaurantBankDay[];
-    /** Game day key the bank was opened on — the 7-day stale rule reads it. */
+    /** Game day key the bank was opened on. */
     since: string;
 }
 
-/** One banked day of a run (§16.4): the share the day earned you, paid at the run's end. */
+/** One banked day of a run: the share the day earned. */
 export interface RestaurantBankDay {
     day: number;
     share: number;

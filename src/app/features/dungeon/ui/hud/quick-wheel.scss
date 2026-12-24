@@ -14,6 +14,12 @@
  * A compass is `.spoke.up/.right/.down/.left` anchored to the edges of its
  * containing block: the whole `.wheel` for the move wheel, and each of the
  * item wheel's two `.diamond` boxes, so its percentages are of that box.
+ *
+ * That compass on the screen's edges is where a wheel starts, and what a
+ * phone and a very small window keep. On a computer `quick-wheel-fit.ts`
+ * then pulls the cards together into the room between the HUD's panels and
+ * sets `.fitted` (the last block here), so they cover none of them (owner
+ * 2026-12-24).
  */
 @use 'sass:math';
 @use './dungeon-hud-chrome' as chrome;
@@ -154,7 +160,17 @@
        brand button's. The rest rules above outweigh the button's base. */
     --lib-game-btn-bg: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
     --lib-game-btn-border-color: var(--dhud-frame-soft);
+    /* Solid under the mouse too: the cards stand mid-screen, where the
+       pointer rests, and the library's wash let the floor through the text. */
+    --lib-game-btn-bg-hover: var(--dhud-panel-top);
+    --lib-game-btn-bg-active: var(--dhud-panel-top);
     --lib-game-btn-min-height: 0px;
+}
+/* A card opens where it stands. The button eases its transform, which here is
+   the card's anchor, so the fit's change of anchor slid the cards into place
+   over the wheel's first frames. Two classes, to outweigh the button's own. */
+.wheel .spoke {
+    transition: none;
 }
 .spoke.empty {
     border-color: rgba(255, 255, 255, 0.25);
@@ -190,8 +206,9 @@
 .key {
     /* Arrows and the circled pad letters (ⒶⒷⓍⓎ) are not in
        Pokemon-MD, so this line is drawn by the fallback face and
-       states its own box. */
-    font-size: 0.8em;
+       states its own box. Like every small line here, 14px at least: only
+       a phone or a small window at a reduced UI size gets near it. */
+    font-size: max(14px, 0.8em);
     line-height: 1.25;
     color: var(--pmd-gold-bright);
 }
@@ -203,9 +220,31 @@
     /* The middle of the compass is the one place a spoke never
        reaches; 30% keeps it clear of the left/right cards on the
        narrowest screen the app supports (320px). */
-    width: min(16em, 30%);
-    font-size: 0.8em;
+    width: max-content;
+    max-width: min(16em, 30%);
+    /* On the HUD panel's own dark fill, as wide as its words: bare white
+       text was lost on a snow floor (owner 2026-12-24). */
+    box-sizing: border-box;
+    padding: 0.25em 0.7em;
+    border-radius: 0.6em;
+    border: max(1px, calc(1em / 14)) solid var(--dhud-frame-soft);
+    background: var(--dhud-panel-bg);
+    font-size: max(14px, 0.8em);
     line-height: 1.25;
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--dhud-text);
     text-align: center;
+}
+/* Placed by quick-wheel-fit.ts: each card and the hint by its middle, in px
+   of the wheel's box (inline left and top), at the widths it chose. */
+.wheel.fitted .spoke,
+.wheel.fitted .hint {
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+}
+.wheel.fitted .spoke {
+    width: var(--wheel-card-w);
+}
+.wheel.fitted .hint {
+    max-width: var(--wheel-hint-w);
 }

@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { EFFECT_DEPTH_OVER, EFFECT_DEPTH_UNDER } from '../../dungeon/lib/particle/particle-loader.service';
+import { SHADOW_TEXTURE } from '../../../shared/lib/pokemon-sprite/shadow-art';
 import { FIGHTER_DEPTH } from '../scenes/colosseum-presenter';
-import { BANDS, FIGHTER_NAME_PREFIX, TEXTURE_KEYS, ownerOf, readMirror, type MirrorObject } from './colosseum-3d-mirror';
+import { BANDS, FIGHTER_NAME_PREFIX, TEXTURE_KEYS, ownerOf, readMirror, shadowCenter, type MirrorObject } from './colosseum-3d-mirror';
 
 const obj = (o: Partial<MirrorObject> & { key?: string }): MirrorObject => ({
     type: 'Image',
@@ -20,7 +21,7 @@ const obj = (o: Partial<MirrorObject> & { key?: string }): MirrorObject => ({
 describe('readMirror', () => {
     it('sorts the display list into what the 3D view draws', () => {
         const fighter = obj({ type: 'Sprite', name: 'colosseum-red-3', depth: FIGHTER_DEPTH + 0.2, key: 'pokemon-25' });
-        const driverShadow = obj({ type: 'Sprite', depth: FIGHTER_DEPTH + 0.2 - 0.00005, key: 'pokemon-25-shadow' });
+        const driverShadow = obj({ type: 'Sprite', depth: FIGHTER_DEPTH + 0.2 - 0.00005, key: SHADOW_TEXTURE });
         const ring = obj({ key: TEXTURE_KEYS.ring, depth: FIGHTER_DEPTH - 1 });
         const glow = obj({ key: TEXTURE_KEYS.glow, depth: FIGHTER_DEPTH - 2 });
         const line = obj({ key: TEXTURE_KEYS.startLine, depth: 3 });
@@ -30,7 +31,7 @@ describe('readMirror', () => {
         const under = obj({ type: 'Sprite', depth: EFFECT_DEPTH_UNDER, key: 'particle-ring' });
         const torch = obj({ depth: 30.01, key: 'colosseum-torch' });
         const host = obj({ type: 'Sprite', depth: 40.02, key: 'pokemon-105' });
-        const hostShadow = obj({ type: 'Sprite', depth: 40.02, key: 'pokemon-105-Shadow' });
+        const hostShadow = obj({ type: 'Sprite', depth: 40.02, key: SHADOW_TEXTURE });
         const crowd = obj({ type: 'RenderTexture', depth: 20.01, visible: true });
         const markNumber = obj({ type: 'Text', depth: FIGHTER_DEPTH + 56 });
         const number = obj({ type: 'Text', depth: FIGHTER_DEPTH + 60 });
@@ -46,10 +47,17 @@ describe('readMirror', () => {
             ['host', null],
         ]);
         expect(m.decals.map(d => d.kind)).toEqual(['ring', 'glow', 'line']);
+        expect(m.shadows).toEqual([driverShadow, hostShadow]);
         expect(m.reticles).toEqual([reticle]);
         expect(m.chevron).toBe(chevron);
         expect(m.numbers).toEqual([number]);
         expect(m.markNumbers).toEqual([markNumber]);
+    });
+
+    it('finds the middle of a shadow drawn off its own origin (`drawShadowFrame`)', () => {
+        const shadow = obj({ x: 100, y: 200, width: 22, height: 8, displayOriginX: 5, displayOriginY: 0 });
+        expect(shadowCenter(shadow)).toEqual({ x: 106, y: 204 });
+        expect(shadowCenter({ ...shadow, scaleX: 2, scaleY: 2 })).toEqual({ x: 112, y: 208 });
     });
 
     it('pins the bands to the 2D depths they read', () => {
