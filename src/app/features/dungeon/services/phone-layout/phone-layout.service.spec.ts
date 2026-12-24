@@ -7,6 +7,7 @@ import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { DungeonHudOverlayComponent } from '../../ui/hud/dungeon-hud-overlay.component';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PORTRAIT_QUERY, PhoneLayoutService } from './phone-layout.service';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -106,7 +107,10 @@ describe('PhoneLayoutService', () => {
             TestBed.configureTestingModule({
                 providers: [media.provider(), { provide: TouchDeviceService, useValue: touch }],
             });
-            return { touch, store: TestBed.inject(DungeonTurnStore), layout: TestBed.inject(PhoneLayoutService) };
+            // The touch buttons on screen, whatever the last input was.
+            const settings = TestBed.inject(UiSettingsService);
+            settings.setOnScreenControls('always');
+            return { settings, touch, store: TestBed.inject(DungeonTurnStore), layout: TestBed.inject(PhoneLayoutService) };
         }
 
         it('rests in the desktop corner, in town and on a floor, where it may be moved', () => {
@@ -126,12 +130,32 @@ describe('PhoneLayoutService', () => {
             expect(layout.chatLogMovable()).toBe(false);
         });
 
-        it('takes the left on a floor on a phone on its side (740x360, 844x390), never the minimap\'s corner', () => {
+        it('takes the top left on a phone on its side with its buttons up, in town and on a floor (owner 2026-12-23)', () => {
             const { store, layout } = placementSetup({ phone: true, touch: true, portrait: false });
-            // Off a floor there is no minimap: the chat keeps the dock's corner.
-            expect(layout.chatLogPlacement()).toBe('top-right');
+            expect(layout.chatLogPlacement()).toBe('left');
             store.startDungeon();
             expect(layout.chatLogPlacement()).toBe('left');
+            expect(layout.chatLogMovable()).toBe(false);
+        });
+
+        it('rests bottom left while the touch buttons are hidden, in town and on a floor, and moves on a tablet', () => {
+            const { settings, touch, store, layout } = placementSetup({ phone: false, touch: true, portrait: false });
+            expect(layout.chatLogMovable(), 'the buttons up').toBe(false);
+            settings.setTouchButtonsHidden(true);
+            expect(layout.chatLogPlacement()).toBe('corner');
+            expect(layout.chatLogMovable()).toBe(true);
+            store.startDungeon();
+            expect(layout.chatLogPlacement()).toBe('corner');
+            // Upright nothing changes: the deck had a band of its own.
+            touch.isPortraitTouch.set(true);
+            expect(layout.chatLogPlacement()).toBe('under-canvas');
+            expect(layout.chatLogMovable()).toBe(false);
+        });
+
+        it('rests bottom left on a phone on its side too, where it is never moved', () => {
+            const { settings, layout } = placementSetup({ phone: true, touch: true, portrait: false });
+            settings.setTouchButtonsHidden(true);
+            expect(layout.chatLogPlacement()).toBe('corner');
             expect(layout.chatLogMovable()).toBe(false);
         });
 

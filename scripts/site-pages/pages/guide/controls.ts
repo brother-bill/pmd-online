@@ -109,13 +109,15 @@ export const TOUCH_DECK: Readonly<Record<number, string>> = {
  * (`mute-shortcut.component.ts`): a finger mutes with the Master slider in
  * Settings, and while the game is muted the HUD dock's speaker button turns
  * sound back on, both named in the game's own words. The performance panel's
- * is its switch in Settings.
+ * is its switch in Settings. The touch buttons' is the small button a tap
+ * offers while they are hidden (`touch-buttons-shortcut.component.ts`).
  */
 export const TOUCH_OWN_CONTROL: Readonly<Partial<Record<InputAction, (t: Translate) => string>>> = {
     [INPUT_ACTIONS.ISSUE_REPORT]: () => '! (Report)',
     [INPUT_ACTIONS.AUDIO_MUTE]: t =>
         `${t('story.settings.audio.master')} slider in ${t('common_settings')}, or the ${t('story.settings.audio.mute.indicator')} button while muted`,
     [INPUT_ACTIONS.PERFORMANCE_OVERLAY]: t => t('story.settings.controls.ref.performance.touch'),
+    [INPUT_ACTIONS.TOUCH_BUTTONS]: t => `While they are hidden, tap the screen, then ${t('story.settings.controls.touchButtons.show')}`,
 };
 
 /** An action with no touch pad control: its button or panel on screen takes the tap. */

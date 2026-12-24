@@ -3,6 +3,7 @@ import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import type { AnimationMetadata, PokemonManifest } from '../../../../shared/types/sprite-manifest';
 import { drawnVariantId, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { drawnDirection } from '../../../../shared/lib/pokemon-sprite/drawn-direction';
+import { sheetDirections } from '../../../../shared/lib/pokemon-sprite/sheet-directions';
 import { pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
 import type { Direction8 } from '../../../../shared/types/grid';
 
@@ -89,20 +90,29 @@ export async function loadSpriteStill(
         const animations = chosen.animations;
         const sheetName = stillSheet(animations);
         if (!sheetName) return null;
-        // The rows a sheet draws, as the sprite manager reads them: all
-        // eight unless the manifest lists fewer.
-        const has = (name: string) => (d: Direction8) => {
-            const listed = animations[name]?.available_directions;
-            return !listed || listed.includes(d);
+        const dir = `${base}${chosen.metadata?.path ?? variantId}/`;
+        const loadAtlas = async (name: string): Promise<AtlasJson | null> => {
+            const json = animations[name]?.files.Anim?.json;
+            return json ? ((await fetchJson(options.resolveUrl(`${dir}${json}`))) as AtlasJson) : null;
         };
-        const walkStill = sheetName !== 'Walk' && !!animations['Walk']?.files.Anim;
-        const drawn = drawnDirection(STILL_FACING, has(sheetName), { walkHas: walkStill ? has('Walk') : undefined });
+        // The rows a sheet draws, read off its atlas as the sprite manager does.
+        const rowsOf = (name: string, atlas: AtlasJson | null): ((d: Direction8) => boolean) => {
+            const rows = sheetDirections(`${name}-Anim`, frame => !!atlas?.frames?.[frame]);
+            return d => rows.includes(d);
+        };
+        let atlas = await loadAtlas(sheetName);
+        const has = rowsOf(sheetName, atlas);
+        let drawn = drawnDirection(STILL_FACING, has);
+        if (drawn.kind === 'other' && sheetName !== 'Walk') {
+            // No row near it: Walk's sheet is fetched only now. One that fails leaves the last resort.
+            const walk = await loadAtlas('Walk').catch(() => null);
+            drawn = drawnDirection(STILL_FACING, has, { walkHas: rowsOf('Walk', walk) });
+            if (drawn.kind === 'walk-still') atlas = walk;
+        }
         if (drawn.kind === 'none') return null;
         const sheet = animations[drawn.kind === 'walk-still' ? 'Walk' : sheetName];
         const files = sheet?.files.Anim;
-        if (!sheet || !files) return null;
-        const dir = `${base}${chosen.metadata?.path ?? variantId}/`;
-        const atlas = (await fetchJson(options.resolveUrl(`${dir}${files.json}`))) as AtlasJson;
+        if (!sheet || !files || !atlas) return null;
 
         const rowIndex = pmdDirIndex(drawn.direction);
         const row: { index: number; rect: FrameRect }[] = [];

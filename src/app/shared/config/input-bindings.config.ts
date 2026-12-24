@@ -170,6 +170,12 @@ export const INPUT_ACTIONS = {
      */
     PERFORMANCE_OVERLAY: 'performance.overlay',
     /**
+     * Anywhere, on a touch screen: hide the touch buttons, or show them again
+     * (`TouchButtonsShortcutComponent`, mounted once in the game shell; owner
+     * 2026-12-23). Global, so see `GLOBAL_ACTIONS`.
+     */
+    TOUCH_BUTTONS: 'touch.buttons',
+    /**
      * Walking: HOLD to sprint — the district walker's run pace in town
      * (`BALANCE.walkerRunPxPerSecond`), PMD's run in a dungeon
      * (`BALANCE.dungeonRunSpeedMultiplier`). Polled every frame rather than
@@ -407,6 +413,13 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // full screen. No pad button, for the mute's reason; a pad and a finger
     // have Settings → Video → Show performance.
     [INPUT_ACTIONS.PERFORMANCE_OVERLAY]: { keys: ['ctrl+shift+f'], buttons: [] },
+    // X: one key a tablet's keyboard has without its Fn row, on every Latin
+    // layout, and read by nothing else in the game, bound or not (checked
+    // 2026-12-23: chat has T, Y and /, turning in place Z, C and R, the
+    // emotes V, the floor's debug keys N, G and O). A letter, so it types in
+    // a text field and never acts there. No pad button, for the mute's
+    // reason; a player can bind one.
+    [INPUT_ACTIONS.TOUCH_BUTTONS]: { keys: ['x'], buttons: [] },
     // Shift is the PC convention (owner 2026-10-05: "should be able to
     // sprint with Shift"), and the one key the game teaches (the tutorial
     // coach and the floor's run hint name Shift). Pad B is the run in town
@@ -632,6 +645,7 @@ export const GLOBAL_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.ISSUE_REPORT,
     INPUT_ACTIONS.AUDIO_MUTE,
     INPUT_ACTIONS.PERFORMANCE_OVERLAY,
+    INPUT_ACTIONS.TOUCH_BUTTONS,
 ];
 
 /** The walker's own actions — live in every town, on the plot and in a dungeon. */

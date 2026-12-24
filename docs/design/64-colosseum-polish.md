@@ -94,10 +94,10 @@ line, and the gong and the crowd. After other bouts, add one line naming the
 Pokémon that did the most damage. *Built 2026-12-24: the hold on the winners
 (`winnersHoldMs`), which any press skips.*
 
-*The Champion screen, built 2026-12-24, does not ship until the owner has seen
-these pictures:* the six Pokémon in their own coats, the payout line by line,
-Continue, and the arena over it on the gong and the crowd. A lost or drawn Final
-keeps the result box.
+*The Champion screen, built 2026-12-24; the owner saw these pictures the same
+day and approved it as pictured:* the six Pokémon in their own coats, the payout
+line by line, Continue, and the arena over it on the gong and the crowd. A lost
+or drawn Final keeps the result box.
 
 | Screen | With the bet | Without it |
 |---|---|---|
@@ -292,7 +292,7 @@ Two conditions:
 - **Player text:** every ticket lists each new or changed line, old and new, in
   its handoff.
 - **The Champion screen** (finding 3) does not ship until the owner has seen
-  preview pictures of it.
+  preview pictures of it. *Seen and approved as pictured, 2026-12-24.*
 
 ### The tickets
 

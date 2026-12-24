@@ -132,6 +132,7 @@ import {
             #strip
             class="strip"
             data-hud-obstacle
+            data-screen-notice-avoid
             data-hud-group="items"
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
@@ -718,9 +719,9 @@ export class DungeonQuickItemsComponent {
         return slim ? this.cells().slice(slim).filter(cell => cell.kind !== 'empty').length : 0;
     });
 
-    /** "R +4" while the touch deck and its R are up; a pad prints its own button. */
+    /** "R +4" while the touch deck and its R are up; hidden, or on a pad, the pad's own button. */
     protected slimMoreMark(): string {
-        const r = touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch())
+        const r = touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch(), this.uiSettings.touchButtonsHidden())
             ? 'R'
             : this.inputDevice.padGlyph(LibGamepadButton.RT);
         return `${r} +${this.slimMore()}`;

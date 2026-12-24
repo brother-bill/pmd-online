@@ -40,6 +40,17 @@ export type OwnRefusal =
     /** No damaging move the pit's AI would ever choose, so it would stand there. */
     | 'moves';
 
+/** Each reason in words, as the roster dialog's row says it. Literal keys, so the key checks see every one. */
+export const OWN_REFUSAL_KEYS: Readonly<Record<OwnRefusal, string>> = {
+    spent: 'story.colosseum.own.refusal.spent',
+    legend: 'story.colosseum.own.refusal.legend',
+    size: 'story.colosseum.own.refusal.size',
+    army: 'story.colosseum.own.refusal.army',
+    card: 'story.colosseum.own.refusal.card',
+    sprite: 'story.colosseum.own.refusal.sprite',
+    moves: 'story.colosseum.own.refusal.moves',
+};
+
 /** What the pick being made looks like to `ownRefusal`. */
 export interface OwnPick {
     /** The bout it would join for (0-based). */
@@ -79,9 +90,14 @@ function copiedMoves(entry: OwnEntry): string[] {
     return out.slice(0, OWN_MOVES_MAX);
 }
 
+/** Has the run a seat left for one of the player's own (`ownPerRun`)? */
+export function ownSeatLeft(army: readonly ArmyMember[]): boolean {
+    return army.filter(m => m.from === 'own').length < C.ownPerRun;
+}
+
 /** Why this Pokémon cannot take the pick, or null when it can (§15.3). */
 export function ownRefusal(entry: OwnEntry, { bout, army, card }: OwnPick): OwnRefusal | null {
-    if (army.filter(m => m.from === 'own').length >= C.ownPerRun) return 'spent';
+    if (!ownSeatLeft(army)) return 'spent';
     if (isLegendarySpecies(entry.species)) return 'legend';
     const limit = ownSizeLimit(bout);
     if (limit !== null && baseStatTotal(entry) >= limit) return 'size';

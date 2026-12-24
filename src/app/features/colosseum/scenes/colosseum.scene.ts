@@ -295,6 +295,7 @@ export class ColosseumScene extends BaseScene {
             startDaily: () => this.act(() => this.runService.startDaily()),
             starter: index => this.act(() => this.runService.chooseStarter(index)),
             recruit: choice => this.act(() => this.runService.recruit(choice)),
+            own: rosterId => this.act(() => this.runService.chooseOwn(rosterId)),
             spoils: (pick, replace) => this.act(() => this.runService.spoils(pick, replace)),
             buyStall: (pick, replace) => this.act(() => this.runService.buyStall(pick, replace)),
             spoilsPouch: replace => this.act(() => this.runService.spoilsPouchTake(replace)),

@@ -194,6 +194,8 @@ export interface ColosseumHudActions {
     starter(index: number): Promise<boolean>;
     /** Take the bout's new Pokémon. */
     recruit(choice: ArmyRecruitChoice): Promise<boolean>;
+    /** One of the player's own Pokémon takes the pick, starter or recruit, by its roster id (doc 64 §15). */
+    own(rosterId: string): Promise<boolean>;
     spoils(pick: number, replace?: number): Promise<boolean>;
     buyStall(pick: number, replace?: number): Promise<boolean>;
     /** Take the Spoils pouch (replacing pouch stack `replace` when it is full). */

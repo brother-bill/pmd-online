@@ -332,6 +332,21 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
 
         // Opened on the station that was pressed: its tab is the selected one.
         await expect(dialog.locator('[role="tab"][aria-selected="true"]')).toHaveText(/Woodwork/);
+
+        // The recipes scroll under a real wheel, with a bar the player can
+        // see and Craft on screen (owner 2026-12-23: the frame cut the bar
+        // off and nothing could be scrolled). Only a browser lays it out.
+        const list = dialog.locator('.recipe-scroll');
+        await list.hover();
+        await page.mouse.wheel(0, 400);
+        await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+        const cut = await dialog.evaluate(root => {
+            const body = root.querySelector('.frame-body')!.getBoundingClientRect();
+            return [...root.querySelectorAll('.pmd-scrollbar, .craft')]
+                .filter(el => { const box = el.getBoundingClientRect(); return box.right > body.right + 1 || box.bottom > body.bottom + 1; })
+                .map(el => el.className);
+        });
+        expect(cut, 'cut off by the frame').toEqual([]);
         await page.keyboard.press('Escape');
         await expect(dialog).toHaveCount(0);
     });

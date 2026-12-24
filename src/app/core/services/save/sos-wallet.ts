@@ -65,3 +65,12 @@ export function sosWalletAway(profile: Pick<PmdProfile, 'storyFlags'>, ...readin
 export function parkedRunPoke(run: Pick<PmdRunState, 'money' | 'walletAtCollapse'>): number {
     return Math.max(0, run.money ?? 0) + Math.max(0, run.walletAtCollapse ?? 0);
 }
+
+/**
+ * The Poké an SOS loses when it is given up, withdrawn or expires, for the
+ * lines that name it; the purse at home is safe. 0 is an SOS with nothing to
+ * name: an empty one, or one from before v23, whose loss is still the purse.
+ */
+export function sosPokeAtStake(run: Pick<PmdRunState, 'money' | 'walletAtCollapse'> | undefined): number {
+    return run?.walletAtCollapse === undefined ? 0 : parkedRunPoke(run);
+}
