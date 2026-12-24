@@ -347,6 +347,13 @@ test('the build writes every type page, lists each in sitemap.xml, and its check
         assert.ok(result.written.includes(`${typePath(type)}index.html`), type);
         assert.ok(result.sitemapUrls.includes(`https://pmd-online.com${typePath(type)}`), type);
     }
+    // The list's page is told where its filters' data is, loads their script, and is one page whatever they are.
+    const list = parseHtml(readFileSync(join(outDir, 'wiki/moves/index.html'), 'utf8'));
+    const learners = list.querySelector('[data-move-filters]')!.getAttribute('data-learners')!;
+    assert.match(learners, /^\/static\/move-learners\.[0-9a-f]{12}\.json$/);
+    assert.ok(result.written.includes(learners));
+    assert.match(list.querySelector('script[type="module"]')!.getAttribute('src')!, /^\/static\/move-filters\.[0-9a-f]{12}\.js$/);
+    assert.equal(list.querySelector('link[rel="canonical"]')!.getAttribute('href'), `https://pmd-online.com${PARENT_PATH}`);
     const contents = parseHtml(readFileSync(join(outDir, 'wiki/contents/index.html'), 'utf8'));
     for (const type of MOVE_TYPES) assert.ok(contents.querySelector(`main a[href="${typePath(type)}"]`), `contents lists ${type}`);
     const bulbasaur = parseHtml(readFileSync(join(outDir, 'wiki/pokemon/bulbasaur/index.html'), 'utf8'));

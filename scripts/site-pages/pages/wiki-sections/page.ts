@@ -68,7 +68,8 @@ import {
 } from '../../../../src/app/features/wiki/lib/floor-generation.ts';
 import { dungeonPath, portraitRow, portraitUrl, speciesPath } from '../dungeons/wiki-data.ts';
 import { ICON_SIZE, iconUrl, rowIcon } from '../items/page.ts';
-import { renderMoveList } from '../moves/move-list.ts';
+import { MOVE_LEARNERS } from '../moves/move-learners.ts';
+import { MOVE_FILTERS_SCRIPT, renderMoveList } from '../moves/move-list.ts';
 import { articleNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
@@ -440,14 +441,23 @@ function renderDiscussion(section: WikiSection, site: SiteContext): Html {
 `;
 }
 
+/** A list that leads a section's page, with the script and the data file its page then has. */
+interface SectionList extends Pick<SitePage, 'script' | 'data'> {
+    render(site: SiteContext): Html;
+}
+
 /**
  * The lists that lead a section's page, by section id: a table too long to
  * leave its topics findable below it without the links in front
  * ({@link renderTopicLinks}).
  */
-export const SECTION_LISTS: Readonly<Record<string, (site: SiteContext) => Html>> = {
-    moves: renderMoveList,
+export const SECTION_LISTS: Readonly<Record<string, SectionList>> = {
+    moves: { render: renderMoveList, script: MOVE_FILTERS_SCRIPT, data: MOVE_LEARNERS },
 };
+
+function sectionList(id: string): SectionList | undefined {
+    return Object.hasOwn(SECTION_LISTS, id) ? SECTION_LISTS[id] : undefined;
+}
 
 /** One line of links to a page's own topics, each by its heading. */
 function renderTopicLinks(topics: readonly WikiTopic[], ids: readonly string[]): Html {
@@ -476,7 +486,7 @@ function body(section: WikiSection, index: number, site: SiteContext): Html {
     const ids = topicIds(section.topics);
     const previous = WIKI_SECTIONS[index - 1];
     const next = WIKI_SECTIONS[index + 1];
-    const list = Object.hasOwn(SECTION_LISTS, section.id) ? SECTION_LISTS[section.id] : undefined;
+    const list = sectionList(section.id);
     return html`<p class="site-lede">${section.summary}</p>
 ${section.inShort && html`<div class="site-in-short">
 <p><strong>In short</strong></p>
@@ -484,7 +494,7 @@ ${section.inShort && html`<div class="site-in-short">
 ${section.inShort.map(line => html`<li>${line}</li>
 `)}</ul>
 </div>
-`}${list && renderTopicLinks(section.topics, ids)}${section.keyedLinks && renderKeyedLinks(section.keyedLinks, site)}${list && list(site)}${section.topics.map((topic, i) => renderTopic(topic, ids[i], site, section.id))}${renderDiscussion(section, site)}${(previous || next) && html`<nav aria-label="Wiki sections">
+`}${list && renderTopicLinks(section.topics, ids)}${section.keyedLinks && renderKeyedLinks(section.keyedLinks, site)}${list && list.render(site)}${section.topics.map((topic, i) => renderTopic(topic, ids[i], site, section.id))}${renderDiscussion(section, site)}${(previous || next) && html`<nav aria-label="Wiki sections">
 <ul>
 ${previous && html`<li>Previous: ${site.link(sectionPath(previous.id), previous.title)}</li>
 `}${next && html`<li>Next: ${site.link(sectionPath(next.id), next.title)}</li>
@@ -495,6 +505,7 @@ ${previous && html`<li>Previous: ${site.link(sectionPath(previous.id), previous.
 
 export function pages(): SitePage[] {
     return WIKI_SECTIONS.map((section, index) => {
+        const { script, data } = sectionList(section.id) ?? {};
         const page: SitePage = {
             path: sectionPath(section.id),
             title: sectionTitle(section),
@@ -505,6 +516,8 @@ export function pages(): SitePage[] {
             ogType: 'article',
             body: site => body(section, index, site),
             jsonLd: site => [articleNode(page, site.origin)],
+            ...(script ? { script } : {}),
+            ...(data ? { data } : {}),
         };
         return page;
     });

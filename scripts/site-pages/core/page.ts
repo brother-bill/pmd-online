@@ -65,6 +65,20 @@ export interface SitePage {
      * and hyphens aside, and lists it after the pages that cover more.
      */
     searchByName?: boolean;
+    /**
+     * Data the page's script fetches when it needs it, too big to sit in the
+     * page. The build writes it as `/static/<name>.<hash>.json` and hands the
+     * page its path as {@link SiteContext.data}.
+     */
+    data?: PageData;
+}
+
+/** A page's data file. */
+export interface PageData {
+    /** Lowercase letters, digits and hyphens; one page's alone. */
+    name: string;
+    /** What the file holds, as `JSON.stringify` takes it. */
+    json(): unknown;
 }
 
 /** A page module: `pages/<name>/page.ts`. */
@@ -96,4 +110,6 @@ export interface SiteContext {
      * is built from every other page's output first.
      */
     readonly searchIndex?: string;
+    /** The site path of the page's own data file ({@link SitePage.data}). Given only while the build renders that page. */
+    readonly data?: string;
 }

@@ -335,8 +335,13 @@ English only today, and this plan does not change that.
   except My team, which is ticket 12's. A move opens in place, also from
   `/wiki#moves?move=flamethrower`. It shows 25 moves at first and more on
   request, so the text below it stays near)
-- none (ticket 7, the filters on the public list, follows ticket 6;
-  `src/app/features/wiki/lib/move-filter.ts` has them ready to use)
+- none (ticket 7 is built: `scripts/site-pages/pages/moves/move-filters.ts`
+  filters the list by name, type, category, power, range, who learns it and
+  how. The address holds the filters, such as
+  `/wiki/moves/?type=fire&learned-by=charmander&how=tm`; the words in it are
+  fixed now, because players share them. Who learns what is a file of 52 KB,
+  fetched when that filter is first used. "How it learns it" with no Pokémon
+  lists the moves any Pokémon learns that way)
 - none (tickets 9, 10, 12 and 13: the owner said yes to Q2, Q3, Q4 and Q5)
 - #7321 the Discuss links, which had not landed when ticket 8 was built, so
   #7321 adds one to each move page (`body` in `pages/move/page.ts`)
