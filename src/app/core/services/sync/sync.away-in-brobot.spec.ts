@@ -101,7 +101,7 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
                 },
                 {
                     provide: DatabaseService,
-                    useValue: { getProgress: async () => state.progress, recreated: () => false },
+                    useValue: { getProgress: async () => state.progress, recreated: () => false, dexNoRepair: () => null },
                 },
                 {
                     provide: PmdAuthService,

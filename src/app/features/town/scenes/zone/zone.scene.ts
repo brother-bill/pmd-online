@@ -38,6 +38,8 @@ import { ZoneNight, type ZoneNightReport } from './zone-night';
 import { ZoneLamps } from './zone-lamps';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
+import { portraitCoatKey, portraitCoatOf } from '../../../../shared/lib/portraits/portrait-face';
+import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 
 /** The walk-up key of a camp resident; not an interactable (no `npc:` kind). */
 const RESIDENT_KEY = 'camp-resident:';
@@ -220,13 +222,15 @@ export class ZoneScene extends DistrictScene {
             // later: a flicker on screen, and a gap the camp e2e read as
             // the end of the talk (base-camps, run 41164509719).
             await this.storySay.hold(async () => {
-                // The player's own Pokémon, so its nickname when it has one.
+                // The player's own Pokémon, so its nickname when it has one,
+                // and its own face: its coat, and its form's portrait.
                 const residentName = this.storyState.memberName(entry);
+                const coat = portraitCoatOf(spriteVariantFor(entry));
                 const speaker = {
                     dexNo: entry.dexNo,
                     name: residentName,
                     emotion: 'Happy',
-                    ...(entry.shiny ? { variant: { shiny: true } } : {}),
+                    ...(portraitCoatKey(coat) ? { variant: coat } : {}),
                 };
                 const party = await this.save.getParty();
                 const ally = party.find(member => member.partySlot > 0);

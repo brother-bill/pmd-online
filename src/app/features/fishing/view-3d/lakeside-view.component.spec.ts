@@ -361,6 +361,33 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         lake.scene = null;
     });
 
+    it('stands a leader and draws a catch in the form it is, not its usual one (player report 2026-12-24)', async () => {
+        const { fixture } = render();
+        const save = TestBed.inject(SaveService) as unknown as { getTownLook: () => Promise<unknown> };
+        const lake = fixture.componentInstance as unknown as {
+            scene: unknown;
+            showLeader(): Promise<void>;
+            drawCatch(caught: { kind: 'pokemon'; label: string; species: string; shiny?: boolean }): void;
+        };
+        const showLeader = vi.fn(async () => true);
+        const showCatch = vi.fn(async () => true);
+        lake.scene = { showLeader, showCatch, dispose: vi.fn() };
+        const stand = async (look: object) => {
+            save.getTownLook = () => Promise.resolve({ leader: look, look });
+            await lake.showLeader();
+        };
+        await stand({ id: 'r1', species: 'Marowak-Alola', dexNo: 105, shiny: false });
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '105', shiny: false, form: '0001' });
+        await stand({ id: 'r2', species: 'Unown', dexNo: 201, shiny: true, arrivedAs: { name: 'Unown-B' } });
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '201', shiny: true, form: '0001' });
+
+        lake.drawCatch({ kind: 'pokemon', label: 'Qwilfish-Hisui', species: 'Qwilfish-Hisui', shiny: true });
+        expect(showCatch).toHaveBeenLastCalledWith({ kind: 'pokemon', dexId: '0211', shiny: true, form: '0001' });
+        lake.drawCatch({ kind: 'pokemon', label: 'Magikarp', species: 'Magikarp', shiny: false });
+        expect(showCatch).toHaveBeenLastCalledWith({ kind: 'pokemon', dexId: '0129', shiny: false });
+        lake.scene = null;
+    });
+
     it('says its controls as the canvas\'s hidden description, with no Controls panel and no fishing options', () => {
         const { el } = render();
         const hint = el.querySelector<HTMLElement>('#lake-controls-hint')!;
@@ -1251,6 +1278,37 @@ describe('LakesideScene — on a ThreeStage, under Settings → Video', () => {
         lake.dispose();
         expect(gpu.dispose).toHaveBeenCalledOnce();
         expect(gpu.forceContextLoss).toHaveBeenCalledOnce();
+    });
+
+    it('loads the leader and the catch from their form\'s own sheets', async () => {
+        stubFrames();
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const animations = { Idle: { files: {} }, Walk: { files: {} }, Hop: { files: {} } };
+        const variants = Object.fromEntries(
+            ['0000', '0000/0001', '0001', '0001/0001'].map(path => [path, { metadata: { id: path, name: path, path }, animations }]),
+        );
+        const asked: string[] = [];
+        // The manifest is served and every sheet is refused: what was asked for is the subject.
+        const fetchJson = async (url: string): Promise<unknown> => {
+            asked.push(url);
+            if (url.endsWith('manifest.json')) return { default_variant: '0000', variants };
+            throw new Error('no sheets in this spec');
+        };
+        const loadImage = async (url: string): Promise<never> => {
+            asked.push(url);
+            throw new Error('no sheets in this spec');
+        };
+        const { lake } = build({ spriteSheets: { fetchJson, loadImage } });
+        const sheetsOf = async (load: () => Promise<boolean>): Promise<string[]> => {
+            asked.length = 0;
+            await load();
+            return [...new Set(asked.filter(url => !url.endsWith('manifest.json')).map(url => url.slice(0, url.lastIndexOf('/'))))];
+        };
+        expect(await sheetsOf(() => lake.showLeader({ dexId: '105', form: '0001' }))).toEqual(['sprites/0105/0001']);
+        expect(await sheetsOf(() => lake.showLeader({ dexId: '105', shiny: true, form: '0001' }))).toEqual(['sprites/0105/0001/0001']);
+        expect(await sheetsOf(() => lake.showLeader({ dexId: '105' }))).toEqual(['sprites/0105/0000']);
+        expect(await sheetsOf(() => lake.showCatch({ kind: 'pokemon', dexId: '0211', form: '0001' }))).toEqual(['sprites/0211/0001']);
+        lake.dispose();
     });
 
     it('paints the bank in the season the pond wears, and stands no grass in the snow', () => {

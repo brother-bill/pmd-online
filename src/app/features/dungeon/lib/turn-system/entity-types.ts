@@ -11,6 +11,7 @@ import type { AppEvents, EventMap } from '../../../../shared/events/event-types'
 import type { CombatResult } from './combat-result';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
+import type { PortraitLooks } from '../../../../shared/lib/portraits/species-portrait';
 import type { FloorConditionType } from './floor-condition-type';
 import type { LeaderStep } from '../grid-walk';
 import type { WallBreakOptions } from '../wall-break/wall-break';
@@ -650,6 +651,12 @@ export interface DungeonEntity {
     isRaidBoss?: boolean;
     /** Wears the shiny coat (BALANCE.shiny* rolls); recruits keep it. */
     isShiny?: boolean;
+    /**
+     * What its roster entry draws beyond species, coat and forme (the form
+     * it arrived as, its look, a Spinda's spots), for the HUD's faces.
+     * Pictures only: nothing in combat reads it, and it is never sent.
+     */
+    looks?: PortraitLooks;
     /** The floor's coat draw that made it shiny (`EnemyEntity.coatDraw`), which names it on this run. */
     coatDraw?: number;
     /**
@@ -839,6 +846,14 @@ export interface TurnEngineContext {
      * event and play on the timeline every screen shares. Solo never sets it.
      */
     captureCombatEvent?(combatEvent: CombatEvent): void;
+    /**
+     * Destiny Bond dealt `damage` to a linked `body`, whose HP is already
+     * down by it (0 or below when the share felled it). The strike may never
+     * have hit that body, so no `CombatResult` names it: a host resolving a
+     * teammate's strike sends it on as a hit of its own
+     * (`resolvePartyStrike`). Nobody else sets it.
+     */
+    noteBondShare?(body: DungeonEntity, damage: number): void;
     /**
      * The Colosseum (doc 64 §3.2): two AI sides that fight as equals. Set,
      * the resolver treats BOTH sides as team members for the damage calc
@@ -1433,6 +1448,8 @@ export interface DungeonEntitySnapshot {
     isPlayer: boolean;
     isAlly: boolean;
     isShiny?: boolean;
+    /** What its face shows beyond that (`DungeonEntity.looks`). */
+    looks?: PortraitLooks;
     /** Mega forme suffix when mega-evolved (HUD badge). */
     megaForme?: string;
     /**

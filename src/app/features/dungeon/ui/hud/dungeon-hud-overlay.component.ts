@@ -30,6 +30,7 @@ import type { TurnMessage } from '../../../../shared/types/turn-message';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { aprilFoolsTranslate } from '../../../../shared/lib/april-fools/april-fools';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
+import { repeatsTick } from '../../../../shared/lib/log-line/fold-ticks';
 import { toneOf } from '../../../../shared/lib/log-tone/log-tone';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';
@@ -1693,9 +1694,12 @@ export class DungeonHudOverlayComponent {
                 }
                 const at = messages.lastIndexOf(lastSeen);
                 // Trimmed past what we last saw: only the newest few are new
-                const fresh = at >= 0 ? messages.slice(at + 1) : messages.slice(-3);
+                const first = at >= 0 ? at + 1 : Math.max(0, messages.length - 3);
                 lastSeen = last;
-                for (const line of fresh) {
+                for (let i = first; i < messages.length; i++) {
+                    const line = messages[i];
+                    // One row of the log, heard once (doc 69 §5.3)
+                    if (repeatsTick(messages, i)) continue;
                     const covered = panelLevelUpIndex(line, panelLevelUps);
                     if (covered >= 0) {
                         panelLevelUps = panelLevelUps.filter((_, i) => i !== covered);

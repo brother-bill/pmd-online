@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal, type Provider } from '@angular/core';
 import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
+import { foldedMessages } from '../../../shared/lib/log-line/fold-ticks';
 import type { TurnMessage } from '../../../shared/types/turn-message';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo/dojo.config';
@@ -185,8 +186,9 @@ export function captureLastRunLog(
         chars: LAST_RUN_LOG_MAX_CHARS,
     },
 ): LastRunLog {
-    let lines = messages.slice(-limits.lines).map(message => ({ ...message }));
-    let truncated = lines.length < messages.length;
+    const rows = foldedMessages(messages);
+    let lines = rows.slice(-limits.lines);
+    let truncated = lines.length < rows.length;
     const size = (kept: TurnMessage[]) =>
         serialise({ ...run, lines: kept, truncated: true }).length;
     // Oldest lines go first, a quarter at a time: a handful of passes even
@@ -250,7 +252,8 @@ function isOutcome(value: unknown): value is LastRunOutcome {
 }
 
 function isTurnMessage(value: unknown): value is TurnMessage {
-    return isRecord(value) && isWholeNumber(value['turn']) && isLogLine(value, 0);
+    if (!isRecord(value) || !isWholeNumber(value['turn'])) return false;
+    return (value['times'] === undefined || isWholeNumber(value['times'])) && isLogLine(value, 0);
 }
 
 /** A line nests a line only as a translated param, so a shallow cap is plenty. */
@@ -365,6 +368,13 @@ export class DungeonRunService implements RunInPlay {
      * park records them, so its resume asks again (`PmdRunState.recruitAsks`).
      */
     private _recruitAsks: PmdRecruitAsk[] = [];
+
+    /**
+     * Those of them nobody has put to the player on this visit yet: the ones
+     * the run was parked with, and a knockout heard of only by catching up
+     * (`takeUnaskedRecruits`).
+     */
+    private _unaskedRecruits: PmdRecruitAsk[] = [];
 
     /**
      * The shinies of this run that already joined this save, as the save
@@ -587,6 +597,7 @@ export class DungeonRunService implements RunInPlay {
         this._coatsTaken = null;
         this._bossTakenFloor = null;
         this._recruitAsks = [];
+        this._unaskedRecruits = [];
         this._shiniesJoined = [];
         this._floorTaken = null;
         this._partyVotesEnabled = false;
@@ -608,6 +619,7 @@ export class DungeonRunService implements RunInPlay {
     startRun(def: DungeonDef, runSeed?: number | RunSeeds): void {
         this._missionPlan = null;
         this._sharedMissions = null;
+        this._runMissions = null;
         this._hostFirstClear = false;
         this._partyStory = null;
         this._descent.set(null);
@@ -663,6 +675,7 @@ export class DungeonRunService implements RunInPlay {
         this._joinFloor = null;
         this._missionPlan = null;
         this._sharedMissions = null;
+        this._runMissions = null;
         this._dungeon.set(dojoDungeonDef());
         this._runSeed.set(payload.seed);
         this._publicSeed = payload.seed | 0;
@@ -851,6 +864,8 @@ export class DungeonRunService implements RunInPlay {
         const taken = this.floorTakenOn(inArena ? this.floorBehindArena(floor) : floor);
         if (taken) payload.floorTaken = taken;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
+        // A run set out on solo agreed no plan: its jobs, in its own order.
+        else if (this._runMissions) payload.missions = [...this._runMissions];
         if (floor > 1) payload.floor = floor;
         if (inArena) payload.arena = true;
         const weekKey = this._raidWeekKey();
@@ -1150,14 +1165,32 @@ export class DungeonRunService implements RunInPlay {
         return this._bossTakenFloor === floor;
     }
 
-    /** A beaten shiny is about to ask to join: open until `closeRecruitAsk`, whatever happens in between. */
-    openRecruitAsk(ask: PmdRecruitAsk): void {
+    /**
+     * A beaten shiny is about to ask to join: open until `closeRecruitAsk`,
+     * whatever happens in between. `unasked`: no faint is about to raise the
+     * question, so `takeUnaskedRecruits` hands it out.
+     */
+    openRecruitAsk(ask: PmdRecruitAsk, unasked = false): void {
         this._recruitAsks = withRecruitAsk(this._recruitAsks, ask);
+        if (unasked) this._unaskedRecruits = withRecruitAsk(this._unaskedRecruits, ask);
+    }
+
+    /** Is a question open that this visit has not put to the player? */
+    hasUnaskedRecruits(): boolean {
+        return this._unaskedRecruits.length > 0;
+    }
+
+    /** Those questions, oldest first, for a caller that asks them now: each is handed out once a visit. */
+    takeUnaskedRecruits(): PmdRecruitAsk[] {
+        const asks = this._unaskedRecruits;
+        this._unaskedRecruits = [];
+        return asks;
     }
 
     /** The player answered that shiny, or it will not ask after all. */
     closeRecruitAsk(coat: ShinyCoat): void {
         this._recruitAsks = withoutRecruitAsk(this._recruitAsks, coat);
+        this._unaskedRecruits = withoutRecruitAsk(this._unaskedRecruits, coat);
     }
 
     /** The beaten shinies still waiting for an answer, oldest first. */
@@ -1273,6 +1306,7 @@ export class DungeonRunService implements RunInPlay {
         this._coatsTaken = null;
         this._bossTakenFloor = null;
         this._recruitAsks = [];
+        this._unaskedRecruits = [];
         this._shiniesJoined = [];
         this._floorTaken = null;
         this._resume = null;
@@ -1281,6 +1315,7 @@ export class DungeonRunService implements RunInPlay {
         this._arrivesInArena = false;
         this._missionPlan = null;
         this._sharedMissions = null;
+        this._runMissions = null;
         this._hostFirstClear = false;
         this._partyStory = null;
         this.resetTownCarry(false);
@@ -1301,6 +1336,7 @@ export class DungeonRunService implements RunInPlay {
             : null;
         this._bossTakenFloor = resume.bossTakenFloor ?? null;
         this._recruitAsks = [...(resume.recruitAsks ?? [])];
+        this._unaskedRecruits = [...this._recruitAsks];
         // A row parked before the ledger says nothing, and so do we
         this.setFloorTaken(resume.floor, resume.lootedTiles || resume.trapUses ? sharedFloorTaken(resume) : null);
         this._doughEatenOn = null;
@@ -1521,6 +1557,13 @@ export class DungeonRunService implements RunInPlay {
      */
     private _missionPlan: DungeonMissionPlan | null = null;
     private _sharedMissions: Mission[] | null = null;
+    /** A run's jobs where no plan was agreed: what a joiner is told (`describeForParty`). */
+    private _runMissions: readonly Mission[] | null = null;
+
+    /** A party formed on a solo run: whoever joins it is told these jobs. */
+    shareMissions(missions: readonly Mission[]): void {
+        this._runMissions = missions.length > 0 ? missions : null;
+    }
 
     setMissionPlan(plan: DungeonMissionPlan | null): void {
         this._missionPlan = plan;

@@ -78,7 +78,10 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
  *   who that facing reaches, and "Use it facing ↗" gives that order. Wait,
  *   Switch fighter and Hand back are always there. Pointing at a move,
  *   focusing it or tapping it shows what it does (`appMovePreview`), in a
- *   card above the panel, so it never covers the targets a tap goes to next.
+ *   card above the panel, so it never covers the targets a tap goes to next,
+ *   nor the keys line. All but the moves is marked `data-move-preview-avoid`:
+ *   where a phone held sideways has no room above it all, the title row or
+ *   the edge of the top bar gives way, whichever loses less.
  *   A target row is never squeezed: the foes that do not fit scroll, with the
  *   game scrollbar beside them, and the target under the cursor is in view.
  *
@@ -137,11 +140,11 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                         }
                     </div>
                 } @else {
-                    <div class="head">
+                    <div class="head" data-move-preview-avoid>
                         <h2 id="colosseum-hop-title" class="title">{{ t('story.colosseum.hop.title', { name: hop.pilot.label }) }}</h2>
                         <span class="lede">{{ t('story.colosseum.hop.turn', { n: hop.turn, hp: hop.pilot.hp, max: hop.pilot.maxHp }) }}</span>
                     </div>
-                    <p class="keys" data-testid="colosseum-hop-keys">{{ keysLine() }}</p>
+                    <p class="keys" data-move-preview-avoid data-testid="colosseum-hop-keys">{{ keysLine() }}</p>
                     <div class="order">
                         <div class="grid moves" data-move-list role="group" [attr.aria-label]="hop.pilot.label">
                             @for (m of hop.moves; track m.move; let i = $index) {
@@ -160,7 +163,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                                 </button>
                             }
                         </div>
-                        <div class="targets" role="group" [attr.aria-label]="targetsLabel()">
+                        <div class="targets" data-move-preview-avoid role="group" [attr.aria-label]="targetsLabel()">
                             @if (move(); as m) {
                                 <span class="col-title" id="colosseum-hop-targets-title">{{ targetsLabel() }}</span>
                                 @if (!m.usable) {
@@ -201,7 +204,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                                 <p class="lede">{{ t('story.colosseum.hop.pickMove') }}</p>
                             }
                         </div>
-                        <div class="aim" role="group" [attr.aria-label]="t('story.colosseum.hop.facing', { arrow: arrow(aim()) })">
+                        <div class="aim" data-move-preview-avoid role="group" [attr.aria-label]="t('story.colosseum.hop.facing', { arrow: arrow(aim()) })">
                             <div class="turn">
                                 <span class="col-title">{{ t('story.colosseum.hop.facing', { arrow: arrow(aim()) }) }}</span>
                                 <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-turn-left" [attr.aria-label]="t('story.colosseum.hop.turnLeft')" (click)="turn(-1)">⟲</button>
@@ -218,7 +221,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                             }
                         </div>
                     </div>
-                    <div class="foot">
+                    <div class="foot" data-move-preview-avoid>
                         <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-wait" (click)="wait()">{{ t('story.colosseum.hop.wait') }}</button>
                         @if (hop.canSwitch) {
                             <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-switch" (click)="switchFighter()">{{ t('story.colosseum.hop.switch') }}</button>
