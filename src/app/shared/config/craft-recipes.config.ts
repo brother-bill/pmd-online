@@ -982,9 +982,56 @@ export function levelFromStations(ownedFurnitureIds: Iterable<string>): CraftTab
 }
 
 /**
+ * Showpieces of the art packs (owner, 2026-12-24): made and never sold.
+ * Sudowoodo's shop and the furnished rooms show them without a price.
+ */
+export const PACK_SHOWPIECE_RECIPES: readonly CraftRecipeDef[] = [
+    packPiece('pack_ringed_planet', 'Ringed planet', '461/R461_Planet_3', 'potter', [{ itemId: 'crystal_shard', qty: 3 }, { itemId: 'glass', qty: 2 }, { itemId: 'copper_ore', qty: 6 }], []),
+    packPiece('pack_striped_planet', 'Striped planet', '461/R461_Planet_1', 'potter', [{ itemId: 'crystal_shard', qty: 2 }, { itemId: 'glass', qty: 2 }, { itemId: 'dye', qty: 2 }, { itemId: 'copper_ore', qty: 4 }], []),
+    packPiece('pack_glowing_meteor', 'Glowing meteor', '461/R461_Meteor_2', 'potter', [{ itemId: 'crystal_shard', qty: 2 }, { itemId: 'stone', qty: 12 }, { itemId: 'copper_ore', qty: 4 }], ['chisel']),
+    packPiece('pack_planet_lamp', 'Planet lamp', '461/R461_Neon_Planet_1', 'anvil', [{ itemId: 'crystal_shard', qty: 3 }, { itemId: 'glass', qty: 3 }, { itemId: 'copper_ore', qty: 5 }], ['tongs', 'hammer']),
+    packPiece('pack_neon_falling_star', 'Neon falling star', '255/R255_Neon_Falling_Star_1', 'anvil', [{ itemId: 'crystal_shard', qty: 3 }, { itemId: 'glass', qty: 4 }, { itemId: 'copper_ore', qty: 6 }], ['tongs', 'hammer']),
+    packPiece('pack_neon_moon', 'Neon moon', '254/R254_Neon_Moon_1', 'anvil', [{ itemId: 'crystal_shard', qty: 2 }, { itemId: 'glass', qty: 3 }, { itemId: 'copper_ore', qty: 5 }], ['tongs', 'hammer']),
+    packPiece('pack_rocket_statue', 'Rocket statue', '158/R158_Statuette_Rocket_1', 'anvil', [{ itemId: 'iron_ingot', qty: 4 }, { itemId: 'clay', qty: 10 }, { itemId: 'dye', qty: 2 }], ['tongs', 'hammer']),
+    packPiece('pack_satellite_dish', 'Satellite dish', '461/R461_Satellite_Receiver_1', 'anvil', [{ itemId: 'iron_ingot', qty: 5 }, { itemId: 'copper_ore', qty: 10 }, { itemId: 'crystal_shard', qty: 2 }], ['tongs', 'hammer']),
+    packPiece('pack_moon_seat', 'Moon seat', '461/R461_Pouf_Moon_1', 'sewing', [{ itemId: 'cloth', qty: 5 }, { itemId: 'wool_tuft', qty: 10 }], ['needle']),
+    packPiece('pack_star_seat', 'Star seat', '163/R163_Pouf_Star_1', 'sewing', [{ itemId: 'cloth', qty: 5 }, { itemId: 'wool_tuft', qty: 10 }], ['needle']),
+    packPiece('pack_piano', 'Piano', '262/R262_Piano_1', 'table', [{ itemId: 'plank', qty: 18 }, { itemId: 'iron_ingot', qty: 4 }, { itemId: 'string', qty: 8 }, { itemId: 'gold_nugget', qty: 1 }], ['saw', 'hammer']),
+    packPiece('pack_red_electric_guitar', 'Red electric guitar', '320/R320_Music_Guitar_2', 'table', [{ itemId: 'plank', qty: 6 }, { itemId: 'copper_ore', qty: 8 }, { itemId: 'string', qty: 6 }, { itemId: 'dye', qty: 2 }], ['saw', 'hammer']),
+    packPiece('pack_painted_ukulele', 'Painted ukulele', '456/R456_Ukelele_01', 'table', [{ itemId: 'plank', qty: 6 }, { itemId: 'string', qty: 4 }, { itemId: 'dye', qty: 2 }, { itemId: 'feather', qty: 2 }], ['saw', 'hammer']),
+    packPiece('pack_red_synthesizer', 'Red synthesizer', '320/R320_Music_Synthesizer_1', 'anvil', [{ itemId: 'iron_ingot', qty: 4 }, { itemId: 'copper_ore', qty: 14 }, { itemId: 'glass', qty: 2 }, { itemId: 'dye', qty: 2 }], ['tongs', 'hammer']),
+    packPiece('pack_record_player', 'Record player', '166/R166_Vinyl_player_1', 'table', [{ itemId: 'plank', qty: 8 }, { itemId: 'copper_ore', qty: 10 }, { itemId: 'glass', qty: 2 }, { itemId: 'leather', qty: 2 }], ['saw', 'hammer']),
+    packPiece('pack_grandfather_clock', 'Grandfather clock', '169/R169_Old_clock_1', 'table', [{ itemId: 'plank', qty: 18 }, { itemId: 'iron_ingot', qty: 3 }, { itemId: 'glass', qty: 3 }, { itemId: 'gold_nugget', qty: 2 }], ['saw', 'hammer']),
+    packPiece('pack_giant_ruby', 'Giant ruby', '470/R470_Precious_Stone_1', 'potter', [{ itemId: 'crystal_shard', qty: 6 }, { itemId: 'gold_nugget', qty: 1 }, { itemId: 'dye', qty: 2 }], ['chisel']),
+    packPiece('pack_stack_of_gold_bars', 'Stack of gold bars', '354/R354_Stack_of_Gold_Bar_1', 'anvil', [{ itemId: 'gold_nugget', qty: 8 }], ['tongs', 'hammer']),
+    packPiece('pack_safe', 'Safe', '354/R354_Safe_1', 'anvil', [{ itemId: 'iron_ingot', qty: 9 }, { itemId: 'copper_ore', qty: 6 }], ['tongs', 'hammer']),
+    packPiece('pack_knights_shield', "Knight's shield", '470/R470_Medieval_Shield_1', 'anvil', [{ itemId: 'iron_ingot', qty: 5 }, { itemId: 'leather', qty: 2 }, { itemId: 'dye', qty: 2 }], ['tongs', 'hammer']),
+    packPiece('pack_dragon_banner', 'Dragon banner', '470/R470_Medieval_Flag_2', 'sewing', [{ itemId: 'cloth', qty: 5 }, { itemId: 'string', qty: 4 }, { itemId: 'dye', qty: 3 }], ['needle']),
+    packPiece('pack_glass_display_case', 'Glass display case', '470/R470_Exhibition_Stand_1', 'potter', [{ itemId: 'glass', qty: 8 }, { itemId: 'iron_ingot', qty: 4 }, { itemId: 'stone', qty: 8 }], []),
+    packPiece('pack_circus_cannon', 'Circus cannon', '460/R460_Cannon_1', 'anvil', [{ itemId: 'iron_ingot', qty: 9 }, { itemId: 'plank', qty: 8 }, { itemId: 'dye', qty: 3 }], ['tongs', 'hammer']),
+    packPiece('pack_toy_train', 'Toy train', '403/R403_Train_1', 'table', [{ itemId: 'plank', qty: 5 }, { itemId: 'iron_ingot', qty: 2 }, { itemId: 'dye', qty: 3 }], ['saw', 'hammer']),
+    packPiece('pack_bunch_of_balloons', 'Bunch of balloons', '460/R460_Air_Balloons_2', 'sewing', [{ itemId: 'leather', qty: 4 }, { itemId: 'string', qty: 10 }, { itemId: 'dye', qty: 4 }, { itemId: 'feather', qty: 10 }], ['needle']),
+    packPiece('pack_horned_toy_monster', 'Horned toy monster', '163/R163_Toy_Monster_1', 'sewing', [{ itemId: 'cloth', qty: 3 }, { itemId: 'wool_tuft', qty: 6 }, { itemId: 'dye', qty: 1 }], ['needle']),
+    packPiece('pack_spiky_toy_monster', 'Spiky toy monster', '368/R368_Monster_2', 'sewing', [{ itemId: 'cloth', qty: 3 }, { itemId: 'wool_tuft', qty: 6 }, { itemId: 'dye', qty: 2 }], ['needle']),
+    packPiece('pack_popcorn_machine', 'Popcorn machine', '409/R409_Popcorn_Machine_1', 'anvil', [{ itemId: 'iron_ingot', qty: 4 }, { itemId: 'glass', qty: 4 }, { itemId: 'copper_ore', qty: 8 }, { itemId: 'dye', qty: 2 }], ['tongs', 'hammer']),
+    packPiece('pack_pizza_oven', 'Pizza oven', '303/R303_Pizza_Oven_1', 'potter', [{ itemId: 'stone', qty: 40 }, { itemId: 'clay', qty: 24 }, { itemId: 'iron_ingot', qty: 2 }], ['chisel']),
+    packPiece('pack_star_lights', 'Star lights', '261/R261_Lights_Stars_2', 'loom', [{ itemId: 'string', qty: 10 }, { itemId: 'glass', qty: 6 }, { itemId: 'copper_ore', qty: 10 }, { itemId: 'crystal_shard', qty: 2 }], ['scissors']),
+    packPiece('pack_street_lamp', 'Street lamp', '458/R458_Street_Lamp_1', 'anvil', [{ itemId: 'iron_ingot', qty: 6 }, { itemId: 'glass', qty: 4 }, { itemId: 'copper_ore', qty: 4 }], ['tongs', 'hammer']),
+    packPiece('pack_palm_tree', 'Palm tree', '458/R458_Palm_Tree_1', 'table', [{ itemId: 'wood', qty: 24 }, { itemId: 'plant_fiber', qty: 20 }, { itemId: 'clay', qty: 8 }], ['saw', 'hammer']),
+];
+
+const SHOWPIECES: ReadonlySet<string> = new Set(PACK_SHOWPIECE_RECIPES.map(({ output }) => output.id));
+
+/** Whether a piece of the packs is only to be made: no shop has it, and it has no price. */
+export function isCraftOnly(ware: string): boolean {
+    return furnitureConverts() && SHOWPIECES.has(ware);
+}
+
+/**
  * Furniture of the art packs that is made (owner's list, 2026-12-23). A table
  * of its own, for its pieces are no items: they are in no registry, go home
- * and are never sold. The shop sells every one of them too; none is a prize.
+ * and are never sold. The shop
+ * sells them too, but for the showpieces at the end; none is a prize.
  */
 export const PACK_PIECE_RECIPES: readonly CraftRecipeDef[] = [
     packPiece('pack_low_stool', 'Low stool', '268/R268_Stool_1', 'table', [{ itemId: 'plank', qty: 10 }, { itemId: 'twigs', qty: 8 }], ['saw'], 'starter'),
@@ -1023,6 +1070,7 @@ export const PACK_PIECE_RECIPES: readonly CraftRecipeDef[] = [
     packPiece('pack_red_lantern', 'Red lantern', '418/R418_Lantern_1', 'loom', [{ itemId: 'twigs', qty: 10 }, { itemId: 'paper', qty: 2 }, { itemId: 'dye', qty: 1 }], ['scissors']),
     packPiece('pack_striped_cushion', 'Striped cushion', '456/R456_Cushion_1', 'sewing', [{ itemId: 'cloth', qty: 2 }, { itemId: 'wool_tuft', qty: 5 }], ['needle']),
     packPiece('pack_soft_bed', 'Soft bed', '319/R319_Pet_Bed_1', 'sewing', [{ itemId: 'cloth', qty: 3 }, { itemId: 'wool_tuft', qty: 8 }], ['needle']),
+    ...PACK_SHOWPIECE_RECIPES,
 ];
 
 const BY_ID: ReadonlyMap<string, CraftRecipeDef> = new Map([...CRAFT_RECIPES, ...PACK_PIECE_RECIPES].map(recipe => [recipe.id, recipe]));

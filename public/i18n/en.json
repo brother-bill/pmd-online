@@ -2139,7 +2139,39 @@
                 "pack_wall_clock": "Wall clock",
                 "pack_red_lantern": "Red lantern",
                 "pack_striped_cushion": "Striped cushion",
-                "pack_soft_bed": "Soft bed"
+                "pack_soft_bed": "Soft bed",
+                "pack_ringed_planet": "Ringed planet",
+                "pack_striped_planet": "Striped planet",
+                "pack_glowing_meteor": "Glowing meteor",
+                "pack_planet_lamp": "Planet lamp",
+                "pack_neon_falling_star": "Neon falling star",
+                "pack_neon_moon": "Neon moon",
+                "pack_rocket_statue": "Rocket statue",
+                "pack_satellite_dish": "Satellite dish",
+                "pack_moon_seat": "Moon seat",
+                "pack_star_seat": "Star seat",
+                "pack_piano": "Piano",
+                "pack_red_electric_guitar": "Red electric guitar",
+                "pack_painted_ukulele": "Painted ukulele",
+                "pack_red_synthesizer": "Red synthesizer",
+                "pack_record_player": "Record player",
+                "pack_grandfather_clock": "Grandfather clock",
+                "pack_giant_ruby": "Giant ruby",
+                "pack_stack_of_gold_bars": "Stack of gold bars",
+                "pack_safe": "Safe",
+                "pack_knights_shield": "Knight's shield",
+                "pack_dragon_banner": "Dragon banner",
+                "pack_glass_display_case": "Glass display case",
+                "pack_circus_cannon": "Circus cannon",
+                "pack_toy_train": "Toy train",
+                "pack_bunch_of_balloons": "Bunch of balloons",
+                "pack_horned_toy_monster": "Horned toy monster",
+                "pack_spiky_toy_monster": "Spiky toy monster",
+                "pack_popcorn_machine": "Popcorn machine",
+                "pack_pizza_oven": "Pizza oven",
+                "pack_star_lights": "Star lights",
+                "pack_street_lamp": "Street lamp",
+                "pack_palm_tree": "Palm tree"
             }
         },
         "wardrobe": {
@@ -23384,7 +23416,8 @@
                 "money": "You need {{short}} more Poké.",
                 "full": "You own {{most}} kinds of furniture, the most a home can keep.",
                 "yardPrize": "A prize of the Play Yard. Sudowoodo does not sell it.",
-                "pondPrize": "A prize of Whiscash Pond. Sudowoodo does not sell it."
+                "pondPrize": "A prize of Whiscash Pond. Sudowoodo does not sell it.",
+                "crafted": "This item needs to be crafted. Sudowoodo does not sell it."
             },
             "trackInfo": "A tracked piece is marked in Sudowoodo's shop and listed under Tracked there, so it is easy to find when you want to buy it.",
             "talk": "Emotes, outfits and seeds",
@@ -23407,7 +23440,8 @@
             "forSale": "For sale today",
             "inDays": "In {{days}} d",
             "roomsOnly": "Only to look at",
-            "prize": "Prize"
+            "prize": "Prize",
+            "crafted": "Must be crafted"
         },
         "panel": {
             "label": "The side panel",

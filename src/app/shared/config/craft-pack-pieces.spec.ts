@@ -4,7 +4,7 @@ import en from '../../../../public/i18n/en.json';
 import { waresRoom } from '../../features/home/view-3d/rooms/pack-room-wares';
 import { craftCategory, materialSources } from '../lib/craft-resolver/craft-catalog';
 import { craftOutputName } from '../lib/craft-resolver/craft-output-name';
-import { PACK_PIECE_RECIPES as PIECES, isCraftOffered } from './craft-recipes.config';
+import { PACK_PIECE_RECIPES as PIECES, PACK_SHOWPIECE_RECIPES, isCraftOffered, isCraftOnly } from './craft-recipes.config';
 import { convertFurniture, usePacks } from './pack-assets';
 import { PACK_PRIZES } from './pack-prizes.config';
 
@@ -18,8 +18,17 @@ describe('the furniture of the art packs that is made', () => {
         expect(PIECES.filter(isCraftOffered)).toEqual([]);
         usePacks();
         convertFurniture();
-        expect(PIECES).toHaveLength(36);
+        expect(PIECES).toHaveLength(68);
         expect(PIECES.filter(isCraftOffered)).toEqual(PIECES);
+    });
+
+    it('has 32 showpieces nobody sells, every one taught by a scroll', () => {
+        expect(PACK_SHOWPIECE_RECIPES).toHaveLength(32);
+        expect(PIECES.some(({ output }) => isCraftOnly(output.id))).toBe(false);
+        usePacks();
+        convertFurniture();
+        expect(PIECES.filter(({ output }) => isCraftOnly(output.id))).toEqual(PACK_SHOWPIECE_RECIPES);
+        expect(new Set(PACK_SHOWPIECE_RECIPES.map(({ learn }) => learn))).toEqual(new Set(['scroll']));
     });
 
     it('is of a room the shop sells, each piece once, and never a prize', () => {

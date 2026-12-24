@@ -25,7 +25,6 @@ import { changeRoom, homePart, paint } from '../../../../home/view-3d/rooms/home
 import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_LOCAL_GAME, planOf, type PackRoomSet } from '../../../../home/view-3d/rooms/pack-room';
 import { DECOR_IDLE, catalogEntry, type CatalogPiece, type DecorState } from '../../../../home/view-3d/rooms/pack-room-decor';
 import type { PackRoomStageDeps } from '../../../../home/view-3d/rooms/pack-room-stage';
-import { prizeWallOf } from '../../../../../shared/config/pack-prizes.config';
 import { WARES_ROOMS, alike, sameRoom, shopFloor, wareId, warePrice, waresRoom } from '../../../../home/view-3d/rooms/pack-room-wares';
 import { packsOn } from '../../../../../shared/config/pack-assets';
 import { PackHomeService } from '../../../../home/services/pack-home.service';
@@ -47,7 +46,7 @@ import { WareBarComponent, type ChosenWare } from '../../../../home/ui/rooms/war
 
 /** This dialog's own words. */
 type Text =
-    | 'title' | 'prize' | 'talk' | 'trackRoom' | 'trackedRooms' | 'next' | 'keys' | 'shelves' | 'choose' | 'alikeBack' | 'noneTracked' | 'looksInfo' | 'todayInfo' | 'roomsInfo' | 'roomsOnly' | 'elsewhere' | 'forSale'
+    | 'title' | 'talk' | 'trackRoom' | 'trackedRooms' | 'next' | 'keys' | 'shelves' | 'choose' | 'alikeBack' | 'noneTracked' | 'looksInfo' | 'todayInfo' | 'roomsInfo' | 'roomsOnly' | 'elsewhere' | 'forSale'
     | 'shelf.today' | 'shelf.rooms' | 'shelf.tracked';
 const SHELF_TEXTS: Readonly<Record<Shelf, Text>> = { today: 'shelf.today', rooms: 'shelf.rooms', tracked: 'shelf.tracked' };
 
@@ -316,9 +315,9 @@ export class WaresShopDialogComponent {
             case 'tracked': return this.designs().find(({ id }) => id === this.design())?.pieces ?? this.wanted();
         }
     });
-    /** Under a piece in the lists: its price where it can be bought, else in how many days; a prize never can. */
+    /** Under a piece in the lists: its price where it can be bought, else in how many days; a prize never can, nor what is only made. */
     protected readonly noteFor = (piece: CatalogPiece): string =>
-        prizeWallOf(wareId(piece)) ? this.t('prize') : this.today.isOnSaleToday(piece) ? warePrice(piece).toLocaleString(documentLocale()) : this.text('packRooms.wares.inDays', { days: this.today.daysUntil(piece) ?? '' });
+        this.today.neverSold(wareId(piece)) ?? (this.today.isOnSaleToday(piece) ? warePrice(piece).toLocaleString(documentLocale()) : this.text('packRooms.wares.inDays', { days: this.today.daysUntil(piece) ?? '' }));
     protected readonly isLater = (piece: CatalogPiece): boolean => !this.today.isOnSaleToday(piece);
     protected readonly note = computed(() => {
         const catalog = this.catalog();
@@ -364,7 +363,7 @@ export class WaresShopDialogComponent {
         if (!ware) return null;
         const piece = this.piece();
         const refusal = this.refusal();
-        return { name: ware.name, price: prizeWallOf(ware.id) ? this.t('prize') : this.cost(ware.price), details: piece ? this.detailsOf(piece).join(' · ') : this.t('looksInfo'), onSale: refusal === null, state: refusal ?? this.t('forSale') };
+        return { name: ware.name, price: this.today.neverSold(ware.id) ?? this.cost(ware.price), details: piece ? this.detailsOf(piece).join(' · ') : this.t('looksInfo'), onSale: refusal === null, state: refusal ?? this.t('forSale') };
     });
 
     constructor() {

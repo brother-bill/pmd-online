@@ -885,7 +885,39 @@
                 "pack_wall_clock": "かべかけ時計",
                 "pack_red_lantern": "赤いちょうちん",
                 "pack_striped_cushion": "しまもようのクッション",
-                "pack_soft_bed": "ふかふかのベッド"
+                "pack_soft_bed": "ふかふかのベッド",
+                "pack_ringed_planet": "輪のある惑星",
+                "pack_striped_planet": "しまもようの惑星",
+                "pack_glowing_meteor": "光るいんせき",
+                "pack_planet_lamp": "惑星のランプ",
+                "pack_neon_falling_star": "ネオンの流れ星",
+                "pack_neon_moon": "ネオンの月",
+                "pack_rocket_statue": "ロケットの像",
+                "pack_satellite_dish": "パラボラアンテナ",
+                "pack_moon_seat": "月のクッションいす",
+                "pack_star_seat": "星のクッションいす",
+                "pack_piano": "ピアノ",
+                "pack_red_electric_guitar": "赤いエレキギター",
+                "pack_painted_ukulele": "絵つきのウクレレ",
+                "pack_red_synthesizer": "赤いシンセサイザー",
+                "pack_record_player": "レコードプレーヤー",
+                "pack_grandfather_clock": "大きな古時計",
+                "pack_giant_ruby": "巨大なルビー",
+                "pack_stack_of_gold_bars": "金の延べ棒の山",
+                "pack_safe": "金庫",
+                "pack_knights_shield": "騎士の盾",
+                "pack_dragon_banner": "竜の旗",
+                "pack_glass_display_case": "ガラスのショーケース",
+                "pack_circus_cannon": "サーカスの大砲",
+                "pack_toy_train": "おもちゃの汽車",
+                "pack_bunch_of_balloons": "風船の束",
+                "pack_horned_toy_monster": "つののあるおもちゃの怪獣",
+                "pack_spiky_toy_monster": "とげとげのおもちゃの怪獣",
+                "pack_popcorn_machine": "ポップコーンマシン",
+                "pack_pizza_oven": "ピザ窯",
+                "pack_star_lights": "星のライト",
+                "pack_street_lamp": "街灯",
+                "pack_palm_tree": "ヤシの木"
             }
         },
         "wardrobe": {
@@ -23013,7 +23045,8 @@
                 "money": "あと{{short}}ポケ足りません。",
                 "full": "家具を{{most}}種類持っています。家に置いておけるのはここまでです。",
                 "yardPrize": "あそびばの景品です。ウソッキーの店では売っていません。",
-                "pondPrize": "ナマズンのいけの景品です。ウソッキーの店では売っていません。"
+                "pondPrize": "ナマズンのいけの景品です。ウソッキーの店では売っていません。",
+                "crafted": "クラフトで作る家具です。ウソッキーの店では売っていません。"
             },
             "trackInfo": "チェックした家具は、ウソッキーの店で目印がつき、チェックの一覧にも出ます。買いたいときにすぐ見つかります。",
             "talk": "エモート・衣装・タネ",
@@ -23036,7 +23069,8 @@
             "forSale": "今日買えます",
             "inDays": "あと{{days}}日",
             "roomsOnly": "見るだけです",
-            "prize": "けいひん"
+            "prize": "けいひん",
+            "crafted": "クラフト専用"
         },
         "panel": {
             "label": "サイドパネル",

@@ -885,7 +885,39 @@
                 "pack_wall_clock": "Reloj de pared",
                 "pack_red_lantern": "Farolillo rojo",
                 "pack_striped_cushion": "Cojín a rayas",
-                "pack_soft_bed": "Cama mullida"
+                "pack_soft_bed": "Cama mullida",
+                "pack_ringed_planet": "Planeta con anillos",
+                "pack_striped_planet": "Planeta a rayas",
+                "pack_glowing_meteor": "Meteorito brillante",
+                "pack_planet_lamp": "Lámpara de planeta",
+                "pack_neon_falling_star": "Estrella fugaz de neón",
+                "pack_neon_moon": "Luna de neón",
+                "pack_rocket_statue": "Estatua de cohete",
+                "pack_satellite_dish": "Antena parabólica",
+                "pack_moon_seat": "Asiento de luna",
+                "pack_star_seat": "Asiento de estrella",
+                "pack_piano": "Piano",
+                "pack_red_electric_guitar": "Guitarra eléctrica roja",
+                "pack_painted_ukulele": "Ukelele pintado",
+                "pack_red_synthesizer": "Sintetizador rojo",
+                "pack_record_player": "Tocadiscos",
+                "pack_grandfather_clock": "Reloj de pie",
+                "pack_giant_ruby": "Rubí gigante",
+                "pack_stack_of_gold_bars": "Pila de lingotes de oro",
+                "pack_safe": "Caja fuerte",
+                "pack_knights_shield": "Escudo de caballero",
+                "pack_dragon_banner": "Estandarte de dragón",
+                "pack_glass_display_case": "Vitrina de cristal",
+                "pack_circus_cannon": "Cañón de circo",
+                "pack_toy_train": "Tren de juguete",
+                "pack_bunch_of_balloons": "Ramo de globos",
+                "pack_horned_toy_monster": "Monstruo de peluche con cuernos",
+                "pack_spiky_toy_monster": "Monstruo de peluche con púas",
+                "pack_popcorn_machine": "Máquina de palomitas",
+                "pack_pizza_oven": "Horno de pizza",
+                "pack_star_lights": "Luces de estrellas",
+                "pack_street_lamp": "Farola",
+                "pack_palm_tree": "Palmera"
             }
         },
         "wardrobe": {
@@ -23013,7 +23045,8 @@
                 "money": "Te faltan {{short}} Poké.",
                 "full": "Tienes {{most}} tipos de muebles, el máximo que cabe en una casa.",
                 "yardPrize": "Es un premio del Patio de juegos. Sudowoodo no lo vende.",
-                "pondPrize": "Es un premio del Estanque de Whiscash. Sudowoodo no lo vende."
+                "pondPrize": "Es un premio del Estanque de Whiscash. Sudowoodo no lo vende.",
+                "crafted": "Hay que fabricarlo. Sudowoodo no lo vende."
             },
             "trackInfo": "Una pieza marcada aparece señalada en la tienda de Sudowoodo y en su lista de marcadas, para encontrarla fácilmente cuando quieras comprarla.",
             "talk": "Emotes, atuendos y semillas",
@@ -23036,7 +23069,8 @@
             "forSale": "A la venta hoy",
             "inDays": "En {{days}} d",
             "roomsOnly": "Solo para mirar",
-            "prize": "Premio"
+            "prize": "Premio",
+            "crafted": "Hay que fabricarlo"
         },
         "panel": {
             "label": "El panel lateral",

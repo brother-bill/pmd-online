@@ -41,6 +41,7 @@ import {
 import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
 import { DECOR_IDLE, catalogEntry, type CatalogPiece, type DecorPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
 import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
+import { isCraftOnly } from '../../../../../shared/config/craft-recipes.config';
 import { prizeWallOf } from '../../../../../shared/config/pack-prizes.config';
 import { wareId, warePrice, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
 import { PACK_HOME_MOST, countWares, lookWare, startPlan } from '../../../view-3d/rooms/pack-home';
@@ -532,6 +533,7 @@ export class PackRoomDialogComponent {
     protected readonly chosenPrice = computed(() => {
         const ware = this.entry();
         if (ware && prizeWallOf(wareId(ware))) return this.t('packRooms.wares.prize');
+        if (ware && isCraftOnly(wareId(ware))) return this.t('packRooms.wares.crafted');
         return ware && waresRoom(ware.file) ? this.t('packRooms.wares.price', { price: warePrice(ware).toLocaleString(documentLocale()) }) : '';
     });
     protected readonly chosenText = computed(() => {

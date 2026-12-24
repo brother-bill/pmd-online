@@ -42,8 +42,14 @@ describe('WaresTodayService', () => {
         usePacks();
         convertFurniture();
         expect([today.isOnSaleToday(prize), today.daysUntil(prize), today.whyNot(prize)]).toEqual([false, null, 'packRooms.wares.whyNot.yardPrize']);
+        // Nor is what is only made, whichever rooms stand in the shop.
+        const planet = { file: 461, picture: 'R461_Planet_3' };
+        expect([today.isOnSaleToday(planet), today.daysUntil(planet), today.whyNot(planet)]).toEqual([false, null, 'packRooms.wares.whyNot.crafted']);
+        expect(today.neverSold('461/R461_Planet_3')).toBe('packRooms.wares.crafted');
+        expect(today.neverSold('268/R268_Stool_1')).toBeNull();
         convertFurniture(false);
         usePacks(false);
+        expect(today.neverSold('461/R461_Planet_3')).toBeNull();
         gameDay.set('2026-12-22');
         expect(CATALOG.filter(piece => today.isOnSaleToday(piece))).not.toEqual(sold);
     });
