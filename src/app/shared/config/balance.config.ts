@@ -6248,6 +6248,28 @@ export const BALANCE = {
     // ─── Spawns & enemy AI ───
     maxEnemiesPerFloor: 4,
     /**
+     * The percent chance that each of a floor's opening wild Pokémon is
+     * asleep when the team arrives, by dungeon level (Discord 2026-12-24,
+     * approved by the owner the same day; `wild-sleep.ts`).
+     *
+     * Explorers of Sky gives each SPECIES a chance and no dungeon one: 8%
+     * for 518 of its 600 entries, 8.6% on average (doc 02 §5.2 has the
+     * sources). The last row is that 8%. The first dungeons get a little
+     * more, so a new player meets one early: a sleeper is a free first hit,
+     * or a fight to walk around.
+     *
+     * Asleep until a team member stands next to it or it loses HP. Never a
+     * reinforcement, a Monster House's Pokémon, a trap's summons, a boss, a
+     * mission's Pokémon or a shopkeeper. `pnpm sim:wild-sleep` prices a
+     * change here: on the bots, neither these rows nor 25% everywhere
+     * moved a clear rate past the noise.
+     */
+    wildSleepByDL: [
+        { maxDL: 5, percent: 12 },
+        { maxDL: 14, percent: 10 },
+        { maxDL: 100, percent: 8 },
+    ],
+    /**
      * Turns spent ON A FLOOR between reinforcement spawns ("Something is
      * stirring..."). Counted per floor, never from the run-wide turn number —
      * see the world phase for why that distinction is the whole bug.
