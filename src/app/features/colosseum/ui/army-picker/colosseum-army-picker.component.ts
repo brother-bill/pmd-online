@@ -1,12 +1,14 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    type ElementRef,
     computed,
     effect,
     inject,
     input,
     linkedSignal,
     output,
+    viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -15,13 +17,16 @@ import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait
 import { SpeciesArtCache } from '../../../../shared/components/species-art-note/species-art-cache';
 import { portraitOf } from '../../../../shared/lib/portraits/species-portrait';
 import type { PortraitSubject } from '../../../../shared/lib/portraits/species-portrait';
+import { MovePreviewComponent } from '../../../../shared/components/move-details/move-preview.component';
 import { MovePreviewDirective } from '../../../../shared/components/move-details/move-preview.directive';
 import { TypeChipComponent } from '../../../../shared/components/type-chip/type-chip.component';
+import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import {
     ARMY_PICKER_CARD_COLUMNS,
     ARMY_PICKER_GAP_PX,
     ARMY_PICKER_OFFERS_KEYS,
     ARMY_PICKER_SOURCE_KEYS,
+    armyPickerColumns,
     armyPickerGrid,
     cardDexName,
     cardTypes,
@@ -60,80 +65,106 @@ let nextPickerId = 0;
  * Pad and keyboard: every control is a native button, so Tab, Enter and Space
  * work as they do anywhere, and the HUD's input claim walks the d-pad and the
  * arrows through them and clicks on A, as it does for the phase panel.
+ *
+ * ## On a phone held upright, a sheet under the canvas (`sheet`)
+ *
+ * The canvas is a strip about 180px tall there, and the three columns ran off
+ * its side with Confirm on them: a player paid and could not go on (doc 64
+ * polish, finding 1). So `PmdBandSheetDirective` draws the same panel in the
+ * band under the deck's L / START / R row, in screen space (the hub menu's
+ * recipe, `pmd-menu-panel.scss`): one column, the offers first, then the next
+ * opponent, then the army. That column scrolls between the title and the foot,
+ * so Confirm is always on screen. Rows are 44px or more and text 14px or more.
+ * It covers the deck's B and has no Back, because the pick cannot be skipped.
+ * The directive is in here, not round this component, so a pick made before
+ * the phone turns is still made after it.
  */
 @Component({
     selector: 'app-colosseum-army-picker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgTemplateOutlet, TranslatePipe, LibGameButtonDirective, MovePreviewDirective, TypeChipComponent],
+    styleUrl: '../colosseum-sheet.scss',
+    imports: [
+        NgTemplateOutlet,
+        TranslatePipe,
+        LibGameButtonDirective,
+        MovePreviewComponent,
+        MovePreviewDirective,
+        PmdBandSheetDirective,
+        TypeChipComponent,
+    ],
     template: `
-        <section class="picker lib-game-focus-strong"
+        <!-- In place, or on a phone held upright a sheet in the band under
+             the canvas (the class docblock). -->
+        <ng-template [appPmdBandSheet]="sheet()">
+        <section #panel class="picker lib-game-focus-strong"
             data-testid="colosseum-army-picker"
+            [class.sheet]="sheet()"
+            [class.colosseum-sheet]="sheet()"
+            [class.pmd-band-sheet]="sheet()"
+            [class.away]="away()"
+            [attr.data-screen-notice-avoid]="sheet() ? '' : null"
+            [attr.data-hud-obstacle]="sheet() ? '' : null"
             [attr.data-mode]="view().mode"
             [attr.aria-busy]="busy() || null"
             [attr.aria-labelledby]="ids.title">
             <h2 class="picker-title" [id]="ids.title">{{ offersKey() | translate }}</h2>
 
-            <div class="columns"
-                data-testid="army-picker-columns"
-                [style.grid-template-columns]="gridColumns()"
-                [style.column-gap.px]="gap">
-                <section class="column" data-column="army" [attr.aria-labelledby]="ids.army">
-                    <h3 class="column-title" [id]="ids.army">{{ 'story.colosseum.picker.army' | translate }}</h3>
-                    @if (army().length === 0) {
-                        <p class="empty">{{ 'story.colosseum.picker.armyEmpty' | translate }}</p>
-                    } @else {
-                        <ul class="cards">
-                            @for (card of army(); track card.id) {
-                                <li class="card" [attr.data-card]="card.id">
-                                    <div class="head" [style.grid-template-columns]="cardColumns">
-                                        <ng-container [ngTemplateOutlet]="headTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
-                                    </div>
-                                    <ng-container [ngTemplateOutlet]="movesTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
-                                </li>
+            <div class="body">
+                <div class="columns"
+                    data-testid="army-picker-columns"
+                    [style.grid-template-columns]="gridColumns()"
+                    [style.column-gap.px]="sheet() ? null : gap">
+                    @for (column of columns(); track column) {
+                        <section class="column" [attr.data-column]="column" [attr.aria-labelledby]="ids[column]">
+                            @switch (column) {
+                                @case ('offers') {
+                                    <h3 class="column-title" [id]="ids.offers">{{ 'story.colosseum.picker.pickCount' | translate: { count: limit() } }}</h3>
+                                    <ul class="cards">
+                                        @for (card of view().offers; track card.id) {
+                                            <li class="card" [attr.data-card]="card.id">
+                                                <button type="button"
+                                                    libGameBtn variant="card"
+                                                    class="head"
+                                                    [style.grid-template-columns]="cardColumns"
+                                                    [attr.aria-pressed]="isPicked(card.id)"
+                                                    [attr.aria-disabled]="blocked(card.id) || null"
+                                                    [attr.data-testid]="'army-picker-offer-' + card.id"
+                                                    (click)="toggle(card.id)">
+                                                    <ng-container [ngTemplateOutlet]="headTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
+                                                </button>
+                                                <ng-container [ngTemplateOutlet]="movesTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                                @case ('army') {
+                                    <h3 class="column-title" [id]="ids.army">{{ 'story.colosseum.picker.army' | translate }}</h3>
+                                    @if (army().length === 0) {
+                                        <p class="empty">{{ 'story.colosseum.picker.armyEmpty' | translate }}</p>
+                                    } @else {
+                                        <ng-container [ngTemplateOutlet]="shownTpl" [ngTemplateOutletContext]="{ $implicit: army() }" />
+                                    }
+                                }
+                                @case ('opponent') {
+                                    <h3 class="column-title" [id]="ids.opponent">{{ 'story.colosseum.picker.opponent' | translate }}</h3>
+                                    <ng-container [ngTemplateOutlet]="shownTpl" [ngTemplateOutletContext]="{ $implicit: view().opponent }" />
+                                }
                             }
-                        </ul>
+                        </section>
                     }
-                </section>
-
-                <section class="column" data-column="offers" [attr.aria-labelledby]="ids.offers">
-                    <h3 class="column-title" [id]="ids.offers">{{ 'story.colosseum.picker.pickCount' | translate: { count: limit() } }}</h3>
-                    <ul class="cards">
-                        @for (card of view().offers; track card.id) {
-                            <li class="card" [attr.data-card]="card.id">
-                                <button type="button"
-                                    libGameBtn variant="card"
-                                    class="head"
-                                    [style.grid-template-columns]="cardColumns"
-                                    [attr.aria-pressed]="isPicked(card.id)"
-                                    [attr.aria-disabled]="blocked(card.id) || null"
-                                    [attr.data-testid]="'army-picker-offer-' + card.id"
-                                    (click)="toggle(card.id)">
-                                    <ng-container [ngTemplateOutlet]="headTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
-                                </button>
-                                <ng-container [ngTemplateOutlet]="movesTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
-                            </li>
-                        }
-                    </ul>
-                </section>
-
-                @if (view().opponent; as opponent) {
-                    <section class="column" data-column="opponent" [attr.aria-labelledby]="ids.opponent">
-                        <h3 class="column-title" [id]="ids.opponent">{{ 'story.colosseum.picker.opponent' | translate }}</h3>
-                        <ul class="cards">
-                            @for (card of opponent; track card.id) {
-                                <li class="card" [attr.data-card]="card.id">
-                                    <div class="head" [style.grid-template-columns]="cardColumns">
-                                        <ng-container [ngTemplateOutlet]="headTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
-                                    </div>
-                                    <ng-container [ngTemplateOutlet]="movesTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
-                                </li>
-                            }
-                        </ul>
-                    </section>
+                </div>
+                @if (sheet()) {
+                    <!-- The HUD's preview card is in the strip above, so the
+                         sheet has its own, held between the title and the
+                         foot: it never lies over Confirm. -->
+                    <app-move-preview />
                 }
             </div>
 
+            @if (sheet() && refusal()) {
+                <p class="refusal" data-testid="colosseum-refusal">{{ refusal() }}</p>
+            }
             <div class="foot">
                 <p class="status" role="status" data-testid="army-picker-status">
                     @if (busy()) {
@@ -144,6 +175,7 @@ let nextPickerId = 0;
                 </p>
                 <button type="button"
                     libGameBtn
+                    class="confirm"
                     data-testid="army-picker-confirm"
                     [attr.aria-disabled]="!canConfirm() || null"
                     (click)="confirm()">
@@ -151,6 +183,21 @@ let nextPickerId = 0;
                 </button>
             </div>
         </section>
+        </ng-template>
+
+        <!-- Cards to look at, not to pick: the army's and the opponent's. -->
+        <ng-template #shownTpl let-cards>
+            <ul class="cards">
+                @for (card of cards; track card.id) {
+                    <li class="card" [attr.data-card]="card.id">
+                        <div class="head" [style.grid-template-columns]="cardColumns">
+                            <ng-container [ngTemplateOutlet]="headTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
+                        </div>
+                        <ng-container [ngTemplateOutlet]="movesTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
+                    </li>
+                }
+            </ul>
+        </ng-template>
 
         <ng-template #headTpl let-card>
             <span class="portrait" aria-hidden="true" data-testid="army-picker-portrait">
@@ -321,7 +368,7 @@ let nextPickerId = 0;
             .tags {
                 display: flex;
                 gap: 6px;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.85;
             }
             .types {
@@ -364,6 +411,69 @@ let nextPickerId = 0;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }
+
+            /* The band under a portrait phone's canvas (the class docblock).
+               The box is colosseum-sheet.scss's, shared with the other panels. */
+            .picker.sheet {
+                gap: 8px;
+            }
+            .sheet > * {
+                flex: none;
+            }
+            /* What scrolls, and the box the move card is held to. */
+            .sheet > .body {
+                position: relative;
+                flex: 1 1 0;
+                min-height: 0;
+            }
+            .sheet .columns {
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 16px;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+            }
+            .sheet .column {
+                flex: none;
+                max-height: none;
+                overflow: visible;
+            }
+            .sheet .head {
+                column-gap: 8px;
+                padding: 6px 8px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+            }
+            .sheet .species {
+                font-size: calc(16px * var(--ui-font-scale, 1));
+            }
+            .sheet .tags,
+            .sheet .types {
+                flex-wrap: wrap;
+            }
+            .sheet .move {
+                min-height: 44px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+            }
+            .sheet .empty,
+            .sheet .status,
+            .sheet .refusal {
+                font-size: calc(14px * var(--ui-font-scale, 1));
+            }
+            .sheet .refusal {
+                margin: 0;
+                line-height: 1.2;
+                color: var(--pmd-warn, #ffb347);
+            }
+            .sheet .confirm {
+                min-height: 44px;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+            }
+            /* The card's 440 design px are wider than a phone. */
+            .picker.sheet app-move-preview {
+                width: min(440px, 100%);
+            }
         `,
     ],
 })
@@ -376,6 +486,13 @@ export class ColosseumArmyPickerComponent {
     readonly picks = input(1);
     /** A save is in flight: nothing can be picked or confirmed. */
     readonly busy = input(false);
+
+    /** Draw it as a sheet in the band under a portrait phone's canvas (the class docblock). */
+    readonly sheet = input(false);
+    /** The sheet steps aside for an open panel (in place, the HUD hides its own box). */
+    readonly away = input(false);
+    /** Why the last press did nothing, shown over Confirm in the sheet (in place, the HUD's to show). */
+    readonly refusal = input('');
 
     /** The offers picked, in the offers' order, when the player confirms. */
     readonly chosen = output<readonly ArmyPickerCard[]>();
@@ -402,7 +519,13 @@ export class ColosseumArmyPickerComponent {
 
     protected readonly offersKey = computed(() => ARMY_PICKER_OFFERS_KEYS[this.view().mode]);
 
-    protected readonly gridColumns = computed(() => armyPickerGrid(this.view().opponent ? 3 : 2));
+    /** The panel, wherever it is drawn: in place, or the band sheet's pane. */
+    readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+
+    /** The columns in reading order, which is the DOM's, so focus walks them as they are seen. */
+    protected readonly columns = computed(() => armyPickerColumns(this.sheet(), !!this.view().opponent));
+
+    protected readonly gridColumns = computed(() => (this.sheet() ? null : armyPickerGrid(this.columns().length)));
 
     protected readonly canConfirm = computed(
         () => !this.busy() && this.limit() > 0 && this.picked().length === this.limit(),

@@ -37,8 +37,8 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 ### Polish (2026-12-22)
 
 **Owner:** fix all 12 findings of the [polish report](64-colosseum-polish.md).
-Three of them change this design once their tickets land: fights start at 1×
-(§2.4 has 3×), control is open from turn 1 in every bout (§2.2, built
+Three of them change this design: fights start at 1× (§2.4, built
+2026-12-24), control is open from turn 1 in every bout (§2.2, built
 2026-12-23), and `opponentLevelGap` is tuned again (done 2026-12-23, §9.7).
 Each ticket updates the section it changes.
 
@@ -557,8 +557,14 @@ boundary. §4.3 covers what they do, the cap per bout and how they are saved.
 
 ### §2.4 Speed
 
-Unchanged from v1: 1×, 2× or 3×, with 3× the solo default
-(`colosseumPresenter.soloSpeed`). The bout pauses for picks.
+1×, 2× or 3×. A bout starts at **1×** (`colosseumPresenter.soloSpeed`; owner
+2026-12-22, it was 3×, and bout 1 was over in 1.1 s) until the player presses a
+speed on the scoreboard. The device remembers that one (localStorage, as it does
+the 2D/3D choice; `ColosseumSpeedService`) and every later bout starts at it. A
+stored value that is not a speed counts as 1×. The bout pauses for picks.
+
+When a bout starts and nothing has focus, the Pause button takes it. The press
+that started the bout has to be let go before Enter or Ⓐ can press Pause.
 
 ---
 
@@ -2071,7 +2077,7 @@ the HUD button calls `openJournal('colosseum')`.
 - start the run (v2.1: carried Poké drops by exactly the entry fee; since
   2026-10-31 the run opens on the starter pick, and the card clicked is the
   army);
-- Start a bout at 3×;
+- Start a bout, and press 3×;
 - win or lose to the result;
 - the new Pokémon (no skip);
 - cash out;
@@ -2282,9 +2288,9 @@ log that is fully simulated before its first frame:
 
 | Speed | Move beat | Strike wave |
 |---|---|---|
-| 1× | 540 ms | 800 ms |
+| **1× (solo default)** | 540 ms | 800 ms |
 | 2× | 270 ms | 400 ms |
-| **3× (solo default)** | 180 ms | 270 ms |
+| 3× | 180 ms | 270 ms |
 
 **Sim cost** (measured, `pnpm sim:colosseum bench`, after the AI pass):
 
@@ -2832,6 +2838,7 @@ orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
 opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'fded9ae3' }, // the opponents the gaps were last checked on (§13.2)
+ownPokemonOpen: false, ownPerRun: 1, ownSizeBelow: { small: 340, mid: 470 }, // 2026-12-24, your own Pokémon (§15); off until its launch ticket
 // opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.7)
 ```
 
@@ -3017,9 +3024,9 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 ## §15 Your own Pokémon in the draft (roster mode)
 
 _Planned 2026-12-22 for #6470 by fleet job 11242, after the owner unfroze it
-that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §15.2 holds
-the owner's questions; the rest is written to the recommended answers, and an
-answer that differs wins over the text._
+that day ("unfrozen, go ahead. Plan it"). The owner answered §15.2 the same
+day, every question as recommended, which is what the rest is written to. The
+core is built and switched off (§15.7); players see none of it yet._
 
 **Owner** (v1's brief): *"a battle mode that uses or fights the Pokémon
 you've gathered on adventures, e.g. a final-battle level that unlocks at 20+
@@ -3039,7 +3046,14 @@ Pokémon acquired."*
 - It is a **copy**. Your Pokémon loses nothing, earns nothing, and can be in
   a dungeon meanwhile.
 
-### §15.2 Questions for the owner
+### §15.2 Questions for the owner (all answered 2026-12-22)
+
+**The owner said yes to all nine recommended answers:** RM-1 (a), a seat in
+the run; RM-2 (a), one a run, at any pick; RM-3 (a), by size: under 340, then
+under 470, then any; RM-4 (a), never a legendary or a mythical; RM-5 (a), its
+four moves and its looks, at the army's level; RM-6 (a), it gains and risks
+nothing; RM-7 (a), it cannot come when its species is on the card; RM-8 (a),
+open to everyone who can enter; RM-9 (a), the same fee and prizes.
 
 - **RM-1. A seat in the run, or a mode of its own?** (a) One more choice on
   the picks the army run already has. (b) v1's Grand Exhibition: a separate
@@ -3151,13 +3165,34 @@ fine (your 2026-10-27 brief). If the farm check misses, the size limits
 
 | Ticket | What | Waits on |
 |---|---|---|
-| 1. Core | the rules, the receipt and the run service, switched off | the answers to §15.2 |
+| 1. Core (built, §15.7) | the rules, the receipt and the run service, switched off | the answers to §15.2 |
 | 2. Screen | Bring your own in the picker, and the roster dialog | 1 |
 | 3. Looks | its form, alternate colors and spots in the arena, 2D and 3D | 1 |
 | 4. Measure | the two bots, and the size limits if they need it | 1 |
 | 5. Launch | the switch, the start panel's words and the manual | 2, 3, 4 |
 
 Tickets 2, 3 and 4 share no file, so they can run side by side.
+
+### §15.7 As built: the core (2026-12-24)
+
+- `lib/colosseum-own.ts` holds the rules: `ownRefusal`, `ownOffer` (the copy)
+  and `isOwnCopy` (reading one back). The receipt's step is `chooseArmyOwn`,
+  and it refuses a rule broken with the existing `pick`.
+- `ColosseumRunService` has `ownOpen()`, `ownChoices()` and
+  `chooseOwn(rosterId)`. `useTestOwn(true)` opens the feature for a session.
+  The roster is read when one of the last two is called, never on entry.
+- The rules are asked at the pick only. Reading a run back checks the copy's
+  shape (one to four different moves the dex knows, bounded strings), so
+  changing `ownPerRun` or `ownSizeBelow` never breaks a run in progress.
+- A Daily Card has no seat for one: `ownChoices()` is empty there and
+  `chooseOwn` is refused.
+- "Its species" is the exact dex name, as everywhere in the run: an Alolan
+  Vulpix may come when the card fields a plain one.
+- The copy leaves out a move the dex does not know or one listed twice, which
+  only an edited save holds. A Pokémon kept in a forme (Meloetta-Pirouette)
+  fights in its base one: the copy has no field for it.
+- For the screen: `armyFighter(species, …)` still reads the bank's moves, so a
+  card for an own member has to show `own.moves`, as `armyFighters` does.
 
 ---
 
@@ -3789,7 +3824,8 @@ Checked against the code on 2026-12-12. The #3120 children are built
   owner approved its three questions as recommended on 2026-12-22.
 - #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
   designed 2026-12-22; the owner approved every recommended answer in §15.2
-  that day.
+  that day. The core is built, switched off (§15.7); the screen, the looks,
+  the measuring and the launch are left (§15.6).
 - #6471 **Renown**, cosmetics only, never power (§14 call 5, v1
   §1.5). Unfrozen by the owner and designed 2026-12-22 (§17); the
   owner approved every recommended answer in §17.2 that day.
