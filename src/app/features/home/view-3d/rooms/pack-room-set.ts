@@ -18,6 +18,7 @@ import { isShell } from './pack-room-decor';
 import { RoomLightGrid } from './pack-room-light';
 import { lightPack, packBackdrop, tonePack } from './pack-room-look';
 import { packLayout, type DecorMark, type LoadedRoom } from './pack-room-pieces';
+import type { YardBox, YardScenery } from './pack-yard-plot';
 import { isLightSwitch, partKind, partMotion, seatKind, SeatTop, type PartMotion, type SeatKind, type SeatSpot } from './pack-room-parts';
 
 /** The pack is built in real meters, where the game's Pokémon look like toys: twice their size (owner 2026-12-20). */
@@ -185,6 +186,10 @@ export class PackSet implements Home3dDressing {
     outlineColor: string | null = null;
     /** Wide enough to tell what is chosen across a full room. */
     readonly outlinePx = 5;
+    /** What stands round a yard, its owner's to free. */
+    private around: YardScenery | null = null;
+    /** Ground nothing can be put on: what stands there is not this set's own. */
+    private readonly taken: readonly YardBox[];
     private readonly grid: RoomLightGrid;
     /** The plan it is built to, where it is a home. */
     readonly home: HomePlan | null;
@@ -266,6 +271,11 @@ export class PackSet implements Home3dDressing {
                 if (i >= 0) stood[i] = 1;
             }, lit);
         }
+        this.taken = parts[0].part.yard?.taken ?? [];
+        for (const box of this.taken) this.block(box, (x, z) => {
+            const i = spot(x, z);
+            if (i >= 0) stood[i] = 1;
+        });
         light.shade(before?.grid);
         // The lamps last: each is worked out round everything that stands.
         for (const { box, geometry, fixture, color, power } of lit) {
@@ -276,6 +286,24 @@ export class PackSet implements Home3dDressing {
         this.floor = new PackRoomFloor(-this.width / 2, -this.depth / 2, this.width, this.depth, (x, z) => stood[spot(x, z)] === 1 || !this.isIndoors(x, z), BODY);
         this.relight();
         this.before = null;
+    }
+
+    /** Such ground is not walked over either. */
+    private block({ minX, maxX, minZ, maxZ }: YardBox, stands: (x: number, z: number) => void): void {
+        for (let x = minX + SAMPLE / 2; x < maxX; x += SAMPLE) {
+            for (let z = minZ + SAMPLE / 2; z < maxZ; z += SAMPLE) stands(x, z);
+        }
+    }
+
+    /** Is the ground here not to be built on? */
+    isTaken(x: number, z: number): boolean {
+        return this.taken.some(({ minX, maxX, minZ, maxZ }) => x > minX && x < maxX && z > minZ && z < maxZ);
+    }
+
+    /** Stand the camp round the yard. */
+    surround(around: YardScenery | null): void {
+        this.around = around;
+        if (around) this.group.add(around.group);
     }
 
     /** Move the set to where the scene has its room. Everything here is asked in the set's own space. */
@@ -676,7 +704,7 @@ export class PackSet implements Home3dDressing {
     }
 
     hiddenFromAo(): THREE.Object3D[] {
-        return [...this.slabs.filter(mesh => (mesh.material as THREE.Material).transparent), ...this.veils.map(({ mesh }) => mesh)];
+        return [...this.slabs.filter(mesh => (mesh.material as THREE.Material).transparent), ...this.veils.map(({ mesh }) => mesh), ...(this.around?.far ?? [])];
     }
 
     afterOutput(): readonly THREE.Object3D[] {
@@ -1268,7 +1296,7 @@ function merge(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 /** A mesh's shape in the set's own space, with only the attributes every mesh of the pack has. */
-function plainGeometry(from: THREE.BufferGeometry, world: THREE.Matrix4): THREE.BufferGeometry {
+export function plainGeometry(from: THREE.BufferGeometry, world: THREE.Matrix4): THREE.BufferGeometry {
     const geometry = new THREE.BufferGeometry();
     for (const name of ['position', 'normal', 'uv']) geometry.setAttribute(name, from.getAttribute(name).clone());
     geometry.setIndex(from.getIndex()?.clone() ?? null);

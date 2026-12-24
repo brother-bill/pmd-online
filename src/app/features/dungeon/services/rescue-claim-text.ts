@@ -1,4 +1,6 @@
 import type { RescueJob } from '@singularity/pmd-contracts';
+import type { PmdRunState } from '../../../core/services/database/database.service';
+import { sosPokeAtStake } from '../../../core/services/save/sos-wallet';
 import { rescueShortTime } from './rescue-claim-time';
 
 type Translate = (key: string, params?: Record<string, string | null | undefined>) => string;
@@ -36,4 +38,22 @@ export function rescuerClaimText(job: ClaimFields, now: number, t: Translate): s
     if (job.startedAt) return `${t('story.rescue.you-on-the-way')} · ${timeLeft(job.claimExpiresAt, now, t)}`;
     const time = rescueShortTime(job.claimExpiresAt, now);
     return time && time !== '0m' ? t('story.rescue.set-out-within', { time }) : timeLeft(job.claimExpiresAt, now, t);
+}
+
+/**
+ * What withdrawing an SOS costs, asked before it is (the bulletin board and
+ * the expedition board). `run` is the frozen run on this device: with none,
+ * or none that holds Poké (`sosPokeAtStake`), the line names no amount.
+ */
+export function withdrawSosText(
+    claimedBy: string | null | undefined,
+    run: Pick<PmdRunState, 'money' | 'walletAtCollapse'> | undefined,
+    t: Translate,
+): string {
+    const poke = sosPokeAtStake(run);
+    if (poke > 0) {
+        return t(claimedBy ? 'story.rescue.withdraw-claimed-held' : 'story.rescue.withdraw-body-held',
+            { name: claimedBy, money: String(poke) });
+    }
+    return t(claimedBy ? 'story.rescue.withdraw-claimed' : 'story.rescue.withdraw-body', { name: claimedBy });
 }
