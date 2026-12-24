@@ -128,12 +128,10 @@ describe('RescueConfirmService', () => {
         expect(confirmer.retrying(42)).toBe(false);
     });
 
-    // A night of rescues (Discord 2026-12-10, nine pages of SOS on the
-    // board) can put a rescuer over api-time's rescue-write throttle, 30
-    // writes an hour, and every try is a 429 until the hour is up. Twelve
-    // tries twenty seconds apart spent twelve more writes in four minutes and
-    // gave up; spread out, the retries reach past the hour.
-    it('spreads its unanswered retries past the rescue-write throttle\'s hour, never further apart than its cap', async () => {
+    // A server out of reach can stay that way for a while. Twelve tries
+    // twenty seconds apart gave up after four minutes; spread out, the
+    // retries keep asking for over an hour.
+    it('spreads its unanswered retries over more than an hour, never further apart than its cap', async () => {
         const { retryMs, maxRetryMs, attempts } = BALANCE.rescueConfirm;
         expect(rescueConfirmBackoffMs(1)).toBe(retryMs);
         expect(rescueConfirmBackoffMs(2)).toBe(retryMs * 2);
