@@ -3107,7 +3107,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 }
                 // One snapshot per presence report: lastSeen is the receive
                 // time over a party link, the relay tick's over the world.
-                // A jump wider than a walk is a warp (station exit, scene
+                // A move no sprint explains is a warp (station exit, scene
                 // staging) and the track snaps instead of gliding.
                 const fresh = peer.lastSeen !== existing.lastSeen;
                 if (fresh) {
