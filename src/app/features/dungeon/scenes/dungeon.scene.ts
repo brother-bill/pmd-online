@@ -14786,6 +14786,10 @@ export class DungeonScene extends BaseScene {
             // in when it is confirmed, and the board's Turn in asks again and
             // settles a refusal in words.
             pendingNote = 'dungeon.log.rescue.unavailable';
+        } else if (result.kind === 'throttled') {
+            // Over api-time's hourly limit on completions: kept and asked
+            // again just the same, but the guild did answer.
+            pendingNote = 'dungeon.log.rescue.throttled';
         } else if (result.kind === 'refused') {
             // Under a minute after the claim (`rescue-too-soon`): the server
             // keeps the claim, so the team is reached, and the confirmer's

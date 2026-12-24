@@ -264,6 +264,7 @@ describe('RescueTurnInService', () => {
     it.each<[string, RescueCompletionResult]>([
         ['too soon (the confirmer keeps asking)', { kind: 'refused', code: 'rescue-too-soon' }],
         ['unreachable', { kind: 'unavailable' }],
+        ['over the hourly limit', { kind: 'throttled' }],
         ['withdrawn (the board words that one)', { kind: 'refused', code: 'rescue-withdrawn' }],
     ])('leaves a board rescue the server has not confirmed, %s, completed and unpaid', async (_case, answer) => {
         const turnIn = setup();

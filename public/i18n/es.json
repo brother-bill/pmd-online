@@ -474,6 +474,7 @@
             "withdraw-unavailable": "No se pudo retirar tu SOS porque no se pudo contactar con el gremio. Tu equipo sigue esperando y no se ha perdido nada. Inténtalo de nuevo.",
             "keep-waiting": "Seguir esperando",
             "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
+            "throttled": "Has informado de muchos rescates en la última hora, así que el gremio aún no puede confirmar este. Queda guardado: se confirmará y se entregará por ti más tarde.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
             "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
             "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se entregará por ti en cuanto se confirme, así que no tienes que hacer nada más.",
@@ -20632,6 +20633,7 @@
             },
             "rescue": {
                 "unavailable": "No se pudo contactar con el gremio para confirmarlo. Se confirmará y se entregará por ti cuando el gremio responda.",
+                "throttled": "Has informado de muchos rescates en la última hora, así que el gremio aún no puede confirmar este. Queda guardado: se confirmará y se entregará por ti más tarde.",
                 "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
                 "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
                 "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se confirmará y se entregará por ti.",

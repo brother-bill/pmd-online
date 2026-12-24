@@ -166,18 +166,18 @@ describe('real rescue marker acknowledgment boundary', () => {
     // Try again." with the marker already gone from the floor, and nothing
     // left to try. The team WAS reached: the rescue is recorded as a
     // too-soon one is, and the confirmer and the turn-in in town finish it.
-    it('records a reached rescue the guild could not confirm, for the turn-in to confirm later', async () => {
+    it.each(['unavailable', 'throttled'] as const)('records a reached rescue the guild could not confirm (%s), for the turn-in to confirm later', async kind => {
         const h = setup();
         const log = vi.spyOn(h.store, 'addMessage');
         invoke(h.scene, 'settleMissionCompletion', mission.id);
-        h.resolve({ kind: 'unavailable' });
+        h.resolve({ kind });
         await h.pending();
         expect(h.completeMission).toHaveBeenCalledExactlyOnceWith(mission.id, { reached: true });
         expect(h.abandonMission).not.toHaveBeenCalled();
         expect(h.lapsedClaimState).not.toHaveBeenCalled();
         expect(h.entry.doc.status).toBe('completed');
         expect(log.mock.calls.map(([key]) => key)).toEqual([
-            'dungeon.log.mission.rescue-complete', 'dungeon.log.rescue.unavailable',
+            'dungeon.log.mission.rescue-complete', `dungeon.log.rescue.${kind}`,
         ]);
         // Done on this floor: a second touch asks nothing.
         invoke(h.scene, 'settleMissionCompletion', mission.id);

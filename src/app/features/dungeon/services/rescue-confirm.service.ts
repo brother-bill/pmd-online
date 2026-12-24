@@ -63,8 +63,8 @@ export class RescueConfirmService implements OnDestroy {
 
     /**
      * Ask api-time to confirm a rescue. Answers at once from a confirmation
-     * already had. A `rescue-too-soon` or an `unavailable` is returned to the
-     * caller AND retried in the background; every other answer is the
+     * already had. A `rescue-too-soon`, a `throttled` or an `unavailable` is
+     * returned to the caller AND retried in the background; every other answer is the
      * caller's to act on, as `RescueService.complete`'s always were.
      */
     confirm(jobId: number): Promise<RescueCompletionResult> {
@@ -107,13 +107,13 @@ export class RescueConfirmService implements OnDestroy {
             //
             // A too-soon is asked again every `retryMs`: the minute is the
             // server's, and short. No answer is asked again further apart
-            // each time (`rescueConfirmBackoffMs`): it may be api-time's
-            // `rescue-write` throttle (30 claims, starts and completions an
-            // hour together, retries included), which a retry every twenty
-            // seconds only spends and never outlasts.
+            // each time (`rescueConfirmBackoffMs`), and so is a 429 from
+            // api-time's `rescue-write` throttle, which a retry every twenty
+            // seconds would never outlast. The backoff outlasts its hour by
+            // itself: api-time does not expose `Retry-After` to the browser.
             if (result.kind === 'refused' && result.code === 'rescue-too-soon') {
                 this.scheduleRetry(jobId, tries + 1, BALANCE.rescueConfirm.retryMs);
-            } else if (result.kind === 'unavailable') {
+            } else if (result.kind === 'unavailable' || result.kind === 'throttled') {
                 this.scheduleRetry(jobId, tries + 1, rescueConfirmBackoffMs(tries + 1));
             } else {
                 this.cancelRetry(jobId);

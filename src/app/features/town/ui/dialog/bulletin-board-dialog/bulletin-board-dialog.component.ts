@@ -2268,6 +2268,7 @@ export class BulletinBoardDialogComponent {
     ): Promise<void> {
         const say = (key: string): void => { this.notice.set(String(this.trans.instant(key))); };
         if (result.kind === 'unavailable') { say('story.rescue.unavailable'); return; }
+        if (result.kind === 'throttled') { say('story.rescue.throttled'); return; }
         if (result.code === 'rescue-too-soon') { say('story.rescue.too-soon'); return; }
         const outcome = result.code === 'claim-expired'
             ? await offerRescueReclaim({

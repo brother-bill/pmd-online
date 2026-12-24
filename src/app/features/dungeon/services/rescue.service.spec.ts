@@ -292,6 +292,10 @@ describe('rescue transport boundary', () => {
         expect(await answered(service.complete(42), 'POST', COMPLETE, { status: 503, body: null }))
             .toEqual({ kind: 'unavailable' });
     });
+    it('tells a 429 from no answer at all: the guild heard, and takes no more this hour', async () => {
+        expect(await answered(service.complete(42), 'POST', COMPLETE, { status: 429, body: { message: 'ThrottlerException: Too Many Requests' } }))
+            .toEqual({ kind: 'throttled' });
+    });
     it('reads which reward a completion won from rewardWon, absent meaning won (an older server)', async () => {
         // An older server sends no rewardWon: its one completion is the winner.
         expect(await answered(service.complete(42), 'POST', COMPLETE, { body: job({ status: 'rescued', rewardItemId: 'joy_seed' }) }))
