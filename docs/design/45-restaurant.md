@@ -3263,11 +3263,17 @@ Pictures, before beside after: `docs/design/previews/cafe-screens/`.
   cream, 5.59:1. `cafe-contrast.spec.ts` holds it, and the eye is ink.
 
 Pay, timing and rules did not change, and no line a player reads was reworded.
+The owner approved the three on 2026-12-24 ("these all look good").
 
 ### §22.3 Proposed next, in this order
 
-- **The title card**: Continue and New run large, then the other six as
-  two columns of tiles, so all eight are in view at once.
+- **The title card**, next by the owner's word, drawn and waiting for them to
+  see it (`docs/design/previews/cafe-title/`): Continue filled and large, New
+  run beside it, then the other six as tiles with a picture each, three to a
+  row (two on an upright phone). All eight are in view with no scroll at
+  1920x1080, 844x390, 390x844 and 360x640, in Spanish and under a long café
+  name too. The pictures are the game's own. The code is commit `341162af3`
+  of #3535, taken out again by the commit after it.
 - **The service HUD and the phone's bar**: bigger table numbers and slips.
 - **The day card and the run summary**: the phone header and the pinned
   footer the results have.
@@ -3282,9 +3288,10 @@ the café atlas (§19). These are what the doc proposed and the build did not
 take up: the weekly board (designed since, §20), an idea ticket, and two
 ideas dropped.
 
+- none (waits for the owner to see its pictures, §22.3) **The title card's
+  redraw**: drawn, not in the game.
 - none (the owner picks from §22's pictures before a ticket is filed) **The
-  café screens not redrawn yet** (§22.3): the title card, the service HUD and
-  the phone's bar, the day card, the run summary, the juice bar and the
+  café screens not redrawn yet** (§22.3): the service HUD and the phone's bar, the day card, the run summary, the juice bar and the
   records board.
 - #6476 **A weekly café leaderboard.** Left out of v1 (§1.5, §9), unfrozen
   by the owner on 2026-12-22 and designed in §20 as the Weekly Shift and its
