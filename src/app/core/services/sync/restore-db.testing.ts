@@ -126,6 +126,7 @@ export class FakeDatabaseService {
     readonly saveRunState = DatabaseService.prototype.saveRunState;
     readonly getRunState = DatabaseService.prototype.getRunState;
     readonly noteRunCoatTaken = DatabaseService.prototype.noteRunCoatTaken;
+    readonly closeRunRecruitAsk = DatabaseService.prototype.closeRunRecruitAsk;
     /** What a run holds of the wallet, as it comes out (`save/sos-wallet.ts`). */
     readonly setFrozenWallet = DatabaseService.prototype.setFrozenWallet;
     /** An SOS given up (`SaveService.settleFrozenCollapse`). */
