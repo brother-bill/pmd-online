@@ -176,7 +176,10 @@ Board rules implemented in `RangeResolver`:
   overlay29; pret/pmd-sky `src/dungeon_range.c`), which from a room tests
   the room's rectangle grown by one tile on every side, and from a hallway
   the visibility range above. So the user's neighbors are never out of a
-  room move, either way. Orbs follow it too: an orb is a move in EoS
+  room move, either way. The room is taken whole, whatever its size
+  (owner 2026-12-24): until then the search stopped after 100 tiles, so in
+  a larger room the tiles farthest from the user were missed, for the
+  player and the AI alike. Orbs follow it too: an orb is a move in EoS
   (`MOVE_TOTTER`, `MOVE_PETRIFY`, ...) and shares the resolver here.
 
 ### Area moves resolve one target at a time (2026-10-30, #3268)
