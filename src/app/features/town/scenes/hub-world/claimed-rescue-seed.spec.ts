@@ -111,6 +111,46 @@ describe("a claimed rescue replays the fallen team's seed", () => {
     });
 });
 
+// `mine` is every job the account posted OR claimed, newest first. Only a
+// rescue claimed AND carried here is staged on the floors, so only its seed
+// may be played: on another job's floors the fallen team is not there.
+describe('the seed is the carried rescue\'s, not any claimed call in the dungeon (#7798)', () => {
+    const own = job({ id: 50, seed: '111', postedByMe: true });
+    const carried = job({ postedByMe: false });
+    const carrying = (...ids: number[]) => ids.map(id => (
+        { id: `player-rescue-${id}`, status: 'accepted', missionJson: rescueJobToMission(job({ id })) }
+    ));
+
+    it('passes over my own SOS that somebody else claimed', async () => {
+        const read = await seedFor([own, carried], []).seed;
+        expect(read).toEqual({ seeds: offlineSeeds(987654), startJobIds: [42], rewardGone: false, job: carried });
+    });
+
+    it('passes over a claim whose mission is not carried, with no postedByMe from an older server', async () => {
+        expect((await seedFor([job({ id: 50, seed: '111' }), job()], []).seed)?.seeds).toEqual(offlineSeeds(987654));
+    });
+
+    it('still finds a lapsed carried claim on the open board behind my own claimed SOS', async () => {
+        const h = seedFor([own], [job({ status: 'open' })]);
+        expect(await plain(h.seed)).toEqual({ seeds: offlineSeeds(987654), startJobIds: [], rewardGone: false });
+        expect(h.listOpen).toHaveBeenCalledOnce();
+    });
+
+    it('has no seed when my own SOS is the only claimed call left', async () => {
+        expect(await seedFor([own], []).seed).toBeNull();
+    });
+
+    it('never plays or starts my own SOS, even with a mission for it in the save', async () => {
+        const h = seedFor([own, carried], [], 'tiny-woods', carrying(50, 42));
+        expect(await plain(h.seed)).toEqual({ seeds: offlineSeeds(987654), startJobIds: [42], rewardGone: false });
+    });
+
+    it('takes the first of two carried rescues in the order the board answers', async () => {
+        const newer = job({ id: 43, seed: '222', postedByMe: false });
+        expect((await seedFor([newer, carried], [], 'tiny-woods', carrying(42, 43)).seed)?.seeds).toEqual(offlineSeeds(222));
+    });
+});
+
 // The claim read is HTTP on the live square, before the handoff: the
 // "Gathering the party…" line is held over it (doc 66 §4), and only over a
 // read that actually goes out.
