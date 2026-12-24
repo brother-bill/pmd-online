@@ -68,6 +68,8 @@ export class EnemyEntity implements DungeonEntity {
     spares?: ReadonlySet<string>;
     isShiny = false;
     isRosterMember?: boolean;
+    /** A party ally's arrived form, look and spots (`DungeonEntity.looks`); wilds never set it. */
+    looks?: DungeonEntity['looks'];
     /** A wild Spinda's spot seed (`DungeonEntity.spotSeed`). */
     spotSeed?: number;
     /**

@@ -1,6 +1,7 @@
 import { RangeResolver } from './range-resolver';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { traversalOf } from './terrain-traversal';
+import { specRooms } from '../../../../../testing/spec-rooms';
 
 /**
  * Targeting rules from the mainline PMD range system (doc 07): corner
@@ -56,7 +57,7 @@ function makeContext(
         getPhase: () => 'enemy',
         addMessage: () => undefined,
         removeEntity: () => undefined,
-        ...(opts.roomIndex ? { getRoomIndex: opts.roomIndex } : {}),
+        ...(opts.roomIndex ? { getRoomIndex: specRooms(opts.roomIndex) } : {}),
         ...(opts.combatants ? { getAllCombatants: () => entities.filter(e => e.stats.hp > 0) } : {}),
         ...(opts.floorBodies
             ? {
@@ -291,6 +292,70 @@ describe('RangeResolver targeting', () => {
 
         const piercing = RangeResolver.findTargetsInRange(user, 'Bonemerang', context);
         expect(piercing.map(t => t.id)).toEqual(['first', 'second']);
+    });
+
+    describe('room moves in a room larger than 100 tiles (owner 2026-12-24)', () => {
+        // A 30x18 room, 540 tiles, with a corridor leaving its east wall on
+        // row 17. Everything else is rock.
+        const HALLWAY = 0xff;
+        const W = 30;
+        const H = 18;
+        const inRoom = (pos: { x: number; y: number }) => pos.x >= 0 && pos.x < W && pos.y >= 0 && pos.y < H;
+        const inCorridor = (pos: { x: number; y: number }) => pos.y === H - 1 && pos.x >= W && pos.x < W + 6;
+        const open = (pos: { x: number; y: number }) => inRoom(pos) || inCorridor(pos);
+        const roomIndex = (pos: { x: number; y: number }) => (inRoom(pos) ? 1 : HALLWAY);
+        const board = (entities: DungeonEntity[]): TurnEngineContext => ({
+            ...makeContext(entities, { roomIndex }),
+            isWalkable: open,
+        });
+
+        it('takes every tile of the room and its corridor mouth, from a corner', () => {
+            const tiles = RangeResolver.getTargetTiles({ x: 0, y: 0 }, 'right', 'room', open, false, roomIndex);
+            const keys = new Set(tiles.map(t => `${t.x},${t.y}`));
+            expect(keys.size).toBe(tiles.length);
+            expect(tiles.filter(inRoom)).toHaveLength(W * H - 1); // all but the user's own
+            expect(tiles.filter(inCorridor)).toEqual([{ x: W, y: H - 1 }]);
+        });
+
+        it.each(['Boomburst', 'Petal Blizzard', 'Growl'])('%s hits the foe in the far corner, and the one in the mouth', name => {
+            const user = makeEntity('user', 0, 0, 'player');
+            const near = makeEntity('near', 1, 1, 'enemy');
+            const middle = makeEntity('middle', 15, 9, 'enemy');
+            const corner = makeEntity('corner', W - 1, 0, 'enemy');
+            const mouth = makeEntity('mouth', W, H - 1, 'enemy');
+            const down = makeEntity('down-the-corridor', W + 1, H - 1, 'enemy');
+            const context = board([user, near, middle, corner, mouth, down]);
+            const hit = RangeResolver.findTargetsInRange(user, name, context).map(t => t.id);
+            expect([...hit].sort()).toEqual(['corner', 'middle', 'mouth', 'near']);
+            // An area hits nearest first, across the whole room.
+            expect(hit.slice(0, 2)).toEqual(['near', 'middle']);
+        });
+
+        it('the AI counts the far foe as reached too', () => {
+            const wild = makeEntity('wild', W - 1, H - 1, 'enemy');
+            const leader = makeEntity('leader', 0, 0, 'player');
+            const context = board([wild, leader]);
+            expect(RangeResolver.findAiTargetsInRange(wild, 'Growl', context).map(t => t.id)).toEqual(['leader']);
+        });
+
+        it('reaches a Ghost in the rock at the far wall', () => {
+            const user = makeEntity('user', 0, 0, 'player');
+            const ghost = makeEntity('ghost', W, 3, 'enemy');
+            expect(RangeResolver.findTargetsInRange(user, 'Growl', board([user, ghost])).map(t => t.id)).toEqual(['ghost']);
+        });
+
+        it('from the corridor, still reaches 2 tiles only', () => {
+            const user = makeEntity('user', W + 1, H - 1, 'player');
+            const mouth = makeEntity('just-inside', W - 1, H - 1, 'enemy');
+            const deep = makeEntity('deep', W - 2, H - 1, 'enemy');
+            const targets = RangeResolver.findTargetsInRange(user, 'Growl', board([user, mouth, deep]));
+            expect(targets.map(t => t.id)).toEqual(['just-inside']);
+        });
+
+        it('with no room index, the flood is still held to 100 tiles', () => {
+            const tiles = RangeResolver.getTargetTiles({ x: 0, y: 0 }, 'right', 'room', () => true);
+            expect(tiles).toHaveLength(100);
+        });
     });
 
     describe('a line stops at the first BODY, not the first valid target (Explorers of Sky)', () => {

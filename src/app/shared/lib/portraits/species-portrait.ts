@@ -75,6 +75,27 @@ export interface PortraitPokemon {
     readonly sp?: number | null;
 }
 
+/**
+ * What a face shows beyond its species, coat and forme: the form it arrived
+ * as, its look and its spots. For a view that carries those beside a species
+ * it works out itself (a dungeon body in a forme, a peer's row): spread it
+ * into `portraitOf`. A peer's presence row fits as it is (`lk`, `sp`).
+ */
+export type PortraitLooks = Pick<PortraitPokemon, 'arrivedAs' | 'look' | 'lk' | 'spotSeed' | 'sp'>;
+
+/** A Pokémon's `PortraitLooks` (an unseeded Spinda's spots worked out from its id), or undefined when it has none. */
+export function portraitLooksOf(pokemon: PortraitPokemon): PortraitLooks | undefined {
+    const arrivedAs = pokemon.arrivedAs;
+    const look = pokemon.look ?? pokemon.lk;
+    const spotSeed = spotSeedOf({ species: pokemon.species, id: pokemon.id, spotSeed: pokemon.spotSeed ?? pokemon.sp });
+    if (!arrivedAs && !look && spotSeed === null) return undefined;
+    return {
+        ...(arrivedAs ? { arrivedAs } : {}),
+        ...(look ? { look } : {}),
+        ...(spotSeed !== null ? { spotSeed } : {}),
+    };
+}
+
 /** A Pokémon's own portrait: its species, its coat, the form it arrived as, its look and its spots. */
 export function portraitOf(pokemon: PortraitPokemon): PortraitSubject {
     const shiny = pokemon.shiny === true || pokemon.shiny === 1;

@@ -11,7 +11,13 @@ import { floorMoveReach } from './floor-conditions';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import type { MoveReach } from '../../../../shared/lib/pokemon-data/move-rules/range';
 
-const ROOM_FLOOD_CAP = 100;
+/**
+ * How many tiles a room move takes where the floor names no rooms at all (no
+ * `getRoomIndex`): nothing else bounds that flood. In a room the room index
+ * bounds it and there is no cap, so the far tiles of a large room are hit
+ * like the near ones (owner 2026-12-24).
+ */
+const UNINDEXED_FLOOD_CAP = 100;
 
 /**
  * Ranges that resolve to a LINE and therefore stop at the first body in the
@@ -732,6 +738,7 @@ export class RangeResolver {
         const HALLWAY = 0xff;
         const originRoom = getRoomIndex?.(origin) ?? HALLWAY;
         const inHallway = originRoom === HALLWAY && !!getRoomIndex;
+        const cap = getRoomIndex ? Infinity : UNINDEXED_FLOOD_CAP;
 
         const tiles: GridPosition[] = [];
         // The room's 1-tile ring, the open part of it: a corridor's mouth.
@@ -740,7 +747,7 @@ export class RangeResolver {
         const queue: { pos: GridPosition; depth: number }[] = [{ pos: origin, depth: 0 }];
         visited.add(`${origin.x},${origin.y}`);
 
-        while (queue.length > 0 && tiles.length < ROOM_FLOOD_CAP) {
+        while (queue.length > 0 && tiles.length < cap) {
             const { pos: current, depth } = queue.shift()!;
 
             // Include all walkable tiles except origin

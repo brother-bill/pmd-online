@@ -1021,6 +1021,82 @@ and a member who leaves takes their rescues with them.
 There is no phase 4: the hall is the Lampkeepers' (Owner). Phases 2 and 3
 are decided after phase 1 has players.
 
+### 6.5 Joining without asking (Owner, decided 2026-12-24; planned, not built)
+
+A player on Discord asked for "an Auto-Approval Option for Guilds". The
+owner said yes, before Season 1, with the plan first and the contract, the
+server and the game each in a pull request of its own. This is that plan
+(fleet job 11699).
+
+**Owner:** a guild setting, off by default, that the leader can turn on. An
+application is then accepted at once while there is room. Bans and past
+refusals still count.
+
+**What it stands on.** The leader's settings route
+(`PATCH /pmd/guilds/mine/settings`, #7802) is written and waits for its
+deploy; the game's page for it is #7812. The new setting is one more field
+on that route and one more checkbox on that page, not a second route or a
+second page.
+
+**The rules (Behavior (decided)):**
+
+| Case | What happens |
+|---|---|
+| The setting is off, or the server is older than it | Nothing changes: every application waits for the leader or an officer |
+| On, and there is room | The player is a member at once. No request is stored, so the limits on waiting requests do not apply |
+| On, and the guild is full | Refused, "That Guild is full." Nobody is put in a queue |
+| The account is banned or frozen, is in a guild, or left one less than a day ago | Refused, as today |
+| The guild said "Don't ask again" to this player | Refused, as today |
+| **The guild once declined this player, or removed them** | **They may ask, and a person answers, as if the setting were off** |
+| The player was already waiting when it was turned on | They stay on the leader's list, and a Join button appears beside their waiting line. Nobody is let in by the switch itself. If the guild once declined or removed them, pressing Join lets nobody in: they go on waiting for a person's answer |
+| It is turned off again | Members stay. New applications wait |
+| The guild changes leader | The setting stays as it is; the new leader can change it |
+
+**Why a decline and a removal count as refusals.** Today only "Don't ask
+again" is remembered. A plain decline leaves no trace, and a removed player
+only waits a day. With the setting on and nothing else changed, a player the
+leader removed on Monday would be back on Tuesday without anybody saying
+yes. So the server starts to remember both, for each guild and player, and
+forgets them when somebody in that guild lets the player in. Declines and
+removals from before that deploy were never stored and cannot count.
+
+**It needs a migration:** one column for the setting, false for every guild
+there is, and one small table for the refusals. Both go in one migration,
+which an operator generates after the entities change. The job that changes
+them stops there and says so.
+
+**In the game:**
+
+- **The setting** is a checkbox on the leader's page of #7812, under "Open
+  to new players". It is not on the founding form, so a new guild starts
+  with it off. It is hidden when the server does not send the field.
+- **A guild's card** says so in words, and its button reads "Join" instead
+  of "Ask to join". After the press the game reads the player's own standing
+  again: a member is told "You joined", anybody else the line for an
+  application that waits.
+- **The roll's tiles do not change.** The owner settled their lines on
+  2026-12-22 (#7504), with "Open to new players" the only one a tile may lack.
+
+New English lines, for the owner to change in the game's pull request. No
+line there today is reworded:
+
+| Where | Line |
+|---|---|
+| The checkbox | Anyone can join without asking |
+| Under it | Players join at once while there is room. Someone your Guild declined or removed still has to ask. |
+| The guild's card | You can join without asking |
+| Its button | Join |
+
+**The order.** Each step waits for the one before it to be merged, and the
+game's also waits for the server's deploy, so that no player sees a switch
+that does nothing.
+
+| Step | Where | Waits for |
+|---|---|---|
+| 1. The contract: the field on the settings, and an optional one on a guild's summary | pmd-shared, and singularity's generated contract | #7802 |
+| 2. The server: the column, the table, joining at once, the refusals | api-time | Step 1, then the operator's migration |
+| 3. The game: the checkbox, the card's line and button | pmd-online | Step 2 deployed, #7812 |
+
 ## §7 Art: what each part needs and what exists
 
 | Part | Needs | Exists |
@@ -1064,6 +1140,10 @@ before G-3 the hall would have no way in.
 
 ## Open items
 
+- none (planned 2026-12-24, fleet job 11699; its three tickets are proposed
+  in that job's report and have no ids yet) joining without asking (§6.5):
+  the contract, then the server with one migration, then the game. After
+  #7802 and #7812.
 - none (built 2026-12-23, fleet jobs 11181 and 11300) the Guild Roll's
   registered guilds as a grid of tiles (owner, 2026-12-22), its page rail in
   the footer: `docs/design/previews/guild-roll/README.md`.

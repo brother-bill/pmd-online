@@ -76,6 +76,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
                     [species]="leader.speciesName"
                     [forme]="leader.formeSpecies"
                     [shiny]="!!leader.isShiny"
+                    [looks]="leader.looks"
                     [down]="hp() <= 0" />
                 @if (earnsExp()) {
                 <app-dungeon-hud-exp-ring id="dhud-leader-exp" [exp]="exp()" [label]="expLabel()" />
