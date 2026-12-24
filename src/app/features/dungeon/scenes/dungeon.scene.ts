@@ -1219,6 +1219,12 @@ export class DungeonScene extends BaseScene {
      * and all of them walk on to the next floor.
      */
     private bodilessEscorts?: EscortLiveState[];
+    /**
+     * Opens the shared floor on a floor that was built solo
+     * (`handEscortToParty`). Absent on one built in a party, whose build
+     * opened it, and once it has run.
+     */
+    private openPartyFloor?: () => void;
 
     /** The HUD bar's cover while it was last open (`hudBarFramingCover`). */
     private hudBarOpenCover = 0;
@@ -2876,6 +2882,7 @@ export class DungeonScene extends BaseScene {
                 wab: teamWeatherAbilities(weatherSetterVerdicts(this.ownTeamBodies())),
             });
             this.checkStrandedDown();
+            this.handEscortToParty();
             if (this.floorSync.isCatchingUp()) return;
             this.syncFloorProtocol(adapter.position);
             if (adapter.stats.hp > 0) {
@@ -3073,7 +3080,9 @@ export class DungeonScene extends BaseScene {
             );
             escort.isAlly = true;
             escort.direction = current.dir as Direction8;
-            if (!grid.claim(escort)) escort.destroy();
+            // The tile may be taken by now: no second figure on it (#7741).
+            if (grid.claim(escort)) engine.refreshEntities();
+            else escort.destroy();
         })();
         gridLoads.set(live.escortId, pending);
         try {
@@ -3675,8 +3684,78 @@ export class DungeonScene extends BaseScene {
         this.entityGrid.claimStep(mirror, { ...mirror.position }, { ...to });
     }
 
-    /** Start arbitration only once arena tiles, spawns and local vitals exist. */
-    private startMultiplayerFloor(): void {
+    /**
+     * A party formed on a floor built solo: the floor's shared state was
+     * never opened, so no teammate could be told of the escort client, and
+     * the next floor sent it back to town. With one on the run, the state is
+     * opened on the floor as it stands. We host it (`alreadyPlayed`), a
+     * teammate who walks in adopts it as any cold joiner does, and the
+     * client is carried down the stairs as every party's is.
+     *
+     * Asked on every presence tick, and opened at the leader's own prompt,
+     * where no round is half played (`TurnEngine.atTurnPrompt`). `leaving`
+     * is the last chance, as this floor is left or rebuilt.
+     *
+     * Personal partners stay until the stairs, as on a floor built in a
+     * party nobody had joined yet.
+     */
+    private handEscortToParty(leaving = false): void {
+        const open = this.openPartyFloor;
+        if (!open || !this.session.isActive() || !this.run.isActive() || this.waitingAtStairs) return;
+        const held = [...(this.heldBack?.keys() ?? [])].filter(id => id.startsWith('escort-'));
+        if (held.length === 0 && !this.entityGrid?.getAllAllies().some(ally =>
+            ally.id.startsWith('escort-') && ally.stats.hp > 0)) return;
+        // Presence finds a floor by its number alone: a teammate out in
+        // another dungeon on the same number is no part of this one.
+        const here = this.partyDungeonId();
+        if (this.session.peersOnFloor(this.dungeonTurnStore.floorNumber())
+            .some(peer => peer.dungeonId && peer.dungeonId !== here)) return;
+
+        // What a teammate needs to build this floor, and to carry the client
+        // on from it: the run's open jobs, in our order, and what was taken
+        // here. Told from the first tick, since one may ask before the prompt.
+        this.run.shareMissions(this.activeMissions
+            .filter(entry => !isRunObjectiveDone(entry, this.sharedMissionsDone, new Set()))
+            .map(entry => entry.mission));
+        const { floorNumber, ...taken } = DungeonScene.floorLedger(this);
+        this.run.setFloorTaken(floorNumber, sharedFloorTaken(taken));
+        if (!leaving && (this.cutsceneActive || !this.turnEngine?.atTurnPrompt())) return;
+
+        for (const id of held) this.listHeldEscort(id);
+        // The wiring forgets every mirror for a fresh grid, and this one is not.
+        for (const mirror of this.peerMirrors.values()) this.entityGrid?.remove(mirror);
+        this.openPartyFloor = undefined;
+        open();
+    }
+
+    /** A client waiting out this floor with no body (`holdBack`) is listed as a party's is: `bodilessEscorts`. */
+    private listHeldEscort(escortId: string): void {
+        const mission = this.activeMissions.find(entry => `escort-${entry.mission.id}` === escortId)?.mission;
+        const pos = this.partyEscortTile(new Set());
+        if (!mission || !pos) return;
+        const stats = this.heldBack?.get(escortId)?.carry?.stats ?? createEntityStats(
+            mission.client,
+            Math.max(1, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) - 2),
+        );
+        (this.bodilessEscorts ??= []).push({
+            escortId,
+            missionId: mission.id,
+            species: mission.client,
+            level: stats.level,
+            pos,
+            dir: 'down',
+            hp: stats.hp,
+            maxHp: stats.maxHp,
+        });
+        this.heldBack?.delete(escortId);
+    }
+
+    /**
+     * Start arbitration only once arena tiles, spawns and local vitals exist.
+     * `alreadyPlayed` is a floor this client has been out on alone
+     * (`handEscortToParty`): only we stand on it, where we are now.
+     */
+    private startMultiplayerFloor(alreadyPlayed = false): void {
         // One-shot, consumed on the FIRST floor this run builds: it describes
         // the arrival (we followed a party that was already underground), not
         // the run. Every floor after this one is entered with the party.
@@ -3686,6 +3765,7 @@ export class DungeonScene extends BaseScene {
             this.run.sparring() ?? undefined,
             {
                 joiningInProgress,
+                ...(alreadyPlayed ? { alreadyPlayed } : {}),
                 place: this.exitPlace,
                 missionIds: this.activeMissions?.map(entry => entry.mission.id) ?? [],
                 escorts: this.floorEscortSnapshots(),
@@ -3696,7 +3776,8 @@ export class DungeonScene extends BaseScene {
         );
         // A guest builds the missing body off the host's state in a moment
         // (`reconcileReplicatedEscorts`); the host has no such second try.
-        if (this.floorSync.isHosting()) {
+        // One held back on a floor built solo was said when it was.
+        if (this.floorSync.isHosting() && !alreadyPlayed) {
             for (const escort of this.bodilessEscorts ?? []) this.sayFellBehind(escort.species);
         }
         this.floorSync.seedFloorShop(
@@ -3723,7 +3804,12 @@ export class DungeonScene extends BaseScene {
         // fast-loading client can't advance rounds solo while teammates
         // are still in the scene transition (the join-race desync).
         // Peers who never arrive are swept out by presence in seconds.
-        if (this.mpSeededSpawn) {
+        if (alreadyPlayed && this.playerAdapter) {
+            const pos = { ...this.playerAdapter.position };
+            this.floorSync.seedExpectedPeers([
+                { peerId: this.session.selfId, pos, roomIndex: this.roomIndexAt(pos) },
+            ]);
+        } else if (this.mpSeededSpawn) {
             const assignments = this.mpSpawnAssignments(
                 this.mpSeededSpawn.x,
                 this.mpSeededSpawn.y,
@@ -4960,9 +5046,11 @@ export class DungeonScene extends BaseScene {
         };
         this.turnEngine.setShopDungeonLevel(this.run.isActive() ? this.run.dl() : 1);
 
-        // Multiplayer floor sync (doc 10 §2): arbitration + combat lock
-        if (this.session.isActive()) {
-            this.startMultiplayerFloor();
+        // Multiplayer floor sync (doc 10 §2): arbitration + combat lock.
+        // Now in a party; on a floor built solo, if one forms while an
+        // escort client is along (`handEscortToParty`).
+        const openPartyFloor = (engine: TurnEngine, alreadyPlayed: boolean): void => {
+            this.startMultiplayerFloor(alreadyPlayed);
             // A teammate robbed the stall (or we did, and the host ordered
             // it): every client agrees the brothers are hostile from here
             this.floorSync.onShopTurnedHostile = byPeerId => {
@@ -4977,7 +5065,7 @@ export class DungeonScene extends BaseScene {
                 }
                 void this.turnShopHostile();
             };
-            this.turnEngine.onShopDebtSettled = (action, items) => {
+            engine.onShopDebtSettled = (action, items) => {
                 this.floorSync.reportKecleonCheckout(
                     action,
                     items.map(item => ({ ...item.from })),
@@ -5050,25 +5138,25 @@ export class DungeonScene extends BaseScene {
                 if (mutual) this.playerAdapter?.tickIdleWait();
             };
             adapter.onTeammateBump = (teammate, at) => this.bumpIntoTeammate(teammate, at);
-            this.turnEngine.externalTurnGate = () =>
+            engine.externalTurnGate = () =>
                 this.floorSync.myTurn() && !this.bossFloor.bossReadersActive();
-            this.turnEngine.externalTurnGateOpened = async () => {
+            engine.externalTurnGateOpened = async () => {
                 await this.floorSync.whenMyTurn();
                 await this.bossFloor.waitForBossReaders();
             };
-            this.turnEngine.onPlayerActionCommitted = action =>
+            engine.onPlayerActionCommitted = action =>
                 this.mirrorActionToParty(action);
-            this.turnEngine.onLocalThrow = cue => this.announceOwnThrow(cue);
-            this.turnEngine.onPlayerStrikeResolving = () => this.floorSync.holdStrikeReports();
-            this.turnEngine.onPlayerStrikeHit = strike => this.mirrorStrikeToParty(strike);
+            engine.onLocalThrow = cue => this.announceOwnThrow(cue);
+            engine.onPlayerStrikeResolving = () => this.floorSync.holdStrikeReports();
+            engine.onPlayerStrikeHit = strike => this.mirrorStrikeToParty(strike);
             // Host-authoritative combat, as a non-host (doc 55 §4.4): our
             // strikes go to the floor host at decision time, and their
             // outcome comes back as its `strikeResolved` (or a refusal).
-            this.turnEngine.strikesViaHost = () =>
+            engine.strikesViaHost = () =>
                 this.session.isActive() && this.floorSync.strikesViaHost();
-            this.turnEngine.onHostStrike = strike => this.sendOwnStrike(strike);
-            this.turnEngine.partySwapsOrdered = () => this.floorSync.hostResolvesCombat();
-            this.turnEngine.configurePartyItems((itemKey, user, resolve) => {
+            engine.onHostStrike = strike => this.sendOwnStrike(strike);
+            engine.partySwapsOrdered = () => this.floorSync.hostResolvesCombat();
+            engine.configurePartyItems((itemKey, user, resolve) => {
                 const sent = this.floorSync.submitItem({
                     kind: 'useItem', itemKey, spd: user.stats.travelSpeed ?? 1,
                     ...(resolve ? { sheet: combatSheetOf(user) } : {}),
@@ -5093,7 +5181,7 @@ export class DungeonScene extends BaseScene {
                 // A detached body prevents a host's self effect being applied
                 // once by resolution and again when its itemUsed comes back.
                 const mirror = this.itemUserBody(from, species!, sheet, at, source);
-                return this.turnEngine.resolvePartyItemUse(mirror, intent.itemKey,
+                return engine.resolvePartyItemUse(mirror, intent.itemKey,
                     this.run.floorSeed(this.dungeonTurnStore.floorNumber()), seq, !!intent.sheet);
             };
             this.floorSync.onItemUsed = (item, hosting) => this.renderUsedItem(item, hosting);
@@ -5174,7 +5262,7 @@ export class DungeonScene extends BaseScene {
             // reinforcements; every peer mirrors ordered kills. Who spawns is
             // `puppetEnemyPhase` below, read live every turn, so a mid-floor
             // host migration hands the reinforcement clock over with it.
-            this.turnEngine.onReinforcementSpawned = enemy =>
+            engine.onReinforcementSpawned = enemy =>
                 this.floorSync.hostAnnounceReinforcement(
                     enemy.id,
                     enemy.speciesName,
@@ -5190,21 +5278,21 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onEnemyDefeated = (enemyId, byPeerId, participants) =>
                 this.takeTeammateKill(enemyId, byPeerId, participants);
             // Only BALANCE.multiplayerXpShare 'split' reads this.
-            this.turnEngine.xpParticipantCount = enemyId =>
+            engine.xpParticipantCount = enemyId =>
                 Math.max(1, this.floorSync.defeatParticipants(enemyId).length);
             // Half EXP for a foe regular attacks alone felled (owner
             // 2026-12-07) is the floor host's call: its ledger saw every
             // teammate's strike, ours only our own. Our own kill reads its
             // verdict too (already frozen: a host's own strike orders inline).
-            this.turnEngine.partyRegularOnlyKill = enemyId => this.floorSync.regularOnlyKill(enemyId);
+            engine.partyRegularOnlyKill = enemyId => this.floorSync.regularOnlyKill(enemyId);
             // …and no foe pays more than this floor could hold (doc 100 §4.8):
             // the host names the foes, and a host may change mid-floor.
-            this.turnEngine.partyFoeWorth = foe => this.foeWorthHere(foe);
+            engine.partyFoeWorth = foe => this.foeWorthHere(foe);
             // Floor turn limit (doc 30 §1.3): the counter is the shared floor
             // clock, so every client reaches the limit on the same round —
             // but only the host ORDERS the eject, and the rest settle their
             // own collapse when that ordered event arrives.
-            this.turnEngine.onFloorWindEject = () => this.floorSync.hostAnnounceWindEject();
+            engine.onFloorWindEject = () => this.floorSync.hostAnnounceWindEject();
             this.floorSync.onWindEjected = () => this.turnEngine?.applyWindEject();
             // Per-step tile triggers for teammates (doc 10 §2): ordered and
             // gap-free, so a Monster House can't be walked over unnoticed
@@ -5234,9 +5322,9 @@ export class DungeonScene extends BaseScene {
             // Goods from other players: the day's limit is asked before a
             // pickup, and the pickup is counted once the host has granted it
             // (doc 100 §4.8).
-            this.turnEngine.floorItemRefusal = at => this.floorItemRefusal(at);
-            this.turnEngine.floorItemIsGoods = at => this.floorSync.playerGoodsAt(at) !== null;
-            this.turnEngine.floorItemIsOthers = at => this.floorSync.othersGoodsAt(at) !== null;
+            engine.floorItemRefusal = at => this.floorItemRefusal(at);
+            engine.floorItemIsGoods = at => this.floorSync.playerGoodsAt(at) !== null;
+            engine.floorItemIsOthers = at => this.floorSync.othersGoodsAt(at) !== null;
             this.floorSync.onGoodsTaken = goods =>
                 void this.partyGoods.record([goods]).catch(this.crashReports.reportRejection('dungeon/received-goods'));
             void this.partyGoods.refresh().catch(this.crashReports.reportRejection('dungeon/received-goods-read'));
@@ -5276,7 +5364,7 @@ export class DungeonScene extends BaseScene {
             // teammate's → make our floor agree. Without this half the floor
             // disagreed about which traps were visible, and — the part a
             // player walks into — about which were still there at all.
-            this.turnEngine.onTrapResolved = report =>
+            engine.onTrapResolved = report =>
                 this.reportResolvedTrap(report, 'sprung');
             this.floorSync.onTrapResolved = trap => this.applyReplicatedTrap(trap);
             this.floorSync.onFloorTrapsSynced = ledger => this.reconcileFloorTraps(ledger);
@@ -5295,20 +5383,20 @@ export class DungeonScene extends BaseScene {
             // actions, so positions/facing/moves match on every screen.
             // Callbacks (not booleans) so a mid-floor host migration flips
             // the roles live.
-            this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
-            this.turnEngine.replayFarBehind = () => this.floorSync.isFarBehind();
+            engine.puppetEnemyPhase = () => !this.floorSync.isHosting();
+            engine.replayFarBehind = () => this.floorSync.isFarBehind();
             // …and the sky is the host's too (floor-weather.ts): a guest's
             // weather move says what it did, and the host's word changes it.
-            this.turnEngine.weatherFromHost = () => !this.floorSync.isHosting();
-            this.turnEngine.localPeerId = () => this.session.selfId;
-            this.turnEngine.mpSpectatorDown = () => this.goDownNotOut();
+            engine.weatherFromHost = () => !this.floorSync.isHosting();
+            engine.localPeerId = () => this.session.selfId;
+            engine.mpSpectatorDown = () => this.goDownNotOut();
             // An escape on our feet carries the floor's fallen out (doc 10 §5)
-            this.turnEngine.onRunEscaped = () => this.carryFallenOut();
+            engine.onRunEscaped = () => this.carryFallenOut();
             // Waiting on the stairs = done with the floor: idle safely aside
-            this.turnEngine.mpFloorDone = () =>
+            engine.mpFloorDone = () =>
                 this.waitingAtStairs || this.floorSync.isSpectator() ||
                 this.floorSync.isEliminated(this.session.selfId);
-            this.turnEngine.onEnemyActed = (enemy, action, hits) => {
+            engine.onEnemyActed = (enemy, action, hits) => {
                 if (!this.floorSync.isHosting()) return;
                 if (action.type === 'move' && action.targetPosition) {
                     this.floorSync.hostAnnounceEnemyAction(
@@ -5333,14 +5421,14 @@ export class DungeonScene extends BaseScene {
                     this.syncHostEscortHitResults(hits ?? []);
                 }
             };
-            this.turnEngine.onEscortMoved = (escort, to, direction) => {
+            engine.onEscortMoved = (escort, to, direction) => {
                 if (this.floorSync.isHosting()) {
                     this.floorSync.hostAnnounceEscortMove(escort.id, to, direction);
                 }
             };
-            this.turnEngine.onRoundCompleted = () => this.broadcastEnemyHpDiffs();
+            engine.onRoundCompleted = () => this.broadcastEnemyHpDiffs();
             // An ally walked past the calm shopkeeper: the host orders his half
-            this.turnEngine.onShopkeeperSwapped = (from, to) =>
+            engine.onShopkeeperSwapped = (from, to) =>
                 this.floorSync.reportShopkeeperSwap(from, to);
             this.floorSync.onEnemyActed = act => this.applyReplicatedEnemyAction(act);
             this.floorSync.onEnemyHpSet = (enemyId, hp, byPeerId) =>
@@ -5365,7 +5453,7 @@ export class DungeonScene extends BaseScene {
             // Player-inflicted enemy statuses/stat drops (doc 10 §2.1):
             // report ours, replay everyone else's — stat stages feed damage
             // calc, so every copy of an enemy must carry the same debuffs
-            this.turnEngine.onEnemyEffectApplied = (enemyId, status, boosts) =>
+            engine.onEnemyEffectApplied = (enemyId, status, boosts) =>
                 this.floorSync.reportEnemyEffect(enemyId, status, boosts);
             this.floorSync.onEnemyEffect = e => {
                 this.turnEngine?.applyReplicatedEnemyEffect(
@@ -5377,7 +5465,7 @@ export class DungeonScene extends BaseScene {
             };
             // …and the host's own expiries: only its engine ticks an enemy's
             // statuses, so a sleep or a hold it wore off has to be sent.
-            this.turnEngine.onEnemyStatusesEnded = (enemyId, statuses) =>
+            engine.onEnemyStatusesEnded = (enemyId, statuses) =>
                 this.floorSync.hostEndEnemyStatuses(enemyId, statuses);
             this.floorSync.onEnemyDamageIntent = (enemyId, damage, fromPeerId) =>
                 this.applyTeammateEnemyDamage(enemyId, damage, fromPeerId);
@@ -5418,9 +5506,9 @@ export class DungeonScene extends BaseScene {
             // Round lockstep (doc 10 §3): every client runs exactly ONE
             // world tick per completed round — the host's tick simulates
             // enemy AI and broadcasts it; puppets replay those events.
-            this.turnEngine.mpRoundMode = () => this.session.isActive();
-            this.turnEngine.mpSelfEngaged = () => this.floorSync.isSelfEngaged();
-            const roundEngine = this.turnEngine;
+            engine.mpRoundMode = () => this.session.isActive();
+            engine.mpSelfEngaged = () => this.floorSync.isSelfEngaged();
+            const roundEngine = engine;
             const roundPlayer = adapter;
             this.floorSync.onReplayPending = () => { roundPlayer.tickIdleWait(); };
             this.floorSync.onRoundAdvanced = (round, engaged) =>
@@ -5504,7 +5592,11 @@ export class DungeonScene extends BaseScene {
             this.refundUnansweredRevives();
             this.revivesSent.clear();
             this.fallenHinted.clear();
-        }
+        };
+        const builtEngine = this.turnEngine;
+        this.openPartyFloor = undefined;
+        if (this.session.isActive()) openPartyFloor(builtEngine, false);
+        else this.openPartyFloor = () => openPartyFloor(builtEngine, true);
 
         // A parked hostile floor rebuilds its keeper and pursuit too. Wait
         // until multiplayer reinforcement callbacks are wired before spawning.
@@ -6241,6 +6333,8 @@ export class DungeonScene extends BaseScene {
         }
         const floor = this.dungeonTurnStore.floorNumber();
         if (this.session.peersOnFloor(floor).length === 0) return false;
+        // Before the wait: the teammates here have the vote to take the floor in
+        this.handEscortToParty(true);
 
         // We stepped onto the stairs — we're committed to leaving this floor
         this.enterStairsWait();
@@ -6415,6 +6509,7 @@ export class DungeonScene extends BaseScene {
             this.bossFloorController?.dropFightChain();
         }
         this.closeSparResult();
+        this.openPartyFloor = undefined;
         this.retireLeavingQuestion();
         this.clearStairsVote();
         this.pitWait?.stop(sameFloor);
@@ -8104,6 +8199,7 @@ export class DungeonScene extends BaseScene {
         // adapter's live stats/moves and re-init with freshEntry=false, or
         // startDungeon() wipes floor/belly/inventory back to a B1F fresh entry
         const midRun = this.dungeonTurnStore.dungeonActive();
+        if (midRun) this.handEscortToParty(true);
         if (midRun && this.session.isActive()) this.floorSync.hostCarryEscorts();
         if (midRun && opts.captureCarry !== false) this.captureCarryOver();
 
@@ -14866,6 +14962,8 @@ export class DungeonScene extends BaseScene {
         const shared = this.run.consumeSharedMissions();
         if (shared) {
             this.activeMissions = runMissionsFromShared(shared, docs, def.id);
+            // …and ours to pass on, if a later joiner asks us and not the starter
+            this.run.shareMissions?.(shared);
         } else {
             for (const doc of docs) {
                 if (doc.status !== 'accepted') continue;
@@ -15770,8 +15868,11 @@ export class DungeonScene extends BaseScene {
             }
             // Off floor 1, or on any floor across a leader switch, only a
             // carried escort walks on: one that fainted stays down (floor 1
-            // stood it up again, fresh, on every switch)
-            if ((floor > 1 || opts.sameFloor) && !carried) {
+            // stood it up again, fresh, on every switch). A teammate walking
+            // in on floor 1 waits for the host's: a client that has gained
+            // levels, or fallen, is not the fresh one.
+            const joining = this.run.isJoiningInProgress?.() === true;
+            if ((floor > 1 || opts.sameFloor || joining) && !carried) {
                 continue;
             }
 
@@ -16727,6 +16828,7 @@ export class DungeonScene extends BaseScene {
         void this.persistLeader().catch(
             this.crashReports.reportRejection('dungeon/persist-leader'),
         );
+        this.handEscortToParty(true);
         this.floorSync.hostCarryEscorts();
         this.captureCarryOver();
         // Clean up turn system
