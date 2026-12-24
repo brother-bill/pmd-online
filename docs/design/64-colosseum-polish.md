@@ -233,7 +233,8 @@ stands right of the stick and L, and on the narrower ones the opponent and the
 army go under the choices. A pick moves focus to Confirm, and the key or button
 that picked has to be let go before it can confirm. One brought from your own
 roster (doc 64 §15.9) is one more card in the grid and keeps the focus on itself.
-Where the move card opens is the ticket `move-card-place`.*
+The move card stands beside the moves and slides up to end at the bottom row, so
+it is never over Confirm (`placeMovePreview`, `data-move-preview-avoid`).*
 
 ### 9. Taking control: the target list is unreadable (small)
 
@@ -245,6 +246,12 @@ of the key hints. This is the one moment in a bout when the player is in charge.
 
 **Fix:** give each row its full height and let the list scroll or use two
 columns. Open the move card above the panel.
+
+*The move card, built 2026-12-24: it opens above the panel, past the title and
+the key hints, and off the top bar. On a phone held sideways there is no room
+for all three, so it covers whichever loses least: the title row's left end, or
+for a short card the lower edge of the top bar. The key hints, the targets and
+the panel's buttons stay clear.*
 
 ### 10. Each new bout opens on the last bout's scoreboard (small)
 
