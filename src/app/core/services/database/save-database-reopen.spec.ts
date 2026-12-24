@@ -18,6 +18,7 @@ import {
     watchSaveConnection,
     type SaveClosedDetail,
     type SaveClosedVia,
+    type SaveConnectionEvents,
 } from './save-database-closed';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SaveDatabaseFailureHostService } from './save-database-failure-host.service';
@@ -404,15 +405,15 @@ describe('save database reopened after the browser closed it', () => {
         expect(dexie.seen).toEqual(['close']);
     });
 
-    it('hears the installed Dexie: the browser\'s close, on every connection it opens, and never the tab\'s own', async () => {
-        const seen: SaveClosedVia[] = [];
-        let dexie!: SaveConnection;
+    /** One collection's storage on the installed Dexie, open, over an in-memory IndexedDB. */
+    async function realDexie(onCreate: (dexie: SaveConnection & SaveConnectionEvents, name: string) => void = () => undefined) {
+        let dexie!: SaveConnection & SaveConnectionEvents;
         const storage = getRxStorageDexie({
             indexedDB: new IDBFactory(),
             IDBKeyRange,
             onCreate: (db, name) => {
                 dexie = db;
-                watchSaveConnection(db, name, via => seen.push(via));
+                onCreate(db, name);
             },
         });
         const schema = { version: 0, primaryKey: 'id', type: 'object', properties: { id: { type: 'string', maxLength: 20 } } } as const;
@@ -421,9 +422,15 @@ describe('save database reopened after the browser closed it', () => {
             schema: fillWithDefaultSettings(schema as never), options: {}, multiInstance: false, devMode: false,
         });
         await instance.findDocumentsById(['main'], true);
-
         // What the browser does: the connection dies, and says so itself.
         const closeLikeTheBrowser = () => forceCloseDatabase(dexie.backendDB() as Parameters<typeof forceCloseDatabase>[0]);
+        return { dexie, instance, closeLikeTheBrowser };
+    }
+
+    it('hears the installed Dexie: the browser\'s close, on every connection it opens, and never the tab\'s own', async () => {
+        const seen: SaveClosedVia[] = [];
+        const { dexie, instance, closeLikeTheBrowser } = await realDexie((db, name) => watchSaveConnection(db, name, via => seen.push(via)));
+
         closeLikeTheBrowser();
         await vi.waitFor(() => expect(seen).toEqual(['close']));
         await dexie.open();
@@ -436,6 +443,30 @@ describe('save database reopened after the browser closed it', () => {
         await dexie.open();
         await instance.remove();
         expect(seen).toEqual(['close', 'close']);
+    });
+
+    it('hears the browser close a Dexie that was already open when the watch began', async () => {
+        const seen: SaveClosedVia[] = [];
+        const { dexie, closeLikeTheBrowser } = await realDexie();
+        watchSaveConnection(dexie, dexie.name, via => seen.push(via));
+        await Promise.resolve();
+        closeLikeTheBrowser();
+        await vi.waitFor(() => expect(seen).toEqual(['close']));
+        await dexie.open();
+        closeLikeTheBrowser();
+        await vi.waitFor(() => expect(seen).toEqual(['close', 'close']));
+    });
+
+    it('says nothing, and does not throw into the open, when Dexie holds no connection by the time it is told', () => {
+        const seen: SaveClosedVia[] = [];
+        let ready!: () => void;
+        watchSaveConnection(
+            { on: (event: string, listener: () => void) => { if (event === 'ready') ready = listener; }, backendDB: () => null },
+            'rxdb-dexie-pmd_online_db--9--pmdProfile',
+            via => seen.push(via),
+        );
+        expect(ready).not.toThrow();
+        expect(seen).toEqual([]);
     });
 
     it('never opens again a database this tab removed', async () => {

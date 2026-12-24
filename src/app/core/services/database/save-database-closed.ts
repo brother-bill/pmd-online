@@ -367,8 +367,12 @@ export function watchSaveConnection(
         closed('versionchange', change ? { ...named, change } : named);
     });
     // Fired in the open's own microtasks, so no `close` can come before it.
+    // On a Dexie already open it comes a microtask later, when the tab may
+    // have closed it again: nothing to listen to then, and a throw here
+    // would land in Dexie's open.
     db.on('ready', () => {
-        const opened = db.backendDB() as EventTarget;
+        const opened = db.backendDB() as EventTarget | null;
+        if (!opened) return;
         opened.addEventListener('close', () => {
             const held = db.backendDB();
             if (held !== null && held !== opened) return;
