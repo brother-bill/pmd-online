@@ -507,6 +507,51 @@ describe('the player\'s own home', () => {
         expect(document.activeElement).toBe(root.querySelector('[data-testid="pack-room-walk"]'));
     });
 
+    it('on a phone, leaves the picture alone: the place is the title, a chosen piece has one bar, the camera is in the View tab', async () => {
+        onPhone = true;
+        localStorage.clear();
+        const { root, create, stage, settle, click, tab } = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [] } }), saved());
+        const say = async (state: Partial<DecorState>) => {
+            create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, ...state });
+            await settle();
+        };
+        const bar = () => [...root.querySelectorAll('[data-testid="pack-room-hold"] button')].map(each => each.getAttribute('aria-label'));
+        const card = () => root.querySelector('app-piece-card')!.textContent!.replace(/\s+/g, ' ').trim();
+        expect(root.querySelector('app-room-switcher .bar')).toBeNull();
+        expect(root.querySelector('[data-testid="pack-room-turn-left"]')).toBeNull();
+        expect(bar()).toEqual([]);
+        expect(card()).toBe('Choose a piece in your yard to see it here.');
+
+        // The title opens the places, and has the focus again when they are shut.
+        const title = root.querySelector<HTMLElement>('[data-testid="room-title"]')!;
+        expect(title.textContent?.trim()).toBe('Your yard');
+        await click('[data-testid="room-title"]');
+        expect(title.getAttribute('aria-expanded')).toBe('true');
+        root.querySelector('.gallery')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await settle();
+        expect(title.getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(title);
+
+        await say({ chosen: 'Chair', piece: CHAIR, fits: true });
+        expect(bar()).toEqual(['Turn piece left', 'Turn piece right', 'Put away', 'Done']);
+        expect(root.querySelector('[data-testid="pack-room-float"]')).toBeNull();
+        // The rest of what there is to know of it is behind one button.
+        expect(root.querySelector('[data-testid="piece-track"]')).toBeNull();
+        await click('[data-testid="piece-more"]');
+        expect(root.querySelector('[data-testid="piece-track"]')).not.toBeNull();
+        await click('[data-act="done"]');
+        expect(stage.decorate).toHaveBeenLastCalledWith('done');
+
+        // Once something was changed, nobody is told again how to choose.
+        await say({ unsaved: true });
+        await say({});
+        expect(card()).toBe('Everything is saved');
+        await tab('View');
+        await click('[data-testid="pack-room-turn-left"]');
+        expect(stage.turn).toHaveBeenLastCalledWith(-1);
+        expect(root.querySelector('[data-testid="room-light"]')).not.toBeNull();
+    });
+
     it('on a phone, does the same in the rooms, and keeps Decorate for me in the panel', async () => {
         onPhone = true;
         const { root, create, settle } = await mount(true, SHOWN, stay(), saved());

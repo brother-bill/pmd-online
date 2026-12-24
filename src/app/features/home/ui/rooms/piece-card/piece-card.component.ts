@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -15,6 +15,18 @@ import { RoomIconComponent } from '../room-icon/room-icon.component';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, LibInfoTipComponent, RoomIconComponent],
     template: `
+        @if (slim()) {
+        <div class="line" [class.quiet]="!name()">
+            @if (name()) {
+                <strong class="cut">{{ name() }}</strong>
+                <span class="price">{{ price() }}</span>
+                <button type="button" libGameBtn variant="secondary" data-testid="piece-more" [attr.aria-label]="t('packRooms.about', { name: name() })" [attr.aria-expanded]="more()" (click)="more.set(!more())"><app-room-icon name="info" /></button>
+            } @else {
+                <span role="status">{{ hint() }}</span>
+            }
+        </div>
+        }
+        @if (!slim() || (name() && more())) {
         <div class="card">
             <span class="picture">
                 @if (piece(); as ware) {
@@ -47,10 +59,16 @@ import { RoomIconComponent } from '../room-icon/room-icon.component';
                 }
             </div>
         </div>
+        }
     `,
     styles: [
         `
             :host { display: block; flex-shrink: 0; }
+            /* On a phone one line, as high with nothing in it: what is under it stays where it is. */
+            .line { display: flex; align-items: center; gap: 8px; min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.25; --room-icon-size: 16px; --lib-game-btn-padding: 3px 7px; --lib-game-btn-min-height: var(--ui-target-min); }
+            .line button { margin-inline-start: auto; }
+            .line.quiet { opacity: 0.85; }
+            .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .card { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; box-sizing: border-box; padding: 5px 7px; border: 1px solid rgb(255 215 106 / 0.45); border-radius: var(--ui-radius-md); background: linear-gradient(135deg, rgb(255 215 106 / 0.16), rgb(74 104 190 / 0.2) 60%); font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1))); line-height: 1.3; }
             img { display: block; width: 100%; height: 100%; object-fit: contain; }
             .picture { flex: none; width: 42px; height: 42px; border-radius: 5px; background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.04)); }
@@ -75,6 +93,9 @@ export class PieceCardComponent {
     readonly hint = input('');
     readonly price = input('');
     readonly details = input<readonly string[]>([]);
+    /** On a phone: its name and price on one line, the rest behind a button. */
+    readonly slim = input(false);
+    protected readonly more = signal(false);
 
     protected readonly sold = computed(() => {
         const piece = this.piece();

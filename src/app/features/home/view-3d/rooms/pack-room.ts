@@ -210,7 +210,7 @@ export const PACK_ROOM_PIECE_ACTS = [
 /** Moving it a step: the keys', for what the handles on it do. */
 const MOVES = ['moveLeft', 'moveRight', 'moveAway', 'moveNear', 'raise', 'lower'] as const;
 /** All of decorating, with what is done to the room. */
-export const PACK_ROOM_DECOR_ACTS = [...PACK_ROOM_PIECE_ACTS, ...MOVES, 'undo', 'next', 'startOver', 'save', 'discard'] as const;
+export const PACK_ROOM_DECOR_ACTS = [...PACK_ROOM_PIECE_ACTS, ...MOVES, 'undo', 'next', 'startOver', 'save', 'discard', 'done'] as const;
 export type PackRoomDecorAct = (typeof PACK_ROOM_DECOR_ACTS)[number];
 
 /** What a press on the room meets. */

@@ -19,7 +19,8 @@ import { roomLabel, roomPicture } from '../room-view/room-view.component';
     host: { '(keydown.escape)': 'close($event)' },
     imports: [HudIconComponent, LibGameButtonDirective, LibGameSearchComponent, PmdDialogScrollDirective],
     template: `
-        <div class="bar" [class.aside]="aside()" role="group" [attr.aria-label]="t('packRooms.list')">
+        @if (!titled()) {
+        <div class="bar" role="group" [attr.aria-label]="t('packRooms.list')">
             <button type="button" libGameBtn variant="secondary" data-testid="room-back" [attr.aria-label]="t('packRooms.roomBack', { name: label(before()) })" (click)="go(before())">
                 <app-hud-icon name="chevron-left" />
                 @if (picture(before()); as picture) {
@@ -37,6 +38,7 @@ import { roomLabel, roomPicture } from '../room-view/room-view.component';
                 <app-hud-icon name="chevron-right" />
             </button>
         </div>
+        }
         @if (open()) {
             <section class="gallery" [attr.aria-label]="t('packRooms.list')">
                 <lib-game-search class="search" data-testid="room-search" [label]="t('packRooms.searchRooms')" [clearLabel]="t('packRooms.clearSearch')" [(value)]="query" />
@@ -66,9 +68,6 @@ import { roomLabel, roomPicture } from '../room-view/room-view.component';
             :host { position: absolute; inset: var(--ui-space-3); display: flex; flex-direction: column; align-items: center; gap: var(--ui-space-2); pointer-events: none; z-index: 3; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.3; --lib-game-btn-padding: 2px 4px; --lib-game-btn-min-height: var(--ui-target-min); --hud-icon-size: var(--ui-icon-sm); }
             button { font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .bar { display: flex; gap: 3px; padding: 3px; max-width: calc(100% - 60px); border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); pointer-events: auto; }
-            /* Room beside it for three buttons. */
-            .bar.aside { align-self: flex-start; box-sizing: border-box; max-width: calc(100% - 3 * max(var(--ui-target-min), var(--ui-icon-md) + 10px) - 20px); }
-            .bar.aside .name { min-width: 0; }
             .bar img { width: 30px; height: 21px; object-fit: cover; border-radius: 2px; }
             .gallery { flex: 0 1 auto; min-height: 0; width: min(100%, 420px); display: flex; flex-direction: column; gap: var(--ui-space-2); box-sizing: border-box; padding: var(--ui-space-3); border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.96); pointer-events: auto; }
             .search { display: flex; }
@@ -83,15 +82,17 @@ import { roomLabel, roomPicture } from '../room-view/room-view.component';
 })
 export class RoomSwitcherComponent {
     readonly rooms = input.required<readonly PackRoomSet[]>();
-    /** To the left, with room for three buttons beside it. */
-    readonly aside = input(false);
+    /** Opened by the dialog's title, on a phone: only the pictures are over the view then. */
+    readonly titled = input(false);
+    /** The pictures went away with the focus in them, for a title to take it back. */
+    readonly closed = output<void>();
     readonly selected = input.required<PackRoomSet>();
     readonly picked = output<PackRoomSet>();
 
-    protected readonly open = signal(false);
+    readonly open = signal(false);
     protected readonly query = signal('');
     protected readonly picture = roomPicture;
-    private readonly name = viewChild.required<string, ElementRef<HTMLElement>>('name', { read: ElementRef });
+    private readonly name = viewChild<string, ElementRef<HTMLElement>>('name', { read: ElementRef });
     private readonly kindsAt = viewChild<string, ElementRef<HTMLElement>>('kindsAt', { read: ElementRef });
     private readonly injector = inject(Injector);
     private readonly translations = inject(TranslationService);
@@ -137,7 +138,7 @@ export class RoomSwitcherComponent {
     }
 
     /** Open it at the room on show, not at the top of the list. */
-    protected flip(): void {
+    flip(): void {
         this.open.update(open => !open);
         if (!this.open()) return;
         afterNextRender(() => {
@@ -155,6 +156,7 @@ export class RoomSwitcherComponent {
     private shut(): void {
         if (!this.open()) return;
         this.open.set(false);
-        this.name().nativeElement.focus({ preventScroll: true });
+        this.name()?.nativeElement.focus({ preventScroll: true });
+        this.closed.emit();
     }
 }

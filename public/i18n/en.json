@@ -23269,7 +23269,8 @@
                 "startOver": "Start over",
                 "take": "Pick up / put down",
                 "save": "Save",
-                "discard": "Discard"
+                "discard": "Discard",
+                "done": "Done"
             },
             "page": "Page {{page}} of {{pages}}",
             "partOf": "Part of: {{set}}",
@@ -23622,7 +23623,8 @@
         "visit": {
             "title": "{{team}}'s home",
             "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter uses what is in front, Q and E turn the view, plus and minus zoom."
-        }
+        },
+        "titlePlace": "Decorating: {{name}}. Choose another place"
     },
     "site_home": {
         "title": "PMD Online: a free multiplayer Pokémon Mystery Dungeon fan game",

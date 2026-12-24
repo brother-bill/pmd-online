@@ -134,7 +134,7 @@ const PAD_BACK = 1;
                 <p class="hint" [hidden]="!hintText()" role="status" data-testid="pack-room-use"><span aria-hidden="true">{{ hintText() }}</span><span class="sr-only">{{ hintSpoken() }}</span></p>
             </div>
         </div>
-        <div class="foot">
+        <div class="foot" [class.bare]="bare()">
             <button
                 #keys
                 type="button"
@@ -147,6 +147,7 @@ const PAD_BACK = 1;
                 (click)="stage?.use()">
                 {{ nearText() || keysLabel() }}
             </button>
+            @if (!bare()) {
             <div class="tools" libRovingToolbar [attr.aria-label]="t('packRooms.tools.label')" data-testid="room-tools">
                 <lib-game-scroll-strip [prevLabel]="t('packRooms.decor.actsBack')" [nextLabel]="t('packRooms.decor.actsOn')">
                     <span class="lib-game-scroll-strip__grow"></span>
@@ -155,12 +156,13 @@ const PAD_BACK = 1;
                     <app-light-buttons [time]="time()" (picked)="setTime($event)" />
                 </lib-game-scroll-strip>
             </div>
+            }
         </div>
         <p class="sr-only" id="pack-room-keys">{{ keysText() }}</p>
     `,
     styles: [
         `
-            :host { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+            :host { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
             .stage { flex: 1 1 0; position: relative; overflow: hidden; min-width: 0; min-height: 0; background: #0a0c14; }
             .canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
             .loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: var(--ui-space-3); padding: 6px 12px; border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1))); line-height: 1.35; pointer-events: none; }
@@ -173,6 +175,9 @@ const PAD_BACK = 1;
             .float { position: absolute; left: 0; top: 0; max-width: 100%; pointer-events: none; }
             .corner { position: absolute; left: var(--ui-space-3); bottom: var(--ui-space-3); max-width: 60%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-2); pointer-events: none; }
             .foot { flex: none; display: flex; align-items: stretch; gap: var(--ui-space-3); padding: 4px; background: rgb(8 14 34 / 0.88); }
+            /* Its button takes no space: it is the picture's own frame, which shows its ring when it has the focus. */
+            .foot.bare { position: absolute; inset: 0; padding: 0; background: none; pointer-events: none; }
+            .bare .keys { flex: 1 1 auto; max-width: none; color: transparent; --lib-game-btn-secondary-bg: transparent; background: transparent; border-color: transparent; box-shadow: none; }
             .tools { flex: 1 1 0; min-width: 0; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; }
             .keys { flex: 0 1 auto; max-width: 45%; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .status, .hint { margin: 0; padding: 2px 6px; border-radius: var(--ui-radius-sm); background: rgb(8 14 34 / 0.88); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
@@ -186,6 +191,8 @@ export class RoomViewComponent {
     /** What the button that takes the keys does, and which keys there are. */
     readonly keysLabel = input.required<string>();
     readonly keysText = input.required<string>();
+    /** On a phone the picture has nothing under it or in its way: whoever shows it has the camera's buttons elsewhere. */
+    readonly bare = input(false);
     readonly kept = input.required<PackRoomStageDeps['kept']>();
     readonly decor = output<DecorState>();
     readonly pressed = output<RoomPress>();
@@ -194,7 +201,7 @@ export class RoomViewComponent {
 
     protected readonly status = signal<Status>({ kind: 'loading' });
     protected readonly hint = signal<PackRoomAction | null>(null);
-    protected readonly time = signal<StageTime>('day');
+    readonly time = signal<StageTime>('day');
     /** What the Use key would do here, which its button then says. */
     private readonly near = signal<PackRoomAction | null>(null);
     protected readonly nearText = computed(() => {
@@ -274,7 +281,7 @@ export class RoomViewComponent {
         return this.translations.instant(key, params) as string;
     }
 
-    protected setTime(time: StageTime): void {
+    setTime(time: StageTime): void {
         this.time.set(time);
         this.stage?.setTime(time);
     }

@@ -923,6 +923,8 @@ class LivePackRoomStage implements PackRoomStage {
             case 'startOver': return editor.startOver();
             case 'save': return editor.save();
             case 'discard': return editor.discard();
+            // Put down where it is; one that does not fit there stays in hand.
+            case 'done': return editor.holding && !editor.putDown() ? undefined : editor.choose(null);
         }
     }
 

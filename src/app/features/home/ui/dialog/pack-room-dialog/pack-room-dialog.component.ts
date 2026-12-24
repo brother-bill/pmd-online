@@ -1,5 +1,5 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, type ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import {
     LibGameButtonDirective,
     LibGameCheckboxDirective,
@@ -61,6 +61,8 @@ import { PieceCardComponent } from '../../rooms/piece-card/piece-card.component'
 import { RoomIconComponent, type RoomIconName } from '../../rooms/room-icon/room-icon.component';
 import { RoomSwitcherComponent } from '../../rooms/room-switcher/room-switcher.component';
 import { HOME_LOOKS_LOADER, NATURE_CATALOG_LOADER, PACK_ROOM_CATALOG_LOADER, RoomViewComponent, roomLabel, type RoomPress } from '../../rooms/room-view/room-view.component';
+import { LightButtonsComponent } from '../../rooms/light-buttons/light-buttons.component';
+import { ViewButtonsComponent } from '../../rooms/view-buttons/view-buttons.component';
 import { WareAislesComponent } from '../../rooms/ware-aisles/ware-aisles.component';
 import { LeaveDecoratingDialogComponent, type LeaveDecorating } from '../leave-decorating-dialog/leave-decorating-dialog.component';
 
@@ -181,11 +183,32 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
         RoomIconComponent,
         RoomSwitcherComponent,
         RoomViewComponent,
+        LightButtonsComponent, ViewButtonsComponent,
         WareAislesComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="t(heading())" size="screen" scroll="child">
-            <h2 class="title" pmdDialogHeader>{{ t(heading()) }}</h2>
+            @if (allowed && compact()) {
+                <div class="head" pmdDialogHeader>
+                    <h2 class="title">
+                        <button #titleButton type="button" libGameBtn variant="secondary" class="place" data-testid="room-title" [attr.aria-label]="t('packRooms.titlePlace', { name: label(selected()) })" [attr.aria-expanded]="switcher()?.open() ?? false" (click)="switcher()?.flip()">
+                            <span class="cut">{{ label(selected()) }}</span>
+                            <app-hud-icon [name]="switcher()?.open() ? 'chevron-up' : 'chevron-down'" />
+                        </button>
+                    </h2>
+                    @if (pending()) {
+                        <div #pendingActs class="pending" libRovingToolbar [attr.aria-label]="t('packRooms.decor.unsaved')" data-testid="pack-room-pending">
+                            @for (act of changeActs; track act) {
+                                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-act]="act" [attr.aria-label]="t(actKey(act))" [libTooltip]="t(actKey(act))" libTooltipPosition="below" [attr.aria-disabled]="(act === 'undo' && !canUndo()) || null" (click)="change(act)">
+                                    <app-room-icon [name]="act" />
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            } @else {
+                <h2 class="title" pmdDialogHeader>{{ t(heading()) }}</h2>
+            }
 
             @if (!allowed) {
                 <p class="note" role="status" data-testid="pack-room-locked">{{ t('packRooms.locked') }}</p>
@@ -197,9 +220,10 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             [keysLabel]="t(decor().chosen ? 'packRooms.decor.hand' : 'packRooms.walk')"
                             [keysText]="t('packRooms.decor.keys')"
                             [kept]="kept"
+                            [bare]="compact()"
                             (decor)="onDecor($event)"
                             (pressed)="onPress($event)">
-                            @if (decor().chosen) {
+                            @if (decor().chosen && !compact()) {
                                 <div roomViewFloat class="float" [class.held]="decor().following" data-testid="pack-room-float">
                                     <p class="chip named" [class.blocked]="!decor().fits">
                                         <strong>{{ chosenName() }}</strong>
@@ -241,14 +265,21 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 </div>
                             }
                         </app-room-view>
-                        <app-room-switcher [rooms]="rooms" [selected]="selected()" [aside]="compact()" (picked)="onPick($event)" />
-                        @if (pending()) {
-                            <div #pendingActs class="acts pending" libRovingToolbar [attr.aria-label]="t('packRooms.decor.unsaved')" data-testid="pack-room-pending">
-                                @for (act of changeActs; track act) {
-                                    <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-act]="act" [attr.aria-label]="t(actKey(act))" [libTooltip]="t(actKey(act))" libTooltipPosition="below" [attr.aria-disabled]="(act === 'undo' && !canUndo()) || null" (click)="change(act)">
-                                        <app-room-icon [name]="act" />
-                                    </button>
+                        <app-room-switcher [rooms]="rooms" [selected]="selected()" [titled]="compact()" (picked)="onPick($event)" (closed)="focusTitle()" />
+                        @if (decor().chosen && compact()) {
+                            <div class="hold" data-testid="pack-room-hold">
+                                @if (!decor().fits) {
+                                    <p class="chip blocked">{{ t('packRooms.use.blocked') }}</p>
                                 }
+                                <div class="acts" libRovingToolbar [attr.aria-label]="t('packRooms.decor.pieceActs', { name: chosenName() })">
+                                    @if (action(); as does) {
+                                        <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-act="use" [attr.aria-label]="useText(does)" [libTooltip]="useText(does)" libTooltipPosition="above" (click)="usePiece()"><app-room-icon name="use" /></button>
+                                    }
+                                    @for (act of holdActs; track act) {
+                                        <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-act]="act" [attr.aria-label]="t(actKey(act))" [libTooltip]="t(actKey(act))" libTooltipPosition="above" (click)="perform(act)"><app-hud-icon [name]="icons[act]" /></button>
+                                    }
+                                    <button type="button" libGameBtn libRovingToolbarItem data-act="done" [attr.aria-label]="t(actKey('done'))" [libTooltip]="t(actKey('done'))" libTooltipPosition="above" (click)="perform('done')"><app-room-icon name="done" /></button>
+                                </div>
                             </div>
                         }
                         @if (decor().trying) {
@@ -278,7 +309,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             }
                             <p class="note" [class.changed]="unsaved()" [class.sr-only]="compact()" role="status" data-testid="pack-room-unsaved">{{ t(unsaved() ? 'packRooms.decor.unsaved' : 'packRooms.decor.allSaved') }}</p>
                             <p class="note" [class.sr-only]="!trouble()" role="status" data-testid="pack-room-chosen">{{ chosenText() }}</p>
-                            <app-piece-card [piece]="entry() ?? null" [name]="chosenName()" [price]="chosenPrice()" [details]="chosenDetails()" [hint]="t(outside() ? 'packRooms.yard.choose' : 'packRooms.decor.choose')" />
+                            <app-piece-card [piece]="entry() ?? null" [name]="chosenName()" [price]="chosenPrice()" [details]="chosenDetails()" [slim]="compact()" [hint]="cardHint()" />
                             <app-pmd-tab-strip [tabs]="tabs()" [selected]="tab()" [ariaLabel]="t('packRooms.panel.label')" (selectedChange)="open($event)" />
                             @switch (tab()) {
                                 @case ('home') {
@@ -361,6 +392,12 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                                 <input type="checkbox" libGameCheckbox data-testid="pack-room-follow" [checked]="follow()" (change)="setFollow($event)" />
                                                 <span>{{ t('packRooms.follow') }}</span>
                                             </label>
+                                            @if (compact()) {
+                                                <div class="acts camera" libRovingToolbar [attr.aria-label]="t('packRooms.tools.label')" data-testid="room-tools">
+                                                    <app-view-buttons prefix="pack-room" (turned)="view()?.stage?.turn($event)" (zoomed)="view()?.stage?.zoom($event)" (wasReset)="view()?.stage?.reset()" />
+                                                    <app-light-buttons [time]="view()?.time() ?? 'day'" (picked)="view()?.setTime($event)" />
+                                                </div>
+                                            }
                                             <app-room-controls />
                                         </app-panel-section>
                                     </div>
@@ -381,6 +418,16 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .top button { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .top .wide { grid-column: 1 / -1; }
             .changed { color: var(--pmd-gold); }
+            .head { display: flex; align-items: center; gap: var(--ui-space-2); min-width: 0; --room-icon-size: var(--ui-icon-md); --hud-icon-size: var(--ui-icon-sm); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); }
+            .head .title { flex: 1 1 0; min-width: 0; margin: 0; }
+            .place { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding-inline: 8px; font: inherit; }
+            .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
+            .pending { flex: none; display: flex; gap: 3px; }
+            /* Along the picture's bottom edge, where a thumb is; the piece in hand stays in sight over it. */
+            .hold { position: absolute; left: 0; right: 0; bottom: var(--ui-space-2); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+            .hold .acts, .camera { display: flex; gap: 3px; }
+            .camera { width: max-content; margin-bottom: var(--ui-space-2); }
+            .hold .blocked { outline: 2px solid #ff3b30; }
             .panel { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--ui-space-2); min-width: 0; min-height: 0; }
             .idea { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); display: flex; width: max-content; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--ui-space-2); max-width: 90%; box-sizing: border-box; padding: var(--ui-space-2) var(--ui-space-3); border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.94); z-index: 2; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.3; }
             .tab { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-space-2); }
@@ -389,8 +436,6 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .float { display: flex; flex-direction: column; align-items: center; gap: 3px; }
             .acts { box-sizing: border-box; padding: 3px; border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); pointer-events: auto; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); }
             /* Four buttons and the arrows; the rest scroll. */
-            /* Beside the rooms' own bar, along the top: nothing of a piece's floats there. */
-            .pending { position: absolute; top: var(--ui-space-3); right: var(--ui-space-3); z-index: 3; display: flex; gap: 3px; --room-icon-size: var(--ui-icon-md); }
             .few { width: calc(4 * (var(--ui-icon-md) + 10px) + 3 * 3px + 2 * 14px + 12px); --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; --lib-game-scroll-strip-arrow-gap: 2px; }
             .named { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; }
             .named.blocked { outline: 2px solid #ff3b30; }
@@ -588,7 +633,7 @@ export class PackRoomDialogComponent {
         return this.t(following ? 'packRooms.decor.holding' : 'packRooms.decor.chosen', { name: this.chosenName() });
     });
 
-    private readonly view = viewChild(RoomViewComponent);
+    protected readonly view = viewChild(RoomViewComponent);
     private readonly loadLooks = inject(HOME_LOOKS_LOADER);
     private asking: Promise<boolean> | null = null;
     /** What the room is being left to do. */
@@ -730,6 +775,21 @@ export class PackRoomDialogComponent {
     protected readonly compact = computed(() => this.media.phone());
     protected readonly pending = computed(() => this.compact() && this.unsaved() && !this.decor().trying);
     protected readonly changeActs = CHANGE_ACTS;
+    /** What stands under the picture on a phone; moving it is dragging it. */
+    protected readonly holdActs = ['turnLeft', 'turnRight', 'putAway'] as const;
+    protected readonly switcher = viewChild(RoomSwitcherComponent);
+    private readonly titleButton = viewChild<string, ElementRef<HTMLElement>>('titleButton', { read: ElementRef });
+    /** A phone says how to choose a piece until one was moved, and then whether all is saved. */
+    private readonly learned = signal(KEPT.read('hint') === true);
+    protected readonly cardHint = computed(() => {
+        if (this.compact() && this.learned()) return this.t(this.unsaved() ? 'packRooms.decor.unsaved' : 'packRooms.decor.allSaved');
+        return this.t(this.outside() ? 'packRooms.yard.choose' : 'packRooms.decor.choose');
+    });
+
+    protected focusTitle(): void {
+        this.titleButton()?.nativeElement.focus({ preventScroll: true });
+    }
+
     private readonly pendingActs = viewChild<ElementRef<HTMLElement>>('pendingActs');
 
     protected change(act: (typeof CHANGE_ACTS)[number]): void {
@@ -802,6 +862,10 @@ export class PackRoomDialogComponent {
 
     protected onDecor(state: DecorState): void {
         this.decor.set(state);
+        if (state.unsaved && !this.learned()) {
+            this.learned.set(true);
+            KEPT.write('hint', true);
+        }
         if (state.chosen) this.trouble.set(null);
     }
 
