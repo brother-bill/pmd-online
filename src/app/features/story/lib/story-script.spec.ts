@@ -1,5 +1,7 @@
 import { StoryScript, speakerOf } from './story-script';
 import type { StoryScriptCast, StoryTranslator } from './story-script';
+import { lookForm } from '../../../shared/lib/pokemon-data';
+import { speciesFormVariant } from '../../../shared/lib/sprites/sprite-variant';
 
 /** ngx-translate semantics: missing keys resolve to the key itself. */
 function translator(table: Record<string, string>): StoryTranslator {
@@ -92,6 +94,37 @@ describe('StoryScript (doc 14 §3 keyed say pipeline)', () => {
             dexNo: 25, name: 'Pikachu', emotion: 'Happy', variant: { shiny: true }, species: 'Pikachu', who: 'partner',
         });
         expect(new StoryScript(translator({}), cast).hero('story.x.1').speaker).not.toHaveProperty('variant');
+    });
+
+    it('a form speaks with its own face, not its usual form\'s (player report 2026-12-24, Alolan Marowak)', () => {
+        const script = new StoryScript(translator({}), {
+            hero: { ...cast.hero, species: 'Marowak-Alola', dexNo: 105 },
+            partner: { ...cast.partner, species: 'Lilligant-Hisui', dexNo: 549, shiny: true },
+        });
+        expect(script.hero('story.x.1').speaker?.variant).toEqual({ variantId: '0001' });
+        expect(script.partner('story.x.1').speaker?.variant).toEqual({ shiny: true, variantId: '0001' });
+        const line = script.chorus(['hero', 'partner'], 'story.x.1');
+        expect(line.chorus?.map(who => who.variant)).toEqual([{ variantId: '0001' }, { shiny: true, variantId: '0001' }]);
+        // Anyone else on stage the same: nothing here knows it is the player's own.
+        expect(script.as({ species: 'Marowak-Alola', dexNo: 105, name: 'Marowak' })('story.x.1').speaker?.variant)
+            .toEqual({ variantId: '0001' });
+    });
+
+    it('a cast member speaks in the form it arrived as, its look, and the forme it is kept in', () => {
+        const face = (who: Partial<StoryScriptCast['hero']>) =>
+            new StoryScript(translator({}), { ...cast, hero: { ...cast.hero, ...who } }).hero('story.x.1').speaker?.variant;
+        expect(face({ species: 'Unown', dexNo: 201, arrivedAs: { name: 'Unown-B' } })).toEqual({ variantId: '0001' });
+        expect(face({ look: 1 })).toEqual({ variantId: lookForm({ species: 'Charmander', look: 1 }) });
+        expect(face({ species: 'Meloetta', dexNo: 648, forme: 'Pirouette', moves: ['Relic Song'] }))
+            .toEqual({ variantId: speciesFormVariant('Meloetta-Pirouette') });
+        // The move that keeps it is gone, so it is back in its base forme.
+        expect(face({ species: 'Meloetta', dexNo: 648, forme: 'Pirouette', moves: [] })).toBeUndefined();
+    });
+
+    it('a fixed coat wins over what the species says', () => {
+        const script = new StoryScript(translator({}), cast);
+        const fixed = script.as({ species: 'Marowak-Alola', dexNo: 105, name: 'Marowak', variant: { variantId: '0002' } });
+        expect(fixed('story.x.1').speaker?.variant).toEqual({ variantId: '0002' });
     });
 
     it('choices pull option labels from the -opt sibling subtree (doc 14 §4)', () => {

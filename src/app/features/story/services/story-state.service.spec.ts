@@ -6,6 +6,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { StoryStateService } from './story-state.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
+import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 import type { PmdProfile, PmdRosterEntry } from '../../../core/services/database/database.service';
 
 /**
@@ -102,6 +103,26 @@ describe('StoryStateService.cast()', () => {
         const cast = (await story.cast())!;
         expect(cast.current.hero.shiny).toBe(true);
         expect(cast.current.partner.shiny).toBe(false);
+    });
+
+    it("carries everything a cast member's body is drawn from: form, forme, look and spots", async () => {
+        const looks: Partial<PmdRosterEntry>[] = [
+            { species: 'Marowak-Alola', dexNo: 105 },
+            { species: 'Unown', dexNo: 201, arrivedAs: { id: 'unownb', name: 'Unown-B' } },
+            { species: 'Meloetta', dexNo: 648, forme: 'Pirouette', moves: ['Relic Song'] },
+            { look: 1 },
+            { species: 'Spinda', dexNo: 327, spotSeed: 0x2c5e91a7 },
+            // Saved before seeds: its spots derive from its roster id.
+            { species: 'Spinda', dexNo: 327 },
+        ];
+        for (const look of looks) {
+            TestBed.resetTestingModule();
+            const hero = { ...STARTER, ...look };
+            const cast = (await setup([hero, PICK], ANCHORS).story.cast())!;
+            const drawn = spriteVariantFor(hero);
+            expect(drawn).not.toEqual({});
+            expect(spriteVariantFor(cast.current.hero), JSON.stringify(look)).toEqual(drawn);
+        }
     });
 
     it('names a nicknamed cast member by its nickname, the rest by species (owner 2026-12-06)', async () => {

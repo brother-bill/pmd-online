@@ -149,7 +149,8 @@ const PAD_HOLDER = 'colosseum-hud';
         @if (store.active()) {
             <div #root class="hud lib-game-focus-strong" data-testid="colosseum-hud" [class.side-open]="columnOpen() && !upright()">
                 <ng-template [appPmdBandSheet]="upright()">
-                <header #bar class="topbar strip"
+                <!-- The move card keeps off it too: Pause and Hand back are here. -->
+                <header #bar class="topbar strip" data-move-preview-avoid
                     [class.colosseum-bar]="upright()"
                     [class.pmd-band-sheet]="upright()"
                     [class.lib-game-focus-strong]="upright()"
