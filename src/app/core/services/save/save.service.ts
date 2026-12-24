@@ -149,7 +149,7 @@ import { countActiveRescues, isPlayerRescueMissionId } from '../../../shared/lib
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
 import { hasSpotPattern, isSpotSeed, rollSpotSeed, spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
-import { rosterEntryDoc } from './roster-entry-doc';
+import { rosterEntryDoc, withRosterLocal, type RosterLocalRow } from './roster-entry-doc';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
@@ -219,6 +219,13 @@ export interface ImportBlobOptions {
      * by default: every keepable device run stays.
      */
     readonly acceptedRuns?: ReadonlySet<string>;
+    /**
+     * Give the restored roster what no blob carries (`RosterLocalRow`: move
+     * links, switched-off IQ skills): from the roster being replaced
+     * (`'device'`, only for the same account's snapshot), or from the rows
+     * kept beside a parked save.
+     */
+    readonly rosterLocal?: 'device' | readonly RosterLocalRow[];
 }
 
 /** What `SaveService.importBlob` kept of the local save it replaced. */
@@ -4437,7 +4444,7 @@ export class SaveService {
             await wipe(collections.pmdProfile);
             await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
         });
-        await this.replaceRoster(collections.pmdRoster, blob.roster);
+        await this.replaceRoster(collections.pmdRoster, blob.roster, options.rosterLocal ?? []);
         await wipe(collections.pmdBag);
         await wipe(collections.pmdStorage);
         await wipe(collections.pmdProgress);
@@ -4519,11 +4526,14 @@ export class SaveService {
     private async replaceRoster(
         collection: Awaited<ReturnType<DatabaseService['collections']>>['pmdRoster'],
         roster: PmdSaveBlob['roster'],
+        rosterLocal: 'device' | readonly RosterLocalRow[],
     ): Promise<void> {
+        const replaced = await collection.find().exec();
+        const local = new Map((rosterLocal === 'device' ? replaced.map(doc => doc.toJSON() as PmdRosterEntry) : rosterLocal).map(row => [row.id, row]));
         // One document an id: a second one would refuse the whole insert,
         // with the old roster already gone.
-        const incoming = [...new Map(roster.map(entry => [entry.id, rosterEntryDoc(entry)])).values()];
-        const removed = await collection.bulkRemove(await collection.find().exec());
+        const incoming = [...new Map(roster.map(entry => [entry.id, withRosterLocal(rosterEntryDoc(entry), local.get(entry.id))])).values()];
+        const removed = await collection.bulkRemove(replaced);
         const inserted = removed.error.length > 0 ? null : await collection.bulkInsert(incoming);
         const [refused] = inserted?.error ?? removed.error;
         if (refused) throw new Error(`The save's roster was not replaced: ${refused.documentId} (${refused.status})`);

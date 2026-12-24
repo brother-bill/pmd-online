@@ -298,6 +298,44 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
     });
 
     /**
+     * The contract does not carry a roster entry's move links or its
+     * switched-off IQ skills, so a restore of the same account's own save
+     * unlinked the whole team (player report 2026-12-24).
+     */
+    describe('what only this device knows of a Pokémon', () => {
+        const linked = {
+            id: 'axew', species: 'Axew', dexNo: 610, level: 20, xp: 0,
+            moves: ['Scratch', 'Leer', 'Dragon Rage'], moveLinks: [true, false], iqSkillsOff: ['Item Catcher'],
+            heldItem: null, partySlot: 0, isBossRecruit: false, recruitedAt: '2026-12-24T00:00:00.000Z',
+        };
+
+        async function cloudCopy() {
+            await seedStoriedProfile();
+            await db.store['pmdRoster'].insert(linked);
+            vi.spyOn(sync, 'markDirty').mockImplementation(() => undefined);
+            const blob = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
+            return { ...blob, roster: blob.roster.map(entry => ({ ...entry, level: 21 })) };
+        }
+
+        it("is kept by a restore of the same account's save", async () => {
+            const cloud = await cloudCopy();
+            writeSaveOwner(7);
+            await sync.restoreFromServer(cloud, 7);
+            expect(await save.getRoster()).toEqual([expect.objectContaining({ level: 21, moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] })]);
+        });
+
+        it("is not carried into another account's save", async () => {
+            const cloud = await cloudCopy();
+            writeSaveOwner(8);
+            await sync.restoreFromServer(cloud, 7);
+            const [entry] = await save.getRoster();
+            expect(entry.level).toBe(21);
+            expect(entry.moveLinks).toBeUndefined();
+            expect(entry.iqSkillsOff).toBeUndefined();
+        });
+    });
+
+    /**
      * Doc 53 §5: a recipe is never unlearned, so a restore of the same
      * account's snapshot unions `crafting.known` instead of replacing it.
      * Two devices, one account: A learned a scroll and pushed; B learned a
