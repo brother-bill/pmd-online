@@ -827,7 +827,8 @@
                 "haul": "superar mazmorras de {{biomes}}",
                 "line": "Cómo conseguirlo: {{sources}}",
                 "shop": "el mostrador de Kecleon",
-                "workshop": "el estante del taller de Kecleon"
+                "workshop": "el estante del taller del Bazar de Sudowoodo",
+                "wares": "Bazar de Sudowoodo"
             },
             "kind": {
                 "cosmetic": "Pieza de vestuario",
@@ -838,7 +839,7 @@
                 "tool": "herramienta"
             },
             "learn": {
-                "scroll-haul": "Aún no has aprendido esta receta. El estante del taller de Kecleon vende su pergamino de receta, y superar mazmorras de {{biomes}} puede hacer que aparezca uno.",
+                "scroll-haul": "Aún no has aprendido esta receta. El estante del taller del Bazar de Sudowoodo vende su pergamino de receta, y superar mazmorras de {{biomes}} puede hacer que aparezca uno.",
                 "rank": "Aún no has aprendido esta receta. La aprenderás al alcanzar el rango {{rank}}.",
                 "story": "Aún no has aprendido esta receta. La aprenderás a medida que avance la historia."
             },
@@ -6342,6 +6343,11 @@
                     "stick": "Stick",
                     "dpad": "Cruceta"
                 },
+                "touchButtons": {
+                    "show": "Mostrar botones",
+                    "shown": "Botones táctiles visibles",
+                    "hidden": "Botones táctiles ocultos"
+                },
                 "faceLayout": {
                     "label": "Disposición de los botones táctiles",
                     "hint": "Dónde se colocan X, Y, A y B en los botones táctiles. Cada botón conserva su letra y lo que hace.",
@@ -10184,7 +10190,8 @@
                 "dungeonBag": "Abrir la bolsa",
                 "bagSort": "Ordenar la bolsa",
                 "audioMute": "Silenciar o activar todo el sonido",
-                "performanceOverlay": "Mostrar u ocultar el rendimiento"
+                "performanceOverlay": "Mostrar u ocultar el rendimiento",
+                "touchButtons": "Mostrar u ocultar los botones táctiles"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -11764,6 +11771,22 @@
                     "defeated": "Rival vencido",
                     "own": "Tuyo",
                     "opponent": "Rival"
+                }
+            },
+            "own": {
+                "title": "Trae uno tuyo",
+                "count": "Pueden venir ahora: {{count}}",
+                "hint": "Uno por campaña. Lucha una copia, al nivel de tu ejército y con sus propios movimientos; tu Pokémon no arriesga nada.",
+                "nobody": "Ninguno de tus Pokémon puede venir en esta elección.",
+                "failed": "No se pudieron leer tus Pokémon. Cierra esto e inténtalo de nuevo.",
+                "refusal": {
+                    "spent": "Esta campaña ya tiene uno tuyo",
+                    "legend": "Los Pokémon legendarios y singulares no pueden venir",
+                    "size": "Demasiado grande para esta elección; los más grandes pueden venir más adelante",
+                    "army": "Ya hay uno igual en tu ejército",
+                    "card": "Ya hay uno igual en este cartel",
+                    "sprite": "Aún no tiene sprites para luchar",
+                    "moves": "No conoce ningún ataque que usaría aquí"
                 }
             },
             "hearts": "Corazones: {{n}} de {{max}}",
