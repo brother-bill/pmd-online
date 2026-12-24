@@ -3,16 +3,14 @@ import type { TypeName } from '@pkmn/data';
 import type { PMDSpriteInfo } from './pmd-types';
 import { pmdGenerations as gens } from './pmd-generations';
 import { hasSprite } from '../../config/sprite-coverage';
-
-/** Substitute sprite ID used when a Pokemon has no PMD sprite */
-const SUBSTITUTE_SPRITE_ID = '0000';
+import { SUBSTITUTE_SPRITE_ID } from '../sprites/substitute-doll';
 
 /** Max sprite ID available in local-assets/sprites/ */
 const MAX_SPRITE_ID = 1025;
 
 /**
  * Resolve a Pokemon species name to its PMD sprite info.
- * Falls back to Substitute (0000) if no sprite exists.
+ * Falls back to the Substitute doll (substitute-doll.ts) if no sprite exists.
  *
  * @param speciesName - Pokemon species name (e.g. "Pikachu", "Charizard")
  * @param genNum - Generation number for data lookup (default: 9)
@@ -33,7 +31,7 @@ export function getPMDSpriteInfo(speciesName: string, genNum = 9): PMDSpriteInfo
     const dexNum = species.num;
     // Anything without a real CDN sprite (out of range OR in the missing
     // list — e.g. the six bosses 889/893/896/1001/1002/1014) renders as the
-    // Substitute "?" Pokémon while keeping its real stats/moves/abilities.
+    // Substitute doll while keeping its real stats/moves/abilities.
     const spriteAvailable = dexNum > 0 && dexNum <= MAX_SPRITE_ID && hasSprite(dexNum);
 
     return {

@@ -20,6 +20,7 @@ import type { PmdProfile, PmdRosterEntry } from '../../../core/services/database
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { WardrobeOwnershipService } from '../../../core/services/wardrobe/wardrobe-ownership.service';
+import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import { ColosseumRenownService } from './colosseum-renown.service';
 import { ColosseumRunService } from './colosseum-run.service';
 
@@ -786,6 +787,20 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             expect(service.refusal()).toBe('pick');
         });
 
+        it('one saved with no moves yet, never on a floor, brings its species\' default moves at its own level', async () => {
+            roster = [entry('n', 'Charmander', { level: 5, moves: [] })];
+            const service = await open();
+            const [listed] = await service.ownChoices();
+            expect(listed!.refusal).toBeNull();
+            const moves = await getDefaultMoveset('Charmander', 5);
+            expect(moves).toContain('Scratch');
+            expect(listed!.entry.moves).toEqual(moves);
+            expect(await service.chooseOwn('n')).toBe(true);
+            expect(service.receipt()!.run.army[0]!.own!.moves).toEqual(moves);
+            // The roster keeps what it held.
+            expect(roster[0]!.moves).toEqual([]);
+        });
+
         it('refuses one that cannot come, one no longer there, and a second press', async () => {
             const service = await open();
             for (const id of ['a', 'c', 'gone']) {
@@ -816,11 +831,31 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             expect(third.receipt()!.last!.winner).toBe(plan.result.winner);
         });
 
+        it('says whether the pick has a seat for one, without reading the roster', async () => {
+            const service = await opened();
+            service.useTestOwn(true);
+            expect(service.ownSeat()).toBe(false);
+            expect(await service.start()).toBe(true);
+            expect(service.ownSeat()).toBe(true);
+            service.useTestOwn(null);
+            expect(service.ownSeat()).toBe(false);
+            service.useTestOwn(true);
+            expect(rosterReads).toBe(0);
+            expect(await service.chooseOwn('b')).toBe(true);
+            // Not at a pick, then at one with the seat spent.
+            expect(service.ownSeat()).toBe(false);
+            expect(await service.startBout()).toBe(true);
+            expect(await service.settle(service.receipt()!.boutRecord!.seed)).toBe(true);
+            expect(service.phase()).toBe('recruit');
+            expect(service.ownSeat()).toBe(false);
+        });
+
         it('has no seat on the Daily Card', async () => {
             const service = await opened();
             service.useTestOwn(true);
             expect(await service.startDaily()).toBe(true);
             expect(service.phase()).toBe('starter');
+            expect(service.ownSeat()).toBe(false);
             expect(await service.ownChoices()).toEqual([]);
             expect(await service.chooseOwn('b')).toBe(false);
             expect(service.refusal()).toBe('pick');

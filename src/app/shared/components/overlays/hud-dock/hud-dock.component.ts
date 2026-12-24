@@ -11,11 +11,13 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import {
     HUD_DOCK_BLOCK_SIZE_VAR,
     HUD_DOCK_INLINE_SIZE_VAR,
     HUD_DOCK_START_BLOCK_SIZE_VAR,
     HUD_DOCK_START_INLINE_SIZE_VAR,
+    HUD_DOCK_TOP_START_VAR,
     HudDockService,
     NO_DOCK_CLEARANCE,
     type HudDockClearance,
@@ -127,13 +129,15 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
  *
  * ── Touch ──────────────────────────────────────────────────────────────
  *
- * The two touch layouts keep the chat's old positions, and the dock goes
- * with it: under the canvas strip and the deck's shoulder row in portrait,
- * top-right in landscape (the virtual diamond and R own the bottom-right).
- * Anchored to the top, the row wraps DOWNWARD instead. In landscape the hub
- * clock is in that corner too; it stands left of the row by the published
- * inline reach (`HUD_DOCK_INLINE_SIZE_VAR`, hub-clock.component.ts), since
- * under it a grown panel pushed it onto the deck's R.
+ * Upright the dock hangs under the canvas strip and the deck's shoulder row.
+ * On its side it follows the touch buttons (`TouchDeckService.corners`,
+ * owner 2026-12-23): while they are up the row hangs from the top right (the
+ * virtual diamond and R own the bottom-right) and the start lane, the
+ * chat's, from the top left, above L and the stick. With the buttons hidden
+ * both are where a computer has them. Anchored to the top, the row wraps
+ * DOWNWARD. The hub clock is in the top right corner too; it stands left of
+ * the row by the published inline reach (`HUD_DOCK_INLINE_SIZE_VAR`,
+ * hub-clock.component.ts).
  *
  * No focus or hover styles here (pmd/no-component-interaction-styles): every
  * control in the dock is a `libGameBtn` and takes the app's one ring.
@@ -164,6 +168,7 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [NgTemplateOutlet],
     host: {
+        '[class.deck-corners]': 'corners()',
         '[attr.role]': "hasItems() ? 'group' : null",
         '[attr.aria-label]': "hasItems() ? t('story.common.hudDock.label') : null",
     },
@@ -201,9 +206,9 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                 position: absolute;
                 /* Real px: a margin from the canvas edge, not a length that
                    should grow with the text. */
-                right: 12px;
-                bottom: 12px;
-                left: 12px;
+                right: calc(12px + env(safe-area-inset-right, 0px));
+                bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+                left: calc(12px + env(safe-area-inset-left, 0px));
                 z-index: var(--pmd-z-dock);
                 display: flex;
                 /* The first item (lowest dockOrder) is the corner; the rest
@@ -257,6 +262,18 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                 pointer-events: none;
             }
 
+            /* A phone on its side with its touch buttons hidden: the chat's
+               icon, or the floor's log put away or open (chat-widget's
+               compact-log), in the same corner. */
+            .hud-dock-start:has(:is(.log-rest, .chat-icon)) {
+                width: 44px;
+            }
+
+            .hud-dock-start:has(.compact-log) {
+                width: 34vw;
+                max-width: none;
+            }
+
             /* The float lane (owner 2026-12-09), out of the flow like the
                start lane, and left out of every reach publish() writes. On
                a desktop it stands over the end row, at the box's right
@@ -305,7 +322,7 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
             }
 
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                :host {
+                :host(.deck-corners) {
                     /* Under a bar another overlay holds across the canvas's
                        top (the café's compact HUD sets the reserve). */
                     top: calc(12px + env(safe-area-inset-top) + var(--pmd-hud-top-reserve, 0px));
@@ -321,9 +338,9 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                 }
 
                 /*
-                 * The start lane on its side: the floor's log
+                 * The start lane on its side: the chat, a floor's log
                  * (PhoneLayoutService.chatLogPlacement 'left', owner
-                 * 2026-12-09). Top-LEFT, out of the end row's flow, so the
+                 * 2026-12-09, off a floor too since 2026-12-23). Top-LEFT, out of the end row's flow, so the
                  * end corner and the minimap under it keep the top-right.
                  * It begins 8px right of the party column and stops 8px
                  * short of HP and Belly, both of which the dungeon HUD
@@ -343,7 +360,7 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                  * the HUD's first measure): the host's left edge and 40% of
                  * the screen.
                  */
-                .hud-dock-start {
+                :host(.deck-corners) .hud-dock-start {
                     --lane-left: max(var(--hud-dock-host-left), calc(var(--hud-party-inline-end, 0px) + 8px));
                     --lane-gap: calc(var(--hud-pill-inline-start, 40vw) - 8px - var(--lane-left));
                     position: absolute;
@@ -365,12 +382,12 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                    every phone. Open, it is a third of the screen wide, short
                    of the leader in the middle, and drops under the pill's
                    row where the gap beside it is narrower than that. */
-                .hud-dock-start:has(.log-rest) {
+                :host(.deck-corners) .hud-dock-start:has(:is(.log-rest, .chat-icon)) {
                     top: 0;
                     width: 44px;
                 }
 
-                .hud-dock-start:has(.compact-log) {
+                :host(.deck-corners) .hud-dock-start:has(.compact-log) {
                     --lane-open: 34vw;
                     --lane-top: clamp(
                         0px,
@@ -385,10 +402,17 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     width: max(var(--lane-open), var(--lane-gap));
                 }
 
+                /* Off a floor there is no party column and no HP to stand
+                   between: the corner itself, at a reading measure. */
+                :host(.deck-corners) .hud-dock-start:has(.chat-panel:not(.in-dungeon)) {
+                    top: 0;
+                    width: min(30em, 42vw);
+                }
+
                 /* Under the row, which hangs from the top here, and left of
                    the deck's right-hand column (--pmd-touch-end-band, safe
                    area included; the host already stands its own inset in). */
-                .hud-dock-float {
+                :host(.deck-corners) .hud-dock-float {
                     top: calc(100% + 0.5em);
                     right: max(0px, calc(var(--pmd-touch-end-band, 0px) - 12px - env(safe-area-inset-right)));
                     bottom: auto;
@@ -404,14 +428,46 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                the top of that column, and the corner's icon sat on it. A
                floor's log keeps its corner: the dungeon's HUD is its own. */
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-                :host(:has(.chat-icon)) {
+                :host(.deck-corners:has(.chat-icon)) {
                     right: max(calc(12px + env(safe-area-inset-right)), var(--pmd-touch-end-band, 0px));
                 }
 
                 /* The host already stands left of the band: the float lane
                    takes the host's own edge, not the band a second time. */
-                :host(:has(.chat-icon)) .hud-dock-float {
+                :host(.deck-corners:has(.chat-icon)) .hud-dock-float {
                     right: 0;
+                }
+
+                /* The chat opened there opens where its icon stood, over L
+                   (owner 2026-12-24): --lane-over is the height it has
+                   before L and R (barBand, touch-deck-band.ts). Under 120px
+                   there is no room for a transcript (844x300 with Safari's
+                   tabs, the cafe under its bar), and it stands RIGHT of L
+                   and the stick instead, from the top down to START. The
+                   clamp and the max are that switch: (120px - over) x 1000
+                   is below 0 where it fits and past everything where it
+                   does not. */
+                :host(.deck-corners) .hud-dock-start:has(.chat-panel:not(.resting, .in-dungeon)) {
+                    --lane-beside: max(0px, calc(var(--pmd-touch-bar-left, 0px) - var(--hud-dock-host-left)));
+                    --lane-down: calc(100dvh - var(--hud-dock-host-top) - var(--pmd-touch-bar-bottom, 0px));
+                    --lane-over: calc(var(--pmd-touch-shoulder-room, 48dvh) - var(--hud-dock-host-top));
+                    left: clamp(0px, (120px - var(--lane-over)) * 1000, var(--lane-beside));
+                    --lane-room: min(max(var(--lane-over), (120px - var(--lane-over)) * 1000), var(--lane-down));
+                    width: min(30em, 56vw);
+                    max-width: none;
+                }
+
+                /* Team / Town / Friends share the footer's row there. */
+                :host(.deck-corners) .hud-dock-start:has(.chat-panel:not(.resting, .in-dungeon) .channel-group) {
+                    width: 68vw;
+                }
+
+                /* Quick Chat, the on-screen keyboard and the friend picker
+                   are taller than the room over L: always beside it. */
+                :host(.deck-corners) .hud-dock-start:has(.chat-panel.tall:not(.resting, .in-dungeon)) {
+                    left: var(--lane-beside);
+                    --lane-room: var(--lane-down);
+                    width: min(30em, 46vw);
                 }
             }
         `,
@@ -419,6 +475,8 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
 })
 export class HudDockComponent {
     protected readonly dock = inject(HudDockService);
+    /** The touch buttons are up over the bottom corners: the dock hangs from the top. */
+    protected readonly corners = inject(TouchDeckService).corners;
     private readonly trans = inject(TranslationService);
     protected readonly hasItems = computed(() => this.dock.items().length > 0);
 
@@ -439,6 +497,7 @@ export class HudDockComponent {
                 host.parentElement?.style.removeProperty(HUD_DOCK_INLINE_SIZE_VAR);
                 host.parentElement?.style.removeProperty(HUD_DOCK_START_BLOCK_SIZE_VAR);
                 host.parentElement?.style.removeProperty(HUD_DOCK_START_INLINE_SIZE_VAR);
+                host.ownerDocument.documentElement.style.removeProperty(HUD_DOCK_TOP_START_VAR);
                 this.dock.blockSize.set(0);
                 this.dock.bounds.set(null);
                 this.dock.startBounds.set(null);
@@ -451,6 +510,7 @@ export class HudDockComponent {
         // without ResizeObserver.
         afterRenderEffect(() => {
             this.dock.items();
+            this.corners();
             publish();
         });
     }
@@ -480,6 +540,9 @@ export class HudDockComponent {
         if (!startBounds || !hadStart || (['left', 'top', 'right', 'bottom'] as const).some(edge => startBounds[edge] !== hadStart[edge])) {
             this.dock.startBounds.set(startBounds);
         }
+        const root = host.ownerDocument.documentElement.style;
+        if (startBounds && this.corners()) root.setProperty(HUD_DOCK_TOP_START_VAR, `${Math.ceil(startBounds.right)}px`);
+        else root.removeProperty(HUD_DOCK_TOP_START_VAR);
         const startBlock = laneRect ? hudDockReach(laneRect, boxRect) : 0;
         // The lane, or an item's floor past it: the room the bar may never take.
         const startInline = lane && laneRect ? Math.max(hudDockInlineReach(laneRect, boxRect), this.startFloorReach(lane, boxRect)) : 0;

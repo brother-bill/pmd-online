@@ -216,6 +216,8 @@ async function setup({ touch = false, layout }: { touch?: boolean; layout?: Chat
 
     const settings = TestBed.inject(UiSettingsService);
     if (layout) settings.setChatLayout(layout);
+    // The touch buttons on screen, whatever the last input was.
+    if (touch) settings.setOnScreenControls('always');
     const chat = TestBed.inject(ChatService);
     await chat.busReady;
     const fixture = TestBed.createComponent(ChatWithDockHost);
@@ -521,6 +523,24 @@ describe('ChatWidgetComponent — moved and resized, not on a touch layout (#612
         expect(ui.resize()).toBeNull();
         expect(ui.root.querySelector('.chat-panel.floating')).toBeNull();
         // Kept, for the desktop: the touch layout only ignores it.
+        expect(ui.settings.chatLayout()).toBeDefined();
+    });
+
+    it('moves and resizes on a tablet while its touch buttons are hidden, the saved layout on screen (owner 2026-12-23)', async () => {
+        const ui = await setup({ touch: true, layout: { x: 1, y: 1, widthEm: 30, heightEm: 15 } });
+        ui.settings.setTouchButtonsHidden(true);
+        await ui.detect();
+        expect(ui.move()).not.toBeNull();
+        expect(ui.resize()).not.toBeNull();
+        const panel = ui.root.querySelector<HTMLElement>('.chat-panel.floating')!;
+        expect(panel).not.toBeNull();
+        const left = Number.parseFloat(panel.style.left);
+        expect(left).toBeGreaterThanOrEqual(0);
+        expect(left + Number.parseFloat(panel.style.width)).toBeLessThanOrEqual(window.innerWidth);
+        // The buttons back up: docked again, the layout kept for next time.
+        ui.settings.setTouchButtonsHidden(false);
+        await ui.detect();
+        expect(ui.root.querySelector('.chat-panel.floating')).toBeNull();
         expect(ui.settings.chatLayout()).toBeDefined();
     });
 });
