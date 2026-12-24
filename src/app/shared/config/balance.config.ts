@@ -3360,6 +3360,11 @@ export const BALANCE = {
      * … especially multiples"). Arrows and −/+ move it by one.
      */
     storageQtyBigStep: 10,
+    /**
+     * How far one arrow or −/+ press moves Persian Bank's amount, to the next
+     * round multiple (owner 2026-12-23). Any exact amount can be typed.
+     */
+    bankAmountStep: 100,
     /** Chance a floor rolls weather from the dungeon's pool (doc 02 §2). */
     floorWeatherChance: 0.3,
     /** Damaging weather (sandstorm/hail) expires; ambient weather lasts the floor. */
