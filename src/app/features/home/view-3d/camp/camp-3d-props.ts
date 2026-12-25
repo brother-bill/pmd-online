@@ -29,11 +29,10 @@ import { expandByVisibleObject } from '../../../../shared/lib/three/visible-boun
 import { seatItemAt } from '../../lib/home-interact';
 import {
     home3dFurnitureArt,
-    home3dHouseArt,
     home3dLotSignArt,
     type Home3dSheetLookup,
 } from '../home/home-3d-art';
-import { Home3dHouseFacade, type Home3dHouseLook } from '../home/home-3d-house';
+import type { Home3dHouseFacade, Home3dHouseLook } from '../home/home-3d-house';
 import { home3dOpaqueAt } from '../home/home-3d-pick';
 import { home3dHoldToTop, home3dModelBlob, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
 import { furniture3dOwnSize, furniture3dSpotPlan, furniture3dTuck, type Furniture3dStandOf } from '../../lib/furniture-3d-fit';
@@ -665,15 +664,10 @@ export class Camp3dProps {
         if (facts.house) {
             const at = camp3dHouseUpright(facts.house, field);
             this.houseAt = at;
-            const authored = facts.house.visual ? home3dHouseArt(facts.house.visual, options.sheets) : null;
-            let houseMesh: THREE.Mesh | null;
-            if (authored) {
-                this.facade = new Home3dHouseFacade(at, authored, textures, alive);
-                this.facade.setLight(0xffffff, 0);
-                houseMesh = this.facade.mesh;
-            } else {
-                houseMesh = this.plainHouse(at, home3dFurnitureArt(facts.house.sheet, true, options.sheets));
-            }
+            const { visual, sheet } = facts.house;
+            const plain = () => this.plainHouse(at, home3dFurnitureArt(sheet, true, options.sheets));
+            // The authored picture stands only where no model comes: its chunk and its sheets are asked for then.
+            const houseMesh = visual ? new THREE.Group() : plain();
             if (houseMesh) {
                 houseMesh.name = 'camp-3d-house';
                 houseMesh.position.y = at.y;
@@ -681,7 +675,7 @@ export class Camp3dProps {
                 this.house = houseMesh;
             }
             // A structure with no picture still takes its model: the placeholder is then nothing at all.
-            // A themed house asks its own model first (`camp3dHouseModelIds`); the facade is never seen meanwhile.
+            // A themed house asks its own model first (`camp3dHouseModelIds`).
             this.houseAsk = this.swapIn(camp3dHouseModelIds(facts.house), houseMesh ?? new THREE.Object3D(), standing => {
                 // Its front on the door line and its body behind it, on the ground the
                 // plot's walker collides with (`houseColliderBoxes`, owner 2026-11-21):
@@ -693,8 +687,14 @@ export class Camp3dProps {
                 standing.position.set(at.x, at.y, at.z - (typeof id === 'string' ? (facts.house?.modelSetbacks?.[id] ?? 0) * scale : 0));
                 standing.name = 'camp-3d-house';
                 this.house = standing;
-                this.facade = null;
-            }, undefined, true);
+            }, undefined, true).then(async () => {
+                if (!visual || this.house !== houseMesh || this.disposed) return;
+                const { home3dHouseFacade } = await import('../home/home-3d-house');
+                if (this.disposed) return;
+                this.facade = home3dHouseFacade(at, visual, options.sheets, textures, alive);
+                const picture = this.facade?.mesh ?? plain();
+                if (picture) houseMesh?.add(picture);
+            });
         }
 
         if (facts.sign) {
@@ -1511,6 +1511,8 @@ export class Camp3dProps {
      */
     async settled(): Promise<void> {
         while (!this.disposed && this.asking.size > 0) await Promise.all([...this.asking]);
+        // Then the picture of a house no model came for.
+        if (!this.disposed) await this.houseSettled();
     }
 
     /**

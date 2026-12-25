@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-import { houseFlickerColumn } from '../../lib/house-visual';
-import { home3dHouseRegion, home3dSheetUv, type Home3dHouseArt, type Home3dHouseSheet } from './home-3d-art';
+import { houseFlickerColumn, type ResolvedHouseVisual } from '../../lib/house-visual';
+import { home3dHouseArt, home3dHouseRegion, home3dSheetUv, type Home3dHouseArt, type Home3dHouseSheet, type Home3dSheetLookup } from './home-3d-art';
 import type { Home3dTextureSource } from './home-3d-room';
 import { stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 
@@ -181,4 +181,19 @@ export class Home3dHouseFacade {
         this.uniforms.uNightMix.value = mix;
         this.uniforms.uDayTint.value.copy(this.tint).multiplyScalar(1 - mix);
     }
+}
+
+/** The camp's: the facade of a house whose sheets are here, by day (the scene's light does the rest), or null. */
+export function home3dHouseFacade(
+    at: ConstructorParameters<typeof Home3dHouseFacade>[0],
+    visual: ResolvedHouseVisual,
+    sheets: Home3dSheetLookup,
+    textures: Home3dTextureSource,
+    alive: () => boolean,
+): Home3dHouseFacade | null {
+    const art = home3dHouseArt(visual, sheets);
+    if (!art) return null;
+    const facade = new Home3dHouseFacade(at, art, textures, alive);
+    facade.setLight(0xffffff, 0);
+    return facade;
 }

@@ -705,7 +705,7 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
         const settled = vi.fn();
         void props.settled().then(settled);
         await settle();
-        // The facade exists (its picture loads), but nothing of the house is in the group.
+        // Nothing of the house is in the group.
         expect(props.group.getObjectByName('camp-3d-house')).toBeUndefined();
         expect(props.houseHeld()).toBe(true);
         expect(settled).not.toHaveBeenCalled();
@@ -946,8 +946,8 @@ describe('a themed owner\'s house in the 3D camp', () => {
         };
         const props = new Camp3dProps(facts({ yard: null, sign: null, house: drawn }), campTestField(), textures(), { sheets: heroSheets, defs, models });
         await settle();
-        // The authored facade (day and night sheets) is built, and held out of the scene.
-        expect(props.houseLook()).not.toBeNull();
+        // The authored facade (day and night sheets) is not even asked for.
+        expect(props.houseLook()).toBeNull();
         expect(props.group.getObjectByName('camp-3d-house')).toBeUndefined();
         expect(props.houseHeld()).toBe(true);
         const model = fakeModel(3);
