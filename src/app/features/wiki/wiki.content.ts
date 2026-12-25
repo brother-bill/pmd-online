@@ -3534,6 +3534,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Friends, residents and seasons', paragraphs: [
                 'A friend visiting your camp can water your flowers with their own can. Care from friends helps those flowers breed that night.',
                 'Bug-type residents help flowers breed. Combee leave honey beside a garden in bloom.',
+                'The season changes every week, on Monday when the raid does, and it is the same for everyone. Spring, summer, autumn and winter each last a week, so all four pass in four weeks.',
                 'Spring helps breeding and winter slows it. Summer brings more weeds and winter none. Autumn hides more clovers.',
                 `No mix of help pushes a breeding chance past ${percent(GARDEN.breedChanceCap)}.`,
             ] },

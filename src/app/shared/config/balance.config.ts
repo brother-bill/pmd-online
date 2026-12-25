@@ -8695,16 +8695,17 @@ export const BALANCE = {
             honeyQty: 1,
         },
         /**
-         * Seasons, by the game day's month (northern; the game day is New
-         * York's). On top of the rain, never instead of it: spring breeds a
+         * Seasons, the camps' own: a week each (`week-season.ts`; by the
+         * month until 2026-12-25, when the camp and the garden could name
+         * two). On top of the rain, never instead of it: spring breeds a
          * little more, summer grows more weeds, autumn turns up more clover,
          * and winter breeds a little less and grows no weeds.
          */
         seasons: {
-            spring: { months: [3, 4, 5], breedBonus: 0.05, weedFactor: 1, cloverFactor: 1 },
-            summer: { months: [6, 7, 8], breedBonus: 0, weedFactor: 1.5, cloverFactor: 1 },
-            autumn: { months: [9, 10, 11], breedBonus: 0, weedFactor: 1, cloverFactor: 2 },
-            winter: { months: [12, 1, 2], breedBonus: -0.05, weedFactor: 0, cloverFactor: 1 },
+            spring: { breedBonus: 0.05, weedFactor: 1, cloverFactor: 1 },
+            summer: { breedBonus: 0, weedFactor: 1.5, cloverFactor: 1 },
+            autumn: { breedBonus: 0, weedFactor: 1, cloverFactor: 2 },
+            winter: { breedBonus: -0.05, weedFactor: 0, cloverFactor: 1 },
         },
         /** Seed bags a save keeps (dug-up seeds, gifts), so a bred line is never lost to a full yard. */
         seedBagCap: 24,

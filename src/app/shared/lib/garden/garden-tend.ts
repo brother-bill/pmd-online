@@ -1,4 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
+import { seasonOfDay } from '../../config/week-season';
 import { FLOWER_SPECIES_DEFS, LUCKY_CHARM_ITEM_ID, isFlowerSpecies, isGenotype, lociOf } from '../../config/flower-genetics';
 import type { FlowerSpecies } from '../../config/flower-genetics';
 import type { GardenSeedBag, GardenTendMark, PmdGardenRecord } from '../../types/records/garden';
@@ -61,16 +62,12 @@ export type GardenSeason = keyof typeof BALANCE.gardenV2.seasons;
 export const GARDEN_SEASONS = Object.keys(BALANCE.gardenV2.seasons) as GardenSeason[];
 
 /**
- * The season of a garden day key, by its month. An unparseable key reads as
- * no season at all (undefined), which every caller treats as "no modifier".
+ * The season of a garden day key, the week's (`seasonOfDay`). An unparseable
+ * key reads as no season at all (undefined), which every caller treats as
+ * "no modifier".
  */
 export function gardenSeason(dayKey: string): GardenSeason | undefined {
-    const month = /^\d{4}-(\d{2})-\d{2}$/.exec(dayKey)?.[1];
-    if (!month) return undefined;
-    const value = Number(month);
-    return GARDEN_SEASONS.find(season =>
-        (BALANCE.gardenV2.seasons[season].months as readonly number[]).includes(value),
-    );
+    return /^\d{4}-\d{2}-\d{2}$/.test(dayKey) ? seasonOfDay(dayKey) : undefined;
 }
 
 /** One season's modifiers, or the neutral row. */

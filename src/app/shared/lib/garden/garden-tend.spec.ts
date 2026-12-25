@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
+import { CAMP_SEASONS, seasonOfDay } from '../../config/week-season';
 import {
     GARDEN_SEASONS,
     bestWateringCan,
@@ -59,25 +60,23 @@ describe('watering can tiers', () => {
 });
 
 describe('seasons', () => {
-    it('names a season for every month, exactly once', () => {
-        const months = GARDEN_SEASONS.flatMap(season => [...BALANCE.gardenV2.seasons[season].months]).sort((a, b) => a - b);
-        expect(months).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    });
-
-    it('reads the season off the day key\'s month', () => {
-        expect(gardenSeason('2026-04-10')).toBe('spring');
-        expect(gardenSeason('2026-07-01')).toBe('summer');
-        expect(gardenSeason('2026-11-18')).toBe('autumn');
-        expect(gardenSeason('2026-12-31')).toBe('winter');
-        expect(gardenSeason('2027-02-01')).toBe('winter');
+    it("are the camps' own, a week each, turning on Monday (owner 2026-12-24)", () => {
+        expect([...GARDEN_SEASONS].sort()).toEqual([...CAMP_SEASONS].sort());
+        expect(gardenSeason('2026-12-27')).toBe('winter');
+        expect(gardenSeason('2026-12-28')).toBe('spring');
+        expect(gardenSeason('2027-01-03')).toBe('spring');
+        expect(gardenSeason('2027-01-04')).toBe('summer');
+        expect(gardenSeason('2027-01-11')).toBe('autumn');
+        expect(gardenSeason('2027-01-18')).toBe('winter');
+        for (const day of ['2026-04-10', '2026-07-01', '2027-02-01']) expect(gardenSeason(day)).toBe(seasonOfDay(day));
         expect(gardenSeason('not a day')).toBeUndefined();
         expect(seasonModifiers('nope')).toEqual({ breedBonus: 0, weedFactor: 1, cloverFactor: 1 });
     });
 
     it('grows no weeds in winter and breeds best in spring', () => {
-        expect(seasonModifiers('2026-01-05').weedFactor).toBe(0);
+        expect(seasonModifiers('2027-01-18').weedFactor).toBe(0);
         const bonuses = GARDEN_SEASONS.map(season => BALANCE.gardenV2.seasons[season].breedBonus);
-        expect(seasonModifiers('2026-04-05').breedBonus).toBe(Math.max(...bonuses));
+        expect(seasonModifiers('2026-12-28').breedBonus).toBe(Math.max(...bonuses));
     });
 });
 
