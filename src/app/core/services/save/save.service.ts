@@ -98,7 +98,7 @@ import {
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
-import { bagOverflow, rowsFit } from '../../../shared/lib/items/item-stacking';
+import { bagOverflow, rowsFit, setOutExtras, type ItemStack } from '../../../shared/lib/items/item-stacking';
 import {
     balanceStorage,
     homeStorageCap,
@@ -209,7 +209,7 @@ export interface BagDelivery {
     locked: number;
 }
 
-/** One item `SaveService.moveBagExtrasToStorage` took out of the bag. */
+/** One item `moveBagExtrasToStorage` or `moveSetOutExtrasToStorage` took out of the bag. */
 export interface MovedExtra {
     itemId: string;
     /** Copies now in storage, `locked` included. */
@@ -2830,10 +2830,26 @@ export class SaveService {
      * finished.
      */
     async moveBagExtrasToStorage(): Promise<MovedExtra[]> {
-        return (await this.storageMutation(() => this.moveBagExtrasOwned())) ?? [];
+        return (await this.storageMutation(() => this.moveBagExtrasOwned(
+            async () => bagOverflow(await this.getBag(), await this.getBagCap(), itemId => !isEggItem(itemId)),
+        ))) ?? [];
     }
 
-    private async moveBagExtrasOwned(): Promise<MovedExtra[]> {
+    /**
+     * The town bag as a team sets out (doc 104 §7): at most one stack of each
+     * item goes into the dungeon, and the rest moves to storage, or to its
+     * locked bin when storage is full, the way `moveBagExtrasToStorage` moves
+     * it. `inRun` is what a run being resumed already holds, which counts
+     * toward its one stack. Answers what moved, for the square to say.
+     */
+    async moveSetOutExtrasToStorage(inRun: readonly ItemStack[] = []): Promise<MovedExtra[]> {
+        return (await this.storageMutation(() => this.moveBagExtrasOwned(
+            async () => setOutExtras(await this.getBag(), inRun),
+        ))) ?? [];
+    }
+
+    /** `extras`: what leaves the bag, read once an earlier visit's half-way move is finished. */
+    private async moveBagExtrasOwned(extras: () => Promise<{ itemId: string; qty: number }[]>): Promise<MovedExtra[]> {
         const { pmdBag, pmdStorage } = await this.db.collections();
         const moved = new Map<string, MovedExtra>();
         const store = async (itemId: string, receipt: string, copies: number): Promise<void> => {
@@ -2850,8 +2866,7 @@ export class SaveService {
             for (const { receipt } of leftBagMoves(doc.tutorialSkipReceipts)) await this.dropItemReceipts([doc.itemId], receipt);
         }
         const receipt = leftBagReceipt(mintId());
-        const leaving = bagOverflow(await this.getBag(), await this.getBagCap(), itemId => !isEggItem(itemId));
-        for (const { itemId, qty } of leaving) {
+        for (const { itemId, qty } of await extras()) {
             const doc = await pmdBag.findOne(itemId).exec();
             await doc?.incrementalModify(current => ({
                 ...current,

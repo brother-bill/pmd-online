@@ -7207,6 +7207,7 @@
                 "moved": {
                     "title": "Objetos de más, al almacén",
                     "intro": "A tu bolsa no le quedan huecos. Esto ya está en el almacén:",
+                    "set-out": "A una mazmorra solo entra una pila de cada objeto. Esto ya está en el almacén:",
                     "row": "{{item}} ×{{count}}",
                     "continue": "Continuar"
                 }

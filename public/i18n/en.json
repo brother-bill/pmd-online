@@ -9056,6 +9056,7 @@
                 "moved": {
                     "title": "Extra items moved to storage",
                     "intro": "Your bag is out of slots. These are in storage now:",
+                    "set-out": "Only one stack of each item goes into a dungeon. These are in storage now:",
                     "row": "{{item}} ×{{count}}",
                     "continue": "Continue"
                 }

@@ -1053,6 +1053,13 @@ export function bagSlotSentence(): string {
         : `A stackable item fills a slot up to ${BALANCE.itemStackCap}.`;
 }
 
+/** The bullet the limits add: what goes into a dungeon, and what comes home (doc 104 §7). */
+export function setOutStackBullets(): string[] {
+    return BALANCE.bagLimits.enabled
+        ? ['Setting out, you take at most one stack of each stackable item. The rest goes to storage, and a message lists it. Items you find can fill more stacks while a slot is free, and all of them stay in your bag when you come home.']
+        : [];
+}
+
 /** How Kangaskhan counts a stack. The bag's stacks are smaller once its limits are on, so only the opening changes. */
 export function storageStackSentence(): string {
     const counts = BALANCE.bagLimits.enabled ? 'In storage' : 'She counts the way the bag does:';
@@ -2964,6 +2971,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The bag', bullets: [
                 `The bag holds ${RANK_TIERS[0].bagSlots} to ${RANK_TIERS[RANK_TIERS.length - 1].bagSlots} slots, by team rank. It never changes size during a run.`,
                 `${bagSlotSentence()} Held items, TMs, tools and furniture never stack.`,
+                ...setOutStackBullets(),
                 'An item that does not fit is not lost. Town offers it back once.',
             ], more: { bullets: [
                 'A Sticky Trap can glue a bag pile or a held item shut. A stuck item cannot be used, traded or removed until a Cleanse Orb frees it. Leaving the dungeon frees everything, whichever way you leave.',

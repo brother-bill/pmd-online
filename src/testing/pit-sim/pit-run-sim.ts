@@ -108,6 +108,8 @@ export interface PitSimOptions {
     bagLimits?: boolean;
     /** A restock on the first rest floor after every this many floors (`isPitRestockFloor`). Absent: none. */
     restockEvery?: number;
+    /** What a restock fills each item up to, in place of what the team set out with. */
+    restockTo?: Readonly<Record<string, number>>;
     /** Never picks a move: enters with the default kit and turns down every move past the fourth. */
     careless?: boolean;
     /** The run stops, unbeaten, past this floor. */
@@ -240,11 +242,11 @@ export class PitRunSim extends OpeningRunSim {
         super.pickUp(team, item, this.pit.bagLimits ? Math.min(qty, room) : qty);
     }
 
-    /** Every item the team set out with, back up to as many as it set out with. */
+    /** Every item the team set out with, back up to as many as it set out with, or to `restockTo`. */
     private restock(): void {
         this.restocks++;
         for (const [i, { bag }] of this.teams.entries()) {
-            for (const [item, packed] of Object.entries(this.pit.players[i]!.bag ?? {})) bag[item] = Math.max(bag[item] ?? 0, packed);
+            for (const [item, packed] of Object.entries({ ...this.pit.players[i]!.bag, ...this.pit.restockTo })) bag[item] = Math.max(bag[item] ?? 0, packed);
         }
     }
 

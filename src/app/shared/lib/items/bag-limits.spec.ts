@@ -9,6 +9,7 @@ import {
     mergeLooseStacks,
     rowSlotsUsed,
     rowsFit,
+    setOutExtras,
     slotsForQty,
     slotsUsed,
     spendStacks,
@@ -47,6 +48,7 @@ describe('bag limits off: the bag stacks 99 to a slot', () => {
         const bag = [loose(ORAN, 99), stuck(ORAN, 3), loose(ORAN, 21), stuck(ORAN, 4)];
         expect(splitDeepPiles(bag)).toEqual(bag);
         expect(bagOverflow([{ itemId: ORAN, qty: 5000 }], 1)).toEqual([]);
+        expect(setOutExtras([{ itemId: ORAN, qty: 5000 }])).toEqual([]);
     });
 
     it('a pile deeper than a slot spills into stacks of its own, never cut', () => {
@@ -154,6 +156,38 @@ describe('bag limits on: a slot holds the limit, and the next copy opens a new o
                 }
             }
         }
+    });
+});
+
+describe('what a team setting out leaves behind (doc 104 §7)', () => {
+    useBagLimits(true);
+
+    it.each([
+        { town: 30, inRun: 0, left: 20 },
+        { town: 12, inRun: 0, left: 2 },
+        { town: LIMIT, inRun: 0, left: 0 },
+        // Going back to a parked run: its own copies count
+        { town: 6, inRun: 4, left: 0 },
+        { town: 9, inRun: 4, left: 3 },
+        { town: 5, inRun: LIMIT + 2, left: 5 },
+    ])('$town Reviver Seeds in town and $inRun in the run: $left stay out', ({ town, inRun, left }) => {
+        expect(setOutExtras([{ itemId: SEED, qty: town }], splitIntoStacks(SEED, inRun))).toEqual(left ? [{ itemId: SEED, qty: left }] : []);
+    });
+
+    it('is one list over every item, each against its own limit and a lookalike against its original\'s', () => {
+        expect(setOutExtras([
+            { itemId: SEED, qty: 11 }, { itemId: 'reviser_seed', qty: 11 }, { itemId: ORAN, qty: 19 }, { itemId: 'escape_orb', qty: 4 },
+        ])).toEqual([{ itemId: SEED, qty: 1 }, { itemId: 'reviser_seed', qty: 1 }, { itemId: 'escape_orb', qty: 1 }]);
+    });
+
+    it('held items and whatever else does not stack all go in', () => {
+        expect(setOutExtras([{ itemId: BAND, qty: 7 }, { itemId: 'tm_dig', qty: 3 }, { itemId: 'cleanse_orb', qty: 4 }])).toEqual([]);
+    });
+
+    it('stuck copies go in beside a stack of loose ones, and count toward nothing', () => {
+        expect(setOutExtras([{ itemId: SEED, qty: 40, stickyQty: 25 }])).toEqual([{ itemId: SEED, qty: 5 }]);
+        expect(setOutExtras([{ itemId: SEED, qty: 40, stickyQty: 40 }])).toEqual([]);
+        expect(setOutExtras([{ itemId: SEED, qty: 8 }], [stuck(SEED, LIMIT)])).toEqual([]);
     });
 });
 
