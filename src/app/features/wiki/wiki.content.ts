@@ -4,6 +4,7 @@ import {
     ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
     RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
+import { bagLimitFor } from '../../shared/config/bag-limits.config';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import {
@@ -1026,18 +1027,45 @@ function itemLine(item: ItemDef): string {
     return parts.join(' ');
 }
 
-function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTable {
+/** The bag's limit for an item, as a table cell: a number, or that it has none (it does not stack). */
+export function bagLimitCell(itemId: string): string {
+    const limit = bagLimitFor(itemId);
+    return limit === undefined ? 'None' : String(limit);
+}
+
+/**
+ * A table's last column, "Bag limit" (doc 104 §8), once the limits are on and
+ * for a table with an item that has one. Every reader finds the other columns
+ * where they always were.
+ */
+function withBagLimits(table: WikiTable, itemIds: readonly string[]): WikiTable {
+    if (!BALANCE.bagLimits.enabled || itemIds.every(id => bagLimitFor(id) === undefined)) return table;
     return {
+        ...table,
+        headings: [...table.headings, 'Bag limit'],
+        rows: table.rows.map((row, i) => [...row, bagLimitCell(itemIds[i])]),
+    };
+}
+
+/** What one slot of the bag holds: the sentence the limits change (doc 104 §8). */
+export function bagSlotSentence(): string {
+    return BALANCE.bagLimits.enabled
+        ? 'Each item has a limit, and all copies of it share one slot. The item tables show the limits.'
+        : `A stackable item fills a slot up to ${BALANCE.itemStackCap}.`;
+}
+
+export function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTable {
+    // A retired item is sold and found nowhere, so no page lists it.
+    // A lookalike is in `LOOKALIKE_TABLE` instead: in a category table
+    // its row would say what its disguise says.
+    const items = Object.values(ITEM_REGISTRY)
+        .filter(item => !item.retired && !isLookalike(item) && match(item))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    return withBagLimits({
         caption,
         headings: ['Item', 'What it does'],
-        // A retired item is sold and found nowhere, so no page lists it.
-        // A lookalike is in `LOOKALIKE_TABLE` instead: in a category table
-        // its row would say what its disguise says.
-        rows: Object.values(ITEM_REGISTRY)
-            .filter(item => !item.retired && !isLookalike(item) && match(item))
-            .sort((a, b) => a.name.localeCompare(b.name))
-            .map(item => [item.name, itemLine(item)]),
-    };
+        rows: items.map(item => [item.name, itemLine(item)]),
+    }, items.map(item => item.id));
 }
 
 /**
@@ -1122,20 +1150,23 @@ export function lookalikeWhereFound(itemId: string): string {
  * text with "...?" after it, as in Explorers of Sky, which has no way to
  * identify one.
  */
-export const LOOKALIKE_TABLE: WikiTable = {
-    caption: 'Lookalike items',
-    headings: ['Item', 'Looks like', 'What it really does', 'Where found', 'Sells for'],
-    rows: Object.values(ITEM_REGISTRY)
+export function lookalikeTable(): WikiTable {
+    const items = Object.values(ITEM_REGISTRY)
         .filter(item => isLookalike(item) && !item.retired)
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map(item => [
+        .sort((a, b) => a.name.localeCompare(b.name));
+    return withBagLimits({
+        caption: 'Lookalike items',
+        headings: ['Item', 'Looks like', 'What it really does', 'Where found', 'Sells for'],
+        rows: items.map(item => [
             item.name,
             lookalikeLooksLike(item) ?? '',
             item.lookalike!.truth,
             lookalikeWhereFound(item.id),
             `${commas(item.sellPrice)} Poké`,
         ]),
-};
+    }, items.map(item => item.id));
+}
+export const LOOKALIKE_TABLE: WikiTable = lookalikeTable();
 
 /** What the Specs paragraph says each reveal family shows. */
 const SPECS_SHOW: Readonly<Record<MinimapReveal, string>> = {
@@ -2926,7 +2957,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             links: [section('floors', 'Inside a floor: shops on dungeon floors')] },
             { title: 'The bag', bullets: [
                 `The bag holds ${RANK_TIERS[0].bagSlots} to ${RANK_TIERS[RANK_TIERS.length - 1].bagSlots} slots, by team rank. It never changes size during a run.`,
-                `A stackable item fills a slot up to ${BALANCE.itemStackCap}. Held items, TMs, tools and furniture never stack.`,
+                `${bagSlotSentence()} Held items, TMs, tools and furniture never stack.`,
                 'An item that does not fit is not lost. Town offers it back once.',
             ], more: { bullets: [
                 'A Sticky Trap can glue a bag pile or a held item shut. A stuck item cannot be used, traded or removed until a Cleanse Orb frees it. Leaving the dungeon frees everything, whichever way you leave.',

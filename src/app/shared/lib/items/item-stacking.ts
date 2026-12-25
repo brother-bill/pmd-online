@@ -60,7 +60,7 @@ export function stackCapFor(itemKey: string): number {
 }
 
 /** The bag's limit for this item, or undefined while limits are off or it has none. */
-function activeBagLimit(itemKey: string): number | undefined {
+export function activeBagLimit(itemKey: string): number | undefined {
     return BALANCE.bagLimits.enabled ? bagLimitFor(itemKey) : undefined;
 }
 
@@ -71,6 +71,16 @@ function activeBagLimit(itemKey: string): number | undefined {
  */
 export function bagSlotDepth(itemKey: string): number {
     return activeBagLimit(itemKey) === undefined ? stackCapFor(itemKey) : Infinity;
+}
+
+/**
+ * How many copies of a saved row leave the town bag for storage (doc 104 §7):
+ * the ones past the item's limit, but never a stuck one. 0 with no limit.
+ */
+export function copiesOverLimit(row: SlotRow): number {
+    const limit = activeBagLimit(row.itemId);
+    if (limit === undefined) return 0;
+    return Math.max(0, Math.min(row.qty - limit, row.qty - (row.stickyQty ?? 0)));
 }
 
 /** How many more copies the limit admits beside the `held` ones: Infinity with no limit. */

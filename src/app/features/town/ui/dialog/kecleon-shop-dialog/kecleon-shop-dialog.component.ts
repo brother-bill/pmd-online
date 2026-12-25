@@ -60,6 +60,7 @@ import { WardrobeOwnershipService } from '../../../../../core/services/wardrobe/
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
 import { accessoryPreview } from '../../../../../shared/lib/wardrobe/accessory-preview';
 import type { AccessoryPreview } from '../../../../../shared/lib/wardrobe/accessory-preview';
+import { bagLimitFor } from '../../../../../shared/config/bag-limits.config';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { FriendAreasDialogComponent } from '../friend-areas-dialog/friend-areas-dialog.component';
 import type { FriendAreasData } from '../../../../../core/dialogs/friend-areas.dialog';
@@ -81,6 +82,7 @@ import { rankForRp } from '../../../../dungeon/lib/progression';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { bagLimitNote } from '../../../../../shared/lib/items/bag-limit-note';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import {
@@ -2108,6 +2110,9 @@ export class KecleonShopDialogComponent {
                 }),
             );
         }
+        // The Sell tab's piles are the bag's, and say its limit (doc 104 §8).
+        const limit = this.tab() === 'sell' ? bagLimitNote(row.key, row.qty) : null;
+        if (limit) parts.push(this.t(limit.key, limit.params));
         // Marker + word, never colour alone (WCAG 1.4.1).
         if (row.stickyQty > 0) parts.push(`${this.stickyMark()} ×${row.stickyQty}`);
         if (this.onShelf() && this.freshKeys().has(row.key)) {
@@ -2503,7 +2508,7 @@ export class KecleonShopDialogComponent {
             this.notice.set(this.say('story.shop.refresh.short'));
             return;
         }
-        await this.handOver(entry.itemKey, bundle);
+        const sent = await this.handOver(entry.itemKey, bundle);
         if (isWateringCan(entry.itemKey)) this.plantingGuideDue = true;
         // Only the day's STOCK is ledgered (a Kecleon roll, or the Wares'
         // furniture from api-time). The garden, workshop, swatch, emote and
@@ -2527,28 +2532,28 @@ export class KecleonShopDialogComponent {
             );
         }
         const item = this.rowName(entry.itemKey);
-        this.notice.set(
-            bundle > 1
-                ? this.t('story.shop.notice.bought_bundle', { item, count: bundle })
-                : this.t('story.shop.notice.bought', { item }),
-        );
+        const bought = bundle > 1
+            ? this.t('story.shop.notice.bought_bundle', { item, count: bundle })
+            : this.t('story.shop.notice.bought', { item });
+        this.notice.set(sent ? `${bought} ${sent}` : bought);
         await this.refresh();
     }
 
     /**
-     * How many copies of the last purchase or buyback went to storage, because
-     * the bag holds no more of the item (doc 104 §7). The counter has no line
-     * for it yet: its wording comes with the bag limits' other new text.
+     * What was paid for, to the player: the bag up to the item's limit, the
+     * rest to storage. Answers the sentence that says so (doc 104 §7), or ''
+     * when it is all in the bag.
      */
-    protected readonly sentToStorage = signal(0);
-
-    /** What was paid for, to the player: the bag up to the item's limit, the rest to storage. */
-    private async handOver(itemId: string, qty: number): Promise<void> {
+    private async handOver(itemId: string, qty: number): Promise<string> {
         if (!BALANCE.bagLimits.enabled) {
             await this.save.addToBag(itemId, qty);
-            return;
+            return '';
         }
-        this.sentToStorage.set((await this.save.deliverToBag(itemId, qty)).toStorage);
+        const { toStorage, locked } = await this.save.deliverToBag(itemId, qty);
+        const max = bagLimitFor(itemId);
+        if (toStorage === 0 || max === undefined) return '';
+        const sent = this.t('story.shop.notice.to_storage', { max, count: toStorage });
+        return locked > 0 ? `${sent} ${this.t('story.bag.limit.locked', { count: locked })}` : sent;
     }
 
     /**
@@ -2881,7 +2886,7 @@ export class KecleonShopDialogComponent {
             this.notice.set(this.say('story.shop.refresh.short'));
             return;
         }
-        await this.handOver(row.itemId, 1);
+        const sent = await this.handOver(row.itemId, 1);
         const day = this.buybackDay;
         const kind = this.kind;
         await this.save.mutateTownRecords(current => {
@@ -2890,7 +2895,8 @@ export class KecleonShopDialogComponent {
             if (!current.shopRefreshes || !buyback || buyback === before) return { patch: {}, result: undefined };
             return { patch: { shopRefreshes: { ...current.shopRefreshes, buyback } }, result: undefined };
         });
-        this.notice.set(this.say('story.shop.notice.bought_back', { item: name, price: row.price }));
+        const back = this.say('story.shop.notice.bought_back', { item: name, price: row.price });
+        this.notice.set(sent ? `${back} ${sent}` : back);
         await this.refresh();
     }
 

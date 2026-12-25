@@ -950,7 +950,7 @@ export class SyncService {
             await Promise.all([
                 this.save.getProfile(),
                 this.save.getRoster(),
-                this.save.getBag(),
+                this.save.getBag({ moving: true }),
                 this.save.getStorage(),
                 this.save.getMissions(),
                 this.db.getProgress(),
