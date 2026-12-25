@@ -338,9 +338,17 @@ English only today, and this plan does not change that.
   other moves without a page their reason)
 - none (ticket 11 is built: `src/app/features/wiki/move-list/` draws every move
   in the Moves section of the game's wiki, with the filters of ticket 7's list
-  except My team, which is ticket 12's. A move opens in place, also from
+  and, since ticket 12, My team. A move opens in place, also from
   `/wiki#moves?move=flamethrower`. It shows 25 moves at first and more on
   request, so the text below it stays near)
+- none (ticket 12 is built: `src/app/features/wiki/lib/team-moves.ts` asks
+  `speciesMoves` about each Pokémon on the team, and "Learned by" offers My team
+  and each member when the device has a save. A move a member already knows is
+  left out, because a TM and Electivire both refuse it. A level it has passed
+  counts as Electivire giving the move back. An egg move stays in below Silver
+  rank, with his counter's own line about the rank. An open move says who on the
+  team can learn it, how, and who knows it. `team-moves.spec.ts` holds every
+  answer to `teachMoveFromTm` and to the lists his counter sells from)
 - none (ticket 7 is built: `scripts/site-pages/pages/moves/move-filters.ts`
   filters the list by name, type, category, power, range, who learns it and
   how. The address holds the filters, such as
@@ -352,6 +360,6 @@ English only today, and this plan does not change that.
   the moves a TM teaches it and its egg moves, by type and with nothing folded.
   Those, the level-up moves and each TM on `/wiki/items/tm/` open the move's
   page. A withheld level-up move has no page, so it still opens its row)
-- none (tickets 9, 12 and 13: the owner said yes to Q3, Q4 and Q5)
+- none (tickets 9 and 13: the owner said yes to Q3 and Q5)
 - #7321 the Discuss links, which had not landed when ticket 8 was built, so
   #7321 adds one to each move page (`body` in `pages/move/page.ts`)

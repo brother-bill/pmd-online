@@ -8859,6 +8859,8 @@
                     "any-category": "Cualquier categoría",
                     "learned-by": "Lo aprende",
                     "any-pokemon": "Cualquier Pokémon",
+                    "my-team": "Mi equipo",
+                    "team-member": "Mi equipo: {{name}}, nivel {{level}}",
                     "how": "Cómo lo aprende",
                     "any-way": "De cualquier forma"
                 },
@@ -8871,6 +8873,7 @@
                     "all": "{{count}} movimientos.",
                     "some": "Movimientos que coinciden: {{count}} de {{total}}.",
                     "shown": "Se muestran los primeros {{shown}}.",
+                    "team": "No se incluyen los movimientos que ya conoce.",
                     "none": "Ningún movimiento coincide."
                 },
                 "clear": "Quitar los filtros",
@@ -8891,6 +8894,11 @@
                     "egg": "Como movimiento huevo: {{count}} Pokémon",
                     "at-level": "Nivel {{level}}",
                     "on-evolving": "Al evolucionar"
+                },
+                "team": {
+                    "relearn": "Electivire se lo hace recordar",
+                    "egg": "Movimiento huevo, con Electivire",
+                    "none": "Nadie de tu equipo puede aprenderlo."
                 },
                 "link": "Enlace a este movimiento"
             }

@@ -319,6 +319,14 @@ batches the first time a move is opened or a filter asks
 (`move-list/move-learners.service.ts`). The list's words are
 `story.wiki.moveList.*` and the move details panel's `story.moveDetails.*`.
 
+"Learned by" also offers the player's team and each member of it (ticket 12),
+when this device's save has a team. `lib/team-moves.ts` asks `speciesMoves`
+about each Pokémon and answers as a TM and Electivire's counter would: not a
+move it knows, his relearn page for a level it has passed, and his egg page
+for an egg move, marked while the team's rank keeps that page shut.
+`move-list/team-moves.service.ts` reads the save and never writes it, so a
+visitor to /wiki with no save sees the list without the team.
+
 ## Checks that keep it honest
 
 `wiki.content.spec.ts` recomputes the worked damage example from the
