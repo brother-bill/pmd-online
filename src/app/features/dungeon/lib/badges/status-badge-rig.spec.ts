@@ -645,6 +645,25 @@ describe('status badge rig (doc 30 §3.1, A2)', () => {
         expect(bare.row).toEqual([]);
     });
 
+    it('stands the row upright over the head when the body does, under a turned view', async () => {
+        rig.destroy();
+        rig = rigFor(fake, loader, anchor, true);
+        rig.setStatuses(statuses('sleep', 'confusion'));
+        await settle();
+        Object.assign(anchor, { rotation: -Math.PI });
+        fake.fireSceneEvent('postupdate');
+        const [first, second] = live(fake);
+        expect(first.rotation).toBe(-Math.PI);
+        // Below the body on the board, and first to last the other way: over it, in order, on the screen.
+        expect(first.y).toBeGreaterThan(HEAD_Y);
+        expect(second.y).toBe(first.y);
+        expect(first.x - second.x).toBe(STEP);
+        Object.assign(anchor, { rotation: 0 });
+        fake.fireSceneEvent('postupdate');
+        expect(first.rotation).toBe(0);
+        expect(second.x - first.x).toBe(STEP);
+    });
+
     describe('shared dungeon overhead stack', () => {
         let now: number;
         let restoreClock: () => void;

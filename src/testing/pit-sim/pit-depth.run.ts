@@ -11,7 +11,11 @@
  * what-if `foesAfterRest` values (1 is none), PIT_SIM_CARELESS=1 a player who never picks a
  * move (`PitSimOptions.careless`), PIT_SIM_SALES a comma list of what-if
  * limits on what the keeper sells, each `perFloor:perRun:maxPower:fromRest`
- * with `-` for no limit ("1:-:-:1,1:1:60:1"), PIT_SIM_PARTIES a comma list of the rows'
+ * with `-` for no limit ("1:-:-:1,1:1:60:1"), PIT_SIM_MINI the mini bosses of
+ * doc 103 instead: every row has the shipped rest floors, healed to full, and
+ * is paired with the same run without mini bosses. "1" is the shipped mini
+ * boss; a comma list is what-if ones, each `hp:hpPerExtraMember:item` with
+ * `-` for no item ("1.5:0.5:item,2:0.5:-"). PIT_SIM_PARTIES a comma list of the rows'
  * numbers in `PARTIES` ("2,3"), PIT_SIM_SHARD ("1/3") plays a share of the
  * teams, so the run can be split over processes: each writes its runs to
  * `node_modules/.cache/pit-sim/` (PIT_SIM_OUT overrides) and the last one to
@@ -21,20 +25,30 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, it, vi } from 'vitest';
 import { BALANCE } from '../../app/shared/config/balance.config';
-import type { PitRestRule } from '../../app/shared/config/pit-config';
+import { PIT_BOSS_INTERVAL, type PitRestRule } from '../../app/shared/config/pit-config';
 import { QUIZ_CONFIG } from '../../app/features/story/scenes/personality-quiz/game-config';
 import { PARTNER_CANDIDATES } from '../../app/features/story/config/partner-registry';
-import { PitRunSim, type PitSimOptions, type PitSimRun } from './pit-run-sim';
+import { PitRunSim, type PitSimMiniBoss, type PitSimOptions, type PitSimRun } from './pit-run-sim';
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const SEEDS = Number(env['PIT_SIM_SEEDS'] ?? 4);
 const [SHARD, SHARDS] = (env['PIT_SIM_SHARD'] ?? '1/1').split('/').map(Number);
 const [MIN_GAP, MAX_GAP] = (env['PIT_SIM_GAPS'] ?? `${BALANCE.pitRest.minGapFloors}-${BALANCE.pitRest.maxGapFloors}`).split('-').map(Number);
-const TAG = `${MIN_GAP}-${MAX_GAP}${env['PIT_SIM_CARELESS'] === '1' ? '-careless' : ''}${env['PIT_SIM_SALES'] ? '-sales' : ''}`;
+const TAG = `${MIN_GAP}-${MAX_GAP}${env['PIT_SIM_CARELESS'] === '1' ? '-careless' : ''}${env['PIT_SIM_SALES'] ? '-sales' : ''}${env['PIT_SIM_MINI'] ? '-mini' : ''}`;
 const OUT = resolve(env['PIT_SIM_OUT'] ?? 'node_modules/.cache/pit-sim');
 const CARELESS = env['PIT_SIM_CARELESS'] === '1';
 const WANTED = env['PIT_SIM_PARTIES']?.split(',').map(Number);
-const LAST_FLOOR = 150;
+const { hpMultiplier, hpPerExtraMember } = BALANCE.pitMiniBoss;
+const MINI_RULE = { ...BALANCE.pitMiniBoss, enabled: true };
+/** The mini bosses to play, the shipped one or what-ifs, each a row of its own. */
+const MINI: readonly PitSimMiniBoss[] | undefined = env['PIT_SIM_MINI'] === '1'
+    ? [{ rule: MINI_RULE, hpMultiplier, hpPerExtraMember, item: true }]
+    : env['PIT_SIM_MINI']?.split(',').map(what => {
+          const [hp, perExtra, item] = what.split(':');
+          return { rule: MINI_RULE, hpMultiplier: Number(hp), hpPerExtraMember: Number(perExtra), item: item !== '-' };
+      });
+/** Deep enough that no team in here gets past it: mini bosses are read down to the second hundred. */
+const LAST_FLOOR = MINI ? 200 : 150;
 const RULE: PitRestRule = { enabled: true, minGapFloors: MIN_GAP, maxGapFloors: MAX_GAP, foesAfterRest: BALANCE.pitRest.foesAfterRest };
 /** What-if values of `foesAfterRest`, each a walked and a healed row. */
 const FOE_SCALES = env['PIT_SIM_FOES_AFTER']?.split(',').map(Number);
@@ -46,7 +60,8 @@ const SALES = env['PIT_SIM_SALES']?.split(',').map(limits => {
 });
 const upTo = (n: number) => (n === Infinity ? 'any' : `${n}`);
 
-const ARMS: Readonly<Record<string, PitSimOptions['rest']>> = FOE_SCALES ? {
+type Arm = Pick<PitSimOptions, 'rest' | 'miniBoss'>;
+const REST_ARMS: Readonly<Record<string, PitSimOptions['rest']>> = FOE_SCALES ? {
     'no rest floors': null,
     ...Object.fromEntries(FOE_SCALES.flatMap(foesAfterRest => (['cross', 'heal'] as const).map(use => [
         `${use === 'cross' ? 'walked through' : 'healed to full'}, x${foesAfterRest} foes after`,
@@ -76,7 +91,15 @@ const ARMS: Readonly<Record<string, PitSimOptions['rest']>> = FOE_SCALES ? {
           } as const
         : {}),
 };
-const BASE = 'no rest floors';
+const HEALED: PitSimOptions['rest'] = { rule: RULE, use: 'heal' };
+const BASE = MINI ? 'no mini bosses' : 'no rest floors';
+const ARMS: Readonly<Record<string, Arm>> = MINI ? {
+    [BASE]: { rest: HEALED },
+    ...Object.fromEntries(MINI.map(mini => [
+        `HP x${mini.hpMultiplier} and ${mini.hpPerExtraMember} a member more, ${mini.item ? 'with the item' : 'no item'}`,
+        { rest: HEALED, miniBoss: mini },
+    ])),
+} : Object.fromEntries(Object.entries(REST_ARMS).map(([arm, rest]) => [arm, { rest }]));
 const STARTERS = [...new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).flat())].sort();
 type Team = readonly [leader: string, partner: string];
 /**
@@ -111,14 +134,15 @@ const quantile = (xs: readonly number[], q: number) => [...xs].sort((a, b) => a 
 const margin = (xs: readonly number[]) => 1.96 * Math.sqrt(mean(xs.map(x => (x - mean(xs)) ** 2)) / Math.max(1, xs.length));
 
 function table(runs: Runs): string {
-    const lines = [`Rest floors every ${MIN_GAP} to ${MAX_GAP} floors${CARELESS ? ', a player who never picks a move' : ''}. "vs none" pairs each run with the same team and seed without rest floors.`, ''];
+    const without = MINI ? 'mini bosses' : 'rest floors';
+    const lines = [`Rest floors every ${MIN_GAP} to ${MAX_GAP} floors${MINI ? ', a mini boss every ' + MINI_RULE.intervalFloors : ''}${CARELESS ? ', a player who never picks a move' : ''}. "vs none" pairs each run with the same team and seed without ${without}.`, ''];
     for (const [party, arms] of Object.entries(runs)) {
         const base = arms[BASE]!;
         const met = base.map(run => run.reached >= MIN_GAP);
         lines.push(
-            `### ${party} (${base.length} runs, ${met.filter(Boolean).length} of them reach floor ${MIN_GAP} without rest floors)`, '',
-            '| | mean floor | median | best tenth from | reach 25 | reach 50 | beat 50 | vs none, floors | vs none, floors fought | turns waited per rest floor | moves bought a run |',
-            '|---|---|---|---|---|---|---|---|---|---|---|',
+            `### ${party} (${base.length} runs, ${met.filter(Boolean).length} of them reach floor ${MIN_GAP} without ${without})`, '',
+            '| | mean floor | median | best tenth from | reach 25 | reach 50 | beat 50 | beat 100 | vs none, floors | vs none, floors fought | turns waited per rest floor | moves bought a run | mini bosses that ended a run |',
+            '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
         );
         for (const [arm, played] of Object.entries(arms)) {
             const floors = played.map(run => run.reached);
@@ -126,9 +150,13 @@ function table(runs: Runs): string {
             const gained = floors.map((floor, i) => floor - base[i]!.reached);
             const fought = played.map((run, i) => run.reached - run.restFloors - base[i]!.reached);
             const signed = (xs: number[]) => (arm === BASE ? '' : `${mean(xs) >= 0 ? '+' : ''}${mean(xs).toFixed(2)} ± ${margin(xs).toFixed(2)}`);
+            const ended = (runs: readonly PitSimRun[]) => {
+                const met = runs.reduce((sum, run) => sum + run.miniBosses, 0);
+                return met ? `${runs.filter(run => run.fellToMiniBoss).length} of ${met} met` : '';
+            };
             const rests = played.reduce((sum, run) => sum + run.restFloors, 0);
             const turns = played.reduce((sum, run) => sum + run.turnsRested, 0);
-            lines.push(`| ${[arm, mean(floors).toFixed(2), quantile(floors, 0.5), quantile(floors, 0.9), share(25), share(50), share(51), signed(gained), signed(fought), rests ? Math.round(turns / rests) : '', mean(played.map(run => run.bought)).toFixed(2)].join(' | ')} |`);
+            lines.push(`| ${[arm, mean(floors).toFixed(2), quantile(floors, 0.5), quantile(floors, 0.9), share(25), share(PIT_BOSS_INTERVAL), share(PIT_BOSS_INTERVAL + 1), share(2 * PIT_BOSS_INTERVAL + 1), signed(gained), signed(fought), rests ? Math.round(turns / rests) : '', mean(played.map(run => run.bought)).toFixed(2), ended(played)].join(' | ')} |`);
         }
         lines.push('');
     }
@@ -147,8 +175,8 @@ describe('Pit depth sim', () => {
                 if (t % SHARDS !== SHARD - 1) continue;
                 for (let i = 0; i < SEEDS; i++) {
                     const seed = 1 + t * 1000 + i;
-                    for (const [arm, rest] of Object.entries(ARMS)) {
-                        runs[party][arm]!.push(await new PitRunSim({ seed, players: [{ starter, partner, bag }], rest, careless: CARELESS, lastFloor: LAST_FLOOR }).descend());
+                    for (const [arm, { rest, miniBoss }] of Object.entries(ARMS)) {
+                        runs[party][arm]!.push(await new PitRunSim({ seed, players: [{ starter, partner, bag }], rest, miniBoss, careless: CARELESS, lastFloor: LAST_FLOOR }).descend());
                     }
                 }
             }

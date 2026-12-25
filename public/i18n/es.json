@@ -359,7 +359,8 @@
                 "segments": "Cada {{floors}} pisos el pozo adopta el terreno y los Pokémon de la siguiente mazmorra.",
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición.",
                 "picked": "Si elegiste movimientos del Pozo para un miembro del equipo, su copia entra con esos movimientos.",
-                "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente."
+                "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
+                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras."
             },
             "first_clear": {
                 "rule": "Primera superación: equipo limitado a Nv {{level}}",
@@ -20629,6 +20630,7 @@
                 "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!",
                 "reinforcement-april-fools": "estas tardando demasiado",
                 "rest-floor": "Un piso de descanso. Aquí no llegan Pokémon salvajes ni sopla el viento.",
+                "mini-boss": "¡{{name}} vigila las escaleras!",
                 "tutor-refused": "Electivire no ha podido enseñar ese movimiento. No se ha cobrado nada."
             },
             "stairs": {
@@ -20640,6 +20642,7 @@
                 "key-turned": "¡La Llave giró y el sello se rompió con un crujido!",
                 "sealed-somewhere": "Una escalera de este piso está sellada a cal y canto…",
                 "mission-stayed": "Te quedaste en este piso para terminar el trabajo.",
+                "shut": "Las escaleras están cerradas hasta que venzas a {{name}}.",
                 "stayed": "Te quedaste en este piso."
             },
             "recruit": {
@@ -20727,7 +20730,6 @@
                 "stuck": "Está bien pegado a tu bolsa.",
                 "sold": "Swalot se quedó {{item}} por {{amount}} Poké.",
                 "no-swap": "Swalot aparta la cabeza.",
-                "swap-no-room": "Swalot se tragó {{item}}… y en tu bolsa no hay sitio para lo que salió.",
                 "swap-in": "Swalot se tragó {{item}}…",
                 "swap-out": "…¡y sacó {{item}}!"
             },

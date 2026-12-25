@@ -12,19 +12,29 @@ import type { GridPosition } from '../../../shared/types/grid';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
     bossAttackKit,
+    bossAttackKitDamageScale,
     bossLevel,
     bossUsesLevelKit,
+    bossPhasesOf,
     COSMOG_LINE_BOSS_KIT,
+    DEOXYS_BOSS_KIT,
+    DEOXYS_PHASES,
     DUNGEON_REGISTRY,
     dungeonBossLevel,
     dungeonLevel,
     getDungeonById,
+    recommendedLevel,
     WESTERN_CAVE_MEWTWO_KIT,
     type DungeonDef,
 } from '../../../shared/config/dungeon-registry';
 import { pitBossLevel, pitDungeonLevel, pitSegmentDef, PIT_BOSS_INTERVAL } from '../../../shared/config/pit-config';
 import { levelUpLearnset } from '../../../shared/lib/pokemon-data/pmd-learnset';
 import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
+import { calculatePMDDamage, pmdGenerations } from '../../../shared/lib/pokemon-data';
+import { CombatResolver } from '../lib/turn-system/combat-resolver';
+import { landedDamage } from '../lib/turn-system/landed-damage';
+import { strikeDamageContext } from '../lib/turn-system/strike-inputs';
+import { QUIZ_CONFIG } from '../../story/scenes/personality-quiz/game-config';
 import { createEntityStats, getBossMoveset, getDefaultMoveset } from '../lib/turn-system/entity-stats-factory';
 import { isMoveImplemented } from '../lib/turn-system/move-support';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
@@ -203,18 +213,21 @@ describe('every story boss and every Pit guardian has an attack its AI uses (own
         moves: readonly string[];
         level: number;
         dl: number;
+        /** The body's own flag and damage factor, as the boss floor set them. */
+        ignoresPowerCap?: boolean;
+        bossDamageScale?: number;
     }
 
-    /** The kit attacks the boss AI picks beside a target, over 120 turns of a fixed roll sequence. */
-    function attacksUsed({ species, moves, level, dl }: Fight): string[] {
-        const body = (id: string, over: Partial<DungeonEntity>): DungeonEntity => ({
+    /** The boss beside a target of the player's side, and the board the AI reads. */
+    function duel(fight: Fight, foe: { species: string; level: number }): { boss: DungeonEntity; target: DungeonEntity; context: TurnEngineContext } {
+        const body = (id: string, speciesName: string, level: number, over: Partial<DungeonEntity>): DungeonEntity => ({
             id,
-            speciesName: species,
+            speciesName,
             pokemonId: '0000',
             position: { x: 5, y: 5 },
             direction: 'right',
-            stats: createEntityStats(over.speciesName ?? species, level),
-            moves: [...moves],
+            stats: createEntityStats(speciesName, level),
+            moves: [],
             isPlayer: false,
             isAlly: false,
             waitForAction: () => Promise.resolve({ type: 'wait' as const }),
@@ -222,8 +235,9 @@ describe('every story boss and every Pit guardian has an attack its AI uses (own
             destroy: () => undefined,
             ...over,
         });
-        const boss = body('boss-0', { isBoss: true });
-        const target = body('player', { speciesName: 'Charizard', position: { x: 6, y: 5 }, isPlayer: true, moves: ['Tackle'] });
+        const { species, moves, level, dl, ignoresPowerCap, bossDamageScale } = fight;
+        const boss = body('boss-0', species, level, { isBoss: true, moves: [...moves], ignoresPowerCap, bossDamageScale });
+        const target = body('player', foe.species, foe.level, { position: { x: 6, y: 5 }, isPlayer: true, moves: ['Tackle'] });
         const grid = new EntityGrid();
         grid.add(boss);
         grid.add(target);
@@ -237,16 +251,28 @@ describe('every story boss and every Pit guardian has an attack its AI uses (own
             canEntityUseMove: () => true,
             // The boss and its target share a 9x9 room.
             getRoomIndex: ({ x, y }: GridPosition) => (x >= 1 && x < 10 && y >= 1 && y < 10 ? 0 : 0xff),
+            addMessage: () => undefined,
+            getTurnNumber: () => 1,
         } as unknown as TurnEngineContext;
-        setGameplayRng(mulberry32(7));
-        const used = new Set<string>();
-        for (let turn = 0; turn < 120; turn++) {
+        return { boss, target, context };
+    }
+
+    /** The move the boss AI picks on each of `turns` turns of a fixed roll sequence, its own attacks only. */
+    function attackPicks(fight: Fight, foe: { species: string; level: number }, turns: number, seed = 7): string[] {
+        const { boss, context } = duel(fight, foe);
+        setGameplayRng(mulberry32(seed));
+        const picks: string[] = [];
+        for (let turn = 0; turn < turns; turn++) {
             const action = EnemyAI.decide(boss, context);
             const move = action.type === 'attack' ? action.moveName : undefined;
-            if (move && moves.includes(move) && getPMDMove(move).category !== 'Status' && isMoveImplemented(move)) used.add(move);
+            if (move && fight.moves.includes(move) && getPMDMove(move).category !== 'Status' && isMoveImplemented(move)) picks.push(move);
         }
-        return [...used];
+        return picks;
     }
+
+    /** The kit attacks the boss AI picks beside a target, over 120 turns. */
+    const attacksUsed = (fight: Fight): string[] =>
+        [...new Set(attackPicks(fight, { species: 'Charizard', level: fight.level }, 120))];
 
     const withoutAttack = (fights: readonly Fight[]): string[] =>
         fights.filter(fight => attacksUsed(fight).length === 0).map(fight => fight.name);
@@ -257,19 +283,12 @@ describe('every story boss and every Pit guardian has an attack its AI uses (own
         vi.spyOn(EnemyEntity.prototype, 'dressAsForme').mockImplementation(() => {});
         const bosses = await spawn(def, { ...where, level });
         expect(bosses.length, def.id).toBeGreaterThan(0);
-        return bosses.map(boss => ({ name: `${def.id}: ${boss.speciesName}`, species: boss.speciesName, moves: boss.moves, level, dl }));
+        return bosses.map(boss => ({ name: `${def.id}: ${boss.speciesName}`, species: boss.speciesName, moves: boss.moves, level, dl, ignoresPowerCap: boss.ignoresPowerCap, bossDamageScale: boss.bossDamageScale }));
     }
-
-    /**
-     * Bosses that still have none. Each Deoxys forme's attacks at Lv 28 are
-     * Knock Off (65) and Psyshock (80), over the 60 a boss may pick at Meteor
-     * Cave's depth, so it swings the Tackle fallback. Its moves are the
-     * owner's call; a fix takes the rows off here.
-     */
-    const STILL_WITHOUT = ['meteor-cave: Deoxys-Defense', 'meteor-cave: Deoxys-Attack', 'meteor-cave: Deoxys-Speed'];
 
     const COSMOG = getDungeonById('sky-peak-7th-pass')!;
     const COSMOEM = getDungeonById('spacial-cliffs')!;
+    const METEOR = getDungeonById('meteor-cave')!;
     /** The first floor each registry dungeon's guardian is a trial on; the Pit repeats them from there. */
     const trials = new Map<string, { def: DungeonDef; floor: number }>();
     for (let n = 1; n <= DUNGEON_REGISTRY.length; n++) {
@@ -278,19 +297,21 @@ describe('every story boss and every Pit guardian has an attack its AI uses (own
         if (!trials.has(def.id)) trials.set(def.id, { def, floor });
     }
 
-    it('in every dungeon of the registry, each forme included, bar the listed Deoxys', async () => {
+    it('in every dungeon of the registry, each forme included', async () => {
         const fights: Fight[] = [];
         for (const def of DUNGEON_REGISTRY) {
             const level = dungeonBossLevel(def);
             const dl = dungeonLevel(def.index);
             fights.push(...(await stand(def, dl, level)));
             for (const forme of (def.boss.phases ?? []).slice(1)) {
-                const moves = await getBossMoveset(forme, level, 9, Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(dl)));
-                fights.push({ name: `${def.id}: ${forme}`, species: forme, moves, level, dl });
+                // As `standForme` builds a later forme (`boss-forme-phases.spec.ts` drives it).
+                const attacks = bossAttackKit(def.boss, forme, { pit: false });
+                const moves = attacks ?? await getBossMoveset(forme, level, 9, Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(dl)));
+                fights.push({ name: `${def.id}: ${forme}`, species: forme, moves, level, dl, ignoresPowerCap: !!attacks });
             }
         }
         expect(fights.length).toBeGreaterThan(DUNGEON_REGISTRY.length);
-        expect(withoutAttack(fights)).toEqual(STILL_WITHOUT);
+        expect(withoutAttack(fights)).toEqual([]);
     });
 
     it('in every story run and story descent, each crew member included', async () => {
@@ -324,16 +345,18 @@ describe('every story boss and every Pit guardian has an attack its AI uses (own
         const without: Fight[] = [];
         for (const def of DUNGEON_REGISTRY) {
             if (bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: false })) continue;
-            const { species } = def.boss;
             const level = dungeonBossLevel(def);
             const dl = dungeonLevel(def.index);
-            const moves = await getBossMoveset(species, level, 9, Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(dl)));
-            const fight = { name: species, species, moves, level, dl };
-            if (attacksUsed(fight).length === 0) without.push(fight);
+            for (const species of bossPhasesOf(def.boss) ?? [def.boss.species]) {
+                const moves = await getBossMoveset(species, level, 9, Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(dl)));
+                const fight = { name: species, species, moves, level, dl };
+                if (attacksUsed(fight).length === 0) without.push(fight);
+            }
         }
-        const named = DUNGEON_REGISTRY.filter(def => bossAttackKit(def.boss, def.boss.species)).map(def => def.boss.species);
-        expect(without.map(fight => fight.name)).toEqual(['Cosmog', 'Cosmoem']);
-        expect(named).toEqual(['Cosmog', 'Cosmoem']);
+        const named = DUNGEON_REGISTRY.flatMap(def =>
+            (bossPhasesOf(def.boss) ?? [def.boss.species]).filter(species => bossAttackKit(def.boss, species, { pit: false })));
+        expect(without.map(fight => fight.name)).toEqual([...DEOXYS_PHASES, 'Cosmog', 'Cosmoem']);
+        expect(named).toEqual([...DEOXYS_PHASES, 'Cosmog', 'Cosmoem']);
     });
 
     it('Cosmog and Cosmoem use all four attacks, in their own dungeons and in the Pit', async () => {
@@ -363,7 +386,119 @@ describe('every story boss and every Pit guardian has an attack its AI uses (own
             expect(joins).toContain('Teleport');
             for (const move of COSMOG_LINE_BOSS_KIT) expect(joins).not.toContain(move);
         }
-        expect(bossAttackKit(COSMOG.boss, 'Cosmoem')).toBeUndefined();
+        expect(bossAttackKit(COSMOG.boss, 'Cosmoem', { pit: false })).toBeUndefined();
+    });
+
+    it('Deoxys uses Knock Off and Psyshock at Meteor Cave in every forme, over the 60 the cap leaves everybody else', async () => {
+        const level = dungeonBossLevel(METEOR);
+        const dl = dungeonLevel(METEOR.index);
+        const cap = Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(dl));
+        expect(cap).toBe(60);
+        const [defense] = await stand(METEOR, dl, level);
+        expect(defense).toMatchObject({ species: 'Deoxys-Defense', moves: [...DEOXYS_BOSS_KIT], ignoresPowerCap: true });
+        for (const species of DEOXYS_PHASES) {
+            const fight = { ...defense, name: species, species };
+            expect(attacksUsed(fight).sort(), species).toEqual([...DEOXYS_BOSS_KIT].sort());
+            // The same moves on a body without the row's exemption are refused, as for any other boss there.
+            expect(attacksUsed({ ...fight, ignoresPowerCap: false }), species).toEqual([]);
+        }
+        for (const move of DEOXYS_BOSS_KIT) {
+            expect(getPMDMove(move).basePower, move).toBeGreaterThan(cap);
+            expect(isMoveImplemented(move), move).toBe(true);
+        }
+    });
+
+    /** A starter as grown as `level` lets it be, by its first evolution at a level. */
+    function grown(species: string, level: number): string {
+        const next = (pmdGenerations.get(9).species.get(species)?.evos ?? [])
+            .map(name => pmdGenerations.get(9).species.get(name))
+            .find(form => !!form?.evoLevel && form.evoLevel <= level);
+        return next ? grown(next.name, level) : species;
+    }
+
+    /**
+     * The average share of a usual team member's max HP one landed hit takes:
+     * every quiz starter, grown, at the dungeon's recommended level, over the
+     * attacks the AI picks and all 16 rolls, no critical hits (doc 03 §1).
+     */
+    function shareOfHpPerHit(fight: Fight, teamLevel: number): number {
+        let share = 0;
+        let hits = 0;
+        const starters = [...new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).flat())].sort();
+        for (const [i, starter] of starters.entries()) {
+            const foe = { species: grown(starter, teamLevel), level: teamLevel };
+            const { boss, target, context } = duel(fight, foe);
+            const perMove = new Map(fight.moves.map(move => {
+                const { damageRolls } = calculatePMDDamage(boss.speciesName, foe.species, move, strikeDamageContext(boss, target, move, {}, context, false));
+                const landed = damageRolls.map(roll => landedDamage(roll, {
+                    flat: false,
+                    burnWeakened: false,
+                    enemyTuning: { range: getPMDMove(move).range ?? 'front-1', isBoss: true, bossDamageScale: boss.bossDamageScale },
+                    screenScalar: 1,
+                    floorScalar: 1,
+                    wideOpenScalar: 1,
+                }).landed);
+                return [move, landed.reduce((sum, damage) => sum + damage, 0) / landed.length / target.stats.maxHp] as const;
+            }));
+            for (const move of attackPicks(fight, foe, 200, 100 + i)) {
+                share += perMove.get(move)!;
+                hits++;
+            }
+        }
+        return share / hits;
+    }
+
+    it('eases only the Attack Forme, to about 55% of a usual team member\'s HP a hit', async () => {
+        const level = dungeonBossLevel(METEOR);
+        const [defense] = await stand(METEOR, dungeonLevel(METEOR.index), level);
+        expect(defense.bossDamageScale).toBe(1);
+        const share = (species: string, bossDamageScale = bossAttackKitDamageScale(METEOR.boss, species, { pit: false })): number =>
+            shareOfHpPerHit({ ...defense, species, bossDamageScale }, recommendedLevel(METEOR.index));
+        expect(bossAttackKitDamageScale(METEOR.boss, 'Deoxys-Defense', { pit: false })).toBe(1);
+        expect(bossAttackKitDamageScale(METEOR.boss, 'Deoxys-Speed', { pit: false })).toBe(1);
+        expect(share('Deoxys-Attack', 1)).toBeCloseTo(0.8, 1);
+        expect(Math.abs(share('Deoxys-Attack') - 0.55)).toBeLessThan(0.01);
+        // Still the hardest-hitting of the three.
+        expect(share('Deoxys-Attack')).toBeGreaterThan(share('Deoxys-Speed'));
+        expect(share('Deoxys-Speed')).toBeGreaterThan(share('Deoxys-Defense'));
+        // Its Pit trial is off the kit, so it is not eased there.
+        expect(bossAttackKitDamageScale(METEOR.boss, 'Deoxys-Attack', { pit: true })).toBe(1);
+    });
+
+    it('deals the eased damage in a real strike', () => {
+        const fight: Fight = { name: 'Attack', species: 'Deoxys-Attack', moves: DEOXYS_BOSS_KIT, level: dungeonBossLevel(METEOR), dl: dungeonLevel(METEOR.index), ignoresPowerCap: true };
+        const strike = (bossDamageScale?: number): number => {
+            // A deep target, so no hit is cut short by a faint.
+            const { boss, context } = duel({ ...fight, bossDamageScale }, { species: 'Snorlax', level: 60 });
+            setGameplayRng(mulberry32(3));
+            return CombatResolver.resolve(boss, { type: 'attack', direction: 'right', moveName: 'Psyshock' }, context)
+                .reduce((sum, result) => sum + (result.damage ?? 0), 0);
+        };
+        const full = strike();
+        expect(full).toBeGreaterThan(10);
+        expect(strike(1)).toBe(full);
+        expect(strike(BALANCE.attackKitDamageScale['Deoxys-Attack'])).toBeLessThan(full);
+        expect(strike(BALANCE.attackKitDamageScale['Deoxys-Attack']) / full).toBeCloseTo(BALANCE.attackKitDamageScale['Deoxys-Attack'], 1);
+    });
+
+    it('lifts the power cap for no boss without a named attack list', async () => {
+        const lifted: string[] = [];
+        for (const def of DUNGEON_REGISTRY) {
+            const fights = await stand(def, dungeonLevel(def.index), dungeonBossLevel(def));
+            if (fights.some(fight => fight.ignoresPowerCap)) lifted.push(def.id);
+        }
+        expect(lifted).toEqual(['meteor-cave', 'sky-peak-7th-pass', 'spacial-cliffs']);
+    });
+
+    it('leaves Deoxys\'s Pit trial and a Deoxys that joins as they were', async () => {
+        const trial = trials.get(METEOR.id)!;
+        const level = pitBossLevel(trial.floor);
+        const [pit] = await stand(METEOR, pitDungeonLevel(trial.floor), level, { pit: true });
+        expect(pit.moves).toEqual(await getBossMoveset('Deoxys-Defense', level, 9, Infinity));
+        expect(pit.moves).toContain('Hyper Beam');
+        expect(pit.ignoresPowerCap).toBe(false);
+        // What `offerBoss` hands the roster.
+        expect(await getDefaultMoveset('Deoxys', dungeonBossLevel(METEOR))).toEqual(['Teleport', 'Taunt', 'Knock Off', 'Psyshock']);
     });
 
     it('are four attacks the game plays that Lunala learns by level, at least one of them ranged', async () => {

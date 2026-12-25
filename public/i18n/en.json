@@ -361,7 +361,8 @@
                 "segments": "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon.",
                 "items": "Items are real: your bag goes in and comes out like any other run.",
                 "picked": "If you chose Pit moves for a team member, its copy enters with those moves instead.",
-                "rest": "Every {{min}} to {{max}} floors there is a rest floor with no wild Pokémon, where Electivire teaches a move for {{cost}} Poké. Moves you can buy in one run: {{moves}}. The wild Pokémon it would have held wait on the next floor."
+                "rest": "Every {{min}} to {{max}} floors there is a rest floor with no wild Pokémon, where Electivire teaches a move for {{cost}} Poké. Moves you can buy in one run: {{moves}}. The wild Pokémon it would have held wait on the next floor.",
+                "mini_boss": "Every {{interval}} floors a mini boss guards the stairs."
             },
             "first_clear": {
                 "rule": "First clear: party capped to Lv {{level}}",
@@ -21196,6 +21197,7 @@
                 "tm-shop-here": "There is a Kecleon TM shop on this floor!",
                 "reinforcement-april-fools": "your taking too long",
                 "rest-floor": "A rest floor. No wild Pokémon come here, and no wind blows.",
+                "mini-boss": "{{name}} is guarding the stairs!",
                 "tutor-refused": "Electivire could not teach that move. Nothing was charged."
             },
             "stairs": {
@@ -21207,6 +21209,7 @@
                 "key-turned": "The Key turned, and the seal broke with a crack!",
                 "sealed-somewhere": "A staircase on this floor is sealed shut…",
                 "mission-stayed": "You stayed on this floor to finish the job.",
+                "shut": "The stairs are shut until {{name}} is beaten.",
                 "stayed": "You stayed on this floor."
             },
             "recruit": {
@@ -21294,7 +21297,6 @@
                 "stuck": "It is stuck fast to your bag.",
                 "sold": "Swalot took the {{item}} for {{amount}} Poké.",
                 "no-swap": "Swalot turns his head away.",
-                "swap-no-room": "Swalot swallowed the {{item}}… and your bag has no room for what came back.",
                 "swap-in": "Swalot swallowed the {{item}}…",
                 "swap-out": "…and brought up {{item}}!"
             },

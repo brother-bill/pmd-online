@@ -71,6 +71,7 @@ import { DungeonStateManager } from '../lib/dungeon-state';
 import { runFloorLootKey } from '../lib/run-loot-key';
 import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 import { enableDungeonYSort } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
+import { viewTurnOf } from '../../../shared/lib/pokemon-sprite/view-turn';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../story/services/story-say.service';
 import { HANDBOOK } from '../../../core/services/handbook/handbook';
@@ -255,6 +256,8 @@ import { DUNGEON_FISHING } from '../../../core/services/fishing/dungeon-fishing'
 import { FloorFishing, type FloorFishingHost } from './dungeon-fishing';
 import { leaveMissionPrompt } from './leave-mission-prompt';
 import { confirmStairs } from './stairs-prompt';
+import { PitMiniBoss, type PitMiniBossHost } from './pit-mini-boss';
+import { askPitMiniBoss } from './pit-mini-boss-ask';
 import {
     tutorialSettlement,
     applyCollapseItemLoss,
@@ -330,7 +333,7 @@ import {
 } from '../../multiplayer/lib/mp-spawn';
 import { isGroundAt, spawnRingWalkable, standableNear } from '../lib/party-tiles';
 import { heldBackCopy, heldBackVitals, waitingCarry, type HeldBackAlly } from '../lib/held-back';
-import { spawnRankIds } from '../../multiplayer/lib/run-entrants';
+import { bossCrowd, entrantPeers, spawnRankIds } from '../../multiplayer/lib/run-entrants';
 import type { EscortLiveState, FloorSimState, ShopDebtEntry } from '../../multiplayer/lib/floor-state';
 import { ownDefeat, participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
 import { isEmptyRepair, planEnemyRosterRepair } from '../../multiplayer/lib/enemy-roster';
@@ -463,7 +466,7 @@ import type { PmdPitPartyMember } from '../../../core/services/database/database
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { createDamageNumber, floatDamageNumber } from '../lib/damage-number';
 import { ChatBubbleManager } from '../../multiplayer/lib/chat/chat-bubbles';
-import { chatBubbleAnchor } from '../../multiplayer/lib/chat/bubble-anchor';
+import { chatBubbleAnchor, raisedPoint, type OverheadPoint } from '../../multiplayer/lib/chat/bubble-anchor';
 import { TurnClockLayer, visibleTurnClocks } from '../../multiplayer/lib/turn-clock';
 import { getEmoteDef } from '../../../shared/config/emotes/emote-registry';
 import type { EmoteStage } from '../../multiplayer/lib/chat/emote-stage';
@@ -477,7 +480,7 @@ import { keyName } from '../../../shared/lib/controls-labels/controls-labels';
 import { WalkUpPrompt } from '../../../shared/lib/walk-up-prompt/walk-up-prompt';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { LibGamepadButton } from '@singularity/ngx-ui';
-import { deltaToDir, dirToDelta } from '../../../shared/lib/grid/grid-util';
+import { deltaToDir, dirToDelta, rotateStepQuarterTurns } from '../../../shared/lib/grid/grid-util';
 import { dungeonTalkReach, facedTarget, isStairsSpot, stairsSpot, talkMove, talkSpot } from './dungeon-talk-prompt';
 import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
@@ -508,6 +511,7 @@ import {
 import type { KecleonSellOffer } from '../ui/dialog/kecleon-counter-dialog/kecleon-counter-dialog.component';
 import {
     TRAP_TEXTURE_LOADS,
+    TrapType,
     trapBandForDl,
     trapBlocksWayOut,
     trapObjectKey,
@@ -548,6 +552,7 @@ import { MegaGlows, playMegaBurst, type MegaGlowWant, type MegaLookBody } from '
 import { GraphicsSettingsService } from '../../../core/services/graphics/graphics-settings.service';
 import { pickMissionTile, type MissionTileFloor } from '../lib/missions/mission-tile';
 import { outlawRoom, type OutlawRoom } from '../lib/missions/outlaw-room';
+import { isPitMiniBossId } from '../lib/pit-mini-boss';
 import { missionObjectiveLabel } from '../lib/missions/mission-objective-label';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
@@ -566,7 +571,7 @@ import type { AcquisitionAnswer } from '../../../core/services/registry/registry
 import { askRunGrant } from '../lib/run-grant-retry';
 import { runGrantAsk } from '../lib/run-grant-entry';
 import { runItemRows } from '../../../shared/lib/items/run-item-rows';
-import { RECRUIT_ASK_MOVES_MAX, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
+import { PIT_MINI_BOSS_DRAW, RECRUIT_ASK_MOVES_MAX, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { entryOverParked, returnParkedGoods } from '../lib/run-resume/parked-run-guard';
 import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
@@ -596,7 +601,6 @@ import type {
     SparResultData,
 } from '../../multiplayer/ui/dialog/spar-result-dialog/spar-result-dialog.component';
 import { devFlag } from '../../../shared/lib/util/debug-query';
-import { mintId } from '../../../shared/lib/util/mint-id';
 import type { DungeonDevAction, DungeonDevRefusal } from '../services/dungeon-dev-actions';
 import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
@@ -1351,6 +1355,9 @@ export class DungeonScene extends BaseScene {
         return (this.floorEncounterController ??= new FloorEncounter(DungeonScene.floorEncounterHost(this)));
     }
 
+    /** Built by the first floor one guards — see `pit-mini-boss.ts` (doc 103 §2). */
+    private pitMiniBoss?: PitMiniBoss;
+
     /** Built on first use — see `floorWeather`. */
     private floorWeatherController?: FloorWeather;
 
@@ -1361,7 +1368,7 @@ export class DungeonScene extends BaseScene {
     private carriedBagCustody?: CarriedBag;
     private get carriedBag(): CarriedBag {
         return (this.carriedBagCustody ??= new CarriedBag({
-            giveBack: rows => this.saveService.returnLootToBag(rows, `carry:${mintId()}`),
+            giveBack: (rows, returnId) => this.saveService.returnLootToBag(rows, `carry:${returnId}`),
             report: (where, error) => this.crashReports.reportRejection(where)(error),
         }));
     }
@@ -1513,6 +1520,60 @@ export class DungeonScene extends BaseScene {
             },
             wait: ms => new Promise(resolve => scene.time.delayedCall(ms, () => resolve())),
             reportError: error => scene.crashReports.reportRejection('dungeon/floor-encounter')(error),
+        };
+    }
+
+    /** What the Pit's mini boss borrows: live reads, as `bossFloorHost`. */
+    private static pitMiniBossHost(scene: DungeonScene): PitMiniBossHost {
+        const store = scene.dungeonTurnStore;
+        return {
+            get stage() { return scene; },
+            get pokemonLoader() { return scene.pokemonLoader; },
+            board: () => scene.turnEngine,
+            floor: () => store.floorNumber(),
+            dungeonLevel: () => scene.run.dl(),
+            runSeed: () => scene.run.runSeed(),
+            coatSalt: () => scene.run.coatSalt() ?? 0,
+            crowd: () => bossCrowd(
+                scene.entityGrid?.getAllAllies().filter(ally => !ally.isRemotePeer).length ?? 0,
+                scene.session.isActive() ? scene.session.peers() : null,
+            ),
+            partyRoster: () => (scene.session.isActive() ? scene.floorSync.sharedEnemyRoster() : null),
+            pickTile: () => scene.floorEncounterTile(),
+            running: () => scene.run.isActive() && store.dungeonActive() && store.endReason() === null,
+            alreadyDown: () => scene.bossTaken(),
+            markDown: () => scene.run.noteBossTaken(store.floorNumber()),
+            keepItem: (itemId, qty) => {
+                if (!store.addToInventory(itemId, qty)) return false;
+                // Carried as if the team had arrived with it: the save written
+                // now keeps it, where a floor's own finds wait for the stairs
+                // (`floor-gains.ts`).
+                const arrival = store.floorArrivalItems();
+                if (arrival) store.markFloorArrival({ ...arrival, [itemId]: (arrival[itemId] ?? 0) + qty });
+                scene.pickupSfx.pickedUp(itemId);
+                return true;
+            },
+            oweItem: (id, itemId, qty) => {
+                scene.grants.grant({ id, itemId, qty, source: 'boss' })
+                    .catch(scene.crashReports.reportRejection('dungeon/pit-mini-boss-item'));
+            },
+            recruitMods: () => {
+                const { rankBonus, itemBonus } = scene.turnEngine?.leaderRecruitMods() ?? {};
+                return { rankBonus, itemBonus };
+            },
+            openAsk: ask => scene.run.openRecruitAsk(ask, true),
+            raiseAsk: () => scene.askCaughtUpRecruits(),
+            park: () => {
+                // The row first, whole: the item, the mark and an open
+                // question to join in one write.
+                // Then the mark that outlives it, of the floor it fell on: a
+                // party can be a floor further by the time the row is down.
+                const boss = scene.bossMet();
+                scene.quicksaveRun()
+                    .then(() => (boss ? scene.saveService.noteBossTaken(boss, true) : undefined))
+                    .catch(scene.crashReports.reportRejection('dungeon/pit-mini-boss'));
+            },
+            say: (key, params) => store.addMessage(key, params),
         };
     }
 
@@ -2298,7 +2359,7 @@ export class DungeonScene extends BaseScene {
         );
         // Just over the speaker's own drawn head (bubble-anchor.ts), which
         // also keeps it still when Idle's taller frame swaps in for Walk's.
-        const bubbleAnchor = (key: string): { x: number; y: number } | null => {
+        const bubbleAnchor = (key: string): OverheadPoint | null => {
             const sprite = key === 'self' ? this.player?.sprite : this.partyPresence.ghosts.get(key)?.sprite;
             return sprite?.visible ? chatBubbleAnchor(sprite) : null;
         };
@@ -2378,6 +2439,8 @@ export class DungeonScene extends BaseScene {
             this.settleDoubtedJobs();
             // No-op unless a story encounter is staged on this floor
             this.floorEncounter.poll();
+            // No-op unless a mini boss guards this Pit floor (doc 103 §2)
+            this.pitMiniBoss?.poll();
             // No-op unless a Hiding floor's walk is open (doc 71 §15 item 7)
             this.bossFloor.pollHiding(() => !this.isDungeonInputCaptured() && !!this.player && !this.player.isMidStep);
             // The engine asks these first, as each player phase begins
@@ -3304,7 +3367,7 @@ export class DungeonScene extends BaseScene {
         const item = itemConfigOf(seedKey)?.name ?? seedKey;
         // A bag that filled up while the seed was in flight can refuse it
         // back. Say so rather than dropping it into nothing.
-        const back = this.dungeonTurnStore.addToInventory(seedKey, 1);
+        const back = this.dungeonTurnStore.addToInventory(seedKey, 1, { returned: true });
         const key = why === 'unanswered'
             ? back ? 'story.party.log.revive-unanswered' : 'story.party.log.revive-unanswered-full'
             : back ? 'dungeon.log.party.revive-refunded' : 'dungeon.log.party.revive-refund-full';
@@ -3384,7 +3447,7 @@ export class DungeonScene extends BaseScene {
         if (!own) return;
         const moved = this.turnEngine?.layHostedItem(own.itemKey, at, own.count);
         if (moved) this.dungeonState.markOwnItem(moved.x, moved.y);
-        else this.dungeonTurnStore.addToInventory(own.itemKey, own.count);
+        else this.dungeonTurnStore.addToInventory(own.itemKey, own.count, { returned: true });
     }
 
     /**
@@ -3413,7 +3476,7 @@ export class DungeonScene extends BaseScene {
      */
     private refundOwedItem(itemKey: string, count: number): boolean {
         const item = itemConfigOf(itemKey)?.name ?? itemKey;
-        const back = this.dungeonTurnStore.addToInventory(itemKey, count);
+        const back = this.dungeonTurnStore.addToInventory(itemKey, count, { returned: true });
         this.dungeonTurnStore.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item });
         return back;
     }
@@ -3429,7 +3492,7 @@ export class DungeonScene extends BaseScene {
      * the pickup that still works.
      */
     private refundUnqueuedDrop(at: GridPosition, itemKey: string, count: number): void {
-        if (!this.owedDropLying(at, itemKey) || !this.dungeonTurnStore.hasRoomFor(itemKey, count)) return;
+        if (!this.owedDropLying(at, itemKey) || !this.dungeonTurnStore.hasRoomFor(itemKey, count, { returned: true })) return;
         this.takeOwedDropOffFloor(at);
         this.refundOwedItem(itemKey, count);
     }
@@ -3465,7 +3528,7 @@ export class DungeonScene extends BaseScene {
             if (owed.at) {
                 if (!this.owedDropLying(owed.at, owed.itemKey)) continue;
                 if (sameFloor) {
-                    if (!this.dungeonTurnStore.hasRoomFor(owed.itemKey, owed.count)) continue;
+                    if (!this.dungeonTurnStore.hasRoomFor(owed.itemKey, owed.count, { returned: true })) continue;
                     this.takeOwedDropOffFloor(owed.at);
                 }
             }
@@ -4040,7 +4103,7 @@ export class DungeonScene extends BaseScene {
      * empty in solo and with one player standing, so this draws nothing
      * there.
      */
-    private updateTurnClocks(head: (key: string) => { x: number; y: number } | null): void {
+    private updateTurnClocks(head: (key: string) => OverheadPoint | null): void {
         if (!this.turnClocks) return;
         const views =
             this.floorSync.isSyncing() && this.dungeonTurnStore.dungeonActive()
@@ -4056,7 +4119,7 @@ export class DungeonScene extends BaseScene {
                 if (!at) return null;
                 // Above a chat bubble the speaker already has up, not over it
                 const chat = this.chatBubbles?.extentOf(key);
-                return chat ? { x: at.x, y: at.y - chat.height - 1 } : at;
+                return chat ? raisedPoint(at, chat.height + 1) : at;
             },
         );
     }
@@ -4750,6 +4813,14 @@ export class DungeonScene extends BaseScene {
         // made inside the patch even played its exit).
         if (!continuesFloor) {
             await this.maybeArmGraypatch(bossFloor, { x: _playerSpawnX, y: _playerSpawnY });
+            if (superseded()) return;
+        }
+        // The Pit's mini boss by the stairs (doc 103 §2), after the floor's own
+        // foes. A trial's number is never one of its floors, and a room off
+        // the floor's stairs shares the number and not the guard.
+        if (!this.secretRoom && this.run.isMiniBossFloor?.(this.dungeonTurnStore.floorNumber())) {
+            this.pitMiniBoss ??= new PitMiniBoss(DungeonScene.pitMiniBossHost(this));
+            await this.pitMiniBoss.arm(enemyPool.map(entry => entry.name), continuesFloor);
             if (superseded()) return;
         }
 
@@ -6070,7 +6141,10 @@ export class DungeonScene extends BaseScene {
                 if (left <= 0) this.activeDamageLabels.delete(entityId);
                 else this.activeDamageLabels.set(entityId, left);
             },
-            { reducedMotion: prefersReducedMotion() },
+            {
+                reducedMotion: prefersReducedMotion(),
+                stand: { pivot: { x, y: baseY + 2 + tile / 2 }, rotation: () => -viewTurnOf(this).radians || 0 },
+            },
         );
     }
 
@@ -6757,13 +6831,12 @@ export class DungeonScene extends BaseScene {
         const sprite = this.player?.sprite;
         const camera = this.cameras.main;
         if (!sprite?.active || !camera) return null;
-        const offsetY = hudBarFollowOffsetY(this.hudBarFramingCover(), camera.height, zoom ?? camera.zoom);
         return followRestCenter(
             {
                 scrollX: camera.scrollX, scrollY: camera.scrollY,
                 width: camera.width, height: camera.height,
                 originX: camera.originX, originY: camera.originY,
-                followOffset: { x: camera.followOffset.x, y: offsetY },
+                followOffset: this.hudBarOffset(zoom ?? camera.zoom),
                 useBounds: bounds && camera.useBounds,
                 clampX: x => camera.clampX(x),
                 clampY: y => camera.clampY(y),
@@ -6776,12 +6849,24 @@ export class DungeonScene extends BaseScene {
      * Follow the leader above the HUD's bottom bar (doc 69 §12 risk 1): the
      * camera's vertical offset is half the height the bar covers, so the
      * leader stands in the middle of what is left. Framing only.
+     *
+     * Phaser keeps the offset in board directions, so under a turned view
+     * (`view-turn.ts`) it is turned back with it: left as it was, the half
+     * turn of Giratina's arena held the leader down behind the bar.
      */
     private frameHudBar(): void {
         const camera = this.cameras.main;
         if (!camera?.followOffset) return;
-        const y = hudBarFollowOffsetY(this.hudBarFramingCover(), camera.height, camera.zoom);
+        const { x, y } = this.hudBarOffset(camera.zoom);
+        if (camera.followOffset.x !== x) camera.followOffset.x = x;
         if (camera.followOffset.y !== y) camera.followOffset.y = y;
+    }
+
+    /** The follow's offset for the HUD bar at `zoom`, in the board's directions. */
+    private hudBarOffset(zoom: number): { x: number; y: number } {
+        const up = hudBarFollowOffsetY(this.hudBarFramingCover(), this.cameras.main.height, zoom);
+        const { dx, dy } = rotateStepQuarterTurns(0, up, -viewTurnOf(this).quarters);
+        return { x: dx, y: dy };
     }
 
     /**
@@ -8356,13 +8441,14 @@ export class DungeonScene extends BaseScene {
      * sparkle. A shiny that walks into view on the enemies' turn is announced
      * the moment the prompt comes back. A boss is held until its intro is
      * over (`bossIntroDone`), so a shiny guardian is announced as the fight
-     * opens, not under its own cutscene or the plain intro's story box.
+     * opens, not under its own cutscene or the plain intro's story box. A mini
+     * boss of the Pit has no intro.
      */
     private watchShinySightings(): void {
         if (!this.player || !this.turnEngine || this.enemies.length === 0) return;
         if (!this.shinySightings.anyUnseen(this.enemies)) return;
         if (!this.turnEngine.playerAcceptsActions()) return;
-        const revealed = this.visibleEnemies().filter(foe => foe.isBoss !== true || this.bossIntroDone);
+        const revealed = this.visibleEnemies().filter(foe => foe.isBoss !== true || this.bossIntroDone || isPitMiniBossId(foe.id));
         for (const shiny of this.shinySightings.sight(revealed)) {
             this.announceShinySighting(shiny);
         }
@@ -9354,7 +9440,8 @@ export class DungeonScene extends BaseScene {
                     BALANCE.trapBandMidDl,
                     BALANCE.trapBandLateDl,
                 ),
-            ),
+                // No way down past a mini boss (doc 103 §2.1)
+            ).filter(trap => trap !== TrapType.Pitfall || !this.run.isMiniBossFloor?.(floorNumber)),
         );
 
         // (Re)generate dungeon data — registry runs scale the floor footprint
@@ -10909,7 +10996,8 @@ export class DungeonScene extends BaseScene {
     /**
      * Ask for every beaten shiny whose question this visit has not put yet:
      * one the run was parked with unanswered, or one of our own knockouts
-     * that only a catch-up told us of (`adoptSharedFloor`). The same Pokémon,
+     * that only a catch-up told us of (`adoptSharedFloor`). And for a mini
+     * boss of the Pit, whose question only ever comes this way. The same Pokémon,
      * on the tile it fell on when that is this floor and still free,
      * otherwise beside the leader. One that did join before the page closed
      * is settled without a word.
@@ -10924,6 +11012,10 @@ export class DungeonScene extends BaseScene {
                     continue;
                 }
                 if (!this.turnEngine || !this.run.isActive()) return;
+                if (draw === PIT_MINI_BOSS_DRAW) {
+                    if (met) await this.askMiniBoss(met, ask);
+                    continue;
+                }
                 await this.turnEngine.offerRecruit({
                     species,
                     level,
@@ -10937,6 +11029,21 @@ export class DungeonScene extends BaseScene {
         } catch (error) {
             this.crashReports.reportRejection('dungeon/open-recruit')(error);
         }
+    }
+
+    /** A mini boss of the Pit asks to join: a boss's question, not a wild's (`pit-mini-boss-ask.ts`). */
+    private askMiniBoss(met: ShinyMet, ask: PmdRecruitAsk): Promise<void> {
+        const visit = this.run.runInstanceId();
+        return askPitMiniBoss({
+            saveService: this.saveService,
+            dialogService: this.dialogService,
+            dungeonTurnStore: this.dungeonTurnStore,
+            trans: this.trans,
+            inParty: () => this.session.isActive() && entrantPeers(this.session.peers()).length > 0,
+            sameVisit: () => this.run.isActive() && this.run.runInstanceId() === visit,
+            close: () => this.closeRecruitAsk(met),
+            settle: () => this.settleJoinedShiny(met),
+        }, met, ask);
     }
 
     private openAskTile({ floor, x, y }: PmdRecruitAsk): GridPosition {
@@ -11486,6 +11593,7 @@ export class DungeonScene extends BaseScene {
      */
     private adoptSharedFloor(state: FloorSimState, reason: FloorAdoption): void {
         if (state.shopHostile) void this.turnShopHostile();
+        if (reason === 'cold-join') this.pitMiniBoss?.arrivedLate(state.defeatedEnemies);
         // Completions caught up on, not watched: no question for them.
         for (const missionId of state.completedMissions ?? []) {
             this.partySaysJobDone(missionId, undefined, false);
@@ -12837,7 +12945,7 @@ export class DungeonScene extends BaseScene {
     /**
      * Every kind of foe this floor can hold, each at the highest level it can
      * stand at here: the spawn table, this floor's outlaws, a Kecleon shop's
-     * own, a story mini-boss, and on a boss floor the fight's bodies (with
+     * own, a story mini-boss, the Pit's, and on a boss floor the fight's bodies (with
      * the table only where the boss calls for help). A detour or rest room
      * holds none of them.
      */
@@ -12863,6 +12971,8 @@ export class DungeonScene extends BaseScene {
             foes.push({ species: KECLEON_SPECIES, level: BALANCE.kecleonStats.level });
         }
         if (this.storyFoe) foes.push(this.storyFoe);
+        const miniBoss = this.run.isMiniBossFloor?.(floor) ? this.pitMiniBoss?.foe() : null;
+        if (miniBoss) foes.push(miniBoss);
         return foes;
     }
 
@@ -13702,7 +13812,8 @@ export class DungeonScene extends BaseScene {
     /**
      * The moves of a body the shared roster names, the host's own: it rolled
      * them off this floor's seed and this id. A mission outlaw is no wild:
-     * it is what `spawnOutlaw` staged.
+     * it is what `spawnOutlaw` staged. Nor is the Pit's mini boss, which has
+     * its level-up moves (`pit-mini-boss.ts`).
      */
     private sharedEnemyMoves(
         species: string,
@@ -13710,7 +13821,7 @@ export class DungeonScene extends BaseScene {
         enemyId: string,
         seeded: { movesetSeed: number } | undefined,
     ): Promise<string[]> {
-        return enemyId.startsWith('outlaw-')
+        return enemyId.startsWith('outlaw-') || isPitMiniBossId(enemyId)
             ? getDefaultMoveset(species, level)
             : spawnMovesetFor(species, level, enemyId, seeded);
     }
@@ -13758,15 +13869,16 @@ export class DungeonScene extends BaseScene {
             const outlaw = spawn.enemyId.startsWith('outlaw-');
             const moves = await this.sharedEnemyMoves(spawn.species, spawn.level, spawn.enemyId, seeded);
             const shopEnemy = isKecleonShopEnemy(spawn.enemyId);
+            const miniBossStats = this.pitMiniBoss?.statsFor(spawn.enemyId, spawn.species, spawn.level);
             const stats = shopEnemy
                 ? createKecleonStats()
                 : outlaw
                   ? this.outlawStats(spawn.enemyId, spawn.species, spawn.level)
-                  : createEntityStats(spawn.species, spawn.level);
+                  : (miniBossStats ?? createEntityStats(spawn.species, spawn.level));
             if (spawn.hp !== undefined && spawn.hp >= 0) stats.hp = Math.min(stats.maxHp, spawn.hp);
             // Illusion (#6486, part 19): the same guise the host's body wears,
             // off the same seed, id and spawn table (`wildSpawnLook`).
-            if (!shopEnemy && !outlaw) {
+            if (!shopEnemy && !outlaw && !miniBossStats) {
                 const worn = wildIllusionGuise(spawn.species, engine.spawnPool(), seeded?.movesetSeed, spawn.enemyId, seeded?.hallucination);
                 if (worn) stats.illusion = worn;
             }
@@ -13818,6 +13930,7 @@ export class DungeonScene extends BaseScene {
                 moves,
             );
             enemy.isShiny = spawn.shiny;
+            if (miniBossStats) this.pitMiniBoss?.dress(enemy);
             if (spawn.coatDraw !== undefined) enemy.coatDraw = spawn.coatDraw;
             if (spotSeed !== undefined) enemy.spotSeed = spotSeed;
             if (spawn.enemyId === KECLEON_SHOPKEEPER_ID) {

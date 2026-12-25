@@ -252,6 +252,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`capture-home-swatch-drop.cjs`](capture-home-swatch-drop.cjs) | The nine 2D walls and floors with no strip (#7148 item 5): `before` on the old build shoots the Bag's Wall & floor list, each of the five named swatches applied and the bare dome and hut; `after` reopens that save on the new build (two walls retired, three floors kept). The before sheet is `docs/art/home-surfaces/dropped/before.png` |
 | [`capture-home-yard.cjs`](capture-home-yard.cjs) | The home yard at noon and at night, in 2D and 3D |
 | [`capture-boss-arenas.cjs`](capture-boss-arenas.cjs) | Every boss arena's scene and fight camera at 16:9, 4:3, 21:9 and a portrait phone (`records/review/boss-arena-framing/README.md`) |
+| [`capture-inverted-arena.cjs`](capture-inverted-arena.cjs) | Giratina's inverted arena at rest, with the grid, by the wall and with the view turned, desktop and phone (`docs/design/previews/giratina-arena/README.md`) |
 | [`capture-camp-3d-table.cjs`](capture-camp-3d-table.cjs) | The 3D yard at 2560×1440: a driftwood table a crate high and a candle on its top |
 | [`capture-wares-stall.cjs`](capture-wares-stall.cjs) | Sudowoodo's stall on a camp in 3D and 2D at any viewport, the Wares prompt up, and (with `square`) the square where it stood |
 | [`capture-house-v2.cjs`](capture-house-v2.cjs) | The V2 house on the Luminous Spring camp, before and after, by day and by night |
@@ -293,7 +294,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | File | `pnpm run` | Job |
 |---|---|---|
 | [`e2e-build.mjs`](e2e-build.mjs) | `e2e:build` (`e2e-serve.mjs` calls its `checkBuilt`) | `ng build --configuration e2e` with an exit watchdog: a build that printed its output location and has not exited 60s later is killed and judged by what it printed (#3563). `--check-built` fails at once when there is no build for Playwright's webServer to serve |
-| [`e2e-serve.mjs`](e2e-serve.mjs) | `e2e:serve` | Playwright's webServer: http-server over the e2e build on 4201, the SPA fallback a self-proxy, GET and HEAD only. Any other method is a 405 at once; the bare CLI proxied a POST to itself until ~8,000 connections later (build-sites run 41575993168) |
+| [`e2e-serve.mjs`](e2e-serve.mjs) | `e2e:serve` | Playwright's webServer: http-server over the e2e build on 4201 (`PMD_E2E_PORT=4301` puts the server and the suite on another port, and never reuses what answers there), the SPA fallback a self-proxy, GET and HEAD only. Any other method is a 405 at once; the bare CLI proxied a POST to itself until ~8,000 connections later (build-sites run 41575993168) |
 
 ## Static site pages (`site-pages/`)
 

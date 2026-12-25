@@ -54,6 +54,7 @@ import {
     STORAGE_COUNTER_KEYS,
     STORAGE_POOLS,
     perPool,
+    storageCost,
     storagePoolsForKind,
     type StorageKind,
     planPoolDeposit,
@@ -2256,7 +2257,7 @@ export class StorageDialogComponent {
         const toRow = (entry: { itemId: string; qty: number }) => ({
             itemId: entry.itemId,
             qty: entry.qty,
-            stacks: slotsForQty(entry.itemId, entry.qty),
+            stacks: storageCost(entry.itemId, entry.qty),
         });
         this.bag.set(
             (await this.save.getBag()).map(entry => ({
