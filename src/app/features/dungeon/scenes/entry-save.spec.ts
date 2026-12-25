@@ -19,10 +19,12 @@ import { parkedRunResume } from '../services/parked-resume';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { validatedSaveStorage } from '../../../core/services/database/save-validation';
+import { PendingGrantStore } from '../../../core/services/grant/pending-grant.store';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService, type PmdRunState } from '../../../core/services/database/database.service';
 import {
     pmdBagSchema,
+    pmdLocalSchema,
     pmdProfileSchema,
     pmdRunStateSchema,
     pmdStorageSchema,
@@ -80,6 +82,7 @@ async function harness(opts: { pit?: boolean; resume?: RunResume | null } = {}) 
         pmdProfile: { schema: pmdProfileSchema, migrationStrategies: identity(pmdProfileSchema.version) },
         pmdBag: { schema: pmdBagSchema, migrationStrategies: identity(pmdBagSchema.version) },
         pmdStorage: { schema: pmdStorageSchema, migrationStrategies: identity(pmdStorageSchema.version) },
+        pmdLocal: { schema: pmdLocalSchema, migrationStrategies: identity(pmdLocalSchema.version) },
         pmdRunState: { schema: pmdRunStateSchema, migrationStrategies: identity(pmdRunStateSchema.version) },
         pmdTownRecords: { schema: pmdTownRecordsSchema, migrationStrategies: identity(pmdTownRecordsSchema.version) },
     });
@@ -232,6 +235,23 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
         vi.spyOn(h.save, 'shiniesTaken').mockRejectedValue(refused);
         await h.enter();
         expect(h.reports).toEqual([{ where: 'dungeon/recruit-settle', error: refused }]);
+    });
+
+    it('settles which run of its seed this is before the entry save, and a resume keeps it (#7897)', async () => {
+        const h = await harness();
+        const grants = TestBed.inject(PendingGrantStore);
+        await grants.enqueue({ id: `loot:${DUNGEON.id}:77:oran_berry`, itemId: 'oran_berry', source: 'loot' });
+        await h.save.addToBag('apple_red', 1);
+        const round = () => (h.scene as unknown as { runLootRound: number }).runLootRound;
+
+        await h.enter();
+        expect(round()).toBe(2);
+        // The saved run comes back through its resume: the same run, not a third
+        await grants.enqueue({ id: `loot:${DUNGEON.id}:77#2:oran_berry`, itemId: 'oran_berry', source: 'loot' });
+        await h.enter();
+        expect(h.runBag()).toEqual([{ itemKey: 'apple_red', count: 1 }]);
+        expect(round()).toBe(2);
+        expect(h.reports).toEqual([]);
     });
 
     it('(b) a saveRunState that fails leaves the home bag as it was, and the run goes on without the carry', async () => {
