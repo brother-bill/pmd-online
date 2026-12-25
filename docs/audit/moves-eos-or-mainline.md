@@ -4,6 +4,12 @@ The owner, on row w318 (2026-12-25), about #3623 and #3625: "Just need to
 make sure that switching to EoS makes sense instead of mainline". This
 report answers that move by move. No move changed with it.
 
+**The owner's answer, on row w326 (2026-12-25): this report's picks, all of
+them.** Strength and Last Resort follow the main series, Knock Off, Rollout
+and Ice Ball become the mixes below, and Wrap keeps today's rule. Pursuit and
+Vital Throw stay as EoS has them. That is the answer #7916 and #7915 wait for
+under "Open items"; what is left there is the changes themselves.
+
 ## The answer in one screen
 
 **Explorers of Sky (EoS) is right for 17 of the 23, as the PRs built them.**
