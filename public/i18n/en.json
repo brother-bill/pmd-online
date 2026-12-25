@@ -11248,7 +11248,23 @@
                 "glance": "See the whole room",
                 "showOrder": "Table {{table}}'s order",
                 "ordersShort": "Orders",
-                "headChef": "Head chef"
+                "headChef": "Head chef",
+                "slips": {
+                    "move": "Move the order slips",
+                    "moveHint": "Move the order slips: drag this, or press it, then use the arrow keys or the d-pad",
+                    "resize": "Resize the order slips",
+                    "resizeHint": "Resize the order slips: drag up or right to grow them, or press it, then use the arrow keys or the d-pad",
+                    "fold": "Fold the order slips",
+                    "unfold": "Unfold the order slips",
+                    "moved": "Order slips moved.",
+                    "resized": "Order slips resized.",
+                    "restored": "The order slips are back where they were.",
+                    "reset": {
+                        "label": "Reset the café's order slips",
+                        "hint": "Puts the order slips in the café back in their usual place at their usual size, unfolded. Remembered on this device.",
+                        "done": "The order slips are back in their usual place."
+                    }
+                }
             },
             "results": {
                 "title": "Service over: {{layout}}",

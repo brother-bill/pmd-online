@@ -429,25 +429,41 @@ export function hudTickets(state: KitchenState, tables: readonly number[]): HudT
         .sort((a, b) => a.id - b.id);
 }
 
-/**
- * What the rail has for its slips, and what each kind takes at its tallest
- * with its gap, in design px (`restaurant-hud.component.ts`, measured 2026-12-25).
- */
-const RAIL_PX = 816;
-const SLIP_PX = 346;
-const SHORT_SLIP_PX = 102;
+/** What the rail has for its slips, and what a slip of each kind takes with its gap, in design px. */
+export interface RailSizes {
+    readonly rail: number;
+    readonly whole: number;
+    readonly short: number;
+}
+
+/** Before the rail has measured itself (`restaurant-hud.component.ts`): the 1080p design box at the normal text size. */
+export const RAIL_SIZES: RailSizes = { rail: 772, whole: 346, short: 102 };
+
+/** The gap between two slips on the rail, design px. */
+export const RAIL_GAP = 8;
+
+/** What the rail draws: which orders get their whole slip, and how many of the rest have a line. */
+export interface RailPlan {
+    readonly whole: ReadonlySet<number>;
+    /** Orders drawn, oldest first; the ones past them are the "+N" at the foot. */
+    readonly shown: number;
+}
 
 /**
- * Which orders get their whole slip on the rail, by id. Every open order is
- * on the rail: a third one used to fall off its end unseen (2026-12-25), so
- * past what fits, the later ones are one line each. The critic's slip is
- * always whole, then the oldest first.
+ * Every open order is on the rail: a third one used to fall off its end
+ * unseen (2026-12-25), so past what fits, the later ones are one line each.
+ * The critic's slip is whole first, then the oldest. Folded, all of them are
+ * one line. Where even the lines do not all fit (a small column, the largest
+ * text), the last line counts the ones it stands for.
  */
-export function wholeSlips(tickets: readonly HudTicket[]): ReadonlySet<number> {
+export function railPlan(tickets: readonly HudTicket[], sizes: RailSizes, folded = false): RailPlan {
     const n = tickets.length;
-    const room = Math.floor((RAIL_PX - n * SHORT_SLIP_PX) / (SLIP_PX - SHORT_SLIP_PX));
+    const lines = Math.max(1, Math.floor((sizes.rail + RAIL_GAP) / sizes.short));
+    if (n > lines) return { whole: new Set(), shown: Math.max(1, lines - 1) };
+    if (folded) return { whole: new Set(), shown: n };
+    const room = Math.floor((sizes.rail + RAIL_GAP - n * sizes.short) / Math.max(1, sizes.whole - sizes.short));
     const first = [...tickets.filter(ticket => ticket.critic), ...tickets.filter(ticket => !ticket.critic)];
-    return new Set(first.slice(0, Math.max(0, room)).map(ticket => ticket.id));
+    return { whole: new Set(first.slice(0, Math.max(0, room)).map(ticket => ticket.id)), shown: n };
 }
 
 function heldText(state: KitchenState, id: number): HudText | null {

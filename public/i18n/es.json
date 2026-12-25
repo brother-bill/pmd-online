@@ -9389,7 +9389,23 @@
                 "glance": "Ver toda la sala",
                 "showOrder": "Pedido de la mesa {{table}}",
                 "ordersShort": "Pedidos",
-                "headChef": "Jefe de cocina"
+                "headChef": "Jefe de cocina",
+                "slips": {
+                    "move": "Mover los pedidos",
+                    "moveHint": "Mover los pedidos: arrastra esto, o púlsalo y usa las flechas o la cruceta",
+                    "resize": "Cambiar el tamaño de los pedidos",
+                    "resizeHint": "Cambiar el tamaño de los pedidos: arrastra hacia arriba o a la derecha para agrandarlos, o púlsalo y usa las flechas o la cruceta",
+                    "fold": "Plegar los pedidos",
+                    "unfold": "Desplegar los pedidos",
+                    "moved": "Pedidos movidos.",
+                    "resized": "Tamaño de los pedidos cambiado.",
+                    "restored": "Los pedidos han vuelto a donde estaban.",
+                    "reset": {
+                        "label": "Restablecer los pedidos del café",
+                        "hint": "Devuelve los pedidos del café a su sitio con su tamaño habitual, desplegados. Se recuerda en este dispositivo.",
+                        "done": "Los pedidos han vuelto a su sitio."
+                    }
+                }
             },
             "results": {
                 "title": "Fin del servicio: {{layout}}",
