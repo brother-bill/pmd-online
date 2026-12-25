@@ -4,6 +4,7 @@ import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import { DungeonStateManager } from '../dungeon-state';
 import { buildPitMiniArena, type PitMiniArena } from './pit-mini-arena';
@@ -23,11 +24,20 @@ describe('buildPitMiniArena', () => {
             const { spawn, boss, stairs } = arena;
             expect([boss.x, stairs.x]).toEqual([spawn.x, spawn.x]);
             expect(boss.y - stairs.y).toBe(2);
-            expect(spawn.y).toBeGreaterThan(boss.y + 2);
+            expect(spawn.y).toBeGreaterThanOrEqual(boss.y + 3);
             // Straight up the middle, and wide enough to fight in
             for (let y = stairs.y; y <= spawn.y; y++) {
                 for (let x = spawn.x - 3; x <= spawn.x + 3; x++) expect(terrain(arena, x, y)).toBe(TerrainType.TERRAIN_NORMAL);
             }
+        });
+    });
+
+    it('has all of the room in the camera\'s frame, no taller than a wide screen shows', () => {
+        const side = DungeonConfig.TILE.TILE_SIZE;
+        each(({ frame, spawn, stairs }) => {
+            expect(frame.y).toBeLessThan(stairs.y * side);
+            expect(frame.y + frame.height).toBeGreaterThan((spawn.y + 2) * side);
+            expect(frame.height).toBeLessThanOrEqual(1080 / BALANCE.dungeonZoom.base);
         });
     });
 

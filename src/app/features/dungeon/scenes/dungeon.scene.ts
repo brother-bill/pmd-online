@@ -6792,10 +6792,13 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * The world rect the camera is bounded to: the detour room, or the boss
+     * The world rect the camera is bounded to: the detour room, a mini boss's
+     * arena (`PitMiniArena.frame`), or the boss
      * arena's painting while no boss scene holds the camera. Null: unbounded.
      */
     private boundedRoom(): WorldRect | null {
+        const arena = this.miniArena();
+        if (arena) return arena.frame;
         const room = this.secretRoom;
         if (room) {
             const side = DungeonConfig.TILE.TILE_SIZE;

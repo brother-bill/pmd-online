@@ -1925,7 +1925,7 @@ describe('rescues spelled out (#6139 audit)', () => {
             .replace('{{interval}}', String(rule.intervalFloors)).replace('{{poke}}', String(rule.poke)).split('. ');
         expect(where.startsWith(`${panel}, except on every 50th floor`)).toBe(true);
         expect(isPitMiniBossFloor(PIT_BOSS_INTERVAL, { ...rule, enabled: true })).toBe(false);
-        expect(who).toContain(`up to ${pitMiniBossLevel(10) - pitEnemyLevel(10)} levels above the others`);
+        expect(who).toContain(`up to ${pitMiniBossLevel(10) - pitEnemyLevel(10)} levels over what the depth gives`);
         expect(shut).toContain('shut until the mini boss is beaten');
         // Both name what one pays: "an item" is one draw (`BALANCE.pitMiniBoss.items`)
         expect(rule.items).toBe(1);

@@ -2,6 +2,8 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import { TerrainType, Tile } from '../../../../shared/lib/floor-generator';
 import { mixSeed } from '../../../../shared/lib/util/rng';
 import type { GridPosition } from '../../../../shared/types/grid';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
+import type { WorldRect } from '../../../../shared/lib/rendering/room-camera-bounds';
 import type { SecretRoom } from '../secret-room/secret-room-builder';
 
 /**
@@ -23,18 +25,24 @@ import type { SecretRoom } from '../secret-room/secret-room-builder';
 export interface PitMiniArena extends SecretRoom {
     /** Where the mini boss stands: before the stairs, one tile off them. */
     boss: GridPosition;
+    /**
+     * What the camera keeps to, world px: the room and one row of its walls,
+     * as tall as a wide screen's view, so the boss and the stairs are in sight
+     * from the entrance. A taller view sees more of the walls round it.
+     */
+    frame: WorldRect;
 }
 
 const ARENA_SALT = 0x3b0a2e4a;
-/** Enough wall round the room that the camera, which stops at the grid's edge, never shows past it. */
+/** Enough wall round the room that neither an upright phone nor a wide screen sees past it. */
 const WIDTH = 21;
-const HEIGHT = 17;
-const ROOM = { left: 4, right: 16, top: 4, bottom: 12 } as const;
+const HEIGHT = 27;
+const ROOM = { left: 4, right: 16, top: 10, bottom: 16 } as const;
 const MIDDLE = (ROOM.left + ROOM.right) / 2;
 /** Columns either side of the middle that always stay ground: the fight's own width. */
 const CLEAR_COLUMNS = 3;
 /** The last row with a pool or a rock on it: a full party comes in below. */
-const LAST_DRESSED_ROW = ROOM.bottom - 3;
+const LAST_DRESSED_ROW = ROOM.bottom - 2;
 const ROCK_CHANCE = 0.4;
 
 export function buildPitMiniArena(seed: number, { pools }: { pools: boolean }): PitMiniArena {
@@ -64,7 +72,7 @@ export function buildPitMiniArena(seed: number, { pools }: { pools: boolean }): 
     }
 
     if (pools) {
-        const height = between(2, 4);
+        const height = between(2, 3);
         const from = between(ROOM.top + 2, LAST_DRESSED_ROW - height + 1);
         // Against the wall, or a step off it with a way round behind
         const inset = between(0, 1);
@@ -87,7 +95,7 @@ export function buildPitMiniArena(seed: number, { pools }: { pools: boolean }): 
         if (draw() < ROCK_CHANCE && isGround(ROOM.left, y)) dress(0, y, TerrainType.TERRAIN_WALL);
     }
 
-    const spawn: GridPosition = { x: MIDDLE, y: ROOM.bottom - 2 };
+    const spawn: GridPosition = { x: MIDDLE, y: ROOM.bottom - 1 };
     const stairs: GridPosition = { x: MIDDLE, y: ROOM.top };
     const boss: GridPosition = { x: MIDDLE, y: ROOM.top + 2 };
 
@@ -109,5 +117,7 @@ export function buildPitMiniArena(seed: number, { pools }: { pools: boolean }): 
     const stairsTile = tiles[stairs.x][stairs.y];
     stairsTile.spawn_or_visibility_flags.f_stairs = true;
     stairsTile.terrain_flags.f_stairs = true;
-    return { tiles, spawn, stairs, boss, width: WIDTH, height: HEIGHT, treasure: null };
+    const side = DungeonConfig.TILE.TILE_SIZE;
+    const frame: WorldRect = { x: 0, y: (ROOM.top - 1) * side, width: WIDTH * side, height: (ROOM.bottom - ROOM.top + 3) * side };
+    return { tiles, spawn, stairs, boss, frame, width: WIDTH, height: HEIGHT, treasure: null };
 }
