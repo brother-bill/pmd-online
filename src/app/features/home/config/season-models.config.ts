@@ -1,5 +1,6 @@
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
 import { PACKS_URL } from '../../../shared/config/pack-assets';
+import { DECOR_SIZE } from './camp-season-decor.config';
 import { PACK_HOUSES } from './pack-houses.config';
 import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 
@@ -28,6 +29,10 @@ function seasonRow(folder: string, id: string, row: ModelRow | undefined): Model
     return { ...(row ?? { scale: 1, yOffset: 0 }), path: `${PACKS_URL}nature/season/${folder}/${id}.glb`, status: 'shipped', tiered: true, frontYaw: 0 };
 }
 
+/** The scenes a season stands round a camp (`camp-season-decor.config.ts`): each file at its own size, its foot on the ground. */
+export const decorModelId = (id: string): string => `decor_${id}`;
+const DECOR = Object.fromEntries(Object.keys(DECOR_SIZE).map(id => [decorModelId(id), seasonRow('decor', id, undefined)]));
+
 /** The rows with the pack's own house, sign, stall and landmarks: all a camp with no season changes. */
 export function campRegistry(base: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY): Readonly<Record<string, ModelRow>> {
     return {
@@ -35,6 +40,7 @@ export function campRegistry(base: Readonly<Record<string, ModelRow>> = MODEL_RE
         ...Object.fromEntries(ALWAYS.map(id => [id, seasonRow('all', id, base[id])])),
         ...Object.fromEntries(Object.entries(PACK_HOUSES).map(([id, { size, middle }]) => [id, { ...seasonRow('all', id, undefined), scale: size, yOffset: middle }])),
         ...Object.fromEntries(CAMP.map(id => [id, seasonRow('camp', id, base[id])])),
+        ...DECOR,
     };
 }
 
