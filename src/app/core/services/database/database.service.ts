@@ -35,7 +35,7 @@ import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump'
 import { environment } from '../../../../environments/environment';
 import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
 import { clearVerifiedBase } from '../sync/verified-base';
-import { closeRestocksOf, runHoldsRestock } from '../save/pit-restock';
+import { closeAllRestocksOf, closeRestocksOf, runHoldsRestock } from '../save/pit-restock';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import type { PmdPickupsRecord } from '../../../shared/types/records/pickups';
@@ -2051,7 +2051,7 @@ export class DatabaseService {
                     // save's, never the cloud run's to replace: a cloud save
                     // counts it at home (`save/sos-wallet.ts`).
                     const own = docs.find(doc => doc.id === row.dungeonId);
-                    if (own) await closeRestocksOf(pmdStorage, own);
+                    if (own) await closeAllRestocksOf(pmdStorage, own);
                     const holds = own?.walletAtCollapse
                         ? { walletAtCollapse: own.walletAtCollapse, collapseSettlementId: own.collapseSettlementId } : {};
                     await pmdRunState.upsert({ ...row, ...holds, id: row.dungeonId });

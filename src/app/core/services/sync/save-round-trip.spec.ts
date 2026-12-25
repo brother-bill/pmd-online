@@ -56,27 +56,27 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         const REF = { runSeed: 7, floor: 107 };
         const run = (restockFloor?: number) => ({
             id: 'the-pit', dungeonId: 'the-pit', runSeed: 7, floorNumber: 107, belly: 80, status: 'active', rescueJobId: null, mode: 'pit',
-            updatedAt: '2026-12-25T00:00:00.000Z', inventory: restockFloor ? [{ itemKey: 'oran_berry', count: 6 }] : [],
+            updatedAt: '2026-12-25T00:00:00.000Z', inventory: [restockFloor ? { itemKey: 'oran_berry', count: 6 } : { itemKey: 'reviver_seed', count: 4 }],
             pitParty: [{ rosterId: 'a', species: 'Eevee', dexNo: 133, level: 60, xp: 1, moves: ['Tackle'], ...(restockFloor ? { restockFloor } : {}) }],
         });
 
         it.each([
-            ['the run was never saved with the items: they are in the cloud storage', undefined, 6, 0],
-            ['the run was: they are in the cloud run alone', REF.floor, 0, 6],
+            ['the run was never saved with it: the cloud has everything where it was', undefined, { oran_berry: 6 }, { reviver_seed: 4 }],
+            ['the run was: the cloud has it done, both ways', REF.floor, { reviver_seed: 4 }, { oran_berry: 6 }],
         ])('%s', async (_, restockFloor, inStorage, inRun) => {
             await seedStoriedProfile();
             await db.store['pmdStorage'].insert({ itemId: 'oran_berry', qty: 6 });
             await db.store['pmdRunState'].insert(run());
-            expect(await save.takeForPitRestock(REF, [{ itemId: 'oran_berry', qty: 6 }])).toEqual([{ itemId: 'oran_berry', qty: 6 }]);
+            expect(await save.openPitRestock(REF, { take: [{ itemId: 'oran_berry', qty: 6 }], store: [{ itemId: 'reviver_seed', qty: 4 }] })).toBe(true);
             await db.store['pmdRunState'].upsert(run(restockFloor));
 
             const wire = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
             expect(JSON.stringify(wire)).not.toContain('pit.restock');
             await save.importBlob(wire);
 
-            const stored = (await save.getStorage()).reduce((sum, row) => sum + row.qty, 0);
-            const parked = (await db.store['pmdRunState'].findOne('the-pit').exec())?.toJSON() as { inventory: { count: number }[] };
-            expect([stored, parked.inventory.reduce((sum, stack) => sum + stack.count, 0)]).toEqual([inStorage, inRun]);
+            const stored = Object.fromEntries((await save.getStorage()).map(({ itemId, qty }) => [itemId, qty]));
+            const parked = (await db.store['pmdRunState'].findOne('the-pit').exec())?.toJSON() as { inventory: { itemKey: string; count: number }[] };
+            expect([stored, Object.fromEntries(parked.inventory.map(({ itemKey, count }) => [itemKey, count]))]).toEqual([inStorage, inRun]);
         });
     });
 

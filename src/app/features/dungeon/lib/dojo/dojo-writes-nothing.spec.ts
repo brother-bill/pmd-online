@@ -550,7 +550,7 @@ describe('the scene keeps the dojo out of every write path', () => {
     });
 
     it('turns recruitment off, so no bout can write the roster', () => {
-        expect(source).toMatch(/onWildRecruit\s*=\s*this\.run\.isPit\(\)\s*\|\|\s*this\.run\.isDojo\(\)/);
+        expect(source).toMatch(/onWildRecruit\s*=\s*this\.run\.isDojo\(\)/);
     });
 
     it('cannot glue a held item onto a roster Pokémon (doc 30 §1.4)', () => {
