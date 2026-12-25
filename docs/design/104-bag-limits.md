@@ -1,9 +1,9 @@
 # 104. Bag limits: a limit for each item, a bigger bag early on, and a restock in the Pit
 
 _Provenance: **approved by the owner on 2026-12-24, all six recommendations**
-("these all look good, go with recommended"); nothing here is built yet. A
-plan written by an automated job (fleet job 11698, 2026-12-24). The direction
-is the owner's (2026-12-23 and 24, from a Discord thread): different limits for
+("these all look good, go with recommended"); §10 marks what is
+built, all of it behind the switch of §8. A plan written by an automated job
+(fleet job 11698, 2026-12-24). The direction is the owner's (2026-12-23 and 24, from a Discord thread): different limits for
 different items, starting with what most players hold a lot of; storage keeps
 its stacks; "increase bag inventory size for lower tiers, but lower the
 amount of items you can stack"; and "maybe restocking every 100F would be
@@ -234,13 +234,28 @@ today's rule, and the limits bound what it can bring.
 **On the floor.** At the limit, an item stays where it is with one line in the
 log. The "bag is full" question is not asked, because swapping out something
 else would not help. From a bigger pile, the player takes what fits and the
-rest stays.
+rest stays. As built (`bag-pickup.ts`):
+
+- **A ware on Kecleon's carpet or Ursaring's shelf** is one stack at one
+  price, so it is sold whole or not at all.
+- **A full bag with room under the limit** still asks. If the swap is for a
+  pile bigger than the limit, the rest stays on its tile and the stack put
+  down goes on the next free one.
+- **A partner** that phases into a buried item, or whose Pickup finds one, at
+  the limit leaves it without a line, as it does with a full bag.
+- **A held item** at its limit stays on its holder when it is taken off or
+  swapped out.
+- **A run parked on that floor** does not get the rest of a pile back. The
+  floor is built again from its seed, which knows only whole piles.
 
 **In co-op.** Each player has their own bag and limits, and no message
 carries a bag. A player at a limit asks for no pickup, so a teammate can take
 the item. Something thrown to a player who is at the limit lands on the
 floor. During the update a player on the old build still carries 99; nothing
-breaks for either side.
+breaks for either side. Taking part of a pile is one claim that says how many
+copies are left. The host answers with the claim and the rest together, so
+nobody can take the pile in between, and a refusal undoes the whole take
+(doc 10 §2).
 
 **A trap that spoils food** still turns an item into Grimy Food when there
 are already 10.
@@ -393,9 +408,9 @@ neither the bag sizes nor the limits.
 |---|---|---|
 | `server-bag` | The server learns the new bag sizes (§4) | none |
 | `bigger-bags` | The game's new bag sizes. Live as soon as it ships | `server-bag` |
-| `bag-rule` | The table (§3), the switch, the counting, and a pile over its limit is never cut | none |
-| `deliveries` | Rewards, trades, purchases and a run's bag split between the bag and storage | `bag-rule` |
-| `floor-pickups` | What happens at a limit on a dungeon floor | `bag-rule` |
+| `bag-rule` | The table (§3), the switch, the counting, and a pile over its limit is never cut. Built | none |
+| `deliveries` | Rewards, trades, purchases and a run's bag split between the bag and storage (#7897). Built | `bag-rule` |
+| `floor-pickups` | What happens at a limit on a dungeon floor (#7745). Built | `bag-rule` |
 | `town-and-text` | The town bag's move to storage and its message, "10 at most", the wiki | `deliveries` |
 | `pit-rules` | Where the restock is, the once-only move out of storage, and a resume that leaves the town bag in town | `deliveries` |
 | `restock-room` | Kangaskhan, her dialog and the party's wait | `pit-rules` |
@@ -452,6 +467,7 @@ All of them wait behind the switch (`town-and-text`, §10). The numbers in
 
 ## Open items
 
-- none (approved, not built: §10's ten tickets were proposed on 2026-12-24 with this doc, and each replaces its part of this line with its number when it lands)
+- #7745 done: what happens at a limit on a dungeon floor, alone and in a party (§7).
+- none (approved, partly built: §10's ten tickets were proposed on 2026-12-24 with this doc, and each replaces its part of this line with its number when it lands)
 - none (outside this plan, proposed as a ticket of its own: a Pit run parked past floor 999 is left out when a cloud save is restored, bag included, because `RUN_LOADOUT_LIMITS.maxFloor` is 999)
 - #7533: the server's copy of the 99, once the runs parked before the change have ended (§8).

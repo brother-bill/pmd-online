@@ -200,6 +200,8 @@ export interface EventMap {
         missionId?: string;
         /** It lay on this player's floor alone (`TileState.hasItem.own`): a party has nothing to claim. */
         own?: true;
+        /** `count` came off a bigger pile, up to the bag's limit, and this many still lie there. */
+        left?: number;
     };
     [AppEvents.MONSTER_HOUSE_TRIGGERED]: { x: number; y: number };
     /** Poké value of the goods walked off with (the run-end penalty rides it). */
@@ -337,7 +339,8 @@ export interface EventMap {
     [AppEvents.TRAP_DESTROYED]: { x: number; y: number; trapType: string };
     [AppEvents.TRAP_SPENT]: { x: number; y: number; trapType: string };
     [AppEvents.FLOOR_ITEMS_CONSUMED]: {
-        tiles: { x: number; y: number; itemKey: string; count: number; own?: true }[];
+        /** `left`: `count` came off a bigger pile, and this many still lie there (`ITEM_PICKED_UP`). */
+        tiles: { x: number; y: number; itemKey: string; count: number; own?: true; left?: number }[];
         /** A wild Pokémon took them, so nobody on the team received anything. */
         byWild?: true;
         /** `pickup`: an ally's Pickup ability took them, or a wild the

@@ -59,6 +59,31 @@ export function isFloorsOwnDrop(state: FloorDropCount, drop: { itemKey: string; 
         (state.spawnedDrops ?? 0) < (state.defeatedEnemies.length + 1) * BALANCE.partyGoods.floorDropsPerFoe;
 }
 
+/**
+ * Whether `left` copies can be what is left of a pile the floor made itself.
+ * The ledger has no entry for seeded loot, so its size is only known from
+ * what a floor lays: a few of a throwing item, one of anything else.
+ */
+export function floorLeaves(itemKey: string, left: number): boolean {
+    return getItemDef(itemKey)?.category === 'throwable' && left < BALANCE.floorThrowablePile.max;
+}
+
+/**
+ * Whose goods the rest of a pile is once `leftBy` took part of it (doc 104
+ * §7): whoever the pile's were, never the taker's, or a teammate picking up
+ * the floor's own loot would spend their daily limit on it. A leftover that
+ * cannot have come from the pile on the tile counts as the taker's goods.
+ */
+export function leftoverMark(
+    pile: (FloorGoodsMark & { count: number; by?: string }) | undefined,
+    rest: { itemKey: string; count: number; leftBy: string },
+): { from: string } | { spawned: true } {
+    if (pile?.by !== rest.leftBy || pile.itemKey !== rest.itemKey) return { from: rest.leftBy };
+    if (pile.from !== undefined) return { from: pile.from };
+    const own = pile.spawned ? rest.count < pile.count : floorLeaves(rest.itemKey, rest.count);
+    return own ? { spawned: true } : { from: rest.leftBy };
+}
+
 /** Whether this drop may reach another player's floor at all. */
 export function mayCrossFloors(state: FloorDropCount, drop: { itemKey: string; spawned?: boolean }): boolean {
     return isFloorsOwnDrop(state, drop) || isTradeable(drop.itemKey);

@@ -47,6 +47,7 @@ import {
     upsertPeer,
     presenceSweepVerdict,
     CO_OP_TEAM,
+    SEED_INSTANCE,
 } from '../lib/floor-state';
 import type {
     EnemyLiveState,
@@ -1020,7 +1021,7 @@ export class FloorSyncService {
      */
     private readonly pendingClaims = new Map<
         string,
-        { at: GridPos; itemKey: string; count: number; missionId?: string; kept: boolean }
+        { at: GridPos; itemKey: string; count: number; missionId?: string; kept: boolean; left?: number }
     >();
     /**
      * The name each dropper showed when their item landed: they may have left
@@ -1254,8 +1255,17 @@ export class FloorSyncService {
      * `catchIt` is set when the item was thrown to US (doc 06 §3.6): once it
      * is on our floor, we pick it up. `byPeerId` dropped it: a thrown item
      * is reported at the thrower's landing, which may be before ours.
+     * `leftover`: nobody dropped it. It is the rest of a pile somebody took
+     * part of, ourselves included (`itemDropped.leftBy`).
      */
-    onPeerItemDropped?: (at: GridPos, itemKey: string, count: number, catchIt: boolean, byPeerId: string) => void;
+    onPeerItemDropped?: (
+        at: GridPos,
+        itemKey: string,
+        count: number,
+        catchIt: boolean,
+        byPeerId: string,
+        leftover?: boolean,
+    ) => void;
     /**
      * Goods out of another player's bag are ours now: our claim on them won
      * (doc 100 §4.8). Once per pickup, and never for the floor's own loot,
@@ -2753,14 +2763,20 @@ export class FloorSyncService {
      * Remembered with the FULL picked-up count, because a lost race must
      * roll back the whole stack/pile rather than one unit, and with the time
      * it went out so an unanswered claim can be re-sent.
+     *
+     * `left`: we took `count` of a bigger pile, up to our bag's limit, and
+     * this many still lie there (doc 104 §7). One claim settles both halves:
+     * the host hands us ours and re-stocks the tile in the same batch, or
+     * refuses, and then we took nothing.
      */
     claimItem(
         at: GridPos,
         itemKey: string,
         count = 1,
         missionId?: string,
-        { consumed = false, kept = false }: {
+        { consumed = false, kept = false, left }: {
             consumed?: boolean;
+            left?: number;
             /** It went into our bag or one of our team's hands, so a win counts as received. */
             kept?: boolean;
         } = {},
@@ -2780,14 +2796,27 @@ export class FloorSyncService {
             count,
             missionId,
             kept,
+            ...(left !== undefined ? { left } : {}),
         });
+        const seen = this.state && floorItemAt(this.state, at)?.id;
         this.submitIntent({
             kind: 'claimItem',
             at,
             itemKey,
             missionId,
             consumed: consumed ? true : undefined,
+            ...(left !== undefined ? { left } : {}),
+            ...(BALANCE.bagLimits.enabled ? { seen: seen ?? SEED_INSTANCE } : {}),
         });
+    }
+
+    /**
+     * We took part of the pile on `at` and the host has not answered yet. The
+     * rest is not ours to take until it has: a second claim could not say
+     * which pile it means, and a refusal would have two takes to undo.
+     */
+    leftoverPending(at: GridPos): boolean {
+        return this.pendingClaims.get(tileKey(at))?.left !== undefined;
     }
 
     /** Is a `claimItem` of ours for `at` still in the outbox, so the host has not acknowledged it? */
@@ -2822,14 +2851,14 @@ export class FloorSyncService {
         return copies;
     }
 
-    /** Our claim on `item` won: report it if it was another player's. */
-    private noteGoodsTaken(item: FloorItemInstance): void {
+    /** Our claim on `item` won: report the `count` we took if it was another player's. */
+    private noteGoodsTaken(item: FloorItemInstance, count = item.count): void {
         if (!isPlayerGoods(item) || item.from === this.session.selfId) return;
         const from = item.from ?? '';
         this.onGoodsTaken?.({
             how: item.caughtBy === this.session.selfId ? 'throw' : 'floor',
             item: item.itemKey,
-            count: item.count,
+            count,
             from: this.session.peers().find(peer => peer.peerId === from)?.name ?? this.dropperNames.get(from) ?? '',
         });
     }
@@ -2855,6 +2884,18 @@ export class FloorSyncService {
         // Claims we were still chasing are settled by the ledger now.
         for (const [key, pending] of [...this.pendingClaims]) {
             const item = this.state.items[key];
+            if (item?.leftBy !== undefined && item.by === undefined && !this.claimQueued(pending.at)) {
+                // Our claim was ordered in what the snapshot replaced, and a
+                // partial take has re-stocked the tile since: ours, or the
+                // one that beat us to it.
+                this.pendingClaims.delete(key);
+                if (item.leftBy !== this.session.selfId) {
+                    this.onClaimRejected?.({ ...pending.at }, pending.itemKey, pending.count);
+                } else if (pending.kept) {
+                    this.noteGoodsTaken(item, pending.count);
+                }
+                continue;
+            }
             if (item?.by === undefined) continue;
             this.pendingClaims.delete(key);
             if (item.by !== this.session.selfId) {
@@ -3961,7 +4002,14 @@ export class FloorSyncService {
             const onTile = floorItemAt(before, event.body.at);
             const current = onTile === undefined || onTile.id === event.body.instanceId;
             this.pendingClaims.delete(key);
-            if (mine && pending?.kept && onTile !== undefined && current) this.noteGoodsTaken(onTile);
+            if (mine && pending?.kept && onTile !== undefined && current) {
+                this.noteGoodsTaken(onTile, pending.left === undefined ? onTile.count : pending.count);
+            }
+            if (mine && pending?.left !== undefined && event.body.left === undefined) {
+                // An older host gave us the whole pile. The rest is ours to
+                // lay down again, or no other floor would ever show it.
+                this.reportItemDropped(event.body.at, pending.itemKey, pending.left);
+            }
             if (!mine) {
                 if (pending !== undefined) {
                     this.onClaimRejected?.(event.body.at, pending.itemKey, pending.count);
@@ -4285,8 +4333,13 @@ export class FloorSyncService {
             });
         }
         // Everyone EXCEPT the dropper materializes it (they already have it
-        // on their own floor from the local trap/swap)
-        if (event.body.kind === 'itemDropped' && event.body.byPeerId !== this.session.selfId) {
+        // on their own floor from the local trap/swap). The rest of a pile
+        // (`leftBy`) was dropped by nobody and is laid on every floor: the
+        // taker's shows it already, and the ledger's count is the true one.
+        if (
+            event.body.kind === 'itemDropped' &&
+            (event.body.byPeerId !== this.session.selfId || event.body.leftBy !== undefined)
+        ) {
             const { byPeerId, at } = event.body;
             const dropper = this.session.peers().find(peer => peer.peerId === byPeerId);
             if (dropper) this.dropperNames.set(byPeerId, dropper.name);
@@ -4300,6 +4353,7 @@ export class FloorSyncService {
                     event.body.count ?? 1,
                     event.body.catcherPeerId === this.session.selfId,
                     byPeerId,
+                    ...(event.body.leftBy !== undefined ? [true] : []),
                 );
             } else {
                 mplog('event', `drop of ${event.body.itemKey} from ${sid(byPeerId)} not laid: it can't change hands`);

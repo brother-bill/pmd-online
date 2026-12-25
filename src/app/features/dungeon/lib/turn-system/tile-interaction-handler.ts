@@ -6,6 +6,7 @@ import type { KeeperKind } from '../../config/secret-bazaar.config';
 import { commitShopTheft, owedWareLiesAt } from '../kecleon-shop';
 import { emitColumn } from '../sheets/column-vfx';
 import { chance } from '../../../../shared/lib/util/rng';
+import { atLimitLine, bagAdd, bagPickup, leftoverLine, limitParams, type BagPickup } from './bag-pickup';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
@@ -244,7 +245,9 @@ export class TileInteractionHandler {
     /**
      * The item lying on the leader's tile: a ware held for purchase, a Poké
      * pile, a bag add, or the full-bag prompt's `full-bag` (the engine runs
-     * the swap). Null when there is nothing to take.
+     * the swap). Null when there is nothing to take, or nothing the item's
+     * bag limit admits: at the limit it stays, with a line and no question,
+     * and of a bigger pile what does not fit stays (doc 104 §7).
      */
     private pickUpTileItem(
         tileState: TileState,
@@ -284,15 +287,26 @@ export class TileInteractionHandler {
             });
             return { type: 'item', itemKey };
         }
-        if (!this.store.addToInventory(itemKey, count)) {
+        const pickup = bagPickup(this.store, itemKey, count, { missionId, wanted: context.jobWantsItem?.(itemKey) });
+        const { take, left } = pickup;
+        if (take === 0) {
+            context.addMessage(atLimitLine(itemKey));
+            return null;
+        }
+        if (!bagAdd(this.store, itemKey, pickup)) {
             // Full bag → swap/leave prompt handled by the turn engine (doc 06 §3.1)
             return { type: 'full-bag', itemKey, itemCount: count, missionId };
         }
-        this.dungeonState.pickUpItem(pos.x, pos.y);
-        if (shopPrice !== undefined) this.store.bookStolenWare?.(shopPrice);
+        if (left > 0) this.dungeonState.takeFromPile(pos.x, pos.y, take);
+        else this.dungeonState.pickUpItem(pos.x, pos.y);
+        if (shopPrice !== undefined) {
+            const still = left > 0 ? this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem?.shopPrice ?? 0 : 0;
+            this.store.bookStolenWare?.(shopPrice - still);
+        }
         context.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem(itemKey) });
+        if (left > 0) context.addMessage(leftoverLine(itemKey, left));
         EventBus.emit(AppEvents.ITEM_PICKED_UP, {
-            x: pos.x, y: pos.y, itemKey, count, missionId, ...own,
+            x: pos.x, y: pos.y, itemKey, count: take, missionId, ...own, ...(left > 0 ? { left } : {}),
         });
         return { type: 'item', itemKey };
     }
@@ -305,7 +319,8 @@ export class TileInteractionHandler {
      * and the same `ITEM_PICKED_UP` as a floor pickup, so the scene's claim
      * (`floorSync.claimItem`) arbitrates it in a party unchanged.
      *
-     * A full bag leaves it buried, with the step-over line. There is no
+     * A full bag leaves it buried, with the step-over line, and so does the
+     * item's bag limit, with its own. There is no
      * swap: a swap would put the dropped stack on a wall tile, where nobody
      * but a phaser could ever reach it.
      *
@@ -321,13 +336,19 @@ export class TileInteractionHandler {
         const buried = tileState.hasBuriedItem;
         if (!buried || !traversalOf(entity.stats).walls) return null;
         const { itemKey, count } = buried;
+        const pickup = this.buriedPickup(itemKey, count, context);
+        const { take, left } = pickup;
         if (itemKey === POKE_MONEY_ITEM_ID) {
             this.dungeonState.takeBuriedItem(pos.x, pos.y);
             this.store.earnRunMoney(count);
             context.addMessage('dungeon.log.tile.poke-picked-up', { amount: count });
-        } else if (this.store.addToInventory(itemKey, count)) {
-            this.dungeonState.takeBuriedItem(pos.x, pos.y);
+        } else if (take === 0) {
+            context.addMessage(atLimitLine(itemKey));
+            return { type: 'none' };
+        } else if (bagAdd(this.store, itemKey, pickup)) {
+            this.takeOutOfWall(pos, take, left);
             context.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem(itemKey) });
+            if (left > 0) context.addMessage(leftoverLine(itemKey, left));
         } else {
             context.addMessage('dungeon.log.bag.full-stepped-over', {
                 item: itemDisplayName(itemKey),
@@ -336,8 +357,21 @@ export class TileInteractionHandler {
             });
             return { type: 'none' };
         }
-        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, {
+            x: pos.x, y: pos.y, itemKey, count: take, ...(left > 0 ? { left } : {}),
+        });
         return { type: 'item', itemKey };
+    }
+
+    /** `bagPickup` for what is in a wall. A Poké pile never enters the bag, so it is taken whole. */
+    private buriedPickup(itemKey: string, count: number, context: TurnEngineContext): BagPickup {
+        if (itemKey === POKE_MONEY_ITEM_ID) return { take: count, left: 0, quest: false };
+        return bagPickup(this.store, itemKey, count, { wanted: context.jobWantsItem?.(itemKey) });
+    }
+
+    private takeOutOfWall(pos: GridPosition, take: number, left: number): void {
+        if (left > 0) this.dungeonState.takeFromPile(pos.x, pos.y, take);
+        else this.dungeonState.takeBuriedItem(pos.x, pos.y);
     }
 
     /**
@@ -360,8 +394,9 @@ export class TileInteractionHandler {
      * the rock and it comes out holding what was in there). The only pickup
      * an ally makes: allies still walk past floor items. Same
      * `ITEM_PICKED_UP` as the leader's, so a party claims it the same way.
-     * A full bag leaves it buried, and says nothing: the ally did not choose
-     * to stand there, and the leader's own step-over line is for the leader.
+     * A full bag, or the item's bag limit, leaves it buried and says nothing:
+     * the ally did not choose to stand there, and the leader's own lines are
+     * for the leader.
      * Null when there is nothing to take, so the trap check runs instead.
      */
     private allyTakesBuriedItem(
@@ -373,6 +408,8 @@ export class TileInteractionHandler {
         const buried = this.dungeonState.getBuriedItemAt(pos.x, pos.y);
         if (!buried) return null;
         const { itemKey, count } = buried;
+        const pickup = this.buriedPickup(itemKey, count, context);
+        const { take, left } = pickup;
         if (itemKey === POKE_MONEY_ITEM_ID) {
             this.dungeonState.takeBuriedItem(pos.x, pos.y);
             this.store.earnRunMoney(count);
@@ -380,16 +417,19 @@ export class TileInteractionHandler {
                 name: who(entity),
                 amount: count,
             });
-        } else if (this.store.addToInventory(itemKey, count)) {
-            this.dungeonState.takeBuriedItem(pos.x, pos.y);
+        } else if (take > 0 && bagAdd(this.store, itemKey, pickup)) {
+            this.takeOutOfWall(pos, take, left);
             context.addMessage('dungeon.log.tile.ally-picked-up', {
                 name: who(entity),
                 item: indefiniteItem(itemKey),
             });
+            if (left > 0) context.addMessage(leftoverLine(itemKey, left));
         } else {
             return { type: 'none' };
         }
-        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, {
+            x: pos.x, y: pos.y, itemKey, count: take, ...(left > 0 ? { left } : {}),
+        });
         return { type: 'item', itemKey };
     }
 
@@ -455,7 +495,9 @@ export class TileInteractionHandler {
      * No full-bag SWAP here, unlike floor loot: trading one of your stacks
      * onto a shop tile would either gift Kecleon an item or mint one out of
      * his shelf, depending on which way the price went. A full bag simply
-     * cannot pick the ware up.
+     * cannot pick the ware up. Nor can a bag that the ware would take over
+     * the item's limit: he sells a tile's stack whole, at one price, so none
+     * of it is taken (doc 104 §7).
      */
     private holdShopItem(
         pos: GridPosition,
@@ -466,6 +508,10 @@ export class TileInteractionHandler {
         own: { own?: true },
     ): TileInteractionResult {
         const itemName = itemConfigOf(itemKey)?.name ?? itemKey;
+        if (bagPickup(this.store, itemKey, count).left > 0) {
+            context.addMessage('dungeon.log.shop.at-limit', limitParams(itemKey));
+            return { type: 'none' };
+        }
         if (!this.store.addToInventory(itemKey, count)) {
             context.addMessage('dungeon.log.shop.bag-full');
             return { type: 'none' };

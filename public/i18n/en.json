@@ -20442,6 +20442,7 @@
             "shop": {
                 "thief": "Kecleon: “Thief! Thief!”",
                 "bag-full": "Kecleon: “Your bag is full, friend! Make some room first.”",
+                "at-limit": "Kecleon: “That's too many for your bag, friend! It holds {{max}} of the {{item}} at most.”",
                 "held-for-purchase": "You picked up the {{item}}. Kecleon wants {{amount}} Poké for it.",
                 "checkout": "Kecleon: “Leaving with the {{items}}? That'll be {{amount}} Poké!”",
                 "paid": "Paid {{amount}} Poké. Kecleon: “Thank you kindly!”",
@@ -20730,6 +20731,7 @@
                 "throw-caught": "{{name}} caught the {{item}}!",
                 "throw-passed": "The {{item}} flew to {{name}}!",
                 "catch-bag-full": "The bag is full ({{used}}/{{max}})! The {{item}} fell to the ground.",
+                "catch-at-limit": "The {{item}} fell to the ground: the bag holds {{max}} at most.",
                 "heal-hp": "{{name}} ate the {{item}}! Restored {{amount}} HP.",
                 "heal-belly": "{{name}} ate the {{item}}! Belly restored by {{amount}}.",
                 "max-belly-raised": "Max Belly rose by {{amount}}!",
@@ -20776,7 +20778,9 @@
                 "gave-held": "Gave the {{item}} to {{name}}.",
                 "took-held": "Took the {{item}} back from {{name}}.",
                 "take-bag-full": "The bag is full ({{used}}/{{max}}), so the {{item}} stays with {{name}}. Give {{name}} an item from the bag to swap it out instead.",
+                "take-at-limit": "The {{item}} stays with {{name}}: the bag holds {{max}} at most.",
                 "give-bag-full": "The bag is full ({{used}}/{{max}}), so {{name}} can't swap the {{held}} for the {{item}}. Make room in the bag first.",
+                "give-at-limit": "{{name}} can't swap the {{held}} for the {{item}}: the bag holds {{max}} of the {{held}} at most.",
                 "take-nothing": "{{name}} isn't holding anything.",
                 "revived": "The {{item}} activated! {{name}} was revived!",
                 "target-gone": "That Pokémon isn't here to use it on!",
@@ -21167,6 +21171,8 @@
             },
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
+                "at-limit": "The {{item}} stays where it is: your bag holds {{max}} at most.",
+                "left-rest": "Left behind: {{item}} ×{{count}}. Your bag holds {{max}} at most.",
                 "swapped": "Swapped the {{dropped}} for the {{item}}!",
                 "sticky": "The {{item}} is stuck to your bag! A Cleanse Orb or leaving the dungeon frees it."
             },
@@ -21324,6 +21330,7 @@
                 "escaped": "You step through, everything still in your bag. ({{amount}} Poké)",
                 "no-such-ware": "Ursaring has nothing like that.",
                 "bag-full": "Ursaring: “No room in that bag of yours.”",
+                "at-limit": "Ursaring: “Your bag holds {{max}} of the {{item}} at most. No sale.”",
                 "bought": "You bought the {{item}}. ({{amount}} Poké)",
                 "sold-out": "Ursaring: “The {{item}} is sold. That was all I had.”",
                 "stuck": "It is stuck fast to your bag.",
@@ -21358,7 +21365,8 @@
                 },
                 "own-floor": "Only you can see the {{item}} here. It can't be handed to a teammate.",
                 "goods-limit": "You've already taken {{max}} items from other players today, so the {{item}} stays on the floor.",
-                "goods-limit-room": "The {{item}} stays on the floor: there are {{count}} here, and today you can still take {{room}} from other players."
+                "goods-limit-room": "The {{item}} stays on the floor: there are {{count}} here, and today you can still take {{room}} from other players.",
+                "rest-pending": "The rest of the {{item}} can't be picked up just yet. Try again in a moment."
             },
             "rescue": {
                 "unavailable": "The guild could not be reached to confirm it. It will be confirmed and turned in for you when the guild answers.",
@@ -21459,7 +21467,8 @@
             "trawl": {
                 "kept": "Trawl: you kept {{item}}.",
                 "kept-none": "Trawl: you kept nothing.",
-                "left-full": "Your bag is full ({{used}}/{{max}})! The {{item}} lies at your feet."
+                "left-full": "Your bag is full ({{used}}/{{max}})! The {{item}} lies at your feet.",
+                "left-at-limit": "The {{item}} lies at your feet: your bag holds {{max}} at most."
             },
             "fish": {
                 "no-water": "There's no water beside you to fish in.",
