@@ -87,6 +87,14 @@ describe('itemIconChain', () => {
         expect(itemIconChain('plain_seed')).toEqual([{ path: `item/${getItemDef('plain_seed')!.texture}.png`, strip: false }]);
     });
 
+    it("draws the Life Seed's own picture, with the blue seed behind it, and gives no other item an `icon`", () => {
+        expect(itemIconChain('life_seed')).toEqual([
+            { path: 'item/Seed_Life.None.png', strip: false },
+            { path: 'item/Seed_Blue.None.png', strip: false },
+        ]);
+        expect(Object.values(ITEM_REGISTRY).filter(def => def.icon).map(def => def.id)).toEqual(['life_seed']);
+    });
+
     it('has nothing for an id the registry does not know', () => {
         expect(itemIconChain('no_such_item')).toEqual([]);
         expect(hasItemIcon('no_such_item')).toBe(false);

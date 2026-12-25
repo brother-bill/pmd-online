@@ -1,4 +1,5 @@
 import { getDish } from '../../../../shared/config/cafe/recipes.config';
+import { dayDishes } from '../../config/restaurant/days.config';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { lostLimit, runDay } from '../../lib/kitchen/kitchen-run';
 import type { RestaurantPayout } from '../../lib/economy/restaurant-records';
@@ -24,8 +25,8 @@ export interface RestaurantResultsData {
 
 export interface RestaurantResultsSummary {
     blueprintKey: string;
-    /** Served per dish, menu order, zero rows kept (a dish nobody ordered says so). */
-    dishes: { nameKey: string; count: number }[];
+    /** Served per dish: what the day had on order, in menu order with zero rows kept (a dish nobody ordered says so), then anything else served. */
+    dishes: { id: string; nameKey: string; count: number }[];
     served: number;
     lost: number;
     burnt: number;
@@ -45,6 +46,16 @@ export interface RestaurantResultsRun {
     status: 'on' | 'lost' | 'complete' | 'retired';
     /** Tomorrow's day and its title — the line that makes planning planning. */
     tomorrow: { day: number; titleKey: string } | null;
+}
+
+/**
+ * The day's dishes, not the run's menu: day 1 serves steaks, which are on no
+ * menu, and nothing of the three dishes that are (`dayDishes`).
+ */
+function servedDishes(state: KitchenState): string[] {
+    const onOrder = state.run ? dayDishes(runDay(state.run), state.menu) : state.menu;
+    const extra = Object.keys(state.score.perDish).filter(id => state.score.perDish[id] > 0 && !onOrder.includes(id));
+    return [...onOrder, ...extra];
 }
 
 export function resultsSummary(state: KitchenState, blueprintKey: string): RestaurantResultsSummary {
@@ -67,7 +78,8 @@ export function resultsSummary(state: KitchenState, blueprintKey: string): Resta
     }
     return {
         blueprintKey,
-        dishes: state.menu.map(id => ({
+        dishes: servedDishes(state).map(id => ({
+            id,
             nameKey: getDish(id)?.nameKey ?? id,
             count: state.score.perDish[id] ?? 0,
         })),

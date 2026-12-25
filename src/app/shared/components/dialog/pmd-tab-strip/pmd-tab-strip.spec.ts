@@ -423,10 +423,58 @@ describe('PmdTabStripComponent', () => {
         await settle();
         expect(fixture.componentInstance.tab()).toBe('sell');
         expect(document.activeElement).toBe(tabs()[1]);
-        // A rail has a line per tab already, and never scrolls.
+        // A rail has a line per tab already: no sideways scroller.
         fixture.componentInstance.vertical.set(true);
         await settle();
         expect(host.querySelector('lib-game-scroll-strip')).toBeNull();
+    });
+
+    it('overflow="scroll" on a rail: the tablist scrolls in its own box, and the selected tab is kept in view', async () => {
+        const host = fixture.componentInstance;
+        host.vertical.set(true);
+        await settle();
+        const list = () => root().querySelector<HTMLElement>('[role="tablist"]')!;
+        // By default a rail is as tall as its tabs.
+        expect(list().classList).not.toContain('rail-scrolls');
+
+        const seen: string[] = [];
+        const original = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function (this: Element) {
+            seen.push(this.id);
+        };
+        try {
+            host.overflow.set('scroll');
+            await settle();
+            expect(list().classList).toContain('rail-scrolls');
+            // The cues stay outside what scrolls.
+            expect(list().querySelector('lib-game-glyph')).toBeNull();
+            // Picked by the host, with focus nowhere near the strip.
+            host.tab.set('sell');
+            await settle();
+            expect(seen.at(-1)).toBe(selected().id);
+
+            // ▾ while there are tabs past the bottom edge, ▴ past the top:
+            // decoration, and outside the tablist, which owns only tabs.
+            const cues = () => [...root().querySelectorAll('.rail-more')].map(el => el.textContent!.trim());
+            expect(cues()).toEqual([]);
+            const scroll = async (scrollTop: number) => {
+                for (const [name, value] of Object.entries({ scrollHeight: 200, clientHeight: 100, scrollTop })) {
+                    Object.defineProperty(list(), name, { value, configurable: true });
+                }
+                list().dispatchEvent(new Event('scroll'));
+                await settle();
+            };
+            await scroll(0);
+            expect(cues()).toEqual(['▾']);
+            await scroll(50);
+            expect(cues()).toEqual(['▴', '▾']);
+            await scroll(100);
+            expect(cues()).toEqual(['▴']);
+            expect(root().querySelector('.rail-more')!.getAttribute('aria-hidden')).toBe('true');
+            expect(list().querySelector('.rail-more')).toBeNull();
+        } finally {
+            Element.prototype.scrollIntoView = original;
+        }
     });
 
     it('keeps focus on the selected tab when the strip changes shape under it (nightly e2e 2026-12-08)', async () => {

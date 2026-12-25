@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
@@ -127,7 +127,8 @@ export class BufferedActionIndicatorComponent {
     });
 
     constructor() {
-        let heardCancel = 0;
+        // A cancel from before this chip was drawn has been said already.
+        let heardCancel = untracked(() => this.actions.cancelled())?.seq ?? 0;
         effect(() => {
             const buffered = this.actions.buffered();
             const cancelled = this.actions.cancelled();

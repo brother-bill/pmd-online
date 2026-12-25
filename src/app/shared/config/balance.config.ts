@@ -665,6 +665,10 @@ export const BALANCE = {
      * raise it with that in mind.
      */
     partyMaxPlayers: PARTY_MAX_PLAYERS,
+    /** The dungeon's party panel draws a teammate's full card up to this many teammates, small ones past it (`party-fit.ts`). */
+    partyFullCardsMax: 4,
+    /** The party panel's head gives up room while its list shows fewer teammates than this at once (`party-fit.ts`). */
+    partyListMinRows: 3,
     /**
      * The party cap (`partyMaxPlayers`, enforced in `party-session.service.ts`): how long a
      * joiner counts as ARRIVING after opening the room. An arrival honours a
@@ -7194,10 +7198,10 @@ export const BALANCE = {
 
         // ─── The player's own Pokémon in the draft (doc 64 §15), `colosseum-own.ts` ───
         /**
-         * The launch switch (`ColosseumRunService.ownOpen`), off until the
-         * launch ticket. A run that already took one plays on either way.
+         * The launch switch (`ColosseumRunService.ownOpen`), on since
+         * 2026-12-24. A run that already took one plays on either way.
          */
-        ownPokemonOpen: false as boolean,
+        ownPokemonOpen: true as boolean,
         /** How many of their own a run may take (RM-2). Asked at the pick only, so lowering it breaks no run in progress. */
         ownPerRun: 1,
         /**

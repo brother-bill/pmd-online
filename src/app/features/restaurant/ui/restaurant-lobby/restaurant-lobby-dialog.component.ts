@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, effect, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantLobbyService } from '../../services/restaurant-lobby.service';
@@ -21,6 +21,8 @@ import type { BlueprintDef } from '../../config/restaurant/blueprints';
 import type { KitchenAssists, KitchenRunSetup } from '../../lib/kitchen/kitchen-machine';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
+import { openTabAtTop } from '../dialog-top';
+import { CafeDishArtComponent } from '../dish-art/cafe-dish-art.component';
 import { ASSIST_ROWS } from '../assists/assist-rows';
 import { RestaurantAssistsComponent } from '../assists/restaurant-assists.component';
 import { RestaurantSignFieldComponent } from '../sign/restaurant-sign-field.component';
@@ -64,6 +66,9 @@ type AssistKey = keyof KitchenAssists;
  *   opens it; an uncookable one says so; a disabled Propose/Start/Solo has
  *   the draft's problem printed beside it (`configProblem`). State is text
  *   plus a glyph — never colour alone (1.4.1).
+ * - **One filled button**: Solo, Start for the table's host, Ready for
+ *   everybody else at it. The footer stays in view on a phone
+ *   (`pinFooter`), and the frame's X, B and Escape are the ways out.
  * - **The status line is a polite live region**: a chef readying, a veto
  *   landing and the card changing are announced where they happen.
  *
@@ -74,18 +79,19 @@ type AssistKey = keyof KitchenAssists;
     selector: 'app-restaurant-lobby-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent, RestaurantAssistsComponent, RestaurantSignFieldComponent],
+    imports: [CafeDishArtComponent, LibGameButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent, RestaurantAssistsComponent, RestaurantSignFieldComponent],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.restaurant.lobby.title')" scroll="body">
-            <h2 class="title" pmdDialogHeader>{{ t('story.restaurant.lobby.title') }}</h2>
-            <app-pmd-tab-strip
-                #strip="pmdTabStrip"
-                class="tabs"
-                pmdDialogHeader
-                [tabs]="tabs()"
-                [selected]="tab()"
-                (selectedChange)="tab.set($event)"
-                [ariaLabel]="t('story.restaurant.lobby.title')" />
+        <app-pmd-dialog-frame [label]="t('story.restaurant.lobby.title')" scroll="body" [pinFooter]="true">
+            <div class="heading-line" pmdDialogHeader data-pmd-frame-split>
+                <h2 class="title">{{ t('story.restaurant.lobby.title') }}</h2>
+                <app-pmd-tab-strip
+                    #strip="pmdTabStrip"
+                    class="tabs"
+                    [tabs]="tabs()"
+                    [selected]="tab()"
+                    (selectedChange)="selectTab($event)"
+                    [ariaLabel]="t('story.restaurant.lobby.title')" />
+            </div>
 
             <p class="status" role="status" aria-live="polite">{{ status() }}</p>
             @if (cafeLocked()) {
@@ -98,166 +104,182 @@ type AssistKey = keyof KitchenAssists;
                 [id]="strip.panelId(tab())"
                 [attr.aria-labelledby]="strip.tabId(tab())">
                 @if (tab() === 'chefs') {
-                    <ul class="rows" role="list">
-                        @for (seat of lobby.seats(); track seat.id) {
-                            <li class="row">
-                                <span class="row-name">
-                                    {{ seatName(seat.id) }}
-                                    @if (seat.id === hostId()) {
-                                        <span class="tag">{{ t('story.restaurant.lobby.host') }}</span>
-                                    }
-                                </span>
-                                <span class="row-state">
-                                    <span aria-hidden="true">{{ seat.ready ? '✔' : '…' }}</span>
-                                    {{ t(seat.ready ? 'story.restaurant.lobby.ready' : 'story.restaurant.lobby.waiting') }}
-                                    @if (lobby.vetoes().includes(seat.id)) {
-                                        · {{ t('story.restaurant.lobby.vetoedBy') }}
-                                    }
-                                </span>
-                            </li>
-                        } @empty {
-                            <li class="row empty">
-                                {{ t(lobby.atTable() ? 'story.restaurant.lobby.noChefs' : 'story.restaurant.lobby.notAtTable') }}
-                            </li>
+                    <div class="panel">
+                        <ul class="rows" role="list">
+                            @for (seat of lobby.seats(); track seat.id) {
+                                <li class="seat">
+                                    <span class="pick-name">
+                                        {{ seatName(seat.id) }}
+                                        @if (seat.id === hostId()) {
+                                            <span class="tag">{{ t('story.restaurant.lobby.host') }}</span>
+                                        }
+                                    </span>
+                                    <span class="seat-state" [class.ready]="seat.ready">
+                                        <span aria-hidden="true">{{ seat.ready ? '✔' : '…' }}</span>
+                                        {{ t(seat.ready ? 'story.restaurant.lobby.ready' : 'story.restaurant.lobby.waiting') }}
+                                        @if (lobby.vetoes().includes(seat.id)) {
+                                            · {{ t('story.restaurant.lobby.vetoedBy') }}
+                                        }
+                                    </span>
+                                </li>
+                            } @empty {
+                                <li class="seat">
+                                    {{ t(lobby.atTable() ? 'story.restaurant.lobby.noChefs' : 'story.restaurant.lobby.notAtTable') }}
+                                </li>
+                            }
+                        </ul>
+                        @if (lobby.spectators().length > 0) {
+                            <p class="note">
+                                {{ t('story.restaurant.lobby.spectators', { n: lobby.spectators().length }) }}
+                            </p>
                         }
-                    </ul>
-                    @if (lobby.spectators().length > 0) {
-                        <p class="note">
-                            {{ t('story.restaurant.lobby.spectators', { n: lobby.spectators().length }) }}
-                        </p>
-                    }
-                    @if (lobby.atTable()) {
-                        <div class="row-actions">
-                            @if (!lobby.seated()) {
-                                <button
-                                    type="button"
-                                    libGameBtn variant="secondary" class="small"
-                                    [attr.aria-disabled]="seatsFull() || null"
-                                    (click)="sit()">
-                                    {{ t('story.restaurant.lobby.sit') }}
-                                </button>
-                            } @else {
-                                <button type="button" libGameBtn variant="secondary" class="small" (click)="lobby.stand()">
-                                    {{ t('story.restaurant.lobby.stand') }}
-                                </button>
-                            }
-                            @if (!isSpectating()) {
-                                <button type="button" libGameBtn variant="secondary" class="small" (click)="lobby.spectate()">
-                                    {{ t('story.restaurant.lobby.spectate') }}
-                                </button>
-                            }
-                        </div>
-                    }
+                        @if (lobby.atTable()) {
+                            <div class="row-actions">
+                                @if (!lobby.seated()) {
+                                    <button
+                                        type="button"
+                                        libGameBtn variant="secondary" class="small"
+                                        [attr.aria-disabled]="seatsFull() || null"
+                                        (click)="sit()">
+                                        {{ t('story.restaurant.lobby.sit') }}
+                                    </button>
+                                } @else {
+                                    <button type="button" libGameBtn variant="secondary" class="small" (click)="lobby.stand()">
+                                        {{ t('story.restaurant.lobby.stand') }}
+                                    </button>
+                                }
+                                @if (!isSpectating()) {
+                                    <button type="button" libGameBtn variant="secondary" class="small" (click)="lobby.spectate()">
+                                        {{ t('story.restaurant.lobby.spectate') }}
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </div>
                 } @else if (!shown()) {
                     <p class="note">{{ t('story.restaurant.lobby.waitingForCard', { host: hostName() }) }}</p>
                 } @else if (tab() === 'blueprint') {
-                    <h3 class="section">{{ t('story.restaurant.lobby.layout') }}</h3>
-                    <ul class="rows" role="list">
-                        @for (blueprint of blueprints; track blueprint.id) {
-                            <li>
+                    <!-- Where to cook beside how hard it is: both in view at once on a wide screen. -->
+                    <div class="columns">
+                        <div class="panel">
+                            <h3 class="section" id="lobby-layout">{{ t('story.restaurant.lobby.layout') }}</h3>
+                            <ul class="rows" role="list" aria-labelledby="lobby-layout">
+                                @for (blueprint of blueprints; track blueprint.id) {
+                                    <li>
+                                        <button
+                                            type="button"
+                                            libGameBtn variant="card" class="pick"
+                                            [attr.aria-pressed]="shown()!.blueprintId === blueprint.id"
+                                            [attr.aria-disabled]="!cardEditable() || !layoutOpen(blueprint) || null"
+                                            (click)="pickBlueprint(blueprint)">
+                                            <span class="pick-mark" aria-hidden="true">
+                                                {{ shown()!.blueprintId === blueprint.id ? '●' : '○' }}
+                                            </span>
+                                            <span class="pick-name">{{ t(blueprint.nameKey) }}</span>
+                                            @if (!layoutOpen(blueprint)) {
+                                                <span class="pick-why">
+                                                    {{ t('story.restaurant.lobby.lockedLevel', { level: blueprint.unlockLevel }) }}
+                                                </span>
+                                            }
+                                        </button>
+                                    </li>
+                                }
+                            </ul>
+
+                            <h3 class="section next">{{ t('story.restaurant.lobby.palette') }}</h3>
+                            <div class="stepper">
                                 <button
                                     type="button"
-                                    class="pick"
-                                    [attr.aria-pressed]="shown()!.blueprintId === blueprint.id"
-                                    [attr.aria-disabled]="!cardEditable() || !layoutOpen(blueprint) || null"
-                                    (click)="pickBlueprint(blueprint)">
-                                    <span class="pick-mark" aria-hidden="true">
-                                        {{ shown()!.blueprintId === blueprint.id ? '●' : '○' }}
-                                    </span>
-                                    <span class="pick-name">{{ t(blueprint.nameKey) }}</span>
-                                    @if (!layoutOpen(blueprint)) {
-                                        <span class="pick-why">
-                                            {{ t('story.restaurant.lobby.lockedLevel', { level: blueprint.unlockLevel }) }}
-                                        </span>
-                                    }
+                                    libGameBtn variant="secondary" class="small"
+                                    [attr.aria-label]="t('story.restaurant.lobby.palettePrev')"
+                                    [attr.aria-disabled]="!editable() || lobby.palettes().length < 2 || null"
+                                    (click)="stepPalette(-1)">
+                                    ◀
                                 </button>
-                            </li>
-                        }
-                    </ul>
-
-                    <h3 class="section">{{ t('story.restaurant.lobby.palette') }}</h3>
-                    <div class="stepper">
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="small"
-                            [attr.aria-label]="t('story.restaurant.lobby.palettePrev')"
-                            [attr.aria-disabled]="!editable() || lobby.palettes().length < 2 || null"
-                            (click)="stepPalette(-1)">
-                            ◀
-                        </button>
-                        <span class="stepper-value">{{ paletteName(shown()!.palette) }}</span>
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="small"
-                            [attr.aria-label]="t('story.restaurant.lobby.paletteNext')"
-                            [attr.aria-disabled]="!editable() || lobby.palettes().length < 2 || null"
-                            (click)="stepPalette(1)">
-                            ▶
-                        </button>
-                    </div>
-
-                    <h3 class="section">{{ t('story.restaurant.lobby.assists') }}</h3>
-                    @for (row of assistRows; track row.key) {
-                        <div class="stepper">
-                            <span class="stepper-label">{{ t(row.label) }}</span>
-                            <button
-                                type="button"
-                                libGameBtn variant="secondary" class="small"
-                                [attr.aria-label]="t(row.label) + ': ' + t(assistValue(row))"
-                                [attr.aria-disabled]="!editable() || null"
-                                (click)="stepAssist(row.key, row.values.length)">
-                                {{ t(assistValue(row)) }}
-                            </button>
+                                <span class="stepper-value">{{ paletteName(shown()!.palette) }}</span>
+                                <button
+                                    type="button"
+                                    libGameBtn variant="secondary" class="small"
+                                    [attr.aria-label]="t('story.restaurant.lobby.paletteNext')"
+                                    [attr.aria-disabled]="!editable() || lobby.palettes().length < 2 || null"
+                                    (click)="stepPalette(1)">
+                                    ▶
+                                </button>
+                            </div>
                         </div>
-                    }
-                    <p class="note">{{ t('story.restaurant.lobby.assistsNote') }}</p>
-                    <app-restaurant-assists />
 
-                    <!-- The café's name before day 1 (R18): this save's own sign,
-                         which a run dealt from here carries — so only whoever deals
-                         (solo, or the table's host) is offered it. -->
-                    @if (editable()) {
-                        <h3 class="section">{{ t('story.restaurant.sign.heading') }}</h3>
-                        <app-restaurant-sign-field
-                            [name]="records.record().cafeName ?? null"
-                            [hint]="t(lobby.atTable() ? 'story.restaurant.sign.lobbyPartyNote' : 'story.restaurant.sign.lobbyNote')"
-                            [announce]="true"
-                            (commit)="renameCafe($event)" />
-                        @if (signFailed()) {
-                            <p class="note" role="alert">{{ t('story.restaurant.sign.saveFailed') }}</p>
+                        <div class="panel">
+                            <h3 class="section">{{ t('story.restaurant.lobby.assists') }}</h3>
+                            @for (row of assistRows; track row.key) {
+                                <div class="stepper">
+                                    <span class="stepper-label">{{ t(row.label) }}</span>
+                                    <button
+                                        type="button"
+                                        libGameBtn variant="secondary" class="small"
+                                        [attr.aria-label]="t(row.label) + ': ' + t(assistValue(row))"
+                                        [attr.aria-disabled]="!editable() || null"
+                                        (click)="stepAssist(row.key, row.values.length)">
+                                        {{ t(assistValue(row)) }}
+                                    </button>
+                                </div>
+                            }
+                            <p class="note">{{ t('story.restaurant.lobby.assistsNote') }}</p>
+                            <app-restaurant-assists />
+                        </div>
+
+                        <!-- The café's name before day 1 (R18): this save's own sign,
+                             which a run dealt from here carries — so only whoever deals
+                             (solo, or the table's host) is offered it. -->
+                        @if (editable()) {
+                            <div class="panel wide">
+                                <h3 class="section">{{ t('story.restaurant.sign.heading') }}</h3>
+                                <app-restaurant-sign-field
+                                    [name]="records.record().cafeName ?? null"
+                                    [hint]="t(lobby.atTable() ? 'story.restaurant.sign.lobbyPartyNote' : 'story.restaurant.sign.lobbyNote')"
+                                    [announce]="true"
+                                    (commit)="renameCafe($event)" />
+                                @if (signFailed()) {
+                                    <p class="note" role="alert">{{ t('story.restaurant.sign.saveFailed') }}</p>
+                                }
+                            </div>
                         }
-                    }
+                    </div>
                 } @else if (tab() === 'menu') {
-                    <p class="note">
-                        {{ t('story.restaurant.lobby.menuCount', { n: shown()!.menu.length, min: menuMin, max: menuMax }) }}
-                    </p>
-                    <ul class="rows" role="list">
+                    <div class="menu-head">
+                        <p class="note">
+                            {{ t('story.restaurant.lobby.menuCount', { n: shown()!.menu.length, min: menuMin, max: menuMax }) }}
+                        </p>
+                        @if (cardEditable()) {
+                            <button type="button" libGameBtn variant="secondary" class="small" (click)="lobby.quickStartMenu()">
+                                {{ t('story.restaurant.lobby.quickStart') }}
+                            </button>
+                        }
+                    </div>
+                    <ul class="rows dishes" role="list">
                         @for (dish of dishes; track dish.id) {
                             <li>
                                 <button
                                     type="button"
-                                    class="pick"
+                                    libGameBtn variant="card" class="pick"
                                     [attr.aria-pressed]="onMenu(dish)"
                                     [attr.aria-disabled]="!cardEditable() || !dishOpen(dish) || null"
                                     (click)="toggleDish(dish)">
-                                    <span class="pick-mark" aria-hidden="true">{{ onMenu(dish) ? '✔' : '·' }}</span>
-                                    <span class="pick-name">{{ t(dish.nameKey) }}</span>
-                                    <span class="pick-why">{{ dishNote(dish) }}</span>
+                                    <app-cafe-dish-art [dish]="dish.id" />
+                                    <span class="pick-body">
+                                        <span class="pick-name">{{ t(dish.nameKey) }}</span>
+                                        <span class="pick-desc">{{ dishNote(dish) }}</span>
+                                    </span>
+                                    <span class="pick-mark" aria-hidden="true">{{ onMenu(dish) ? '✔' : '' }}</span>
                                 </button>
                             </li>
                         }
                     </ul>
-                    @if (cardEditable()) {
-                        <button type="button" libGameBtn variant="secondary" class="small" (click)="lobby.quickStartMenu()">
-                            {{ t('story.restaurant.lobby.quickStart') }}
-                        </button>
-                    }
                 } @else {
                     <ul class="rows" role="list">
                         <li>
                             <button
                                 type="button"
-                                class="pick"
+                                libGameBtn variant="card" class="pick"
                                 [attr.aria-pressed]="!shown()!.run?.resume"
                                 [attr.aria-disabled]="!cardEditable() || null"
                                 (click)="newRun()">
@@ -269,7 +291,7 @@ type AssistKey = keyof KitchenAssists;
                             <li>
                                 <button
                                     type="button"
-                                    class="pick"
+                                    libGameBtn variant="card" class="pick"
                                     [attr.aria-pressed]="resuming(entry)"
                                     [attr.aria-disabled]="!cardEditable() || null"
                                     (click)="resume(entry)">
@@ -288,7 +310,7 @@ type AssistKey = keyof KitchenAssists;
                     @if (!shown()!.run?.resume) {
                         <button
                             type="button"
-                            class="pick"
+                            libGameBtn variant="card" class="pick remix"
                             [attr.aria-pressed]="!!shown()!.run?.remix"
                             [attr.aria-disabled]="!cardEditable() || null"
                             (click)="toggleRemix()">
@@ -299,15 +321,16 @@ type AssistKey = keyof KitchenAssists;
                 }
             </div>
 
-            @if (problemKey()) {
-                <p class="problem">{{ t(problemKey()!) }}</p>
-            }
-
+            <!-- One filled button, the next step for whoever is reading; what
+                 stops it is said right over it. Leaving is the frame's X. -->
             <div class="actions" pmdDialogFooter>
+                @if (problemKey()) {
+                    <p class="problem">{{ t(problemKey()!) }}</p>
+                }
                 @if (!lobby.atTable()) {
                     <button
                         type="button"
-                        libGameBtn variant="secondary"
+                        libGameBtn
                         [attr.aria-disabled]="!!lobby.draftProblem() || null"
                         (click)="solo()">
                         {{ t('story.restaurant.lobby.solo') }}
@@ -316,18 +339,22 @@ type AssistKey = keyof KitchenAssists;
                         {{ t('story.restaurant.lobby.together') }}
                     </button>
                 } @else {
+                    @if (lobby.isHost()) {
+                        <button
+                            type="button"
+                            libGameBtn
+                            [attr.aria-disabled]="!lobby.canStart() || null"
+                            (click)="startTogether()">
+                            {{ t('story.restaurant.lobby.start') }}
+                        </button>
+                    }
                     @if (lobby.seated() && lobby.proposal()) {
                         <button
                             type="button"
-                            libGameBtn variant="secondary"
+                            libGameBtn [variant]="lobby.isHost() ? 'secondary' : 'primary'"
                             [attr.aria-pressed]="lobby.amReady()"
                             (click)="lobby.setReady(!lobby.amReady())">
                             {{ t(lobby.amReady() ? 'story.restaurant.lobby.unready' : 'story.restaurant.lobby.readyUp') }}
-                        </button>
-                    }
-                    @if (lobby.canVeto()) {
-                        <button type="button" libGameBtn variant="secondary" (click)="lobby.veto()">
-                            {{ t('story.restaurant.lobby.veto') }}
                         </button>
                     }
                     @if (lobby.isHost() && lobby.draftUnproposed()) {
@@ -339,13 +366,9 @@ type AssistKey = keyof KitchenAssists;
                             {{ t('story.restaurant.lobby.propose') }}
                         </button>
                     }
-                    @if (lobby.isHost()) {
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary"
-                            [attr.aria-disabled]="!lobby.canStart() || null"
-                            (click)="startTogether()">
-                            {{ t('story.restaurant.lobby.start') }}
+                    @if (lobby.canVeto()) {
+                        <button type="button" libGameBtn variant="secondary" (click)="lobby.veto()">
+                            {{ t('story.restaurant.lobby.veto') }}
                         </button>
                     }
                     @if (alone()) {
@@ -362,109 +385,68 @@ type AssistKey = keyof KitchenAssists;
                     </button>
                 }
                 @if (data.openSongs) {
-                    <button type="button" libGameBtn variant="secondary" class="songs" (click)="data.openSongs()">
+                    <button type="button" libGameBtn variant="secondary" class="songs apart" (click)="data.openSongs()">
                         {{ t('story.restaurant.songs.open') }}
                     </button>
                 }
-                <button type="button" libGameBtn variant="secondary" (click)="close()">
-                    {{ t('story.restaurant.lobby.close') }}
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
+    styleUrl: '../cafe-panel.scss',
     styles: [
         `
             app-pmd-dialog-frame {
-                width: 520px;
+                width: 600px;
+            }
+
+            .tabs {
+                flex: 1 1 340px;
             }
 
             .tab-panel {
-                min-height: 300px;
+                container-type: inline-size;
+                min-height: 200px;
+                margin-top: var(--ui-space-3);
             }
 
-            .status,
-            .note,
-            .problem {
-                margin: 6px 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
+            .columns {
+                display: grid;
+                gap: var(--ui-space-4);
             }
 
-            .problem {
-                color: var(--pmd-gold);
+            .section.next {
+                margin-top: var(--ui-space-5);
             }
 
-            .section {
-                margin: 10px 0 4px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.3;
+            .dishes {
+                grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
             }
 
-            .rows {
-                list-style: none;
-                margin: 0;
-                padding: 0;
+            .menu-head {
                 display: flex;
-                flex-direction: column;
-                gap: 4px;
-            }
-
-            .row {
-                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
                 justify-content: space-between;
-                gap: 8px;
-                padding: 6px 8px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
+                gap: var(--ui-space-2) var(--ui-space-4);
+                margin-bottom: var(--ui-space-3);
             }
 
-            .tag {
-                margin-left: 6px;
-                opacity: 0.8;
+            .remix {
+                height: auto;
+                margin-top: var(--ui-space-4);
             }
 
-            .pick {
-                display: flex;
-                align-items: baseline;
-                gap: 8px;
-                width: 100%;
-                min-height: 32px;
-                padding: 6px 8px;
-                /* A colour, not --pmd-menu-border: that token is a
-                   border-IMAGE value (url(...) 8), which makes a border
-                   shorthand invalid, so the declaration was dropped and no
-                   edge drawn. White at 0.5 is >= 4.6:1 against both the dialog
-                   frame's navy and this element's own fill (WCAG 1.4.11);
-                   --hud-panel-border, at 0.28, is only 2.5:1. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                background: transparent;
-                color: inherit;
-                font: inherit;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-                text-align: left;
-                cursor: pointer;
-            }
-
-            .pick[aria-pressed='true'] {
-                border-color: var(--pmd-gold);
-            }
-
-            .pick-name {
-                flex: 1;
-            }
-
-            .pick-why {
-                opacity: 0.8;
-            }
-
+            .seat,
             .stepper {
                 display: flex;
                 align-items: center;
-                gap: 8px;
-                margin: 4px 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                gap: var(--ui-space-4);
+                font-size: var(--cafe-body);
                 line-height: 1.3;
+            }
+
+            .stepper {
+                margin-bottom: var(--ui-space-2);
             }
 
             .stepper-label,
@@ -472,22 +454,37 @@ type AssistKey = keyof KitchenAssists;
                 flex: 1;
             }
 
-            .row-actions,
-            .actions {
+            .stepper-value {
+                text-align: center;
+            }
+
+            .seat-state.ready {
+                color: var(--pmd-ok);
+            }
+
+            .row-actions {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 6px;
-                margin-top: 8px;
+                gap: var(--ui-space-3);
+                margin-top: var(--ui-space-4);
             }
 
-            .lib-game-btn.small {
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                padding: 6px 10px;
+            .problem {
+                flex: 1 0 100%;
+                margin: 0;
+                font-size: var(--cafe-note);
+                line-height: 1.35;
+                color: var(--pmd-warn);
             }
 
-            [aria-disabled='true'] {
-                opacity: 0.5;
-                cursor: default;
+            @container (min-width: 440px) {
+                .columns {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+
+                .columns > .wide {
+                    grid-column: 1 / -1;
+                }
             }
         `,
     ],
@@ -498,6 +495,8 @@ export class RestaurantLobbyDialogComponent {
     protected readonly data = inject<RestaurantLobbyDialogData>(DIALOG_DATA);
     protected readonly lobby = inject(RestaurantLobbyService);
     protected readonly records = inject(RestaurantRecordsService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly injector = inject(Injector);
     protected readonly signFailed = signal(false);
 
     protected readonly blueprints = blueprintChoices();
@@ -703,6 +702,11 @@ export class RestaurantLobbyDialogComponent {
         }));
     }
 
+    protected selectTab(tab: LobbyTab): void {
+        this.tab.set(tab);
+        openTabAtTop(this.host.nativeElement, this.injector);
+    }
+
     // ─── the footer ───
 
     protected sit(): void {
@@ -736,14 +740,10 @@ export class RestaurantLobbyDialogComponent {
 
     protected together(): void {
         this.lobby.joinTable();
-        this.tab.set('chefs');
+        this.selectTab('chefs');
     }
 
     protected startTogether(): void {
         this.lobby.startTogether(this.data.selfSpecies, this.runFacts());
-    }
-
-    protected close(): void {
-        this.dialogRef.close();
     }
 }

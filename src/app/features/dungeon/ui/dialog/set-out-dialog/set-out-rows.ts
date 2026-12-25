@@ -1,4 +1,4 @@
-import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById } from '../../../../../shared/config/dungeon-registry';
 import type { RegionDef } from '../../../../../shared/config/regions/regions.config';
 import { REGIONS, dungeonIdsInRegion, getRegion } from '../../../../../shared/config/regions/regions.config';
 import {
@@ -148,6 +148,8 @@ export interface SetOutListContext {
     readonly openStoryPlaces?: ReadonlySet<string>;
     /** The Events tab's type chip. */
     readonly eventFilter?: EventFilter;
+    /** The dungeons the player starred, by id; none when unset. */
+    readonly favorites?: ReadonlySet<string>;
 }
 
 function item(ctx: SetOutListContext, row: SetOutRow, extra: Partial<SetOutItem> = {}): SetOutItem {
@@ -519,4 +521,16 @@ export function eventItems(ctx: SetOutListContext): SetOutItem[] {
 /** The kinds the Events tab holds right now (its chips). */
 export function eventKindsPresent(ctx: SetOutListContext): ReadonlySet<EventKind> {
     return new Set(eventItems({ ...ctx, eventFilter: 'all' }).map(entry => entry.eventKind as EventKind));
+}
+
+// ─── Favorites ───
+
+/**
+ * The starred dungeons (owner 2026-12-24), flat and in the registry's order,
+ * the easiest first. An id this build does not know lists nothing.
+ */
+export function favoriteItems(ctx: SetOutListContext): SetOutItem[] {
+    return DUNGEON_REGISTRY.filter(def => ctx.favorites?.has(def.id)).map(def =>
+        item(ctx, dungeonRow(ctx.rows, def, 0), { depth: 0 }),
+    );
 }
