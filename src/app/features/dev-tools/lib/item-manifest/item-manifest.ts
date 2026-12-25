@@ -1,5 +1,5 @@
 import { BOARD_REWARD_POOLS } from '@singularity/pmd-contracts';
-import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory, wardrobeKey } from '../../../../shared/config/accessories.config';
+import { ACCESSORIES, WARDROBE_WARES, cardBadgeFor, isEarnedAccessory, wardrobeKey } from '../../../../shared/config/accessories.config';
 import type { ManifestKind, ReleaseRow } from '../../../../shared/config/catalog/releases';
 import { RELEASES } from '../../../../shared/config/catalog/releases';
 import { CRAFT_RECIPES, craftRecipeForEarnedBy } from '../../../../shared/config/craft-recipes.config';
@@ -260,6 +260,9 @@ function addAccessorySources(index: SourceIndex): void {
         if (def.earnedBy?.startsWith('cafe-')) add(index, key, 'prize', `café milestone ${def.earnedBy}`);
         // A Renown look (doc 64 §17): `renownMilestones` names it once the points reach its step.
         if (def.earnedBy?.startsWith('colosseum-')) add(index, key, 'prize', `Colosseum Renown ${def.earnedBy}`);
+        // Owned off the player card, never granted (doc 87 §10.2).
+        const badge = cardBadgeFor(def);
+        if (badge) add(index, key, 'prize', `player card badge ${badge}`);
     }
 }
 
