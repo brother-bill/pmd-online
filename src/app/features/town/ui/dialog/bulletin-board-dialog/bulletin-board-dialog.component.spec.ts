@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { inject } from '@angular/core';
+import { inject, signal } from '@angular/core';
 import { Subject, NEVER } from 'rxjs';
 import { HubWorldScene } from '../../../scenes/hub-world/hub-world.scene';
 import { AppEvents, EventBus } from '../../../../../shared/events';
@@ -14,7 +14,8 @@ import { onTestFinished, vi } from 'vitest';
 import { gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '../../../../dungeon/lib/seeded-entry';
-import type { Mission } from '@singularity/pmd-contracts';
+import type { GuildEmblem, Mission } from '@singularity/pmd-contracts';
+import { LAMPKEEPERS_EMBLEM } from '../../../services/guild-roll/guild-roll.model';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import { boardDust } from '../../../lib/missions/board-dust';
 import { getItemDef } from '../../../../../shared/config/item-registry';
@@ -35,6 +36,7 @@ import { ItemGrantService } from '../../../../../core/services/grant/item-grant.
 import { DatabaseService } from '../../../../../core/services/database/database.service';
 import { RescueService } from '../../../../dungeon/services/rescue.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ProgressionService } from '../../../../story/services/progression.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
@@ -152,6 +154,7 @@ describe('BulletinBoardDialogComponent', () => {
                     provide: RescueService,
                     useValue: { listOpen: async () => [], listMine: async () => [] },
                 },
+                { provide: GuildRollService, useValue: { myGuild: () => null, loadMine: async () => undefined } },
                 { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 {
                     provide: StoryStateService,
@@ -1491,6 +1494,61 @@ describe('BulletinBoardDialogComponent', () => {
         expect(rescueRows(el).map(row => row.querySelector('.mission-title')!.textContent)).toEqual([
             expect.stringContaining('Team One'), expect.stringContaining('Team Two'), expect.stringContaining('Team Three'),
         ]);
+    });
+
+    // ─── Doc 102 §4 idea 4: a guildmate's SOS first, with the guild's emblem ───
+
+    describe("a guildmate's SOS", () => {
+        const guild = signal<{ emblem: GuildEmblem } | null>(null);
+        const loadMine = vi.fn(async () => { guild.set({ emblem: LAMPKEEPERS_EMBLEM }); });
+        const titles = (el: HTMLElement) => rescueRows(el).map(row => /Team \w+/.exec(row.querySelector('.mission-title')!.textContent!)![0]);
+        const board = [
+            rescueJob({ id: 1, status: 'open', floor: 1, teamName: 'Team One', fromGuildmate: false }),
+            rescueJob({ id: 2, status: 'open', floor: 6, teamName: 'Team Six', fromGuildmate: true }),
+            rescueJob({ id: 3, status: 'open', floor: 2, teamName: 'Team Two', fromGuildmate: false }),
+            rescueJob({ id: 4, status: 'open', floor: 5, teamName: 'Team Five', fromGuildmate: true, rescuersOnTheWay: 1 }),
+        ];
+        beforeEach(() => {
+            guild.set(null);
+            loadMine.mockClear();
+            rescueProviders([]);
+            allUnlocked();
+            TestBed.overrideProvider(GuildRollService, { useValue: { myGuild: guild, loadMine } });
+        });
+
+        it('stands first, with the emblem, the words and the same words in the button name', async () => {
+            openJobs = board;
+            const el = await render();
+            clickTab(el, 'Rescues');
+            expect(titles(el)).toEqual(['Team Five', 'Team Six', 'Team One', 'Team Two']);
+            const rows = rescueRows(el);
+            expect(rows.map(row => row.querySelector('.guildmate')?.textContent)).toEqual(['Your guildmate', 'Your guildmate', undefined, undefined]);
+            expect(rows.map(row => row.querySelector('app-guild-emblem') !== null)).toEqual([true, true, false, false]);
+            const names = rows.map(row => row.querySelector('button')!.getAttribute('aria-label')!);
+            expect(names[0]).toBe('Your guildmate. Claim rescue for Team Five: 1 rescuer already on the way. ' +
+                'Set out before the first rescue lands and you get the item too');
+            expect(names[1]).toBe('Your guildmate. Claim rescue for Team Six');
+            expect(names[2]).toBe('Claim rescue for Team One');
+            expect(loadMine).toHaveBeenCalledOnce();
+        });
+
+        it('keeps the words when the guild cannot be read, and draws no emblem', async () => {
+            loadMine.mockImplementationOnce(async () => undefined);
+            openJobs = board;
+            const el = await render();
+            clickTab(el, 'Rescues');
+            expect(rescueRows(el)[0].querySelector('.guildmate')!.textContent).toBe('Your guildmate');
+            expect(el.querySelector('app-guild-emblem')).toBeNull();
+        });
+
+        it('leaves the board as it was for an older server, and asks for no guild', async () => {
+            openJobs = board.map(({ fromGuildmate: _, ...job }) => job);
+            const el = await render();
+            clickTab(el, 'Rescues');
+            expect(titles(el)).toEqual(['Team One', 'Team Two', 'Team Five', 'Team Six']);
+            expect(el.querySelector('.guildmate, app-guild-emblem')).toBeNull();
+            expect(loadMine).not.toHaveBeenCalled();
+        });
     });
 
     it.each([false, true])('accepts an SOS with rescuers already on the way (rewardClaimed %s)', async rewardClaimed => {

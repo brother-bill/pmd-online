@@ -12207,7 +12207,8 @@
                 "claim-rescue-in-time-one": "{{team}}の救助を受ける：すでに救助隊1組が向かっている。最初の救助が終わる前に出発すれば、きみもどうぐをもらえる",
                 "claim-rescue-in-time-many": "{{team}}の救助を受ける：すでに救助隊{{count}}組が向かっている。最初の救助が終わる前に出発すれば、きみもどうぐをもらえる",
                 "claim-rescue-points-only-on-the-way-one": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ。すでに救助隊1組が向かっている",
-                "claim-rescue-points-only-on-the-way-many": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ。すでに救助隊{{count}}組が向かっている"
+                "claim-rescue-points-only-on-the-way-many": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ。すでに救助隊{{count}}組が向かっている",
+                "claim-rescue-guildmate": "ギルドの仲間。{{claim}}"
             },
             "bonus": "+ 🎁 {{item}}",
             "codes": {
@@ -12296,7 +12297,8 @@
                 "reward-claimed": "お礼は受け取り済み：救助ポイントのみ",
                 "on-the-way-one": "すでに救助隊1組が向かっている",
                 "on-the-way-many": "すでに救助隊{{count}}組が向かっている",
-                "set-out-in-time": "最初の救助が終わる前に出発すれば、きみもどうぐをもらえる"
+                "set-out-in-time": "最初の救助が終わる前に出発すれば、きみもどうぐをもらえる",
+                "guildmate": "ギルドの仲間"
             },
             "tab": {
                 "accepted": "受注中",
@@ -17837,6 +17839,22 @@
                 "raid-veteran": {
                     "name": "レイドのベテラン",
                     "about": "10週にわたって、週替わりのレイドをクリアしました。"
+                },
+                "trial-explorer": {
+                    "name": "しれんの探検家",
+                    "about": "ウィークリー しれんのごほうび挑戦でB25Fにたどり着きました。"
+                },
+                "trial-expert": {
+                    "name": "しれんの達人",
+                    "about": "ウィークリー しれんのごほうび挑戦でB50Fにたどり着きました。"
+                },
+                "trial-master": {
+                    "name": "しれんのマスター",
+                    "about": "ウィークリー しれんのごほうび挑戦で、全99フロアを踏破しました。"
+                },
+                "trial-veteran": {
+                    "name": "しれんのベテラン",
+                    "about": "10週にわたって、ウィークリー しれんのごほうび挑戦でB25Fにたどり着きました。"
                 }
             },
             "guild": "ギルド：{{guild}}",

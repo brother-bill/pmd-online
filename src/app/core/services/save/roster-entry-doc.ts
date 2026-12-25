@@ -24,13 +24,14 @@ export function rosterEntryDoc(entry: PmdSaveBlob['roster'][number]): PmdRosterE
 }
 
 /**
- * What only this device knows of a Pokémon: the roster fields
- * `PmdRosterEntrySchema` does not declare, so no save blob and no server row
- * carries them. One the contract learns to carry comes off this list.
+ * What this device may be alone in knowing of a Pokémon. `quizNature` is in
+ * no save blob and no server row. Move links and switched-off IQ skills are
+ * in both since pmd-contracts #192 (2026-12-25), but a copy written before
+ * that says nothing of them.
  */
 export type RosterLocalRow = Pick<PmdRosterEntry, 'id' | 'moves' | 'moveLinks' | 'iqSkillsOff' | 'quizNature'>;
 
-/** The device-only half of `entry`, or null when it has none. */
+/** That half of `entry`, or null when it has none. */
 export function rosterLocalRow(entry: PmdRosterEntry): RosterLocalRow | null {
     const { id, moves, moveLinks, iqSkillsOff, quizNature } = entry;
     if (!moveLinks?.includes(true) && !iqSkillsOff && !quizNature) return null;
@@ -44,10 +45,10 @@ export function rosterLocalRow(entry: PmdRosterEntry): RosterLocalRow | null {
 }
 
 /**
- * `doc`, which came off the wire, with what this device alone knew of the
- * same Pokémon (`local`). Without it every restore, and every read of this
- * device's own change back from the server, unlinked its moves (player report
- * 2026-12-24).
+ * `doc`, which came off the wire, with what it does not say and this device
+ * knew of the same Pokémon (`local`); what it does say stands. Without it
+ * every restore, and every read of this device's own change back from the
+ * server, unlinked its moves (player report 2026-12-24).
  *
  * A link joins two moves, and the moves may have changed elsewhere: it stays
  * where the same two still stand one under the other.

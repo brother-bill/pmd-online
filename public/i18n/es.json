@@ -12207,7 +12207,8 @@
                 "claim-rescue-in-time-one": "Reclamar el rescate de {{team}}: 1 rescatador ya en camino. Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
                 "claim-rescue-in-time-many": "Reclamar el rescate de {{team}}: {{count}} rescatadores ya en camino. Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
                 "claim-rescue-points-only-on-the-way-one": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. 1 rescatador ya en camino",
-                "claim-rescue-points-only-on-the-way-many": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. {{count}} rescatadores ya en camino"
+                "claim-rescue-points-only-on-the-way-many": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. {{count}} rescatadores ya en camino",
+                "claim-rescue-guildmate": "De tu gremio. {{claim}}"
             },
             "bonus": "+ 🎁 {{item}}",
             "codes": {
@@ -12296,7 +12297,8 @@
                 "reward-claimed": "Recompensa ya reclamada: solo puntos de rescate",
                 "on-the-way-one": "1 rescatador ya en camino",
                 "on-the-way-many": "{{count}} rescatadores ya en camino",
-                "set-out-in-time": "Si sales antes de que se complete el primer rescate, tú también te llevas el objeto"
+                "set-out-in-time": "Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
+                "guildmate": "De tu gremio"
             },
             "tab": {
                 "accepted": "Aceptadas",
@@ -17837,6 +17839,22 @@
                 "raid-veteran": {
                     "name": "Veterano de incursiones",
                     "about": "Ha superado la incursión semanal en diez semanas distintas."
+                },
+                "trial-explorer": {
+                    "name": "Explorador de la Prueba",
+                    "about": "Llegó a S25 en un intento con premio de la Prueba semanal."
+                },
+                "trial-expert": {
+                    "name": "Experto de la Prueba",
+                    "about": "Llegó a S50 en un intento con premio de la Prueba semanal."
+                },
+                "trial-master": {
+                    "name": "Maestro de la Prueba",
+                    "about": "Superó los 99 pisos en un intento con premio de la Prueba semanal."
+                },
+                "trial-veteran": {
+                    "name": "Veterano de la Prueba",
+                    "about": "Llegó a S25 en el intento con premio de la Prueba semanal en diez semanas distintas."
                 }
             },
             "guild": "Gremio: {{guild}}",

@@ -18597,7 +18597,8 @@
                 "claim-rescue-in-time-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Set out before the first rescue lands and you get the item too",
                 "claim-rescue-in-time-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Set out before the first rescue lands and you get the item too",
                 "claim-rescue-points-only-on-the-way-one": "Claim rescue for {{team}}: reward claimed, rescue points only. 1 rescuer already on the way",
-                "claim-rescue-points-only-on-the-way-many": "Claim rescue for {{team}}: reward claimed, rescue points only. {{count}} rescuers already on the way"
+                "claim-rescue-points-only-on-the-way-many": "Claim rescue for {{team}}: reward claimed, rescue points only. {{count}} rescuers already on the way",
+                "claim-rescue-guildmate": "Your guildmate. {{claim}}"
             },
             "quest-title": "📜 {{title}}",
             "expedition": {
@@ -18622,7 +18623,8 @@
                 "reward-claimed": "Reward claimed: rescue points only",
                 "on-the-way-one": "1 rescuer already on the way",
                 "on-the-way-many": "{{count}} rescuers already on the way",
-                "set-out-in-time": "Set out before the first rescue lands and you get the item too"
+                "set-out-in-time": "Set out before the first rescue lands and you get the item too",
+                "guildmate": "Your guildmate"
             },
             "empty": {
                 "daily": "The board is bare today. Come back tomorrow.",
@@ -18801,6 +18803,22 @@
                 "raid-veteran": {
                     "name": "Raid Veteran",
                     "about": "Cleared the weekly raid in ten different weeks."
+                },
+                "trial-explorer": {
+                    "name": "Trial Explorer",
+                    "about": "Reached B25F in a rewarded Weekly Trial attempt."
+                },
+                "trial-expert": {
+                    "name": "Trial Expert",
+                    "about": "Reached B50F in a rewarded Weekly Trial attempt."
+                },
+                "trial-master": {
+                    "name": "Trial Master",
+                    "about": "Cleared all 99 floors in a rewarded Weekly Trial attempt."
+                },
+                "trial-veteran": {
+                    "name": "Trial Veteran",
+                    "about": "Reached B25F in the rewarded Weekly Trial attempt in ten different weeks."
                 }
             },
             "guild": "Guild: {{guild}}",
