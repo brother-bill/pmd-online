@@ -7238,10 +7238,10 @@ export const BALANCE = {
          * Lv 16 starter against a Lv 9 opener (owner, 2026-10-30: "my army
          * is much higher levels in the beginning … it feels too easy").
          * Tuned with `pnpm sim:colosseum curve` and `runs` so the reference
-         * army's win share falls at every bout from the opener to the Final:
-         * 67, 67, 65, 60, 53 and 45% of the bouts `steady` plays, over 8,000
-         * runs (doc 64 v2 §9.11, re-tuned 2026-12-25 on the bank rebuilt for
-         * multi-hit moves; §9.10 had +1 at bout 2). Uneven
+         * army's win share falls from the opener to the Final (bout 3 is even with 2):
+         * 68, 63, 64, 60, 55 and 47% of the bouts `steady` plays, over 8,000
+         * runs (doc 64 v2 §9.12, re-tuned 2026-12-25 on the bank rebuilt for
+         * eight moves; §9.11 had 0 at bout 2 and +6 in the Final). Uneven
          * because the bank's rows are:
          * bout 5's are hordes of basic forms against an army with its giants.
          */
