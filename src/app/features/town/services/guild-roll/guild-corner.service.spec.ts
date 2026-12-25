@@ -4,6 +4,7 @@ import type { BlockedPlayer, MyGuildResponse, PlayerCard } from '@singularity/pm
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
+import type { LampGuildResponse } from '../../lib/guild-corner/guild-lamps.contract';
 import { GuildCornerService } from './guild-corner.service';
 import { GuildHomesService, type GuildHomesView } from './guild-homes.service';
 import { GuildRollService } from './guild-roll.service';
@@ -27,7 +28,7 @@ const MINE: MyGuildResponse = {
 };
 
 function setup() {
-    const mine = signal<MyGuildResponse | null>(MINE);
+    const mine = signal<LampGuildResponse | null>(MINE);
     const blocks = signal<BlockedPlayer[] | null>([]);
     const mutes = signal<ReadonlySet<string>>(new Set());
     const signedIn = signal(true);
@@ -55,6 +56,16 @@ describe('GuildCornerService', () => {
         expect(h.corner.view(DAY)?.guild.name).toBe('Lamp Bearers');
         expect(h.shown()).toEqual([2, 3, 4]);
         expect(h.corner.view(DAY)).toBe(h.corner.view(DAY));
+    });
+
+    it('carries this week\'s lamps, and none when the server says none or nothing', () => {
+        const h = setup();
+        expect(h.corner.view(DAY)?.lamps).toBeNull();
+        const lamps = { weekKey: '2026-W52', size: 2, lit: [], mayLight: true };
+        h.mine.set({ ...MINE, membership: { ...MINE.membership!, lamps } });
+        expect(h.corner.view(DAY)?.lamps).toBe(lamps);
+        h.mine.set({ ...MINE, membership: { ...MINE.membership!, lamps: null } });
+        expect(h.corner.view(DAY)?.lamps).toBeNull();
     });
 
     it('is empty with no Guild', () => {
