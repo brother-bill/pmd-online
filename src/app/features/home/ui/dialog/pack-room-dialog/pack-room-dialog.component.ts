@@ -512,7 +512,7 @@ export class PackRoomDialogComponent {
     /** The developers' rooms stay in this browser; a player's are in the save. */
     protected readonly kept: PackRoomStageDeps['kept'] = this.stay ? {
         read: id => this.homes.home().rooms[id]?.pieces ?? null,
-        write: (id, pieces) => this.homes.keepRoom(id, { pieces }),
+        write: (id, pieces) => this.homes.keepRoom(id, { pieces }, piece => this.wareOf(piece)),
     } : KEPT;
     protected readonly speciesList = PACK_ROOM_SPECIES;
     protected readonly rooms = this.stay
@@ -682,7 +682,11 @@ export class PackRoomDialogComponent {
         effect(() => {
             if (!this.pending() && untracked(this.pendingActs)?.nativeElement.contains(document.activeElement)) this.view()?.focusKeys();
         });
-        inject(DestroyRef).onDestroy(() => { this.destroyed = true; });
+        if (this.stay) this.homes.decorating.set(true);
+        inject(DestroyRef).onDestroy(() => {
+            this.destroyed = true;
+            if (this.stay) this.homes.decorating.set(false);
+        });
         if (!this.allowed) return;
         afterNextRender(() => void this.arrive());
         effect(() => {

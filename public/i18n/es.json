@@ -10918,6 +10918,26 @@
                 "mineNone": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Aún puedes dar objetos: {{name}} tiene que quitar antes los suyos de la mesa.",
                 "theirs": "Demasiados para {{name}} por hoy. Esto le daría {{items}} y hoy aún puede recibir {{room}} de otros jugadores, de un total de {{max}} al día. Ofrece menos antes de pulsar Listo.",
                 "theirsNone": "{{name}} ya ha recibido hoy {{max}} objetos de otros jugadores, el máximo diario. Quita los tuyos de la mesa antes de pulsar Listo."
+            },
+            "shelf": {
+                "label": "De dónde ofrecer",
+                "bag": "Tu bolsa",
+                "home": "Muebles de tu casa"
+            },
+            "furniture": {
+                "wall": "Pared",
+                "floor": "Suelo",
+                "free": "{{count}} para dar",
+                "none": "Aquí no hay nada que puedas dar. No se intercambian los muebles que están en tus habitaciones, las paredes y los suelos en uso, ni los que toda casa tiene al empezar.",
+                "noMatch": "Nada de lo que puedes dar se llama así.",
+                "theirGame": "El juego de {{name}} es una versión anterior que no puede intercambiar muebles. Antes, {{name}} tiene que recargar el juego.",
+                "unreachable": "Ahora no se pueden consultar tus muebles. Cierra este intercambio e inténtalo más tarde.",
+                "decorating": "Estás decorando una habitación. Ciérrala antes de intercambiar muebles.",
+                "refunded": "La entrega no se completó. Todo lo que ofreciste vuelve a ser tuyo.",
+                "stop": {
+                    "unknown": "Tu juego no puede recibir un mueble del otro lado. Recarga el juego para tener la última versión, o pide que lo quiten de la mesa.",
+                    "full": "Tu casa no puede guardar más tipos de muebles. Pide que quiten los nuevos de la mesa antes de pulsar Listo."
+                }
             }
         },
         "results": {

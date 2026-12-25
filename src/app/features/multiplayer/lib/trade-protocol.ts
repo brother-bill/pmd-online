@@ -39,6 +39,9 @@ export interface TradeTerms {
     readonly partner: readonly TradeRow[];
 }
 
+/** Why no Ready while the other side's furniture is on the table: this game does not know a piece of it, or its home has space for no more kinds. */
+export type TradeFurnitureStop = 'unknown' | 'full';
+
 export type TradeRole = 'requester' | 'partner';
 export type TradeAnswer = 'accept' | 'decline' | 'busy';
 export const TRADE_ANSWERS: readonly TradeAnswer[] = ['accept', 'decline', 'busy'];
@@ -66,12 +69,16 @@ export const TRADE_ANSWERS: readonly TradeAnswer[] = ['accept', 'decline', 'busy
  * showing only: each side holds its own Ready to its own room. Absent from
  * a build that does not send it.
  *
+ * `pf` on `ask` and an accepting `ans` says that the sender's game trades
+ * the packs' furniture (doc 54 §12). Absent from a build that does not know
+ * it, whose player is then offered none.
+ *
  * Nothing on the wire names a sender: who a message is from is the
  * channel's to say, and the commit replies prove it with `rk` (§3.1).
  */
 export type TradeMessage =
-    | { k: 'ask'; id: string; v: typeof TRADE_VERSION; room?: number }
-    | { k: 'ans'; id: string; r: TradeAnswer; room?: number }
+    | { k: 'ask'; id: string; v: typeof TRADE_VERSION; room?: number; pf?: 1 }
+    | { k: 'ans'; id: string; r: TradeAnswer; room?: number; pf?: 1 }
     | { k: 'offer'; id: string; rev: number; rows: TradeRow[]; room?: number }
     | { k: 'ready'; id: string; h: number; rk: string }
     | { k: 'unready'; id: string }
@@ -209,4 +216,10 @@ export function tradeRefundGrantId(tradeId: string, itemId: string): string {
 /** `trade:<id>:back:<itemId>`: my own row put back when a later row of the same trade was refused. */
 export function tradePutBackId(tradeId: string, itemId: string): string {
     return `trade:${tradeId}:back:${itemId}`;
+}
+
+/** The trade a grant is of, and whether it is my own row coming back: `tradeGrantId` and `tradeRefundGrantId` read again. */
+export function tradeOfGrant(grantId: string): { readonly trade: string; readonly back: boolean } {
+    const [, trade, way] = grantId.split(':');
+    return { trade, back: way === 'refund' };
 }

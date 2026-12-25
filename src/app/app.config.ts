@@ -68,6 +68,7 @@ import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.prov
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
 import { provideCarriedEgg } from './features/town/services/egg.service';
 import { providePieceHome } from './features/home/services/prize-home.lazy';
+import { provideTradeFurniture } from './features/home/services/trade-furniture.lazy';
 import { providePlayedBeats } from './features/story/services/played-beats';
 import { provideRunInPlay } from './features/dungeon/services/dungeon-run.service';
 import { providePlayerNotices } from './features/player-notices/services/player-notices.service';
@@ -237,6 +238,8 @@ export const appConfig: ApplicationConfig = {
         providePlayedBeats(),
         // Crafted furniture of the art packs goes to the packs' home (`PIECE_HOME`).
         providePieceHome(),
+        // Furniture of that home on the trade table (`TRADE_FURNITURE`).
+        provideTradeFurniture(),
         // The cloud save's background checkpoint waits out a run in play (`RUN_IN_PLAY`).
         provideRunInPlay(),
         // The roster's changes go up as rows beside the save, on a server that keeps them (`ROSTER_ROWS_SYNC`, doc 96).

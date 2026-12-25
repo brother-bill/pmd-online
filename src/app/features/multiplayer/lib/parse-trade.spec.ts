@@ -1,3 +1,4 @@
+import { usePacks } from '../../../shared/config/pack-assets';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FURNITURE_REFUNDS, FURNITURE_SWAPS } from '../../../shared/config/furniture-swaps.config';
@@ -196,5 +197,21 @@ describe('parseTradeMessage', () => {
                 expect(JSON.parse(JSON.stringify(parsed))).toEqual(parsed);
             }
         }
+    });
+
+    it('takes a piece of the packs’ home as a row only where the packs are on, and says who trades furniture', () => {
+        const offer = (row: string, qty = 1) => parseTradeMessage({ k: 'offer', id: ID, rev: 1, rows: [[row, qty]] });
+        expect(offer('pack:1/R1_Chair_1')).toBeNull();
+        usePacks();
+        try {
+            expect(offer('pack:1/R1_Chair_1')).toEqual({ k: 'offer', id: ID, rev: 1, rows: [['pack:1/R1_Chair_1', 1]] });
+            expect(offer('pack:Wall/155', 99)).not.toBeNull();
+            for (const [row, qty] of [['pack:Wall/155', 100], ['pack:Wall/155', 0], ['pack:Window/1', 1], ['pack:1/../x', 1], ['pack:constructor', 1]] as const) expect(offer(row, qty), row).toBeNull();
+        } finally {
+            usePacks(false);
+        }
+        const ask = { k: 'ask', id: ID, v: 1 };
+        expect(parseTradeMessage({ ...ask, pf: 1 })).toEqual({ ...ask, pf: 1 });
+        for (const pf of [0, true, '1', 2]) expect(parseTradeMessage({ ...ask, pf })).toEqual(ask);
     });
 });

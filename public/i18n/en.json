@@ -12784,6 +12784,26 @@
                 "mineNone": "You've already taken {{max}} items from other players today, the most in one day. You can still give items away: {{name}} has to take theirs off the table first.",
                 "theirs": "Too many for {{name}} today. This brings them {{items}}, and they can still take {{room}} from other players today, out of {{max}} a day. Offer fewer before you press Ready.",
                 "theirsNone": "{{name}} has already taken {{max}} items from other players today, the most in one day. Take yours off the table before you press Ready."
+            },
+            "shelf": {
+                "label": "What to offer from",
+                "bag": "Your bag",
+                "home": "Your home's furniture"
+            },
+            "furniture": {
+                "wall": "Wall look",
+                "floor": "Floor",
+                "free": "{{count}} free to give",
+                "none": "Nothing here is free to give. Pieces that stand in your rooms, walls and floors in use, and the ones every home starts with can't be traded.",
+                "noMatch": "Nothing you can give has that name.",
+                "theirGame": "{{name}}'s game is an older version that can't trade furniture. {{name}} has to reload the game first.",
+                "unreachable": "Your furniture can't be looked up right now. Close this trade and try again later.",
+                "decorating": "You're decorating a room. Close it before you trade furniture.",
+                "refunded": "The hand-over didn't go through. Everything you offered is yours again.",
+                "stop": {
+                    "unknown": "Your game can't take a piece of furniture on the other side. Reload the game to get the newest version, or have it taken off the table.",
+                    "full": "Your home can't keep any more kinds of furniture. Have the new ones taken off the table before you press Ready."
+                }
             }
         },
         "tradeSummary": {

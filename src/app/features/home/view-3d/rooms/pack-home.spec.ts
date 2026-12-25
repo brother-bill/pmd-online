@@ -22,6 +22,7 @@ function full(more = 0) {
         tracked: times(PACK_HOME_MOST.tracked + more, ware),
         designs: times(PACK_HOME_MOST.designs + more, index => ({ id: `room-${index}`, wares: times(PACK_HOME_MOST.designWares + more, ware) })),
         // Every old piece there is, twelve of each, not yet told.
+        trades: times(PACK_HOME_MOST.trades + more, index => `${String(index).padStart(22, 'A')}:back`),
         converted: convert(emptyPackHome(), Object.fromEntries([...OLD_FURNITURE.keys()].map(id => [id, 12]))).converted,
     };
 }
@@ -41,6 +42,7 @@ describe('the packs’ home in the save', () => {
         expect(Object.keys(home.owned)).toHaveLength(PACK_HOME_MOST.wares + 3);
         expect(home.tracked).toHaveLength(PACK_HOME_MOST.tracked);
         expect(home.tracked.at(-1)).toBe(ware(PACK_HOME_MOST.tracked + 2));
+        expect(home.trades).toHaveLength(PACK_HOME_MOST.trades);
         expect(home.designs.map(({ id }) => id)).toEqual(times(PACK_HOME_MOST.designs, index => `room-${index + 3}`));
     });
 });

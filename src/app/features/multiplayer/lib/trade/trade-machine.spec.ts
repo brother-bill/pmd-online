@@ -1,3 +1,4 @@
+import { usePacks } from '../../../../shared/config/pack-assets';
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { INTENT_RESEND_INTERVAL_MS } from '../protocol';
@@ -1086,5 +1087,43 @@ describe('trade machine: the daily limit on goods from others (doc 100 §4.8)', 
         const { r } = partnerOffers(table(5, ROOM), [['oran_berry', 5]]);
         expect(tradeView(r).overLimit).toBeNull();
         expect(readySent(stepTrade(r, { e: 'room', room: 4 }, NOW).state)).toEqual([]);
+    });
+});
+
+describe('furniture of the packs’ home on the table (doc 54 §12)', () => {
+    beforeEach(() => usePacks());
+    afterEach(() => usePacks(false));
+    const CHAIR: TradeRow[] = [['pack:1/R1_Chair_1', 1]];
+
+    /** Both sides open; `r` and `p`: whether each one's game trades furniture. */
+    function pair(r: boolean, p: boolean): { r: TradeState; p: TradeState } {
+        const ask = openTrade({ id: ID, myKey: R_KEY, peer: P_PEER, room: ROOM, now: NOW, furniture: r });
+        const [msg] = sends(ask);
+        const partner = receiveTrade({ id: ID, myKey: P_KEY, peer: R_PEER, room: ROOM, now: NOW, furniture: p }, ROOM, msg.k === 'ask' && msg.pf === 1);
+        const ans = stepTrade(partner, { e: 'accept' }, NOW);
+        return { r: relay(ans, ask.state).state, p: ans.state };
+    }
+    const offered = (state: TradeState): readonly TradeRow[] => tradeView(stepTrade(state, { e: 'offer', rows: CHAIR }, NOW).state).mine;
+
+    it('goes on the table only when both games know it, and each side sees which does not', () => {
+        const both = pair(true, true);
+        expect([offered(both.r), offered(both.p)]).toEqual([CHAIR, CHAIR]);
+        const old = pair(true, false);
+        expect([offered(old.r), offered(old.p)]).toEqual([[], []]);
+        expect([tradeView(old.r).furniture, tradeView(old.p).furniture]).toEqual(['theirs', 'mine']);
+        const asker = pair(false, true);
+        expect([tradeView(asker.r).furniture, tradeView(asker.p).furniture]).toEqual(['mine', 'theirs']);
+        expect(offered(asker.p)).toEqual([]);
+    });
+
+    it('is not Ready for furniture that cannot come home, until the other side changes its offer', () => {
+        const { r } = pair(true, true);
+        const theirs = stepTrade(r, recv({ k: 'offer', id: ID, rev: 1, rows: CHAIR }), NOW).state;
+        const stopped = stepTrade(theirs, { e: 'stop', stop: 'full' }, NOW).state;
+        expect(tradeView(stopped).stop).toBe('full');
+        expect(tradeView(stepTrade(stopped, { e: 'ready' }, NOW).state).myReady).toBe(false);
+        const changed = stepTrade(stopped, recv({ k: 'offer', id: ID, rev: 2, rows: [['oran_berry', 1]] }), NOW).state;
+        expect(tradeView(changed).stop).toBeNull();
+        expect(tradeView(stepTrade(changed, { e: 'ready' }, NOW).state).myReady).toBe(true);
     });
 });

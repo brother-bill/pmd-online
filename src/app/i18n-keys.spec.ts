@@ -11,6 +11,7 @@ import './features/story/lib/campaigns';
 import { storyCampaigns } from './features/story/lib/campaign-registry';
 import { isBeatBuilt } from './features/story/lib/campaign';
 import { ledgerSceneSlug } from './features/story/lib/scene-ledger';
+import type { TradeFurnitureStop } from './features/multiplayer/lib/trade-protocol';
 import type { PlayerStoryPlayOutcome } from './features/story/services/scene-ledger.service';
 import { GROUNDS_TOUR_STOPS } from './features/town/scenes/district/guild-tour-cutscene';
 import { readFileSync } from 'node:fs';
@@ -349,6 +350,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     ]),
     'packRooms.menu.act.*': one(['open', 'close', 'turn', 'sit', 'lie', 'rise', 'seated', 'face', 'talk', 'lightOn', 'lightOff']),
     'packRooms.home.nth.*': one(['wall', 'floor']),
+    'story.trade.furniture.*': one(['wall', 'floor']),
+    'story.trade.furniture.stop.*': one(members<TradeFurnitureStop>()(['unknown', 'full'])),
     'packRooms.aisles.*': one(WARES_DEPARTMENTS),
     'packRooms.decor.act.*': one(PACK_ROOM_DECOR_ACTS),
     // The lantern wall (doc 92, `lib/lantern-wall.ts`): the closed vocabulary's
