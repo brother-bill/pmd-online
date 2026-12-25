@@ -72,7 +72,9 @@ to a partner fills it, as an Apple does. The Gummi's 20 is
    through `throwViaHost` / `resolveHostThrow`, `item-use-handler.ts:661`/`:700`,
    doc 55 ticket 8): arc items
    (Gravelerock, seeds) fly to first entity within 10 tiles; piercing thorns
-   travel the line. Thrown seeds apply their *eat* effect to the target
+   travel the line. A lobbed rock (`throwable.arc`: Geo Pebble, Gravelerock,
+   Gone Pebble) goes over walls and teammates with no Gap Prober, which is
+   for straight throws (2026-12-24). Thrown seeds apply their *eat* effect to the target
    (Sleep Seed → sleeps the enemy) — this is the PMD-critical interaction
    and already half-exists for Sleep Seed.
    **Catching (owner, 2026-09-25).** An item a throw does nothing with — no
