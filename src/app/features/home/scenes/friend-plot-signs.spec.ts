@@ -314,16 +314,16 @@ describe('friend-plot signs on the plot scene', () => {
 
         it('lends the slot the camp its road runs through, on a camp the 3D view draws (owner 2026-11-05)', async () => {
             const { scene } = subject();
-            const painting = { key: 'below-snow', image: 'maps/snow.png', w: 640, h: 480 };
+            const painting = { key: 'below-cliff', image: 'maps/cliff.png', w: 640, h: 480 };
             Object.assign(scene, {
                 enterInterior: walkIn(), departing: false, player: { face: vi.fn(), sprite: {} },
-                terrain: { id: 'snow', water: false, descriptor: {} },
-                camp3dWalk: { pilots: (id: string) => id === 'snow' },
+                terrain: { id: 'cliff', water: false, descriptor: {} },
+                camp3dWalk: { pilots: (id: string) => id === 'cliff' },
                 campFacts: () => ({ painting }),
                 doorPoint: () => ({ x: 312, y: 200 }),
             });
             await call(scene, 'enterLot', 2);
-            expect(scene.friendPlots.lot()).toMatchObject({ slot: 2, camp: { terrainId: 'snow', painting, door: { x: 312, y: 200 } } });
+            expect(scene.friendPlots.lot()).toMatchObject({ slot: 2, camp: { terrainId: 'cliff', painting, door: { x: 312, y: 200 } } });
         });
 
         it('a walk in that is called off takes the slot\'s view with it, so the house\'s door leads home', async () => {

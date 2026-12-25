@@ -69,31 +69,11 @@ export const CAMP_PICKUPS: Readonly<Partial<Record<TerrainId, readonly CampPicku
         { id: 'fallen-branch', x: 260, y: 316, itemId: 'wood', qty: 1 },
         { id: 'tall-grass', x: 320, y: 316, itemId: 'plant_fiber', qty: 2 },
     ],
-    snow: [
-        // A snowfield grows no grass: a branch and a pile of twigs blown
-        // down off the drifts' woods, one each side of the field, in the
-        // strip between the 19×19 yard (#6142) and the drift's wall.
-        { id: 'fallen-branch', x: 130, y: 396, itemId: 'wood', qty: 1 },
-        { id: 'twig-pile', x: 470, y: 396, itemId: 'twigs', qty: 2 },
-    ],
-    garden: [
-        // The path is the yard from the clearing down: the two nodes lie on
-        // its south stretch, below the yard, a radius apart.
-        { id: 'fallen-branch', x: 194, y: 576, itemId: 'wood', qty: 1 },
-        { id: 'tall-grass', x: 212, y: 632, itemId: 'plant_fiber', qty: 2 },
-    ],
     cliff: [
         // The ledge's west end, past the yard and clear of the signs east:
         // a branch under the pines, the long grass a radius on.
         { id: 'fallen-branch', x: 112, y: 252, itemId: 'wood', qty: 1 },
         { id: 'tall-grass', x: 180, y: 280, itemId: 'plant_fiber', qty: 2 },
-    ],
-    canyon: [
-        // Over the bridge, west: a branch by the wood's edge, twigs under a
-        // leafless tree's spread, long grass by the south-west plaza.
-        { id: 'fallen-branch', x: 150, y: 412, itemId: 'wood', qty: 1 },
-        { id: 'twig-pile', x: 300, y: 372, itemId: 'twigs', qty: 2 },
-        { id: 'tall-grass', x: 480, y: 360, itemId: 'plant_fiber', qty: 2 },
     ],
 };
 

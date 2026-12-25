@@ -694,12 +694,10 @@ export const CAMP_3D = {
      *   `stationClear` off every walk-up and arrival point, sign and slot
      *   sign (`campFlowerKeepOut`: a sign's half-width, a bloom's and a
      *   margin; operator review 2026-11-23, bellflowers on the plot-sale
-     *   signs and at the arrival). A camp's own row may keep its singles to
-     *   painted beds (`areas`, the Garden's) and set its own counts
+     *   signs and at the arrival). A camp's own row may set its own counts
      *   (`scatter`). The kinds go every kind once, then by weight
      *   (`singleKinds`), so a row with no more kinds than singles shows
-     *   every kind. No plant stands in a hedge row's bush: `hedgeClear`
-     *   past each bush's reach.
+     *   every kind.
      * - **Size.** A meadow bloom's top stands `height` (min and spread) over
      *   its foot, and at least `clearance` over the tallest blade the lawn
      *   grows where it stands (`lawnTopAt`: the blades' height range,
@@ -740,7 +738,6 @@ export const CAMP_3D = {
         depth: { min: 0.06, max: 0.4 },
         shoreSingles: 2,
         shoreWithin: 1.4,
-        hedgeClear: 0.2,
         height: { min: 0.44, spread: 0.14 },
         clearance: 0.08,
         floatWidth: { min: 0.32, spread: 0.12 },

@@ -2,7 +2,7 @@ import SQUARE_V5 from '../../../../testing/fixtures/square-v5.json';
 import NORTH_MAP from '../../../../../public/maps/north.json';
 import SOUTH_MAP from '../../../../../public/maps/south.json';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { CAMPS, type BaseTerrainId } from '../../../shared/config/terrain-registry';
+import { CAMPS, RETIRED_CAMPS, type BaseTerrainId } from '../../../shared/config/terrain-registry';
 import { MAP_PREVIEW_ENTRIES, MAP_STAGE_ENTRIES, mapStageOf } from '../../../shared/config/maps/map-preview-registry';
 import { MAP_STAGE_ANCHOR_NAMES, mapStageAnchorNames } from '../../../shared/config/maps/map-stage-anchors';
 import { arrivalPoint } from '../../../core/scenes/district-kit/district-descriptor';
@@ -108,7 +108,6 @@ function caseOf(map: string): MapCase {
 /** The points `map-stage-anchors.ts` names as left out for standing too far from their ground. */
 const TOO_FAR: Readonly<Record<string, readonly string[]>> = {
     cavestop: ['entrance_north'],
-    garden: ['start', 'house'],
     'zone-mt-cleft': ['house'],
 };
 
@@ -120,14 +119,14 @@ describe('map stages and their anchors (doc 90 §1.4, PS-6)', () => {
     it('stands up the outdoor maps whose ground is everyone’s, and nothing else', () => {
         const ids = MAP_STAGE_ENTRIES.map(entry => entry.id);
         expect(ids).toEqual(expect.arrayContaining(['town:square', 'town:guild-grounds', 'town:landing', 'cutscene:square', 'camps:forest', 'friend:beau-plains']));
-        // Seven camps, every friend area with a map, and the three town maps under both of their rows.
+        // Four camps, every friend area with a map, and the three town maps under both of their rows.
         expect(MAPS.length).toBe(3 + CAMPS.length + MAP_PREVIEW_ENTRIES.filter(entry => entry.group === 'friend').length);
         for (const id of ['town:stadium', 'town:cafe', 'interiors:home-room', 'cutscene:beach', 'cutscene:plot', 'boss:mt-thunder']) {
             const entry = MAP_PREVIEW_ENTRIES.find(row => row.id === id)!;
             expect(mapStageOf(entry), id).toBeNull();
         }
-        // The table has a row for every map stage and no other.
-        expect(Object.keys(MAP_STAGE_ANCHOR_NAMES).sort()).toEqual([...MAPS].sort());
+        // The table has a row for every map stage and for each removed camp, and no other.
+        expect(Object.keys(MAP_STAGE_ANCHOR_NAMES).sort()).toEqual([...MAPS, ...Object.keys(RETIRED_CAMPS)].sort());
         for (const map of MAPS) expect(mapStageAnchorNames(map)[0], map).toBe('spawn');
     });
 

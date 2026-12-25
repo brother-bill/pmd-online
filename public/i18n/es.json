@@ -5199,7 +5199,7 @@
                 "intro": {
                     "free": "Persian: «La escritura está firmada, miau. Ahora… ¿dónde lo quieres? La primera elección corre de mi cuenta».",
                     "paid": "Sudowoodo: «¿Mudar la base entera? {{price}} Pokés, y estará en pie por la mañana. Con raíces y todo».",
-                    "moved": "Sudowoodo: «Ahora las bases van en los siete campamentos, amigo. Moví la tuya a {{camp}}. Elige el campamento que quieras, gratis por esta vez»."
+                    "moved": "Sudowoodo: «Ahora las bases van en cuatro campamentos, amigo. Moví la tuya a {{camp}}. Elige el campamento que quieras, gratis por esta vez»."
                 },
                 "here": "(estás aquí)",
                 "close": "Dejarlo donde está",
@@ -5209,7 +5209,7 @@
                 "yard-smaller": "Admite un jardín de {{lw}} por {{lh}} casillas; el tuyo mide {{w}} por {{h}}. Piezas que aquí quedarían ocultas: {{hidden}}. Siguen guardadas y vuelven en un campamento que las admita.",
                 "ware": {
                     "name": "Cambio de terreno",
-                    "info": "Muda la base entera a otro de los siete campamentos. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
+                    "info": "Muda la base entera a otro de los cuatro campamentos. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
                     "kept": "Sudowoodo: «Te quedas, entonces. Muy sensato. Yo tampoco me muevo nunca».",
                     "moved": "Sudowoodo: «¡Mudado! Cuidado con el escalón: ahora es {{ground}}»."
                 },
@@ -5218,31 +5218,19 @@
                 },
                 "forest": {
                     "name": "Claro del bosque",
-                    "blurb": "Un claro iluminado por antorchas y cercado de coníferas. Resguardado, tranquilo y todo césped: el terreno más amplio de la lista."
+                    "blurb": "Un claro resguardado en un bosque antiguo, con una cascada detrás y un arroyo a un lado. Césped de sobra."
                 },
                 "cliff": {
                     "name": "Campamento del acantilado",
-                    "blurb": "Una meseta de hierba sobre una caída larga, con un camino de tierra por el medio y vallas junto al borde."
+                    "blurb": "Una cornisa de hierba sobre una caída larga, con una cascada, un río y un puente de madera para cruzarlo."
                 },
                 "cavestop": {
                     "name": "Descanso de la cueva",
-                    "blurb": "Un óvalo de hierba rodeado de rocas pálidas, con la boca de una cueva abierta arriba."
-                },
-                "snow": {
-                    "name": "Nevero",
-                    "blurb": "Un nevero bajo pilares de hielo, con un estrado de copo de nieve en el centro. Frío, ancho y muy quieto."
-                },
-                "canyon": {
-                    "name": "Campamento del cañón",
-                    "blurb": "Bancos de arena y mesetas junto a un río con un puente de madera. El terreno más grande que hay."
+                    "blurb": "Una caverna inmensa y oscura, iluminada por cristales y setas que brillan, con sitio para un patio grande."
                 },
                 "spring": {
                     "name": "Manantial Luminoso",
                     "blurb": "Un prado bajo el estanque de evolución. El agua se mueve y alumbra todo el campamento al anochecer."
-                },
-                "garden": {
-                    "name": "Jardín de Gracídea",
-                    "blurb": "Un sendero bordeado de flores hasta un altar de tocón. Precioso y estrecho: sitio para una casa y poco más."
                 },
                 "beau-plains": {
                     "name": "Llanura Bella"

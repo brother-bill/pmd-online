@@ -282,9 +282,9 @@ describe('the outdoor plot and the camp 3D view', () => {
         expect(typeof source.facts).toBe('function');
         expect(typeof source.frame).toBe('function');
 
-        const offPilot = campFixture({ terrain: 'canyon', pilot: ['forest'] });
+        const offPilot = campFixture({ terrain: 'cavestop', pilot: ['forest'] });
         offPilot.attach();
-        expect(offPilot.camp3dWalk.pilots).toHaveBeenCalledWith('canyon');
+        expect(offPilot.camp3dWalk.pilots).toHaveBeenCalledWith('cavestop');
         expect(offPilot.camp3dWalk.attachSource).not.toHaveBeenCalled();
 
         const room = campFixture({ roomScene: true });

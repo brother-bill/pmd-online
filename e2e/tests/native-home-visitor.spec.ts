@@ -60,7 +60,7 @@ function savedHomes(value: unknown): Record<string, unknown>[] {
 
 /**
  * A host whose layout still says a home zone (owner 2026-11-05: a base
- * stands only on the seven camps, and a save picked before that may still
+ * stands only on the four camps, and a save picked before that may still
  * name Beau Plains) is visited on the camp nearest it, the forest, and never
  * on the zone or on nothing. The rest is the account-home visit as it was:
  * the host's tier, house and room, the editor refused, and the owner's own

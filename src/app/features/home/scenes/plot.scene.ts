@@ -545,7 +545,7 @@ interface Walk3dUse {
  * plot" and doc 33 re-founded on one of PMD's friend-area camps.
  *
  * The scene key and presence tag are still the plot's: there is ONE west
- * road, and where it leads is the owner's choice out of seven camps. So the
+ * road, and where it leads is the owner's choice out of four camps. So the
  * descriptor is resolved per visit (`resolveDescriptor`), the three anchors
  * come off that camp's own map, and the yard is the ground within
  * `yardRadiusByTier` cells of the door instead of a painted 8×4 rectangle.
@@ -1462,7 +1462,7 @@ export class PlotScene extends DistrictScene {
 
     /**
      * A save that still stands on a ground no longer offered — a friend area,
-     * from before only the seven camps were (owner 2026-11-05) — arrives on
+     * from before only the four camps were (owner 2026-11-05) — arrives on
      * the camp nearest it (`HomeTerrainService.stale`). Here, on the owner's
      * own plot and after the arrival scenes, it is offered ONE free Change
      * of Ground. Picking moves the base, and the yard watcher restages the

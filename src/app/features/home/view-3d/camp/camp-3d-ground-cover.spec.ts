@@ -185,16 +185,15 @@ describe('the ground cover and the wild flowers, one budget', () => {
 });
 
 /** The camps whose row is on. */
-const COVERED = ['forest', 'cliff', 'cavestop', 'canyon', 'spring', 'garden'] as const satisfies readonly TerrainId[];
+const COVERED = ['forest', 'cliff', 'cavestop', 'spring'] as const satisfies readonly TerrainId[];
 
 describe('the ground cover\'s rows', () => {
     it('has a row for every 3D camp, and the covered camps\' are on', () => {
         expect(Object.keys(CAMP_GROUND_COVER_ROWS).sort()).toEqual([...CAMP_3D_TERRAINS].sort());
         expect(CAMP_3D_TERRAINS.filter(id => campGroundCoverOn(id)).sort()).toEqual([...COVERED].sort());
         expect(campGroundCoverOn('beach')).toBe(false);
-        // Every camp with a lawn grows it; the Snow has none (decided at planning).
+        // Every camp with a lawn grows it.
         expect(CAMP_3D_TERRAINS.filter(id => campBiome(id).grass.share > 0).sort()).toEqual([...COVERED].sort());
-        expect(campGroundCoverOn('snow')).toBe(false);
     });
 });
 
@@ -351,12 +350,10 @@ const CAMP_LOOKS: Readonly<Record<Exclude<(typeof COVERED)[number], 'forest'>, {
 }>> = {
     cliff: { ultra: { draws: [2500, 1300], kinds: { clover: 0, litter: 2500, fern: 0, speck: 1300 } } },
     cavestop: { ultra: { draws: [7000, 1092], kinds: { clover: 7000, litter: 0, fern: 1092, speck: 0 } } },
-    canyon: { ultra: { draws: [3200, 208], kinds: { clover: 0, litter: 3200, fern: 0, speck: 208 } } },
     // The pool's edge is a narrow band: its specks run out of tries at High, so Ultra draws High's.
     // 271 with the shop's hut (2026-12-25). 272, not 274, since the 17×17 re-lay (#6142): the band under the pool's wall is the yard's flat
     // ground now and the arrival point moved, and the edge's specks land on other tries (each shifts it).
     spring: { ultra: { draws: [8500, 271], kinds: { clover: 8500, litter: 0, fern: 0, speck: 271 } } },
-    garden: { ultra: { draws: [10000, 1040], kinds: { clover: 10000, litter: 0, fern: 0, speck: 1040 } } },
 };
 
 const builtCamps = new Map<TerrainId, {
@@ -457,7 +454,7 @@ describe('each camp\'s look, where it grows', () => {
         expect(openShare('forest', 'litter')).toBeLessThan(0.2);
     });
 
-    it('grows the Garden\'s clover all through its lawn (its `floor`), where the Forest\'s keeps to the short patches', () => {
+    it('keeps the Forest\'s clover to the short patches of its lawn', () => {
         const sample = { edge: 0, colour: [0, 0, 0], normal: [0, 0], noise: [0, 0, 0, 0] };
         // How much of a camp's clover stands in the lawn's long patches (past the clover's `patch.from`), over how much of
         // the open lawn's blades do (out of the wood, well inside the lawn): about 1 grows all through it, toward 0 shuns them.
@@ -472,9 +469,8 @@ describe('each camp\'s look, where it grows', () => {
                 .filter(({ x, z }) => wood.at(x, z) < 0.2 && cover.reading.sample(x, z, sample).edge > 0.6);
             return long(grown.filter(plant => plant.kind === 'clover')) / long(open);
         };
-        // Measured 2026-11-24: the Forest's 0.62, the Garden's 1.03.
+        // Measured 2026-11-24: the Forest's 0.62.
         expect(inLong('forest')).toBeLessThan(0.75);
-        expect(inLong('garden')).toBeGreaterThan(0.9);
     });
 
     it('grows the Spring\'s white specks along its pool (`speck.water`), and none out in the lawn', () => {
@@ -492,19 +488,6 @@ describe('each camp\'s look, where it grows', () => {
         expect(specks.filter(plant => !byWater(plant)).map(({ x, z }) => `${x},${z}`).slice(0, 5)).toEqual([]);
         expect(heldWaterField(coveredCamp('forest').cover)).toBe(false);
         expect(heldWaterField(cover)).toBe(true);
-    });
-
-    it('lays the Canyon\'s straw over the open ground, narrow (its lift byte, which a leaf has none of), and only a few specks', () => {
-        expect(openShare('canyon', 'litter')).toBeGreaterThan(0.5);
-        const narrowOf = (id: TerrainId) => {
-            const { cover } = coveredCamp(id);
-            return new Set(Array.from({ length: cover.low.count }, (_, i) => i).filter(i => cover.low.kindOf(i) === 'litter').map(i => cover.low.shape[i * 4 + 1]));
-        };
-        expect([...narrowOf('canyon')]).toEqual([Math.round(groundCoverLook('canyon').litter.narrow * 255)]);
-        // The Forest's leaves keep the leaf's width.
-        expect([...narrowOf('forest')]).toEqual([0]);
-        const kinds = coveredCamp('canyon').cover.kindCounts();
-        expect(kinds.speck).toBeLessThan(kinds.litter / 10);
     });
 
     it('darkens the Cave Stop\'s clover to moss against its own lawn, more than the Forest\'s, and keeps its ferns small', () => {
@@ -577,7 +560,7 @@ describe('the lawn with its cover (`campLawn`, the blades\' chunk)', () => {
         lawn.dispose();
     });
 
-    it('is the bare lawn on a camp whose row is off (the Snow\'s, the one off: it has no lawn of its own, so the Forest\'s ground stands in)', async () => {
+    it('is the bare lawn on a camp whose row is off (the Forest\'s ground stands in)', async () => {
         const lawn = await campLawn(camp.world, foliageUniforms(), { seed: 'snow', keepOut: camp.keepOut, share: 0.01 });
         expect(lawn).toBeInstanceOf(CampBladeGrass);
         expect(lawn.cover).toBeUndefined();
@@ -614,7 +597,7 @@ describe('the ground cover\'s shader', () => {
         expect(shader.fragmentShader).toContain('diffuseColor.rgb *= mix(gcC, vCoverGround, vCoverFade);');
         // Each kind's outline cut in the fragment.
         expect(shader.fragmentShader).toContain('if (gcKeep < 0.5) discard;');
-        // A fallen leaf narrows by its lift byte (the Canyon's straw); a byte of 0 is the leaf's own width.
+        // A fallen leaf narrows by its lift byte (a straw); a byte of 0 is the leaf's own width.
         expect(shader.vertexShader).toContain('float gcW = gcLen * mix(mix(0.5, 0.32 * (1.0 - aShape.y), gcLitter), 0.2, gcFern);');
     });
 

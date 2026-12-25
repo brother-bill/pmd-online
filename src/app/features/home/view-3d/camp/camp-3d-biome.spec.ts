@@ -18,8 +18,6 @@ import { campSolidBoxes, reachGrid } from '../../../../../testing/station-reach'
 import { yardOrigin } from '../../scenes/base-ground';
 import { campGround, campPlotFacts } from '../../scenes/yard-camp-view';
 import { CampFoliage, FULL_FOLIAGE } from './camp-3d-foliage';
-import { hedgePlants, hedgeSpecimens } from './camp-3d-hedge';
-import { HEDGE_BUSH_REACH, HEDGE_DEPTH } from './camp-3d-foliage-geometry';
 import { CampBladeGrass } from './camp-3d-blade-grass';
 import { campCoverKeepOut } from './camp-3d-grass';
 import { CampLook } from './camp-3d-look';
@@ -59,13 +57,11 @@ describe('CAMP_BIOMES — the grade (2026-11-18)', () => {
         }
     });
 
-    it('keeps each camp\'s identity at golden hour: the Spring\'s mist the palest and coolest, the Canyon the reddest', () => {
+    it('keeps each camp\'s identity at golden hour: the Spring\'s mist the palest and coolest', () => {
         const golden = (id: string) => campBiome(id).look.times.golden;
         const sat = (hex: number) => new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).s;
-        expect(hue(golden('canyon').horizon)).toBeLessThan(hue(golden('forest').horizon));
         expect(sat(golden('spring').horizon)).toBeLessThan(sat(golden('forest').horizon));
         expect(sat(golden('cavestop').horizon)).toBeLessThan(sat(golden('forest').horizon));
-        expect(hue(golden('snow').horizon)).toBeLessThan(hue(golden('forest').horizon));
     });
 
     // Dusk's light was under half golden hour's until the night's floor (2026-11-20) lifted the
@@ -238,172 +234,6 @@ describe.each(CAMP_3D_TERRAINS)('the %s biome on its real ground', terrain => {
     });
 });
 
-describe('the Snow\'s own world (doc 67 §14.5)', () => {
-    const biome = campBiome('snow');
-    const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/snow.png')));
-    const door = readDistrictMap(terrainMapJson('snow')).anchors.get('house')!;
-    const yardSquare = campYardSquare(door, 'snow');
-    const tiles = yardSquare.w / CELL_PX;
-    const world = campWorld(field, {
-        yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },
-        yardOrigin: { x: yardSquare.x, y: yardSquare.y },
-    }, biome.world);
-    const placements = campSceneryPlacements(campSceneryFor('snow'), world);
-    const standIns = sceneryStandIns(placements, field.worldPerPx);
-    const detail = { cover: 1, reach: 40 };
-
-    it('grows no grass, flowers or ferns on the snow, and falls snow, as no other pilot camp does', () => {
-        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome, undefined, { crowns: CAMP_CROWNS });
-        foliage.applyGraphics(graphicsPreset('ultra'));
-        expect(foliage.counts().ferns).toBe(0);
-        foliage.dispose();
-        // No lawn: no blades to grow, so the scene asks for no lawn chunk.
-        expect(biome.grass).toEqual({ share: 0 });
-        expect(CAMP_3D_TERRAINS.filter(terrain => campBiome(terrain).snowfall !== undefined)).toEqual(['snow']);
-    });
-
-    it('stands a rock on each painted snow lump on every setting, and gives the ground to a standing model', () => {
-        expect(standIns).toHaveLength(7);
-        const plain = new CampFoliage(world, foliageUniforms(), detail, biome, undefined, { crowns: CAMP_CROWNS });
-        const lumps = new CampFoliage(world, foliageUniforms(), detail, biome, standIns, { crowns: CAMP_CROWNS });
-        for (const row of ['software', 'low', 'high'] as const) {
-            plain.applyGraphics(graphicsPreset(row));
-            lumps.applyGraphics(graphicsPreset(row));
-            expect(lumps.counts().rocks - plain.counts().rocks, row).toBe(7);
-        }
-        // Each lump's model standing takes its rock away (its keep-out circle, as `CampScenery.keepOut` gives it).
-        lumps.setKeepOut(standIns.map(s => ({ x: s.x, z: s.z, r: s.r + 0.05 })));
-        plain.setKeepOut(standIns.map(s => ({ x: s.x, z: s.z, r: s.r + 0.05 })));
-        expect(lumps.counts().rocks).toBe(plain.counts().rocks);
-        plain.dispose();
-        lumps.dispose();
-    });
-
-    it('lays the dais\'s stone into the snow under its model\'s spot', () => {
-        const [mark] = biome.world.marks ?? [];
-        const dais = placements.find(p => p.kind === 'snowflake_dais')!;
-        expect(dais.x / field.worldPerPx).toBeCloseTo(mark.x, 6);
-        expect(dais.z / field.worldPerPx).toBeCloseTo(mark.y, 6);
-        const at = (px: number, py: number) => world.groundColour(px * field.worldPerPx, py * field.worldPerPx, 0, new THREE.Color());
-        const stone = at(mark.x, mark.y);
-        const snow = at(mark.x, mark.y + mark.r + 40);
-        expect(stone.equals(snow)).toBe(false);
-        expect(stone.b).toBeGreaterThan(stone.r);
-    });
-});
-
-describe('the Garden\'s own world (doc 67 §14.6)', () => {
-    const biome = campBiome('garden');
-    const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/garden.png')));
-    const door = readDistrictMap(terrainMapJson('garden')).anchors.get('house')!;
-    const yardSquare = campYardSquare(door, 'garden');
-    const tiles = yardSquare.w / CELL_PX;
-    const world = campWorld(field, {
-        yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },
-        yardOrigin: { x: yardSquare.x, y: yardSquare.y },
-    }, biome.world);
-    const detail = { cover: 1, reach: 40 };
-    const hedges = hedgePlants(biome.cover.hedges ?? [], field.worldPerPx);
-
-    it('stands the hedges on every setting, whatever the keep-out: the hedges are the path\'s walls (solid mounds on the software row)', () => {
-        expect(hedges.length).toBeGreaterThan(60);
-        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome, undefined, { crowns: CAMP_CROWNS });
-        const bare = new CampFoliage(world, foliageUniforms(), detail, { ...biome, cover: { ...biome.cover, hedges: [] } }, undefined, { crowns: CAMP_CROWNS });
-        for (const row of ['software', 'low', 'high', 'ultra'] as const) {
-            foliage.applyGraphics(graphicsPreset(row));
-            bare.applyGraphics(graphicsPreset(row));
-            // On the software row each is an opaque mound (`solidBush`), not leaf cards: the same walls, one draw.
-            expect(foliage.counts().bushes - bare.counts().bushes, row).toBe(hedges.length);
-            const solid = foliage.group.getObjectByName('camp-3d-hedge-solid') as THREE.InstancedMesh;
-            expect(solid.visible ? solid.count : 0, row).toBe(row === 'software' ? hedges.length : 0);
-        }
-        // A keep-out over the whole camp clears the scatter, never a wall.
-        foliage.applyGraphics(graphicsPreset('software'));
-        foliage.setKeepOut([{ x: world.centre.x, z: world.centre.z, r: 1_000 }]);
-        expect(foliage.counts().bushes).toBeGreaterThanOrEqual(hedges.length);
-        foliage.dispose();
-        bare.dispose();
-    });
-
-    it('covers every hedge wall line from its first point to its last: no gap, so no invisible wall (#4818)', () => {
-        const wpp = field.worldPerPx;
-        for (const [row, hedge] of (biome.cover.hedges ?? []).entries()) {
-            const pts = hedge.points.map(([x, y]) => [x * wpp, y * wpp] as const);
-            const gaps: string[] = [];
-            for (let i = 1; i < pts.length; i++) {
-                const [ax, az] = pts[i - 1];
-                const [bx, bz] = pts[i];
-                const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.02);
-                for (let k = 0; k <= steps; k++) {
-                    const x = ax + ((bx - ax) * k) / steps;
-                    const z = az + ((bz - az) * k) / steps;
-                    // Inside a plant's leafy core, not at its ragged rim.
-                    if (!hedges.some(p => Math.hypot(p.x - x, p.z - z) < 0.75 * HEDGE_BUSH_REACH * p.s)) gaps.push(`row ${row} (${(x / wpp).toFixed(0)},${(z / wpp).toFixed(0)})`);
-                }
-            }
-            expect(gaps).toEqual([]);
-        }
-    });
-
-    it('grows each hedge natural: three kinds, varied width and height, no constant spacing, the front on the line and the rest back in the meadow', () => {
-        const wpp = field.worldPerPx;
-        expect(new Set(hedges.map(p => p.v))).toEqual(new Set([0, 1, 2]));
-        const widths = hedges.map(p => p.s);
-        const heights = hedges.map(p => p.sy / p.s);
-        expect(Math.max(...widths) / Math.min(...widths)).toBeGreaterThan(1.5);
-        expect(Math.max(...heights) / Math.min(...heights)).toBeGreaterThan(1.4);
-        const steps = hedges.slice(1).map((p, i) => Math.hypot(p.x - hedges[i].x, p.z - hedges[i].z)).filter(step => step < 1);
-        const mean = steps.reduce((sum, step) => sum + step, 0) / steps.length;
-        const spread = Math.sqrt(steps.reduce((sum, step) => sum + (step - mean) ** 2, 0) / steps.length);
-        expect(spread / mean).toBeGreaterThan(0.2);
-        // Every plant within its row's depth of the line, none reaching nearer the path than a front bush on it.
-        for (const hedge of biome.cover.hedges ?? []) {
-            const pts = hedge.points.map(([x, y]) => [x * wpp, y * wpp] as const);
-            const own = hedgePlants([hedge], wpp);
-            for (const p of own) {
-                let d = Infinity;
-                for (let i = 1; i < pts.length; i++) {
-                    const [ax, az] = pts[i - 1];
-                    const [bx, bz] = pts[i];
-                    const l2 = (bx - ax) ** 2 + (bz - az) ** 2;
-                    const t = Math.min(1, Math.max(0, ((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / l2));
-                    d = Math.min(d, Math.hypot(p.x - ax - (bx - ax) * t, p.z - az - (bz - az) * t));
-                }
-                expect(d + HEDGE_BUSH_REACH * p.s).toBeLessThanOrEqual(HEDGE_DEPTH * hedge.scale + 1e-9);
-                expect(HEDGE_BUSH_REACH * p.s - d).toBeLessThanOrEqual(HEDGE_BUSH_REACH * hedge.scale + 1e-9);
-            }
-        }
-    });
-
-    it('stands a few specimen shrubs in the meadows behind the hedges, from the shrubs\' density up, and no more rows', () => {
-        const specimens = hedgeSpecimens(biome.cover.hedges ?? [], field.worldPerPx);
-        expect(specimens.length).toBeGreaterThanOrEqual(3);
-        expect(specimens.length).toBeLessThanOrEqual(8);
-        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome, undefined, { crowns: CAMP_CROWNS });
-        const at = new THREE.Vector3();
-        const m = new THREE.Matrix4();
-        const shrubFeet = () => foliage.group.children
-            .filter((c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh && c.name.startsWith('camp-3d-shrub:'))
-            .flatMap(mesh => Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, m), at.setFromMatrixPosition(m).clone())));
-        foliage.applyGraphics(graphicsPreset('medium'));
-        const shown = shrubFeet();
-        for (const s of specimens) expect(shown.some(p => Math.hypot(p.x - s.x, p.z - s.z) < 1e-6), `${s.kind} at ${s.x},${s.z}`).toBe(true);
-        foliage.applyGraphics(graphicsPreset('low'));
-        expect(shrubFeet()).toEqual([]);
-        foliage.dispose();
-    });
-
-    it('grows its flowers as the bloom models in its beds, the meadows and the raised lawn, and no procedural head', () => {
-        // The beds themselves, and that every single keeps to them, are `camp-3d-wild-flowers.spec.ts`'s;
-        // the wild flowers' beds are the retired patches' (`flowerAreas`, whose draws are still spent).
-        expect(biome.cover.wildFlowers?.areas).toEqual(biome.cover.flowerAreas);
-        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome, undefined, { crowns: CAMP_CROWNS });
-        foliage.applyGraphics(graphicsPreset('ultra'));
-        expect(foliage.group.getObjectByName('camp-3d-flower-heads')).toBeUndefined();
-        foliage.dispose();
-    });
-});
-
 describe('the Cliff\'s own world (doc 67 §14.7)', () => {
     const biome = campBiome('cliff');
     const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/cliff.png')));
@@ -501,8 +331,8 @@ describe('the cover after the procedural flower heads went (2026-11-23)', () => 
      * `camp-3d-clumps.spec.ts`) held, so nothing but trees went.
      */
     const FINGERPRINTS: Readonly<Record<string, readonly [string, number]>> = {
-        forest: ['a6247843', 930], cavestop: ['cbf73b', 1104], spring: ['57e0e7ec', 943], snow: ['ea76f140', 649],
-        garden: ['ba7a9ba0', 671], cliff: ['2e7f2053', 249], canyon: ['9a15dfd5', 349],
+        forest: ['a6247843', 930], cavestop: ['cbf73b', 1104], spring: ['57e0e7ec', 943],
+        cliff: ['2e7f2053', 249],
     };
 
     it.each(CAMP_3D_TERRAINS)('stands the %s camp\'s cover exactly where it stood', (id: TerrainId) => {

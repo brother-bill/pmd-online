@@ -667,7 +667,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         expect(open).toHaveBeenCalledTimes(1);
         expect(open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ data: { price: BALANCE.terrainRepickPrice } }));
         expect(restore).not.toHaveBeenCalled();
-        if (outcome === 'changed') vi.spyOn(TestBed.inject(HomeTerrainService), 'terrain').mockReturnValue('snow');
+        if (outcome === 'changed') vi.spyOn(TestBed.inject(HomeTerrainService), 'terrain').mockReturnValue('cliff');
         closed.next(undefined);
         closed.complete();
         await pending;

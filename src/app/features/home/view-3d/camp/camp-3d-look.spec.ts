@@ -469,9 +469,8 @@ describe('CampLook — the haze by time of day', () => {
     /** sRGB components, 0..1, of a hex colour. */
     const rgb = (hex: number) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map(c => c / 255);
 
-    it('gives every camp a row, the Garden the Forest\'s', () => {
+    it('gives every camp a row', () => {
         expect(Object.keys(CAMP_ATMOSPHERES).sort()).toEqual(Object.keys(CAMP_BIOMES).sort());
-        expect(campAtmosphere('garden')).toBe(campAtmosphere('forest'));
         expect(campAtmosphere('no-such-camp')).toBe(campAtmosphere('forest'));
     });
 

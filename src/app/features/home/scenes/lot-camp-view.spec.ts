@@ -7,8 +7,8 @@ import { lotCampFacts, lotCampFrame, lotCampOrigin, lotSignPoint, type LotCamp }
 import { ROOM_ORIGIN } from './room-map';
 
 const camp: LotCamp = {
-    terrainId: 'snow' as LotCamp['terrainId'],
-    painting: { key: 'below-snow', image: 'maps/snow.png', w: 1600, h: 1200 },
+    terrainId: 'cliff' as LotCamp['terrainId'],
+    painting: { key: 'below-cliff', image: 'maps/cliff.png', w: 1600, h: 1200 },
     door: { x: 808, y: 600 },
 };
 const room: RoomLayout = { id: 'exterior', w: 9, h: 9, placed: [] };

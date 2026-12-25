@@ -105,9 +105,9 @@ describe('decodeCampHeightfield', () => {
 });
 
 describe('campYardSquare', () => {
-    it('is the camp\'s own yard limit, centred on the door cell: 19×19 on Forest, Snow, Cliff, Canyon and Cave Stop, 17×17 on the Spring, 15×15 on the Garden (#6142)', () => {
+    it('is the camp\'s own yard limit, centred on the door cell: 19×19 on Forest, Cliff and Cave Stop, 17×17 on the Spring (#6142)', () => {
         expect([YARD_PLOT_LARGEST.w, YARD_PLOT_LARGEST.h]).toEqual([19, 19]);
-        const sides: Record<CampId, number> = { snow: 19, cliff: 19, canyon: 19, cavestop: 19, forest: 19, spring: 17, garden: 15 };
+        const sides: Record<CampId, number> = { cliff: 19, cavestop: 19, forest: 19, spring: 17 };
         expect(Object.keys(sides).sort()).toEqual(Object.keys(YARD_LIMIT_BY_CAMP).sort());
         for (const [camp, cells] of Object.entries(sides) as [CampId, number][]) {
             const side = cells * CELL_PX;
@@ -145,10 +145,7 @@ const PILOT_MAPS = {
     forest: { w: 504, h: 552, walkCells: 10_000 },
     cavestop: { w: 456, h: 456, walkCells: 6_000 },
     spring: { w: 600, h: 600, walkCells: 3_000 },
-    snow: { w: 600, h: 648, walkCells: 10_000 },
-    garden: { w: 408, h: 672, walkCells: 3_000 },
     cliff: { w: 792, h: 528, walkCells: 6_000 },
-    canyon: { w: 1152, h: 624, walkCells: 15_000 },
 } as const satisfies Partial<Record<(typeof CAMP_3D_TERRAINS)[number], { w: number; h: number; walkCells: number }>>;
 
 it('has a map row for every pilot camp', () => {
@@ -205,7 +202,7 @@ describe.each(Object.entries(PILOT_MAPS))('the committed %s heightmap', (terrain
         expect([square.w, square.h]).toEqual([limit.w * CELL_PX, limit.h * CELL_PX]);
         const doorHeight = hf.heightAt(door.x, door.y);
         const cells = freeCells(limit);
-        // A broken filter cannot pass empty: the Garden, the narrowest camp, opens just over a quarter of its largest yard.
+        // A broken filter cannot pass empty.
         expect(cells.length).toBeGreaterThan((limit.w * limit.h) / 4);
         for (const cell of cells) {
             // Level to its edges; flat inside them. On an edge that lies on a

@@ -90,7 +90,7 @@ export interface CampBiomeLightColumn {
 }
 
 /**
- * Falling snow (the Snow's, `CampSnowfall`): `count` flakes at full, a
+ * Falling snow (winter's, `CampSnowfall`): `count` flakes at full, a
  * `lowShare` of them on Low and none on the software row; in a box `half`
  * units each way round the camera's pivot and `height` tall; each flake
  * `size` world units across, falling `speed` units a second; `colour` is
@@ -130,7 +130,7 @@ export interface CampBiomeDrop {
 }
 
 /**
- * A river cut into the ground along a painting-px polyline (the Canyon's,
+ * A river cut into the ground along a painting-px polyline (a layout's,
  * doc 67 §14.8): `depth` world units deep on its line, its banks easing up
  * over the last `bank` px of its `halfWidth`. The world cuts it (the drawn
  * ground and the water's shore), never the heightmap: the walker's feet
@@ -170,7 +170,7 @@ export interface CampBiomeBlades {
  * A camp's lawn: `blades`, the blade lawn (`CampBladeGrass`,
  * `CAMP_3D.blades`) in the camp's own look (`CampBiomeBlades`, `{}` the
  * Forest's), `share` of its `count` and its under-layer's. A camp without
- * `blades` (the Snow, `share` 0) grows no lawn and never asks for its
+ * `blades` (`share` 0) grows no lawn and never asks for its
  * chunk. The tufts' `mix`, `height` and `tint` went with the tufts
  * (2026-11-23): every camp with grass grew blades, which read none of them.
  */
@@ -219,36 +219,8 @@ export interface CampBiomeWildFlowers {
     readonly water: readonly CampBiomeWildFlower[];
     /** Kinds grown as `CAMP_3D.wildFlowers.shoreSingles` singles on the lawn within `shoreWithin` of the water; absent, none. */
     readonly shore?: readonly CampBiomeWildFlower[];
-    /**
-     * Painting-px rectangles the meadow's singles keep to, seeded by area
-     * (the Garden's beds behind its hedges, never its path); absent, the
-     * lawn in and round the camp.
-     */
-    readonly areas?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
     /** The camp's own scatter numbers over `CAMP_3D.wildFlowers`'s (its count of singles); absent, those. */
     readonly scatter?: CampBiomeWildFlowerScatter;
-}
-
-/**
- * One hedge row (#4818): a map wall's line, as a painting-px polyline, and
- * the meadow it walls off. `hedgePlants` (`camp-3d-clumps.ts`) grows it as a
- * natural hedge: overlapping palette bushes of varied kind, width and
- * height, unbroken from its first point to its last, none of them nearer the
- * path than a bush of `scale` standing on the line, the bigger ones set
- * back into the meadow.
- */
-export interface CampBiomeHedge {
-    readonly points: readonly (readonly [number, number])[];
-    /** The front plants' scale: no plant reaches nearer the path than one of this scale centred on the line. */
-    readonly scale: number;
-    /** Which side of the line the meadow lies on, walking from its first point: the plants grow back into it. */
-    readonly meadow: 'left' | 'right';
-    /**
-     * Specimen shrubs in the meadow behind it, painting px, each a kind of
-     * `cover.shrubs` (shown with them, from `shrubsFrom` up): a few single
-     * plants, never a row. Absent, none.
-     */
-    readonly specimens?: readonly { readonly x: number; readonly y: number; readonly kind: 'upright' | 'spreading' | 'flowering'; readonly scale: number }[];
 }
 
 /**
@@ -316,19 +288,13 @@ export interface CampBiome {
          */
         readonly pools: readonly CampBiomePool[];
         /**
-         * Stone laid flat in the ground, coloured into it (the Snow's dais
-         * under its snowflake, until `scenery_snowflake_dais` ships over it):
-         * a disc in painting px and its colour, with a darker rim.
-         */
-        readonly marks?: readonly { readonly x: number; readonly y: number; readonly r: number; readonly colour: number; readonly rim: number }[];
-        /**
          * Bare trails across the camp (the Cliff's sand trail), coloured as
          * the yard's dirt: a painting-px polyline and its half width in px.
          */
         readonly trails?: readonly { readonly points: readonly (readonly [number, number])[]; readonly halfWidth: number }[];
         /** The ground falling away south of a lip (the Cliff's drop into the sky, §14.7), or none. */
         readonly drop?: CampBiomeDrop;
-        /** A river cut along a line (the Canyon's, §14.8), or none. */
+        /** A river cut along a line (a layout's), or none. */
         readonly river?: CampBiomeRiver;
         /** World units a layout lifts the ground (or digs it, below 0) at a world point (`camp-layout.ts`); never where a walker stands. */
         readonly shape?: (x: number, z: number, ground: number) => number;
@@ -361,7 +327,7 @@ export interface CampBiome {
         /** The rocks' base colour and whether their tops are mossed (`rock()`). */
         readonly rockColour: number;
         readonly moss: boolean;
-        /** What caps a rock's top instead of moss (the Snow's snow), sRGB hex; absent, moss. */
+        /** What caps a rock's top instead of moss (winter's snow), sRGB hex; absent, moss. */
         readonly capColour?: number;
         /**
          * Inside the camp a rock or a bush stands only where the bank runs
@@ -377,30 +343,15 @@ export interface CampBiome {
          * Forest's scatter.
          */
         readonly viewClear: number;
-        /**
-         * Hedge rows (the Garden's): a natural hedge along each painting-px
-         * polyline (`CampBiomeHedge`). They stand on a map wall
-         * (the hedge's own boxes), so, like the stand-in rocks, they draw on
-         * every setting, the software row included: a wall is never invisible.
-         */
-        readonly hedges?: readonly CampBiomeHedge[];
         /** The bushes and shrubs as natural clumps (`CampBiomeClumps`); absent, scattered as they were. */
         readonly clumps?: CampBiomeClumps;
-        /**
-         * Painting-px rectangles the retired flower patches were seeded in
-         * (the Garden's beds). No head is drawn any more; the patches' draws
-         * are still spent from the cover's stream (`spendRetiredFlowerDraws`)
-         * so the ferns, bushes and rocks stand where they did, and the
-         * Garden's wild flowers keep to the same beds (`wildFlowers.areas`).
-         */
-        readonly flowerAreas?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
         /**
          * The shrubs (`shrubs`) show only from this much foliage density up,
          * absent from any: a camp given them after Low and the software row
          * were measured keeps those rows as they were (`CAMP_3D.grass.fromDensity`).
          */
         readonly shrubsFrom?: number;
-        /** The flower models it grows wild (`CampWildFlowers`); absent, no flowers (the Snow's). */
+        /** The flower models it grows wild (`CampWildFlowers`); absent, no flowers (winter's). */
         readonly wildFlowers?: CampBiomeWildFlowers;
     };
     readonly grass: CampBiomeGrass;
@@ -408,7 +359,7 @@ export interface CampBiome {
     readonly water: CampBiomeWater;
     /** A shaft of light standing on a point of the camp (the Spring's), or none. */
     readonly lightColumn: CampBiomeLightColumn | null;
-    /** Snow falling over the camp (the Snow's), or none. */
+    /** Snow falling over the camp (winter's), or none. */
     readonly snowfall?: CampBiomeSnowfall;
     readonly look: {
         readonly times: Readonly<Record<CampBiomeTimeOfDay, CampBiomeTime>>;
@@ -434,23 +385,6 @@ const FOREST_CLUMPS: CampBiomeClumps = {
     within: 14,
     viewClear: 5,
     thin: { within: 10, lane: { ferns: 0.3, rocks: 0.5 }, rest: { ferns: 0.75, rocks: 0.85 } },
-};
-
-/**
- * The Garden's (#4818): fewer than the Forest's, the wood's edge and the
- * plateau's bank, a tended look with more shrubs in them; its few ferns and
- * rocks kept, thinned only in the lens's lane.
- */
-const GARDEN_CLUMPS: CampBiomeClumps = {
-    count: 22,
-    plants: { min: 2, max: 5 },
-    radius: 1.3,
-    gap: 3.8,
-    shrubShare: 0.45,
-    anchors: { trees: 3, rocks: 1, bank: 2, rim: 3 },
-    within: 12,
-    viewClear: 6,
-    thin: { within: 10, lane: { ferns: 0.4, rocks: 0.6 }, rest: { ferns: 1, rocks: 1 } },
 };
 
 /**
@@ -493,23 +427,6 @@ const CAVESTOP_CLUMPS: CampBiomeClumps = {
 };
 
 /**
- * The Canyon's (#4818): sparse dry clumps of two to four, by the red rocks
- * and on the river's banks (`anchors.shore`, past the camp where the river
- * runs on), never in the river or its bed; none by the wood's trees.
- */
-const CANYON_CLUMPS: CampBiomeClumps = {
-    count: 14,
-    plants: { min: 2, max: 4 },
-    radius: 1.2,
-    gap: 4.5,
-    shrubShare: 0.55,
-    anchors: { trees: 0, rocks: 3, bank: 1, rim: 0, shore: 4 },
-    within: 10,
-    viewClear: 6,
-    thin: { within: 10, lane: { ferns: 0.5, rocks: 0.6 }, rest: { ferns: 1, rocks: 1 } },
-};
-
-/**
  * The Spring's (#4818): lush clumps round the ledge and the pool's edge
  * (`anchors.shore`), and under the side banks' trees, never in the water.
  * Two plants make a clump, so a pair fits the pool's narrow banks by its
@@ -529,7 +446,7 @@ const SPRING_CLUMPS: CampBiomeClumps = {
 };
 
 /**
- * The Snow's (#4818): frosted clumps on the drifts (the camp's bank) and the
+ * Winter's (#4818): frosted clumps on the drifts (the camp's bank) and the
  * slopes just off it, by the snow-capped rocks, and the field bare; none by
  * the far wood, none on the lens's side. Its rocks thinned in the lane.
  */
@@ -812,17 +729,14 @@ const SPRING: CampBiome = {
 };
 
 /**
- * Final Stop, the Snow camp: a snowfield between two ice-cave fronts at the
- * north corners, a carved snowflake dais in the middle, a trodden trail
- * south, and seven snow lumps on the field (the map's own boxes, each with a
- * rock standing on it, doc 67 §14.5). The heightmap raises the corners as
- * ice walls and the sides as soft drifts. The world round it: white
+ * What a camp wears in winter (`camp-season.config.ts`), once the Snow camp's
+ * own (removed 2026-12-25; doc 67 §14.5): white
  * ground with icy blue rock on the steep, frosted conifers well off the
  * field (the painting has none on it), snow-capped rocks on the drifts, no
  * grass, ferns or flowers, a higher mountain rim kept low toward the lens,
  * a cold bright light with a bluer moon at night, and falling snow.
  */
-const SNOW: CampBiome = {
+export const WINTER_BIOME: CampBiome = {
     world: {
         ...CAMP_3D.world,
         hasPond: false,
@@ -840,7 +754,6 @@ const SNOW: CampBiome = {
         rockSlope: 0.3,
         brightness: 0.04,
         // The carved dais under its snowflake, in the painting's lilac stone.
-        marks: [{ x: 300, y: 197, r: 64, colour: 0xc6cce6, rim: 0x9aa4c8 }],
     },
     forest: {
         ...CAMP_3D.forest,
@@ -932,146 +845,6 @@ const SNOW: CampBiome = {
             },
         },
         fog: { nearCap: 20, nearOfDraw: 0.35, farOfDraw: 1.0 },
-    },
-};
-
-/**
- * Garden's End, the Garden: one grass path between two hedges, from the
- * road south up to a clearing below a raised lawn, where the Gracidea stump
- * stands under a shaft of green light. Flower meadows lie behind the hedges,
- * grey boulders in them, and a dark wood round it all. The heightmap keeps
- * the path, the meadows and the hedges one flat lawn and raises the stump's
- * plateau to a bank; the world round it: big round oaks only (the wood and
- * the plateau's two corners), dense flowers in the painting's pink, white,
- * blue and yellow on the meadows (never the path), the hedge rows as bushes
- * on their walls (on every setting: they are the path's walls, doc 67
- * §14.6), the light over the stump, the Forest's warm light.
- */
-/** The Garden's flower beds, painting px: the meadows either side of the path and the lawn round the stump. */
-const GARDEN_BEDS = [
-    { x: 40, y: 208, w: 104, h: 464 },
-    { x: 264, y: 208, w: 104, h: 464 },
-    { x: 56, y: 84, w: 296, h: 92 },
-] as const;
-
-const GARDEN: CampBiome = {
-    world: {
-        ...CAMP_3D.world,
-        hasPond: false,
-        rimCameraSide: 0.5,
-        pools: [],
-        rim: { ...CAMP_3D.world.rim, height: 9 },
-        // The painting: a bright lawn, the path a deeper green, tan-grey boulders.
-        colours: {
-            grassA: 0x86c04c, grassB: 0x9cd25a, grassDry: 0xa6c858,
-            dirtA: 0x88a648, dirtB: 0x7a9840, rock: 0x8c8474, mud: 0x4a5a30, sand: 0xb8b48a,
-        },
-        rockSlope: 0.3,
-        brightness: 0.06,
-    },
-    forest: {
-        ...CAMP_3D.forest,
-        variants: { oaks: 3, conifers: 0 },
-        // The path, the meadows and the clearing (no tree stands on them), and
-        // the stump with its light: the plateau keeps only its two corner oaks.
-        clear: [{ x: 40, y: 176, w: 328, h: 496 }, { x: 132, y: 0, w: 146, h: 176 }],
-        palettes: {
-            oaks: [
-                [0x2a5e24, 0x4a9230, 0x86c846],
-                [0x2e6628, 0x529a36, 0x92d04c],
-                [0x285a22, 0x46882e, 0x7ebe40],
-            ],
-            bushes: [[0x24521e, 0x3e7a28, 0x6aa83c], [0x285820, 0x44822c, 0x72b042], [0x22501c, 0x3a7426, 0x64a238]],
-            // A garden's planting: a clipped boxwood, a blue hydrangea mound, an azalea in pink.
-            shrubs: {
-                upright: [0x1e4a1c, 0x346e26, 0x5e9a36],
-                spreading: [0x24521e, 0x44822c, 0x8aa6ee],
-                flowering: [0x285820, 0x4a8a30, 0xf08cb0],
-            },
-        },
-    },
-    cover: {
-        ...CAMP_3D.cover,
-        flowerPatches: 90,
-        ferns: 40,
-        bushes: 60,
-        // Round the wood's edge and the plateau, from Medium up.
-        shrubs: 100,
-        shrubsFrom: CAMP_3D.grass.fromDensity,
-        rocks: 70,
-        pondRocks: 0,
-        rockScale: { min: 0.3, spread: 0.6 },
-        rockColour: 0x9a9284,
-        moss: true,
-        bankFootprint: 1.2,
-        viewClear: 6,
-        // The meadows either side and the lawn round the stump; never the path.
-        flowerAreas: GARDEN_BEDS,
-        // A tended garden's beds (owner 2026-11-23), as six singles in its beds behind the hedges and
-        // round the stump (owner, the same day: "planted or sparse"): tulips, pansies, a rose, a hyacinth.
-        wildFlowers: {
-            meadow: [
-                { species: 'tulip', colours: ['red', 'yellow', 'white'], weight: 3 },
-                { species: 'pansy', colours: ['yellow', 'blue', 'white'], weight: 3 },
-                { species: 'rose', colours: ['pink', 'red', 'white'], weight: 2 },
-                { species: 'hyacinth', colours: ['blue', 'pink', 'purple'], weight: 2 },
-            ],
-            water: [],
-            areas: GARDEN_BEDS,
-            scatter: { singles: 6, inCamp: 1 },
-        },
-        // The hedges on the path's walls (the map's own boxes), stepping in
-        // as the path narrows, and the plateau's front either side of its steps.
-        // Each line runs on the meadow side of its wall boxes, half a walker's
-        // sprite plus a front bush's reach off the ground the walker reaches
-        // (doc 67 §14.6), so a walker hugging the wall never sinks into it; the
-        // hedge's bigger plants stand back from it into the meadow (#4818).
-        hedges: [
-            {
-                points: [[122, 212], [122, 264], [136, 284], [138, 410], [146, 426], [146, 552], [154, 568], [154, 672]], scale: 0.52, meadow: 'right',
-                specimens: [{ x: 84, y: 322, kind: 'flowering', scale: 1 }, { x: 72, y: 488, kind: 'upright', scale: 1.15 }, { x: 98, y: 618, kind: 'spreading', scale: 0.85 }],
-            },
-            {
-                points: [[286, 212], [286, 264], [272, 284], [270, 410], [262, 426], [262, 552], [254, 568], [254, 672]], scale: 0.52, meadow: 'left',
-                specimens: [{ x: 326, y: 386, kind: 'spreading', scale: 0.95 }, { x: 334, y: 566, kind: 'flowering', scale: 0.9 }],
-            },
-            { points: [[96, 194], [126, 194], [138, 182], [144, 174]], scale: 0.52, meadow: 'left' },
-            { points: [[312, 194], [282, 194], [270, 182], [264, 174]], scale: 0.52, meadow: 'right' },
-        ],
-        // The bushes and shrubs in clumps round the wood's edge and on the plateau's bank (#4818).
-        clumps: GARDEN_CLUMPS,
-    },
-    // A full tended lawn, in blades (2026-11-23): even and a little short, bright green, clover-like broad leaves, few gone to seed.
-    grass: {
-        share: 1,
-        blades: {
-            height: 0.9,
-            // The lawn's ground is light: both ends darker than it, so the blades read against it.
-            tone: { sunlit: [0.94, 0.92, 0.7], deep: [0.6, 0.75, 0.8] },
-            dry: { share: 0.003, patch: 0.02, colour: 0xd0c47c },
-            kinds: { seed: 0.008, broad: 0.06 },
-            floor: 0.65,
-        },
-    },
-    water: CAMP_3D.water,
-    lightColumn: {
-        // The painting's green shaft into the Gracidea on the stump.
-        x: 204, y: 98, radius: 1.3, height: 26, colour: 0xc6ffa8,
-        strength: { day: 0.5, golden: 0.55, night: 0.85 },
-        glowRadius: 1.6,
-    },
-    look: {
-        // The Forest's warm light over a brighter lawn (#4819's look rows,
-        // doc 67 §14.12). The day is held down, as the Snow's is, so the lit
-        // lawn stays out of the curve's shoulder and keeps its green; the
-        // bounce is the lawn's own green, by day and under the moon; the
-        // night opens a little, so the models keep their place on the lawn.
-        times: {
-            day: { ...CAMP_3D.look.times.day, hemiGround: 0x8a8c58, exposure: 0.9 },
-            golden: CAMP_3D.look.times.golden,
-            night: { ...CAMP_3D.look.times.night, hemiGround: 0x5a6c7a, exposure: 1.3 },
-        },
-        fog: CAMP_3D.look.fog,
     },
 };
 
@@ -1201,152 +974,11 @@ const CLIFF: CampBiome = {
     },
 };
 
-/**
- * Canyon Camp, the Canyon (doc 67 §14.8): the largest ground. Terraced
- * sandstone mesas north, a river from the west round a bend and south
- * under a plank bridge, then east, sand trails along it and round a loop,
- * leafless trees and red rocks standing in the dry grass, and a broadleaf
- * wood along the south. The heightmap raises the mesas in their painted
- * bands and the wood to a bank and keeps the floor flat; the world cuts
- * the river along its line (`world.river`) and fills it with four pool
- * tiles at one level, so the water runs on under the bridge's deck, which
- * lies on the heightfield the walker stands on.
- */
-const CANYON: CampBiome = {
-    world: {
-        ...CAMP_3D.world,
-        hasPond: false,
-        rimCameraSide: 0.6,
-        rim: { ...CAMP_3D.world.rim, height: 12 },
-        // The painting: a dry yellow-green floor, pale sand trails, red-purple sandstone.
-        colours: {
-            grassA: 0xbcc858, grassB: 0xccd466, grassDry: 0xd6cc6e,
-            dirtA: 0xecc68c, dirtB: 0xdcb07a, rock: 0xa87462, mud: 0x6a5a3a, sand: 0xe8c890,
-        },
-        rockSlope: 0.3,
-        brightness: 0.05,
-        // The river's water: four tiles along it at one level (heightmap value 65, under the floor's 100).
-        pools: [
-            { id: 'river-west', x: -160, y: 256, w: 552, h: 112, level: 65 },
-            { id: 'river-bend', x: 392, y: 248, w: 248, h: 104, level: 65 },
-            { id: 'river-bridge', x: 640, y: 248, w: 96, h: 280, level: 65 },
-            { id: 'river-east', x: 736, y: 440, w: 672, h: 88, level: 65 },
-        ],
-        river: {
-            // Down the painted water's middle, measured off the painting (it is 38-46 px wide, its dark lip in).
-            points: [[-200, 326], [360, 326], [384, 316], [404, 298], [424, 293], [600, 293], [640, 297], [662, 314], [673, 340],
-                [673, 440], [680, 465], [700, 483], [1352, 485]],
-            halfWidth: 22,
-            bank: 8,
-            depth: 0.55,
-        },
-        // The sand trails: west to east along the river, the loop north, the plaza south-west.
-        trails: [
-            { points: [[0, 396], [160, 392], [300, 404], [460, 396], [600, 400], [760, 396], [900, 392], [1152, 388]], halfWidth: 18 },
-            { points: [[324, 256], [420, 236], [600, 232], [760, 228], [830, 240], [846, 300], [850, 380]], halfWidth: 12 },
-            { points: [[320, 430], [420, 460], [520, 440], [560, 412]], halfWidth: 34 },
-        ],
-    },
-    forest: {
-        ...CAMP_3D.forest,
-        // Broadleaf oaks in the wood south, nothing on the mesas or the floor;
-        // the wood stands back off the edge, so the east road's arrival and the
-        // camera's arm over it stay open, zoomed out too (reviews 1 and 2: oaks
-        // boxed the spawn in, then filled the zoomed-out frame).
-        variants: { oaks: 3, conifers: 0 },
-        campMargin: 7,
-        clear: [{ x: 0, y: 0, w: 1152, h: 432 }],
-        palettes: {
-            oaks: [
-                [0x2c6a1e, 0x4e9a2a, 0x8ccc3e],
-                [0x306e22, 0x56a030, 0x96d244],
-                [0x2a641c, 0x4a9028, 0x84c03a],
-            ],
-            bushes: [[0x4a6a24, 0x6a8a30, 0x98b048], [0x506e28, 0x728e34, 0xa0b44c], [0x466422, 0x66842e, 0x8ea844]],
-            // Dry scrub: a gray-green sage, an olive saltbush, rabbitbrush in yellow flower.
-            shrubs: {
-                upright: [0x4a5440, 0x76846a, 0xb0ba98],
-                spreading: [0x56562e, 0x86823e, 0xbcb05a],
-                flowering: [0x4c5a30, 0x7a8a3c, 0xf0c840],
-            },
-        },
-    },
-    cover: {
-        ...CAMP_3D.cover,
-        flowerPatches: 18,
-        ferns: 10,
-        bushes: 60,
-        // Scattered on the floor's wild edges and along the wood, from Medium up.
-        shrubs: 50,
-        shrubsFrom: CAMP_3D.grass.fromDensity,
-        rocks: 70,
-        pondRocks: 0,
-        rockScale: { min: 0.3, spread: 0.6 },
-        rockColour: 0xb27a5e,
-        moss: false,
-        bankFootprint: 1.2,
-        viewClear: 6,
-        // Its bushes and shrubs in sparse dry clumps by the rocks and the river's banks (#4818).
-        clumps: CANYON_CLUMPS,
-        // A dry canyon floor's (owner 2026-11-23): four singles, sunflowers and poppies, never in the river.
-        wildFlowers: {
-            meadow: [
-                { species: 'sunflower', colours: ['yellow', 'orange'], weight: 3 },
-                { species: 'poppy', colours: ['red', 'orange'], weight: 2 },
-            ],
-            water: [],
-            scatter: { singles: 4 },
-        },
-    },
-    // Dry bunchgrass, in blades (2026-11-23): clumped (a low floor), leaning to straw and olive, many dry tips and seed heads, a thin under-layer.
-    grass: {
-        share: 0.4,
-        blades: {
-            height: 0.95,
-            // Its floor is light: both ends darker than it, straw in the sun and olive in the deep.
-            tone: { sunlit: [1.04, 0.9, 0.6], deep: [0.68, 0.74, 0.62] },
-            dry: { share: 0.06, patch: 0.2, colour: 0xd8c27a },
-            kinds: { seed: 0.05, broad: 0.01 },
-            floor: 0.15,
-            under: 0.6,
-        },
-    },
-    water: CAMP_3D.water,
-    lightColumn: null,
-    look: {
-        // A warm dry light, a pale hot sky; golden hour the reddest of the
-        // camps, its bounce off the sandstone. The grade: a warm day, the
-        // warmest and richest golden hour, a night still warm in its blacks.
-        // Over the bright floor (#4819's look rows, doc 67 §14.12) the day is
-        // held down, the bounce is the sandstone's at every hour, and the
-        // moon and its sky are less blue and the night's grade a little
-        // richer, so the straw stays straw under the moon.
-        times: {
-            day: {
-                ...CAMP_3D.look.times.day, hemiGround: 0xa8885c, exposure: 0.86, horizon: 0xf0e2c4, zenith: 0x6a9ad8,
-                grade: { tint: 0xfffaf2, saturation: 1.03, lift: 0x040200 },
-            },
-            golden: {
-                ...CAMP_3D.look.times.golden, sun: 0xffa458, hemiGround: 0xb47a48, horizon: 0xeec09a,
-                grade: { tint: 0xffe8d0, saturation: 1.06, lift: 0x100804 },
-            },
-            night: {
-                ...CAMP_3D.look.times.night, sun: 0xaab8f4, hemiSky: 0x7488c4, hemiGround: 0x6c6a7a, exposure: 1.3,
-                grade: { tint: 0xe4e8ff, saturation: 0.96, lift: 0x030307 },
-            },
-        },
-        fog: CAMP_3D.look.fog,
-    },
-};
-
 export const CAMP_BIOMES: Readonly<Partial<Record<CampId, CampBiome>>> = {
     forest: FOREST,
     cavestop: CAVESTOP,
     spring: SPRING,
-    snow: SNOW,
-    garden: GARDEN,
     cliff: CLIFF,
-    canyon: CANYON,
 };
 
 /** A terrain's biome; any terrain without a row draws the Forest's. */

@@ -39,11 +39,10 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  *
  * Clear of every yard a base can have on four camps: each tier's own and
  * every bought yard upgrade the camp sells (`YARD_PLOTS` up to its own
- * limit, `campYardLimit`, #4606 and #6142: 19×19 on Forest, Snow, Cliff,
- * Canyon and Cave Stop, 17×17 on the Spring, 15×15 on the Garden). Canyon's
- * stall moved 16 px west for its 19×19, and Cave Stop's from the west wall
- * to below the yard's south-east corner (2026-12-13); the Forest's already
- * stood below its 19×19. Three are exceptions, decided against the shipped
+ * limit, `campYardLimit`, #4606 and #6142: 19×19 on Forest, Cliff
+ * and Cave Stop, 17×17 on the Spring). Cave Stop's stall moved from the west
+ * wall to below the yard's south-east corner (2026-12-13); the Forest's already
+ * stood below its 19×19. Two are exceptions, decided against the shipped
  * maps on 2026-11-22, Cave Stop when the hut took the stall's place
  * (2026-12-25; it is 12 px deeper, and no spot there is clear of the 19×19):
  *
@@ -55,12 +54,6 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  *   7×7, the 9×9 and the 13×9 strip, and the yard's cells under it are
  *   refused to the editor at the sizes that reach it
  *   (`PlotScene.refreshYardGeometry`), as the camp's own campfire's are.
- * - **Garden**: its arrival clearing holds the road sign and three
- *   friend-plot signs, and the one spot there that keeps the walk-ups
- *   offered stands its corner on the road sign; below the yard the lawn's
- *   path is too narrow for a stall past the 15×15. So it stands on the path
- *   at the foot of the lawn, its top edge in the 15×15 yard's last row of
- *   cells (refused there, as on Spring), clear of every smaller yard.
  */
 export const WARES_STALLS: Readonly<Record<CampId, MapPoint>> = {
     // South of the yard, left of the road sign, facing the clearing's mouth.
@@ -72,17 +65,9 @@ export const WARES_STALLS: Readonly<Record<CampId, MapPoint>> = {
     // wall, is the road home's own ground, whose prompt would name the way
     // out at the door, and further south the door's front is in the wall.
     cavestop: { x: 344, y: 406 },
-    // Under the ice spires north of the arrival.
-    snow: { x: 424, y: 152 },
-    // On the grass above the sandy path west of the yard, facing it, by the river:
-    // its box's east edge on the 19×19 yard's west edge (#6142).
-    canyon: { x: 684, y: 204 },
     // The meadow's north-west corner, under the arrival strip (see above:
     // inside its 13×13, 15×15 and 17×17 yards only).
     spring: { x: 216, y: 360 },
-    // On the path at the foot of the lawn, just below the yard (see above:
-    // its top edge is in the 15×15 yard's last row only).
-    garden: { x: 214, y: 516 },
 };
 
 /** One sheet of the stall's art: where its top-left sits off the keeper's feet, and the row its own foot stands on. */

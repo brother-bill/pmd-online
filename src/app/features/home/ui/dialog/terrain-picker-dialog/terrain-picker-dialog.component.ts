@@ -41,7 +41,7 @@ import type { RoomLayout } from '../../../../../shared/lib/home-layout/placement
  * named in the choice (doc 19 §7), and "Whiscash keeps his pier on the
  * Landing" is a truthful answer rather than a loss.
  *
- * ## The seven camps (owner 2026-11-05)
+ * ## The four camps (owner 2026-11-05)
  *
  * One list, and only the camps (`HomeTerrainService.options`). It was two
  * linked lists for a while (#2613: habitats on the left, their grounds on

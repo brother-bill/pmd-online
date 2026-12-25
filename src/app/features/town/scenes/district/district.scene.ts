@@ -611,7 +611,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      *
      * Every district does — `north.json` is the Guild Grounds and always will
      * be — so the map, the painting and the tileset are queued in `preload`
-     * with everything else. The plot does NOT: which of doc 33's seven camps
+     * with everything else. The plot does NOT: which of doc 33's four camps
      * you are standing on comes out of `pmdHome`, which is an RxDB read, and
      * Phaser's `preload` is synchronous. So it declares this, skips the
      * preload queue, and `onCreate` runs the loader itself once the answer is
@@ -646,7 +646,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * Queue a descriptor's own art and map, skipping anything already held.
      *
      * Everything is keyed by `districtCacheKey`, so a scene that draws more
-     * than one map over its life (the plot's seven camps) keeps one set of
+     * than one map over its life (the plot's four camps) keeps one set of
      * assets per map rather than one per scene — see `cacheKey`'s note.
      */
     private queueDistrictAssets(descriptor: DistrictDescriptor): void {

@@ -37,7 +37,7 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * because this service only knows where the player's base is, not what
  * moving it costs.
  *
- * ## Only the seven camps (owner 2026-11-05)
+ * ## Only the four camps (owner 2026-11-05)
  *
  * A base stands on a camp: the 3D camp view is the base's default, and only
  * the camps have one. Until then a base could also stand on any of the
@@ -123,7 +123,7 @@ export class HomeTerrainService {
     }
 
     /**
-     * Every ground a base may stand on: the seven camps, in the registry's
+     * Every ground a base may stand on: the four camps, in the registry's
      * own picker order. The first pick and Change of Ground both read this.
      */
     options(): readonly TerrainDef[] {

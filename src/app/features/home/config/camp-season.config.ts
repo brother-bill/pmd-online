@@ -1,6 +1,6 @@
 import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 import { groundCoverLook } from './camp-ground-cover.config';
-import { campBiome, type CampBiome } from './camp-biome.config';
+import { campBiome, WINTER_BIOME, type CampBiome } from './camp-biome.config';
 
 /**
  * What a season changes of a camp (owner, 2026-12-22): never where anything
@@ -12,7 +12,7 @@ import { campBiome, type CampBiome } from './camp-biome.config';
 /** The pack's trees are fuller than the drawn ones, so fewer of them make the wood (owner: far fewer trees in a camp). */
 const GROWN = { within: 32, share: 0.26, thin: 0.6 };
 
-/** Each season's ground, over the camp's own. Winter's is the Snow camp's. */
+/** Each season's ground, over the camp's own. Winter's is `WINTER_BIOME`. */
 const COLOURS: Readonly<Record<Exclude<CampSeason, 'winter'>, Partial<CampBiome['world']['colours']>>> = {
     spring: { grassA: 0x6fae3f, grassB: 0x9fd05a, grassDry: 0xc6d870 },
     summer: {},
@@ -29,7 +29,7 @@ const FALLEN: Readonly<Record<Exclude<CampSeason, 'winter'>, { readonly share: n
 /** `terrain`'s biome as it is in `season`. */
 export function seasonBiome(terrain: string, season: CampSeason): CampBiome {
     const own = campBiome(terrain);
-    // A camp whose wood is thin already (the Cave Stop, the Snow) keeps more of it.
+    // A camp whose wood is thin already (the Cave Stop) keeps more of it.
     const forest = { ...own.forest, grown: { within: GROWN.within, share: own.forest.grown.share < 1 ? GROWN.share : GROWN.thin } };
     if (season !== 'winter') {
         const cover = groundCoverLook(terrain);
@@ -40,7 +40,7 @@ export function seasonBiome(terrain: string, season: CampSeason): CampBiome {
             grass: { ...own.grass, cover: { ...cover, litter: { ...cover.litter, ...FALLEN[season] } } },
         };
     }
-    const snow = campBiome('snow');
+    const snow = WINTER_BIOME;
     return {
         ...own,
         forest,

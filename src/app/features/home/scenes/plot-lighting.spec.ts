@@ -91,7 +91,7 @@ function deferred() {
 }
 
 describe('plot lighting profiles', () => {
-    it('covers exactly the seven base camps, with bounds and paths matching their maps', () => {
+    it('covers exactly the four base camps, with bounds and paths matching their maps', () => {
         expect(Object.keys(PLOT_LIGHTING).sort()).toEqual(TERRAINS.map(t => t.id).sort());
         for (const terrain of TERRAINS) {
             const map = readDistrictMap(terrainMapJson(terrain.id));
@@ -107,8 +107,6 @@ describe('plot lighting profiles', () => {
             expect(descriptor.imageAbove).toBe(map.aboveImage);
             expect(descriptor.lighting).toBe(profile);
         }
-        expect(litPlotDescriptor(terrainFor('snow')).imageAbove).toBe('feature/district/snow-above.png');
-        expect(PLOT_LIGHTING.snow.aboveOpenings).toEqual([]);
     });
 
     it('keeps each camp descriptor\'s loader identity and ambience', () => {
@@ -156,7 +154,7 @@ describe('plot lighting profiles', () => {
         const restart = vi.fn();
         const subject = {
             ...WALK_HELPERS,
-            terrain: terrainFor('forest'), viewTerrain: () => terrainFor('canyon'),
+            terrain: terrainFor('forest'), viewTerrain: () => terrainFor('cavestop'),
             restaging: false, visitBusy: false, arrivedFrom: 'hub',
             destroyGhosts: vi.fn(), restartVisit: restart, stageRetired: () => false,
             camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, to3d: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
@@ -348,7 +346,7 @@ describe('plot lighting lifecycle', () => {
         expect(subject.refreshPropColliders).toHaveBeenCalledTimes(2);
     });
 
-    it('grades both snow layers and animated frame changes without touching labels or room effects', async () => {
+    it('grades both ground layers and animated frame changes without touching labels or room effects', async () => {
         const { scene, lighting, events } = setup();
         const below = new LightingSpriteFixture(), above = new LightingSpriteFixture();
         const water = new LightingSpriteFixture(textureFixture('water'));

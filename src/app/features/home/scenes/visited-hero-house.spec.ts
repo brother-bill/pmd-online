@@ -102,7 +102,7 @@ const methods = PlotScene.prototype as unknown as { viewStructure(): HouseDef; s
 /** The visitor's plot scene; `live` is what the visitor's CDN carries. */
 function visitorScene(store: HomeVisitStore, live: readonly string[]) {
     const terrains = {
-        def: () => terrainFor('garden'),
+        def: () => terrainFor('spring'),
         // The visitor's own hero is a Charmander: their house, never the host's.
         structureFor: vi.fn((tier: number) => homeStructureFor('house', tier, 'charmander')),
     };

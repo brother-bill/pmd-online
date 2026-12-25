@@ -323,7 +323,7 @@
             "reason": "data-known 1: boarded model home leaderSpecies 'Unknown' shows in the directory card detail line (\"Unknown · <tier>\") lik…"
         },
         "src/app/features/home/config/model-scale.config.ts": {
-            "count": 23,
+            "count": 22,
             "reason": "internal 23: doc what/reason fields of scale classes, never rendered"
         },
         "src/app/features/home/lib/flower-pose-fit.ts": {

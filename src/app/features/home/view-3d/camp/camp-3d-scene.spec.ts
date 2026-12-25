@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PlotFacts, PlotFrame, PlotGardenFrame, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { campBiome } from '../../config/camp-biome.config';
+import { campBiome, WINTER_BIOME } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campAtmosphere } from '../../config/camp-3d-atmosphere.config';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
@@ -1350,14 +1350,13 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
     });
 
     it('grows no ground cover on a camp whose row is off: the bare lawn, nothing counted', async () => {
-        // Every camp with a lawn grows it now (the Snow, the one row off, has no lawn), so the Garden's row is turned off for this case.
+        // Every camp with a lawn grows it now, so the Forest's row is turned off for this case.
         const rows = CAMP_GROUND_COVER_ROWS as Record<string, CampGroundCoverRow>;
-        const garden = rows['garden'];
-        rows['garden'] = { on: false };
+        const forest = rows['forest'];
+        rows['forest'] = { on: false };
         try {
             const { scene, three } = build({
                 graphics: graphicsForQuality('full'),
-                source: { facts: () => ({ ...facts(), terrainId: 'garden' }), frame: () => ({ ...plotFrame(), terrainId: 'garden' }) },
             });
             await run(scene, 1);
             await scene.grassSettled();
@@ -1366,21 +1365,8 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
             expect(scene.counts().groundCover).toBeUndefined();
             scene.dispose();
         } finally {
-            rows['garden'] = garden;
+            rows['forest'] = forest;
         }
-    });
-
-    it('grows the Garden\'s own ground cover beside its lawn: its look\'s clover and specks, no litter or ferns', async () => {
-        const { scene, three } = build({
-            graphics: graphicsForQuality('full'),
-            source: { facts: () => ({ ...facts(), terrainId: 'garden' }), frame: () => ({ ...plotFrame(), terrainId: 'garden' }) },
-        });
-        await run(scene, 1);
-        await scene.grassSettled();
-        const lawn = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
-        expect(lawn.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under', 'camp-3d-ground-cover:low', 'camp-3d-ground-cover:tall']);
-        expect(scene.counts().groundCover).toBeGreaterThan(0);
-        scene.dispose();
     });
 
     it('holds the sun\'s shadow map while nothing that casts moves, and draws it again when the setting brings it back', async () => {
@@ -1419,13 +1405,13 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
     });
 });
 
-describe('Camp3dScene — the Snow\'s snowfall, its own chunk', () => {
+describe('Camp3dScene — winter\'s snowfall, its own chunk', () => {
     const snow = {
-        source: { facts: () => ({ ...facts(null), terrainId: 'snow' as const }), frame: () => ({ ...plotFrame(), terrainId: 'snow' as const }) },
+        season: { biome: { ...campBiome('forest'), snowfall: WINTER_BIOME.snowfall }, registry: MODEL_REGISTRY, dress: async () => undefined },
     };
     const loadSnowfall = () => vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadSnowfall(): Promise<unknown> }, 'loadSnowfall');
 
-    it('asks for the snowfall once on the Snow, and it falls under the light, setting and viewport standing when it lands', async () => {
+    it('asks for the snowfall once in winter, and it falls under the light, setting and viewport standing when it lands', async () => {
         const load = loadSnowfall();
         const { scene, three } = build({ ...snow, graphics: graphicsPreset('high') });
         await scene.snowfallSettled();
@@ -1440,7 +1426,7 @@ describe('Camp3dScene — the Snow\'s snowfall, its own chunk', () => {
         scene.dispose();
     });
 
-    it('asks for none on a camp without snow', async () => {
+    it('asks for none in a season without snow', async () => {
         const load = loadSnowfall();
         const { scene, three } = build();
         await scene.snowfallSettled();

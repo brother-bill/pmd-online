@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { gameDayKey, gameWeekKey } from '@singularity/pmd-contracts';
 
 import { usePacks } from './pack-assets';
-import { campSeasonFor, campWearsPack, DEV_SEASON_KEY, pinnedSeason, pinSeason, seasonOfDay } from './pack-seasons.config';
+import { campSeasonFor, DEV_SEASON_KEY, pinnedSeason, pinSeason, seasonOfDay } from './pack-seasons.config';
 
 describe('pack seasons', () => {
     beforeEach(() => localStorage.clear());
@@ -31,11 +31,7 @@ describe('pack seasons', () => {
         expect(campSeasonFor('forest', '2026-04-01')).toBeNull();
         usePacks();
         expect(campSeasonFor('forest', '2026-12-28')).toBe('spring');
-        expect(campSeasonFor('snow', '2026-12-28')).toBe('winter');
-        expect(campSeasonFor('canyon', '2026-04-01')).toBeNull();
         expect(campSeasonFor('pond', '2026-12-28')).toBe('spring');
-        // It wears the pack's landmarks all the same.
-        expect(campWearsPack('canyon')).toBe(true);
     });
 
     it('holds a pinned season over the week\'s, and forgets it', () => {

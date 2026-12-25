@@ -32,6 +32,14 @@ which the view's `scene.start()` sits outside of on purpose).
 
 ---
 
+> **Four camps since 2026-12-25.** The Garden, the Snow and the Canyon were
+> removed with the home rebuild (`RETIRED_CAMPS` in `terrain-registry.ts`): a
+> base there moves to the Forest or the Cliff with its house and yard, and
+> gets one free pick. The Forest, the Cliff and the Cave Stop are laid out
+> from the purchased packs (`config/camp-layout.ts`). What this document says
+> of the three removed camps is the record of how they were built. Winter's
+> look (`WINTER_BIOME`) began as the Snow's.
+
 ## §0 In one screen
 
 - **The 2D plot is the game; three.js is a picture of it** (§1). `PlotScene`

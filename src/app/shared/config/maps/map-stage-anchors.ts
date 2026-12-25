@@ -53,6 +53,7 @@ export const MAP_STAGE_ANCHOR_NAMES: Readonly<Record<string, readonly string[]>>
     forest: ['spawn', 'assembly', 'storage', 'campfire', 'entrance_south', 'entrance_center', 'entrance_north', 'entrance_tent', 'house', 'sign'],
     cliff: ['spawn', 'assembly', 'storage', 'entrance_west', 'entrance_center', 'entrance_east', 'house', 'sign'],
     cavestop: ['spawn', 'assembly', 'storage', 'entrance_south', 'entrance_center', 'house', 'sign'],
+    // The three camps removed on 2026-12-25: a story written on one still names their points (`mapStageAnchorsOf`).
     snow: ['spawn', 'assembly', 'storage', 'entrance_south', 'entrance_center', 'entrance_north', 'house', 'sign'],
     canyon: ['spawn', 'assembly', 'storage', 'entrance_west', 'entrance_center', 'entrance_east', 'house', 'sign', 'pond'],
     spring: ['spawn', 'assembly', 'storage', 'entrance_south', 'house', 'sign', 'pond'],

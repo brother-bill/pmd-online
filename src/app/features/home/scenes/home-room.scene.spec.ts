@@ -214,7 +214,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
 
     it("a slot lent a camp is walked in that camp's own 3D view, not the room's plain one (owner 2026-11-05)", async () => {
         const lotRoom: RoomLayout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [] };
-        const camp = { terrainId: 'snow', painting: { key: 'below-snow', image: 'maps/snow.png', w: 640, h: 480 }, door: { x: 312, y: 200 } };
+        const camp = { terrainId: 'cliff', painting: { key: 'below-cliff', image: 'maps/cliff.png', w: 640, h: 480 }, door: { x: 312, y: 200 } };
         const lot = { slot: 1, room: lotRoom, sold: true, operation: 0, camp };
         const attachSource = vi.fn((_source: { facts(): { terrainId: string; yard: unknown; house: unknown } }) => vi.fn());
         const subject = staged({
@@ -225,7 +225,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             home3d: { attachScene: vi.fn(() => () => undefined) }, editor: { setHouseDoor: vi.fn(), setPlotTarget: vi.fn() },
             visits: { readOnly: () => true, operation: () => 0 },
             home3dWalk: { enterRoom: vi.fn(), willShow: () => false, whenDrawn: async () => undefined }, teardownInterior: vi.fn(), interiorOpen: false,
-            camp3dWalk: { pilots: (id: string) => id === 'snow', attachSource, willShow: () => true, whenDrawn: async () => undefined },
+            camp3dWalk: { pilots: (id: string) => id === 'cliff', attachSource, willShow: () => true, whenDrawn: async () => undefined },
             sceneLoading: { holdReveal: vi.fn() }, scene: { isActive: () => true, key: 'HomeRoomScene' },
             lotHolder: signal<{ lot: object; name: string | null } | null>(null),
             loadLotHolder: vi.fn(async () => undefined),
@@ -235,7 +235,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         expect(subject.home3dWalk.enterRoom).not.toHaveBeenCalled();
         expect(attachSource).toHaveBeenCalledOnce();
         const facts = attachSource.mock.calls[0][0].facts();
-        expect(facts).toMatchObject({ terrainId: 'snow', yard: lotRoom, house: null });
+        expect(facts).toMatchObject({ terrainId: 'cliff', yard: lotRoom, house: null });
         // The curtain waits for the camp's first frame, as on the camp itself.
         expect(subject.sceneLoading.holdReveal).toHaveBeenCalledOnce();
     });
@@ -441,7 +441,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         });
 
         it("a slot walked in its camp's view leaves it, and gets it back when the exit fails", async () => {
-            const slot = exiting({ room: { id: EXTERIOR_ID, w: 9, h: 9, placed: [] }, lot: { slot: 1, sold: true, camp: { terrainId: 'snow' } } });
+            const slot = exiting({ room: { id: EXTERIOR_ID, w: 9, h: 9, placed: [] }, lot: { slot: 1, sold: true, camp: { terrainId: 'cliff' } } });
             const detach = vi.fn();
             const attachSource = vi.fn(() => vi.fn());
             Object.assign(slot.subject, {

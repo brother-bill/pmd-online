@@ -3,10 +3,9 @@ import * as THREE from 'three';
 import type { CampSeason } from '../../../../shared/config/pack-seasons.config';
 import type { ModelRow } from '../../../../shared/config/model-registry';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { CANYON_OPEN_BANK } from '../../config/camp-season-decor.config';
-import { campBiome, type CampBiome } from '../../config/camp-biome.config';
+import type { CampBiome } from '../../config/camp-biome.config';
 import { seasonBiome } from '../../config/camp-season.config';
-import { campRegistry, seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
+import { seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
 import { shapeOf, treeShapes, type CampFoliage, type FoliageDraws, type FoliagePart } from './camp-3d-foliage';
 import { stylize, type FoliageUniforms } from './camp-3d-materials';
 import type { CampHeightfield } from './camp-heightfield';
@@ -31,17 +30,7 @@ export interface CampSeasonSet {
     dress(foliage: CampFoliage, models: SeasonModels, uniforms: FoliageUniforms, worn?: () => void): Promise<void>;
 }
 
-export function campSeasonSet(terrain: string, season: CampSeason | null, base?: Readonly<Record<string, ModelRow>>): CampSeasonSet {
-    // The Canyon's desert never changes: its own ground and plants, with the pack's landmarks and scenes of its own.
-    if (!season) return {
-        biome: campBiome(terrain),
-        registry: campRegistry(base),
-        dress: async (foliage, models, _uniforms, worn) => {
-            openBank(foliage);
-            foliage.dress(() => standDecor(foliage, models, terrain, null, worn));
-            worn?.();
-        },
-    };
+export function campSeasonSet(terrain: string, season: CampSeason, base?: Readonly<Record<string, ModelRow>>): CampSeasonSet {
     return {
         biome: seasonBiome(terrain, season),
         registry: seasonRegistry(season, base),
@@ -60,20 +49,6 @@ export function campSeasonSet(terrain: string, season: CampSeason | null, base?:
             worn?.();
         },
     };
-}
-
-/** Leave out the trees of `CANYON_OPEN_BANK`; every other one stands where it was rolled. */
-function openBank(foliage: CampFoliage): void {
-    const { worldPerPx } = foliage['world'].field;
-    const { x, y, w, h } = CANYON_OPEN_BANK;
-    const placed = foliage['placed'];
-    placed.forEach((trees, v) => {
-        placed[v] = trees.filter(({ matrix: { elements: e } }) => {
-            const px = e[12] / worldPerPx;
-            const py = e[14] / worldPerPx;
-            return px < x || px > x + w || py < y || py > y + h;
-        });
-    });
 }
 
 /** How each kind of plant moves: how far its top leans, and by which wind. */

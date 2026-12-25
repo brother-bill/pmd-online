@@ -70,13 +70,12 @@ describe('YARD_PLOTS (#4606)', () => {
 });
 
 describe('YARD_LIMIT_BY_CAMP (#6142)', () => {
-    it('has one row per camp and no other: Forest, Snow, Cliff, Canyon and Cave Stop at 19×19, the Spring at 17×17, the Garden at 15×15', () => {
+    it('has one row per camp and no other: Forest, Cliff and Cave Stop at 19×19, the Spring at 17×17', () => {
         expect(Object.keys(YARD_LIMIT_BY_CAMP).sort()).toEqual([...CAMP_IDS].sort());
-        const grand: readonly BaseTerrainId[] = ['forest', 'snow', 'cliff', 'canyon', 'cavestop'];
+        const grand: readonly BaseTerrainId[] = ['forest', 'cliff', 'cavestop'];
         for (const id of CAMP_IDS) {
             const row = grand.includes(id) ? { id: 'grand', w: 19, h: 19, offered: true }
-                : id === 'spring' ? { id: 'broad', w: 17, h: 17, offered: true }
-                    : { id: 'full', w: 15, h: 15, offered: true };
+                : { id: 'broad', w: 17, h: 17, offered: true };
             expect(YARD_LIMIT_BY_CAMP[id], id).toBe(row.id);
             expect(campYardLimit(id), id).toEqual(row);
         }
@@ -91,15 +90,15 @@ describe('YARD_LIMIT_BY_CAMP (#6142)', () => {
     });
 
     it('lists the rows up to a size in order, the size\'s own row included', () => {
-        expect(yardPlotsUpTo(campYardLimit('garden')).map(plot => plot.id)).toEqual(['ring', 'farm-strip', 'wide', 'full']);
+        expect(yardPlotsUpTo(campYardLimit('spring')).map(plot => plot.id)).toEqual(['ring', 'farm-strip', 'wide', 'full', 'broad']);
         expect(yardPlotsUpTo({ w: 13, h: 11 }).map(plot => plot.id)).toEqual(['ring', 'farm-strip']);
         expect(yardPlotsUpTo({ w: 19, h: 19 })).toEqual(YARD_PLOTS);
     });
 });
 
 describe('campStopsYard (#6142)', () => {
-    const allFull: Record<BaseTerrainId, YardPlotId> = { forest: 'full', cliff: 'full', cavestop: 'full', snow: 'full', canyon: 'full', spring: 'full', garden: 'full' };
-    const raised: Record<BaseTerrainId, YardPlotId> = { ...allFull, canyon: 'grand' };
+    const allFull: Record<BaseTerrainId, YardPlotId> = { forest: 'full', cliff: 'full', cavestop: 'full', spring: 'full' };
+    const raised: Record<BaseTerrainId, YardPlotId> = { ...allFull, cavestop: 'grand' };
 
     it('is false on every camp while they share one limit, at any size', () => {
         for (const id of CAMP_IDS) {
@@ -107,7 +106,7 @@ describe('campStopsYard (#6142)', () => {
         }
     });
 
-    it('names the ground on the 15×15 Garden and the 17×17 Spring at their limit, and never on the five 19×19 camps (the shipped table)', () => {
+    it('names the ground on the 17×17 Spring at its limit, and never on the three 19×19 camps (the shipped table)', () => {
         for (const id of CAMP_IDS) {
             const limit = campYardLimit(id);
             const grand = limit.id === 'grand';
@@ -127,8 +126,8 @@ describe('campStopsYard (#6142)', () => {
         // A yard bought bigger on another camp is still stopped here.
         expect(campStopsYard({ w: 17, h: 17 }, 'forest', raised)).toBe(true);
         // The camp with the largest limit is never the one stopping it.
-        expect(campStopsYard({ w: 19, h: 19 }, 'canyon', raised)).toBe(false);
-        expect(campStopsYard({ w: 15, h: 15 }, 'canyon', raised)).toBe(false);
+        expect(campStopsYard({ w: 19, h: 19 }, 'cavestop', raised)).toBe(false);
+        expect(campStopsYard({ w: 15, h: 15 }, 'cavestop', raised)).toBe(false);
     });
 });
 

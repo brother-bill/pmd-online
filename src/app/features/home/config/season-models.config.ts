@@ -20,8 +20,7 @@ const ALWAYS = ['scenery_torch_post', 'house_tent', 'house_house', 'house_hut', 
 const CAMP = [
     'sign_crossroads', 'sudowoodo_stand', 'pickup_wood', 'pickup_twigs', 'pickup_plant_fiber',
     ...[
-        'cave_mouth', 'cave_boulder', 'spring_ledge', 'spring_boulder', 'spring_crystal', 'ice_arch', 'ice_pillar', 'snow_rock', 'snowflake_dais',
-        'gracidea_stump', 'garden_boulder', 'rail_fence', 'cliff_rocks', 'plank_bridge', 'dead_tree', 'red_rocks', 'mesa_wall', 'canyon_shrub',
+        'cave_mouth', 'cave_boulder', 'spring_ledge', 'spring_boulder', 'spring_crystal', 'rail_fence', 'cliff_rocks',
     ].map(kind => `scenery_${kind}`),
 ];
 

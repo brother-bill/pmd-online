@@ -149,30 +149,30 @@ describe('starterTerrainFor — the ground follows the partner, onto a camp (own
             Cubone: ['mt-deepgreen', 'cliff'],
             Eevee: ['transform-forest', 'forest'],
             Chikorita: ['beau-plains', 'forest'],
-            Cyndaquil: ['scorched-plains', 'canyon'],
+            Cyndaquil: ['scorched-plains', 'cliff'],
             Totodile: ['rub-a-dub-river', 'spring'],
             Treecko: ['overgrown-forest', 'forest'],
-            Torchic: ['scorched-plains', 'canyon'],
+            Torchic: ['scorched-plains', 'cliff'],
             Mudkip: ['peanut-swamp', 'spring'],
             Skitty: ['energetic-forest', 'forest'],
             Turtwig: ['beau-plains', 'forest'],
-            Chimchar: ['scorched-plains', 'canyon'],
+            Chimchar: ['scorched-plains', 'cliff'],
             Piplup: ['turtleshell-pond', 'spring'],
             Munchlax: ['energetic-forest', 'forest'],
             Riolu: ['mt-discipline', 'cliff'],
             Shinx: ['energetic-forest', 'forest'],
             Phanpy: ['safari', 'forest'],
             Snivy: ['beau-plains', 'forest'],
-            Tepig: ['scorched-plains', 'canyon'],
+            Tepig: ['scorched-plains', 'cliff'],
             Oshawott: ['turtleshell-pond', 'spring'],
             Axew: ['dragon-cave', 'cavestop'],
             Chespin: ['beau-plains', 'forest'],
-            Fennekin: ['scorched-plains', 'canyon'],
+            Fennekin: ['scorched-plains', 'cliff'],
             Froakie: ['turtleshell-pond', 'spring'],
         });
     });
 
-    it('only ever grants one of the seven camps, never a home zone', () => {
+    it('only ever grants one of the four camps, never a home zone', () => {
         for (const species of PARTNER_CANDIDATES) {
             const ground = starterTerrainFor(species);
             expect(CAMP_IDS, species).toContain(ground);
@@ -194,12 +194,12 @@ describe('starterTerrainFor — the ground follows the partner, onto a camp (own
     });
 
     it.each([
-        ['Cryogonal', 'Ice', 'frigid-cavern', 'snow'],
+        ['Cryogonal', 'Ice', 'frigid-cavern', 'cliff'],
         ['Trubbish', 'Poison', 'poison-swamp', 'spring'],
         ['Rookidee', 'Flying', 'flyaway-forest', 'forest'],
         ['Munna', 'Psychic', 'sky-blue-plains', 'forest'],
         ['Roggenrola', 'Rock', 'boulder-cave', 'cavestop'],
-        ['Klink', 'Steel', 'magnetic-quarry', 'canyon'],
+        ['Klink', 'Steel', 'magnetic-quarry', 'cliff'],
         ['Milcery', 'Fairy', 'sky-blue-plains', 'forest'],
     ] as const)('uses %s own primary %s type: %s, so the %s camp', (species, primary, zone, camp) => {
         expect(RT_FRIEND_AREA_BY_SPECIES[species], species).toBeUndefined();
@@ -208,9 +208,9 @@ describe('starterTerrainFor — the ground follows the partner, onto a camp (own
         expect(starterTerrainFor(species)).toBe(camp);
     });
 
-    it('puts Snorunt, from Frigid Cavern, on the snowfield', () => {
+    it('puts Snorunt, from Frigid Cavern, on the Cliff', () => {
         expect(RT_FRIEND_AREA_BY_SPECIES['Snorunt']).toBe('frigid-cavern');
-        expect(starterTerrainFor('Snorunt')).toBe('snow');
+        expect(starterTerrainFor('Snorunt')).toBe('cliff');
     });
 
     it('has a camp for every normal primary-type fallback', () => {

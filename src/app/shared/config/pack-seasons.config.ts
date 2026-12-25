@@ -13,8 +13,8 @@ import { CAMP_SEASONS, seasonOfDay, type CampSeason } from './week-season';
 
 export { CAMP_SEASONS, seasonOfDay, type CampSeason };
 
-/** The camps that change with the season, and Whiscash Pond (`pond`). The Snow is winter all year, and the Canyon's desert never changes. */
-const SEASON_CAMPS: ReadonlySet<string> = new Set(['forest', 'cavestop', 'spring', 'garden', 'cliff', 'snow', 'pond']);
+/** The camps that change with the season, and Whiscash Pond (`pond`). */
+const SEASON_CAMPS: ReadonlySet<string> = new Set(['forest', 'cavestop', 'spring', 'cliff', 'pond']);
 
 /** Where a developer's own pick of a season is kept; nothing stored follows the weeks. */
 export const DEV_SEASON_KEY = 'pmd.devTools.season.v1';
@@ -39,15 +39,9 @@ export function pinSeason(season: CampSeason | null, storage: Pick<Storage, 'set
     }
 }
 
-/** Whether `terrain`'s camp is built out of the packs: the seven that change, and the Canyon, which looks the same all year. */
-export function campWearsPack(terrain: string): boolean {
-    return packsOn() && (terrain === 'canyon' || SEASON_CAMPS.has(terrain));
-}
-
 /** The season `terrain` wears on `day`, or null where it wears none. Read each time a camp opens. */
 export function campSeasonFor(terrain: string, day: string): CampSeason | null {
     if (!packsOn() || !SEASON_CAMPS.has(terrain)) return null;
     const dev = isDevMode() || environment.debugHooks;
-    if (terrain === 'snow') return 'winter';
     return (dev ? pinnedSeason() : null) ?? seasonOfDay(day);
 }

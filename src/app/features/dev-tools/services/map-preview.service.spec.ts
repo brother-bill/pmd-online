@@ -87,17 +87,17 @@ describe('MapPreviewService', () => {
 
     it('stands a camp on its ground for the preview only, and restarts the plot from the plot', async () => {
         const { service, state, calls } = make({ origin: Scenes.Plot });
-        await service.preview(entry('camps:snow'));
-        expect(state.terrain()).toBe('snow');
+        await service.preview(entry('camps:cliff'));
+        expect(state.terrain()).toBe('cliff');
         expect(calls).toEqual(['restart {}']);
     });
 
     it('keeps a camp\'s ground up while the next preview leaves the plot, and drops it at Return', async () => {
         const { service, state } = make({ origin: Scenes.Plot });
-        await service.preview(entry('camps:snow'));
+        await service.preview(entry('camps:cliff'));
         await service.preview(entry('cutscene:beach'));
         expect(service.entry()?.id).toBe('cutscene:beach');
-        expect(state.terrain()).toBe('snow');
+        expect(state.terrain()).toBe('cliff');
         await service.preview(entry('camps:forest'));
         expect(state.terrain()).toBe('forest');
         await service.returnFromPreview();
@@ -141,7 +141,7 @@ describe('MapPreviewService', () => {
 
     it('puts back a save something changed mid-preview, before walking home', async () => {
         const { service, calls, write, read } = make();
-        await service.preview(entry('camps:canyon'));
+        await service.preview(entry('camps:cavestop'));
         write(250); // a day roll, a beat, a grant… anything the quiet layer missed
         await service.preview(entry('town:landing'));
         write(999);
@@ -177,13 +177,13 @@ describe('MapPreviewService', () => {
 
         it('switches category to the map last previewed there, else its first', async () => {
             const { service } = make();
-            await service.preview(camps[4]);
+            await service.preview(camps[3]);
             await service.switchGroup('friend');
             expect(service.entry()?.id).toBe(previewableInGroup('friend')[0].id);
             await service.switchGroup('camps');
-            expect(service.entry()?.id).toBe(camps[4].id);
+            expect(service.entry()?.id).toBe(camps[3].id);
             expect(await service.switchGroup('quest')).toBe('no-target');
-            expect(service.entry()?.id).toBe(camps[4].id);
+            expect(service.entry()?.id).toBe(camps[3].id);
         });
 
         it('remembers the last map after Return, for the browser to open on', async () => {

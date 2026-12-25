@@ -6,7 +6,7 @@ import EN from '../../public/i18n/en.json';
 import { BALANCE } from '../../src/app/shared/config/balance.config';
 
 /**
- * A save from before only the seven camps were offered (owner 2026-11-05).
+ * A save from before only the four camps were offered (owner 2026-11-05).
  *
  * Until then a base could stand on any home-zone map, and the plot grant
  * put new saves on the partner's friend area, so saves out there still say

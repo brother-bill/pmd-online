@@ -7,8 +7,6 @@ import {
     type CampCrowns, type Palette, type Rng, type ShrubKind,
 } from './camp-3d-foliage-geometry';
 import { layoutClumps } from './camp-3d-clumps';
-import { hedgePlants } from './camp-3d-hedge';
-import { campStepField } from './camp-3d-step-lift';
 import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
 
 /**
@@ -416,78 +414,6 @@ export function shrub(kind: ShrubKind, seed: number, pal: Palette = SHRUB_PALETT
     return crown(shrubBuild(kind, r), r, pal);
 }
 
-/**
- * The palette bushes' hedge for the software row (`CampFoliage`), where the
- * cards' cut-out overdraw was most of the Garden's frame: one opaque mound,
- * no cards, in the `mound` bush's outline (its lobes a little fuller, to the
- * cards' edge), so the hedge keeps the leaf bushes' lopsided silhouette and
- * the notch between its lobes. One welded 80-triangle sphere whose every
- * vertex is pushed out along its ray to the lobes' outermost surface, its
- * foot flat on the ground, leafy lumps on it, dark at the foot and in the
- * creases between lobes, light on top. Held to `BUSH_REACH`.
- */
-export function solidBush(seed: number, pal: Palette): THREE.BufferGeometry {
-    const r = mulberry32(seed);
-    const lobes = bushBuild('mound', r).lobes.map(k => ({ c: k.c, r: k.r * 1.12, sy: k.sy ?? 1 }));
-    const centre = new THREE.Vector3();
-    for (const k of lobes) centre.add(k.c);
-    centre.divideScalar(lobes.length);
-    let geometry: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 1);
-    geometry.deleteAttribute('uv');
-    geometry.deleteAttribute('normal');
-    const welded = mergeVertices(geometry);
-    geometry.dispose();
-    geometry = welded;
-    const position = geometry.getAttribute('position');
-    const o = r() * 100;
-    const dir = new THREE.Vector3();
-    const v = new THREE.Vector3();
-    const crease = new Float32Array(position.count);
-    for (let i = 0; i < position.count; i++) {
-        dir.fromBufferAttribute(position, i).normalize();
-        // The farthest lobe surface along the ray (a lobe squashed upright is a sphere in its own y).
-        let far = 0.12;
-        let lobe: (typeof lobes)[number] | null = null;
-        for (const k of lobes) {
-            const d = v3(dir.x, dir.y / k.sy, dir.z);
-            const oc = v3(centre.x - k.c.x, (centre.y - k.c.y) / k.sy, centre.z - k.c.z);
-            const a = d.lengthSq();
-            const b = oc.dot(d);
-            const disc = b * b - a * (oc.lengthSq() - k.r * k.r);
-            if (disc < 0) continue;
-            const t = (-b + Math.sqrt(disc)) / a;
-            if (t > far) {
-                far = t;
-                lobe = k;
-            }
-        }
-        // How square the ray meets its lobe's surface: 1 on a lobe's crown, falling into the creases between lobes.
-        crease[i] = lobe ? v.copy(centre).addScaledVector(dir, far).sub(lobe.c).normalize().dot(dir) : 0;
-        v.copy(centre).addScaledVector(dir, far * (1 + noise3(dir.x * 3 + o, dir.y * 3, dir.z * 3) * 0.08));
-        position.setXYZ(i, v.x, Math.max(v.y, 0.02), v.z);
-    }
-    // Held to the bushes' reach, as they are.
-    let reach = 0;
-    for (let i = 0; i < position.count; i++) reach = Math.max(reach, Math.hypot(position.getX(i), position.getZ(i)));
-    if (reach > BUSH_REACH) for (let i = 0; i < position.count; i++) position.setXYZ(i, position.getX(i) * (BUSH_REACH / reach), position.getY(i), position.getZ(i) * (BUSH_REACH / reach));
-    geometry.computeVertexNormals();
-    position.needsUpdate = true;
-    const colour = new Float32Array(position.count * 3);
-    const c = new THREE.Color();
-    let top = 0;
-    for (let i = 0; i < position.count; i++) top = Math.max(top, position.getY(i));
-    for (let i = 0; i < position.count; i++) {
-        const t = smoothstep(0.05, top, position.getY(i));
-        c.copy(pal[0]).lerp(pal[1], smoothstep(0, 0.6, t)).lerp(pal[2], smoothstep(0.6, 1, t) * 0.7);
-        c.multiplyScalar(0.9 + 0.2 * valueNoise(position.getX(i) * 5 + o, position.getZ(i) * 5));
-        c.multiplyScalar(lerp(0.72, 1, smoothstep(0.2, 0.75, crease[i])));
-        c.multiplyScalar(lerp(CROWN.foot.dark, 1, smoothstep(0, CROWN.foot.height, position.getY(i))));
-        colour.set([c.r, c.g, c.b], i * 3);
-    }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
-    return geometry;
-}
-
 /** The sprig's twigs, and the leaves along each (before the tip's own). */
 export const SPRIG = { twigs: 5, leaves: 3 } as const;
 
@@ -578,4 +504,4 @@ export function sprigTexture(size: number): THREE.DataTexture {
 }
 
 /** What `CampFoliage` builds its bushes and shrubs from. */
-export const CAMP_CROWNS: CampCrowns = { bush, shrub, solidBush, sprigTexture, clumps: layoutClumps, hedges: hedgePlants, stepField: campStepField };
+export const CAMP_CROWNS: CampCrowns = { bush, shrub, sprigTexture, clumps: layoutClumps };

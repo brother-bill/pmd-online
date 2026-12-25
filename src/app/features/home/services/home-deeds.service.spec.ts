@@ -477,7 +477,7 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
     // The ground follows the PARTNER, the tent the hero (owner 2026-10-13):
     // this fixture's Charmander hero has a Pikachu partner, whose Energetic
     // Forest is a Friend Area, so the base goes on the forest camp (owner
-    // 2026-11-05: a base stands only on the seven camps).
+    // 2026-11-05: a base stands only on the four camps).
     it('grants the starter plot on the camp nearest the partner\'s friend area', async () => {
         const { save, deeds, story, markDirty } = realSetup();
         await deeds.grantTutorialPlot();
@@ -494,13 +494,13 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
     });
 
     it.each([
-        ['Cryogonal', 'snow'],
+        ['Cryogonal', 'cliff'],
         ['Trubbish', 'spring'],
         ['Rookidee', 'forest'],
         ['Munna', 'forest'],
         ['Roggenrola', 'cavestop'],
-        ['Klink', 'canyon'],
-        ['Snorunt', 'snow'],
+        ['Klink', 'cliff'],
+        ['Snorunt', 'cliff'],
         // Its own RT row (Legendary Island), not the Ice fallback.
         ['Articuno', 'spring'],
     ] as const)('persists %s on the %s camp through the real grant and keeps it on re-entry', async (partner, terrain) => {

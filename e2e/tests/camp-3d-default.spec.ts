@@ -22,25 +22,25 @@ import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
  *   the first black one may show a picture; in 3D the view's shade is
  *   also logged on every write, which no dropped frame can hide.
  *
- * Snow throughout: it is the camp the owner saw the bright sign on. The
+ * The Cliff throughout, one camp for every case. The
  * shared fixture pins 2D for every test (`resetGame`), so a test that is
  * about the default clears the pin first.
  */
 test.describe.configure({ mode: 'serial' });
 
-const SNOW = /Snowfield in three dimensions/;
+const CLIFF = /Cliff Camp in three dimensions/;
 
-/** Arrive on the Snow camp from wherever the reset left us. */
-async function arriveOnSnow(page: Page): Promise<void> {
+/** Arrive on the Cliff camp from wherever the reset left us. */
+async function arriveOnCliff(page: Page): Promise<void> {
     await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
-        api.pickTerrain('snow');
+        api.pickTerrain('cliff');
         await api.setHomeTier(1);
         await api.openPlot();
     });
     await page.waitForFunction(
         // The walker too: the scene is current and the base picked while the road's loading cover is still up.
-        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && (window as any).__pmdTestApi.plotBase()?.terrain === 'snow' && !!(window as any).__pmdTestApi.playerPos(),
+        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && (window as any).__pmdTestApi.plotBase()?.terrain === 'cliff' && !!(window as any).__pmdTestApi.playerPos(),
         undefined,
         { timeout: 60_000 },
     );
@@ -49,7 +49,7 @@ async function arriveOnSnow(page: Page): Promise<void> {
 
 /** The camp's 3D canvas drawing past its first frame. */
 async function campDrawing(page: Page): Promise<Locator> {
-    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: SNOW });
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: CLIFF });
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     await page.waitForFunction(() => ((window as any).__pmdTestApi.camp3d?.state()?.frames ?? 0) > 1, undefined, { timeout: 30_000 });
     return canvas;
@@ -94,14 +94,14 @@ async function leaveForTheSquare(page: Page): Promise<void> {
 let houseBroughtIn = false;
 
 /**
- * A first arrival on the Snow camp in 3D, from the square: it waits for the
+ * A first arrival on the Cliff camp in 3D, from the square: it waits for the
  * house's model to stand, then walks home by the road. After it the model's
  * file is on this worker's disk mirror (`asset-mirror-core.ts`), and the 3D
  * view's chunks are loaded in the page.
  */
 async function firstArrival(page: Page): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.clear());
-    await arriveOnSnow(page);
+    await arriveOnCliff(page);
     await campDrawing(page);
     await page.waitForFunction(() => {
         const counts = (window as any).__pmdTestApi.camp3d?.state()?.counts;
@@ -171,7 +171,7 @@ test('a capable device arrives on the camp in 3D, its house standing when the cu
         };
         requestAnimationFrame(tick);
     });
-    await arriveOnSnow(page);
+    await arriveOnCliff(page);
     await campDrawing(page);
     await page.waitForFunction(() => (window as any).__arrival.lifted !== null, undefined, { timeout: 30_000 });
     const lifted = await page.evaluate(() => (window as any).__arrival.lifted);
@@ -180,7 +180,7 @@ test('a capable device arrives on the camp in 3D, its house standing when the cu
     expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '3d', open: true });
     // Nothing stored: 3D is what the camp is, not a choice (owner 2026-12-21).
     expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer-v2'))).toBeNull();
-    await page.screenshot({ path: testInfo.outputPath('arrival-snow-3d.png') });
+    await page.screenshot({ path: testInfo.outputPath('arrival-cliff-3d.png') });
 });
 
 test('a device without WebGL2 keeps the 2D camp, with no 3D view offered', async ({ game }) => {
@@ -199,7 +199,7 @@ test('a device without WebGL2 keeps the 2D camp, with no 3D view offered', async
         } as typeof own;
     });
     try {
-        await arriveOnSnow(page);
+        await arriveOnCliff(page);
         await page.waitForFunction(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn, undefined, { timeout: 30_000 });
         expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state()))
             .toMatchObject({ renderer: '3d', offered: false, open: false });
@@ -214,11 +214,11 @@ test('a device without WebGL2 keeps the 2D camp, with no 3D view offered', async
     }
 });
 
-test('the road sign is lit by the camp: it darkens at night like the snow round it', async ({ game }, testInfo) => {
+test('the road sign is lit by the camp: it darkens at night like the ground round it', async ({ game }, testInfo) => {
     const { page } = game;
     await game.skipWithoutAssets();
     await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.clear());
-    await arriveOnSnow(page);
+    await arriveOnCliff(page);
     // Stand near the sign, so the camera that follows the walker frames it, but out of
     // reach: within reach the sign wears the interact outline, which no light dims.
     const sign = await page.evaluate(() => (window as any).__pmdTestApi.plotBase().anchors.sign as { x: number; y: number });
@@ -234,7 +234,7 @@ test('the road sign is lit by the camp: it darkens at night like the snow round 
         await framesPass(page, 3);
         const at = await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().signOnCanvas as { x: number; y: number } | null);
         expect(at, `the sign on screen by ${time}`).not.toBeNull();
-        await page.screenshot({ path: testInfo.outputPath(`sign-snow-${time}.png`) });
+        await page.screenshot({ path: testInfo.outputPath(`sign-cliff-${time}.png`) });
         return meanLuminance(page, { x: box.x + at!.x, y: box.y + at!.y });
     };
     const day = await look('day');
@@ -248,7 +248,7 @@ test('a friend plot\'s show home is toured in the camp\'s own 3D theme', async (
     const { page } = game;
     await game.skipWithoutAssets();
     await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.clear());
-    await arriveOnSnow(page);
+    await arriveOnCliff(page);
     await campDrawing(page);
     // The camp stands one signpost: no slot has a walk-up of its own.
     const anchors = await page.evaluate(() => Object.keys((window as any).__pmdTestApi.plotBase().anchors) as string[]);
@@ -288,12 +288,11 @@ test('a friend plot\'s show home is toured in the camp\'s own 3D theme', async (
             house: state.counts.house,
             houseHeld: state.counts.houseHeld,
             sign: state.counts.sign,
-            snowflakes: state.counts.snowflakes > 0,
             plainView: !!document.querySelector('app-home-3d-walk-host canvas'),
         };
     });
-    expect(toured).toEqual({ terrain: 'snow', house: true, houseHeld: false, sign: true, snowflakes: expect.any(Boolean), plainView: false });
-    await page.screenshot({ path: testInfo.outputPath('tour-snow-show-home.png') });
+    expect(toured).toEqual({ terrain: 'cliff', house: true, houseHeld: false, sign: true, plainView: false });
+    await page.screenshot({ path: testInfo.outputPath('tour-cliff-show-home.png') });
 });
 
 /** Where a road-home recording is judged: the half of the screen away from the road, off the HUD and the card's title. */
@@ -389,7 +388,7 @@ test.describe('the road home holds black from the fade to the square (owner play
         const { page } = game;
         await game.skipWithoutAssets();
         await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.clear());
-        await arriveOnSnow(page);
+        await arriveOnCliff(page);
         await campDrawing(page);
         await campByDay(page);
         await page.evaluate(() => (window as any).__pmdTestApi.camp3d.setTimeOfDay('day'));
@@ -414,7 +413,7 @@ test.describe('the road home holds black from the fade to the square (owner play
         const { page } = game;
         await game.skipWithoutAssets();
         // The reset pins 2D, which is this test's renderer.
-        await arriveOnSnow(page);
+        await arriveOnCliff(page);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ open: false });
         await page.waitForFunction(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn, undefined, { timeout: 30_000 });
         await campByDay(page);

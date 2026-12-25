@@ -16,7 +16,6 @@ import { campGround, campPlotFacts } from '../../scenes/yard-camp-view';
 import { campClumps, type ClumpPlant, type ClumpSite } from './camp-3d-clumps';
 import { CAMP_CROWNS } from './camp-3d-crowns';
 import { CampFoliage, FULL_FOLIAGE } from './camp-3d-foliage';
-import { hedgeSpecimens } from './camp-3d-hedge';
 import { campCoverKeepOut } from './camp-3d-grass';
 import { foliageUniforms } from './camp-3d-materials';
 import { decodeCampHeightfield } from './camp-heightfield';
@@ -142,17 +141,12 @@ function feetOf(meshes: readonly THREE.InstancedMesh[], prefix: string): { x: nu
     }));
 }
 
-/** Before #4818 on this build (the probe's camp, a new player's yard), per setting: draws, bushes (hedges in), shrubs, ferns, rocks. */
+/** Before #4818 on this build (the probe's camp, a new player's yard), per setting: draws, bushes, shrubs, ferns, rocks. */
 const BEFORE = {
     forest: {
         software: { draws: 19, bushes: 28, shrubs: 14, ferns: 36, rocks: 39 },
         low: { draws: 35, bushes: 119, shrubs: 60, ferns: 147, rocks: 124 },
         ultra: { draws: 35, bushes: 240, shrubs: 120, ferns: 420, rocks: 124 },
-    },
-    garden: {
-        software: { draws: 12, bushes: 134, shrubs: 0, ferns: 3, rocks: 17 },
-        low: { draws: 17, bushes: 156, shrubs: 0, ferns: 14, rocks: 70 },
-        ultra: { draws: 20, bushes: 186, shrubs: 100, ferns: 40, rocks: 70 },
     },
     // The five other camps on 2026-11-25, before their clumps (#4818's second ticket): the old scatter.
     cliff: {
@@ -165,20 +159,10 @@ const BEFORE = {
         low: { draws: 14, bushes: 68, shrubs: 0, ferns: 182, rocks: 413 },
         ultra: { draws: 17, bushes: 137, shrubs: 70, ferns: 520, rocks: 413 },
     },
-    canyon: {
-        software: { draws: 10, bushes: 6, shrubs: 0, ferns: 0, rocks: 16 },
-        low: { draws: 17, bushes: 29, shrubs: 0, ferns: 3, rocks: 69 },
-        ultra: { draws: 20, bushes: 59, shrubs: 50, ferns: 10, rocks: 69 },
-    },
     spring: {
         software: { draws: 12, bushes: 17, shrubs: 0, ferns: 36, rocks: 21 },
         low: { draws: 20, bushes: 73, shrubs: 0, ferns: 147, rocks: 89 },
         ultra: { draws: 23, bushes: 146, shrubs: 90, ferns: 420, rocks: 89 },
-    },
-    snow: {
-        software: { draws: 11, bushes: 6, shrubs: 0, ferns: 0, rocks: 38 },
-        low: { draws: 19, bushes: 27, shrubs: 0, ferns: 0, rocks: 159 },
-        ultra: { draws: 22, bushes: 56, shrubs: 50, ferns: 0, rocks: 159 },
     },
 } as const;
 
@@ -205,9 +189,6 @@ describe.each(Object.keys(BEFORE) as (keyof typeof BEFORE)[])('the %s camp\'s cl
     };
 
     foliage.applyGraphics(graphicsPreset('ultra'));
-    // The Garden's hedge plants and meadow specimens stand apart from the clumps, by design.
-    const hedgeFeet = new Set(CAMP_CROWNS.hedges(biome.cover.hedges ?? [], field.worldPerPx).map(key));
-    const specimens = new Set(hedgeSpecimens(biome.cover.hedges ?? [], field.worldPerPx).map(key));
 
     it('grows fewer bushes and shrubs than the scatter did, and fewer ferns and rocks', () => {
         const now = counts();
@@ -220,13 +201,13 @@ describe.each(Object.keys(BEFORE) as (keyof typeof BEFORE)[])('the %s camp\'s cl
     });
 
     it('leaves no clump plant standing alone: each has another of its clump within the clump\'s reach', () => {
-        const plants = [...feet('camp-3d-bush:'), ...feet('camp-3d-shrub:')].filter(p => !hedgeFeet.has(key(p)) && !specimens.has(key(p)));
+        const plants = [...feet('camp-3d-bush:'), ...feet('camp-3d-shrub:')];
         expect(plants.length).toBeGreaterThan(row.count);
         const alone = plants.filter(p => !plants.some(q => q !== p && Math.hypot(p.x - q.x, p.z - q.z) <= 2 * row.radius));
         expect(alone.map(key)).toEqual([]);
     });
 
-    it('stands no bush or shrub in water or a river\'s bed (the Canyon\'s river, the Spring\'s pool, the Forest\'s pond)', () => {
+    it('stands no bush or shrub in water or a river\'s bed (the Spring\'s pool, the Forest\'s pond)', () => {
         const m = new THREE.Matrix4();
         const at = new THREE.Vector3();
         const scale = new THREE.Vector3();

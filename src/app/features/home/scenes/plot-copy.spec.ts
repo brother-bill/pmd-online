@@ -127,7 +127,7 @@ describe('the west-road plot explains itself (playtest 2026-09-12)', () => {
     });
 
     it('the camp water says where the fishing actually is', () => {
-        // W5a (doc 33 §3) put the base on a real camp, and two of the seven
+        // W5a (doc 33 §3) put the base on a real camp, and two of the first seven
         // have real water on them — so this line stopped being "a dip in the
         // ground that is not a pond yet" and became "water, and the rods are
         // somewhere else". The playtest's rule is unchanged: name the place
@@ -140,7 +140,7 @@ describe('the west-road plot explains itself (playtest 2026-09-12)', () => {
     it('every camp the picker offers names itself and what standing there is like', () => {
         // The pick is permanent-ish (re-picking is a Wares row at a price),
         // so each row has to be a decision the player can actually make: a
-        // name, a sentence about the ground, and — on the five with no water
+        // name, a sentence about the ground, and — on the three with no water
         // — where the pond went. Rendered in all three locales, because a
         // picker with one missing blurb is a camp nobody picks.
         for (const locale of LOCALES) {
@@ -152,12 +152,9 @@ describe('the west-road plot explains itself (playtest 2026-09-12)', () => {
             }
             expect(lookup('story.home.terrain.pond-elsewhere', locale).length).toBeGreaterThan(10);
         }
-        // Five dry camps and two with water: the pond note is not decoration,
+        // Three dry camps and one with water: the pond note is not decoration,
         // it is the only place a player is told the station moved.
-        expect(CAMPS.filter(terrain => terrain.water).map(terrain => terrain.id)).toEqual([
-            'canyon',
-            'spring',
-        ]);
+        expect(CAMPS.filter(terrain => terrain.water).map(terrain => terrain.id)).toEqual(['spring']);
         for (const terrain of CAMPS) {
             expect(readDistrictMap(terrainMapJson(terrain.id)).anchors.has('pond'), terrain.id).toBe(terrain.water);
         }

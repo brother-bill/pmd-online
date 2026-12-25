@@ -171,9 +171,9 @@ function plot() {
 describe('a plot stage is owned by the visit operation it was reset under', () => {
     describe('the early layout read', () => {
         const transitions = {
-            'own plot → a visit': { before: [] as VisitTarget[], change: (store: HomeVisitStore) => void store.begin(CHANSEY), wanted: 'garden' },
+            'own plot → a visit': { before: [] as VisitTarget[], change: (store: HomeVisitStore) => void store.begin(CHANSEY), wanted: 'spring' },
             'a visit → own plot': { before: [CHANSEY], change: (store: HomeVisitStore) => store.end(), wanted: 'forest' },
-            'a visit → the same house again': { before: [CHANSEY], change: (store: HomeVisitStore) => void store.begin(CHANSEY), wanted: 'garden' },
+            'a visit → the same house again': { before: [CHANSEY], change: (store: HomeVisitStore) => void store.begin(CHANSEY), wanted: 'spring' },
         };
         for (const [name, transition] of Object.entries(transitions)) {
             it(`${name}: the retired stage picks no layout, and the next stage picks the new owner's`, async () => {
@@ -193,7 +193,7 @@ describe('a plot stage is owned by the visit operation it was reset under', () =
                 await settle();
                 const descriptor = await scene.resolveDescriptor.call(f.subject);
                 expect((f.subject['terrain'] as { id: string }).id).toBe(transition.wanted);
-                expect(descriptor.key).toBe(terrainFor(transition.wanted as 'garden').descriptor.key);
+                expect(descriptor.key).toBe(terrainFor(transition.wanted as 'spring').descriptor.key);
             });
         }
     });

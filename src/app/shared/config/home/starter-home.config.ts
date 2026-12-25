@@ -74,7 +74,7 @@ export function starterHomeTheme(species: string | undefined): StarterHomeTheme 
  * this is, not the one its line started from.
  *
  * A camp, not the friend area itself (owner 2026-11-05): a base stands only
- * on the seven camps, the ground the 3D camp view is built for. The friend
+ * on the four camps, the ground the 3D camp view is built for. The friend
  * area is still the partner's, as a Friend Area (doc 65); this picks the camp
  * of the same kind (`nearestCamp`, by the zone's habitat).
  *

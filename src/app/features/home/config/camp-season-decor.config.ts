@@ -83,38 +83,19 @@ export const DECOR_SPOTS: Readonly<Record<string, Readonly<Record<keyof typeof D
         wide: [[126, 300], [120, 414], [120, 600], [492, 336], [492, 468]],
         small: [[132, 498], [456, 624], [198, 630], [378, 630], [474, 552], [522, 630], [42, 546]],
     },
-    garden: {
-        wide: [[54, 282], [54, 396], [390, 258], [372, 546], [396, 372]],
-        small: [[72, 480], [48, 552], [108, 582], [300, 594], [6, 462], [-12, 330], [60, 198]],
-    },
     cliff: {
         wide: [[180, 60], [552, 78], [312, 48], [426, 48], [72, 30]],
         small: [[156, 138], [96, 162], [624, 120], [504, 12], [240, 0], [648, 60], [360, -18]],
     },
-    snow: {
-        wide: [[102, 540], [504, 540], [102, 660], [36, 306], [564, 306]],
-        small: [[480, 618], [42, 390], [558, 390], [36, 492], [534, 660], [24, 564], [576, 582]],
-    },
-    canyon: {
-        wide: [[702, 84], [1026, 84], [1068, 186], [900, 60], [1140, 102]],
-        small: [[774, 42], [1134, 234], [744, 534], [810, 534], [900, 534], [678, 534], [1050, 534]],
-    },
 };
-
-/**
- * The Canyon's bank south of its yard, painting px: its broad trees
- * stood between the lens and the yard and covered half of it, so none is
- * drawn there with the packs on (owner: far fewer trees in a camp).
- */
-export const CANYON_OPEN_BANK = { x: 640, y: 530, w: 512, h: 94 } as const;
 
 interface DecorKit {
     readonly wide: readonly DecorScene[];
     readonly small: readonly DecorScene[];
 }
 
-/** Each season's scenes, and the Canyon's own, which no season changes. A camp stands them round its spots in turn, each camp from another one. */
-export const DECOR_KITS: Readonly<Record<CampSeason | 'canyon', DecorKit>> = {
+/** Each season's scenes. A camp stands them round its spots in turn, each camp from another one. */
+export const DECOR_KITS: Readonly<Record<CampSeason, DecorKit>> = {
     spring: {
         wide: [
             [['bench', 0, -0.15], ['flower_box_pink', -0.75, 0.15, 90], ['flower_box_yellow', 0.65, 0.2, 90, 'detail'], ['daisy', 0, 0.6, 20, 'detail']],
@@ -179,25 +160,10 @@ export const DECOR_KITS: Readonly<Record<CampSeason | 'canyon', DecorKit>> = {
             [['stump_snowy', 0, 0], ['lantern', -0.45, 0.35, 0, 'detail']],
         ],
     },
-    canyon: {
-        wide: [
-            [['pot', 0, 0], ['seat', -0.85, 0.2], ['seat', 0.85, 0.15, 40]],
-            [['barrel', -0.35, -0.2], ['barrel', 0.3, -0.3, 60], ['wheelbarrow', 0.1, 0.35, 80, 'detail'], ['lantern', -0.75, 0.3, 0, 'detail']],
-            [['dummy', -0.35, -0.2, 20], ['hay_square', 0.45, 0, -20], ['hay_square', 0.2, 0.55, 15, 'detail']],
-            [['lamp', 0, -0.3, 180], ['log_pile', 0.45, 0.2, -15], ['barrel', -0.5, 0.25]],
-            [['hay', -0.3, -0.2, 30], ['hay_square', 0.55, 0.1, -10], ['sunflower', 0.25, -0.65, 0, 'detail']],
-        ],
-        small: [
-            [['barrel', -0.2, 0], ['lantern', 0.3, 0.2]],
-            [['sunflower', -0.2, 0], ['sunflower', 0.2, -0.2, 20]],
-            [['log_pile', 0, 0, 10]],
-            [['flowers', 0, 0]],
-        ],
-    },
 };
 
 /** Which scene of a kit a camp starts from, so no two camps stand the same one in the same corner. */
-const FROM: Readonly<Record<string, number>> = { cavestop: 0, forest: 1, spring: 2, garden: 3, cliff: 4, snow: 0, canyon: 0 };
+const FROM: Readonly<Record<string, number>> = { cavestop: 0, forest: 1, spring: 2, cliff: 3 };
 
 /** One piece as it stands on a camp: its place in painting px and its turn in degrees. */
 export interface CampDecor {
@@ -209,11 +175,11 @@ export interface CampDecor {
     readonly rank: 'dressing' | 'detail';
 }
 
-/** A camp's decorations in `season` (`null`: a camp no season changes); `worldPerPx` turns a scene's units into the painting's. */
-export function campDecor(terrain: string, season: CampSeason | null, worldPerPx: number, middle: number): readonly CampDecor[] {
+/** A camp's decorations in `season`; `worldPerPx` turns a scene's units into the painting's. */
+export function campDecor(terrain: string, season: CampSeason, worldPerPx: number, middle: number): readonly CampDecor[] {
     const spots = DECOR_SPOTS[terrain];
     if (!spots) return [];
-    const kit = DECOR_KITS[season ?? 'canyon'];
+    const kit = DECOR_KITS[season];
     const from = FROM[terrain] ?? 0;
     return (Object.keys(DECOR_REACH) as (keyof typeof DECOR_REACH)[]).flatMap(size => spots[size].flatMap(([sx, sy], i) => {
         // Turned a little toward the yard, so the scenes look in on the camp.

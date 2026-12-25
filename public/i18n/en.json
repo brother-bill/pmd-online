@@ -7048,7 +7048,7 @@
                 "intro": {
                     "free": "Persian: “Deed’s signed, meow. Now… where do you want it? First pick is on me.”",
                     "paid": "Sudowoodo: “Moving the whole base? {{price}} Poké, and it will be standing there by morning. Roots and all.”",
-                    "moved": "Sudowoodo: “Bases go on the seven camps now, friend. I moved yours to {{camp}}. Pick any camp you like, free this once.”"
+                    "moved": "Sudowoodo: “Bases go on four camps now, friend. I moved yours to {{camp}}. Pick any camp you like, free this once.”"
                 },
                 "here": "(you are here)",
                 "close": "Leave it where it is",
@@ -7058,7 +7058,7 @@
                 "yard-smaller": "Holds a yard of {{lw}} by {{lh}} cells; yours is {{w}} by {{h}}. Pieces kept out of sight here: {{hidden}}. They stay saved and come back on a camp that holds them.",
                 "ware": {
                     "name": "Change of Ground",
-                    "info": "Move the whole base to another of the seven camps. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
+                    "info": "Move the whole base to another of the four camps. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
                     "kept": "Sudowoodo: “Staying put, then. Sensible. I never move either.”",
                     "moved": "Sudowoodo: “Moved! Mind the step: it is {{ground}} now.”"
                 },
@@ -7067,31 +7067,19 @@
                 },
                 "forest": {
                     "name": "Forest Clearing",
-                    "blurb": "A torch-lit clearing walled by conifers. Sheltered, quiet, and all lawn: the roomiest ground on offer."
+                    "blurb": "A sheltered clearing in an old forest, with a waterfall behind it and a brook along one side. Plenty of lawn."
                 },
                 "cliff": {
                     "name": "Cliff Camp",
-                    "blurb": "A grass plateau above a long drop, a dirt road across the middle of it and fences along the edge."
+                    "blurb": "A grassy ledge above a long drop, with a waterfall, a river and a wooden bridge across it."
                 },
                 "cavestop": {
                     "name": "Cave Rest Stop",
-                    "blurb": "A grass oval ringed by pale boulders, with a cave mouth open at the top of it."
-                },
-                "snow": {
-                    "name": "Snowfield",
-                    "blurb": "A snowfield under ice pillars, a snowflake dais at its heart. Cold, wide and very still."
-                },
-                "canyon": {
-                    "name": "Canyon Camp",
-                    "blurb": "Sand banks and mesas along a river with a wooden bridge over it. The largest ground there is."
+                    "blurb": "A vast, dark cavern lit by glowing crystals and mushrooms, with room for a big yard."
                 },
                 "spring": {
                     "name": "Luminous Spring",
                     "blurb": "A meadow below the glowing evolution pool. The water moves, and it lights the whole camp after dark."
-                },
-                "garden": {
-                    "name": "Gracidea Garden",
-                    "blurb": "A flower-lined path up to a stump altar. Lovely, and narrow: room for a house and very little else."
                 },
                 "beau-plains": {
                     "name": "Beau Plains"

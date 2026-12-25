@@ -8,7 +8,7 @@ import type { MapFile } from './map-kinds';
 
 /**
  * One kind per map (owner playtest 2026-11-21, audit
- * `records/audit/2026-11-21-base-camps-vs-friend-areas.md`): seven base camps a
+ * `records/audit/2026-11-21-base-camps-vs-friend-areas.md`): four base camps a
  * player lives on, 57 Friend Areas their recruits live in, and the rest. The
  * table is written out by hand; these checks hold it to everything else
  * that knows a map, so the two words cannot drift apart again.
@@ -23,9 +23,9 @@ describe('map kinds', () => {
         expect(Object.keys(MAP_KINDS).sort()).toEqual(onDisk);
     });
 
-    it('has seven base camps, and they are the base picker\'s camps in its order', () => {
+    it('has four base camps, and they are the base picker\'s camps in its order', () => {
         expect(mapsOfKind('base-camp')).toEqual([...CAMP_IDS]);
-        expect(mapsOfKind('base-camp')).toHaveLength(7);
+        expect(mapsOfKind('base-camp')).toHaveLength(4);
     });
 
     it('draws a house only on a base camp: every ground the plot can stand on is one', () => {

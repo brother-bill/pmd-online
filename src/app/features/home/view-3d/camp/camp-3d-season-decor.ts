@@ -20,7 +20,7 @@ type KeepOut = Parameters<CampFoliage['setKeepOut']>[0];
 const FLAT = 0.3;
 
 /** A camp's seasonal decorations on its ground (`camp-season-decor.config.ts`). */
-export function decorPlacements(terrain: string, season: CampSeason | null, world: CampWorld): SceneryPlacement[] {
+export function decorPlacements(terrain: string, season: CampSeason, world: CampWorld): SceneryPlacement[] {
     const { worldPerPx } = world.field;
     return campDecor(terrain, season, worldPerPx, world.centre.x / worldPerPx).map(({ id, kind, x, y, yaw, rank }) => {
         const [hx, hz, height] = DECOR_SIZE[kind];
@@ -43,7 +43,7 @@ export function decorPlacements(terrain: string, season: CampSeason | null, worl
  * their ground to it, so the camp's scene, whose chunk has no room, knows
  * nothing of them. `stood` once every one is in.
  */
-export function standDecor(foliage: CampFoliage, models: SeasonModels, terrain: string, season: CampSeason | null, stood?: () => void): { dispose(): void } {
+export function standDecor(foliage: CampFoliage, models: SeasonModels, terrain: string, season: CampSeason, stood?: () => void): { dispose(): void } {
     let next: Promise<unknown> = Promise.resolve();
     let waiting = 0;
     let disposed = false;

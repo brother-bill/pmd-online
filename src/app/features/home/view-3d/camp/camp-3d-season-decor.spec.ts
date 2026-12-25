@@ -43,8 +43,8 @@ function campOf(camp: CampId) {
     return { anchors, door, yard, world, grid: reachGrid(terrainObstacles(camp), anchors.get('spawn')!, undefined, campSolidBoxes(camp, door)) };
 }
 
-it('decorates all seven camps, out of rows the library knows', () => {
-    expect([...camps].sort()).toEqual(['canyon', 'cavestop', 'cliff', 'forest', 'garden', 'snow', 'spring']);
+it('decorates all four camps, out of rows the library knows', () => {
+    expect([...camps].sort()).toEqual(['cavestop', 'cliff', 'forest', 'spring']);
     const rows = campRegistry();
     for (const id of Object.keys(DECOR_SIZE)) expect(rows[decorModelId(id)], id).toMatchObject({ scale: 1, yOffset: 0, tiered: true, status: 'shipped' });
 });
@@ -72,8 +72,7 @@ it('uses every decoration, and no scene reaches past the room its spot keeps for
 describe.each(camps)('the %s\'s seasonal decorations', camp => {
     const { anchors, yard, world, grid } = campOf(camp);
     const { worldPerPx } = world.field;
-    const seasons = camp === 'canyon' ? [null] : camp === 'snow' ? (['winter'] as const) : CAMP_SEASONS;
-    const all = seasons.flatMap(season => decorPlacements(camp, season, world).map(p => ({ ...p, id: `${season} ${p.id} ${p.kind}` })));
+    const all = CAMP_SEASONS.flatMap(season => decorPlacements(camp, season, world).map(p => ({ ...p, id: `${season} ${p.id} ${p.kind}` })));
     const px = (p: (typeof all)[number]) => footprintPoints(p, 1, 3).map(at => ({ x: at.x / worldPerPx, y: at.z / worldPerPx }));
 
     it('stand clear of the yard and of every place a walker reaches', () => {
@@ -166,7 +165,7 @@ describe('standDecor', () => {
             asked.push(id);
             return new Promise<THREE.Object3D>(resolve => open.push(() => resolve(placeholder)));
         };
-        const decor = standDecor(foliage, { load }, 'snow', 'winter');
+        const decor = standDecor(foliage, { load }, 'forest', 'winter');
         foliage.applyGraphics(graphicsPreset('high'));
         await settle();
         expect(asked).toHaveLength(1);

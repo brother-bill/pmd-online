@@ -214,7 +214,7 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly wildFlowers: number;
     /** The authored landscaping (#3519): placed, shown at this setting, standing as models. */
     readonly scenery: CampSceneryCounts;
-    /** Snowflakes falling now (the Snow's): none on the software row, a share on Low. */
+    /** Snowflakes falling now (winter's): none on the software row, a share on Low. */
     readonly snowflakes: number;
     /** The furniture lights now (`Camp3dLights`): the pool in the light count, the lights handed out, the glows drawn. */
     readonly lamps: Home3dLampState;
@@ -338,7 +338,7 @@ export class Camp3dScene {
     private readonly lightColumn: CampLightColumn | null;
     /** The ways off the camp, marked (`PlotFacts.exits`). */
     private readonly exits: CampExits;
-    /** The biome's falling snow (the Snow's), once its chunk lands (`startSnowfall`), or none. */
+    /** The biome's falling snow (winter's), once its chunk lands (`startSnowfall`), or none. */
     private snowfall: Camp3dSnowfallChunk.CampSnowfall | null = null;
     private snowfallLoading: Promise<void> | null = null;
     /** The sea of cloud under the Cliff's drop, once its chunk lands (`startClouds`), or none. */
@@ -563,7 +563,7 @@ export class Camp3dScene {
             // solid prop has the forest stand a rock on its box until it ships.
             const sceneryPlacements = campSceneryPlacements(campSceneryFor(this.facts.terrainId), this.world);
             this.ledges = sceneryPlacements.filter(p => p.kind === CAMP_FALLS_KIND);
-            this.stepField = options.season?.stepField?.(this.world) ?? options.crowns.stepField(sceneryPlacements, this.world);
+            this.stepField = options.season?.stepField?.(this.world) ?? this.field;
             // The yard's grid, the ways off and Sudowoodo's stall: no shrub or tuft grows there. Nor at a
             // ledge's foot (it stands square: yaw 0), where its falls come down the bank: blades stood over them.
             const keepOut = [
@@ -580,7 +580,7 @@ export class Camp3dScene {
             const ground = options.ground ?? CAMP_3D.world;
             const mesh = { size: ground.size, coarseStep: ground.coarseStep * this.groundStepScale };
             // The blades (owner 2026-11-23) load as their own chunk, in the camp's own
-            // look; a camp without grass (the Snow) asks for none and draws none.
+            // look; a camp without grass asks for none and draws none.
             const blades = biome.grass.blades;
             // Where the camp's row is on, the blades' chunk asks for the ground cover's
             // beside them (`campLawn`), on their ground reading.
@@ -603,7 +603,7 @@ export class Camp3dScene {
                     chunk.scatterWildFlowers(this.world, wild, {
                         seed: this.facts.terrainId,
                         keepOut,
-                        clear: chunk.campFlowerKeepOut(this.facts, this.field.worldPerPx, biome.cover.hedges),
+                        clear: chunk.campFlowerKeepOut(this.facts, this.field.worldPerPx),
                         detail: (options.foliage ?? FULL_FOLIAGE).cover,
                         lawn: biome.grass.blades,
                     }),
@@ -1635,8 +1635,8 @@ export class Camp3dScene {
     }
 
     /**
-     * The Snow's falling snow (`camp-3d-snowfall.ts`), its own chunk: only
-     * the Snow's biome asks for it, so no other camp downloads it. It
+     * Winter's falling snow (`camp-3d-snowfall.ts`), its own chunk: only
+     * a winter biome asks for it, so no other camp downloads it. It
      * takes the light, the setting and the viewport as they stand when it
      * lands. A chunk that fails leaves the camp without snow.
      */

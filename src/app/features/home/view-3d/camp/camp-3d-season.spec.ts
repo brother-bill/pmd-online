@@ -67,24 +67,6 @@ describe('a camp in its season', () => {
         for (const id of Object.keys(rows)) if (id !== SEASON_FOLIAGE_MODEL && !(id in PACK_HOUSES) && !id.startsWith('decor_')) expect(id in MODEL_REGISTRY, id).toBe(true);
     });
 
-    it('leaves the Canyon its own ground and plants, with the pack’s landmarks', async () => {
-        const { campSeasonSet } = await import('./camp-3d-season');
-        const set = campSeasonSet('canyon', null);
-        expect(set.biome).toBe(campBiome('canyon'));
-        expect(set.registry).toEqual(campRegistry());
-        expect(set.registry['scenery_dead_tree'].path).toContain('camp/scenery_dead_tree.glb');
-        expect(set.registry['scenery_boulder']).toBe(MODEL_REGISTRY.scenery_boulder);
-        // The bank before its yard stands open: a tree there is left out, one beside it stays.
-        const tree = (x: number, y: number) => ({ matrix: new THREE.Matrix4().setPosition(x / 32, 0, y / 32) });
-        const placed = [[tree(860, 560), tree(334, 537)], [tree(1010, 555)]];
-        const foliage = { dress: vi.fn(), world: { field: { worldPerPx: 1 / 32 } }, placed };
-        const worn = vi.fn();
-        await set.dress(foliage as unknown as CampFoliage, { load: async (_id, placeholder) => placeholder }, foliageUniforms(), worn);
-        expect(placed.map(trees => trees.length)).toEqual([1, 0]);
-        expect(foliage.dress).toHaveBeenCalledOnce();
-        expect(worn).toHaveBeenCalledOnce();
-    });
-
     it('gives Whiscash Pond its own props, and nowhere else', () => {
         const rows = pondRegistry('winter');
         expect(rows['scenery_boulder'].path).toContain('winter/scenery_boulder.glb');

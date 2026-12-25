@@ -141,8 +141,8 @@ describe('a map-stage play leaves the real save byte-identical (doc 90 PS-6)', (
         await t.save.updateProfile({ money: 9_999, teamName: 'Someone Else' });
         await t.save.setStoryFlag('square-gift-given');
         await t.save.addToBag('reviver_seed', 1);
-        expect(await opened.visit.goTo('camps:snow')).toBe(true);
-        expect(t.preview.terrain(), 'a camp stands on its own ground').toBe('snow');
+        expect(await opened.visit.goTo('camps:cliff')).toBe(true);
+        expect(t.preview.terrain(), 'a camp stands on its own ground').toBe('cliff');
         await t.save.updateProfile({ rankPoints: 5_000 });
 
         await opened.visit.close();

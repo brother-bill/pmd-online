@@ -128,11 +128,11 @@ afterEach(() => {
     document.body.replaceChildren();
 });
 
-describe('the terrain picker offers the seven camps (owner 2026-11-05)', () => {
-    it('lists exactly the seven camps, in registry order, and no home zone', () => {
+describe('the terrain picker offers the four camps (owner 2026-11-05)', () => {
+    it('lists exactly the four camps, in registry order, and no home zone', () => {
         const { component } = setup();
         expect(component.rows().map(row => row.id)).toEqual([...CAMP_IDS]);
-        expect(component.rows()).toHaveLength(7);
+        expect(component.rows()).toHaveLength(4);
         for (const row of component.rows()) expect(FRIEND_AREA_SLUGS as readonly string[]).not.toContain(row.id);
     });
 
@@ -141,12 +141,12 @@ describe('the terrain picker offers the seven camps (owner 2026-11-05)', () => {
         expect(host.querySelectorAll('ul')).toHaveLength(1);
         expect(groundList(host).getAttribute('aria-label')).toBe('story.home.terrain.list');
         // The list is windowed, so jsdom may draw fewer cards than it holds:
-        // every card drawn is the next camp, and each says it is one of seven.
+        // every card drawn is the next camp, and each says it is one of four.
         const rows = Array.from(groundList(host).querySelectorAll('li.row'));
         expect(rows.length).toBeGreaterThan(0);
         const names = rows.map(row => row.querySelector('.card-name')?.firstChild?.textContent?.trim());
         expect(names).toEqual(CAMPS.slice(0, rows.length).map(camp => camp.nameKey));
-        for (const row of rows) expect(row.getAttribute('aria-setsize')).toBe('7');
+        for (const row of rows) expect(row.getAttribute('aria-setsize')).toBe('4');
     });
 
     it('says why it is asking, and asks nothing for it, on the free re-pick an old ground is owed', async () => {
@@ -155,11 +155,11 @@ describe('the terrain picker offers the seven camps (owner 2026-11-05)', () => {
         expect(component.notice()).toBe(
             `story.home.terrain.intro.moved ${JSON.stringify({ camp: 'story.home.terrain.spring.name' })}`,
         );
-        const garden = component.rows().find(row => row.id === 'garden')!;
-        await component.pick(garden);
+        const forest = component.rows().find(row => row.id === 'forest')!;
+        await component.pick(forest);
         expect(spendMoney).not.toHaveBeenCalled();
-        expect(choose).toHaveBeenCalledExactlyOnceWith('garden');
-        expect(close).toHaveBeenCalledExactlyOnceWith('garden');
+        expect(choose).toHaveBeenCalledExactlyOnceWith('forest');
+        expect(close).toHaveBeenCalledExactlyOnceWith('forest');
     });
 });
 
@@ -168,10 +168,9 @@ function pot(instanceId: string, x: number, y: number): PlacedItem {
 }
 
 describe('a camp that holds a smaller yard (#6142)', () => {
-    // A 19×19 yard on the Forest, which holds it: Forest, Snow, Cliff,
-    // Canyon and Cave Stop hold the 19×19, the Spring 17×17 and the Garden
-    // 15×15 (#6142). Either smaller square hides the two corner pots and
-    // keeps the middle one.
+    // A 19×19 yard on the Forest, which holds it: Forest, Cliff
+    // and Cave Stop hold the 19×19 and the Spring 17×17 (#6142). The smaller
+    // square hides the two corner pots and keeps the middle one.
     const grand = { w: 19, h: 19, placed: [pot('pot-1', 0, 0), pot('pot-2', 9, 10), pot('pot-3', 18, 18)] };
     const holdsGrand = (id: BaseTerrainId) => campYardLimit(id).id === 'grand';
 
@@ -220,10 +219,10 @@ describe('a camp that holds a smaller yard (#6142)', () => {
 
 describe('the terrain picker keyboard', () => {
     it('opens with the current ground focused, marked current and disabled', async () => {
-        const { host } = await render({ current: 'snow' });
+        const { host } = await render({ current: 'cliff' });
         const focused = document.activeElement as HTMLButtonElement;
         expect(groundList(host).contains(focused)).toBe(true);
-        expect(focusedCardName()).toBe('story.home.terrain.snow.name');
+        expect(focusedCardName()).toBe('story.home.terrain.cliff.name');
         expect(focused.getAttribute('aria-current')).toBe('true');
         expect(focused.getAttribute('aria-disabled')).toBe('true');
         expect(host.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
@@ -252,7 +251,7 @@ describe('the terrain picker keyboard', () => {
     });
 
     it('a tap on the current ground does nothing', async () => {
-        const { fixture, choose, close, spendMoney } = await render({ current: 'canyon', price: 500 });
+        const { fixture, choose, close, spendMoney } = await render({ current: 'cavestop', price: 500 });
         (document.activeElement as HTMLButtonElement).click();
         await settle(fixture);
         expect(spendMoney).not.toHaveBeenCalled();
@@ -330,7 +329,7 @@ describe.each([['en', EN], ['es', ES], ['ja', JA]] as const)('the %s picker', (_
     it.each(CAMPS.map(terrain => [terrain.id, terrain] as const))(
         '%s has a translated name and blurb, a truthful pond note and is selectable',
         async (id, terrain) => {
-            const { component, choose, close } = setup({ locale, current: id === 'forest' ? 'snow' : 'forest' });
+            const { component, choose, close } = setup({ locale, current: id === 'forest' ? 'cliff' : 'forest' });
             const row = component.rows().find(candidate => candidate.id === id)!;
             expect(row.name).toBe(translated(locale, terrain.nameKey));
             expect(row.name).not.toBe(terrain.nameKey);

@@ -1,7 +1,8 @@
 import { speciesByName } from '@singularity/pmd-contracts';
 import { BATTLE_SFX_KEYS } from '../../../shared/config/battle-sfx-keys';
 import { KNOWN_PORTRAIT_EMOTIONS } from '../../../shared/config/emotes/emote-registry';
-import { MAP_STAGE_ENTRIES, mapPreviewEntry, mapStageOf } from '../../../shared/config/maps/map-preview-registry';
+import { mapStageAnchorNames } from '../../../shared/config/maps/map-stage-anchors';
+import { MAP_STAGE_ENTRIES, mapPreviewEntry, mapStageOf, RETIRED_MAP_STAGE_IDS } from '../../../shared/config/maps/map-preview-registry';
 import { catalogTrack } from '../../../shared/config/music-catalog';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { LEGEND_RING_LOOKS } from '../../../shared/lib/cutscene-stage/legend-rings';
@@ -67,11 +68,16 @@ const SETS = {
     animations: new Set(SCENE_PACK_ANIMATIONS),
     ringLooks: new Set<string>(LEGEND_RING_LOOKS),
     // The outdoor maps whose anchors this build publishes (doc 90 §1.4, PS-6).
-    maps: new Set(MAP_STAGE_ENTRIES.map(entry => entry.id)),
+    maps: new Set([...MAP_STAGE_ENTRIES.map(entry => entry.id), ...RETIRED_MAP_STAGE_IDS]),
 } as const;
 
-/** The anchors map stage `id` publishes (`mapStageOf`), or none. */
+/**
+ * The anchors map stage `id` publishes (`mapStageOf`), or none. A removed
+ * camp keeps its own names, so a story written on it still passes; one its
+ * new camp lacks stands at `spawn` (`mapPlacePoint`).
+ */
 export function mapStageAnchorsOf(id: string): readonly string[] {
+    if (RETIRED_MAP_STAGE_IDS.includes(id)) return mapStageAnchorNames(id.slice('camps:'.length));
     const entry = mapPreviewEntry(id);
     return (entry && mapStageOf(entry)?.anchors) ?? [];
 }

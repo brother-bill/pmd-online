@@ -9,18 +9,13 @@
  *
  * - **`detail`**: two scrolling value-noise layers for the surface's normal,
  *   `scales` (1/world units: wavelengths of about 0.5 and 0.25 units) at
- *   `strengths`, each drifting by its own `drift` (world units a second)
- *   plus the pool's flow, the second at `flowShare` of the flow. Faded out
- *   from `fade.from` to `fade.to` units from the camera, as the shared
+ *   `strengths`, each drifting by its own `drift` (world units a second).
+ *   Faded out from `fade.from` to `fade.to` units from the camera, as the shared
  *   water fades its ripples, so no detail is left to alias into sparkle far
  *   off (WCAG 2.3.1). Drawn from `fromDensity` of ground cover up, the
  *   fire's rule (`CAMP_3D_VFX.fire.fromDensity`): Medium and up. Low and
  *   the software row keep the shared water's normal and today's cost; a
  *   change of setting recompiles the one program.
- * - **`flows`**: a pool's current along its axis, world units a second, by
- *   pool id (`CampBiomePool.id`); absent, still water (the Spring's pool,
- *   the west pond). The Canyon's river runs west to east, south under the
- *   bridge.
  * - **`sunPath`**: the sun's (by night the moon's) glitter on the water: a
  *   specular on vectors whose height is squashed by `squash`, so it
  *   stretches toward the light into a path, `broad` at `power` and a sharp
@@ -40,15 +35,8 @@ export const CAMP_3D_WATER = {
         scales: [1.9, 4.3],
         strengths: [0.2, 0.12],
         drift: [[0.11, 0.07], [-0.08, 0.12]],
-        flowShare: 1.5,
         fade: { from: 16, to: 42 },
     },
-    flows: {
-        'river-west': [0.5, 0],
-        'river-bend': [0.48, -0.12],
-        'river-bridge': [0, 0.5],
-        'river-east': [0.5, 0],
-    } as Readonly<Record<string, readonly [number, number]>>,
     /** Light moving on the bed: its cells per world unit, its speed, how bright, and the depth it is gone by. */
     caustics: { scale: 0.62, speed: 0.55, strength: 0.5, depth: 0.85 },
     /** Rings off a fall's foot: how close together, how fast, how far they carry, how steep, and the foam on their crests. */

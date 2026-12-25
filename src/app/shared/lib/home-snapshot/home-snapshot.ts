@@ -169,7 +169,7 @@ export interface HomeSnapshot {
      * them: `sanitizeHomeSnapshot` fills the default, which means every
      * consumer reads a terrain that exists rather than branching on absence.
      *
-     * Always one of the seven camps: a host whose save still names a home
+     * Always one of the four camps: a host whose save still names a home
      * zone (picked before 2026-11-05) is stood on the camp nearest it
      * (`sanitizeBaseTerrain`), never on the zone and never on nothing.
      */

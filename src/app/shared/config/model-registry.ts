@@ -647,19 +647,8 @@ export const MODEL_REGISTRY = {
     'scenery_spring_ledge': scenery('spring_ledge', 6, 0.274),
     'scenery_spring_boulder': scenery('spring_boulder', 2, 0.394),
     'scenery_spring_crystal': scenery('spring_crystal', 1.5, 0.439),
-    'scenery_ice_pillar': scenery('ice_pillar', 2.5, 0.5),
-    'scenery_ice_arch': scenery('ice_arch', 4, 0.41),
-    'scenery_snowflake_dais': scenery('snowflake_dais', 3, 0.027),
-    'scenery_snow_rock': scenery('snow_rock', 1.2, 0.337),
-    'scenery_gracidea_stump': scenery('gracidea_stump', 3, 0.311),
-    'scenery_garden_boulder': scenery('garden_boulder', 1.5, 0.499),
     'scenery_rail_fence': scenery('rail_fence', 2, 0.281),
     'scenery_cliff_rocks': scenery('cliff_rocks', 1.5, 0.281),
-    'scenery_plank_bridge': scenery('plank_bridge', 3.5, 0.147),
-    'scenery_dead_tree': scenery('dead_tree', 2, 0.499),
-    'scenery_red_rocks': scenery('red_rocks', 1.2, 0.349),
-    'scenery_mesa_wall': scenery('mesa_wall', 4, 0.249),
-    'scenery_canyon_shrub': scenery('canyon_shrub', 1, 0.356),
     'scenery_cave_boulder': scenery('cave_boulder', 1.5, 0.318),
     'scenery_cave_mouth': scenery('cave_mouth', 6, 0.228),
     // Whiscash Pond's lake (doc 44 §13): sized in lake units, the Tripo set shipped 2026-11-20.
@@ -778,7 +767,7 @@ export function cropModelId(crop: CropId, stage: FlowerStage): string {
 /**
  * Each camp's landscape models, by camp (#3519, doc 67 §5.1 and §14): a
  * camp's authored scenery (`CAMP_SCENERY`) may stand only its own kinds, so
- * the Snow never borrows the Forest's mossy log and each camp reads as
+ * the Cave Stop never borrows the Forest's mossy log and each camp reads as
  * itself. The Forest's 15 are the pilot's; the rest are §14.3's.
  */
 export const CAMP_SCENERY_KINDS = {
@@ -788,10 +777,7 @@ export const CAMP_SCENERY_KINDS = {
     ],
     cavestop: ['cave_boulder', 'cave_mouth'],
     spring: ['spring_ledge', 'spring_boulder', 'spring_crystal'],
-    snow: ['ice_pillar', 'ice_arch', 'snowflake_dais', 'snow_rock'],
-    garden: ['gracidea_stump', 'garden_boulder'],
     cliff: ['rail_fence', 'cliff_rocks'],
-    canyon: ['plank_bridge', 'dead_tree', 'red_rocks', 'mesa_wall', 'canyon_shrub'],
 } as const satisfies Readonly<Record<CampId, readonly string[]>>;
 
 /** A camp's own landscape kinds. */

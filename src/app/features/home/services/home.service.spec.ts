@@ -703,7 +703,7 @@ describe('HomeService (doc 22 §6.2)', () => {
 
         it('round-trips unchanged through the canonical PUT and visit, and a guest\'s sanitiser keeps it', async () => {
             story.hero = 'Piplup';
-            save.home = { ...save.home, terrain: 'snow' };
+            save.home = { ...save.home, terrain: 'cliff' };
             auth.signedIn = true;
             const put = await answered(service.publishNow(), 'PUT', MINE);
             expect(put.result).toBe(true);
@@ -715,7 +715,7 @@ describe('HomeService (doc 22 §6.2)', () => {
             const visit = (await answered(service.fetchVisitHome(String(owner.userId)), 'GET', visitUrl('42'), {
                 body: { owner, layout: stored, updatedAt: stored.updatedAt },
             })).result!;
-            expect(visit.snapshot).toMatchObject({ tier: 1, terrain: 'snow', house: 'h1s13' });
+            expect(visit.snapshot).toMatchObject({ tier: 1, terrain: 'cliff', house: 'h1s13' });
             expect(sanitizeHomeSnapshot(JSON.parse(JSON.stringify(visit.snapshot)))!.house).toBe('h1s13');
             // Building and publishing are reads: nothing about the pick was rewritten.
             expect(save.home['house']).toBeUndefined();

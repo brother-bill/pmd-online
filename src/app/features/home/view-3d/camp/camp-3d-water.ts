@@ -62,7 +62,6 @@ ${WATER_RIPPLES_GLSL}
 ${WATER_NORMAL_GLSL}
 ${CAMP_SKY_GLSL}
 uniform vec3 uLightColor;
-uniform vec2 uFlow;
 uniform sampler2D uHeight;
 uniform vec4 uRect;
 uniform vec2 uHeightRange;
@@ -84,8 +83,8 @@ varying vec3 vWorld;
 #ifdef CAMP_WATER_DETAIL
 const mat2 TURN = mat2(0.8, -0.6, 0.6, 0.8);
 vec2 detailGrad(vec2 p) {
-    vec2 a = (p - uTime * (uFlow + ${v2(detail.drift[0])})) * ${f(detail.scales[0])};
-    vec2 b = TURN * (p - uTime * (uFlow * ${f(detail.flowShare)} + ${v2(detail.drift[1])})) * ${f(detail.scales[1])};
+    vec2 a = (p - uTime * ${v2(detail.drift[0])}) * ${f(detail.scales[0])};
+    vec2 b = TURN * (p - uTime * ${v2(detail.drift[1])}) * ${f(detail.scales[1])};
     float na = vnoise(a);
     float nb = vnoise(b);
     vec2 ga = vec2(vnoise(a + vec2(0.1, 0.0)) - na, vnoise(a + vec2(0.0, 0.1)) - na);
@@ -244,14 +243,12 @@ export class CampPond {
         this.heights.magFilter = THREE.LinearFilter;
         this.heights.minFilter = THREE.LinearFilter;
         this.heights.needsUpdate = true;
-        const flow = CAMP_3D_WATER.flows[body.id] ?? [0, 0];
         this.uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, campSkyUniforms(), {
             uTime: { value: 0 },
             uWaveAmp: { value: water.waveAmp },
             uRipple: { value: water.ripple },
             uLightColor: { value: new THREE.Color() },
             uFeet: { value: feet },
-            uFlow: { value: new THREE.Vector2(flow[0], flow[1]) },
             uHeight: { value: null },
             uRect: { value: new THREE.Vector4(rect.x, rect.z, rect.w, rect.h) },
             uHeightRange: { value: new THREE.Vector2(baked.min, baked.range) },

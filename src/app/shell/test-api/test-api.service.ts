@@ -3941,7 +3941,7 @@ export class TestApiService implements TestApiHookSink {
              * need an old save.
              */
             pickTerrain: (id: string) => {
-                if (!isCampId(id)) throw new Error(`pickTerrain: ${id} is not one of the seven camps`);
+                if (!isCampId(id)) throw new Error(`pickTerrain: ${id} is not one of the four camps`);
                 return this.terrains.choose(id);
             },
 

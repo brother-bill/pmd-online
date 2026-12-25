@@ -57,8 +57,8 @@ export const CAMP_3D_MIST = {
 } as const;
 
 /**
- * The Forest's: a pale day, an amber golden hour, a blue night. The Garden's
- * too. `near` stays close to 1, so the fog never reaches the yard the
+ * The Forest's: a pale day, an amber golden hour, a blue night.
+ * `near` stays close to 1, so the fog never reaches the yard the
  * camera frames; `far` closes the haze in over the distance.
  */
 const FOREST: CampAtmosphere = {
@@ -70,7 +70,6 @@ const { day, golden, night } = FOREST;
 
 export const CAMP_ATMOSPHERES: Readonly<Partial<Record<CampId, CampAtmosphere>>> = {
     forest: FOREST,
-    garden: FOREST,
     // Teal and mossy: a cooler pale day, a duller amber.
     cavestop: {
         day: { ...day, haze: 0xc8d8dc, mist: 0.008 },
@@ -83,23 +82,11 @@ export const CAMP_ATMOSPHERES: Readonly<Partial<Record<CampId, CampAtmosphere>>>
         golden: { haze: 0xe8c290, near: 0.75, far: 0.6, band: 0.26, mist: 0.03 },
         night: { haze: 0x203e54, near: 0.8, far: 0.7, band: 0.2, mist: 0.025 },
     },
-    // Cold and clear: a rosy golden haze off the snow, little mist.
-    snow: {
-        day: { ...day, haze: 0xe2eaf4, mist: 0.004 },
-        golden: { ...golden, haze: 0xf0c4a4, far: 0.8, mist: 0.01 },
-        night: { ...night, haze: 0x26365e, mist: 0.008 },
-    },
     // High and clear over its sea of cloud.
     cliff: {
         day: { ...day, haze: 0xd8e8f8, mist: 0.004 },
         golden: { ...golden, far: 0.8 },
         night: { ...night, mist: 0.01 },
-    },
-    // Dry and dusty: the deepest amber, almost no ground mist.
-    canyon: {
-        day: { ...day, haze: 0xf0e2c8, mist: 0.002 },
-        golden: { ...golden, haze: 0xeea464, mist: 0.006 },
-        night: { ...night, haze: 0x2e3658, mist: 0.005 },
     },
 };
 

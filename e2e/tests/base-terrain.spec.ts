@@ -396,7 +396,7 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
             expect(home?.house).toBeTruthy();
         }).toPass({ timeout: 40_000 });
 
-        // Chansey's model home is on the garden (model-homes.ts). A visit is
+        // Chansey's model home is on the spring (model-homes.ts). A visit is
         // a scene restart now, because the host's base is a different MAP —
         // which is the whole thing this case exists to prove.
         // ONCE, then poll: the visit restarts the scene, and re-issuing it
@@ -408,7 +408,7 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         expect(state.status).toBe('ready');
         await expect(async () => {
             const visited = await plotBase(page);
-            expect(visited?.terrain).toBe('garden');
+            expect(visited?.terrain).toBe('spring');
             expect(visited?.house).toBeTruthy();
         }).toPass({ timeout: 60_000 });
 

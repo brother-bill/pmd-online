@@ -39,7 +39,7 @@ import { type ObstacleFixture, type ReachGrid } from './station-reach';
  */
 
 /** The seven base camps. */
-export const WALK_CAMPS: readonly CampId[] = ['forest', 'cavestop', 'spring', 'snow', 'garden', 'cliff', 'canyon'];
+export const WALK_CAMPS: readonly CampId[] = ['forest', 'cavestop', 'spring', 'cliff'];
 
 const APP_ROOT = ['.', 'apps/pmd-online']
     .map(path => join(process.cwd(), path))

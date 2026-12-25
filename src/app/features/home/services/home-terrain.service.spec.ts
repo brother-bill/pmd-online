@@ -4,7 +4,7 @@ import { HomeService } from './home.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { StoryStateService } from '../../story/services/story-state.service';
-import { CAMPS, CAMP_IDS, nearestCamp } from '../../../shared/config/terrain-registry';
+import { CAMPS, CAMP_IDS, nearestCamp, RETIRED_CAMPS } from '../../../shared/config/terrain-registry';
 import { FRIEND_AREA_SLUGS } from '../../../shared/lib/camp-housing/camps.config';
 
 /**
@@ -52,10 +52,10 @@ describe('HomeTerrainService — the starter tent', () => {
         service = TestBed.inject(HomeTerrainService);
     });
 
-    it('offers exactly the seven camps, for the first pick and Change of Ground alike', () => {
+    it('offers exactly the four camps, for the first pick and Change of Ground alike', () => {
         expect(service.options()).toBe(CAMPS);
         expect(service.options().map(terrain => terrain.id)).toEqual([...CAMP_IDS]);
-        expect(service.options()).toHaveLength(7);
+        expect(service.options()).toHaveLength(4);
         for (const id of FRIEND_AREA_SLUGS) expect(service.options().some(terrain => (terrain.id as string) === id)).toBe(false);
     });
 
@@ -99,17 +99,29 @@ describe('HomeTerrainService — the starter tent', () => {
         expect(patches).toHaveLength(1);
     });
 
+    it.each(Object.entries(RETIRED_CAMPS))('a save on the removed %s camp loads onto %s and owes one free re-pick', async (id, camp) => {
+        terrain = id;
+        expect(CAMP_IDS).not.toContain(id);
+        expect(await service.load()).toBe(camp);
+        expect(service.stale()).toBe(true);
+        expect(patches).toEqual([]);
+        await service.settleStale();
+        expect(patches).toEqual([{ terrain: camp }]);
+        expect(await service.load()).toBe(camp);
+        expect(service.stale()).toBe(false);
+    });
+
     it('picking during the offer spends it on the pick', async () => {
         terrain = 'mt-cleft';
         await service.load();
         expect(service.stale()).toBe(true);
-        expect(await service.choose('garden')).toBe('garden');
+        expect(await service.choose('spring')).toBe('spring');
         expect(service.stale()).toBe(false);
-        expect(patches).toEqual([{ terrain: 'garden' }]);
+        expect(patches).toEqual([{ terrain: 'spring' }]);
         // A settle that races in after the pick leaves the pick alone.
         await service.settleStale();
-        expect(patches).toEqual([{ terrain: 'garden' }]);
-        expect(await service.load()).toBe('garden');
+        expect(patches).toEqual([{ terrain: 'spring' }]);
+        expect(await service.load()).toBe('spring');
         expect(service.stale()).toBe(false);
     });
 

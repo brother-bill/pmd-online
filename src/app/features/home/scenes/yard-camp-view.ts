@@ -138,7 +138,7 @@ export function campGround(terrain: Pick<TerrainDef, 'id' | 'descriptor'>, map: 
  * yields, one that would cut a route goes), from the map's own collision,
  * spawn, walk-up points and road home.
  *
- * One difference, said here: off the seven camps (`campWalls`), the map's RAW
+ * One difference, said here: off the four camps (`campWalls`), the map's RAW
  * colliders, since the room scene mounts no ground supports
  * (`activeGroundSurfaces`). A support only ever opens ground, so this can
  * only keep fewer pieces than the camp does.

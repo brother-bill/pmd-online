@@ -55,8 +55,8 @@ const DECAL_MAX_RISE = 0.13;
 
 const CAMPS_WITH_SCENERY = Object.keys(CAMP_SCENERY) as (keyof typeof CAMP_SCENERY & string)[];
 
-it('authors scenery for all seven camps, each with a heightmap', () => {
-    expect(CAMPS_WITH_SCENERY.sort()).toEqual(['canyon', 'cavestop', 'cliff', 'forest', 'garden', 'snow', 'spring']);
+it('authors scenery for all four camps, each with a heightmap', () => {
+    expect(CAMPS_WITH_SCENERY.sort()).toEqual(['cavestop', 'cliff', 'forest', 'spring']);
     for (const camp of CAMPS_WITH_SCENERY) expect(existsSync(join(APP_ROOT, `public/maps/heightmaps/${camp}.png`)), camp).toBe(true);
 });
 

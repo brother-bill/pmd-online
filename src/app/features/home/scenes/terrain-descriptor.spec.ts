@@ -38,15 +38,12 @@ import { FRIEND_AREA_SLUGS } from '../../../shared/lib/camp-housing/camps.config
  */
 
 describe('the base terrains (doc 33 §2/§3, W5a)', () => {
-    it('offers all seven camps the dump gave collision for, and not `peak`', () => {
+    it('offers all four camps the dump gave collision for, and not `peak`', () => {
         expect(CAMPS.map(terrain => terrain.id)).toEqual([
             'forest',
             'cliff',
             'cavestop',
-            'snow',
-            'canyon',
             'spring',
-            'garden',
         ]);
         // `peak` ships with NO obstacle layer (doc 33 §2), so a base on it
         // would have no walls anywhere. It is not in the union, which means
@@ -126,7 +123,7 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
 
     it('every camp keeps its own loader keys under one scene key', () => {
         // The bug this prevents: `load.image` is a no-op for a key it already
-        // holds, so seven camps sharing `PlotScene-below` would mean the
+        // holds, so four camps sharing `PlotScene-below` would mean the
         // second terrain a player picks draws the first one's painting.
         const keys = new Set(TERRAINS.map(terrain => districtCacheKey(terrain.descriptor)));
         expect(keys.size).toBe(TERRAINS.length);
@@ -151,7 +148,7 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
         // The MP-1 rule, for the two fields W5a put on the wire: a peer
         // naming a camp we do not ship sends us to the default, because the
         // id picks a row out of a table and is never a path or a URL.
-        expect(sanitizeBaseTerrain('snow')).toBe('snow');
+        expect(sanitizeBaseTerrain('cavestop')).toBe('cavestop');
         // A friend area is never plot ground, so the plot never stands a
         // house on one: the table answers it with the default camp, and a
         // save or a peer naming one is the camp nearest it (owner 2026-11-05).

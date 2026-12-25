@@ -17,16 +17,13 @@ interface TerrainLighting extends LightingProfile {
 
 /** Inspected against the CDN paintings, 2026-10-03. These are landscapes,
  * not the separately drawn house. Even the cave mouth is not a lit doorway.
- * All seven camps use the shared local-clock cycle, including cavestop.
+ * All four camps use the shared local-clock cycle, including cavestop.
  */
 export const PLOT_LIGHTING: Readonly<Record<TerrainId, TerrainLighting>> = {
     forest: { width: 504, height: 552, openings: [], pools: [], buildingShadows: [] }, // Trees and clearing.
     cliff: { width: 792, height: 528, openings: [], pools: [], buildingShadows: [] }, // Fences and escarpment.
     cavestop: { width: 456, height: 456, openings: [], pools: [], buildingShadows: [] }, // Rock and grass.
-    snow: { width: 600, height: 648, openings: [], aboveOpenings: [], pools: [], buildingShadows: [] }, // Upper ice pillars too.
-    canyon: { width: 1152, height: 624, openings: [], pools: [], buildingShadows: [] }, // River, bridge, cliffs.
     spring: { width: 600, height: 600, openings: [], pools: [], buildingShadows: [] }, // Authored luminous spring is scenery.
-    garden: { width: 408, height: 672, openings: [], pools: [], buildingShadows: [] }, // Flowers, stump and light shaft.
 };
 
 /** The camp's descriptor with its lighting, keeping the loader's identity. */

@@ -156,24 +156,20 @@ describe("Sudowoodo's stall stands somewhere you can shop at it (owner playtest 
         }
     });
 
-    it('stands clear of every yard a base can have, the largest bought one too; Spring clear of all but its 13×13 and up, Garden and Cave Stop of all but their largest', () => {
+    it('stands clear of every yard a base can have, the largest bought one too; Spring clear of all but its 13×13 and up, Cave Stop of all but its largest', () => {
         for (const id of CAMP_IDS) {
             const box = waresStallBox(WARES_STALLS[id]);
             for (const yard of yardsOn(id)) {
                 // Spring's meadow IS its 13×13, 15×15 and 17×17 yards (the pond's bank
                 // above, the trees either side): its stall stands in their corner,
                 // and the plot refuses the cells under it to the editor.
-                // Garden's lawn path is too narrow past its 15×15: its top edge
-                // stands in that yard's last row.
                 // Cave Stop's ring has no other spot: the hut's back stands in its
                 // 19×19's last row.
-                const allowed = (id === 'cavestop' && yard.size.w >= 19 && yard.size.h >= 19) || (id === 'spring' && yard.size.w >= 13 && yard.size.h >= 13) ||
-                    (id === 'garden' && yard.size.w >= 15 && yard.size.h >= 15);
+                const allowed = (id === 'cavestop' && yard.size.w >= 19 && yard.size.h >= 19) || (id === 'spring' && yard.size.w >= 13 && yard.size.h >= 13);
                 if (!allowed) expect(overlaps(yardRect(id, yard.size), box), `${id}: the stall in the ${yard.name} yard`).toBe(false);
             }
         }
         expect(overlaps(yardRect('spring', { w: 13, h: 13 }), waresStallBox(WARES_STALLS.spring))).toBe(true);
-        expect(overlaps(yardRect('garden', { w: 15, h: 15 }), waresStallBox(WARES_STALLS.garden))).toBe(true);
         expect(overlaps(yardRect('cavestop', { w: 19, h: 19 }), waresStallBox(WARES_STALLS.cavestop))).toBe(true);
     });
 });

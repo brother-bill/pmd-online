@@ -24,7 +24,7 @@ import { yardPieceBox } from './plot-prop-colliders';
  * Can you walk to your own front door? (design doc 33 §3, W5a.)
  *
  * The same question `district-station-reach.spec.ts` asks of the Guild
- * Grounds and the Landing, asked of all seven camps a base can stand on —
+ * Grounds and the Landing, asked of all four camps a base can stand on —
  * and it is the question W5a most needed asked, because the walk-up points on
  * each of those maps were authored against the shipped collision rather than
  * against a screenshot, and "authored against" has to mean something a spec
@@ -232,16 +232,6 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
         },
     );
 
-    /**
-     * Camps whose ground past the house is narrower than a 2×2 piece and a
-     * cell either side, with why. On these the piece must still fit, and
-     * standing it may cut no ground off: every cell round it a walker could
-     * reach before, it still reaches.
-     */
-    const NARROW_YARDS: Partial<Record<TerrainId, string>> = {
-        garden: 'the path past the house is three cells wide (x 176 to 232, edged by the map\'s 8px colliders)',
-    };
-
     it.each(TERRAINS.map(terrain => [terrain.id] as const))(
         '%s: a 2×2 outdoor piece fits the default yard with every cell around it walkable from the door',
         id => {
@@ -270,7 +260,6 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
             });
             // Flooded from the arrival, so "from the door" is the porch below it in the same flood.
             const before = campReach(id);
-            const narrow = NARROW_YARDS[id];
             let fits: { x: number; y: number } | null = null;
             for (let y = 0; y < size.h - 1 && !fits; y++) {
                 for (let x = 0; x < size.w - 1 && !fits; x++) {
@@ -283,83 +272,28 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
                     }
                     // A standing piece only takes ground away, so ground the flood
                     // without it does not reach, the flood with it cannot reach either.
-                    // Asking that first leaves canyon at most two re-floods of its 180k cells
+                    // Asking that first leaves the largest camp a few re-floods of its cells
                     // instead of thirteen, the ones that timed the case out on a busy
                     // gate runner (2026-11-29). The verdict is the same.
                     if (!before.standable(porch)) continue;
-                    if (narrow ? !ring.some(at => before.standable(at)) : !ring.every(at => before.standable(at))) continue;
+                    if (!ring.every(at => before.standable(at))) continue;
                     const piece: PlacedItem = { instanceId: 'well-0', furnitureId: def.id, x, y, rot: 0, layer: def.layer };
                     if (!validatePlacement({ room, tier: 1, placedInBucket: 0, blockedGround: blocked }, piece).ok) continue;
                     // The box a standing piece is on a solid-prop camp (`yardPieceBox`), stood on every camp.
                     const box = yardPieceBox(piece, origin)!;
                     const reach = mapReach(fixture, marker(id, 'spawn'), undefined, [...campSolidBoxes(id, door), box]);
                     if (!reach.standable(porch)) continue;
-                    const open = narrow
-                        ? ring.every(at => !before.standable(at) || reach.standable(at)) && ring.some(at => reach.standable(at))
-                        : ring.every(at => reach.standable(at));
-                    if (open) fits = { x, y };
+                    if (ring.every(at => reach.standable(at))) fits = { x, y };
                 }
             }
-            expect(fits, `${id}: no cell of the ${size.w}×${size.h} yard takes a 2×2 piece a walker can go round` +
-                (narrow ? ` (narrow: ${narrow})` : '')).not.toBeNull();
+            expect(fits, `${id}: no cell of the ${size.w}×${size.h} yard takes a 2×2 piece a walker can go round`).not.toBeNull();
         },
     );
-
-    it('lists a narrow yard only where the strict ring really cannot fit', () => {
-        // An exception that stops being needed is one to delete: a camp on
-        // NARROW_YARDS must have no cell whose whole ring is open ground.
-        for (const id of Object.keys(NARROW_YARDS) as TerrainId[]) {
-            const door = marker(id, 'house');
-            const size = exteriorSize(1);
-            const origin = yardOrigin(door, 1, size);
-            const reach = campReach(id);
-            const open = (x: number, y: number) => reach.standable({
-                x: origin.x + (x + 0.5) * CELL_PX - DEFAULT_BODY.dx,
-                y: origin.y + (y + 0.5) * CELL_PX - DEFAULT_BODY.dy,
-            });
-            // Four open cells side by side on one row is the least a 2×2 piece and its ring need.
-            let widest = 0;
-            for (let y = -1; y <= size.h; y++) {
-                let run = 0;
-                for (let x = -1; x <= size.w; x++) {
-                    run = open(x, y) ? run + 1 : 0;
-                    widest = Math.max(widest, run);
-                }
-            }
-            expect(widest, id).toBeLessThan(4);
-        }
-    });
-
-    it('keeps the Garden at 15×15: a bigger yard there adds less than one ring of ground', () => {
-        // #6142 follow-up C (2026-12-13, doc 67 §4.1). The Garden's yard is
-        // the path past the house, so a 17×17 or a 19×19 is almost all
-        // refused cells: 53 free at 15×15, 63 at 17×17, 73 at 19×19, against
-        // the 64 one ring adds. Raising it would also move the sign and the
-        // road home out of the arrival clearing. If the map's path widens
-        // and this fails, the Garden's `YARD_LIMIT_BY_CAMP` row is worth
-        // raising: re-measure, then delete this case.
-        const fixture = terrainObstacles('garden');
-        const door = marker('garden', 'house');
-        const free = (side: number) => {
-            const size = { w: side, h: side };
-            const blocked = blockedYardCells({
-                size, origin: yardOrigin(door, 1, size), door, house: getHouse('house')!,
-                colliders: fixture.colliders, mapWidthPx: fixture.mapWidth, mapHeightPx: fixture.mapHeight,
-            });
-            for (const cell of footprintYardCells(campDressingItems('garden', size))) blocked.add(cell);
-            return side * side - blocked.size;
-        };
-        const limit = campYardLimit('garden');
-        expect([limit.w, limit.h]).toEqual([15, 15]);
-        const ring = 17 * 17 - 15 * 15;
-        expect(free(17) - free(15), 'a 17×17 on the Garden').toBeLessThan(ring);
-        expect(free(19) - free(15), 'a 19×19 on the Garden').toBeLessThan(ring);
-    });
 
     describe.each(
         rosterBodies(FRAMES as SpriteFrameSizes).map(body => [body.label, body] as const),
     )('a walker on the %s', (_label, body) => {
-        // Seven camps, re-flooded with the roster's real frame extremes. A
+        // Four camps, re-flooded with the roster's real frame extremes. A
         // camp is the tightest map in the game — the house and the sign sit
         // in a clearing cut out of PMDO scenery — so this is where a
         // collider that drifted with the sprite's frame would show first.

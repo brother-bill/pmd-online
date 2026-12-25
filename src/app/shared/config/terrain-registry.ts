@@ -3,21 +3,18 @@ import type { DistrictDescriptor } from '../../core/scenes/district-kit/district
 import type { MapPoint } from '../../core/scenes/district-kit/district-map';
 import { Scenes } from '../enums/scenes';
 import {
-    CANYON_BGM,
     CAVESTOP_BGM,
     CLIFF_BGM,
     FOREST_BGM,
-    GARDEN_BGM,
     NIGHT_TOWN_BGM,
-    SNOW_BGM,
     SPRING_BGM,
 } from './music-registry';
 
 /**
- * The ground a base stands on (design doc 33 §3, W5a): the seven BASE CAMPS.
+ * The ground a base stands on (design doc 33 §3, W5a): the four BASE CAMPS.
  *
  * A base is a terrain, a house, a yard and an interior. This file is the
- * first of those: seven camp maps converted 1:1 out of the PMDO dump (doc 33
+ * first of those: four camp maps converted 1:1 out of the PMDO dump (doc 33
  * §2) and offered to the player at the cabin deed. They are the only maps a
  * player lives on, and so the only maps a house is drawn on (owner
  * 2026-11-05; `shared/config/maps/map-kinds.ts` names the kind of every map).
@@ -37,8 +34,7 @@ import {
  * - `spawn`  — where the square's west road puts you down;
  * - `house`  — the structure's DOOR, i.e. the sprite's bottom-centre cell;
  * - `sign`   — the visiting signpost, at the exit;
- * - `pond`   — only on ground that HAS water: the canyon's river and the
- *              spring's pool. The rest simply do not have any, and the
+ * - `pond`   — only on ground that HAS water: the spring's pool. The rest simply do not have any, and the
  *              honest thing is to say so in the PICKER
  *              (`story.home.terrain.pond-elsewhere`) rather than paint a
  *              puddle in — Whiscash keeps his pier on the Landing, and a
@@ -46,8 +42,8 @@ import {
  *              choice (doc 19 §7).
  *
  * A fifth, `wares` (Kecleon's furniture stall), stood here until the owner
- * took it off the base (2026-10-13) and the points were deleted from all
- * seven maps. The shop came back to the base with Sudowoodo on 2026-11-21,
+ * took it off the base (2026-10-13) and the points were deleted from
+ * every map. The shop came back to the base with Sudowoodo on 2026-11-21,
  * but not onto the maps: `features/home/config/wares-stall.ts` holds one
  * point per camp.
  *
@@ -87,7 +83,7 @@ export interface TerrainDef {
     /**
      * Does this camp have water the pond station can stand on?
      *
-     * Two of the seven camps do: the canyon's river and the spring's pool.
+     * One of the four camps does: the spring's pool.
      * Everywhere else the pond is NOT mounted and the picker says
      * where it went, because a station that silently disappears with a
      * terrain choice is a feature the player loses without being told
@@ -105,8 +101,8 @@ export function terrainCacheKey(id: TerrainId): string {
 /**
  * One camp, as a descriptor.
  *
- * Every terrain is the same shape, so it is built rather than typed seven
- * times: the only things that differ are the painting, the music, the
+ * Every terrain is the same shape, so it is built rather than typed out
+ * each time: the only things that differ are the painting, the music, the
  * arrival point and whether the map draws an above-player layer.
  */
 function camp(
@@ -126,8 +122,6 @@ function camp(
         image: `feature/district/${id}.png`,
         ...(options.imageAbove ? { imageAbove: `feature/district/${id}-above.png` } : {}),
         // Native 24px art at zoom 3, the districts' framing (doc 32 §2).
-        // Canyon is authored on an 8px collision grid and drawn at the same
-        // scale — the painting IS the map, so the grid is metadata.
         zoom: 3,
         bgm,
         // After dark every camp plays the owner's Night Town (2026-11-29):
@@ -150,12 +144,12 @@ function camp(
 }
 
 /**
- * The seven camps, in picker order: the four open ones first (a first-time
- * owner wants room), then the two with water, then the narrow one.
+ * The four camps, in picker order: the open ones first (a first-time owner
+ * wants room), then the one with water.
  *
  * Music is PMDO's own `music` map property mapped onto the soundtrack
  * library's **Friend Area** themes — which is not a liberty, it is the
- * literal translation: in PMDO these seven maps are friend-area grounds, and
+ * literal translation: in PMDO these maps are friend-area grounds, and
  * `Base Town.ogg` over a forest camp is Friend Area - Forest. In THIS game
  * they are base camps, not Friend Areas (doc 65's Friend Areas are the zone
  * paintings). Each track was checked live on the CDN (2026-09-15).
@@ -183,38 +177,16 @@ export const CAMPS: readonly TerrainDef[] = [
         descriptor: camp('cavestop', CAVESTOP_BGM, { x: 388, y: 304 }),
     },
     {
-        id: 'snow',
-        nameKey: 'story.home.terrain.snow.name',
-        blurbKey: 'story.home.terrain.snow.blurb',
-        water: false,
-        // The ice pillars are an ABOVE-player layer: you walk behind them.
-        descriptor: camp('snow', SNOW_BGM, { x: 542, y: 192 }, { imageAbove: true }),
-    },
-    {
-        id: 'canyon',
-        nameKey: 'story.home.terrain.canyon.name',
-        blurbKey: 'story.home.terrain.canyon.blurb',
-        water: true,
-        descriptor: camp('canyon', CANYON_BGM, { x: 1116, y: 388 }),
-    },
-    {
         id: 'spring',
         nameKey: 'story.home.terrain.spring.name',
         blurbKey: 'story.home.terrain.spring.blurb',
         water: true,
         descriptor: camp('spring', SPRING_BGM, { x: 374, y: 316 }),
     },
-    {
-        id: 'garden',
-        nameKey: 'story.home.terrain.garden.name',
-        blurbKey: 'story.home.terrain.garden.blurb',
-        water: false,
-        descriptor: camp('garden', GARDEN_BGM, { x: 230, y: 240 }),
-    },
 ] as const;
 
 /**
- * Every ground the PLOT SCENE can draw: the seven base camps. The base
+ * Every ground the PLOT SCENE can draw: the four base camps. The base
  * picker's list is the same table (`HomeTerrainService.options`).
  */
 export const TERRAINS: readonly TerrainDef[] = CAMPS;
@@ -235,7 +207,7 @@ function isHabitatTag(tag: ZoneTag): tag is HabitatTag {
 }
 
 /**
- * A base stands on one of the seven camps, and only on one of them (owner
+ * A base stands on one of the four camps, and only on one of them (owner
  * 2026-11-05: "don't let us change our camps to something that doesn't
  * support 3d"). The camps are the ground the 3D camp view is built for —
  * flowers, crafting and the rest of the base's mechanics start there — so
@@ -244,7 +216,7 @@ function isHabitatTag(tag: ZoneTag): tag is HabitatTag {
  */
 export type BaseTerrainId = CampId;
 
-/** The seven camps' ids, in picker order. */
+/** The camps' ids, in picker order. */
 export const CAMP_IDS: readonly CampId[] = CAMPS.map(camp => camp.id as CampId);
 
 export function isCampId(value: unknown): value is CampId {
@@ -252,22 +224,20 @@ export function isCampId(value: unknown): value is CampId {
 }
 
 /**
- * The camp nearest in kind to each habitat. Plains go to the forest rather
- * than the garden: the garden is the narrowest camp, and a base that lands
- * somewhere it did not choose should land on room. Water of every kind goes
+ * The camp nearest in kind to each habitat. Water of every kind goes
  * to the spring, the camp whose pool is a pond.
  */
 export const HABITAT_CAMP: Readonly<Record<HabitatTag, CampId>> = {
     plains: 'forest',
     forest: 'forest',
-    badlands: 'canyon',
-    desert: 'canyon',
-    volcano: 'canyon',
+    badlands: 'cliff',
+    desert: 'cliff',
+    volcano: 'cliff',
     ruins: 'cavestop',
     cave: 'cavestop',
     mountain: 'cliff',
     sky: 'cliff',
-    ice: 'snow',
+    ice: 'cliff',
     pond: 'spring',
     lake: 'spring',
     river: 'spring',
@@ -276,6 +246,14 @@ export const HABITAT_CAMP: Readonly<Record<HabitatTag, CampId>> = {
     island: 'spring',
     sea: 'spring',
 };
+
+/**
+ * The camps a base no longer stands on (owner 2026-12-25), and the one it
+ * moved to: the Canyon's river and bridge are the Cliff's now, the Snowfield
+ * was the other high ground, and the Garden was a lawn among trees. Each
+ * holds at least as large a yard, so every piece still has its cell.
+ */
+export const RETIRED_CAMPS: Readonly<Record<string, CampId>> = { canyon: 'cliff', snow: 'cliff', garden: 'forest' };
 
 /**
  * The camp nearest a zone, by the zone row's first habitat tag. Undefined
@@ -294,7 +272,7 @@ export const DEFAULT_TERRAIN: BaseTerrainId = 'forest';
  * Anything at all → the camp a base actually stands on.
  *
  * The clamp the save, `HomeSnapshot` and a peer's payload all go through. A
- * camp is itself. A zone slug — a friend area a save picked as its ground
+ * camp is itself. A retired camp is the one it moved to. A zone slug — a friend area a save picked as its ground
  * between 2026-10-15 and 2026-11-05, or the partner's friend area the plot
  * grant used to write — is the camp
  * nearest it (`nearestCamp`), so an old base and a visit to it land on
@@ -303,12 +281,13 @@ export const DEFAULT_TERRAIN: BaseTerrainId = 'forest';
  */
 export function sanitizeBaseTerrain(value: unknown): BaseTerrainId {
     if (isCampId(value)) return value;
-    return (typeof value === 'string' && nearestCamp(value)) || DEFAULT_TERRAIN;
+    if (typeof value !== 'string') return DEFAULT_TERRAIN;
+    return (Object.hasOwn(RETIRED_CAMPS, value) ? RETIRED_CAMPS[value] : nearestCamp(value)) ?? DEFAULT_TERRAIN;
 }
 
 /**
  * Does the stored ground need moving onto a camp? True for any non-empty
- * stored value that is not a camp: a friend area picked before 2026-11-05, or a
+ * stored value that is not a camp: a retired camp, a friend area picked before 2026-11-05, or a
  * value no build can draw. That save is offered one free Change of Ground
  * (`HomeTerrainService.stale`). Absent is not stale: it is a save that has
  * never been asked.

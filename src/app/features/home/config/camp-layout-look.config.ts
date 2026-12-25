@@ -2,7 +2,7 @@ import type { CampSeason } from '../../../shared/config/week-season';
 import type { CampBiome } from './camp-biome.config';
 
 /** What a laid-out camp changes of its biome: nothing scattered by itself near the camp, and its own light. */
-const BARE = { ferns: 0, bushes: 0, shrubs: 0, rocks: 0, pondRocks: 0, flowerPatches: 0, clumps: undefined, hedges: undefined } as const;
+const BARE = { ferns: 0, bushes: 0, shrubs: 0, rocks: 0, pondRocks: 0, flowerPatches: 0, clumps: undefined } as const;
 
 /** A cavern: rock ground, no lawn, no sky, one dim cold light from the hole in its roof and the glow of what grows there. */
 function cavern(biome: CampBiome): CampBiome {

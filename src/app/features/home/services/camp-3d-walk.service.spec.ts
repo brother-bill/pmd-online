@@ -64,17 +64,14 @@ function setup(opts: { block?: Home3dDeviceBlock | null; pilot?: readonly Terrai
 }
 
 describe('the camp pilot list (ticket #3303)', () => {
-    it('ships Forest (B3D-10), Cave Stop and Spring (2026-11-04), Snow, Garden, Cliff and Canyon (2026-11-05): every camp', () => {
-        expect(CAMP_3D_TERRAINS).toEqual(['forest', 'cavestop', 'spring', 'snow', 'garden', 'cliff', 'canyon']);
+    it('ships every camp', () => {
+        expect(CAMP_3D_TERRAINS).toEqual(['forest', 'cavestop', 'spring', 'cliff']);
         expect(isCamp3dTerrain('forest')).toBe(true);
         expect(isCamp3dTerrain('cavestop')).toBe(true);
         expect(isCamp3dTerrain('spring')).toBe(true);
-        expect(isCamp3dTerrain('snow')).toBe(true);
-        expect(isCamp3dTerrain('garden')).toBe(true);
         expect(isCamp3dTerrain('cliff')).toBe(true);
-        expect(isCamp3dTerrain('canyon')).toBe(true);
         expect(isCamp3dTerrain('forest', [])).toBe(false);
-        expect(isCamp3dTerrain('canyon', ['forest'])).toBe(false);
+        expect(isCamp3dTerrain('cavestop', ['forest'])).toBe(false);
     });
 
     it('is what the service reads by default: Forest is offered, and opens in 3D with nothing chosen', () => {
@@ -192,7 +189,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
 
     it('never shows on a camp outside the pilot, and offers nothing there', () => {
         const { walk, preference, flush } = setup({ pilot: ['forest'] });
-        walk.attachSource(source('canyon'));
+        walk.attachSource(source('cavestop'));
         flush();
         expect(walk.isOpen()).toBe(false);
         preference.setRenderer('2d');
@@ -390,7 +387,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
     it('offers the camp in 3D exactly when the toggle would act: a pilot camp, a capable device, the switch on, the editor shut', () => {
         const { walk, overlay, editorOpen, flush } = setup();
         expect(walk.offered()).toBe(false);
-        walk.attachSource(source('canyon'));
+        walk.attachSource(source('cavestop'));
         flush();
         expect(walk.offered()).toBe(false);
         walk.attachSource(source('forest'));
@@ -432,7 +429,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
 
     it('the dock\'s "3D view" does nothing off the pilot or with the editor open', () => {
         const { walk, preference, editorOpen, flush } = setup();
-        walk.attachSource(source('canyon'));
+        walk.attachSource(source('cavestop'));
         flush();
         walk.to3d();
         flush();

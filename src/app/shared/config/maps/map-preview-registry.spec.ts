@@ -23,7 +23,7 @@ import EN from '../../../../../public/i18n/en.json';
 
 /**
  * The developer map browser's inventory (owner, 2026-10-22). These are the
- * table checks: every map kind is listed once, the seven base camps are
+ * table checks: every map kind is listed once, the four base camps are
  * the camp rows and nothing else is, every Friend Area is a friend row,
  * every arena painting a boss row, and every walkable zone map in
  * `public/maps` reachable from some row — so a new map from the asset
@@ -49,10 +49,10 @@ describe('map preview registry', () => {
         ]);
     });
 
-    it('lists exactly the seven base camps as base camps, each previewed on the plot', () => {
+    it('lists exactly the four base camps as base camps, each previewed on the plot', () => {
         const camps = MAP_PREVIEW_ENTRIES.filter(entry => entry.group === 'camps');
         expect(camps.map(entry => entry.id)).toEqual(CAMPS.map(camp => `camps:${camp.id}`));
-        expect(camps).toHaveLength(7);
+        expect(camps).toHaveLength(4);
         expect(camps.map(entry => entry.target)).toEqual(CAMPS.map(camp => ({ kind: 'base-camp', terrain: camp.id })));
         expect(mapsOfKind('base-camp')).toEqual(CAMPS.map(camp => camp.id));
     });
@@ -63,7 +63,7 @@ describe('map preview registry', () => {
         const onPlot = MAP_PREVIEW_ENTRIES.filter(entry => entry.target && mapPreviewRoute(entry.target).scene === Scenes.Plot
             && entry.target.kind !== 'scene');
         expect(onPlot.every(entry => entry.group === 'camps')).toBe(true);
-        expect(onPlot).toHaveLength(7);
+        expect(onPlot).toHaveLength(4);
         expect(MAP_PREVIEW_ENTRIES.some(entry => /native home/i.test(entry.name))).toBe(false);
     });
 
@@ -144,7 +144,7 @@ describe('map preview registry', () => {
     });
 
     it('routes each kind to its scene', () => {
-        expect(mapPreviewRoute({ kind: 'base-camp', terrain: 'snow' })).toEqual({ scene: Scenes.Plot, data: {}, terrain: 'snow' });
+        expect(mapPreviewRoute({ kind: 'base-camp', terrain: 'cliff' })).toEqual({ scene: Scenes.Plot, data: {}, terrain: 'cliff' });
         expect(mapPreviewRoute({ kind: 'friend-area', slug: 'waterfall-lake' }))
             .toEqual({ scene: Scenes.Zone, data: { slug: 'waterfall-lake' }, terrain: null });
         expect(mapPreviewRoute({ kind: 'backdrop', image: 'feature/zone/mt-thunder.png' }))
@@ -158,8 +158,8 @@ describe('map preview registry', () => {
 
         it('counts only previewable rows, in list order', () => {
             expect(camps.every(entry => entry.group === 'camps' && entry.target)).toBe(true);
-            expect(camps).toHaveLength(7);
-            expect(mapPreviewPosition(camps[6].id)).toEqual({ group: 'camps', index: 6, count: camps.length });
+            expect(camps).toHaveLength(4);
+            expect(mapPreviewPosition(camps[3].id)).toEqual({ group: 'camps', index: 3, count: camps.length });
             expect(mapPreviewPosition('other:peak')).toBeNull();
             expect(mapPreviewPosition('nope')).toBeNull();
         });

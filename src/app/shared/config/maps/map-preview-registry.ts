@@ -1,6 +1,6 @@
 import { Scenes } from '../../enums/scenes';
 import { BOSS_ARENAS } from './boss-arenas.config';
-import { CAMPS } from '../terrain-registry';
+import { CAMPS, RETIRED_CAMPS } from '../terrain-registry';
 import type { BaseTerrainId } from '../terrain-registry';
 import { ZONE_REGISTRY } from '../zones/zone-registry';
 import { friendAreaOfMap, mapsOfKind } from './map-kinds';
@@ -119,7 +119,7 @@ const TOWN: readonly MapPreviewEntry[] = [
         target: null, note: 'A full-view 3D overlay over the Landing, not a scene: preview the Landing and use the pond.' },
 ];
 
-/** The seven base camps, in picker order: the only maps a house stands on. */
+/** The base camps, in picker order: the only maps a house stands on. */
 const CAMP_ROWS: readonly MapPreviewEntry[] = mapsOfKind('base-camp').map(file => {
     const camp = CAMPS.find(row => row.id === file)!;
     return {
@@ -267,8 +267,20 @@ export const MAP_PREVIEW_ENTRIES: readonly MapPreviewEntry[] = [
     ...OTHER,
 ];
 
+/**
+ * The camps removed on 2026-12-25, by the row id a player's story may still
+ * name (`camps:snow`), and the row it plays on now.
+ */
+const RETIRED_CAMP_ENTRIES: ReadonlyMap<string, string> = new Map(
+    Object.entries(RETIRED_CAMPS).map(([camp, now]) => [`camps:${camp}`, `camps:${now}`]),
+);
+
+/** The removed camps' map stage ids a story written before still names, which stay valid. */
+export const RETIRED_MAP_STAGE_IDS: readonly string[] = [...RETIRED_CAMP_ENTRIES.keys()];
+
 export function mapPreviewEntry(id: string): MapPreviewEntry | undefined {
-    return MAP_PREVIEW_ENTRIES.find(entry => entry.id === id);
+    const row = RETIRED_CAMP_ENTRIES.get(id) ?? id;
+    return MAP_PREVIEW_ENTRIES.find(entry => entry.id === row);
 }
 
 /** Group first, then a case-blind substring of the name, id or how it is reached. */
@@ -354,7 +366,7 @@ const SCENE_MAP_STAGES: Partial<Readonly<Record<MapPreviewSceneKey, MapStageMapK
  * The map stage `entry` stands up, or null when it is none. A map stage is
  * an outdoor map whose ground is the same for every reader and whose
  * anchors this build publishes: the square, the Guild Grounds, the Landing
- * (each also under its story-stage row), the seven base camps and the
+ * (each also under its story-stage row), the base camps and the
  * friend areas. Not the café (an interior run from its own counter), the
  * house or "your camp" (each reader's own), the beach (its own scene, no
  * ground of the town's), and no painting: a painting is a `{ backdrop }`.

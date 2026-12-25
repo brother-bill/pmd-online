@@ -31,7 +31,7 @@ function scene(opts: { camp?: boolean; room?: boolean; snapshot?: { terrain: str
         view2d: { camp: () => opts.camp ?? false, room: () => opts.room ?? false },
         visits: { snapshot: () => opts.snapshot ?? null, readOnly: () => !!opts.snapshot },
         editor: { rooms: () => [yard(), cabin()], room: () => cabin() },
-        terrains: { def: () => terrainFor('snow') },
+        terrains: { def: () => terrainFor('cliff') },
         lotView: () => null,
         visitedRoomId: () => 'main',
     });
@@ -42,7 +42,7 @@ function scene(opts: { camp?: boolean; room?: boolean; snapshot?: { terrain: str
 describe('PlotScene in 2D-only mode (owner 2026-12-21)', () => {
     it('draws the player\'s own camp and pieces while the camp is not 2D-only', () => {
         const { call } = scene();
-        expect(call<TerrainDef>('viewTerrain').id).toBe('snow');
+        expect(call<TerrainDef>('viewTerrain').id).toBe('cliff');
         expect(call<RoomLayout>('yardRoom').placed).toEqual([BENCH]);
         expect(call<RoomLayout>('viewRoom').placed).toEqual([BED]);
     });
@@ -57,8 +57,8 @@ describe('PlotScene in 2D-only mode (owner 2026-12-21)', () => {
     });
 
     it('does the same on a visit: the host\'s camp is the default camp too, with none of its pieces', () => {
-        const host = { terrain: 'canyon', rooms: [yard(), cabin()] };
-        expect(scene({ snapshot: host }).call<TerrainDef>('viewTerrain').id, 'out of the mode: the host\'s ground').toBe('canyon');
+        const host = { terrain: 'cavestop', rooms: [yard(), cabin()] };
+        expect(scene({ snapshot: host }).call<TerrainDef>('viewTerrain').id, 'out of the mode: the host\'s ground').toBe('cavestop');
         const { call } = scene({ camp: true, room: true, snapshot: host });
         expect(call<TerrainDef>('viewTerrain').id).toBe(DEFAULT_TERRAIN);
         expect(call<RoomLayout>('yardRoom').placed).toEqual([]);
@@ -69,7 +69,7 @@ describe('PlotScene in 2D-only mode (owner 2026-12-21)', () => {
         const { call } = scene({ room: true });
         expect(call<RoomLayout>('viewRoom')).toEqual({ id: 'main', w: 12, h: 8, placed: [] });
         // The camp is a surface of its own: its 3D may still be up.
-        expect(call<TerrainDef>('viewTerrain').id).toBe('snow');
+        expect(call<TerrainDef>('viewTerrain').id).toBe('cliff');
         expect(call<RoomLayout>('yardRoom').placed).toEqual([BENCH]);
     });
 });

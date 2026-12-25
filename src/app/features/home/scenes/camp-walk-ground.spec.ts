@@ -19,7 +19,7 @@ import { footprintPoints } from '../view-3d/camp/camp-3d-scenery';
 import { campWalls } from './camp-walls';
 
 /**
- * What a walker bumps into on the seven camps in 3D (owner 2026-12-21:
+ * What a walker bumps into on the four camps in 3D (owner 2026-12-21:
  * "walk through shrubs/bushes or step over rocks"; `CAMP_WALK`, doc 67 §5.4).
  *
  * The frozen boxes are the rule's own answer, and against the map's walls
@@ -33,10 +33,7 @@ const GROWN: Record<(typeof WALK_CAMPS)[number], { readonly before: number; read
     forest: { before: 61_880, after: 114_560 },
     cavestop: { before: 78_592, after: 82_336 },
     spring: { before: 29_132, after: 92_400 },
-    snow: { before: 179_248, after: 202_416 },
-    garden: { before: 18_516, after: 89_464 },
     cliff: { before: 95_088, after: 129_632 },
-    canyon: { before: 187_976, after: 204_604 },
 };
 
 describe('CAMP_WALK\'s rule', () => {
@@ -54,22 +51,16 @@ describe('CAMP_WALK\'s rule', () => {
         expect(campPieceSolid('rail_fence', 0.2)).toBe(true);
     });
 
-    it('steps over the small rocks and keeps the big ones, the trees and the fences', () => {
+    it('steps over none of the Cliff\'s fences', () => {
         const props = Object.fromEntries(WALK_CAMPS.map(camp => {
             const { stepped, standing } = campWalkGround(camp);
             return [camp, { stepped: [...stepped], standing: standing.map(s => s.id) }];
         }));
-        expect(props['snow']).toEqual({
-            stepped: ['lump-nw', 'lump-west', 'lump-southwest', 'lump-east', 'lump-southeast'],
-            standing: ['lump-west-big', 'lump-east-big'],
-        });
-        expect(props['canyon'].stepped).toEqual(['red-rock-east', 'red-rock-road']);
-        expect(props['canyon'].standing).toHaveLength(11);
         expect(props['cliff'].stepped).toEqual([]);
         expect(props['cliff'].standing).toHaveLength(5);
     });
 
-    it('answers the map\'s own walls off the seven camps', () => {
+    it('answers the map\'s own walls off the four camps', () => {
         expect(campWalls('zone-none' as never)).toBeUndefined();
     });
 });

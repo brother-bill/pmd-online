@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import {
-    BUSH_PALETTES, BUSH_REACH, CONIFER_PALETTES, HEDGE_BUSH_REACH, conifer, FERN, fern, grassTuft, leafClusterPixels,
+    BUSH_PALETTES, BUSH_REACH, CONIFER_PALETTES, conifer, FERN, fern, grassTuft, leafClusterPixels,
     leafClusterTexture, OAK_PALETTES, oak, rock, SHRUB_PALETTES, SHRUB_REACH, type ShrubKind,
 } from './camp-3d-foliage-geometry';
-import { bush, bushForm, CAMP_CROWNS, CROWN_TRIANGLES, shrub, solidBush, SPRIG, sprigPixels } from './camp-3d-crowns';
+import { bush, bushForm, CAMP_CROWNS, CROWN_TRIANGLES, shrub, SPRIG, sprigPixels } from './camp-3d-crowns';
 
 /** The camp's procedural plants and rocks (ticket #3338). */
 
@@ -76,47 +76,6 @@ describe('foliage builders', () => {
         tree.leaves.computeBoundingBox();
         expect(spruce.leaves.boundingBox!.max.y).toBeGreaterThan(4);
         expect(tree.leaves.boundingBox!.max.y).toBeLessThan(spruce.leaves.boundingBox!.max.y);
-    });
-});
-
-describe('solidBush (the software row\'s hedge)', () => {
-    it('is one opaque lobed mound about a leaf bush\'s size, its foot on the ground, shaded dark at the foot to light on top', () => {
-        const pal = BUSH_PALETTES[0];
-        const mound = solidBush(7, pal);
-        mound.computeBoundingBox();
-        const box = mound.boundingBox!;
-        expect(box.min.y).toBeLessThan(0.05);
-        expect(box.max.y).toBeGreaterThan(0.75);
-        expect(box.max.y).toBeLessThan(1.1);
-        expect(box.max.x - box.min.x).toBeGreaterThan(0.85);
-        expect(reachOf(mound)).toBeLessThanOrEqual(HEDGE_BUSH_REACH);
-        // At most the 80 triangles the one sphere drew before, and no cards: nothing to cut out.
-        expect(trianglesOf(mound)).toBeLessThanOrEqual(BEFORE.solid);
-        expect(mound.getAttribute('uv')).toBeUndefined();
-        const colour = mound.getAttribute('color');
-        const position = mound.getAttribute('position');
-        let low = 0;
-        let high = 0;
-        for (let i = 0; i < position.count; i++) {
-            if (position.getY(i) === box.min.y) low = Math.max(low, colour.getY(i));
-            if (position.getY(i) === box.max.y) high = Math.max(high, colour.getY(i));
-        }
-        expect(high).toBeGreaterThan(low);
-        expect(mound.getAttribute('normal')).toBeDefined();
-        mound.dispose();
-    });
-
-    it('is lopsided like the leaf bushes, not a sphere: its outline\'s reach varies round its axis', () => {
-        const mound = solidBush(7, BUSH_PALETTES[0]);
-        const position = mound.getAttribute('position');
-        const reach = Array.from({ length: 8 }, () => 0);
-        for (let i = 0; i < position.count; i++) {
-            const a = Math.atan2(position.getZ(i), position.getX(i));
-            const at = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 8) % 8;
-            reach[at] = Math.max(reach[at], Math.hypot(position.getX(i), position.getZ(i)));
-        }
-        expect(Math.min(...reach)).toBeLessThan(Math.max(...reach) * 0.8);
-        mound.dispose();
     });
 });
 
@@ -319,10 +278,9 @@ describe('the bushes\' and shrubs\' crowns (#4818: "the bushes are just weird bl
         expect(bushes.map(([seed]) => bushForm(seed))).toEqual(['sprawl', 'mound', 'tuft']);
         for (const [seed, geometry] of bushes) {
             expect(reachOf(geometry), `bush ${seed}`).toBeLessThanOrEqual(BUSH_REACH);
-            expect(BUSH_REACH).toBeLessThanOrEqual(HEDGE_BUSH_REACH);
         }
         // Any seed, not only the camps': the reach is held, not lucky.
-        for (let seed = 0; seed < 60; seed++) expect(reachOf(bush(seed, BUSH_PALETTES[0])), `seed ${seed}`).toBeLessThanOrEqual(HEDGE_BUSH_REACH);
+        for (let seed = 0; seed < 60; seed++) expect(reachOf(bush(seed, BUSH_PALETTES[0])), `seed ${seed}`).toBeLessThanOrEqual(BUSH_REACH + 0.01);
     });
 
     it('holds every build at or under the triangles the canopy drew for it, its budget spent', () => {

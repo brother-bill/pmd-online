@@ -5,7 +5,7 @@ import { TerrainPickerDialogComponent } from '../ui/dialog/terrain-picker-dialog
 
 /**
  * The one free Change of Ground a save on an old ground is owed (owner
- * 2026-11-05: a base stands only on the seven camps).
+ * 2026-11-05: a base stands only on the four camps).
  *
  * `HomeTerrainService` decides WHETHER it is owed (`stale`) and what leaving
  * it writes (`settleStale`); `home-terrain.service.spec.ts` pins both. This
@@ -56,7 +56,7 @@ describe('PlotScene: the free re-pick an old ground is owed', () => {
         const done = offer();
         await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
         pick();
-        closed.next('garden');
+        closed.next('spring');
         closed.complete();
         await done;
         expect(settleStale).not.toHaveBeenCalled();

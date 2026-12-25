@@ -268,7 +268,7 @@ export function campWorld(
 
     const campDistance = (x: number, z: number) => rectDistance(camp, x, z);
 
-    // The river (the Canyon's): its line in world units, and its cut at a point.
+    // The river (a layout's): its line in world units, and its cut at a point.
     const river = config.river
         ? { ...config.river, line: config.river.points.map(([px, py]) => [px * worldPerPx, py * worldPerPx] as const) }
         : null;
@@ -448,11 +448,6 @@ export function campWorld(
         return out;
     };
 
-    // Stone laid in the ground (the Snow's dais), in world units: a disc and its darker rim.
-    const marks = (config.marks ?? []).map(m => ({
-        x: m.x * worldPerPx, z: m.y * worldPerPx, r: m.r * worldPerPx, colour: new THREE.Color(m.colour), rim: new THREE.Color(m.rim),
-    }));
-
     /**
      * The ground's colour into `out`; with `dirtOut`, `out` takes none of the
      * dirt and `dirtOut` all of it (the same layers over both), and with
@@ -504,11 +499,6 @@ export function campWorld(
         const wpf = westPondField(x, z);
         layer(colours.sand, (1 - smoothstep(1.0, 1.25, wpf)) * smoothstep(0.75, 0.95, wpf), 'sand');
         layer(colours.mud, 1 - smoothstep(0.6, 0.95, pools.length > 0 || shape ? pondField(x, z) : wpf), 'mud');
-        for (const mark of marks) {
-            const d = Math.hypot(x - mark.x, z - mark.z);
-            layer(mark.rim, 1 - smoothstep(mark.r - 0.05, mark.r + 0.2, d), 'rock');
-            layer(mark.colour, 1 - smoothstep(mark.r - 0.45, mark.r - 0.2, d), 'rock');
-        }
         scale(1 - config.brightness + 2 * config.brightness * (valueNoise(lx * 0.7, lz * 0.7) * 0.5 + 0.5));
     };
 
