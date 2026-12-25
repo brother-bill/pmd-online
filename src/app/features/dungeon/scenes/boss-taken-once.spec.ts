@@ -20,6 +20,10 @@ import { parkedRunResume } from '../services/parked-resume';
 import type { BossFloor } from './boss-floor';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import { DungeonScene } from './dungeon.scene';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A boss joins once per run (owner, 2026-12-23: "need to make sure people

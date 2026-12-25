@@ -646,11 +646,10 @@ catalogs behind, are in §3.1.8.
 
 ---
 
-#### 3.1.16 A yes is kept, and gets its receipt (switched off)
+#### 3.1.16 A yes is kept, and gets its receipt
 
-Built 2026-12-25 behind `BALANCE.recruitReceipts`, which is off: nothing
-below happens in the shipped game until the list at a run's end and the desk
-are built. It takes the place of the slot (§3.1.9 steps 5 to 7) for a wild
+Built 2026-12-25 behind `BALANCE.recruitReceipts`, switched on with the list
+and the desk of §3.1.17. It takes the place of the slot (§3.1.9 steps 5 to 7) for a wild
 Pokémon, and of the bare mark for a boss that joins and a Pit trial's prize.
 
 **The yes is stored first.** `KeptRecruitsStore.keep` writes everything the
@@ -684,9 +683,46 @@ account asks for it. With no account there is none, also not after signing in.
   answer keeps it for the next try.
 - The list is one of its own because a tab on an older build retires what it
   cannot read from `pendingAcquisitions`.
-- Waiting receipts are not in the Register page's count, and nothing new is
-  said on screen.
+- Waiting receipts are not in the Register page's count. The desk says how
+  many have not arrived yet.
 - `recruit-yes-reload.spec.ts` closes the page at each row of the table.
+
+#### 3.1.17 The list and the desk
+
+Built 2026-12-25. The player picks who to register, from the receipts that
+are still open (`GET /pmd/registry/acquisition/receipts`). One list,
+`RecruitRegisterPaneComponent` over `OpenReceiptsService`, in two places:
+
+- **After a run**, in a window of its own once the results are closed
+  (`RegisterListService`). The results' button says it is next. It holds
+  everything still open, from any run.
+- **At Chansey's desk**, on the Team Register's "To register" tab, whose number
+  is how many this save can register now. Her walk-up prompt says the number
+  too, and so does the card of each such Pokémon, with its last day.
+
+**The window opens once per Pokémon.** Closing it, by whatever way, is an
+answer: the newest receipt it showed goes into the profile's settings
+(`registerListAnswered`). Until then the next town visit opens it, after
+everything else that visit has to show, which covers a page that closed on
+it, a run left by Rest and leave or given up from the board, and a register
+that did not answer in `BALANCE.registerListWaitMs`. On a day with no place
+left it stays closed.
+
+**A pick is stored before it is sent**, as a `pick` row beside the receipts
+(`waiting-receipts.ts`), and is sent again by the same passes until the
+register answers for it (`POST /pmd/registry/acquisition/register`). Sent
+twice it is registered once. `registered` gives the Pokémon the register's id
+and the seal (`RegistryService.sealRegistered`), also when it has evolved
+since it joined. A refusal that says no ends the pick and the receipt stays
+on the list, or leaves it when it is final. Any other answer keeps the pick.
+
+- A receipt whose Pokémon is not in this save is on the desk's list and says
+  so. The window after a run leaves it out.
+- With no account, the first Pokémon that joins says once per save what that
+  means (`registerNoAccountSaid`).
+- A signed-in player's expedition that starts without a number says so in the
+  log. A run start whose starter has no account carries `noAccount`, so a
+  member's game can name the reason.
 
 ## §4 The server model
 
@@ -1075,4 +1111,4 @@ Acceptance for both follows the house format (lint, both api-time tsconfigs + un
 - none (withdrawn in §3.1.12: a filing path needs its own server-side evidence and its own review before any ticket) A way to seal an existing local Pokémon, the owner's "later add a way for users to verify their client side pokemon".
 - none (idea, not approved) The `event` origin's festival drops (§3). Eggs, the other example, are minted through `/pmd/registry/egg` (doc 91).
 - none (not needed as a browser test: the queues are unit-tested in `registry-queue.spec.ts` and `registry.service.spec.ts`, and the app's e2e rule keeps out a test that needs no browser) The airplane-mode e2e for the offline registration and release queues in the Definition of done. The queues themselves are built (`pendingRegistrations`, `pendingAcquisitions`, `pendingReleases`).
-- none (the steps after this one have tickets of their own) §3.1.16's switch: the list at a run's end, the desk and their words come first, then the receipts of bosses and Pit prizes.
+- none (the step after this one has a ticket of its own) The receipts of bosses and Pit prizes, and their words on §3.1.17's list.

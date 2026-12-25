@@ -2507,7 +2507,8 @@ function floorTaken(raw: unknown): FloorTaken | null {
  * anything else refuses the run start, because a follower that rolled
  * other contents than the party's would play a different floor. So is
  * `coatSalt` (the run's own coats), on the same rule, with the key of the
- * number it is (`numberKey`, a uuid when present), and `floorBoosts`
+ * number it is (`numberKey`, a uuid when present) or the word that there is
+ * none for want of an account (`noAccount`), and `floorBoosts`
  * (doc 88 §8, EX-6d), which decide which floors have a shop or a hidden
  * staircase, and `floorTaken`, which decides what still lies on the first.
  *
@@ -2527,6 +2528,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const contentsSalt = optional(raw['contentsSalt'], v => int(v, 1, 0x7fffffff));
     const coatSalt = optional(raw['coatSalt'], v => int(v, 1, 0x7fffffff));
     const numberKey = optional(raw['numberKey'], v => runNumberKeyOf(v) ?? null);
+    const noAccount = optional(raw['noAccount'], flag);
     const boosts = optional(raw['floorBoosts'], floorBoosts);
     const taken = optional(raw['floorTaken'], floorTaken);
     const miniBossDown = optional(raw['miniBossDown'], flag);
@@ -2541,7 +2543,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(numberKey) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(numberKey) || bad(noAccount) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
@@ -2551,6 +2553,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
     if (coatSalt !== undefined) payload.coatSalt = coatSalt;
     if (numberKey !== undefined) payload.numberKey = numberKey;
+    if (noAccount === true) payload.noAccount = true;
     if (boosts !== undefined) payload.floorBoosts = boosts;
     if (taken !== undefined) payload.floorTaken = taken;
     if (miniBossDown === true) payload.miniBossDown = true;

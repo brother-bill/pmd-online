@@ -349,6 +349,8 @@ export class DungeonRunService implements RunInPlay {
      * one back. Null = a run with no number, which keeps the game's own salt.
      */
     private _numberKey: string | null = null;
+    /** The run has no number because whoever started it has no account (`RunStartPayload.noAccount`). */
+    private _starterSignedOut = false;
     /**
      * What the team's exclusive items raise on this run's floors (doc 88 §8,
      * EX-6d), worked out once as the run starts and never again until the
@@ -871,6 +873,7 @@ export class DungeonRunService implements RunInPlay {
         if (this._coatSalt !== null && this._coatSalt !== this._contentsSalt) payload.coatSalt = this._coatSalt;
         // …under the run's number, which every member's own run names.
         if (this._numberKey !== null) payload.numberKey = this._numberKey;
+        if (this._starterSignedOut) payload.noAccount = true;
         // …and builds its floors with the same boosts (doc 88 §8, EX-6d).
         if (hasFloorBoosts(this._floorBoosts)) payload.floorBoosts = this._floorBoosts;
         // …and finds the resumed floor as short as the party did; what was
@@ -1159,11 +1162,18 @@ export class DungeonRunService implements RunInPlay {
      * the key it goes by when it is the server's number: the starter's own
      * number, or a follower's word from the starter (`RunStartPayload.coatSalt`
      * and `numberKey`). A null salt is the contents salt. The two are set
-     * together, so a key never outlives the coats it names.
+     * together, so a key never outlives the coats it names; with them goes
+     * whether there is no key because the starter has no account.
      */
-    setCoatSalt(salt: number | null, numberKey: string | null = null): void {
+    setCoatSalt(salt: number | null, numberKey: string | null = null, starterSignedOut = false): void {
         this._coatSalt = salt;
         this._numberKey = numberKey;
+        this._starterSignedOut = numberKey === null && starterSignedOut;
+    }
+
+    /** This run has no number because its starter has no account. */
+    starterSignedOut(): boolean {
+        return this._starterSignedOut;
     }
 
     /** The key of the server's number for this run, or null when it has none. */

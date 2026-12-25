@@ -1,18 +1,29 @@
-import { DestroyRef, Injectable, inject } from '@angular/core';
-import { REGISTRATION_CONFIG, REGISTRATION_ERRORS } from '@singularity/pmd-contracts';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import {
+    REGISTRATION_CONFIG,
+    REGISTRATION_ERRORS,
+    type RecruitReceipt,
+    type RegisterReceiptResult,
+    type RegistrationPlaces,
+} from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
+    picksToSend,
     receiptItemOf,
     receiptsToAsk,
+    withPicks,
+    withPicksSettled,
     withReceiptsSettled,
     withRunSettled,
     type ReceiptAsk,
+    type WaitingPick,
     type WaitingRun,
 } from '../../../shared/lib/registry/waiting-receipts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { DatabaseService, type PmdRosterEntry } from '../database/database.service';
 import { StoryDevStateService } from '../dev-state/story-dev-state.service';
+import { SaveService } from '../save/save.service';
 import { KeptRecruitsStore, type RecruitYes } from './kept-recruits.store';
 import { RegistryService, type RunGrantRequest } from './registry.service';
 
@@ -26,9 +37,33 @@ export interface ReceiptWanted {
 /** Refusals that will never change: the receipt stops waiting. Any other is asked again later. */
 const FINAL_REFUSALS: readonly string[] = [REGISTRATION_ERRORS.notEligible, REGISTRATION_ERRORS.runUnknown];
 
+/** What became of one receipt the player picked (`RecruitReceiptsService.register`). */
+export type RegisterOutcome =
+    | 'registered'
+    /** Kept, and sent again by itself: no answer, or not now. */
+    | 'waiting'
+    /** The save has no such Pokémon to seal, so its place was not asked for. */
+    | 'missing'
+    | 'no-places'
+    | 'roster-full'
+    /** It can't be registered any more. */
+    | 'expired'
+    | 'account-banned'
+    | 'account-frozen';
+
+/** The refusals that end a pick: the player can pick it again, or never. Any other keeps it, one this build does not know included. */
+const PICK_REFUSALS: Readonly<Record<string, RegisterOutcome>> = {
+    [REGISTRATION_ERRORS.dayCap]: 'no-places',
+    [REGISTRATION_ERRORS.bossDayCap]: 'no-places',
+    [REGISTRATION_ERRORS.rosterCap]: 'roster-full',
+    [REGISTRATION_ERRORS.receiptExpired]: 'expired',
+    [REGISTRATION_ERRORS.receiptUnknown]: 'expired',
+};
+
 /**
  * A receipt from the Guild Register for every yes to a Pokémon (doc 28
- * §3.1.16). Behind `BALANCE.recruitReceipts`, which is off.
+ * §3.1.16), and the register's yes for the receipts the player picks
+ * (§3.1.17). Behind `BALANCE.recruitReceipts`.
  *
  * The Pokémon joins at once and waits for nothing here. Its receipt is asked
  * for in the background, and waits in the save until it is: `nudge` tries at
@@ -43,6 +78,7 @@ export class RecruitReceiptsService {
     private readonly destroyRef = inject(DestroyRef);
     private readonly kept = inject(KeptRecruitsStore);
     private readonly registry = inject(RegistryService);
+    private readonly save = inject(SaveService);
     private readonly storyDev = inject(StoryDevStateService);
 
     private listening = false;
@@ -53,6 +89,12 @@ export class RecruitReceiptsService {
     private readonly runKeys = new Map<string, string>();
     /** What the register said to ask again later, by run or roster id, and from when. */
     private readonly notBefore = new Map<string, number>();
+    /** What the last answer about each picked receipt came to, for whoever picked it. */
+    private readonly outcomes = new Map<string, RegisterOutcome>();
+    /** Grows each time the register issued a receipt: a list read before is short. */
+    readonly issued = signal(0);
+    /** The places left today, as the last registering left them. */
+    readonly placesAfter = signal<RegistrationPlaces | null>(null);
 
     /**
      * The player said yes: keep it, write the Pokémon, ask for its receipt
@@ -76,6 +118,24 @@ export class RecruitReceiptsService {
     runOpened(requestKey: string, runKey: string): void {
         const account = this.auth.accountId();
         if (account !== null) this.runKeys.set(`${account}:${requestKey}`, runKey);
+    }
+
+    /**
+     * Register the receipts the player picked. The choice is stored first, so
+     * neither a lost answer nor a closed page undoes it, and sending it twice
+     * registers it once. One outcome per receipt, by its key.
+     */
+    async register(receipts: readonly RecruitReceipt[]): Promise<ReadonlyMap<string, RegisterOutcome>> {
+        const account = this.auth.accountId();
+        if (account === null) return new Map();
+        await this.kept.change(rows => withPicks(rows, account, receipts));
+        for (const { receiptKey } of receipts) {
+            this.notBefore.delete(receiptKey);
+            this.outcomes.delete(receiptKey);
+        }
+        this.listen();
+        await this.send();
+        return new Map(receipts.map(({ receiptKey }) => [receiptKey, this.outcomes.get(receiptKey) ?? 'waiting']));
     }
 
     /** Ask for what is waiting, in the background. */
@@ -127,7 +187,8 @@ export class RecruitReceiptsService {
 
     /**
      * Open the runs that receipts wait for, then ask for the receipts, a
-     * batch at a time, until none is left to ask for now. Ends early when
+     * batch at a time, then register the ones the player picked, until none
+     * is left to ask for now. Ends early when
      * the register cannot be heard, or when the account or save it began for
      * is no longer the current one.
      */
@@ -147,8 +208,15 @@ export class RecruitReceiptsService {
             const run = rows.find((row): row is WaitingRun =>
                 row.kind === 'run' && this.isDue(row.run) && due.some(({ receipt }) => !receipt.runKey && receipt.run === row.run));
             const batch = due.flatMap(row => receiptItemOf(row) ?? []).slice(0, REGISTRATION_CONFIG.receiptsPerRequest);
-            if (!current() || (!run && batch.length === 0)) return;
-            const heard = run ? await this.openRun(run, current) : await this.askFor(batch, current);
+            const picks = picksToSend(rows, account)
+                .filter(({ receipt }) => this.isDue(receipt.receiptKey))
+                .slice(0, REGISTRATION_CONFIG.registersPerRequest);
+            if (!current() || (!run && batch.length === 0 && picks.length === 0)) return;
+            const heard = run
+                ? await this.openRun(run, current)
+                : batch.length > 0
+                ? await this.askFor(batch, current)
+                : await this.sendPicks(picks, current);
             if (!heard) return;
         }
     }
@@ -179,7 +247,53 @@ export class RecruitReceiptsService {
         // One the answer leaves out waits like one it puts off
         this.holdOff(items.map(item => item.entryId).filter(id => !settled.includes(id)));
         if (settled.length > 0) await this.kept.change(rows => withReceiptsSettled(rows, settled));
+        if (answer !== 'later' && answer.some(result => result.outcome === 'issued')) this.issued.update(count => count + 1);
         return true;
+    }
+
+    private async sendPicks(picks: readonly WaitingPick[], current: () => boolean): Promise<boolean> {
+        const roster = new Map((await this.save.getRoster()).map(entry => [entry.id, entry]));
+        // Set free, or not in this save: there is nobody to seal
+        const missing = picks.filter(({ receipt }) => !roster.has(receipt.entryId)).map(({ receipt }) => receipt.receiptKey);
+        if (missing.length > 0) {
+            await this.settlePicks(missing.map(key => [key, 'missing']));
+            return true;
+        }
+        const keys = picks.map(({ receipt }) => receipt.receiptKey);
+        const answer = await this.registry.registerReceipts(keys);
+        if (answer === 'unheard' || !current()) return false;
+        if (answer === 'later') {
+            this.holdOff(keys);
+            return true;
+        }
+        if ('held' in answer) {
+            const outcome = answer.held === 'banned' ? 'account-banned' : 'account-frozen';
+            await this.settlePicks(keys.map(key => [key, outcome]));
+            return true;
+        }
+        const settled: [string, RegisterOutcome][] = [];
+        for (const { receipt } of picks) {
+            const result = answer.results.find(({ receiptKey }) => receiptKey === receipt.receiptKey);
+            const outcome = await this.pickOutcome(receipt, result);
+            if (outcome === 'waiting') this.holdOff([receipt.receiptKey]);
+            else settled.push([receipt.receiptKey, outcome]);
+        }
+        this.placesAfter.set(answer.places);
+        await this.settlePicks(settled);
+        return true;
+    }
+
+    /** What one answer means for its pick, the seal given when it is a yes. */
+    private async pickOutcome(receipt: RecruitReceipt, result: RegisterReceiptResult | undefined): Promise<RegisterOutcome> {
+        if (!result) return 'waiting';
+        if (result.outcome === 'refused') return PICK_REFUSALS[result.code] ?? 'waiting';
+        return (await this.registry.sealRegistered(receipt, result.pokemon)) ? 'registered' : 'expired';
+    }
+
+    private async settlePicks(settled: readonly (readonly [string, RegisterOutcome])[]): Promise<void> {
+        if (settled.length === 0) return;
+        for (const [key, outcome] of settled) this.outcomes.set(key, outcome);
+        await this.kept.change(rows => withPicksSettled(rows, settled.map(([key]) => key)));
     }
 
     private isDue(id: string): boolean {

@@ -5,6 +5,8 @@ import {
     type AcquisitionErrorCode,
     type AcquisitionGender,
     type AcquisitionSlotGrant,
+    registerSpeciesChange,
+    type RecruitReceipt,
     type RegisteredPokemon,
 } from '@singularity/pmd-contracts';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -154,5 +156,41 @@ export function receiptMatchesGrant(pokemon: RegisteredPokemon, grant: Acquisiti
         pokemon.dexNo === grant.dexNo &&
         pokemon.shiny === grant.shiny &&
         pokemon.gender === grant.gender
+    );
+}
+
+/** `now` is `joined`, or a species the register lets a registered `joined` become. */
+function isOrBecame(joined: string, now: string): boolean {
+    return joined === now || registerSpeciesChange(joined, now) !== null;
+}
+
+/**
+ * Is `entry` still the Pokémon this receipt was issued for (§3.1.16)? The one
+ * it names, in its coat, as it joined or evolved since: the register files
+ * what joined, and the next save moves its row forward.
+ */
+export function receiptFitsEntry(
+    receipt: Pick<RecruitReceipt, 'entryId' | 'species' | 'shiny'>,
+    entry: Pick<PmdRosterEntry, 'id' | 'species' | 'shiny'>,
+): boolean {
+    return (
+        entry.id === receipt.entryId &&
+        isOrBecame(receipt.species, entry.species) &&
+        (entry.shiny === true) === receipt.shiny
+    );
+}
+
+/** Does this row register that receipt's Pokémon, alive and ours? Asked before anything local is touched. */
+export function rowRegistersReceipt(
+    pokemon: RegisteredPokemon,
+    receipt: Pick<RecruitReceipt, 'species' | 'shiny'>,
+): boolean {
+    return (
+        pokemon.status === 'active' &&
+        (pokemon.holder === 'roster' || pokemon.holder === 'vault') &&
+        pokemon.origin === 'recruit' &&
+        // A row registered earlier may have followed a save past the species that joined
+        isOrBecame(receipt.species, pokemon.species) &&
+        pokemon.shiny === receipt.shiny
     );
 }

@@ -10,6 +10,10 @@ import type { PmdRosterEntry } from '../../../core/services/database/database.se
 import { megaFormeByName } from '../../../shared/lib/pokemon-data';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * The Mega sprite and the Mega body come from ONE forme (player report

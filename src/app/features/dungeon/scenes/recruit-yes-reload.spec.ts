@@ -119,6 +119,7 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysU
     const leader = { id: 'player', position: { x: 4, y: 3 } };
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         run, db, saveService: save, guildRegistry: registry, recruitReceipts: receipts,
+        registerList: { sayNoAccount: async () => undefined },
         entityGrid: new EntityGrid(), playerAdapter: leader,
         session: { selfId: 'me', isActive: () => false, peers: () => [] },
         trans: { instant: (key: string) => key },

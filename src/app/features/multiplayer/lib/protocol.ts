@@ -138,6 +138,12 @@ export interface RunStartPayload {
      */
     numberKey?: string;
     /**
+     * The run has no number because its starter has no account, which each
+     * member's game says at the start. Absent for a run with a number, one
+     * that got none for another reason, and a starter from before the field.
+     */
+    noAccount?: true;
+    /**
      * Expeditions only: the run's public seed and how `runSeed` came from it
      * (doc 87 §9.2.3). `runSeed` is already the LAYOUT seed, so a follower
      * never asks the server; these only give it the starter's Share seed

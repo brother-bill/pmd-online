@@ -45,7 +45,7 @@ describe('a run\'s number, from the square', () => {
         vi.restoreAllMocks();
     });
 
-    function square(opts: { party?: boolean; states?: PmdRunState[]; number?: () => Promise<RunNumber | null> } = {}) {
+    function square(opts: { party?: boolean; states?: PmdRunState[]; number?: () => Promise<RunNumber | 'signed-out' | null> } = {}) {
         const requestRunNumber = vi.fn(async (ask: { dungeonId: string }) => (opts.number ? opts.number() : answerFor(ask.dungeonId)));
         const told: Partial<RunStartPayload>[] = [];
         /** What the run stood at as the square was left: the first floor builds from it. */
@@ -113,6 +113,22 @@ describe('a run\'s number, from the square', () => {
             expect(s.told[0]).not.toHaveProperty('numberKey');
             expect(s.told[0]).not.toHaveProperty('coatSalt');
         }
+    });
+
+    it('a starter with no account says so, to its own run and to every member', async () => {
+        const s = square({ party: true, number: async () => 'signed-out' });
+        await s.call('launchRun', DUNGEON);
+        expect(s.left).toEqual([{ coats: run.contentsSalt(), key: null }]);
+        expect(run.starterSignedOut()).toBe(true);
+        expect(s.told[0]).toMatchObject({ noAccount: true });
+        expect(run.describeForParty(1)).toMatchObject({ noAccount: true });
+        run.endRun();
+        const start: RunStartPayload = { dungeonId: DUNGEON.id, runSeed: 7, runId: 'r', contentsSalt: 5 };
+        await square().call('followPartyRun', { ...start, noAccount: true });
+        expect(run.starterSignedOut()).toBe(true);
+        run.endRun();
+        await square().call('followPartyRun', start);
+        expect(run.starterSignedOut()).toBe(false);
     });
 
     it('an answer for a run that is no longer the one started is dropped', async () => {

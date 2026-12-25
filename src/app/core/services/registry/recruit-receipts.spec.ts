@@ -70,7 +70,7 @@ function setup(account: number | null = 42) {
     return {
         register, receipts, kept, save, db, user, auth, dev, noticed, sessionStarted$, yes,
         registry: TestBed.inject(RegistryService),
-        waiting: async () => (await kept.rows()).map(row => (row.kind === 'run' ? `run:${row.run}` : row.id)),
+        waiting: async () => (await kept.rows()).map(row => (row.kind === 'run' ? `run:${row.run}` : row.kind === 'pick' ? `pick:${row.receipt.entryId}` : row.id)),
     };
 }
 

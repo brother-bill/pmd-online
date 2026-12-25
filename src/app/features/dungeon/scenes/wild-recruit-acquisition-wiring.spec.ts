@@ -35,6 +35,10 @@ import { PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { enNode } from '../../../../testing/en-pack';
 import { campOwnedFlag, habitatOf } from '../../../shared/lib/camp-housing/camp-housing';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * The recruit slot's call site (doc 28 §3.1.9, ticket 7): `offerWildRecruit`,

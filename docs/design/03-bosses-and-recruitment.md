@@ -304,10 +304,12 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   which gives the player a new peer id (`RememberedParty.peerIds`). A shiny
   this run already has down as knocked out is never asked about again.
 - **A yes is written at once.** The Pokémon is on the roster before the
-  register is asked for its slot; a grant then gives that entry its identity
-  (doc 28 §3.1.9). Behind a switch that is off, the yes itself is stored
-  first, a boss's and a Pit prize's too, and the next start finishes one the
-  page closed on (doc 28 §3.1.16).
+  register hears of it. The yes itself is stored first, a boss's and a Pit
+  prize's too, and the next start finishes one the page closed on (doc 28
+  §3.1.16).
+- **Registering comes after the run.** The list of who joined opens once the
+  results are closed, and Chansey's desk keeps whoever was left out (doc 28
+  §3.1.17).
 
 ## §4 Party model
 

@@ -4019,7 +4019,8 @@
                 "guild": "Lampkeepers' Guild",
                 "appraisal": "Xatu",
                 "stairs": "The Lampkeepers' Guild",
-                "swapshop": "Swap Shop"
+                "swapshop": "Swap Shop",
+                "team_open": "{{label}} · {{count}} to register"
             },
             "restaurant": {
                 "name": "Spinda's Café",
@@ -5192,7 +5193,8 @@
                 "team": "The leader and up to {{count}} more Pokémon enter dungeons together.",
                 "register": "Registered Pokémon carry the guild seal. Only they can battle other players.",
                 "travel": "Pokémon from brobot or Minecraft check in and out here. One that arrives joins your box.",
-                "favorites": "Your starred Pokémon. Favorites come first in the box, whatever the sort."
+                "favorites": "Your starred Pokémon. Favorites come first in the box, whatever the sort.",
+                "to-register": "Pokémon that joined you and can still be registered. Registered ones carry the guild seal."
             },
             "guest": "Sign in to have the guild register your Pokémon. Everything else works exactly as it does now.",
             "empty": "No Pokémon match this page.",
@@ -5492,7 +5494,65 @@
                 "off": "Off",
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
             },
-            "empty_duplicates": "No duplicates in storage. A shiny Pokémon and one in its usual colors do not count as copies."
+            "empty_duplicates": "No duplicates in storage. A shiny Pokémon and one in its usual colors do not count as copies.",
+            "no-account": {
+                "title": "Registering Pokémon",
+                "body": "This Pokémon is yours to keep and play with. Registering one with the Guild needs a free account. Pokémon that join before you sign in can't be registered later."
+            },
+            "run": {
+                "no-number": "No connection to the Guild. You can still register Pokémon from this run later, but not a shiny.",
+                "host-signed-out": "Your host is not signed in. You can still register Pokémon from this run later, but not a shiny."
+            },
+            "list": {
+                "tab": "To register",
+                "title": "Register Pokémon",
+                "intro": "Choose who to register with the Guild. The others stay with you, and you can still register them later at Chansey's desk.",
+                "label": "Pokémon you can register",
+                "picked": "Register {{picked}} of {{open}}.",
+                "places": {
+                    "none": "No places left today. More open tomorrow.",
+                    "one": "1 place left today.",
+                    "other": "{{count}} places left today."
+                },
+                "column": {
+                    "pokemon": "Pokémon",
+                    "level": "Level",
+                    "joined": "Joined in",
+                    "until": "Register by"
+                },
+                "row": {
+                    "until": "Can be registered until {{date}}",
+                    "missing": "This Pokémon is not in this save.",
+                    "missing_short": "Not in this save",
+                    "picked": "Chosen. The Guild registers it as soon as it can.",
+                    "picked_short": "Chosen"
+                },
+                "action": {
+                    "register": "Register",
+                    "later": "Later",
+                    "done": "Done",
+                    "retry": "Try again"
+                },
+                "choose": "Choose a Pokémon first.",
+                "full": "You have chosen as many as you can register today.",
+                "sending": "Asking the Guild…",
+                "loading": "Opening the Guild Register…",
+                "unheard": "The Guild can't be reached right now. No Pokémon is lost: the list is here again when you are back online.",
+                "empty": "Nobody to register right now. Wild Pokémon that join you on an expedition appear here.",
+                "unsent_one": "1 more Pokémon appears here once the Guild has heard of it.",
+                "unsent_other": "{{count}} more Pokémon appear here once the Guild has heard of them.",
+                "done_one": "{{name}} is registered.",
+                "done_other": "{{count}} Pokémon are registered.",
+                "outcome": {
+                    "waiting": "The Guild hasn't answered yet. Your choice is saved, and the Guild registers it as soon as it can.",
+                    "no-places": "No places left today. You can register the rest tomorrow.",
+                    "roster-full": "The Guild Register is full ({{cap}}). Set a registered Pokémon free, then try again.",
+                    "expired": "One of them can't be registered any more. It stays with you.",
+                    "account-banned": "This account is banned from online play, so it can't register Pokémon.",
+                    "account-frozen": "This account is under review, so it can't register Pokémon until that is settled.",
+                    "failed": "Something went wrong. Try again."
+                }
+            }
         },
         "yard": {
             "dialog": {
@@ -12808,7 +12868,8 @@
             "boost-hint": "= boosted by items/vitamins",
             "return": "Return to town",
             "unknown-dungeon": "the dungeon",
-            "boss-reward": "💰 Boss reward: {{amount}} Poké (first clear)"
+            "boss-reward": "💰 Boss reward: {{amount}} Poké (first clear)",
+            "register-next": "Choose who to register"
         },
         "reward": {
             "thanks": {

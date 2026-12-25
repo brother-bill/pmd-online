@@ -24,6 +24,7 @@ import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../database/dat
 import type { QueuedAcquisition } from '../../../shared/lib/registry/registry-types';
 import { SAVE_SLOT_POINTER_KEY } from '../save-slots/save-slot-pointer';
 import { AcquisitionCatalogMismatchService } from './acquisition-catalog-mismatch';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { isSpotSeed } from '../../../shared/lib/sprites/spot-seed';
@@ -288,7 +289,7 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
             const { registry, signOut } = setup();
             expect(await registry.requestRunNumber({ dungeonId: 'secret-room', layoutSeed: 1 })).toBeNull();
             signOut();
-            expect(await registry.requestRunNumber(ask)).toBeNull();
+            expect(await registry.requestRunNumber(ask)).toBe('signed-out');
             expect(server.calls).toEqual([]);
         });
 
@@ -803,27 +804,32 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
             expect(registry.failure()?.key).toBe('story.register.sync.invalid_response');
         });
 
-        it('an entry that no longer matches its grant is retired unposted and stays exactly as it is', async () => {
-            const server = fakeServer();
-            const { registry, queue, entry, save } = setup();
-            const grant = await grantedSlot(registry);
-            server.state.online = false;
-            await registry.acceptGrant(grant, { level: 4 });
-            // It evolved while the redemption waited for the network.
-            await save.applyEvolution(grant.acquisitionKey, 'Loudred', 294);
-            server.state.online = true;
+        describe('with receipts off', () => {
+            useRecruitReceipts(false);
 
-            await registry.syncPending();
+            it('an entry that no longer matches its grant is retired unposted and stays exactly as it is', async () => {
+                const server = fakeServer();
+                const { registry, queue, entry, save } = setup();
+                const grant = await grantedSlot(registry);
+                server.state.online = false;
+                await registry.acceptGrant(grant, { level: 4 });
+                // It evolved while the redemption waited for the network.
+                await save.applyEvolution(grant.acquisitionKey, 'Loudred', 294);
+                server.state.online = true;
 
-            expect(server.redeemCalls()).toHaveLength(0);
-            expect(await queue()).toEqual([]);
-            expect(await entry(grant.acquisitionKey)).toMatchObject({ species: 'Loudred', dexNo: 294 });
-            expect((await entry(grant.acquisitionKey))?.registered).toBeUndefined();
-            expect(server.rows.size).toBe(0);
+                await registry.syncPending();
+
+                expect(server.redeemCalls()).toHaveLength(0);
+                expect(await queue()).toEqual([]);
+                expect(await entry(grant.acquisitionKey)).toMatchObject({ species: 'Loudred', dexNo: 294 });
+                expect((await entry(grant.acquisitionKey))?.registered).toBeUndefined();
+                expect(server.rows.size).toBe(0);
+            });
         });
 
         it('with receipts on, one that evolved meanwhile is sealed as what it is now', async () => {
             const switchable = BALANCE as { recruitReceipts: boolean };
+            const shipped = switchable.recruitReceipts;
             switchable.recruitReceipts = true;
             try {
                 const server = fakeServer();
@@ -837,7 +843,7 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
                 expect(await queue()).toEqual([]);
                 expect(await entry(grant.acquisitionKey)).toMatchObject({ species: 'Loudred', dexNo: 294, registered: true });
             } finally {
-                switchable.recruitReceipts = false;
+                switchable.recruitReceipts = shipped;
             }
         });
 

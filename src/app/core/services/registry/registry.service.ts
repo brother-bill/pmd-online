@@ -18,13 +18,19 @@ import {
     type AttestationPayload,
     MintResponseSchema,
     ReleaseResponseSchema,
+    ReceiptPageSchema,
+    RegisterReceiptsResponseSchema,
     RequestReceiptsResponseSchema,
     RunNumberSchema,
     pmdRegister,
     type PostCredit,
     type PrizeSource,
+    PAGE_LIMIT_MAX,
+    type ReceiptPage,
     type ReceiptRequestItem,
     type ReceiptResult,
+    type RecruitReceipt,
+    type RegisterReceiptsResponse,
     type RegisteredPokemon,
     type RunEntryKind,
     type RunLoadout,
@@ -59,9 +65,12 @@ import {
     isCatalogPending,
     parseAcquisitionCatalogVersion,
     parseAcquisitionCode,
+    receiptFitsEntry,
     receiptMatchesGrant,
+    rowRegistersReceipt,
 } from '../../../shared/lib/registry/acquisition-grant';
 import type { WaitingRunBody } from '../../../shared/lib/registry/waiting-receipts';
+import { within } from '../../../shared/lib/util/within';
 import { registryPublicKeyFor, verifyAttestation } from '../../../shared/lib/registry/attestation';
 import { isEggRosterFullRefusal } from '../../../shared/lib/registry/egg-mint-refusal';
 import { mintSpecies, starterMintNatures } from '../../../shared/lib/registry/starter-mint';
@@ -89,7 +98,7 @@ import { KeptRecruitsStore } from './kept-recruits.store';
 import { AcquisitionCatalogMismatchService } from './acquisition-catalog-mismatch';
 import { accountHoldIn, type AccountHold } from '../../../shared/lib/http/account-hold';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
-import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
+import { pmdRoute, pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { environment } from '../../../../environments/environment';
 
 interface AttestationOwner {
@@ -233,19 +242,6 @@ export interface RegistrySyncStatus {
 }
 
 const delay = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
-
-/** `answer`, or `late` once `waitMs` is up; an answer that lands after that is dropped. */
-async function within<T>(answer: Promise<T>, waitMs: number, late: T): Promise<T> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timedOut = new Promise<T>(resolve => {
-        timer = setTimeout(() => resolve(late), waitMs);
-    });
-    try {
-        return await Promise.race([answer, timedOut]);
-    } finally {
-        clearTimeout(timer);
-    }
-}
 
 /** Every queued write the Register notice counts. */
 function pendingCount(records: PmdTownRecords): number {
@@ -1070,6 +1066,49 @@ export class RegistryService {
         return parsed.success ? parsed.data.results : 'later';
     }
 
+    /**
+     * One page of the account's open receipts, newest first, and the places
+     * left today (§3.1.17). Never from a cache: a receipt or a place may be
+     * a moment old.
+     */
+    async listReceipts(cursor?: string): Promise<ReceiptPage | 'unheard'> {
+        const answer = await pmdRoute(
+            pmdRegister.pmdListReceipts,
+            { query: { limit: String(PAGE_LIMIT_MAX), ...(cursor ? { cursor } : {}) } },
+            { http: this.http, schema: ReceiptPageSchema, timeoutMs: REGISTRY.requestTimeoutMs, session: this.auth },
+        );
+        return answer.ok ? answer.data : 'unheard';
+    }
+
+    /** Register the receipts of `receiptKeys`, at most a request's worth. `held`: this account may not register now. */
+    async registerReceipts(receiptKeys: string[]): Promise<RegisterReceiptsResponse | { held: AccountHold } | 'later' | 'unheard'> {
+        const res = await this.receiptWrite(`${ACQUISITION_PATH}/register`, pmdRouteSend(
+            this.http,
+            pmdRegister.pmdRegisterReceipts,
+            { body: { protocolVersion: ACQUISITION_PROTOCOL_VERSION, receiptKeys } },
+        ));
+        if (res === 'unheard') return res;
+        const held = accountHoldIn(res.refusal);
+        if (held) return { held };
+        const parsed = RegisterReceiptsResponseSchema.safeParse(res.data);
+        return parsed.success ? parsed.data : 'later';
+    }
+
+    /**
+     * The register made `pokemon` for this receipt: its Pokémon takes the
+     * register's id and the seal. True when it wears it now, also when an
+     * earlier page had already given it.
+     */
+    async sealRegistered(receipt: RecruitReceipt, pokemon: RegisteredPokemon): Promise<boolean> {
+        if (!pokemon.id || !rowRegistersReceipt(pokemon, receipt)) return false;
+        const sealed = await this.applyReceipt(
+            { localId: receipt.entryId, id: pokemon.id, registeredAt: pokemon.createdAt },
+            { origin: 'wild' },
+            current => current.registered !== true && receiptFitsEntry(receipt, current),
+        );
+        return sealed !== null || (await this.save.getRoster()).some(entry => entry.id === pokemon.id && entry.registered === true);
+    }
+
     /** A write nobody waits for: its failures are no sync trouble on the Register page. */
     private async receiptWrite(path: string, send: PmdCallSend): Promise<WriteResult<unknown> | 'unheard'> {
         const res = await this.write<unknown>(path, send, { readRefusal: true });
@@ -1082,7 +1121,7 @@ export class RegistryService {
      * its members open their runs with, and the coat number the run's coats
      * roll from. Waits at most `waitMs`, and an answer that lands later is
      * dropped: a run that starts without a number has none to its end. Null
-     * for any answer but a number, signed out included. Never throws.
+     * for any answer but a number; signed out says so. Never throws.
      *
      * `layoutSeed` is the run's (`DungeonRunService.runSeed`), signed or not:
      * the floors read the same 32 bits either way. A dungeon the register
@@ -1091,7 +1130,8 @@ export class RegistryService {
     async requestRunNumber(
         ask: { dungeonId: string; layoutSeed: number },
         waitMs: number = BALANCE.runNumberWaitMs,
-    ): Promise<RunNumber | null> {
+    ): Promise<RunNumber | 'signed-out' | null> {
+        if (!this.auth.isSignedIn()) return 'signed-out';
         if (ask.dungeonId !== PIT_ID && !acquisitionDungeon(ask.dungeonId)) return null;
         const answer = this.acquisitionWrite(`${ACQUISITION_PATH}/numbers`, pmdRouteSend(
             this.http,

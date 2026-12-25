@@ -1,9 +1,11 @@
 import {
     OpenAcquisitionRunRequestSchema,
     ReceiptRequestItemSchema,
+    RecruitReceiptSchema,
     type OpenAcquisitionRunRequest,
     type PrizeSource,
     type ReceiptRequestItem,
+    type RecruitReceipt,
     type UnlockRunRef,
 } from '@singularity/pmd-contracts';
 import { isRecord } from '../util/is-record';
@@ -23,9 +25,10 @@ import { mintId } from '../util/mint-id';
  *   register has answered.
  *
  * A run the register has not opened yet waits in the same list, for as long
- * as a receipt needs it.
+ * as a receipt needs it. So does a receipt the player picked to register,
+ * until the register has answered for it.
  */
-export type WaitingRow = KeptRecruit | WaitingRun;
+export type WaitingRow = KeptRecruit | WaitingRun | WaitingPick;
 
 /** What writes a Pokémon that said yes: `SaveService.addToRoster`'s own words, less the id. */
 export interface RecruitJoin {
@@ -79,6 +82,15 @@ export interface WaitingRun {
     body: WaitingRunBody;
 }
 
+/** A receipt the player picked to register: the choice is stored before it is sent, and sent again until it is answered. */
+export interface WaitingPick {
+    kind: 'pick';
+    /** The account that picked it. No other one sends it. */
+    account: number;
+    /** As the register listed it; its `entryId` is the Pokémon that takes the seal. */
+    receipt: RecruitReceipt;
+}
+
 /** The most receipts that wait at once. Past it the oldest go; a Pokémon never does. */
 export const WAITING_RECEIPTS_MAX = 300;
 
@@ -95,6 +107,11 @@ export function waitingRowsOf(stored: unknown): WaitingRow[] {
 
 export function recruitRows(rows: readonly WaitingRow[]): KeptRecruit[] {
     return rows.filter(row => row.kind === 'recruit');
+}
+
+/** The picks `account` still has to send, in the order they were made. */
+export function picksToSend(rows: readonly WaitingRow[], account: number): WaitingPick[] {
+    return rows.filter((row): row is WaitingPick => row.kind === 'pick' && row.account === account);
 }
 
 /** The rows whose Pokémon is not written yet, oldest first. */
@@ -134,15 +151,27 @@ export function withReceiptsSettled(rows: readonly WaitingRow[], ids: readonly s
 /** The register opened that run as `runKey`, or (null) never will, and then no receipt of it is to be had. */
 export function withRunSettled(rows: readonly WaitingRow[], account: number, run: string, runKey: string | null): WaitingRow[] {
     return tidy(rows.map(row => {
-        if (row.kind === 'run' || !row.receipt || row.receipt.runKey || !isRun(row.receipt, account, run)) return row;
+        if (row.kind !== 'recruit' || !row.receipt || row.receipt.runKey || !isRun(row.receipt, account, run)) return row;
         const { receipt, ...rest } = row;
         return runKey === null ? rest : { ...rest, receipt: { ...receipt, runKey } };
     }));
 }
 
+/** `rows` with those receipts picked by `account`, each once. */
+export function withPicks(rows: readonly WaitingRow[], account: number, receipts: readonly RecruitReceipt[]): WaitingRow[] {
+    const picked = new Set(picksToSend(rows, account).map(row => row.receipt.receiptKey));
+    const fresh = receipts.filter(receipt => !picked.has(receipt.receiptKey));
+    return [...rows, ...fresh.map((receipt): WaitingPick => ({ kind: 'pick', account, receipt }))];
+}
+
+/** The register answered for those picks. */
+export function withPicksSettled(rows: readonly WaitingRow[], receiptKeys: readonly string[]): WaitingRow[] {
+    return rows.filter(row => row.kind !== 'pick' || !receiptKeys.includes(row.receipt.receiptKey));
+}
+
 function withoutHalf(rows: readonly WaitingRow[], ids: readonly string[], half: 'join' | 'receipt'): WaitingRow[] {
     return tidy(rows.map(row => {
-        if (row.kind === 'run' || !ids.includes(row.id)) return row;
+        if (row.kind !== 'recruit' || !ids.includes(row.id)) return row;
         const { [half]: _settled, ...rest } = row;
         return rest;
     }));
@@ -156,15 +185,17 @@ function isRun(row: { account: number; run: string }, account: number, run: stri
 function tidy(rows: readonly WaitingRow[]): WaitingRow[] {
     let over = recruitRows(rows).filter(row => row.receipt).length - WAITING_RECEIPTS_MAX;
     const kept = rows.map((row): WaitingRow => {
-        if (over <= 0 || row.kind === 'run' || !row.receipt) return row;
+        if (over <= 0 || row.kind !== 'recruit' || !row.receipt) return row;
         over--;
         const { receipt: _oldest, ...rest } = row;
         return rest;
     });
     const waits = recruitRows(kept).flatMap(({ receipt }) => (receipt && !receipt.runKey ? [receipt] : []));
-    return kept.filter(row => row.kind === 'run'
-        ? waits.some(receipt => isRun(receipt, row.account, row.run))
-        : row.join !== undefined || row.receipt !== undefined);
+    return kept.filter(row => {
+        if (row.kind === 'pick') return true;
+        if (row.kind === 'run') return waits.some(receipt => isRun(receipt, row.account, row.run));
+        return row.join !== undefined || row.receipt !== undefined;
+    });
 }
 
 // ─── reading a stored row ───
@@ -175,6 +206,7 @@ const ANY_KEY = '00000000-0000-4000-8000-000000000000';
 function rowOf(value: unknown): WaitingRow | null {
     if (!isRecord(value)) return null;
     if (value['kind'] === 'run') return runOf(value);
+    if (value['kind'] === 'pick') return pickOf(value);
     if (value['kind'] !== 'recruit' || !isText(value['id']) || !isText(value['at'])) return null;
     const join = joinOf(value['join']);
     const receipt = receiptOf(value['receipt']);
@@ -187,6 +219,11 @@ function runOf({ account, run, body }: Record<string, unknown>): WaitingRun | nu
     if (!isAccount(account) || !isText(run) || !parsed.success) return null;
     const { protocolVersion: _protocol, loadout: _bag, ...rest } = parsed.data;
     return { kind: 'run', account, run, body: rest };
+}
+
+function pickOf({ account, receipt }: Record<string, unknown>): WaitingPick | null {
+    const parsed = RecruitReceiptSchema.safeParse(receipt);
+    return isAccount(account) && parsed.success ? { kind: 'pick', account, receipt: parsed.data } : null;
 }
 
 function receiptOf(value: unknown): WaitingReceipt | null {

@@ -2171,7 +2171,8 @@
                 "guild": "Gremio de los Fareros",
                 "appraisal": "Xatu",
                 "stairs": "El Gremio de los Fareros",
-                "swapshop": "Tienda de trueques"
+                "swapshop": "Tienda de trueques",
+                "team_open": "{{label}} · {{count}} por registrar"
             },
             "restaurant": {
                 "name": "Café de Spinda",
@@ -3343,7 +3344,8 @@
             "hint": {
                 "team": "El líder y hasta {{count}} Pokémon más entran juntos en las mazmorras.",
                 "register": "Los Pokémon registrados llevan el sello del gremio. Solo ellos pueden combatir contra otros jugadores.",
-                "favorites": "Tus Pokémon con estrella. Los favoritos van primero en la caja, sea cual sea el orden."
+                "favorites": "Tus Pokémon con estrella. Los favoritos van primero en la caja, sea cual sea el orden.",
+                "to-register": "Pokémon que se unieron a ti y aún se pueden registrar. Los registrados llevan el sello del gremio."
             },
             "guest": "Inicia sesión para que el gremio registre tus Pokémon. Todo lo demás funciona exactamente igual que ahora.",
             "empty": "Ningún Pokémon coincide con esta página.",
@@ -3643,7 +3645,65 @@
                 "off": "Desactivada",
                 "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
             },
-            "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos."
+            "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos.",
+            "no-account": {
+                "title": "Registrar Pokémon",
+                "body": "Este Pokémon es tuyo: puedes quedártelo y jugar con él. Para registrar uno en el gremio hace falta una cuenta gratuita. Los Pokémon que se unan antes de que inicies sesión no se podrán registrar después."
+            },
+            "run": {
+                "no-number": "Sin conexión con el gremio. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
+                "host-signed-out": "Tu anfitrión no ha iniciado sesión. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor."
+            },
+            "list": {
+                "tab": "Por registrar",
+                "title": "Registrar Pokémon",
+                "intro": "Elige a quién registrar en el gremio. Los demás se quedan contigo y podrás registrarlos más tarde en el mostrador de Chansey.",
+                "label": "Pokémon que puedes registrar",
+                "picked": "Registrar {{picked}} de {{open}}.",
+                "places": {
+                    "none": "Hoy no quedan plazas. Mañana habrá más.",
+                    "one": "Hoy queda 1 plaza.",
+                    "other": "Hoy quedan {{count}} plazas."
+                },
+                "column": {
+                    "pokemon": "Pokémon",
+                    "level": "Nivel",
+                    "joined": "Se unió en",
+                    "until": "Hasta el"
+                },
+                "row": {
+                    "until": "Se puede registrar hasta el {{date}}",
+                    "missing": "Este Pokémon no está en esta partida.",
+                    "missing_short": "No está aquí",
+                    "picked": "Elegido. El gremio lo registrará en cuanto pueda.",
+                    "picked_short": "Elegido"
+                },
+                "action": {
+                    "register": "Registrar",
+                    "later": "Más tarde",
+                    "done": "Listo",
+                    "retry": "Reintentar"
+                },
+                "choose": "Elige primero un Pokémon.",
+                "full": "Ya has elegido todos los que puedes registrar hoy.",
+                "sending": "Preguntando al gremio…",
+                "loading": "Abriendo el Registro del Gremio…",
+                "unheard": "Ahora no se puede contactar con el gremio. No se pierde ningún Pokémon: la lista volverá cuando recuperes la conexión.",
+                "empty": "Ahora no hay nadie por registrar. Aquí aparecen los Pokémon salvajes que se unen a ti en una expedición.",
+                "unsent_one": "Falta 1 Pokémon: aparecerá aquí cuando el gremio sepa de él.",
+                "unsent_other": "Faltan {{count}} Pokémon: aparecerán aquí cuando el gremio sepa de ellos.",
+                "done_one": "{{name}} está registrado.",
+                "done_other": "{{count}} Pokémon registrados.",
+                "outcome": {
+                    "waiting": "El gremio aún no ha respondido. Tu elección está guardada y el gremio la registrará en cuanto pueda.",
+                    "no-places": "Hoy no quedan plazas. Podrás registrar al resto mañana.",
+                    "roster-full": "El Registro del Gremio está lleno ({{cap}}). Libera a un Pokémon registrado e inténtalo de nuevo.",
+                    "expired": "Uno de ellos ya no se puede registrar. Se queda contigo.",
+                    "account-banned": "Esta cuenta tiene prohibido el juego en línea, así que no puede registrar Pokémon.",
+                    "account-frozen": "Esta cuenta está en revisión, así que no puede registrar Pokémon hasta que se resuelva.",
+                    "failed": "Algo ha salido mal. Inténtalo de nuevo."
+                }
+            }
         },
         "yard": {
             "dialog": {
@@ -10923,7 +10983,8 @@
             "boost-hint": "= mejorado con objetos/vitaminas",
             "return": "Volver al pueblo",
             "unknown-dungeon": "la mazmorra",
-            "boss-reward": "💰 Recompensa del jefe: {{amount}} Poké (primera superación)"
+            "boss-reward": "💰 Recompensa del jefe: {{amount}} Poké (primera superación)",
+            "register-next": "Elegir a quién registrar"
         },
         "reward": {
             "thanks": {

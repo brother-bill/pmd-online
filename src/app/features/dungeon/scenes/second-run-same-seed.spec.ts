@@ -17,6 +17,10 @@ import { DatabaseService, type PmdPendingGrant, type PmdRunState } from '../../.
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
 import { PendingGrantStore } from '../../../core/services/grant/pending-grant.store';
 import { SaveService } from '../../../core/services/save/save.service';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * Loot with no room anywhere is owed once for each run. A seed can be played

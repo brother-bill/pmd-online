@@ -47,7 +47,7 @@ import { cutsceneActorBody, facingMemory, heroBody, liveEntityBody } from './flo
 import type { FloorStage } from './floor-staging';
 import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
-import { ACQUISITION_CATALOG_VERSION, acquisitionEligibility, type AcquisitionRunGrant, type AcquisitionSlotGrant, type RunLoadout } from '@singularity/pmd-contracts';
+import { ACQUISITION_CATALOG_VERSION, acquisitionDungeon, acquisitionEligibility, type AcquisitionRunGrant, type AcquisitionSlotGrant, type RunLoadout } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import { storyRun } from '../../story/config/story-runs.config';
@@ -591,6 +591,8 @@ import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import { newRecruitId, type RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
 import { RecruitReceiptsService, type ReceiptWanted } from '../../../core/services/registry/recruit-receipts.service';
+import { RegisterListService } from '../services/register-list/register-list.service';
+import { within } from '../../../shared/lib/util/within';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../services/rescue.service';
 import { rescueRewardGone, rescuesToRecheck } from '../lib/rescue-reward/rescue-reward-gone';
@@ -926,6 +928,7 @@ export class DungeonScene extends BaseScene {
     private readonly storyDirector = inject(StoryDirectorService);
     private readonly guildRegistry = inject(RegistryService);
     private readonly recruitReceipts = inject(RecruitReceiptsService);
+    private readonly registerList = inject(RegisterListService);
     private readonly trans = inject(TranslationService);
     /** The pack's word for a bare key, for `dungeonName`. */
     private readonly nameText = (key: string): string => String(this.trans.instant(key));
@@ -4382,6 +4385,7 @@ export class DungeonScene extends BaseScene {
             // Fresh run, resume or join alike: one run grant per run
             // instance, never awaited here — the floor builds either way.
             this.openAcquisitionRun();
+            if (!resume) this.sayNoRunNumber();
         }
         // Each new floor sends the receipts that still wait (doc 28 §3.1.16).
         if (BALANCE.recruitReceipts) this.recruitReceipts.nudge();
@@ -8293,13 +8297,20 @@ export class DungeonScene extends BaseScene {
             results.headingKey = storyHeading.headingKey;
             if (storyHeading.subheadingKey) results.subheadingKey = storyHeading.subheadingKey;
         }
+        // Who joined and can be registered is read while the results are up,
+        // and offered once they are closed (doc 28 §3.1.17).
+        const registering = BALANCE.recruitReceipts ? this.registerList.prepare() : Promise.resolve(false);
+        const registerNext = signal(false);
+        void registering.then(offered => registerNext.set(offered));
         const ref = this.dialogService.open<
             ExpeditionResultsDialogComponent,
             ExpeditionResultsData
-        >(ExpeditionResultsDialogComponent, { data: results, ...STORY_DIALOG_BACKDROP });
+        >(ExpeditionResultsDialogComponent, { data: { ...results, registerNext }, ...STORY_DIALOG_BACKDROP });
         // Every write of the settlement has landed and its results are up.
         this._settlingRun = false;
         await firstValueFrom(ref.closed);
+        // Not read in time: the town opens it.
+        if (await within(registering, BALANCE.registerListWaitMs, false)) await this.registerList.offer();
         this.changeScene();
     }
 
@@ -11223,6 +11234,7 @@ export class DungeonScene extends BaseScene {
         // sound either way. The coat is the entry's: the floor coat, or a
         // rare coat the grant brought.
         if (entry.shiny === true) this.cueShinyRecruit(placement === 'party' ? recruit.position : null);
+        if (BALANCE.recruitReceipts) await this.registerList.sayNoAccount();
         return placement;
     }
 
@@ -11552,6 +11564,20 @@ export class DungeonScene extends BaseScene {
                 } else open.missed = answer;
             })
             .catch(this.crashReports.reportRejection('dungeon/acquisition-run'));
+    }
+
+    /**
+     * A signed-in player's expedition that has no number says at its start
+     * what that means for the Pokémon that join on it (doc 28 §3.1.17): the
+     * register was out of reach, or the party's host has no account.
+     */
+    private sayNoRunNumber(): void {
+        const id = this.run.dungeon()?.id;
+        if (!BALANCE.recruitReceipts || !this.auth.isSignedIn() || !this.mayAskAcquisition()) return;
+        if (this.run.numberKey() !== null || !id || !acquisitionDungeon(id)) return;
+        this.dungeonTurnStore.addMessage(
+            this.run.starterSignedOut() ? 'story.register.run.host-signed-out' : 'story.register.run.no-number',
+        );
     }
 
     /**

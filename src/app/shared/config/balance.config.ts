@@ -7538,14 +7538,19 @@ export const BALANCE = {
      */
     acquisitionRunRetryMs: [5_000, 30_000, 120_000],
     /**
-     * The switch of doc 28 §3.1.16, off until its list and desk are built:
-     * a yes to a Pokémon is kept before the Pokémon is written, and a receipt
-     * is asked for it instead of a slot. What an earlier page kept is
-     * finished either way (`KeptRecruitsStore.settle`).
+     * The switch of doc 28 §3.1.16 and §3.1.17: a yes to a Pokémon is kept
+     * before the Pokémon is written, a receipt is asked for it instead of a
+     * slot, and the player picks which to register, after the run or at
+     * Chansey's desk. What an earlier page kept is finished either way
+     * (`KeptRecruitsStore.settle`).
      */
-    recruitReceipts: false as boolean,
+    recruitReceipts: true as boolean,
     /** How long a receipt the register put off waits before it is asked for again. */
     receiptRetryMs: 10 * 60_000,
+    /** Pages of open receipts one reading of the list asks for (`OpenReceiptsService`), newest first, at the contract's largest page. */
+    openReceiptPagesMax: 10,
+    /** How long the way home from a run waits for that list once the results are closed; the next town visit opens it otherwise. */
+    registerListWaitMs: 3_000,
     // ─── Retro lists (doc 29) ───
     /**
      * Rows an `appPmdCursorList` under `pageSize="auto"` renders before its

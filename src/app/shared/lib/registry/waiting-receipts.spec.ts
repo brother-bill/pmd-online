@@ -1,13 +1,16 @@
-import { ACQUISITION_CATALOG_VERSION } from '@singularity/pmd-contracts';
+import { ACQUISITION_CATALOG_VERSION, type RecruitReceipt } from '@singularity/pmd-contracts';
 import {
     WAITING_RECEIPTS_MAX,
     newRecruitId,
+    picksToSend,
     receiptItemOf,
     receiptsToAsk,
     recruitRows,
     rowsToJoin,
     waitingRowsOf,
     withJoined,
+    withPicks,
+    withPicksSettled,
     withReceiptsSettled,
     withRecruit,
     withRunSettled,
@@ -30,7 +33,11 @@ const recruit = (id: string, over: Partial<KeptRecruit> = {}): KeptRecruit => ({
 const run = (key = 'entry-1', account = ME): WaitingRun => ({
     kind: 'run', account, run: key, body: { catalogVersion: ACQUISITION_CATALOG_VERSION, dungeonId: 'tiny-woods' },
 });
-const kinds = (rows: readonly WaitingRow[]) => rows.map(row => (row.kind === 'run' ? `run:${row.run}` : row.id));
+const receipt = (entryId: string): RecruitReceipt => ({
+    receiptKey: crypto.randomUUID(), entryId, runKey: RUN_KEY, kind: 'wild', dungeonId: 'tiny-woods', floor: 2, species: 'Whismur', dexNo: 293,
+    shiny: false, gender: 'F', issuedAt: '2026-12-25T10:00:00.000Z', registerBy: '2027-01-24T10:00:00.000Z',
+});
+const kinds = (rows: readonly WaitingRow[]) => rows.map(row => (row.kind === 'run' ? `run:${row.run}` : row.kind === 'pick' ? `pick:${row.receipt.entryId}` : row.id));
 
 describe('the waiting list (doc 28 §3.1.16)', () => {
     it('keeps a yes once, and the run it waits for once', () => {
@@ -109,6 +116,20 @@ describe('the waiting list (doc 28 §3.1.16)', () => {
         // A receipt that does not read costs the Pokémon nothing
         const odd = { ...recruit('a'), receipt: { account: 'me' } };
         expect(waitingRowsOf([odd])).toEqual([{ ...recruit('a'), receipt: undefined }]);
+    });
+
+    it('keeps a pick once, for its account, whatever becomes of the others, until it is answered', () => {
+        const [a, b] = [receipt('a'), receipt('b')];
+        let rows = withPicks(withRecruit([], recruit('c'), run()), ME, [a, b]);
+        rows = withPicks(rows, ME, [a]);
+        expect(kinds(rows)).toEqual(['run:entry-1', 'c', 'pick:a', 'pick:b']);
+        expect(waitingRowsOf(JSON.parse(JSON.stringify(rows)))).toEqual(rows);
+        expect(picksToSend(rows, ME).map(row => row.receipt)).toEqual([a, b]);
+        expect(picksToSend(rows, 7)).toEqual([]);
+        rows = withReceiptsSettled(withJoined(rows, ['c']), ['c']);
+        expect(kinds(rows)).toEqual(['pick:a', 'pick:b']);
+        expect(kinds(withPicksSettled(rows, [a.receiptKey]))).toEqual(['pick:b']);
+        expect(waitingRowsOf([{ kind: 'pick', account: ME, receipt: { ...a, receiptKey: 'x' } }])).toEqual([]);
     });
 
     it('names each plain recruit apart', () => {

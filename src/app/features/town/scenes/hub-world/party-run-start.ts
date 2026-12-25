@@ -16,7 +16,7 @@ export interface PartyRunStartDeps {
     session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;
     answer: Pick<MissionPlanAnswerService, 'acceptedMissions' | 'isCleared'>;
     run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear' | 'setPartyVotesEnabled'> &
-        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'numberKey' | 'seedRecord' | 'floorBoosts' | 'floorTakenOn' | 'miniBossDown'>>;
+        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'numberKey' | 'starterSignedOut' | 'seedRecord' | 'floorBoosts' | 'floorTakenOn' | 'miniBossDown'>>;
     /**
      * Story in a party (doc 68 §3.8): the boss beat this save plays on the
      * dungeon's boss floor, which the run start carries so every follower
@@ -175,12 +175,13 @@ async function startPartyStoryRun(
  * The run start's word on the starter's salts (`floor-contents.ts`): the
  * contents salt, and the coat salt when it is another one (the run's number,
  * or a resume's kept coats, owner 2026-12-19), so every member rolls the
- * starter's items and coats. With it the number's key, when the run has one.
+ * starter's items and coats. With it the number's key, when the run has one, or the
+ * word that its starter has no account to ask for one with.
  * Nothing when the run replays its contents.
  */
 export function saltExtras(
-    run: Partial<Pick<DungeonRunService, 'contentsSalt' | 'coatSalt' | 'numberKey'>>,
-): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'numberKey'> {
+    run: Partial<Pick<DungeonRunService, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'starterSignedOut'>>,
+): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'noAccount'> {
     const contentsSalt = run.contentsSalt?.() ?? null;
     const coatSalt = run.coatSalt?.() ?? null;
     const numberKey = run.numberKey?.() ?? null;
@@ -188,6 +189,7 @@ export function saltExtras(
         ...(contentsSalt !== null ? { contentsSalt } : {}),
         ...(coatSalt !== null && coatSalt !== contentsSalt ? { coatSalt } : {}),
         ...(numberKey !== null ? { numberKey } : {}),
+        ...(run.starterSignedOut?.() ? { noAccount: true as const } : {}),
     };
 }
 

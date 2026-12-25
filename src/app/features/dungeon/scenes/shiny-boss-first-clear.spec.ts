@@ -18,6 +18,10 @@ import { DungeonRunService } from '../services/dungeon-run.service';
 import { parkedRunResume } from '../services/parked-resume';
 import type { BossFloor } from './boss-floor';
 import { DungeonScene } from './dungeon.scene';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A shiny boss also asks to join on the player's first clear of its dungeon

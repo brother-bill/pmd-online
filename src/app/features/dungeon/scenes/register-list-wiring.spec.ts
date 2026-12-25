@@ -1,0 +1,108 @@
+import { vi } from 'vitest';
+
+vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
+
+import { afterEach, describe, expect, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+import { DatabaseService } from '../../../core/services/database/database.service';
+import { fakeDatabaseService } from '../../../core/services/database/database.testing';
+import { SaveService } from '../../../core/services/save/save.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { AppEvents } from '../../../shared/events';
+import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
+import { DungeonRunService } from '../services/dungeon-run.service';
+import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
+import { DungeonScene } from './dungeon.scene';
+
+/** Where the scene hands over to the list of who can be registered (doc 28 §3.1.17), and what a run without a number says. */
+useRecruitReceipts(true);
+afterEach(() => vi.useRealTimers());
+
+/** A run that ended, up to its results on the screen, over the scene's real `RETURN_TO_HUB` handler. */
+async function results(prepare: () => Promise<boolean>) {
+    const db = fakeDatabaseService({ bag: [], roster: [] });
+    TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db.service }] });
+    const run = TestBed.inject(DungeonRunService);
+    const store = TestBed.inject(DungeonTurnStore);
+    store.startDungeon();
+    run.startRun(DUNGEON_REGISTRY[0], 4321);
+    store.setEndReason('escape');
+    const order: string[] = [];
+    const closed = new Subject<void>();
+    const open = vi.fn((_component: unknown, _config: { data: ExpeditionResultsData }) => ({ closed }));
+    const handlers = new Map<string, () => Promise<void>>();
+    const scene = {
+        run, dungeonTurnStore: store, saveService: TestBed.inject(SaveService), input: {},
+        debugTools: { canUseDevTools: () => false, isOn: () => false },
+        onBus: (event: string, handler: () => Promise<void>) => handlers.set(event, handler),
+        persistLeader: async () => {}, crashReports: { reportRejection: () => () => undefined },
+        collectPartySummary: () => [], activeMissions: [], missionClientSprites: new Map(), db: { clearRunState: vi.fn() },
+        syncService: { pushSnapshot: async () => {}, pushSuspendedRun: async () => true },
+        cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(), dialogService: { open },
+        registerList: { prepare, offer: async () => { order.push('list'); } },
+        changeScene: () => order.push('home'),
+    } as unknown as DungeonScene;
+    DungeonScene.prototype['setupEventHandlers'].call(scene);
+    const home = handlers.get(AppEvents.RETURN_TO_HUB)!();
+    await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
+    return { order, home, data: () => open.mock.calls[0][1].data, close: () => { closed.next(); closed.complete(); } };
+}
+
+describe('the end of a run', () => {
+    it('opens the list once the results are closed, then goes home; the button says it is next', async () => {
+        const s = await results(async () => true);
+        await vi.waitFor(() => expect(s.data().registerNext!()).toBe(true));
+        expect(s.order).toEqual([]);
+        s.close();
+        await s.home;
+        expect(s.order).toEqual(['list', 'home']);
+    });
+
+    it('goes straight home with nobody new to register', async () => {
+        const s = await results(async () => false);
+        s.close();
+        await s.home;
+        expect(s.data().registerNext!()).toBe(false);
+        expect(s.order).toEqual(['home']);
+    });
+
+    it('does not hold the way home for a register that does not answer: the town opens it', async () => {
+        const s = await results(() => new Promise(() => undefined));
+        vi.useFakeTimers();
+        s.close();
+        await vi.advanceTimersByTimeAsync(BALANCE.registerListWaitMs);
+        await s.home;
+        expect(s.order).toEqual(['home']);
+    });
+});
+
+describe('a run with no number says so at its start', () => {
+    const say = ({ signedIn = true, numberKey = null as string | null, hostSignedOut = false, kind = 'expedition', id = 'tiny-woods' } = {}) => {
+        const log: string[] = [];
+        DungeonScene.prototype['sayNoRunNumber'].call({
+            auth: { isSignedIn: () => signedIn },
+            run: {
+                dungeon: () => ({ id }), numberKey: () => numberKey, starterSignedOut: () => hostSignedOut,
+                isActive: () => true, capRunKind: () => kind,
+            },
+            mayAskAcquisition: DungeonScene.prototype['mayAskAcquisition'],
+            dungeonTurnStore: { addMessage: (key: string) => log.push(key) },
+        } as unknown as DungeonScene);
+        return log;
+    };
+
+    it('the Guild was out of reach, or the host has no account', () => {
+        expect(say()).toEqual(['story.register.run.no-number']);
+        expect(say({ hostSignedOut: true })).toEqual(['story.register.run.host-signed-out']);
+    });
+
+    it('and says nothing where there is nothing to say', () => {
+        expect(say({ numberKey: crypto.randomUUID() })).toEqual([]);
+        expect(say({ signedIn: false })).toEqual([]);
+        expect(say({ kind: 'pit' })).toEqual([]);
+        expect(say({ id: 'nowhere-the-register-knows' })).toEqual([]);
+    });
+});
