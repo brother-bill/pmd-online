@@ -9,7 +9,8 @@ import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
  * and the missions already taken whose `dungeonId` is the selected place, one
  * row each with its state in words. Pure; the dialog feeds it the day's
  * seeded board (`generateDailyBoard` on the server game day, the board's own
- * offline fallback) and the save's mission docs.
+ * offline fallback), less the notices held back from this team
+ * (`story/lib/notice-reach.ts`), and the save's mission docs.
  *
  * The counts also carry the place's open story quests (`availableStoryQuests`
  * on the square's board, the ones not yet taken; a quest posted on a place's

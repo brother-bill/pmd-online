@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { MARKET_CONFIG, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
+import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import type { BoardCompletionOutcome } from '../../../../../core/services/sync/board-completion';
@@ -150,7 +151,8 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
                     provide: DatabaseService,
                     useValue: {
                         listRunStates: async () => [],
-                        getProgress: async () => ({ clearedIds: [], highestUnlockedIndex: 1 }),
+                        // Every dungeon cleared: the whole board is within this team's story.
+                        getProgress: async () => ({ clearedIds: DUNGEON_REGISTRY.map(def => def.id), highestUnlockedIndex: 1 }),
                     },
                 },
                 { provide: RescueService, useValue: { listOpen: async () => [], listMine: async () => [] } },

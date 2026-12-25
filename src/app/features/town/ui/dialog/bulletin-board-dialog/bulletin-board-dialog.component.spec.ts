@@ -45,6 +45,7 @@ import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { getTownFeature } from '../../../../../shared/config/town/town-features';
 import { enInstant } from '../../../../../../testing/en-pack';
+import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { placementFor, REGIONS } from '../../../../../shared/config/regions/regions.config';
 import { pressActivationKey } from '@singularity/ngx-ui';
 import { StoryDirectorService } from '../../../../story/services/story-director.service';
@@ -97,11 +98,14 @@ describe('BulletinBoardDialogComponent', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<BulletinBoardDialogComponent>>;
     /** What `SaveService.getMissions` answers; empty unless a test seeds it. */
     let missionDocs: unknown[];
+    /** What the save's progress says is cleared (`notice-reach.ts` reads it). */
+    let clearedIds: string[];
 
     let goods: FakePartyGoods;
 
     beforeEach(async () => {
         missionDocs = [];
+        clearedIds = DUNGEON_REGISTRY.map(def => def.id);
         await TestBed.configureTestingModule({
             imports: [BulletinBoardDialogComponent],
             providers: [
@@ -143,7 +147,9 @@ describe('BulletinBoardDialogComponent', () => {
                     useValue: {
                         listRunStates: async () => [],
                         getProgress: async () => ({
-                            clearedIds: [],
+                            // Every dungeon cleared unless a test says otherwise:
+                            // the whole board is within this team's story.
+                            clearedIds,
                             highestUnlockedIndex: 1,
                         }),
                     },
@@ -310,6 +316,67 @@ describe('BulletinBoardDialogComponent', () => {
         const rows = el.querySelectorAll('.missions li');
         expect(rows).toHaveLength(1);
         expect(rows[0].textContent).toContain('Abandon');
+    });
+
+    describe('holds back the notices past this team\'s story (owner 2026-12-23)', () => {
+        let board: Mission[];
+        const ACT1_START = ['tiny-woods', 'frosty-forest'];
+        const listed = (el: HTMLElement) => [...el.querySelectorAll('.missions li:not(.empty)')];
+
+        /** Pin the first day whose board has a notice at one of `ids`. */
+        function dayWith(ids: readonly string[]): void {
+            let time = Date.UTC(2026, 9, 5, 12);
+            for (; ; time += 24 * 60 * 60 * 1000) {
+                board = generateDailyBoard(gameDayKey(new Date(time)));
+                if (board.some(mission => ids.includes(mission.dungeonId))) break;
+            }
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(new Date(time));
+            onTestFinished(() => {
+                vi.useRealTimers();
+            });
+        }
+        const accepted = (mission: Mission) => ({
+            id: mission.id, boardDate: mission.id.slice(6, 16), missionJson: mission, status: 'accepted', progress: {},
+            acceptedAt: '2026-10-05T08:00:00.000Z',
+        });
+
+        it('shows a new team only the rows it has come to, as the seed wrote them', async () => {
+            // Mt. Thunder's door opens with Frosty Forest's, and is still not named.
+            dayWith(['mt-thunder']);
+            clearedIds = ['tiny-woods'];
+            const el = await render();
+            const expected = board.filter(mission => ACT1_START.includes(mission.dungeonId));
+            expect(listed(el)).toHaveLength(expected.length);
+            expect(expected.length).toBeLessThan(board.length);
+        });
+
+        it('says the board is bare when no notice is in reach, and never before the save is read', async () => {
+            dayWith(['mt-thunder']);
+            clearedIds = [];
+            const pending = TestBed.createComponent(BulletinBoardDialogComponent);
+            pending.detectChanges();
+            const first = pending.nativeElement as HTMLElement;
+            expect(listed(first)).toHaveLength(0);
+            expect(first.querySelector('.missions li.empty')!.textContent).toBe('');
+            pending.destroy();
+
+            const el = await render();
+            expect(el.querySelector('.missions li.empty')!.textContent).toBe(boardInstant('story.board.empty.daily'));
+        });
+
+        it('keeps a job already accepted, on the daily tab and on the Accepted tab', async () => {
+            dayWith(['mt-blaze']);
+            clearedIds = ['tiny-woods'];
+            const taken = board.find(mission => mission.dungeonId === 'mt-blaze')!;
+            missionDocs = [accepted(taken)];
+            const el = await render();
+            const labels = listed(el).map(row => row.querySelector('button')!.textContent!.trim());
+            expect(labels).toContain('Accepted');
+            clickTab(el, 'Accepted');
+            expect(listed(el)).toHaveLength(1);
+            expect(listed(el)[0].querySelector('button')!.textContent!.trim()).toBe('Abandon');
+        });
     });
 
     /**
