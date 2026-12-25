@@ -214,7 +214,7 @@ export type GuildMemberAction = 'promote' | 'demote' | 'remove';
                 justify-content: center;
                 width: var(--member-menu);
                 height: var(--member-menu);
-                padding: 0;
+                padding: var(--lib-game-ring-clearance);
                 font-size: calc(14px * var(--ui-font-scale, 1));
             }
 

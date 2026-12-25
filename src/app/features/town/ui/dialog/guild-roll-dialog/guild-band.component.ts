@@ -97,8 +97,8 @@ import { guildGround } from '../../guild-emblem/guild-ground';
             :host(.tile) {
                 justify-content: center;
                 padding: 13px 6px 6px;
-                border-width: 0 0 1px;
-                border-radius: 0;
+                border-width: 0;
+                border-radius: 4px;
             }
 
             :host(.tile) .band-emblem {

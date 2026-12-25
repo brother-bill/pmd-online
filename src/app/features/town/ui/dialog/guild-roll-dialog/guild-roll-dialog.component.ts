@@ -465,9 +465,10 @@ type LoadState = 'loading' | 'ready' | 'error';
                 gap: 8px;
             }
 
+            /* A heading that takes focus is padded for the ring: pulled back, so its words start where the others do. */
             .view-title {
-                margin: 0;
-                padding: 0;
+                margin: calc(-1 * var(--lib-game-ring-clearance));
+                padding: var(--lib-game-ring-clearance);
                 font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 overflow-wrap: anywhere;
@@ -559,15 +560,15 @@ type LoadState = 'loading' | 'ready' | 'error';
                 gap: 3px;
                 min-width: 0;
                 min-height: 44px;
-                padding: 0 6px 6px;
+                padding: 6px;
                 overflow: hidden;
                 text-align: center;
             }
 
-            /* The tile's cloth, from edge to edge of it. */
+            /* The tile's cloth, inside its padding: from edge to edge it covered the focus ring. */
             .tile-band {
                 align-self: stretch;
-                margin: 0 -6px 2px;
+                margin: 0 0 2px;
             }
 
             /* Every line sits at one height across the grid: the name keeps
@@ -626,7 +627,7 @@ type LoadState = 'loading' | 'ready' | 'error';
             .lib-game-btn.small {
                 font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 min-height: max(28px, calc(44 * var(--ui-real-px, 1px)));
-                padding: 4px 10px;
+                padding: 6px 10px;
             }
         `,
     ],

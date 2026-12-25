@@ -10,8 +10,8 @@
  *   node scripts/capture-guild-roll-restyle.cjs
  *
  * Options: --base <url> (default http://localhost:4201), --lang <en|es|ja>,
- * --only <screen tag>, --extra (also the open menu and the top of the Edit
- * page, and that the menu answers the keyboard), --out <dir> (default
+ * --only <screen tag>, --extra (also the open menu, a tile with focus and the
+ * top of the Edit page, and that the menu answers the keyboard), --out <dir> (default
  * docs/design/previews/guild-roll-restyle). Not a spec: it prints where each
  * column of the member list starts and anything cut off, and asserts nothing.
  */
@@ -158,7 +158,7 @@ async function shoot(browser, screen) {
     const dialog = page.locator('app-guild-roll-dialog');
     const settled = () => page.evaluate(() => document.fonts.ready.then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))));
     const shot = async name => {
-        if (!screen.shots.includes(name) && !(EXTRA && ['menu', 'edit-top'].includes(name))) return;
+        if (!screen.shots.includes(name) && !(EXTRA && ['menu', 'edit-top', 'tile-focus'].includes(name))) return;
         await page.mouse.move(0, 0);
         await settled();
         await page.screenshot({ path: path.join(OUT, `${screen.tag}-${name}.png`) });
@@ -173,6 +173,10 @@ async function shoot(browser, screen) {
     await dialog.locator('.roll-row').first().waitFor({ timeout: 30_000 });
     await dialog.locator('app-guild-section:has(.roll)').evaluate(list => list.scrollIntoView({ block: 'start' }));
     await shot('roll');
+    if (EXTRA) {
+        await dialog.locator('.roll-row').nth(1).focus();
+        await shot('tile-focus');
+    }
 
     await dialog.locator('.open-yours').click();
     const roster = dialog.locator('.roster');
