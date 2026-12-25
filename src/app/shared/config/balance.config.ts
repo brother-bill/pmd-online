@@ -5903,6 +5903,18 @@ export const BALANCE = {
     },
 
     /**
+     * A WebGL context the browser took and has not given back
+     * (`webgl-context-watch.ts`). It is usually back within a second or two,
+     * so by `stayedLostAfterMs`, with the player looking, it is not coming:
+     * the render-failure page says so. Tuning by feel, not measured.
+     */
+    contextLoss: {
+        stayedLostAfterMs: 10_000,
+        /** How often the watch asks. */
+        checkEveryMs: 1_000,
+    },
+
+    /**
      * The loading curtain over every scene handoff (doc 66,
      * `SceneLoadingService`).
      */
