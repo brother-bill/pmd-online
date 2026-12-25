@@ -8,7 +8,7 @@
  *   pnpm --filter @singularity/pmd-capture run build
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-cafe-screens.cjs [--base http://localhost:4201] [--out dir]
- *       [--size 1920x1080,844x390,390x844] [--lang en] [--only title,lobby,…] [--fast] [--title]
+ *       [--size 1920x1080,844x390,390x844] [--lang en] [--only title,lobby,…] [--fast] [--title | --busy]
  *
  * Writes `<size>-<screen>.png` to `--out` (default
  * `records/review/cafe-screens`). A dialog that scrolls is taken a screen at a
@@ -19,7 +19,8 @@
  * runner drops what it cannot keep up with, so it is the same service). `--only`
  * names what to photograph; what comes before it is still walked, and `--fast`
  * skips the cooked day (no results). `--title` takes the title card alone:
- * without a run (`title-new`), then with one.
+ * without a run (`title-new`), then with one. `--busy` takes a service with
+ * four orders waiting, and one order opened on a phone.
  *
  * It also MEASURES each screen, one JSON line each (`fit`): text under 12 CSS
  * px, words cut off, controls under 24 px (44 on a touch screen), text whose
@@ -42,10 +43,12 @@ const OUT = path.resolve(option('out', recordsDir('review', 'cafe-screens')));
 const LANG = option('lang', 'en');
 /** Stop once the title card is taken: with nothing to continue, then with a run. */
 const TITLE_ONLY = process.argv.includes('--title');
-const ONLY = TITLE_ONLY ? ['title'] : option('only', '').split(',').filter(Boolean);
+/** Stop once a busy service is taken: a later day with nobody cooking, so its orders pile up. */
+const BUSY_ONLY = process.argv.includes('--busy');
+const ONLY = BUSY_ONLY ? ['busy'] : TITLE_ONLY ? ['title'] : option('only', '').split(',').filter(Boolean);
 /** `--sign <name>`: the café's own name, to see a long one. */
 const SIGN = option('sign', '');
-const FAST = TITLE_ONLY || process.argv.includes('--fast');
+const FAST = TITLE_ONLY || BUSY_ONLY || process.argv.includes('--fast');
 const phone = (width, height) => ({ viewport: { width, height }, isMobile: true, hasTouch: true });
 const SIZES = {
     '1920x1080': { viewport: { width: 1920, height: 1080 } },
@@ -204,6 +207,36 @@ async function closeDialog(page, selector) {
     }
 }
 
+/** A full kitchen: the crew bot takes orders and cooks until three wait at once; on a phone, one of them opened too. */
+async function busy(page, name, planning) {
+    await planning.locator('.actions button.primary').click();
+    await openDoors(page);
+    await page.evaluate(rate => { window.__pmdTestApi.restaurantBot(true); window.__clock = rate; }, 6);
+    await page.waitForFunction(least => {
+        const waiting = window.__pmdTestApi.restaurantState().orders.filter(o => !o.served).length;
+        window.__most = Math.max(window.__most ?? 0, waiting);
+        if (waiting < least) return false;
+        window.__clock = 0.02;
+        return true;
+    }, 3, { timeout: 45_000 }).catch(async error => { throw new Error(`${error.message}; the most at once: ${await page.evaluate(() => window.__most)}`); });
+    await shot(page, name('busy'));
+    const chip = page.locator('app-restaurant-compact-hud button.order').first();
+    if (await chip.count()) {
+        await chip.tap();
+        // The finger brings the touch deck up, which gives the canvas another shape: let the room be drawn in it.
+        await page.evaluate(() => { window.__clock = 1; });
+        await page.waitForFunction(() => {
+            const { width, height } = document.querySelector('canvas').getBoundingClientRect();
+            const now = `${width}x${height}`;
+            const same = window.__box === now ? (window.__rest ?? 0) + 1 : 0;
+            window.__box = now;
+            window.__rest = same;
+            return same > 20;
+        }, undefined, { timeout: WAIT_MS });
+        await shot(page, name('busy-order'));
+    }
+}
+
 async function capture(browser, size) {
     const context = await browser.newContext({ baseURL: BASE, ...SIZES[size] });
     // The clock the kitchen's runner reads, made to run `__clock` times as fast.
@@ -297,7 +330,8 @@ async function capture(browser, size) {
     const run = await page.evaluate(async () => (await window.__pmdTestApi.exportSave()).townRecords[0].restaurant.runs?.[0] ?? null);
     if (!run) throw new Error(`${size}: day 1 left no run to continue`);
     await patchCafe(page, {
-        runs: [{ ...run, day: 7, till: 320, ledger: LEDGER }],
+        // The last day has the most customers at once.
+        runs: [BUSY_ONLY ? { ...run, day: 10, till: 320, ledger: [...LEDGER, ...LEDGER.slice(0, 3).map((day, i) => ({ ...day, day: 7 + i }))] } : { ...run, day: 7, till: 320, ledger: LEDGER }],
         runPay: [{ runId: run.runId, earned: LEDGER.reduce((sum, day) => sum + day.takings, 0) }],
         ...(SIGN ? { cafeName: SIGN } : {}),
     });
@@ -312,6 +346,11 @@ async function capture(browser, size) {
     await title.locator('button[data-choice=continue]').click();
     const planning = page.locator('app-restaurant-planning');
     await planning.waitFor({ timeout: WAIT_MS });
+    if (BUSY_ONLY) {
+        await busy(page, name, planning);
+        await context.close();
+        return;
+    }
     if (wants('planning')) {
         await tabs(page, name('planning'), ['ledger', 'tomorrow', 'upgrades', 'layout', 'menu', 'radio']);
         await page.locator('app-restaurant-planning [role=tab]').nth(3).click();
