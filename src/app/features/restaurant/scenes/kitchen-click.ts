@@ -5,6 +5,7 @@ import { hideClickWalkMarker, showClickWalkMarker } from '../../../core/scenes/d
 import { DISTRICT_DEPTHS } from '../../../core/scenes/district-kit/district-plumbing';
 import { cellChebyshev } from '../lib/kitchen/kitchen-grid';
 import { chefCell, chefMoveSpeed, gridOf } from '../lib/kitchen/kitchen-machine';
+import type { KitchenState } from '../lib/kitchen/kitchen-machine';
 import type { KitchenDir } from '../lib/kitchen/kitchen-protocol';
 import { KitchenClickWalk, KitchenPointer, kitchenCellAt, kitchenClickTarget } from './input/kitchen-click-walk';
 import type { KitchenClickTarget } from './input/kitchen-click-walk';
@@ -66,15 +67,25 @@ export class KitchenClickControl {
     /** The station cell a press is down on (-1 for the floor), null with no press down. */
     private downOn: number | null = null;
     /**
-     * A walk that has stopped by the station it was for, waiting for the
-     * machine's own chef to stand still there before the station is used.
+     * A walk that has stopped where it was going, waiting for the machine's
+     * own chef to stand still there before a station is used.
      * The walk steers off the PREDICTED chef, and a prediction a tick ahead
      * stops it a step short; the press is applied against where the machine
      * has the chef, so it waits for that, and walks the rest if it is short.
      */
-    private settling: { target: Extract<KitchenClickTarget, { kind: 'station' }>; until: number; tries: number } | null = null;
+    private settling: { target: KitchenClickTarget; goal: number; until: number; tries: number } | null = null;
     /** How many times the walk now under way has re-walked a stop the machine left short. */
     private tries = 0;
+    /** The way the walk last asked for. */
+    private lastDir: KitchenDir = 0;
+    /**
+     * A re-walk that is over by the prediction, still holding its last
+     * direction until the machine has the chef there. A walk and the stop
+     * after it that reach the machine in one tick are one order, the stop
+     * (`mv` is superseded), while the prediction counts the step: a slow
+     * device lost the last step that way on every try (e2e 2026-12-25).
+     */
+    private finishing: { target: KitchenClickTarget; goal: number; face: KitchenDir; until: number } | null = null;
 
     private readonly onDown = (pointer: Phaser.Input.Pointer, over: readonly unknown[] = []) => {
         if (over.length > 0) return this.note(`down: over ${over.length} interactive`);
@@ -134,7 +145,7 @@ export class KitchenClickControl {
 
     /** A walk is under way. */
     get walking(): boolean {
-        return this.walk.active;
+        return this.walk.active || this.finishing !== null;
     }
 
     /** The cell the walk ends on, -1 with none. */
@@ -164,6 +175,7 @@ export class KitchenClickControl {
         const at = kitchen.ownChef();
         if (!target || !at) return this.note(`press cell ${cell}: no target or no chef`, false);
         this.settling = null;
+        this.finishing = null;
         this.tries = 0;
         const plan = this.walk.start(grid, at, target);
         this.downOn = target.kind === 'station' ? target.cell : -1;
@@ -185,7 +197,7 @@ export class KitchenClickControl {
      */
     steer(kitchen: KitchenLink, sprint: boolean, nowMs: number): KitchenClickMove | null {
         if (this.settling) return this.settle(kitchen, nowMs);
-        if (!this.walk.active) return null;
+        if (!this.walking) return null;
         if (this.host.clickableKitchen() !== kitchen) {
             this.note(`walk dropped: ${this.host.refusal?.() ?? 'the service stopped taking presses'}`);
             this.cancel();
@@ -194,23 +206,49 @@ export class KitchenClickControl {
         const at = kitchen.ownChef();
         if (!at) return null;
         const state = kitchen.state;
+        if (this.finishing) return this.finish(state, state.chefs[kitchen.self], nowMs);
         const step = Math.floor(chefMoveSpeed(state.appliances, false) * (sprint ? BALANCE.restaurant.chefSprintMult : 1));
         const applied = state.chefs[kitchen.self];
+        const goal = this.walk.goal;
         const result = this.walk.steer(at, Math.floor(step / 2), nowMs, applied ? { x: applied.x, y: applied.y } : at);
         if (!result) return null;
-        if (result.kind === 'walk') return result;
+        if (result.kind === 'walk') {
+            this.lastDir = result.dir;
+            return result;
+        }
         this.hideMarker();
         const target = result.target;
         this.note(`walk ${result.kind} at (${at.x},${at.y})`);
+        if (result.kind === 'arrived' && this.tries > 0 && this.lastDir !== 0) {
+            this.finishing = { target, goal, face: result.face, until: nowMs + SETTLE_MS };
+            return this.finish(state, applied, nowMs);
+        }
         // Arrived, or held short (a station in reach anyway is still used, as
         // the square's walk-ups are): either way the use waits for the machine.
-        if (target.kind === 'station') this.settling = { target, until: nowMs + SETTLE_MS, tries: this.tries };
+        // A floor walk something held short stays where it was held.
+        if (target.kind === 'station' || result.kind === 'arrived') this.settling = { target, goal, until: nowMs + SETTLE_MS, tries: this.tries };
         return { kind: 'stop', face: result.kind === 'arrived' ? result.face : 0 };
     }
 
+    /** Hold a re-walk's last direction until the machine has the chef where it was going, or long enough has passed. */
+    private finish(state: KitchenState, chef: { x: number; y: number } | undefined, nowMs: number): KitchenClickMove {
+        const { target, goal, face, until } = this.finishing!;
+        if (!(chef && this.there(state, chef, target, goal)) && nowMs <= until) return { kind: 'walk', dir: this.lastDir };
+        this.finishing = null;
+        this.settling = { target, goal, until: nowMs + SETTLE_MS, tries: this.tries };
+        return { kind: 'stop', face };
+    }
+
+    /** Is the machine's chef where the walk was going: in reach of the station, or on the floor cell? */
+    private there(state: KitchenState, chef: { x: number; y: number }, target: KitchenClickTarget, goal: number): boolean {
+        const grid = gridOf(state);
+        const cell = chefCell(grid, chef);
+        return target.kind === 'station' ? cellChebyshev(grid, cell, target.cell) <= BALANCE.restaurant.reachCells : cell === goal;
+    }
+
     /**
-     * After a station's walk stopped: once the machine's chef stands still,
-     * use the station if it is in reach, or, once the prediction agrees with
+     * After a walk stopped: once the machine's chef stands still, use the
+     * station if it is in reach (a floor walk is just over), or, once the prediction agrees with
      * it, walk the rest of the way from where the machine has the chef (twice
      * at most). Nothing new to send meanwhile: the stop is out.
      */
@@ -219,20 +257,21 @@ export class KitchenClickControl {
         const state = kitchen.state;
         const chef = state.chefs[kitchen.self];
         if (!chef || this.host.clickableKitchen() !== kitchen || nowMs > settling.until) {
-            this.note('use dropped: the machine never stood the chef still in time');
+            if (settling.target.kind === 'station') this.note('use dropped: the machine never stood the chef still in time');
             this.settling = null;
             return null;
         }
         if (chef.move !== 0) return null;
         const grid = gridOf(state);
-        const inReach = cellChebyshev(grid, chefCell(grid, chef), settling.target.cell) <= BALANCE.restaurant.reachCells;
+        const there = this.there(state, chef, settling.target, settling.goal);
         // Short of it, the walk would steer off a prediction that still counts
         // the steps from before the stop: it "arrives" at once, unwalked, and a
         // slow device spent every retry on that in three frames (e2e 2026-12-24).
         const at = kitchen.ownChef();
-        if (!inReach && at && (at.x !== chef.x || at.y !== chef.y)) return null;
+        if (!there && at && (at.x !== chef.x || at.y !== chef.y)) return null;
         this.settling = null;
-        if (inReach) {
+        if (there) {
+            if (settling.target.kind !== 'station') return null;
             this.note(`use station ${settling.target.cell} from (${chef.x},${chef.y})`);
             this.use(kitchen, settling.target);
         } else if (settling.tries < RETRIES && this.walk.start(grid, chef, settling.target)) {
@@ -246,9 +285,10 @@ export class KitchenClickControl {
 
     /** Drop the walk (a key, the stick, a dialog): the chef stands where the next move read leaves it. */
     cancel(): void {
-        if (this.walk.active || this.settling) this.note('walk canceled');
+        if (this.walking || this.settling) this.note('walk canceled');
         this.walk.cancel();
         this.settling = null;
+        this.finishing = null;
         this.hideMarker();
     }
 

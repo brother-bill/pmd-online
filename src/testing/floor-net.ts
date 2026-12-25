@@ -21,20 +21,23 @@ import { PartySessionService } from '../app/features/multiplayer/services/party-
  * message is JSON, goes through the receiver's own parser and lands a
  * microtask later. `old` is a build from before the Pit's wait (doc 97 §5.3):
  * its parser never heard of the new fields and its presence has no `md`.
+ * `'restock'` is one with the wait, from before Kangaskhan's restock.
  */
 export interface NetClient {
     readonly id: string;
-    readonly old: boolean;
+    readonly old: boolean | 'restock';
     readonly sync: FloorSyncService;
     readonly session: NetSession;
     /** Presence as teammates see it; null once the connection is gone. */
     here: { floor: number; location: 'dungeon' | 'hub' } | null;
 }
 
-/** What of a message a build from before the wait keeps. */
-function forOld<T>(message: T): T {
-    return JSON.parse(JSON.stringify(message), (key, value: unknown) =>
-        ['deciding', 'leave', 'partyLeave'].includes(key) ? undefined : value) as T;
+const RESTOCK_FIELDS = ['restock', 'restocking'];
+const WAIT_FIELDS = ['deciding', 'leave', 'partyLeave', ...RESTOCK_FIELDS];
+
+/** What of a message an older build keeps. */
+function forOld<T>(message: T, unknown: readonly string[]): T {
+    return JSON.parse(JSON.stringify(message), (key, value: unknown) => (unknown.includes(key) ? undefined : value)) as T;
 }
 
 export class NetSession {
@@ -56,7 +59,7 @@ export class NetSession {
     isActive = () => true;
     throwReach = () => 10;
     peers = () => this.net.others(this.selfId).filter(c => c.here).map(c => ({
-        peerId: c.id, name: `Team ${c.id}`, hp: 20, maxHp: 20, ...c.here!, ...(c.old ? {} : { md: 0 }), ssv: 1, hsv: 1,
+        peerId: c.id, name: `Team ${c.id}`, hp: 20, maxHp: 20, ...c.here!, ...(c.old === true ? {} : { md: 0 }), ssv: 1, hsv: 1,
     }));
     peersOnFloor = (floor: number) => this.peers().filter(peer => peer.location === 'dungeon' && peer.floor === floor);
 
@@ -67,7 +70,7 @@ export class NetSession {
         }
     }
     private wire<T>(message: T, to: NetClient): unknown {
-        return to.old ? forOld(message) : JSON.parse(JSON.stringify(message)) as unknown;
+        return to.old ? forOld(message, to.old === 'restock' ? RESTOCK_FIELDS : WAIT_FIELDS) : JSON.parse(JSON.stringify(message)) as unknown;
     }
 
     sendFloorIntent = (envelope: IntentEnvelope): boolean => {
@@ -110,7 +113,7 @@ export class FloorNet {
     }
 
     /** A client on `floor`, its shared floor not started yet (`start`). */
-    add(id: string, floor: number, old = false): NetClient {
+    add(id: string, floor: number, old: NetClient['old'] = false): NetClient {
         const session = new NetSession(id, this);
         const injector = createEnvironmentInjector(
             [FloorSyncService, { provide: PartySessionService, useValue: session }],

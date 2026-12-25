@@ -8,11 +8,12 @@ import type { RescueCompletionResult, RescueJob } from './rescue.service';
 
 /**
  * How long the background retry waits after its `tries`-th request got no
- * answer at all: `retryMs`, doubled each time, never more than `maxRetryMs`.
- * A rescuer over api-time's `rescue-write` throttle (30 rescue writes an
- * hour: claims, starts and completions together) gets a 429 on every try
- * until the hour is up, so retries twenty seconds apart spent twelve more of
- * that budget in four minutes and gave up long before it came back.
+ * usable answer: `retryMs`, doubled each time, never more than `maxRetryMs`.
+ * Twelve retries twenty seconds apart would give up after four minutes of a
+ * dropped connection or an api-time outage; spread out, they last over an
+ * hour. A 429 is retried the same way, but api-time's `rescue-run` throttle
+ * (60 a minute, for starts and completions) clears in a minute, so the first
+ * few retries outlast it.
  */
 export function rescueConfirmBackoffMs(tries: number): number {
     const { retryMs, maxRetryMs } = BALANCE.rescueConfirm;
@@ -107,10 +108,10 @@ export class RescueConfirmService implements OnDestroy {
             //
             // A too-soon is asked again every `retryMs`: the minute is the
             // server's, and short. No answer is asked again further apart
-            // each time (`rescueConfirmBackoffMs`): it may be api-time's
-            // `rescue-write` throttle (30 claims, starts and completions an
-            // hour together, retries included), which a retry every twenty
-            // seconds only spends and never outlasts.
+            // each time (`rescueConfirmBackoffMs`): it may be an outage,
+            // which a retry every twenty seconds would give up on in four
+            // minutes. A 429 from the `rescue-run` throttle lands here too,
+            // and clears in a minute.
             if (result.kind === 'refused' && result.code === 'rescue-too-soon') {
                 this.scheduleRetry(jobId, tries + 1, BALANCE.rescueConfirm.retryMs);
             } else if (result.kind === 'unavailable') {

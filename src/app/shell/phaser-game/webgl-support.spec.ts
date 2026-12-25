@@ -304,6 +304,12 @@ describe('renderFailureReport', () => {
         expect(report.tags['error']).toBeUndefined();
     });
 
+    it('says a running game lost its context, apart from one that never started and off its budget', () => {
+        const report = renderFailureReport({ reason: 'no-webgl', stage: 'lost' }, facts);
+        expect(report.message).toBe('Game stopped drawing: its WebGL context was lost and did not come back');
+        expect(expectedNetworkKind(report.where, report.message)).toBeNull();
+    });
+
     it('no WebGL is an expected kind on the crash budget; a blocked upload is not (2026-12-12)', () => {
         // `expected-network.ts` repeats the message, since `core/` may not import the shell.
         const missing = renderFailureReport({ reason: 'no-webgl', stage: 'probe' }, facts);

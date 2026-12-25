@@ -77,24 +77,24 @@ describe('the looks', () => {
         expect(RENOWN_LOOKS.map(renownStep)).toEqual([10, 40, 100, 250]);
         expect(openRenownLooks(9)).toEqual([]);
         expect(openRenownLooks(10)).toEqual(['flags']);
-        expect(openRenownLooks(99)).toEqual(['flags', 'sash']);
+        expect(openRenownLooks(99)).toEqual(['flags', 'medal']);
         expect(openRenownLooks(250)).toEqual([...RENOWN_LOOKS]);
-        expect([0, 10, 40, 100, 250].map(nextRenownLook)).toEqual(['flags', 'sash', 'fans', 'laurel', null]);
+        expect([0, 10, 40, 100, 250].map(nextRenownLook)).toEqual(['flags', 'medal', 'fans', 'laurel', null]);
     });
 
     it('say which one a gain just opened', () => {
         expect(renownLookOpened(8, 9)).toBeNull();
         expect(renownLookOpened(9, 10)).toBe('flags');
         expect(renownLookOpened(10, 20)).toBeNull();
-        expect(renownLookOpened(38, 43)).toBe('sash');
+        expect(renownLookOpened(38, 43)).toBe('medal');
         expect(renownLookOpened(245, 255)).toBe('laurel');
     });
 
     it('owe the two worn pieces from their numbers on', () => {
         expect(renownMilestones(39)).toEqual([]);
-        expect(renownMilestones(40)).toEqual(['colosseum-sash']);
-        expect(renownMilestones(249)).toEqual(['colosseum-sash']);
-        expect(renownMilestones(250)).toEqual(['colosseum-sash', 'colosseum-laurel']);
+        expect(renownMilestones(40)).toEqual(['colosseum-medal']);
+        expect(renownMilestones(249)).toEqual(['colosseum-medal']);
+        expect(renownMilestones(250)).toEqual(['colosseum-medal', 'colosseum-laurel']);
     });
 });
 

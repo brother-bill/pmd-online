@@ -1,11 +1,10 @@
 {
-  "checkedOn": "2026-12-24",
+  "checkedOn": "2026-12-25",
   "base": "https://assets.tahatime.com",
   "keys": [
     "feature/cafe/v2/cafe-art.json",
     "feature/cafe/v2/cafe-art.png",
     "feature/cafe/v2/facade.png",
-    "feature/cafe/v2/ui/emblem_32.png",
     "feature/cafe/v2/ui/hud_icon_coin.png",
     "feature/cafe/v2/ui/hud_icon_crate.png",
     "feature/cafe/v2/ui/hud_icon_flame.png",

@@ -381,6 +381,8 @@ export interface FloorSimState {
      * client says so again to a new host (`FloorSyncService`).
      */
     deciding?: string[];
+    /** Those of `deciding` whose open choice is Kangaskhan's restock (doc 104 §6), so the wait's words fit. */
+    restocking?: string[];
     /** The party's word on leaving this floor, once a vote here is over (`PartyLeave`). */
     partyLeave?: PartyLeave;
     reinforcements: EnemyReinforcement[];
@@ -580,19 +582,26 @@ export function isDeciding(state: FloorSimState, peerId: string): boolean {
     return state.deciding?.includes(peerId) ?? false;
 }
 
+/** Is that open decision Kangaskhan's restock (doc 104 §6)? */
+export function isRestocking(state: FloorSimState, peerId: string): boolean {
+    return isDeciding(state, peerId) && (state.restocking?.includes(peerId) ?? false);
+}
+
 /** Peers of this floor with a move decision open: whoever the party waits for. */
 export function decidingPeers(state: FloorSimState): string[] {
     return (state.deciding ?? []).filter(peerId => state.peers[peerId] !== undefined);
 }
 
-/** `state` with this peer's move decision open or closed; no key at all when nobody has one. */
-function withDeciding(state: FloorSimState, peerId: string, open: boolean): FloorSimState {
-    if (isDeciding(state, peerId) === open) return state;
+/** `state` with this peer's decision open (a move, or a `restock`) or closed; no key at all when nobody has one. */
+function withDeciding(state: FloorSimState, peerId: string, open: boolean, restock: boolean): FloorSimState {
     const next = { ...state };
-    const deciding = (state.deciding ?? []).filter(id => id !== peerId);
-    if (open) deciding.push(peerId);
-    if (deciding.length > 0) next.deciding = deciding;
-    else delete next.deciding;
+    for (const [key, on] of [['deciding', open], ['restocking', open && restock]] as const) {
+        const listed = state[key] ?? [];
+        if (listed.includes(peerId) === on) continue;
+        const peers = on ? [...listed, peerId] : listed.filter(id => id !== peerId);
+        if (peers.length > 0) next[key] = peers;
+        else delete next[key];
+    }
     return next;
 }
 
@@ -1733,7 +1742,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             if (body.deciding !== undefined || body.leave !== undefined) {
                 // Not about the stairs (`FloorEventBody`). A departure is
                 // final: nothing takes `go` back for the place it left.
-                const flagged = body.deciding === undefined ? next : withDeciding(next, body.peerId, body.deciding);
+                const flagged = body.deciding === undefined ? next : withDeciding(next, body.peerId, body.deciding, body.restock === true);
                 return body.leave === undefined || (flagged.partyLeave?.go && flagged.partyLeave.from === body.leave.from)
                     ? flagged
                     : { ...flagged, partyLeave: { ...body.leave } };
@@ -1843,7 +1852,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             delete intentSeen[body.peerId];
             return {
                 // A player who is gone holds nobody (doc 97 §5.3).
-                ...withDeciding(next, body.peerId, false),
+                ...withDeciding(next, body.peerId, false, false),
                 peers,
                 intentSeen,
                 trapReports,

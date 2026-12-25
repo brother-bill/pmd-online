@@ -999,9 +999,10 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 int(v, 1, Number.MAX_SAFE_INTEGER),
             );
             const deciding = optional(raw['deciding'], flag);
+            const restock = optional(raw['restock'], flag);
             const leave = optional(raw['leave'], partyExit);
             const note = optional(raw['note'], moveWaitNote);
-            if (bad(note)) return null;
+            if (bad(note) || bad(restock)) return null;
             if (waiting === null || bad(floor) || bad(transitionId) || bad(deciding) || bad(leave)) return null;
             return {
                 kind: 'stairsWait',
@@ -1009,6 +1010,7 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 floor: floor ?? undefined,
                 transitionId: transitionId ?? undefined,
                 ...(deciding !== undefined ? { deciding } : {}),
+                ...(restock !== undefined ? { restock } : {}),
                 ...(note !== undefined ? { note } : {}),
                 ...(leave !== undefined ? { leave } : {}),
             };
@@ -1537,9 +1539,10 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 int(v, 1, Number.MAX_SAFE_INTEGER),
             );
             const deciding = optional(raw['deciding'], flag);
+            const restock = optional(raw['restock'], flag);
             const leave = optional(raw['leave'], partyLeave);
             const note = optional(raw['note'], moveWaitNote);
-            if (bad(note)) return null;
+            if (bad(note) || bad(restock)) return null;
             if (!peerId || waiting === null || bad(transitionId) || bad(deciding) || bad(leave)) return null;
             return {
                 kind: 'peerAtStairs',
@@ -1547,6 +1550,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 waiting,
                 transitionId: transitionId ?? undefined,
                 ...(deciding !== undefined ? { deciding } : {}),
+                ...(restock !== undefined ? { restock } : {}),
                 ...(note !== undefined ? { note } : {}),
                 ...(leave !== undefined ? { leave } : {}),
             };
@@ -2281,8 +2285,9 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     // Who has a move decision open, and whether the party is waiting to leave
     // (doc 97 §5.3): a joiner waits for the same players. Absent is nobody.
     const deciding = optional(raw['deciding'], v => list(v, MAX_PEERS_IN_SNAPSHOT, entry => id(entry)));
+    const restocking = optional(raw['restocking'], v => list(v, MAX_PEERS_IN_SNAPSHOT, entry => id(entry)));
     const leaving = optional(raw['partyLeave'], partyLeave);
-    if (bad(deciding) || bad(leaving)) return null;
+    if (bad(deciding) || bad(restocking) || bad(leaving)) return null;
     const freeMoves = optional(raw['freeMoves'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
     const enemies = optional(raw['enemies'], v => map(v, MAX_ENEMY_IDS, enemyState));
     const escorts = optional(raw['escorts'], v =>
@@ -2376,6 +2381,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (atStairs !== undefined) state.atStairs = atStairs;
     if (stairsTransitions !== undefined) state.stairsTransitions = stairsTransitions;
     if (deciding !== undefined && deciding.length > 0) state.deciding = [...new Set(deciding)];
+    if (restocking !== undefined) state.restocking = restocking;
     if (leaving !== undefined) state.partyLeave = leaving;
     if (freeMoves !== undefined) state.freeMoves = freeMoves;
     if (enemies !== undefined) state.enemies = enemies;

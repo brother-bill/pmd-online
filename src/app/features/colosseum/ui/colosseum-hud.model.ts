@@ -8,6 +8,9 @@ import type {
 } from '../lib/colosseum-types';
 import type { DailyAttempt, DailyResult } from '../lib/colosseum-daily';
 import type { DailyStanding } from '../lib/colosseum-daily-board';
+import type { RenownLook } from '../lib/colosseum-renown';
+import type { RenownGain } from '../services/colosseum-renown.service';
+import { wardrobeKey } from '../../../shared/config/accessories.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { kitTotals, type KitTotals } from '../lib/colosseum-kit';
 import { kitReinforcements } from '../lib/colosseum-kit-effects';
@@ -361,4 +364,29 @@ export function tugShare(red: SideStrength, blue: SideStrength): number {
     const r = red.maxHp > 0 ? red.hp / red.maxHp : 0;
     const b = blue.maxHp > 0 ? blue.hp / blue.maxHp : 0;
     return r + b > 0 ? r / (r + b) : 0.5;
+}
+
+// ─── Renown (doc 64 §17.4) ────────────────────────────────────────────────
+
+/** What each look is called. The two that are worn go by their wardrobe names. */
+export const RENOWN_LOOK_KEYS: Readonly<Record<RenownLook, string>> = {
+    flags: 'story.colosseum.renown.flags',
+    medal: wardrobeKey('arena-medal'),
+    fans: 'story.colosseum.renown.fans',
+    laurel: wardrobeKey('champion-laurel'),
+};
+
+/** What a won bout did for the player's Renown, in words. */
+export interface RenownGainWords {
+    /** "+3 Renown". */
+    gain: string;
+    /** "New: Arena Medal", when the win opened a look. */
+    opened: string | null;
+}
+
+export function renownGainWords(t: ColosseumT, { points, opened }: RenownGain): RenownGainWords {
+    return {
+        gain: t('story.colosseum.renown.gain', { points }),
+        opened: opened && t('story.colosseum.renown.opened', { look: t(RENOWN_LOOK_KEYS[opened]) }),
+    };
 }

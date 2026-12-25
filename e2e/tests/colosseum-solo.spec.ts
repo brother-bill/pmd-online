@@ -30,8 +30,9 @@ import { BALANCE } from '@pmd-app/shared/config/balance.config';
  *   plays out, held on the pause key (P) while it is looked at: it starts
  *   at 1×, the default, and 3× is pressed for the rest of it;
  * - the settle is the sealed winner, once: a win's prize into the purse, a
- *   loss's heart, carried Poké untouched; Continue moves the run on to the
- *   recruit, and the one new Pokémon joins the army;
+ *   loss's heart, carried Poké untouched, and a win says its Renown (doc
+ *   64 §17); Continue moves the run on to the recruit, and the one new
+ *   Pokémon joins the army;
  * - the Kit and Log panels open and close on their real keys (K, L), and the
  *   log still holds the bout after it ends;
  * - How to play opens the Journal on the wiki's Colosseum section (a lazy
@@ -74,10 +75,11 @@ interface ColosseumView {
     sealedWinner: string | null;
 }
 
-/** The entry fee, bout 1's prize and the hearts a run starts with, read from the tuning so a retune cannot strand them. */
+/** The entry fee, bout 1's prize and Renown, and the hearts a run starts with, read from the tuning so a retune cannot strand them. */
 const ENTRY_FEE = BALANCE.colosseum.entryFee;
 const BOUT_1_PRIZE = BALANCE.colosseum.prizes[0]!;
 const HEARTS = BALANCE.colosseum.hearts;
+const BOUT_1_RENOWN = BALANCE.colosseum.renownPerBout[0]!;
 
 const colosseum = (page: Page): Promise<ColosseumView | null> =>
     page.evaluate(() => (window as any).__pmdTestApi.colosseumState());
@@ -242,6 +244,8 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
         expect(settled.run!.purse).toBe(outcome === 'win' ? BOUT_1_PRIZE : 0);
         expect(settled.run!.hearts).toBe(outcome === 'lose' ? HEARTS - 1 : HEARTS);
         expect(settled.money).toBe(carriedBefore - ENTRY_FEE);
+        // A win says the Renown it earned; a loss or a draw says none (doc 64 §17).
+        await expect(result.getByTestId('colosseum-result-renown')).toHaveText(outcome === 'win' ? [`+${BOUT_1_RENOWN} Renown`] : []);
 
         // ── the log keeps the bout after it ends ──
         await page.keyboard.press('l');

@@ -306,7 +306,7 @@ describe('wild recruitment (doc 03 ¬ß3, recruitment.ts, wiki "Recruiting")', () 
         const engine = flat(methodBody(source('features/dungeon/lib/turn-system/turn-engine.ts'), 'private async tryWildRecruit('));
         expect(engine).toContain('const roll = gameplayRng(); if (!candidate.shiny && roll >= chance) return;');
         const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
-        expect(scene).toMatch(/moves: recruit\.moves, shiny: recruit\.shiny === true, (?:\.\.\.\([^)]*\), )?origin: 'wild',/);
+        expect(scene).toMatch(/moves: recruit\.moves, shiny: recruit\.shiny === true, (?:\.\.\.\([^)]*\), )*origin: 'wild',/);
     });
 
     it("the spawn finder's best rate is the engine's best build, rank and item read off the tables", () => {
@@ -523,7 +523,7 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok√
         expect(oneIn(BALANCE.shinySpawnChance)).toBe('1 in 1,024');
     });
 
-    it('a beaten shiny boss always asks and joins shiny (wiki SHINY_TABLE, #5810), and Pit wilds never join', () => {
+    it('a beaten shiny boss always asks and joins shiny (wiki SHINY_TABLE, #5810), and in the Pit only a shiny wild does', () => {
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
         expect(recruit).toContain('if (!shiny && bossRecruitRoll(this.host.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;');
         expect(flat(source('features/dungeon/scenes/boss-recruit-offer.ts'))).toContain('...(shiny ? { shiny: true } : {}),');
@@ -532,7 +532,9 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok√
         expect(flat(source('features/dungeon/scenes/boss-floor.ts'))).toContain('if (!isSwarm && i === 0) this.shinySlots = bossShiny ? [0] : [];');
         expect(SHINY_TABLE.rows[1][2]).toContain('always asks to join');
         const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
-        expect(scene).toContain('this.run.isPit() || this.run.isDojo() || this.run.isTutorial?.() ? undefined');
+        expect(scene).toContain('this.run.isDojo() || this.run.isTutorial?.() ? undefined');
+        expect(scene).toContain('this.turnEngine.onlyShiniesJoin = this.run.isPit();');
+        expect(SHINY_TABLE.rows[0][2]).toContain('In the Pit, only a shiny one asks');
     });
 });
 

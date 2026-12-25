@@ -69,15 +69,15 @@ describe('ColosseumRenownService (doc 64 §17)', () => {
         return service;
     }
 
-    it('ships switched off', () => {
-        expect(shipped).toBe(false);
+    it('ships switched on', () => {
+        expect(shipped).toBe(true);
     });
 
     it('reads the points, the open looks, the next one and the choices, and writes nothing', async () => {
         saved({ points: 120, flags: 'violet', fans: true });
         const service = await entered();
         expect(service.points()).toBe(120);
-        expect(service.openLooks()).toEqual(['flags', 'sash', 'fans']);
+        expect(service.openLooks()).toEqual(['flags', 'medal', 'fans']);
         expect(service.nextLook()).toBe('laurel');
         expect(service.flags()).toBe('violet');
         expect(service.fans()).toBe(true);
@@ -99,9 +99,9 @@ describe('ColosseumRenownService (doc 64 §17)', () => {
         grantMilestone.mockRejectedValueOnce(failure);
         const service = await entered();
         await vi.waitFor(() => expect(reported).toHaveBeenCalledWith('colosseum-renown/grant', failure));
-        expect(grantMilestone.mock.calls.flat()).toEqual(['colosseum-sash', 'colosseum-laurel']);
+        expect(grantMilestone.mock.calls.flat()).toEqual(['colosseum-medal', 'colosseum-laurel']);
         await service.enter();
-        expect(grantMilestone.mock.calls.flat()).toEqual(['colosseum-sash', 'colosseum-laurel', 'colosseum-sash', 'colosseum-laurel']);
+        expect(grantMilestone.mock.calls.flat()).toEqual(['colosseum-medal', 'colosseum-laurel', 'colosseum-medal', 'colosseum-laurel']);
         expect(reported).toHaveBeenCalledTimes(1);
     });
 

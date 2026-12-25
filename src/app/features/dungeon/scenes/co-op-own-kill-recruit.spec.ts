@@ -274,7 +274,7 @@ describe("a non-host's own ordered KO settles the recruit roll and the Collector
         expect(offers).toHaveLength(1);
     });
 
-    it('(f) with onWildRecruit unset (the Pit, the dojo, a seeded run) nothing is offered', async () => {
+    it('(f) with onWildRecruit unset (the dojo, a seeded run) nothing is offered', async () => {
         const draws = vi.fn(() => 0);
         setGameplayRng(draws);
         const { clock, scene, engine } = harness({ recruits: false });

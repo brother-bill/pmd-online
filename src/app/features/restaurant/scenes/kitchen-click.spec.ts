@@ -242,6 +242,49 @@ describe('KitchenClickControl', () => {
         expect(control.pointer.take()).toMatchObject({ interact: true, aimAt: at(1, 1) });
     });
 
+    /** Two frames to a tick, and the prediction counts a step the moment a direction is held: only the last order before the tick lands. */
+    function steerSlowly(control: KitchenClickControl, service: ReturnType<typeof fakeLink>, press: () => void, done: () => boolean) {
+        const applied = () => ({ x: service.state.chefs[0].x, y: service.state.chefs[0].y });
+        let ahead = { x: 0, y: 0 };
+        (service.link as { ownChef: () => { x: number; y: number } }).ownChef = () => ({ x: applied().x + ahead.x, y: applied().y + ahead.y });
+        press();
+        for (let frame = 1; frame <= 80 && !done(); frame++) {
+            const step = control.steer(service.link, false, frame * 25);
+            const order: KitchenIntent = { kind: 'mv', d: step?.kind === 'walk' ? step.dir : 0, x: 0, y: 0 };
+            const next = stepKitchen(service.state, [{ c: 0, q: 10_000 + frame, i: order }]).chefs[0];
+            ahead = { x: next.x - applied().x, y: next.y - applied().y };
+            if (frame % 2 === 0) {
+                service.apply([order]);
+                ahead = { x: 0, y: 0 };
+            }
+        }
+    }
+
+    it.each([
+        ['straight up to it', 410, 1200],
+        ['on the diagonal', 872, 1136],
+    ])('a slow device does not lose the last step to a station: %s (e2e 2026-12-25)', (_name, x, y) => {
+        const start = kitchenAt(2, 3);
+        Object.assign(start.chefs[0], { x, y });
+        const { control, fire, service } = mount(start);
+        steerSlowly(control, service, () => fire('pointerdown', px(1, 1)), () => control.trace.some(line => line.startsWith('use station')));
+        expect(control.trace.filter(line => line.endsWith('given up'))).toEqual([]);
+        expect(control.pointer.take()).toMatchObject({ interact: true, aimAt: at(1, 1) });
+    });
+
+    it.each([
+        ['straight down to it', 424, 720],
+        ['straight across to it', 788, 1072],
+    ])('a slow device does not lose the last step to a floor cell either: %s (e2e 2026-12-25)', (_name, x, y) => {
+        const start = kitchenAt(2, 3);
+        Object.assign(start.chefs[0], { x, y });
+        const { control, fire, service } = mount(start);
+        const cell = () => at(Math.floor(service.state.chefs[0].x / U), Math.floor(service.state.chefs[0].y / U));
+        steerSlowly(control, service, () => fire('pointerdown', px(1, 4)), () => false);
+        expect(cell()).toBe(at(1, 4));
+        expect(control.walking).toBe(false);
+    });
+
     it("from where the e2e's pace samples left the chef (744, 948), facing left, a click on day 1's steak crate takes a steak", () => {
         // Day 1 of a Solo run in the Open Kitchen cooks steak alone, from one crate.
         const s = initKitchen({

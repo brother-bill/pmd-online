@@ -25,6 +25,7 @@ import {
     initialFloorState,
     isAtStairs,
     isDeciding,
+    isRestocking,
     isDowned,
     isItemClaimed,
     isSparring,
@@ -2129,6 +2130,7 @@ export class FloorSyncService {
         this.onShopDebtSettled = undefined;
         this.stairsTransitionSeq = 0;
         this.moveDecision = false;
+        this.restockOpen = false;
         this.leaveAsked = null;
         this.leaveNotBefore = 0;
         if (this.leaveGraceTimer) clearTimeout(this.leaveGraceTimer);
@@ -2548,6 +2550,8 @@ export class FloorSyncService {
 
     /** Do we have a move decision open, as the scene last said? */
     private moveDecision = false;
+    /** …and is it Kangaskhan's restock rather than a move (doc 104 §6)? */
+    private restockOpen = false;
     /** Which part of this floor number we stand in (`PartyExit.from`): 0 the floor, else a detour room. */
     private place = 0;
     /** The stairs our own finished vote was for, while it waits on the host's word. */
@@ -2594,9 +2598,15 @@ export class FloorSyncService {
         return host === undefined || host.md !== undefined;
     }
 
-    /** Our move decision opened or closed. */
-    setMoveDecision(open: boolean): void {
+    /** Is this peer's open decision Kangaskhan's restock (doc 104 §6)? A host from before it says a move. */
+    peerRestocks(peerId: string): boolean {
+        return this.state !== null && isRestocking(this.withQueued(this.state), peerId);
+    }
+
+    /** Our move decision opened or closed; `restock`: it is Kangaskhan's restock. */
+    setMoveDecision(open: boolean, restock = false): void {
         this.moveDecision = open;
+        this.restockOpen = open && restock;
         this.restateExit();
     }
 
@@ -2604,7 +2614,7 @@ export class FloorSyncService {
     noteMoveWait(note: MoveWaitNote): void {
         if (!this.state || this.dropsActions() || !this.partyLeavesTogether()) return;
         const waiting = isAtStairs(this.withQueued(this.state), this.session.selfId);
-        this.sendExitWord({ kind: 'stairsWait', waiting, floor: this.state.floor, deciding: true, note });
+        this.sendExitWord({ kind: 'stairsWait', waiting, floor: this.state.floor, ...this.decisionSaid(), note });
     }
 
     /** Our copy of the stairs vote is over: ask the host whether the party may leave. */
@@ -2618,12 +2628,18 @@ export class FloorSyncService {
         if (!this.state || this.dropsActions() || !this.partyLeavesTogether()) return;
         const state = this.withQueued(this.state);
         const about = { kind: 'stairsWait', waiting: isAtStairs(state, this.session.selfId), floor: state.floor } as const;
-        if (isDeciding(state, this.session.selfId) !== this.moveDecision) {
-            this.sendExitWord({ ...about, deciding: this.moveDecision });
+        const self = this.session.selfId;
+        if (isDeciding(state, self) !== this.moveDecision || isRestocking(state, self) !== this.restockOpen) {
+            this.sendExitWord({ ...about, ...this.decisionSaid() });
         }
         if (this.leaveAsked !== null && !this.leaveFromHere(state)) {
             this.sendExitWord({ ...about, leave: { secret: this.leaveAsked, from: this.place } });
         }
+    }
+
+    /** Our open decision as a message says it. */
+    private decisionSaid(): { deciding: boolean; restock?: true } {
+        return { deciding: this.moveDecision, ...(this.restockOpen ? { restock: true as const } : {}) };
     }
 
     private sendExitWord(intent: Extract<FloorIntent, { kind: 'stairsWait' }>): void {

@@ -198,8 +198,11 @@ export function paintGuildBanner(shapeCell: ArrayLike<number>, emblem: GuildEmbl
 /** The banner's picture, or null before the emblem's strips have loaded (or when a canvas cannot be read back). */
 export function guildBannerCanvas(sheet: Pick<GuildEmblemSheetService, 'cell'>, emblem: GuildEmblem): HTMLCanvasElement | null {
     const cell = sheet.cell('shapes', GUILD_EMBLEM_SHAPES.indexOf(emblem.shape), CELL_PX);
-    if (!cell) return null;
-    const art = paintGuildBanner(cell, emblem);
+    return cell && pixelArtCanvas(paintGuildBanner(cell, emblem));
+}
+
+/** `art` as a canvas of its own size; null where there is no 2D canvas. */
+export function pixelArtCanvas(art: PixelArt): HTMLCanvasElement | null {
     const canvas = document.createElement('canvas');
     canvas.width = art.width;
     canvas.height = art.height;

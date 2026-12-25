@@ -456,7 +456,7 @@ export interface JoinAttemptDiagnostics {
     sockets: RelaySocketState[] | null;
     /** What each relay did for this room; null when the sockets could not be read. */
     signaling?: SignalingFacts | null;
-    turn: 'ok' | 'unconfigured' | 'signed-out' | 'timeout' | 'error' | null;
+    turn: 'ok' | 'unconfigured' | 'signed-out' | 'consent-required' | 'banned' | 'timeout' | 'error' | null;
     connectedPeers: number;
     failure: RecordedJoinFailure | null;
     observerAvailable: boolean;

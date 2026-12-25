@@ -1579,6 +1579,21 @@ export const PIT_KEEPER_BULLETS: readonly string[] = BALANCE.pitRest.enabled
     : [];
 
 /**
+ * The Pit's restock, and what a resumed run leaves in town (doc 104 §6): how
+ * often, never which floor. None while the bag limits are off.
+ */
+export function pitRestockBullets(): string[] {
+    if (!BALANCE.bagLimits.enabled) return [];
+    const every = BALANCE.pitRest.restockEveryFloors;
+    return [
+        ...(BALANCE.pitRest.enabled
+            ? [`Past floor ${every} there is one restock in every ${every} floors. On one of the rest floors there, Kangaskhan stands beside Electivire and lets each player fill each item back up to one stack from their own storage, the most a new run sets out with, and put in as much as storage holds. A bag that has found more than a stack keeps it all, and only gets no more. What you store frees bag slots for what you take. You pick everything first and confirm once.`]
+            : []),
+        'If you rest and leave a Pit run, it keeps the bag it had. A resumed Pit run does not bring in what is in your town bag.',
+    ];
+}
+
+/**
  * The Pit's mini bosses (doc 103 §2), opening on the panel's own line. None
  * while they are off.
  */
@@ -1810,6 +1825,18 @@ export const COLOSSEUM_END_TABLE: WikiTable = {
         ['Final lost', 'You lose the Final without the bet, with a heart left.', 'The purse.'],
         ['Out of hearts', 'You lose your last heart.', `${percent(COLOSSEUM.bustKeepShare)} of the purse, rounded down.`],
         ['Called off', 'An update changed the card during your run.', 'The purse and the entry fee.'],
+    ],
+};
+
+/** The four looks Renown opens, in the order they open. */
+export const COLOSSEUM_RENOWN_TABLE: WikiTable = {
+    caption: 'What Renown opens. Each look is yours for good.',
+    headings: ['Renown', 'Look', 'What it is'],
+    rows: [
+        [String(COLOSSEUM.renownSteps.flags), 'Flag colors', 'Pick the color of the flags around your arena.'],
+        [String(COLOSSEUM.renownSteps.medal), 'Arena Medal', 'A necklace piece for your Pokémon. Put it on in the Wardrobe.'],
+        [String(COLOSSEUM.renownSteps.fans), 'Your starter’s fans', 'A block of your starter’s species in the front seats of your arena. Turn them on or off.'],
+        [String(COLOSSEUM.renownSteps.laurel), 'Champion’s Laurel', 'A hat for your Pokémon. Put it on in the Wardrobe.'],
     ],
 };
 
@@ -2417,7 +2444,7 @@ export const SHINY_TABLE: WikiTable = {
     headings: ['Where', 'Odds', 'Can you keep it?'],
     rows: [
         ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
-            'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
+            'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. In the Pit, only a shiny one asks: it goes to your storage, at the level of the dungeon that floor copies.'],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
             'Yes. A shiny boss you beat always asks to join, and it stays shiny, even if you already have that boss. In a party, a teammate who already has it is not asked. In a group boss, only the shiny ones ask.'],
         ['A legendary or mythical Pokémon in a dungeon, wild or as its boss', oneIn(BALANCE.legendaryShinyChance),
@@ -2643,6 +2670,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...PIT_PICKER_BULLETS,
                 ...PIT_REST_BULLETS,
                 ...PIT_KEEPER_BULLETS,
+                ...pitRestockBullets(),
                 ...pitMiniBossBullets(),
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
@@ -3171,7 +3199,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Only your leader’s held item counts. A Friend Bow on your partner does nothing for recruiting.',
                 `${listAnd([...RECRUIT_ALWAYS])} always join.`,
                 ...RECRUIT_FLAT.length > 0 ? [`${listAnd(RECRUIT_FLAT.map(row => row.species))} join at a flat ${listOr([...new Set(RECRUIT_FLAT.map(row => percent(row.rate)))])} that no bonus changes.`] : [],
-                `No Pokémon asks to join in the ${PIT_NAME}, the dojo or the tutorial, or while your roster holds ${commas(BALANCE.rosterCap)} Pokémon.`,
+                `In the ${PIT_NAME}, only a shiny wild Pokémon asks to join. It goes to your storage, at the level of the dungeon that floor copies, or the level you met it at if that is lower.`,
+                `No Pokémon asks to join in the dojo or the tutorial, or while your roster holds ${commas(BALANCE.rosterCap)} Pokémon.`,
             ], table: RECRUIT_FACTOR_TABLE, links: [RECRUIT_EOS_SOURCE] },
             { title: 'Gummis and IQ', paragraphs: [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
@@ -3678,6 +3707,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/colosseum/lib/colosseum-kit.ts',
             'src/app/features/colosseum/lib/colosseum-opponents.ts',
             'src/app/features/colosseum/lib/colosseum-own.ts',
+            'src/app/features/colosseum/lib/colosseum-renown.ts',
         ],
         topics: [
             // What How to play opens on (doc 64, finding 11): at most 90 words, held by the spec.
@@ -3729,6 +3759,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The most one run can pay is ${commas(COLOSSEUM_RUN_CEILING)} P.`,
                 `You may win ${commas(COLOSSEUM.dailyNetWinCap)} Poké a game day, net of fees. Then the gate closes until the next day.`,
             ], table: COLOSSEUM_END_TABLE },
+            ...(COLOSSEUM.renownOpen ? [{ title: 'Renown', paragraphs: [
+                `Every bout you win earns Renown: ${COLOSSEUM.renownPerBout.slice(0, FINAL_BOUT).map((points, bout) => `${points} for bout ${bout + 1}`).join(', ')}, and ${COLOSSEUM.renownPerBout[FINAL_BOUT]} for the Final. The Daily Card earns it too.`,
+                'Renown only goes up. You never spend it, and losing a bout or cashing out takes none away.',
+                'It opens four looks, each by itself when you reach its number. They are only for show: Renown never makes your army stronger and never pays Poké.',
+                'The Renown button on the arena’s start panel shows what you have, and is where you choose your flags and your fans.',
+            ], table: COLOSSEUM_RENOWN_TABLE }] : []),
             { title: 'The Daily Card', paragraphs: [
                 'Marowak posts one Daily Card a game day, the same for every player. The opponents, the starters, the offers and the way each bout rolls are all shared, so the same choices give the same result.',
                 `You get one attempt a day. The rest is as in a normal run: ${commas(COLOSSEUM.entryFee)} Poké to enter, the same prizes, cash out and Final bet. What you win counts toward the same ${commas(COLOSSEUM.dailyNetWinCap)} Poké daily limit, and once you reach the limit the Daily Card is closed too.`,

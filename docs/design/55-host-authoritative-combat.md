@@ -444,7 +444,7 @@ As built (ticket 7):
   doc 88 §5) with the local leader, as `defeatEntity` orders them.
   Once per enemy per floor; a boss, an empty roster (a trap, a status, the
   weather, an Aftermath splash) and the snapshot back-stop roll nothing, and
-  `onWildRecruit` alone still gates the recruit (the Pit, the dojo, seeded
+  `onWildRecruit` alone still gates the recruit (in the Pit all but a shiny, doc 03 §3; the dojo, seeded
   runs). The host's own strike kills roll in `defeatEntity` and never come
   this way; its own thrown-item kills do (`ownThrowKills`) and now roll as
   a solo throw kill does. No protocol change: recruitment stays the KO'ing

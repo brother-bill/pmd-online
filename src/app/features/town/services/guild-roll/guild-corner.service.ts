@@ -1,25 +1,28 @@
 import { Injectable, inject } from '@angular/core';
-import type { GuildCard } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
 import { cornerGuildmates, type CornerGuildmate } from '../../lib/guild-corner/guild-corner';
+import type { GuildLampRow, PennantGuildCard } from '../../lib/guild-corner/guild-lamps.contract';
 import { GuildHomesService, type GuildHomesView } from './guild-homes.service';
 import { GuildRollService } from './guild-roll.service';
 import { hiddenGuildmates } from './hidden-guildmates';
 
 /** The player's Guild's corner as it should stand now. */
 export interface GuildCornerView {
-    readonly guild: GuildCard;
+    /** With its pennants (idea 2), when api-time sends them. */
+    readonly guild: PennantGuildCard;
     readonly guildmates: readonly CornerGuildmate[];
     /** The Guild's home of the week (idea 6); null when there is none, or none known. */
     readonly weekHome: GuildHomesView['week'];
+    /** This week's row of lamps (idea 2); null when there is none, or none known. */
+    readonly lamps: GuildLampRow | null;
 }
 
 /**
  * What the hall's Guild corner shows (doc 102 §4 idea 1): the player's own
- * Guild as `GuildRollService.mine` holds it, today's guildmates, and whose
- * home is the home of the week.
+ * Guild as `GuildRollService.mine` holds it, today's guildmates, whose
+ * home is the home of the week, and the week's lamps.
  *
  * A guildmate the player has blocked or muted is never one of them. So
  * nobody stands there until the block list has been read, and a block, a
@@ -48,11 +51,13 @@ export class GuildCornerService {
      * frame and redraws only on a new one.
      */
     view(day: string): GuildCornerView | null {
-        const guild = this.guilds.mine()?.membership?.guild ?? null;
+        const membership = this.guilds.mine()?.membership;
+        const guild = membership?.guild ?? null;
+        const lamps = membership?.lamps ?? null;
         const blocks = this.friends.blocks();
         const selfId = this.auth.user()?.id ?? null;
         const weekHome = this.homes.view()?.week ?? null;
-        const key = [guild, blocks, selfId, day, weekHome, this.chat.mutesKey()];
+        const key = [guild, blocks, selfId, day, weekHome, lamps, this.chat.mutesKey()];
         if (this.memo?.key.every((value, i) => value === key[i])) return this.memo.view;
         let view: GuildCornerView | null = null;
         if (guild) {
@@ -65,6 +70,7 @@ export class GuildCornerService {
                     hidden: hiddenGuildmates(blocks, this.chat),
                 }),
                 weekHome,
+                lamps,
             };
         }
         this.memo = { key, view };

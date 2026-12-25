@@ -36,7 +36,9 @@ type SendState = 'idle' | 'sending' | 'failed' | 'outdated';
  * until api-time has recorded it: a failure is said in the status line
  * (`role="status"`) and Accept can be pressed again. Stay offline, Escape,
  * the pad's B and the backdrop all decline, and declining changes nothing:
- * the player keeps playing offline.
+ * the player keeps playing offline. Over a party room that is already open
+ * (`OnlineConsentService.askForOpenRoom`) only the two buttons answer it, and
+ * Stay offline leaves the party.
  */
 @Component({
     selector: 'app-online-consent-dialog',

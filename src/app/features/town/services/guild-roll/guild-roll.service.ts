@@ -1,16 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
-    GuildCardSchema,
     GuildRollPageSchema,
-    MyGuildResponseSchema,
     pmdGuilds,
     pmdHome,
     type FoundGuildRequest,
     type GuildCard,
     type GuildRollPage,
     type GuildSummary,
-    type MyGuildResponse,
 } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -18,6 +15,12 @@ import { pmdCall, type PmdCallSend } from '../../../../shared/lib/http/pmd-call'
 import type { PmdRequestResult, PmdResponseSchema } from '../../../../shared/lib/http/pmd-request';
 import { pmdRoute, pmdRouteSend } from '../../../../shared/lib/http/pmd-route';
 import { GuildHomesResponseSchema, pmdListGuildHomes, type GuildHomesResponse } from '../../lib/guild-corner/guild-homes.route';
+import {
+    LampGuildResponseSchema,
+    PennantGuildCardSchema,
+    type LampGuildResponse,
+    type PennantGuildCard,
+} from '../../lib/guild-corner/guild-lamps.contract';
 import {
     guildOutcomeOf,
     guildReportOutcomeOf,
@@ -54,7 +57,7 @@ export class GuildRollService {
     private readonly auth = inject(PmdAuthService);
     private readonly http = inject(HttpClient);
 
-    private readonly state = signal<{ owner: Owner; mine: MyGuildResponse | null }>({ owner: this.readOwner(), mine: null });
+    private readonly state = signal<{ owner: Owner; mine: LampGuildResponse | null }>({ owner: this.readOwner(), mine: null });
 
     /**
      * The caller's standing, as api-time last said it, for THIS account; null
@@ -73,10 +76,10 @@ export class GuildRollService {
         return this.auth.isSignedIn();
     }
 
-    /** `GET /pmd/guilds/mine`: the caller's guild, invites and applications. Kept for `mine`. */
-    async loadMine(): Promise<GuildRead<MyGuildResponse>> {
+    /** `GET /pmd/guilds/mine`: the caller's guild and its lamps this week, invites and applications. Kept for `mine`. */
+    async loadMine(): Promise<GuildRead<LampGuildResponse>> {
         const owner = this.syncOwner();
-        const read = await this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetMyGuild, {}), MyGuildResponseSchema);
+        const read = await this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetMyGuild, {}), LampGuildResponseSchema);
         if (read.ok && this.current(owner)) this.state.set({ owner, mine: read.data });
         return read;
     }
@@ -91,8 +94,8 @@ export class GuildRollService {
     }
 
     /** `GET /pmd/guilds/{id}`: a guild's card. */
-    loadGuild(id: number): Promise<GuildRead<GuildCard>> {
-        return this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetGuild, { params: { id: String(id) } }), GuildCardSchema);
+    loadGuild(id: number): Promise<GuildRead<PennantGuildCard>> {
+        return this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetGuild, { params: { id: String(id) } }), PennantGuildCardSchema);
     }
 
     /** `GET /pmd/guilds/mine/homes`: the homes in the caller's guild that are open to them. */

@@ -96,6 +96,14 @@ export const GUILD_HALL_STATIONS: readonly DistrictStationDef<GuildHallStationKe
  */
 export const GUILD_CORNER_BANNER = { corner: { x: 380, y: 104 }, foot: { x: 396, y: 196 }, labelLiftPx: 96 } as const;
 
+/**
+ * Idea 2's two pictures there, by the top middle of each: the week's lamps on
+ * the beam over the Guild Roll's board, above its papers, and the pennants on
+ * their cords right under the banner. Both are scenery on the wall.
+ */
+export const GUILD_CORNER_LAMPS = { x: 446, y: 132 } as const;
+export const GUILD_CORNER_PENNANTS = { x: 396, y: 155 } as const;
+
 export const GUILD_CORNER_SPOTS: readonly { x: number; y: number; facing: Direction8 }[] = [
     { x: 404, y: 238, facing: 'down' },
     { x: 452, y: 246, facing: 'down' },

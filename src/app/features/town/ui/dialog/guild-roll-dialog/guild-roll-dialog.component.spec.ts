@@ -14,9 +14,11 @@ import type { InputDevice } from '../../../../../core/services/input/input-devic
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { RANK_TIERS } from '../../../../../shared/config/rank.config';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
+import { RaidScheduleService } from '../../../../dungeon/services/raid-schedule.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { GuildHomesService, type GuildHomesView } from '../../../services/guild-roll/guild-homes.service';
 import { GuildRollService, type GuildRead } from '../../../services/guild-roll/guild-roll.service';
+import type { LampGuildResponse, PennantGuildCard } from '../../../lib/guild-corner/guild-lamps.contract';
 import type { GuildOutcome } from '../../../services/guild-roll/guild-roll.model';
 import { GuildRollDialogComponent, GUILD_FOUND_CHARTER_BEAT } from './guild-roll-dialog.component';
 import { enText } from '../../../../../../testing/en-pack';
@@ -72,7 +74,7 @@ const NONE: MyGuildResponse = { membership: null, invites: [], applications: [],
 interface Options {
     signedIn?: boolean;
     me?: number;
-    mine?: MyGuildResponse;
+    mine?: LampGuildResponse;
     charter?: boolean;
     rankTier?: number;
     pages?: Record<string, GuildRollPage>;
@@ -91,7 +93,7 @@ interface Claim {
 
 async function render(opts: Options = {}) {
     const signedIn = signal(opts.signedIn ?? true);
-    const mine = signal<MyGuildResponse | null>(null);
+    const mine = signal<LampGuildResponse | null>(null);
     const standing = opts.mine ?? NONE;
     const pages = opts.pages ?? { first: { items: [LAMPS, EMBERS], nextCursor: 'c2', hasMore: true }, c2: { items: [summary(9, 'Last Light', 'LL')], nextCursor: null, hasMore: false } };
     const cards = new Map<number, GuildCard>([LAMPS, EMBERS, summary(9, 'Last Light', 'LL')].map(guild => [guild.id, guildCard(guild)]));
@@ -100,12 +102,12 @@ async function render(opts: Options = {}) {
         mine,
         myGuild: computed(() => mine()?.membership?.guild ?? null),
         signedIn: () => signedIn(),
-        loadMine: vi.fn(async (): Promise<GuildRead<MyGuildResponse>> => {
+        loadMine: vi.fn(async (): Promise<GuildRead<LampGuildResponse>> => {
             mine.set(standing);
             return { ok: true, data: standing };
         }),
         loadRoll: vi.fn(async (cursor: string | null): Promise<GuildRead<GuildRollPage>> => ({ ok: true, data: pages[cursor ?? 'first']! })),
-        loadGuild: vi.fn(async (id: number): Promise<GuildRead<GuildCard>> => {
+        loadGuild: vi.fn(async (id: number): Promise<GuildRead<PennantGuildCard>> => {
             const found = cards.get(id);
             return found ? { ok: true, data: found } : { ok: false, outcome: 'guild-gone' };
         }),
@@ -136,6 +138,7 @@ async function render(opts: Options = {}) {
             { provide: DialogRef, useValue: { close, disableClose: false } },
             { provide: DIALOG_DATA, useValue: { guildId: opts.guildId } },
             { provide: GuildHomesService, useValue: homes },
+            { provide: RaidScheduleService, useValue: { current: signal(null), resolve: async () => null } },
             { provide: TranslationService, useValue: transStub },
             { provide: GuildRollService, useValue: guilds },
             { provide: PmdAuthService, useValue: { isSignedIn: signedIn, user: signal({ id: opts.me ?? 13 }) } },
@@ -693,6 +696,20 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         await settle();
         expect(el.querySelector('.view-title')!.textContent!.trim()).toBe(text('story.guild_roll.outcome.guild-gone'));
         expect(button(text('story.guild_roll.retry'))).toBeTruthy();
+    });
+
+    it('shows this week\'s lamps on the caller\'s own guild\'s card only (doc 102 §4 idea 2)', async () => {
+        const mine: LampGuildResponse = {
+            ...NONE,
+            membership: {
+                guild: guildCard(LAMPS), role: 'member', joinedAt: LAMPS.foundedAt, renameAvailableAt: null, applications: [],
+                lamps: { weekKey: '2026-W53', size: 2, lit: [{ deed: 'raid', userId: 12 }], mayLight: true },
+            },
+        };
+        const own = await render({ mine, guildId: 7 });
+        expect(own.el.querySelector('app-guild-lamps')!.textContent).toContain(text('story.guild_roll.lamps.count', { lit: 1, size: 2 }));
+        const other = await render({ mine, guildId: 8 });
+        expect(other.el.querySelector('app-guild-lamps')!.textContent!.trim()).toBe('');
     });
 
     describe('the home of the week and the open homes (doc 102 §4 idea 6)', () => {

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { seededRunFor, seededWeekFor } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DungeonRunService } from './dungeon-run.service';
@@ -183,6 +184,20 @@ describe('rest floors in a run (doc 97 §1)', () => {
             expect(upTo(99).some(floor => run.isRestFloor(floor, EVERY_TEN))).toBe(false);
             expect(upTo(99).every(floor => run.foeScaleOn(floor, EVERY_TEN) === 1)).toBe(true);
         }
+    });
+
+    describe('with the bag limits on', () => {
+        useBagLimits(true);
+
+        it('a Pit run has a restock floor, and the Daily Descent and the Weekly Trial never do (doc 104 §6)', () => {
+            const any = () => upTo(330).some(floor => run.isRestockFloor(floor) || run.restockOpen(floor));
+            for (const seeded of [seededRunFor(DAY), seededWeekFor(WEEK)]) {
+                run.startPitRun(7);
+                expect(any()).toBe(true);
+                expect(run.startSeededRun(seeded!)).toBeNull();
+                expect(any()).toBe(false);
+            }
+        });
     });
 
     it('a seeded run reads the same pools with the rule on or off', async () => {

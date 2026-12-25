@@ -306,7 +306,9 @@ export class MissionTurnInService {
             vaultPoke: vaultCredited ? (postCredit?.paid ?? postCreditPoke(paidMission)) : undefined,
         });
         if (!payment) return { kind: 'already-turned-in' };
-        // The quest's beat, after the commit (`markBeat` is idempotent).
+        // The quest's beat, after the commit (`markBeat` is idempotent). A tab
+        // closed before it is mended on the next square entry
+        // (`StoryQuestService.recordMissedClaims`).
         if (quest) await this.storyQuests.recordClaim(quest);
         return {
             kind: 'paid',

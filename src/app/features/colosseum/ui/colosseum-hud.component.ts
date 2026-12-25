@@ -16,6 +16,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadService } from '@singularity/ngx-ui';
+import { ColosseumRenownService } from '../services/colosseum-renown.service';
 import { ColosseumRunService, type ColosseumOwnChoice } from '../services/colosseum-run.service';
 import { ColosseumHudStore, type ColosseumPanel } from '../services/colosseum-hud.store';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
@@ -46,7 +47,8 @@ import { PmdBandSheetDirective } from '../../../shared/directives/band-sheet.dir
 import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
 import type { ArmyPickerCard, ArmyPickerOwn, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
 import { openOwnPokemon } from './dialog/own-pokemon-dialog/own-pokemon-dialog.component';
-import { colosseumT, sideName, tugShare } from './colosseum-hud.model';
+import { RenownDialogComponent } from './dialog/renown-dialog/renown-dialog.component';
+import { colosseumT, renownGainWords, sideName, tugShare } from './colosseum-hud.model';
 import { listenForAnyPress } from './colosseum-any-press';
 
 /** The picker's card id for a starter or recruit offer, a defeated foe, and one of the player's own. */
@@ -81,6 +83,9 @@ const PAD_HOLDER = 'colosseum-hud';
  *   While the pick has a seat for one, Bring your own opens the player's
  *   roster (`OwnPokemonDialogComponent`, doc 64 §15.4), and the one chosen
  *   joins the offers, already picked and with the focus on it.
+ * - **Renown** (doc 64 §17.4, switched off until its launch): the result and
+ *   the Champion screen say what a win earned and the look it opened, and the
+ *   start step's Renown button opens `RenownDialogComponent`.
  * - **The Champion screen** (`ColosseumChampionComponent`), in the result's
  *   place when the Final is won: the team and the payout, over the foot of
  *   the arena, or in the band under an upright phone's canvas.
@@ -279,6 +284,12 @@ const PAD_HOLDER = 'colosseum-hud';
                                 @if (s.prize > 0) {
                                     <p data-testid="colosseum-result-prize">{{ t('story.colosseum.result.prize', { amount: fmt(s.prize) }) }}</p>
                                 }
+                                @if (renownWon(); as won) {
+                                    <p data-testid="colosseum-result-renown">{{ won.gain }}</p>
+                                    @if (won.opened) {
+                                        <p data-testid="colosseum-result-look">{{ won.opened }}</p>
+                                    }
+                                }
                                 @if (receipt(); as r) {
                                     <p data-testid="colosseum-result-purse">{{ r.paid ? endLine() : t('story.colosseum.purse', { amount: fmt(r.run.purse) }) }}</p>
                                 }
@@ -287,7 +298,7 @@ const PAD_HOLDER = 'colosseum-hud';
                                 </button>
                             </section>
                         } @else if (store.stage() === 'ready' && !picker()) {
-                            <app-colosseum-phase-panel class="fill" [class.away]="store.panel() !== null" data-testid="colosseum-panel" [sheet]="upright()" [manualOpen]="manualOpen()" (howTo)="openHowTo($event)" />
+                            <app-colosseum-phase-panel class="fill" [class.away]="store.panel() !== null" data-testid="colosseum-panel" [sheet]="upright()" [manualOpen]="manualOpen()" (howTo)="openHowTo($event)" (renownAsked)="openRenown($event)" />
                         }
                         @switch (store.panel()) {
                             @case ('kit') {
@@ -326,7 +337,7 @@ const PAD_HOLDER = 'colosseum-hud';
                 }
 
                 @if (champion(); as c) {
-                    <app-colosseum-champion [view]="c" [sheet]="upright()" [away]="store.panel() !== null" (continued)="continueOn()" />
+                    <app-colosseum-champion [view]="c" [renown]="renownWon()" [sheet]="upright()" [away]="store.panel() !== null" (continued)="continueOn()" />
                 }
 
                 <ng-template #pauseCard>
@@ -914,6 +925,7 @@ const PAD_HOLDER = 'colosseum-hud';
 export class ColosseumHudComponent {
     protected readonly store = inject(ColosseumHudStore);
     protected readonly run = inject(ColosseumRunService);
+    private readonly renown = inject(ColosseumRenownService);
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly gamepad = inject(LibGamepadService);
@@ -1166,8 +1178,8 @@ export class ColosseumHudComponent {
 
     protected readonly announce = computed(() => {
         const s = this.store.settled();
-        if (this.champion()) return this.endLine();
-        if (this.store.stage() === 'settled' && s) return this.resultHeading(s);
+        if (this.champion()) return this.withRenown(this.endLine());
+        if (this.store.stage() === 'settled' && s) return this.withRenown(this.resultHeading(s));
         // Between bouts, why the last press did nothing.
         if (this.store.stage() === 'ready' && this.refusalText()) return this.refusalText();
         const hop = this.store.hop();
@@ -1580,6 +1592,19 @@ export class ColosseumHudComponent {
         return s && s.bout < FINAL_BOUT ? this.store.topDamage() : null;
     });
 
+    /** What the bout just settled did for the player's Renown; null for one that earned none, and while Renown is switched off. */
+    protected readonly renownWon = computed(() => {
+        const gain = this.renown.gain();
+        return gain && renownGainWords(this.t, gain);
+    });
+
+    /** The live region's words for a result, with the Renown it earned after them. */
+    private withRenown(result: string): string {
+        const won = this.renownWon();
+        const lines = won ? [won.gain, won.opened].flatMap(line => (line ? [this.t('story.colosseum.renown.said', { line })] : [])) : [];
+        return [result, ...lines].join(' ');
+    }
+
     /** How the run ended and what it paid (set once it has). */
     protected endLine(): string {
         const run = this.receipt()?.run;
@@ -1650,6 +1675,19 @@ export class ColosseumHudComponent {
             const button = returnTo?.isConnected ? returnTo : this.howToButton()?.nativeElement;
             if (button?.isConnected && !this.dialogs.hasOpenDialogs()) button.focus({ preventScroll: true });
         }
+    }
+
+    /**
+     * Renown (doc 64 §17.4), over the arena as How to play is: it takes the
+     * pad and the keys from the HUD's claim until it closes. Focus comes back
+     * to the button that asked, or to the one drawn anew where the phone was
+     * turned meanwhile.
+     */
+    protected openRenown(button: HTMLElement): void {
+        this.dialogs.open(RenownDialogComponent).closed.subscribe(() => {
+            const back = button.isConnected ? button : this.column()?.nativeElement.querySelector<HTMLElement>('[data-testid="colosseum-renown-open"]');
+            if (back && !this.dialogs.hasOpenDialogs()) back.focus({ preventScroll: true });
+        });
     }
 
     protected leave(): void {

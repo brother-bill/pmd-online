@@ -268,10 +268,10 @@ describe("the Pit relearner's counter in the scene", () => {
     it('is a move decision for the party from the step beside him to its close (doc 97 §5.1)', async () => {
         const floor = await restFloor({ party: true });
         const visit = floor.walkUp();
-        expect(floor.setMoveDecision.mock.calls).toEqual([[true]]);
+        expect(floor.setMoveDecision.mock.calls).toEqual([[true, false]]);
         (await floor.counter()).answer(null);
         await visit;
-        await vi.waitFor(() => expect(floor.setMoveDecision.mock.calls).toEqual([[true], [false]]));
+        await vi.waitFor(() => expect(floor.setMoveDecision.mock.calls).toEqual([[true, false], [false]]));
     });
 
     it('a vote resolving while the wallet is still being read opens no counter at all', async () => {

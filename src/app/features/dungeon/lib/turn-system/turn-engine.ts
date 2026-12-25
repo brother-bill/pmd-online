@@ -732,6 +732,13 @@ export class TurnEngine implements TurnEngineContext {
     }) => Promise<'party' | 'storage' | null>;
 
     /**
+     * Only a shiny asks to join (the Pit, doc 03 §3): a plain wild rolls
+     * nothing and draws nothing. It has to be one the floor rolled
+     * (`coat`), so the purple Kecleon, shiny by design, never asks.
+     */
+    onlyShiniesJoin = false;
+
+    /**
      * The floor stands and the HUD shows it, and nobody has acted: asked
      * once a floor build, and the first turn waits for it. Unset, nothing is
      * awaited.
@@ -11548,7 +11555,7 @@ export class TurnEngine implements TurnEngineContext {
         // vote resolved, the run ended): nothing of it is synced onto the next.
         if (this.halted) return true;
         // The input log is a seeded run's, which has no rest floor (doc 97 §1).
-        if (offer !== undefined && kind !== 'tutor') this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
+        if (offer !== undefined && kind !== 'tutor' && kind !== 'restock') this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
         this.store.syncEntities(this.snapshotEntities());
         if (this.store.endReason() !== 'escape') return false;
         commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
@@ -12145,7 +12152,8 @@ export class TurnEngine implements TurnEngineContext {
      * Only the scene calls this, once per enemy per floor, and only for a
      * kill the host credited to us (a trap or status kill has an empty
      * roster and never gets here). The recruit is still gated by
-     * `onWildRecruit` alone, so the Pit, the dojo and seeded runs offer none.
+     * `onWildRecruit` and `onlyShiniesJoin` alone, so the dojo and seeded
+     * runs offer none, and the Pit only a shiny.
      */
     async settleOwnOrderedKill(candidate: {
         species: string;
@@ -12175,6 +12183,10 @@ export class TurnEngine implements TurnEngineContext {
     private async tryWildRecruit(candidate: RecruitCandidate): Promise<void> {
         if (!this.onWildRecruit) return;
         if (!this.running) return; // annihilation victory already ended the run
+        if (this.onlyShiniesJoin) {
+            if (candidate.shiny && candidate.coat) await this.offerRecruit(candidate);
+            return;
+        }
 
         const species = getPMDSpecies(candidate.species);
         const bst = species

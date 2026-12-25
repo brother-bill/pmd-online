@@ -7,9 +7,10 @@ import { claimHudClearance } from '../../../../shared/lib/canvas-text/hud-cleara
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { CornerGuildmate } from '../../lib/guild-corner/guild-corner';
 import type { GuildCornerView } from '../../services/guild-roll/guild-corner.service';
-import { GUILD_BANNER_SIZE, guildBannerCanvas, guildBannerKey } from '../../ui/guild-emblem/guild-banner';
+import { GUILD_BANNER_SIZE, guildBannerCanvas, guildBannerKey, pixelArtCanvas, type PixelArt } from '../../ui/guild-emblem/guild-banner';
 import type { GuildEmblemSheetService } from '../../ui/guild-emblem/guild-emblem-sheet.service';
-import { GUILD_CORNER_BANNER, GUILD_CORNER_SPOTS, GUILD_HALL_DESCRIPTOR } from './guild-hall-stations';
+import { hungPennants, paintLampRow, paintPennants } from '../../ui/guild-emblem/guild-lamp-art';
+import { GUILD_CORNER_BANNER, GUILD_CORNER_LAMPS, GUILD_CORNER_PENNANTS, GUILD_CORNER_SPOTS, GUILD_HALL_DESCRIPTOR } from './guild-hall-stations';
 
 /** What the corner asks of the hall it stands in. `Body` is whatever the hall draws a Pokémon as. */
 export interface GuildCornerHost<Body> {
@@ -41,6 +42,10 @@ interface Stand<Body> {
  *
  * The banner walks up to the Guild's own card under whose home is the home of
  * the week (idea 6), or, while none is known, under the Guild's name and tag.
+ * This week's lamps hang from the beam beside it and the Guild's pennants on
+ * cords under it (idea 2). They are scenery: the card the banner opens says
+ * both in words.
+ *
  * A guildmate walks up to their player card. Both are `card` responses, and
  * the hall says whose. No sprite, no banner art: that part is simply not there.
  */
@@ -48,6 +53,10 @@ export class GuildCornerLayer<Body> {
     private readonly stands = new Map<string, Stand<Body>>();
     /** `drawn`: its picture was asked for, whether or not it could be made. */
     private banner: { key: string; drawn: boolean; image: Phaser.GameObjects.Image | null } | null = null;
+    /** The lamps and the pennants: what each shows now, and its picture. */
+    private readonly pictures = new Map<'lamps' | 'pennants', { key: string; image: Phaser.GameObjects.Image | null }>();
+    /** The view `pictures` was hung from. */
+    private pictured: GuildCornerView | null = null;
     /** What the banner's walk-up says now, as one string; null while it has none. */
     private bannerWords: string | null = null;
 
@@ -66,6 +75,7 @@ export class GuildCornerLayer<Body> {
     /** `here`: this guildmate is really in the room, so their stand-in steps out. */
     sync(view: GuildCornerView | null, here: (player: CornerGuildmate['player']) => boolean): void {
         this.syncBanner(view);
+        this.syncLamps(view);
         const wanted = new Map((view?.guildmates ?? []).filter(mate => !here(mate.player)).map(mate => [cornerGuildmateKey(mate.player.userId), mate]));
         for (const [key, stand] of this.stands) {
             const mate = wanted.get(key);
@@ -119,15 +129,43 @@ export class GuildCornerLayer<Body> {
             if (!canvas) return;
             this.scene.textures.addCanvas(key, canvas);
         }
-        const { x: left, y: top } = GUILD_CORNER_BANNER.corner;
+        this.banner.image = this.hang(key, GUILD_CORNER_BANNER.corner, GUILD_BANNER_SIZE);
+    }
+
+    private syncLamps(view: GuildCornerView | null): void {
+        if (view === this.pictured) return;
+        this.pictured = view;
+        const row = view?.lamps;
+        this.syncPicture('lamps', row ? `guild-lamps:${row.size}:${row.lit.length}` : null, GUILD_CORNER_LAMPS, () => paintLampRow(row!.size, row!.lit.length));
+        const dexNos = hungPennants(view?.guild.pennants ?? []).map(pennant => pennant.dexNo);
+        this.syncPicture('pennants', dexNos.length > 0 ? `guild-pennants:${dexNos.join(',')}` : null, GUILD_CORNER_PENNANTS, () => paintPennants(dexNos));
+    }
+
+    /** Hang what `key` names by its top middle at `at`, in place of what `kind` showed; null takes it down. */
+    private syncPicture(kind: 'lamps' | 'pennants', key: string | null, at: MapPoint, paint: () => PixelArt): void {
+        const shown = this.pictures.get(kind);
+        if ((shown?.key ?? null) === key) return;
+        shown?.image?.destroy();
+        this.pictures.delete(kind);
+        if (key === null) return;
+        const art = paint();
+        const canvas = this.scene.textures.exists(key) ? null : pixelArtCanvas(art);
+        if (canvas) this.scene.textures.addCanvas(key, canvas);
+        const drawn = this.scene.textures.exists(key);
+        this.pictures.set(kind, { key, image: drawn ? this.hang(key, { x: at.x - Math.floor(art.width / 2), y: at.y }, art) : null });
+    }
+
+    /** A picture on the wall, its top left at `corner`. */
+    private hang(key: string, { x: left, y: top }: MapPoint, { width, height }: { readonly width: number; readonly height: number }): Phaser.GameObjects.Image {
         const image = this.scene.add
             .image(left, top, key)
             .setOrigin(0)
             .setDepth(DISTRICT_DEPTHS.prop);
-        this.banner.image = image;
         // The town clock keeps off it (`HubClockComponent`), until it comes down or the visit ends.
-        image.once('destroy', claimHudClearance(this.scene, () => ({ left, top, ...GUILD_BANNER_SIZE }), 'sight'));
+        image.once('destroy', claimHudClearance(this.scene, () => ({ left, top, width, height }), 'sight'));
+        return image;
     }
+
     private syncBannerWalkUp(view: GuildCornerView | null): void {
         const label = view && bannerLabel(view);
         const words = label && JSON.stringify(label);

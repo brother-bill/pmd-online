@@ -46,6 +46,18 @@ describe('buildRestFloor', () => {
         expect(spawn.y - keeper.y).toBe(2);
     });
 
+    it('stands Kangaskhan in it on a restock floor only, where no step beside one keeper is beside the other (doc 104 §6)', () => {
+        const plain = room();
+        expect(plain.restocker).toBeNull();
+        const { restocker, ...rest } = buildRestFloor(floorSeedFrom(0x9e57, 22), true);
+        expect({ ...rest, restocker: null }).toEqual(plain);
+        expect(restocker).toMatchObject({ kind: 'restock', species: 'Kangaskhan', y: rest.keeper.y });
+        expect(rest.tiles[restocker!.x][restocker!.y].terrain_flags.terrain_type).toBe(TerrainType.TERRAIN_NORMAL);
+        expect(restocker!.x - rest.keeper.x).toBeGreaterThan(2);
+        // Off the walk, the stairs included
+        expect(Math.max(Math.abs(restocker!.x - rest.stairs.x), rest.stairs.y - restocker!.y)).toBe(2);
+    });
+
     it('is the same room for every client of the run', () => {
         expect(room(7)).toEqual(room(7));
     });
