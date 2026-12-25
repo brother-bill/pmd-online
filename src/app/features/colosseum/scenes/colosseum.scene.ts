@@ -88,7 +88,7 @@ import {
     type Stand,
 } from './colosseum-layout';
 import { ARENA_DARK, paintArena } from './colosseum-arena-paint';
-import { renownFans, renownPropTint } from './colosseum-renown-looks';
+import { renownFans, renownPropTint, renownWallFlags } from './colosseum-renown-looks';
 import type { DegradeTier } from './colosseum-degrade';
 import { freezeSceneClock } from './colosseum-pause';
 
@@ -469,7 +469,7 @@ export class ColosseumScene extends BaseScene {
         if (this.layout && this.layout.pit.w === pitW && this.layout.pit.h === pitH) return;
         this.layout = arenaLayout(pitW, pitH);
         this.paintGround(this.layout);
-        this.placeProps(this.layout.props);
+        this.placeProps([...this.layout.props, ...renownWallFlags(this.renown.openLooks().includes('flags'), this.layout)]);
         this.stampCrowd();
         this.placeHosts();
         this.frameCamera(false);

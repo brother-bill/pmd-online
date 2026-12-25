@@ -4026,7 +4026,8 @@ Decided by this plan, given the recommended answers:
   between the two writes. Each visit to the arena therefore grants again
   whatever the points say is owed; `grantMilestone` writes nothing when the
   piece is already owned.
-- **The flags** are the koi flags on the north rim only. The gate banners and
+- **The flags** are the koi flags on the north rim, and four more on the
+  pit's north wall once the look is open (§17.8). The gate banners and
   the start lines keep Red and Blue, because they say whose side is whose.
   The 3D view reads each prop's tint from the 2D scene, so it follows.
 - **The fans** are the species, in the coat, of the first Pokémon in the
@@ -4124,23 +4125,27 @@ built.
   `ColosseumRenownService`, so a closed look or the switch being off leaves
   the arena as it was. The 3D view needed no edit.
 - The fans are eight seats side by side in the north stand's front tier, as
-  near its middle as an unbroken block fits. They take nothing from the
+  near its middle as they fit. Where a legend or an aisle breaks every row of
+  eight, the block sits across an aisle. They take nothing from the
   bout's seed, so everybody else, the legends included, sits where they sat.
 - A new run's starter re-seats the stands even when it meets the same
   opponent. A run that is over has no fans at the next casting.
-- **The rim flags are mostly out of the picture** (seen in the game, and
-  worked out from `cameraFit` for every pit). In 2D on a 16:9 screen they are
-  4 to 7 tiles above the top of the view between bouts, while placing and
-  while watching. In 3D the Final's pit shows their lower half between bouts,
-  and the opening pit none. The colors work in both views, but a player
-  hardly sees them.
+- **Four more of the same flags stand on the pit's north wall** once the look
+  is open, in the chosen color (`renownWallFlags`): one at the foot of the
+  stair either side of the gong, and one on each end of the wall. The owner
+  chose this on 2026-12-25, because the camera leaves the rim out of the
+  picture: in 2D on a 16:9 screen the rim is 4 to 7 tiles above the top of the
+  view, and in 3D only the Final's pit shows any of it. A player who has not
+  opened the look has no flag on the wall.
+- The wall flags are in full view between bouts, while placing, and through a
+  bout in the small pit. While the Final is fought, the top bar covers their
+  upper half.
 
-Pictures (`previews/renown-arena/`): [the five colors, 2D over
-3D](previews/renown-arena/flag-colors.png) (the 2D camera drawn back for the
-picture), the fans in the small pit in
-[2D](previews/renown-arena/fans-small-pit-2d.png) and
-[3D](previews/renown-arena/fans-small-pit-3d.png), and [a shiny starter's fans
-in the Final's pit](previews/renown-arena/fans-final-3d.png).
+Pictures (`previews/renown-arena/`): [the wall in the five colors, 2D over
+3D](previews/renown-arena/flag-colors.png), gold flags and a Vibrava's fans in
+the small pit in [2D](previews/renown-arena/small-pit-2d.png) and
+[3D](previews/renown-arena/small-pit-3d.png), and [violet flags and a shiny
+Quilava's fans in the Final's pit](previews/renown-arena/final-3d.png).
 
 ---
 
@@ -4172,8 +4177,7 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #6471 **Renown**, cosmetics only, never power (§14 call 5, v1
   §1.5). Unfrozen by the owner and designed 2026-12-22 (§17); the
   owner approved every recommended answer in §17.2 that day. The arena
-  looks are built (§17.8), but the camera leaves the rim flags out of the
-  picture, so where the flag color shows is still to be settled.
+  looks are built (§17.8).
 - none (dropped, #6472) **Watching a party member's run** (§8 M2). The owner
   said no on 2026-12-22: no player asked for it, and the Colosseum gets polish
   first.
