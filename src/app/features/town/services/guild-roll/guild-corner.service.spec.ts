@@ -1,11 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { BlockedPlayer, MyGuildResponse, PlayerCard } from '@singularity/pmd-contracts';
+import type { BlockedPlayer, GuildBookPage, MyGuildResponse, PlayerCard } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
 import type { LampGuildResponse } from '../../lib/guild-corner/guild-lamps.contract';
 import { GuildCornerService } from './guild-corner.service';
+import { GuildBookService } from './guild-book.service';
 import { GuildHomesService, type GuildHomesView } from './guild-homes.service';
 import { GuildRollService } from './guild-roll.service';
 
@@ -36,18 +37,21 @@ function setup() {
     const refreshBlocks = vi.fn(async () => undefined);
     const homes = signal<GuildHomesView | null>(null);
     const loadHomes = vi.fn(async () => undefined);
+    const newest = signal<GuildBookPage | null>(null);
+    const loadBook = vi.fn(async () => undefined);
     TestBed.configureTestingModule({
         providers: [
             { provide: GuildRollService, useValue: { mine, signedIn, loadMine } },
             { provide: FriendsService, useValue: { blocks, refreshBlocks } },
             { provide: ChatService, useValue: { mutesKey: mutes, isMuted: (name: string) => mutes().has(name) } },
             { provide: GuildHomesService, useValue: { view: homes, load: loadHomes } },
+            { provide: GuildBookService, useValue: { newest, load: loadBook } },
             { provide: PmdAuthService, useValue: { user: signal({ id: 1 }) } },
         ],
     });
     const corner = TestBed.inject(GuildCornerService);
     const shown = () => corner.view(DAY)?.guildmates.map(mate => mate.player.userId).sort();
-    return { corner, mine, blocks, mutes, signedIn, loadMine, refreshBlocks, homes, loadHomes, shown };
+    return { corner, mine, blocks, mutes, signedIn, loadMine, refreshBlocks, homes, loadHomes, newest, loadBook, shown };
 }
 
 describe('GuildCornerService', () => {
@@ -100,10 +104,20 @@ describe('GuildCornerService', () => {
         expect(h.loadMine).toHaveBeenCalledOnce();
         expect(h.refreshBlocks).toHaveBeenCalledOnce();
         expect(h.loadHomes).toHaveBeenCalledOnce();
+        expect(h.loadBook).toHaveBeenCalledOnce();
         h.signedIn.set(false);
         await h.corner.load();
         expect(h.loadHomes).toHaveBeenCalledOnce();
         expect(h.loadMine).toHaveBeenCalledOnce();
+    });
+
+    it('has the book once this week\'s page has been read, and the same object while it stays (idea 8)', () => {
+        const h = setup();
+        expect(h.corner.view(DAY)?.book).toBe(false);
+        h.newest.set({ weekKey: '2026-W52', firstWeekKey: '2026-W49', thisWeekKey: '2026-W52', joined: [], rescues: [], raid: null, lamps: null });
+        const view = h.corner.view(DAY);
+        expect(view?.book).toBe(true);
+        expect(h.corner.view(DAY)).toBe(view);
     });
 
     it('names the home of the week once the Guild\'s homes are read', () => {

@@ -7,6 +7,7 @@ import { FriendsService } from '../../../multiplayer/services/friends.service';
 import { cornerGuildmates, type CornerGuildmate } from '../../lib/guild-corner/guild-corner';
 import type { GuildLampRow, PennantGuildCard } from '../../lib/guild-corner/guild-lamps.contract';
 import { nightPhase, nightWords } from '../../lib/guild-night/guild-night';
+import { GuildBookService } from './guild-book.service';
 import { GuildHomesService, type GuildHomesView } from './guild-homes.service';
 import { GuildRollService } from './guild-roll.service';
 import { hiddenGuildmates } from './hidden-guildmates';
@@ -22,12 +23,15 @@ export interface GuildCornerView {
     readonly lamps: GuildLampRow | null;
     /** The Guild's next night (idea 7), as words in the player's own time; null when there is none, or none known. */
     readonly night: { readonly day: string; readonly time: string } | null;
+    /** The Guild's book (idea 8) can be read. */
+    readonly book: boolean;
 }
 
 /**
  * What the hall's Guild corner shows (doc 102 §4 idea 1): the player's own
  * Guild as `GuildRollService.mine` holds it, today's guildmates, whose
- * home is the home of the week, the week's lamps and the Guild's night.
+ * home is the home of the week, the week's lamps, the Guild's night and
+ * whether its book lies there.
  *
  * A guildmate the player has blocked or muted is never one of them. So
  * nobody stands there until the block list has been read, and a block, a
@@ -40,16 +44,17 @@ export class GuildCornerService {
     private readonly chat = inject(ChatService);
     private readonly auth = inject(PmdAuthService);
     private readonly homes = inject(GuildHomesService);
+    private readonly book = inject(GuildBookService);
     private readonly clock = inject(GAME_CLOCK);
     private readonly document = inject(DOCUMENT);
 
     private memo: { key: readonly unknown[]; view: GuildCornerView | null } | null = null;
 
-    /** Read the Guild and the block list again, then its open homes. A guest asks for nothing. Never rejects. */
+    /** Read the Guild and the block list again, then its open homes and its book. A guest asks for nothing. Never rejects. */
     async load(): Promise<void> {
         if (!this.guilds.signedIn()) return;
         await Promise.all([this.guilds.loadMine(), this.friends.refreshBlocks()]);
-        await this.homes.load();
+        await Promise.all([this.homes.load(), this.book.load()]);
     }
 
     /**
@@ -67,9 +72,10 @@ export class GuildCornerService {
         const now = this.clock.now();
         const next = membership?.night?.next ?? null;
         const night = next && nightPhase(next, now) !== 'over' ? next : null;
+        const book = this.book.newest() !== null;
         // The night's words go by the player's own date and language.
         const locale = night && documentLocale(this.document);
-        const key = [guild, blocks, selfId, day, weekHome, lamps, this.chat.mutesKey(), night, night && now.toDateString(), locale];
+        const key = [guild, blocks, selfId, day, weekHome, lamps, this.chat.mutesKey(), night, night && now.toDateString(), locale, book];
         if (this.memo?.key.every((value, i) => value === key[i])) return this.memo.view;
         let view: GuildCornerView | null = null;
         if (guild) {
@@ -84,6 +90,7 @@ export class GuildCornerService {
                 weekHome,
                 lamps,
                 night: night && nightWords(night.startsAt, now, documentLocale(this.document)),
+                book,
             };
         }
         this.memo = { key, view };

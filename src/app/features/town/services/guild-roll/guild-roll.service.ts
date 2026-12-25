@@ -2,12 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
     GUILD_ERROR_CODES,
+    GuildBookPageSchema,
     GuildNightBoardSchema,
     GuildRollPageSchema,
     MyGuildResponseSchema,
     pmdGuilds,
     pmdHome,
     type FoundGuildRequest,
+    type GuildBookPage,
     type GuildCard,
     type GuildNightBoard,
     type GuildNightComingRequest,
@@ -119,6 +121,11 @@ export class GuildRollService {
     /** `GET /pmd/guilds/mine/homes`: the homes in the caller's guild that are open to them. */
     loadHomes(): Promise<GuildRead<GuildHomesResponse>> {
         return this.read(pmdRouteSend(this.http, pmdListGuildHomes, {}), GuildHomesResponseSchema);
+    }
+
+    /** `GET /pmd/guilds/mine/book`: one week of the guild's book, this week's without `week`. */
+    loadBookPage(week?: string): Promise<GuildRead<GuildBookPage>> {
+        return this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetGuildBook, { query: week === undefined ? {} : { week } }), GuildBookPageSchema);
     }
 
     /** `POST /pmd/guilds`: found a guild, the caller its leader. */

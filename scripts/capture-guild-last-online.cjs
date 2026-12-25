@@ -65,7 +65,7 @@ function answer(me, method, pathname) {
             membership: { guild: GUILD, role, joinedAt: JOINED, renameAvailableAt: null, applications: [] },
             invites: [], applications: [], rejoinAvailableAt: null,
         });
-        // The pinned contract may be older than the times (`guild-last-online.contract.ts`) and drop them.
+        // The pinned contract may be older than the times and drop them.
         body.membership.guild.members = MEMBERS;
         return body;
     }

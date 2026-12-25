@@ -18012,6 +18012,43 @@
             "week-home": "Casa de la semana: {{player}}",
             "week-home-own": "Casa de la semana: la tuya"
         },
+        "guild_book": {
+            "title": "El libro del Gremio",
+            "this-week": "Esta semana",
+            "week": "Semana del {{date}}",
+            "founded": "{{names}} fundó el Gremio.",
+            "joined": {
+                "one": "{{names}} se unió al Gremio.",
+                "many": "{{names}} se unieron al Gremio."
+            },
+            "rescues": {
+                "one": "{{names}} respondió a una llamada de auxilio.",
+                "many": "{{names}} respondió a {{count}} llamadas de auxilio."
+            },
+            "raid": {
+                "one": "{{names}} superó la incursión: {{boss}}.",
+                "many": "{{names}} superaron la incursión: {{boss}}."
+            },
+            "lamps": {
+                "2": "Se encendieron los dos faroles.",
+                "3": "Se encendieron los tres faroles.",
+                "4": "Se encendieron los cuatro faroles.",
+                "5": "Se encendieron los cinco faroles."
+            },
+            "number": {
+                "2": "dos",
+                "3": "tres",
+                "4": "cuatro",
+                "5": "cinco",
+                "6": "seis",
+                "7": "siete",
+                "8": "ocho",
+                "9": "nueve"
+            },
+            "blank": "Esta página está en blanco.",
+            "reading": "Pasando la página…",
+            "unreadable": "Ahora mismo no se puede leer esta página."
+        },
         "guild_roll": {
             "title": "Registro de Gremios",
             "intro": "Aquí, en la sala del Gremio de los Fareros, se registran todos los Gremios de jugadores. Lee el registro, pide entrar en un Gremio o funda el tuyo.",

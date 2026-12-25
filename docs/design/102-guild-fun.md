@@ -392,6 +392,25 @@ log.
 **Size:** M. **Server:** yes, one route that reads a week. **Migration:**
 no, as long as a page is worked out from what is already stored.
 
+**As built (game half, 2026-12-25):**
+
+- The book lies open on the rug before the stone seat, bound in the Guild's
+  first color with a ribbon of its second. The same drawing heads the dialog.
+- It opens on this week. The two arrows, Page Up and Page Down or the pad's
+  triggers turn it, from the week the Guild was founded to this one.
+- A page has, in this order: who founded the Guild (its first page only), who
+  joined, one line for each member who answered calls for help, who cleared
+  the raid, and the lamps once all were lit. It says no day: a member's
+  rescues are added up over the week. The lines keep the server's order, by
+  day and then by account, never by a count.
+- A page with nothing on it says "This page is blank." and no more.
+- Only current members are named, never one the player has blocked or muted.
+  A line that would name nobody is left out.
+- The book is there only once this week's page has been read. With a server
+  that has no such route, or with no connection, the rug is empty and nothing
+  is said. A page that cannot be read while the book is open says so, with Try
+  again.
+
 ## §5 What is not proposed
 
 | Not proposed | Why |
@@ -413,7 +432,7 @@ The owner approved all of these on 2026-12-24.
 - #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town. The game half is built. It shows nothing until the player card carries `guild`, the relay stamps presence `gm` from the town ticket, and `GET /pmd/guilds/mine` says `markShown`. `guild-mark.contract.ts` goes once the pin has the library's own.
 - #7814 (idea 6): the home of the week. The game half is built. It shows nothing until api-time answers `GET /pmd/guilds/mine/homes`, and the banner at the home's gate waits for the 3D homes work.
 - #7810 (idea 7; one migration): Guild night. The game half is built, against pmd-shared `55358fc`. It shows nothing until api-time sends `night`.
-- #7811 (idea 8): the Guild's book.
+- #7811 (idea 8): the Guild's book. The game half is built, against pmd-shared `4eb1d5c`. There is no book until api-time answers `GET /pmd/guilds/mine/book`.
 - #7802 (§3): the server's half of the repairs. Until api-time answers `PATCH /pmd/guilds/mine/settings`, saving the Edit page says the Guild Roll is not available right now.
 - #7812 done (§3): the line in the square, Rename and Edit.
 - #7816, #7817 done (owner, from a player, 2026-12-24): when each guildmate was last online, beside the team name on the Guild's own card. It shows nothing until api-time sends the times.

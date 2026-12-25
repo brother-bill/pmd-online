@@ -19376,6 +19376,43 @@
             "week-home": "Home of the week: {{player}}",
             "week-home-own": "Home of the week: yours"
         },
+        "guild_book": {
+            "title": "The Guild's Book",
+            "this-week": "This week",
+            "week": "Week of {{date}}",
+            "founded": "{{names}} founded the Guild.",
+            "joined": {
+                "one": "{{names}} joined.",
+                "many": "{{names}} joined."
+            },
+            "rescues": {
+                "one": "{{names}} answered a call for help.",
+                "many": "{{names}} answered {{count}} calls for help."
+            },
+            "raid": {
+                "one": "{{names}} cleared the raid: {{boss}}.",
+                "many": "{{names}} cleared the raid: {{boss}}."
+            },
+            "lamps": {
+                "2": "Both lamps were lit.",
+                "3": "All three lamps were lit.",
+                "4": "All four lamps were lit.",
+                "5": "All five lamps were lit."
+            },
+            "number": {
+                "2": "two",
+                "3": "three",
+                "4": "four",
+                "5": "five",
+                "6": "six",
+                "7": "seven",
+                "8": "eight",
+                "9": "nine"
+            },
+            "blank": "This page is blank.",
+            "reading": "Turning the page…",
+            "unreadable": "This page can't be read right now."
+        },
         "guild_roll": {
             "title": "Guild Roll",
             "intro": "Every player Guild is registered here, in the hall of the Lampkeepers' Guild. Read the roll, ask to join a Guild, or found your own.",

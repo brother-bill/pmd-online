@@ -9,13 +9,14 @@ import { isCornerGuildmateHere } from '../../lib/guild-corner/guild-corner';
 import { GuildCornerService } from '../../services/guild-roll/guild-corner.service';
 import { guildmateCardTargetOf } from '../../services/player-card/player-card-target';
 import { GuildEmblemSheetService } from '../../ui/guild-emblem/guild-emblem-sheet.service';
-import { GUILD_BANNER_POI, GuildCornerLayer } from './guild-corner-layer';
+import { GUILD_BANNER_POI, GUILD_BOOK_POI, GuildCornerLayer } from './guild-corner-layer';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { cycleLineIndex } from '../../../../core/scenes/district-kit/district-interactables';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import type { GuildRollDialogData } from '../../../../core/dialogs/guild-roll.dialog';
 import { GuildRollDialogComponent } from '../../ui/dialog/guild-roll-dialog/guild-roll-dialog.component';
+import { GuildBookDialogComponent } from '../../ui/dialog/guild-book-dialog/guild-book-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { FeatureGateService } from '../../services/feature-gate.service';
@@ -54,7 +55,7 @@ export const GUILD_HALL_STAGING_BOUND_MS = 3000;
  * up, then Sentry Duty (doc 87 §5). Ampharos keeps his desk in the square
  * and is in the hall only in scenes. The right side of the room is the
  * player's own Guild's corner (doc 102 §4 idea 1, `guild-corner-layer.ts`):
- * its banner, and today's guildmates' Pokémon. Each player sees their own.
+ * its banner, its book, and today's guildmates' Pokémon. Each player sees their own.
  *
  * Its presence is a `zone` with its own `zoneId`, the region maps' shape
  * (see its `scene-registry.ts` row), so a ghost here is somebody in the hall
@@ -125,10 +126,14 @@ export class GuildHallScene extends DistrictScene {
         void this.guildCorner.load();
     }
 
-    /** A guildmate's stand-in opens their player card, and the banner the Guild's own. */
+    /** A guildmate's stand-in opens their player card, the banner the Guild's own, and the book its page of this week. */
     protected override openInteractableCard(key: string): boolean {
         if (key === GUILD_BANNER_POI) {
             this.openGuildRoll({ guildId: this.guildCorner.view(this.cornerClock.gameDay())?.guild.id });
+            return true;
+        }
+        if (key === GUILD_BOOK_POI) {
+            this.openGuildBook();
             return true;
         }
         const player = this.corner?.guildmateAt(key);
@@ -357,6 +362,15 @@ export class GuildHallScene extends DistrictScene {
         if (this.dialogBusy) return;
         this.dialogBusy = true;
         const ref = this.dialogService.open(GuildRollDialogComponent, { data });
+        void firstValueFrom(ref.closed).then(() => {
+            this.dialogBusy = false;
+        });
+    }
+
+    private openGuildBook(): void {
+        if (this.dialogBusy) return;
+        this.dialogBusy = true;
+        const ref = this.dialogService.open(GuildBookDialogComponent);
         void firstValueFrom(ref.closed).then(() => {
             this.dialogBusy = false;
         });

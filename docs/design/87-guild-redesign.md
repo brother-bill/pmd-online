@@ -1031,10 +1031,8 @@ server and the game each in a pull request of its own. This is that plan
 **As built, the game's half (fleet job 11866,
 [pictures](previews/guild-join/README.md)):** as planned below, with two
 choices of its own. The card's line is for everyone but the guild's own
-members, who are in it already. And the game's pinned contract is older than
-the setting, so it is declared beside the settings route
-(`guild-settings.route.ts`) until the pin moves. It merges only once the
-server's half is deployed.
+members, who are in it already. And the setting is the contract's own, so the game
+needs a pin that has it. It merges only once the server's half is deployed.
 
 **Owner:** a guild setting, off by default, that the leader can turn on. An
 application is then accepted at once while there is room. Bans and past
