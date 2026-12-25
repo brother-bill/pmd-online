@@ -88,6 +88,33 @@ describe('ammunition auto-aim', () => {
         expect(itemThrowPath(getItemDef('iron_thorn')!, from, 'right', 'player', ctx).targets).toEqual([]);
     });
 
+    for (const id of ['gravelerock', 'geo_pebble', 'gone_pebble']) {
+        it(`${id} goes over a teammate to the foe behind, with no Gap Prober`, () => {
+            const target = enemy('target', 12, 10);
+            for (const body of [{ isAlly: true }, { isPlayer: true, isRemotePeer: true }]) {
+                const ctx = context([enemy('mate', 11, 10, body), target]);
+                expect(itemThrowPath(getItemDef(id)!, from, 'right', 'player', ctx).targets).toEqual([target]);
+            }
+        });
+    }
+
+    it('a lob with no foe ahead lands past the teammate instead of hitting them', () => {
+        const result = itemThrowPath(getItemDef('gravelerock')!, from, 'right', 'player',
+            context([enemy('mate', 11, 10, { isAlly: true })]));
+        expect(result.targets).toEqual([]);
+        expect(result.landing).toEqual({ x: 15, y: 10 });
+    });
+
+    it('a teammate still stops a straight throw, unless the thrower has Gap Prober', () => {
+        const mate = enemy('mate', 11, 10, { isAlly: true });
+        const target = enemy('target', 12, 10);
+        const stick = getItemDef('stick')!;
+        const ctx = context([mate, target]);
+        expect(itemThrowPath(stick, from, 'right', 'player', ctx).targets).toEqual([mate]);
+        expect(itemThrowPath(stick, from, 'right', 'player', ctx, false, { gapProber: true }).targets)
+            .toEqual([target]);
+    });
+
     it('pierces enemies beyond the auto-aimed target', () => {
         const near = enemy('near', 12, 11);
         const far = enemy('far', 14, 12);

@@ -202,15 +202,15 @@ describe('the thrower: an Apple thrown at a teammate is handed over, once', () =
         }
     });
 
-    it('ammunition still bounces off a teammate, and a supportive berry still goes off on them', async () => {
-        const rock = throwWorld(['gravelerock'], peerMirror());
+    it('straight ammunition still bounces off a teammate, and a supportive berry still goes off on them', async () => {
+        const stick = throwWorld(['stick'], peerMirror());
         try {
-            await rock.handler.throwItem('gravelerock', entity(), rock.context);
-            expect(rock.drops).toEqual([]);
-            expect(rock.hits).toEqual([]);
-            expect(rock.keys()).toContain('dungeon.log.item.throw-bounced');
+            await stick.handler.throwItem('stick', entity(), stick.context);
+            expect(stick.drops).toEqual([]);
+            expect(stick.hits).toEqual([]);
+            expect(stick.keys()).toContain('dungeon.log.item.throw-bounced');
         } finally {
-            rock.stop();
+            stick.stop();
         }
         const berry = throwWorld(['oran_berry'], peerMirror());
         try {
@@ -221,6 +221,18 @@ describe('the thrower: an Apple thrown at a teammate is handed over, once', () =
             expect(berry.count('oran_berry')).toBe(0);
         } finally {
             berry.stop();
+        }
+    });
+
+    it('a lobbed rock goes over a teammate and lands at the end of its range', async () => {
+        const rock = throwWorld(['gravelerock'], peerMirror());
+        try {
+            await rock.handler.throwItem('gravelerock', entity(), rock.context);
+            expect(rock.hits).toEqual([]);
+            expect(rock.keys()).not.toContain('dungeon.log.item.throw-bounced');
+            expect(rock.placed).toEqual([{ x: THROWER_AT.x + 5, y: THROWER_AT.y, itemKey: 'gravelerock' }]);
+        } finally {
+            rock.stop();
         }
     });
 });
