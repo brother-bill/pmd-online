@@ -146,6 +146,7 @@ import type { PartyVoteService } from '../../multiplayer/services/party-vote.ser
 import type { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import type { ProgressService } from '../../../core/services/progress/progress.service';
 import type { RegistryService } from '../../../core/services/registry/registry.service';
+import type { RegisterListService } from '../services/register-list/register-list.service';
 import type { RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
 import type { SaveService } from '../../../core/services/save/save.service';
 import type { StoryDirectorService } from '../../story/services/story-director.service';
@@ -206,6 +207,7 @@ export interface BossFloorHost {
     readonly progress: ProgressService;
     readonly grants: ItemGrantService;
     readonly guildRegistry: RegistryService;
+    readonly registerList: Pick<RegisterListService, 'askLine'>;
     readonly dialogService: DialogService;
     readonly storySay: StorySayService;
     readonly storyState: StoryStateService;

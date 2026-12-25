@@ -141,6 +141,11 @@ export class OpenReceiptsService {
         return true;
     }
 
+    /** The places left today as last heard, or null when that was on another game day, or never. */
+    placesToday(): RegistrationPlaces | null {
+        return this.readAt.day === gameDayKey(this.clock.now()) ? this.places() : null;
+    }
+
     /** Register what the player picked, and take what is settled off the list. */
     async register(chosen: readonly RecruitReceipt[]): Promise<ReadonlyMap<string, RegisterOutcome>> {
         const outcomes = await this.recruits.register(chosen);

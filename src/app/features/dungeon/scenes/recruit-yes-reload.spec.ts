@@ -113,13 +113,18 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysU
     }
     /** The questions this page put to the player, each waiting for its answer. */
     const questions: ((yes: boolean) => void)[] = [];
+    /** Whether each question said its Pokémon can be registered. */
+    const told: boolean[] = [];
     const placed: PmdRosterEntry[] = [];
     const log: string[] = [];
     const reported: string[] = [];
     const leader = { id: 'player', position: { x: 4, y: 3 } };
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         run, db, saveService: save, guildRegistry: registry, recruitReceipts: receipts,
-        registerList: { sayNoAccount: async () => undefined },
+        registerList: {
+            sayNoAccount: async () => undefined, readPlaces: async () => undefined,
+            askLine: (canRegister: boolean) => void told.push(canRegister),
+        },
         entityGrid: new EntityGrid(), playerAdapter: leader,
         session: { selfId: 'me', isActive: () => false, peers: () => [] },
         trans: { instant: (key: string) => key },
@@ -146,7 +151,7 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysU
     call(scene, 'openAcquisitionRun');
     receipts.nudge();
     return {
-        scene, run, save, registry, receipts, kept, boss, questions, placed, log, reported,
+        scene, run, save, registry, receipts, kept, boss, questions, told, placed, log, reported,
         /** The next question on the screen, answered. */
         answer: async (yes: boolean) => {
             await vi.waitFor(() => expect(questions).toHaveLength(1));
@@ -207,6 +212,7 @@ describe('nothing closes: a yes, its Pokémon and its receipt', () => {
         const entry = await onceWithReceipt();
         expect(entry).toMatchObject({ species: 'Whismur', level: 4, moves: ['Pound'], origin: 'wild' });
         expect(one.placed.map(each => each.id)).toEqual([entry.id]);
+        expect(one.told).toEqual([true]);
         expect(new Set(register.calls.map(each => each.path))).toEqual(new Set(['runs', 'receipts']));
         // The entry's own run is the one it is filed under: opened once, whoever asked first
         expect(register.runsOpened()).toBe(1);
@@ -231,13 +237,14 @@ describe('nothing closes: a yes, its Pokémon and its receipt', () => {
         ['a shiny of a run with no number', { numbered: false }, { ...PLAIN, shiny: true, coat: { floor: FLOOR, draw: 9 } }],
         ['a shiny no draw names', {}, { ...PLAIN, shiny: true }],
         ['one the register files nowhere on that floor', {}, { ...PLAIN, species: 'Magikarp' }],
-    ])('%s joins, and is not asked about as anything else', async (_what, options, recruit) => {
+    ])('%s joins, was said to be one that can\'t be registered, and no receipt is asked for it', async (_what, options, recruit) => {
         const one = await page(options);
         const placement = one.offer(recruit);
         await one.answer(true);
         await placement;
         await one.receipts.send();
         expect(await roster()).toHaveLength(1);
+        expect(one.told).toEqual([false]);
         expect(await waiting()).toEqual([]);
         expect(register.asked('receipts')).toEqual([]);
     });
@@ -259,6 +266,7 @@ describe('closed while a beaten shiny is asking', () => {
         const done = back.askAgain();
         await back.answer(true);
         await done;
+        expect(back.told).toEqual([true]);
         expect(await onceWithReceipt()).toMatchObject({ species: 'Whismur', level: 7, shiny: true });
         expect(register.items().flat()).toMatchObject([{ kind: 'wild', floor: FLOOR, coatDraw: ASK.draw }]);
         // The resume's own run, under the number the parked row kept

@@ -3,6 +3,7 @@ import type { DialogService } from '../../../core/services/dialog/dialog.service
 import type { SaveService } from '../../../core/services/save/save.service';
 import type { RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
 import { BALANCE } from '../../../shared/config/balance.config';
+import type { RegisterListService } from '../services/register-list/register-list.service';
 import { getDefaultMoveset, type DungeonTurnStore } from '../lib/turn-system';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 
@@ -12,6 +13,7 @@ export interface BossOfferHost {
     readonly dialogService: DialogService;
     readonly dungeonTurnStore: DungeonTurnStore;
     readonly trans: TranslationService;
+    readonly registerList: Pick<RegisterListService, 'askLine'>;
 }
 
 /** A beaten boss that asks to join. */
@@ -56,6 +58,8 @@ export async function offerBossRecruit(host: BossOfferHost, boss: AskingBoss): P
                 ? text('story.dungeon.recruit.title-shiny', { name: species })
                 : text('story.dungeon.boss.recruit.title', { species }),
             body: text('story.dungeon.boss.recruit.body', { species }),
+            // No boss has a receipt yet, so none can be registered (doc 28 §3.1.17)
+            note: host.registerList.askLine(false),
             confirmLabel: text('story.dungeon.recruit.accept'),
             cancelLabel: text('story.colosseum.finalBet.cancel'),
         },

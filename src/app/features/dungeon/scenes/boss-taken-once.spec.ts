@@ -71,6 +71,7 @@ function device() {
         const mark = async () => (await rowOf(id))?.bossTakenFloor;
         const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
             trans: { instant: (key: string) => key },
+            registerList: { askLine: () => undefined },
             session: { selfId: 'us', isActive: () => false, peers: () => [] },
             run, db,
             crashReports: { reportRejection: () => () => undefined },

@@ -3703,6 +3703,13 @@
                     "account-frozen": "Esta cuenta está en revisión, así que no puede registrar Pokémon hasta que se resuelva.",
                     "failed": "Algo ha salido mal. Inténtalo de nuevo."
                 }
+            },
+            "ask": {
+                "yes": "Se podrá registrar tras la expedición.",
+                "yes_one": "Se podrá registrar tras la expedición. Hoy queda 1 plaza.",
+                "yes_other": "Se podrá registrar tras la expedición. Hoy quedan {{count}} plazas.",
+                "tomorrow": "Se podrá registrar a partir de mañana. Hoy no quedan plazas.",
+                "no": "Este Pokémon no se puede registrar."
             }
         },
         "yard": {

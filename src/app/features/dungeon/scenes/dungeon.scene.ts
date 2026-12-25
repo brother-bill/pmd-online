@@ -1634,6 +1634,7 @@ export class DungeonScene extends BaseScene {
             get progress() { return scene.progress; },
             get grants() { return scene.grants; },
             get guildRegistry() { return scene.guildRegistry; },
+            get registerList() { return scene.registerList; },
             get dialogService() { return scene.dialogService; },
             get storySay() { return scene.storySay; },
             get storyState() { return scene.storyState; },
@@ -11362,6 +11363,7 @@ export class DungeonScene extends BaseScene {
             dialogService: this.dialogService,
             dungeonTurnStore: this.dungeonTurnStore,
             trans: this.trans,
+            registerList: this.registerList,
             inParty: () => this.session.isActive() && entrantPeers(this.session.peers()).length > 0,
             sameVisit: () => this.run.isActive() && this.run.runInstanceId() === visit,
             close: () => this.closeRecruitAsk(met),
@@ -11415,9 +11417,11 @@ export class DungeonScene extends BaseScene {
      * The recruit offer (`DialogService.confirm`): always the local one, the
      * floor coat and the species and level the wild showed. The register's
      * slot is asked only after a yes (`offerWildRecruit`), so nothing it
-     * might grant can be shown here.
+     * might grant can be shown here. Its note says whether this one can be
+     * registered after the run, by the rule its receipt is asked under
+     * (`receiptWanted`), and the places left today.
      */
-    private wildRecruitPrompt(recruit: { species: string; level: number; shiny?: boolean }): ConfirmData {
+    private wildRecruitPrompt(recruit: { species: string; level: number; shiny?: boolean; coat?: ShinyCoat }): ConfirmData {
         const shiny = recruit.shiny === true;
         const params = { name: recruit.species, level: recruit.level };
         const t = (key: string): string => {
@@ -11427,6 +11431,7 @@ export class DungeonScene extends BaseScene {
         return {
             title: t(shiny ? 'story.dungeon.recruit.title-shiny' : 'story.dungeon.recruit.title'),
             body: t(shiny ? 'story.dungeon.recruit.body-shiny' : 'story.dungeon.recruit.body'),
+            note: BALANCE.recruitReceipts ? this.registerList.askLine(this.receiptWanted(recruit) !== undefined) : undefined,
             confirmLabel: t('story.dungeon.recruit.accept'),
             cancelLabel: t('story.dungeon.recruit.decline'),
         };
@@ -11560,7 +11565,10 @@ export class DungeonScene extends BaseScene {
                 if (!answer) return;
                 if (answer.ok) {
                     open.grant = answer.grant;
-                    if (BALANCE.recruitReceipts) this.recruitReceipts.runOpened(ask.requestKey, answer.grant.runKey);
+                    if (BALANCE.recruitReceipts) {
+                        this.recruitReceipts.runOpened(ask.requestKey, answer.grant.runKey);
+                        void this.registerList.readPlaces();
+                    }
                 } else open.missed = answer;
             })
             .catch(this.crashReports.reportRejection('dungeon/acquisition-run'));

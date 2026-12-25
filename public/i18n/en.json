@@ -5552,6 +5552,13 @@
                     "account-frozen": "This account is under review, so it can't register Pokémon until that is settled.",
                     "failed": "Something went wrong. Try again."
                 }
+            },
+            "ask": {
+                "yes": "Can be registered after the run.",
+                "yes_one": "Can be registered after the run. 1 place left today.",
+                "yes_other": "Can be registered after the run. {{count}} places left today.",
+                "tomorrow": "Can be registered from tomorrow. No places left today.",
+                "no": "This Pokémon can't be registered."
             }
         },
         "yard": {

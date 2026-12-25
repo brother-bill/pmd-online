@@ -5,6 +5,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { loadPmdDex } from '../../../../shared/lib/pokemon-data';
+import { RegisterListService } from '../../../dungeon/services/register-list/register-list.service';
 import { getDefaultMoveset } from '../../../dungeon/lib/turn-system/entity-stats-factory';
 import { boardRecruitRosterId, type BoardRecruitOffer } from '../../lib/missions/board-recruit';
 
@@ -38,6 +39,7 @@ export class BoardRecruitOfferService {
     private readonly dialogs = inject(DialogService);
     private readonly notices = inject(ScreenNoticeService);
     private readonly trans = inject(TranslationService);
+    private readonly registerList = inject(RegisterListService);
 
     async ask(offer: BoardRecruitOffer): Promise<BoardRecruitAnswer> {
         const id = boardRecruitRosterId(offer.missionId);
@@ -51,6 +53,8 @@ export class BoardRecruitOfferService {
         const yes = await this.dialogs.confirm({
             title: this.t('story.dungeon.recruit.title', params),
             body: this.t('story.dungeon.recruit.body', params),
+            // It joins in town, on no expedition: it gets no receipt
+            note: this.registerList.askLine(false),
             confirmLabel: this.t('story.dungeon.recruit.accept'),
             cancelLabel: this.t('story.dungeon.recruit.decline'),
         });

@@ -56,6 +56,33 @@ export class RegisterListService {
         }
     }
 
+    /**
+     * The one line under a Pokémon's question to join: can this one be
+     * registered, and how many places are left today. Undefined where there is
+     * nothing to say: no account (`sayNoAccount` says that, once), or a build
+     * with no server.
+     *
+     * The question never waits for the register: a number that is not today's
+     * is left out, and asked for in the background for the next one.
+     */
+    askLine(canRegister: boolean): string | undefined {
+        if (!BALANCE.recruitReceipts || !this.online || this.auth.accountId() === null) return undefined;
+        if (!canRegister) return this.t('story.register.ask.no');
+        const left = this.open.placesToday()?.left;
+        if (left === undefined) {
+            void this.readPlaces();
+            return this.t('story.register.ask.yes');
+        }
+        if (left === 0) return this.t('story.register.ask.tomorrow');
+        return this.t(left === 1 ? 'story.register.ask.yes_one' : 'story.register.ask.yes_other', { count: left });
+    }
+
+    /** Have today's places at hand before anybody asks to join. Never rejects. */
+    async readPlaces(): Promise<void> {
+        if (!BALANCE.recruitReceipts || this.auth.accountId() === null || this.open.placesToday()) return;
+        await this.open.refresh().catch(this.crashReports.reportRejection('register-list/places'));
+    }
+
     /** Send what waits, read the list, and say whether it has something new to choose. Never rejects. */
     async prepare(): Promise<boolean> {
         if (!BALANCE.recruitReceipts || !this.auth.isSignedIn()) return false;
@@ -83,8 +110,8 @@ export class RegisterListService {
         }
     }
 
-    private t(key: string): string {
-        const value: unknown = this.trans.instant(key);
+    private t(key: string, params?: Record<string, number>): string {
+        const value: unknown = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
 }

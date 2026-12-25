@@ -76,7 +76,7 @@ async function page({ salt = PLAIN, resume = false, party = false } = {}) {
         isLive: () => true,
         getTurnsOnFloor: () => 12,
     };
-    const questions: { title: string; answer: (yes: boolean) => void }[] = [];
+    const questions: { title: string; note?: string; answer: (yes: boolean) => void }[] = [];
     const reported: string[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         run, db, saveService: save, dungeonTurnStore: store, dungeonState: new DungeonStateManager(), turnEngine: engine,
@@ -86,8 +86,9 @@ async function page({ salt = PLAIN, resume = false, party = false } = {}) {
         pickupSfx: { pickedUp: vi.fn() },
         grants: { grant: async () => undefined },
         trans: { instant: (key: string) => key },
+        registerList: { askLine: (canRegister: boolean) => `can register: ${canRegister}` },
         dialogService: {
-            confirm: (data: { title: string }) => new Promise<boolean>(answer => questions.push({ title: data.title, answer })),
+            confirm: ({ title, note }: { title: string; note?: string }) => new Promise<boolean>(answer => questions.push({ title, note, answer })),
         },
         crashReports: { reportRejection: (where: string) => (error: unknown) => void reported.push(`${where}: ${String(error)}`) },
     });
@@ -142,6 +143,8 @@ describe('the answer', () => {
     it('yes: it goes to storage as a boss recruit, at the level it fought at and with its level-up moves', async () => {
         const first = await questionOpen();
         expect(first.questions[0].title).toBe('story.dungeon.boss.recruit.title');
+        // No boss gets a receipt, and the question says so
+        expect(first.questions[0].note).toBe('can register: false');
         first.questions[0].answer(true);
         await vi.waitFor(() => expect(first.log).toContain('dungeon.log.recruit.stored'));
         const level = pitMiniBossLevel(FLOOR);

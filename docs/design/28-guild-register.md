@@ -716,6 +716,19 @@ and the seal (`RegistryService.sealRegistered`), also when it has evolved
 since it joined. A refusal that says no ends the pick and the receipt stays
 on the list, or leaves it when it is final. Any other answer keeps the pick.
 
+**The question to join says it first.** Under it stands one line
+(`RegisterListService.askLine`, `story.register.ask.*`): can this Pokémon be
+registered after the run, and how many places are left today.
+
+- The yes or no is `receiptWanted`, the rule its receipt is asked under. A
+  boss, a rescued Pokémon that asks in town and a shiny of the Pit get no
+  receipt, so the line says no and leaves the number out.
+- The number is the one the open list came with (`OpenReceiptsService.placesToday`),
+  read in town or as the run opens. The question never waits for it: one
+  from another game day, or never heard, is left out, and asked for behind
+  the question. With no place left the line says "from tomorrow".
+- With no account, or in a build with no server, there is no line.
+
 - A receipt whose Pokémon is not in this save is on the desk's list and says
   so. The window after a run leaves it out.
 - With no account, the first Pokémon that joins says once per save what that

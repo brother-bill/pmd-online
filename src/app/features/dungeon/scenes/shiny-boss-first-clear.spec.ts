@@ -102,6 +102,7 @@ function device(cleared: readonly string[] = []) {
         const log: string[] = [];
         const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
             trans: { instant: (key: string) => key },
+            registerList: { askLine: () => undefined },
             run, db, auth: { accountVersion: 0 },
             session: { selfId: 'us', isActive: () => options.party === true, peers: () => (options.party ? [ENTRANT] : []) },
             crashReports: { reportRejection: () => () => undefined },

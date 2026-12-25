@@ -23,6 +23,7 @@ function client(selfId: string, runSeed: number, heldItem = '') {
     const offers: string[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
             trans: { instant: (key: string) => key },
+            registerList: { askLine: () => undefined },
         // A party of two in the run: the other member's presence says dungeon.
         session: { selfId, isActive: () => true, peers: () => [{ peerId: selfId === 'host' ? 'peer' : 'host', location: 'dungeon' }] },
         run: { runSeed: () => runSeed, bossLevel: () => 20, bossTakenOn: () => false, noteBossTaken: () => undefined, dungeon: () => null },
@@ -111,6 +112,7 @@ function shinyClient(
     const held: PrizeToHold[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         trans: { instant: (key: string) => key },
+        registerList: { askLine: () => undefined },
         session,
         run: { runSeed: () => runSeed, bossLevel: () => 20, bossTakenOn: () => false, noteBossTaken: () => undefined, dungeon: () => null },
         saveService: {
