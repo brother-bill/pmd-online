@@ -28,6 +28,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -41,6 +42,8 @@ import { PLAYER_BADGE_VIEWS, type PlayerBadgeView } from '../../../../../shared/
 import { rankForRp } from '../../../../../shared/lib/rank/rank-engine';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
+import { GUILD_LAST_ONLINE } from '../../../lib/guild-last-online/guild-last-online.contract';
+import { agoText, lastOnlineByMember, type LastOnline } from '../../../lib/guild-last-online/guild-last-online';
 import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
 import {
     FOUND_BLOCK_KEYS,
@@ -98,7 +101,8 @@ type LoadState = 'loading' | 'ready' | 'error';
  *  - **A guild's card.** Its emblem, name and tag, its server facts (members
  *    by badge, confirmed rescues, raid claims) and its roster. Apply, or
  *    Report its name, tag or emblem; in the caller's own guild, the home of
- *    the week and its open homes (`GuildHomesComponent`), Leave, and
+ *    the week and its open homes (`GuildHomesComponent`), when each member
+ *    was last online, Leave, and
  *    for its leader and officers the applications to answer, Invite a
  *    friend, and Promote, Demote and Remove on each member their role may
  *    act on.
@@ -282,9 +286,14 @@ type LoadState = 'loading' | 'ready' | 'error';
                         <p class="member-text">
                             <span class="member-name">{{ member.player.alias }}</span>
                             <span class="member-role">{{ t(roleKey(member.role)) }}</span>
-                            @if (member.player.teamName) {
-                            <span class="member-team">{{ t('story.guild_roll.card.team', { team: member.player.teamName }) }}</span>
-                            }
+                            <span class="member-place">
+                                @if (member.player.teamName) {
+                                <span class="member-team">{{ t('story.guild_roll.card.team', { team: member.player.teamName }) }}</span>
+                                }
+                                @if (isOwnGuild(guild) && lastOnline().get(member.player.userId); as seen) {
+                                <span class="member-seen" [class.now]="seen.kind === 'now'">{{ seenText(seen) }}</span>
+                                }
+                            </span>
                         </p>
                         @if (isOwnGuild(guild)) {
                         <div class="row-actions">
@@ -508,8 +517,32 @@ type LoadState = 'loading' | 'ready' | 'error';
                 font-weight: bold;
             }
 
+            /* The team name, and at the row's right end when they were last
+               online: under the team name when the row has no room for both. */
+            .member-place {
+                display: flex;
+                flex: 1 1 auto;
+                flex-wrap: wrap;
+                justify-content: space-between;
+                gap: 2px 10px;
+            }
+
+            .member-seen:only-child {
+                margin-inline-start: auto;
+            }
+
+            /* No buttons on this row: its last words reach the row's end. */
+            .member > .row-actions:empty {
+                display: none;
+            }
+
+            .member-seen.now {
+                color: var(--pmd-ok);
+            }
+
             .member-role,
             .member-team,
+            .member-seen,
             .roll-meta,
             .roll-open {
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -626,6 +659,7 @@ export class GuildRollDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly guilds = inject(GuildRollService);
     private readonly auth = inject(PmdAuthService);
+    private readonly clock = inject(ServerClock);
     private readonly authFlow = inject(AuthFlowHostService);
     private readonly dialogs = inject(DialogService);
     private readonly friends = inject(FriendsService);
@@ -689,6 +723,8 @@ export class GuildRollDialogComponent {
     private readonly rankTier = signal<number | null>(null);
 
     protected readonly mine = this.guilds.mine;
+    /** When each member of the caller's own guild was last online, as of the read that said so. */
+    protected readonly lastOnline = computed(() => lastOnlineByMember(this.mine()?.membership?.guild.members ?? [], this.clock.now().getTime()));
     private readonly myRole = computed<GuildRole | null>(() => this.mine()?.membership?.role ?? null);
     protected readonly manages = computed(() => canManage(this.myRole()));
     protected readonly applications = computed<readonly GuildRequest[]>(() => this.mine()?.membership?.applications ?? []);
@@ -798,6 +834,19 @@ export class GuildRollDialogComponent {
             return new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'long' }).format(date);
         } catch {
             return new Intl.DateTimeFormat('en', { year: 'numeric', month: 'long' }).format(date);
+        }
+    }
+
+    protected seenText(seen: LastOnline): string {
+        switch (seen.kind) {
+            case 'now':
+                return this.t('story.guild_roll.card.online-now');
+            case 'ago':
+                return this.t('story.guild_roll.card.last-online', { when: agoText(seen.value, seen.unit, this.trans.getCurrentLang() || 'en') });
+            case 'over-kept':
+                return this.t('story.guild_roll.card.last-online-over', { days: GUILD_LAST_ONLINE.keptDays });
+            case 'while':
+                return this.t('story.guild_roll.card.last-online-while');
         }
     }
 

@@ -101,7 +101,9 @@ guild feel dead.
   shop. A player with no guild misses company and decoration, never strength.
 - **No contest.** No idea ranks guilds, or members inside one.
 - **No blame.** The game never says who did not take part, or how long
-  somebody has been away.
+  somebody has been away. One exception (owner, 2026-12-24, asked for by a
+  player): the member list on a Guild's own card says when each member was
+  last online, to its members only.
 - **Small guilds count.** Every goal fits the guild's own size.
 
 ### 1. Your Guild's corner in the hall
@@ -307,4 +309,4 @@ The owner approved all of these on 2026-12-24.
 - #7810 (idea 7; one migration): Guild night.
 - #7811 (idea 8): the Guild's book.
 - #7802, #7812 (§3): the four small repairs.
-- #7816, #7817 (owner, from a player, 2026-12-24): when each guildmate was last online.
+- #7816, #7817 done (owner, from a player, 2026-12-24): when each guildmate was last online, beside the team name on the Guild's own card. It shows nothing until api-time sends the times.
