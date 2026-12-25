@@ -3,6 +3,8 @@
 2026-12-24, doc 45 §20.10. From the e2e build, on a made-up account whose four
 friends are made up too. The shift is a real one, cooked by the crew bot, so
 "Juniper (you)" is what it took.
+The board and the results were taken again on 2026-12-25, over the café's
+redrawn results.
 
 | | Computer, 1280×720 | Phone, upright 390×844 and sideways 844×390 |
 |---|---|---|

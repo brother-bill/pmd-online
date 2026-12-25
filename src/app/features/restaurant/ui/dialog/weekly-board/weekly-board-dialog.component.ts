@@ -118,7 +118,8 @@ type BoardWeek = 'this' | 'last';
         `
             /* Screen space (a CDK pane): type in rem (the player's own font size), explicit line-heights. */
             app-pmd-dialog-frame {
-                width: min(500px, calc(94vw * var(--ui-dialog-zoom-inv, 1)));
+                /* The results' width: it opens over them, and covers them. */
+                width: min(600px, calc(94vw * var(--ui-dialog-zoom-inv, 1)));
             }
             .sr-only {
                 position: absolute;
