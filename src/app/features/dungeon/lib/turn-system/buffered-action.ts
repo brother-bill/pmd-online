@@ -73,8 +73,6 @@ export interface BufferedActionWorld {
     heldBy(id: string): { heldItem: string | null; sticky: boolean; name: string } | null;
     /** `DungeonTurnStore.hasRoomFor`: would one more `itemKey` fit in the bag? */
     hasRoomFor(itemKey: string): boolean;
-    /** Does the bag already hold as many `itemKey` as its limit allows? */
-    atLimit(itemKey: string): boolean;
     /** Bag slots in use and the cap, for the full-bag line. */
     bagSlots(): { used: number; max: number };
 }
@@ -121,7 +119,6 @@ export function bufferedActionDropLine(action: EntityAction, world: BufferedActi
                 heldItem: holder.heldItem,
                 sticky: holder.sticky,
                 bagHasRoom: !!holder.heldItem && world.hasRoomFor(holder.heldItem),
-                atLimit: !!holder.heldItem && world.atLimit(holder.heldItem),
             });
             return refusal
                 ? heldTakeRefusalLogLine(refusal, { name: holder.name, heldItem: holder.heldItem, ...world.bagSlots() })

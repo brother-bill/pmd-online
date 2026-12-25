@@ -3454,10 +3454,10 @@ export const BALANCE = {
      */
     itemStackCap: 99,
     /**
-     * The bag's own limit for each item (doc 103 §8). Off, the bag stacks 99 to
-     * a slot. On, all loose copies of an item share one slot and the bag takes
-     * no more of it than `bagLimitFor` says (`bag-limits.config.ts`, the one
-     * table of numbers). Off until the last ticket of doc 103 §10.
+     * The bag's own stack size for each item (doc 104 §8). Off, the bag stacks
+     * 99 to a slot. On, a slot holds `bagLimitFor` copies (`bag-limits.config.ts`,
+     * the one table of numbers) and the next copy opens another slot. Off until
+     * the last ticket of doc 104 §10.
      */
     bagLimits: { enabled: false as boolean },
     /**
@@ -4888,13 +4888,6 @@ export const BALANCE = {
     ],
     /** Share of floor item spawns that are Poké piles instead of items. */
     moneyPileChance: 0.22,
-    /**
-     * How many of a throwing item lie in one pile a floor (or a wall) makes;
-     * every other item it makes lies alone. A party believes no more than
-     * this of a floor's own pile (`floorLeaves`). A change remaps seeded
-     * floors: bump `GENERATOR_VERSION` with it.
-     */
-    floorThrowablePile: { min: 3, max: 5 },
     /**
      * Floor loot by dungeon theme and level band (docs/audit/loot-pool-sources.md
      * §7 and §8; owner 2026-12-09, option A). A floor's pool is

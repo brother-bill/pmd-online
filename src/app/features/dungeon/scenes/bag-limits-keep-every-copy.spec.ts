@@ -9,7 +9,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { bagLimitFor } from '../../../shared/config/bag-limits.config';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { isStackable, slotsUsed } from '../../../shared/lib/items/item-stacking';
+import { bagSlotDepth, slotsUsed } from '../../../shared/lib/items/item-stacking';
 import { runItemRows } from '../../../shared/lib/items/run-item-rows';
 import { seedGameplayRng } from '../../../shared/lib/util/rng';
 import { dropFloorGains, carriedItemCounts } from '../lib/floor-gains';
@@ -17,9 +17,10 @@ import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { carryBagIntoRun, restoredRunBag, stockDojoBag, type ParkedBagRow } from './carry-bag';
 
 /**
- * No copy leaves an over-limit bag except by the player's hand (doc 103 §7,
- * §8). `mergeLooseStacks` used to cut every pile to the cap after each use:
- * with the cap at 5, using one of 99 Reviver Seeds left 5.
+ * No copy leaves a bag from before the bag limits except by the player's hand
+ * (doc 104 §7, §8), though its stacks need far more slots than it has.
+ * `mergeLooseStacks` used to cut every pile to the cap after each use: with the
+ * cap at 5, using one of 99 Reviver Seeds left 5.
  *
  * The run store is driven through long random mixes of what a run does to its
  * bag, against a ledger kept beside it, with the limits on and off.
@@ -113,13 +114,12 @@ function play(seed: number, limitsOn: boolean, steps: number): Set<string> {
         'pick up': () => {
             const itemKey = PICKUPS[int(PICKUPS.length)];
             const count = 1 + int(4);
-            const before = held(store, itemKey);
+            const over = store.inventorySlots() > store.bagCap();
             const room = store.hasRoomFor(itemKey, count);
+            // Nothing new until the bag fits
+            if (limitsOn && over) expect(room).toBe(false);
             expect(store.addToInventory(itemKey, count)).toBe(room);
-            if (!room) return;
-            book(itemKey, count);
-            const limit = bagLimitFor(itemKey);
-            if (limitsOn && limit !== undefined) expect(before + count).toBeLessThanOrEqual(limit);
+            if (room) book(itemKey, count);
         },
         'quest item': () => {
             store.receiveMissionItem(SEED, 1);
@@ -157,18 +157,14 @@ function play(seed: number, limitsOn: boolean, steps: number): Set<string> {
         const bag = Object.entries(carriedItemCounts(store.inventory(), [])).sort(([a], [b]) => a.localeCompare(b));
         expect(bag, at).toEqual(kept);
         expect(store.inventorySlots(), at).toBe(slotsUsed(store.inventory()));
-        if (!limitsOn) {
-            expect(store.inventory().every(s => s.count <= BALANCE.itemStackCap), at).toBe(true);
-            continue;
-        }
-        // One slot for an item's loose copies, one for its stuck ones
-        const piles = store.inventory().filter(s => isStackable(s.itemKey)).map(s => `${s.itemKey} ${s.sticky === true}`);
-        expect(new Set(piles).size, at).toBe(piles.length);
+        // Never a pile deeper than a slot, so slots and stacks are one count
+        expect(store.inventory().every(s => s.count <= bagSlotDepth(s.itemKey)), at).toBe(true);
+        expect(store.inventorySlots(), at).toBe(store.inventory().length);
     }
     return done;
 }
 
-describe.each([true, false])('an over-limit bag loses only what the player spent (bag limits %s)', limitsOn => {
+describe.each([true, false])('a hoard loses only what the player spent (bag limits %s)', limitsOn => {
     useBagLimits(limitsOn);
 
     it('over any mix of use, throw, drop, sort, cleanse, park and resume', () => {
@@ -186,48 +182,71 @@ describe('bag limits on: the run bag', () => {
         store = freshStore(16);
     });
 
-    it('using one of 99 Reviver Seeds leaves 98', () => {
+    it('using one of 99 Reviver Seeds leaves 98, in stacks of the limit', () => {
         resume(store, [{ itemKey: SEED, count: 99 }]);
+        expect(store.inventory().map(stack => stack.count)).toEqual([...Array.from({ length: 9 }, () => LIMIT), 9]);
         store.removeFromInventory(SEED, 1);
-        expect(store.inventory()).toEqual([{ itemKey: SEED, count: 98 }]);
+        expect(held(store, SEED)).toBe(98);
+    });
+
+    it('resumes a hoard with every copy, and takes nothing new until its stacks fit', () => {
+        resume(store, [{ itemKey: SEED, count: 99 }, { itemKey: SEED, count: 99 }, { itemKey: 'oran_berry', count: 3 }]);
+        expect(held(store, SEED)).toBe(198);
+        // 20 stacks of Seeds and one of Berries, in 16 slots
+        expect(store.inventorySlots()).toBe(21);
+        for (const itemKey of [SEED, 'oran_berry', 'power_band']) expect(store.addToInventory(itemKey, 1)).toBe(false);
+        store.removeFromInventory(SEED, 198 - 15 * LIMIT);
+        expect(store.inventorySlots()).toBe(16);
+        // Full: a stack with room takes one, a new item has no slot
+        expect(store.hasRoomFor('oran_berry')).toBe(true);
+        expect(store.hasRoomFor('power_band')).toBe(false);
+        store.removeFromInventory(SEED, LIMIT);
+        expect(store.addToInventory('power_band', 1)).toBe(true);
+    });
+
+    it('an item that left a bag over its slots goes back in it', () => {
+        resume(store, [{ itemKey: SEED, count: 99 }, { itemKey: SEED, count: 99 }, { itemKey: 'power_band', count: 1 }]);
+        store.removeFromInventory('power_band', 1);
+        expect(store.addToInventory('power_band', 1)).toBe(false);
+        expect(store.hasRoomFor('power_band', 1, { returned: true })).toBe(true);
+        expect(store.addToInventory('power_band', 1, { returned: true })).toBe(true);
+        expect(held(store, 'power_band')).toBe(1);
+    });
+
+    it('opens another stack for the next copy, and is full with no slot free', () => {
+        store.setBagCap(3);
+        expect(store.addToInventory(SEED, 2 * LIMIT + 3)).toBe(true);
+        expect(store.inventory().map(stack => stack.count)).toEqual([LIMIT, LIMIT, 3]);
+        expect(store.addToInventory('oran_berry', 1)).toBe(false);
+        expect(store.addToInventory(SEED, LIMIT - 3)).toBe(true);
         expect(store.addToInventory(SEED, 1)).toBe(false);
     });
 
-    it('resumes a hoard as one slot an item, and takes no more until it is under', () => {
-        resume(store, [{ itemKey: SEED, count: 99 }, { itemKey: SEED, count: 12 }]);
-        expect(store.inventory()).toEqual([{ itemKey: SEED, count: 111 }]);
-        expect(store.inventorySlots()).toBe(1);
-        store.removeFromInventory(SEED, 111 - LIMIT);
-        expect(store.hasRoomFor(SEED)).toBe(false);
-        store.removeFromInventory(SEED, 1);
-        expect(store.hasRoomFor(SEED)).toBe(true);
-    });
-
-    it('takes a quest item and spoiled food at the limit', () => {
+    it('takes a quest item and spoiled food into a full bag', () => {
         const grimy = bagLimitFor('grimy_food')!;
+        store.setBagCap(3);
         store.addToInventory(SEED, LIMIT);
         store.addToInventory('grimy_food', grimy);
-        store.addToInventory('apple_red', 1);
+        store.addToInventory('apple_red', 2);
         store.receiveMissionItem(SEED, 1);
         store.convertRandomItem('grimy_food', key => key === 'apple_red');
-        expect(store.inventory()).toEqual([
-            { itemKey: SEED, count: LIMIT + 1 },
-            { itemKey: 'grimy_food', count: grimy + 1 },
-        ]);
+        expect(held(store, SEED)).toBe(LIMIT + 1);
+        expect(held(store, 'grimy_food')).toBe(grimy + 1);
+        expect(store.inventorySlots()).toBe(5);
     });
 
-    it('a second pile glued down joins the first, and a Cleanse Orb frees them into one', () => {
-        store.addToInventory('oran_berry', 5);
+    it('a Cleanse Orb frees stuck stacks into stacks of the limit', () => {
+        store.addToInventory('oran_berry', 15);
         store.makeInventorySlotSticky(0);
-        store.addToInventory('oran_berry', 6);
+        store.addToInventory('oran_berry', 15);
         store.makeInventorySlotSticky(1);
-        expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 11, sticky: true }]);
         store.addToInventory('oran_berry', 2);
-        expect(store.cleanseStickyItems()).toBe(1);
-        expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 13 }]);
+        expect(store.inventorySlots()).toBe(3);
+        expect(store.cleanseStickyItems()).toBe(2);
+        expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 20 }, { itemKey: 'oran_berry', count: 12 }]);
     });
 
-    it('carries a home pile in up to the limit, and the rest never leaves home', async () => {
+    it('carries a home pile in as far as the slots go, and the rest never leaves home', async () => {
         const home = new Map([[SEED, 99], ['power_band', 2]]);
         const save = {
             getBag: async () => [...home].map(([itemId, qty]) => ({ itemId, qty, stickyQty: 0 })),
@@ -236,16 +255,17 @@ describe('bag limits on: the run bag', () => {
                 return true;
             },
         };
-        resume(store, [{ itemKey: SEED, count: LIMIT - 3 }]);
+        store.setBagCap(3);
+        resume(store, [{ itemKey: SEED, count: LIMIT }]);
         const moved = await carryBagIntoRun(save, store, true);
-        expect(moved).toEqual([{ itemId: SEED, qty: 3, stickyQty: 0 }, { itemId: 'power_band', qty: 2, stickyQty: 0 }]);
-        expect(held(store, SEED)).toBe(LIMIT);
-        expect(home.get(SEED)).toBe(96);
+        expect(moved).toEqual([{ itemId: SEED, qty: 2 * LIMIT, stickyQty: 0 }]);
+        expect(held(store, SEED)).toBe(3 * LIMIT);
+        expect(home.get(SEED)).toBe(99 - 2 * LIMIT);
     });
 
-    it('lends the open mat a copy of the home bag, up to the limit', async () => {
-        const save = { getBag: async () => [{ itemId: SEED, qty: 99, stickyQty: 0 }] };
+    it('lends the open mat a copy of the home bag, in stacks of the limit', async () => {
+        const save = { getBag: async () => [{ itemId: SEED, qty: 25, stickyQty: 0 }] };
         await stockDojoBag(save, store, { dojoUsesBag: () => true, dojoArenaRules: () => ({ kit: [] }) });
-        expect(store.inventory()).toEqual([{ itemKey: SEED, count: LIMIT }]);
+        expect(store.inventory().map(stack => stack.count)).toEqual([LIMIT, LIMIT, 5]);
     });
 });

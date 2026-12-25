@@ -19,9 +19,9 @@
  * the restock of doc 104 instead (`bagArm`): a comma list of the bags a team
  * sets out with, each a row with the shipped rest floors, healed to full, and
  * no mini bosses. A bag is "today" (a full stack of each item the sim uses, no
- * limits), "limits" (each at its limit), or what-if counts with the limits on
- * ("reviver_seed=5+sitrus_berry=10"); "@100" after it adds a restock every 100
- * floors. PIT_SIM_LAST_FLOOR is how deep a run may go (default 150, 200 with
+ * limits), "limits" (one stack of each), or what-if counts with the limits on
+ * ("reviver_seed=5+sitrus_berry=10", or over one stack of each:
+ * "limits+reviver_seed=20"); "@100" after it adds a restock every 100 floors. PIT_SIM_LAST_FLOOR is how deep a run may go (default 150, 200 with
  * mini bosses, 300 with PIT_SIM_BAGS). Doc 104 §5's table is
  * `PIT_SIM_SEEDS=5 PIT_SIM_BAGS=<its rows>`. PIT_SIM_PARTIES a comma list of the rows'
  * numbers in `PARTIES` ("2,3"), PIT_SIM_SHARD ("1/3") plays a share of the
@@ -119,8 +119,10 @@ function bagArm(what: string): Arm {
     const [bag, every] = what.split('@');
     const each = (count: (id: string) => number) => Object.fromEntries(BAG_ITEMS.map(id => [id, count(id)]));
     const counts = bag === 'today' ? each(() => BALANCE.itemStackCap)
-        : bag === 'limits' ? each(id => bagLimitFor(id)!)
-        : Object.fromEntries(bag.split('+').map(item => [item.split('=')[0], Number(item.split('=')[1])]));
+        : {
+              ...(bag.startsWith('limits') ? each(id => bagLimitFor(id)!) : {}),
+              ...Object.fromEntries(bag.split('+').filter(item => item !== 'limits').map(item => [item.split('=')[0], Number(item.split('=')[1])])),
+          };
     const restockEvery = every === undefined ? undefined : Number(every);
     if (!Object.entries(counts).every(([id, count]) => BAG_ITEMS.includes(id) && count >= 0) || !(restockEvery === undefined || restockEvery > 0)) {
         throw new Error(`PIT_SIM_BAGS: cannot read "${what}" (items: ${BAG_ITEMS.join(', ')})`);

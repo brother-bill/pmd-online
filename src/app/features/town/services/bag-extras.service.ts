@@ -6,8 +6,8 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { BagExtrasDialogComponent, type BagExtrasData } from '../ui/dialog/bag-extras-dialog/bag-extras-dialog.component';
 
 /**
- * The town bag at an item's limit (doc 104 §7), on every visit to the square:
- * the copies past it move to storage (`SaveService.moveBagExtrasToStorage`)
+ * A town bag with more stacks than slots (doc 104 §7), on every visit to the
+ * square: the stacks that do not fit move to storage (`SaveService.moveBagExtrasToStorage`)
  * and one message lists them. Nothing to move shows nothing.
  */
 @Injectable({ providedIn: 'root' })

@@ -288,24 +288,6 @@ a lagging player keeps the pickup. Too far is `itemClaimRejected` with
 floor, where a lost race retires the tile. The host's own claims are its
 simulation's and are not measured.
 
-**Part of a pile** (doc 104 §7, behind `BALANCE.bagLimits.enabled`). A player
-whose bag takes only some of a pile sends one `claimItem` with `left`, the
-copies still lying there. The host answers with two events in one batch:
-`itemClaimed` for the taker, then `itemDropped` with `leftBy`, which lays the
-rest as a new instance on the same tile. Nobody can claim it in between, and a
-build that knows neither field sees a pickup and a drop.
-
-- **Two takes at once:** the leftover is the same item on the same tile, so a
-  claim also says which instance it saw (`seen`). One sent before its player
-  heard of the first take gets no answer, because that take's `itemClaimed` has
-  already rolled it back.
-- **A refusal** (a lost race, too far away) undoes the whole take. Until the
-  host answers, the taker cannot take more from the rest.
-- **Whose goods:** the rest belongs to whoever the pile did (doc 100 §4.8), and
-  the daily limit counts only the copies taken.
-- **An older host** ignores `left` and gives the taker the whole tile. The taker
-  sees no `left` in the answer and drops the rest again itself.
-
 Known accepted gaps (revisit when touched): mid-run wild recruits exist
 only on the recruiting client, the one whose leader landed the KO, whether
 its own engine resolved the strike or the floor host did and ordered the

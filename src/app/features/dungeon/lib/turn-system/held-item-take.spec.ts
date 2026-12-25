@@ -29,11 +29,6 @@ describe('heldTakeRefusal', () => {
     it('refuses when the bag has no room for it', () => {
         expect(heldTakeRefusal(request({ bagHasRoom: false }))).toBe('bag-full');
     });
-
-    it('tells an item at its bag limit from a full bag, where making room would help', () => {
-        expect(heldTakeRefusal(request({ bagHasRoom: false, atLimit: true }))).toBe('at-limit');
-        expect(heldTakeRefusal(request({ sticky: true, bagHasRoom: false, atLimit: true }))).toBe('stuck');
-    });
 });
 
 describe('heldTakeRefusalLogLine', () => {
@@ -57,13 +52,6 @@ describe('heldTakeRefusalLogLine', () => {
         expect(heldTakeRefusalLogLine('bag-full', ctx)).toEqual({
             key: 'dungeon.log.item.take-bag-full',
             params: { item: 'Power Band', name: 'Pikachu', used: 16, max: 16 },
-        });
-    });
-
-    it("names the item's own limit, not the bag's slots", () => {
-        expect(heldTakeRefusalLogLine('at-limit', { ...ctx, heldItem: 'reviver_seed' })).toEqual({
-            key: 'dungeon.log.item.take-at-limit',
-            params: { item: 'Reviver Seed', name: 'Pikachu', max: 10 },
         });
     });
 });

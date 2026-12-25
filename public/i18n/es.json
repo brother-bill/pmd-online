@@ -7202,12 +7202,11 @@
                 "held_by": "Lo lleva {{name}}"
             },
             "limit": {
-                "max": "Máx. {{max}}",
-                "over": "Supera el máx. de {{max}}",
+                "stack": "{{max}} por pila",
                 "locked": "Bloqueados por almacén lleno: {{count}}.",
                 "moved": {
                     "title": "Objetos de más, al almacén",
-                    "intro": "Tu bolsa solo admite cierta cantidad de cada objeto. Las copias de más ya están en el almacén:",
+                    "intro": "A tu bolsa no le quedan huecos. Esto ya está en el almacén:",
                     "row": "{{item}} ×{{count}}",
                     "continue": "Continuar"
                 }
@@ -7421,7 +7420,7 @@
                 "bought_bundle": "¡Has comprado: {{item}} ×{{count}}!",
                 "sold": "Has vendido: {{item}} por {{price}} Pokés.",
                 "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a tus manos por {{price}} Pokés.»",
-                "to_storage": "Tu bolsa admite {{max}} como máximo. Al almacén: {{count}}."
+                "to_storage": "Tu bolsa está llena. Al almacén: {{count}}."
             },
             "buyback": {
                 "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
@@ -19875,7 +19874,6 @@
             "shop": {
                 "thief": "Kecleon: «¡Ladrón! ¡Al ladrón!»",
                 "bag-full": "Kecleon: «¡Tu bolsa está llena, amigo! Haz sitio primero.»",
-                "at-limit": "Kecleon: «¡Son demasiados para tu bolsa, amigo! De {{item}} caben {{max}} como máximo.»",
                 "held-for-purchase": "Recogiste {{item}}. Kecleon pide {{amount}} Poké por ello.",
                 "checkout": "Kecleon: «¿Te llevas {{items}}? ¡Serán {{amount}} Poké!»",
                 "paid": "Pagaste {{amount}} Poké. Kecleon: «¡Muchísimas gracias!»",
@@ -20164,7 +20162,6 @@
                 "throw-caught": "¡{{name}} atrapó {{item}}!",
                 "throw-passed": "¡{{item}} voló hasta {{name}}!",
                 "catch-bag-full": "¡La bolsa está llena ({{used}}/{{max}})! {{item}} cayó al suelo.",
-                "catch-at-limit": "{{item}} cayó al suelo: en la bolsa caben {{max}} como máximo.",
                 "heal-hp": "¡{{name}} se comió {{item}}! Recuperó {{amount}} PS.",
                 "heal-belly": "¡{{name}} se comió {{item}}! Su barriga se llenó en {{amount}}.",
                 "max-belly-raised": "¡La barriga máxima subió en {{amount}}!",
@@ -20211,9 +20208,7 @@
                 "gave-held": "Le diste {{item}} a {{name}}.",
                 "took-held": "Recuperaste {{item}} de {{name}}.",
                 "take-bag-full": "La bolsa está llena ({{used}}/{{max}}), así que {{item}} se queda con {{name}}. Dale a {{name}} un objeto de la bolsa para intercambiarlo.",
-                "take-at-limit": "{{item}} se queda con {{name}}: en la bolsa caben {{max}} como máximo.",
                 "give-bag-full": "La bolsa está llena ({{used}}/{{max}}), así que {{name}} no puede cambiar {{held}} por {{item}}. Haz sitio en la bolsa primero.",
-                "give-at-limit": "{{name}} no puede cambiar {{held}} por {{item}}: en la bolsa caben {{max}} de {{held}} como máximo.",
                 "take-nothing": "{{name}} no lleva ningún objeto.",
                 "revived": "¡La {{item}} se activó! ¡{{name}} se reanimó!",
                 "target-gone": "¡Ese Pokémon ya no está aquí para usarlo!",
@@ -20604,8 +20599,6 @@
             },
             "bag": {
                 "full-stepped-over": "¡Tu bolsa está llena ({{used}}/{{max}})! Pasaste por encima de {{item}}.",
-                "at-limit": "{{item}} se queda donde está: en tu bolsa caben {{max}} como máximo.",
-                "left-rest": "Dejas ahí: {{item}} ×{{count}}. En tu bolsa caben {{max}} como máximo.",
                 "swapped": "¡Cambiaste {{dropped}} por {{item}}!",
                 "sticky": "¡{{item}} no se despega de tu bolsa! Un Orbe Limpieza o salir de la mazmorra lo arregla."
             },
@@ -20763,7 +20756,6 @@
                 "escaped": "Lo atraviesas con todo aún en tu bolsa. ({{amount}} Poké)",
                 "no-such-ware": "Ursaring no tiene nada parecido.",
                 "bag-full": "Ursaring: «En esa bolsa tuya no cabe nada más.»",
-                "at-limit": "Ursaring: «En tu bolsa caben {{max}} de {{item}} como máximo. No hay venta.»",
                 "bought": "Compraste {{item}}. ({{amount}} Poké)",
                 "sold-out": "Ursaring: «Ya vendí {{item}}. No me queda más.»",
                 "stuck": "Está bien pegado a tu bolsa.",
@@ -20798,8 +20790,7 @@
                 },
                 "own-floor": "Solo tú ves {{item}} aquí. No se puede entregar a un compañero.",
                 "goods-limit": "Hoy ya has recibido {{max}} objetos de otros jugadores, así que {{item}} se queda en el suelo.",
-                "goods-limit-room": "{{item}} se queda en el suelo: aquí hay {{count}} y hoy aún puedes recibir {{room}} de otros jugadores.",
-                "rest-pending": "El resto de {{item}} aún no se puede recoger. Inténtalo de nuevo en un momento."
+                "goods-limit-room": "{{item}} se queda en el suelo: aquí hay {{count}} y hoy aún puedes recibir {{room}} de otros jugadores."
             },
             "rescue": {
                 "unavailable": "No se pudo contactar con el gremio para confirmarlo. Se confirmará y se entregará por ti cuando el gremio responda.",
@@ -20900,8 +20891,7 @@
             "trawl": {
                 "kept": "Arrastre: te has quedado con {{item}}.",
                 "kept-none": "Arrastre: no te has quedado con nada.",
-                "left-full": "¡Tu bolsa está llena ({{used}}/{{max}})! {{item}} queda a tus pies.",
-                "left-at-limit": "{{item}} queda a tus pies: en tu bolsa caben {{max}} como máximo."
+                "left-full": "¡Tu bolsa está llena ({{used}}/{{max}})! {{item}} queda a tus pies."
             },
             "fish": {
                 "no-water": "No hay agua a tu lado para pescar.",

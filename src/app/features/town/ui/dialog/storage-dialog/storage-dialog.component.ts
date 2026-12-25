@@ -1762,16 +1762,16 @@ export class StorageDialogComponent {
      * and Calcium looked like Apples until they cost a space apiece
      * (Discord, 2026-12-06). Not on the tile: it would say it on every one.
      *
-     * A bag pile with a limit of its own says that instead (doc 104 §8): the
-     * bag counts all its copies as one slot, and 99 is storage's number.
+     * With bag limits on, a bag pile says its own number instead (doc 104 §8):
+     * 99 is storage's.
      */
     protected cellDetail(cell: StorageCell): string {
         return [`×${cell.qty}`, ...this.cellNotes(cell), this.limitNote(cell) || this.stackNote(cell.itemId)].join(' · ');
     }
 
-    /** "10 at most", or that the pile is over it, on the bag's side; '' in storage and for an item with no limit. */
+    /** "10 a stack" on the bag's side; '' in storage and for an item that does not stack. */
     private limitNote(cell: StorageCell): string {
-        const note = this.side() === 'bag' ? bagLimitNote(cell.itemId, cell.qty) : null;
+        const note = this.side() === 'bag' ? bagLimitNote(cell.itemId) : null;
         return note ? this.t(note.key, note.params) : '';
     }
 
@@ -1785,7 +1785,7 @@ export class StorageDialogComponent {
     /**
      * The tile's line under the name: what its count badge does not say.
      * Empty for a plain pile in storage, which is most of them; in the bag it
-     * leads with the item's limit.
+     * leads with how many go to a stack.
      */
     protected tileNote(cell: StorageCell): string {
         return [this.limitNote(cell), ...this.cellNotes(cell)].filter(Boolean).join(' · ');

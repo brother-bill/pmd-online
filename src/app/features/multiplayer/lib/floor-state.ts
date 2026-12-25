@@ -1,7 +1,7 @@
 import type { FloorEvent, GridPos, PartyLeave, ReplicatedHit, SharedFloorWeather } from './protocol';
 import { chebyshev } from '../../../shared/lib/grid/grid-util';
 import { localItemKey } from './floor-item-wire';
-import { isFloorsOwnDrop, leftoverMark } from './party-goods';
+import { isFloorsOwnDrop } from './party-goods';
 import type { DojoMatchState } from './dojo-match';
 import { initialMatchState } from './dojo-match';
 import type { DojoRuleset } from './dojo-ruleset';
@@ -87,12 +87,7 @@ export interface FloorItemInstance {
     caughtBy?: string;
     /** The floor made it: what a beaten foe left. */
     spawned?: true;
-    /** What this peer's partial take left of a bigger pile (`itemDropped.leftBy`). */
-    leftBy?: string;
 }
-
-/** `claimItem.seen` for an item the ledger has no entry for: the floor's own, never touched. */
-export const SEED_INSTANCE = 'seed';
 
 export interface MissionFloorItem {
     at: GridPos;
@@ -1715,19 +1710,6 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             // snatchable in its own right, and why the claim that retired
             // whatever was there before cannot block it.
             const key = tileKey(body.at);
-            if (body.leftBy !== undefined) {
-                const { itemKey, leftBy, count = 1 } = body;
-                return {
-                    ...next,
-                    items: {
-                        ...next.items,
-                        [key]: {
-                            id: body.instanceId, itemKey, count, leftBy,
-                            ...leftoverMark(next.items[key], { itemKey, count, leftBy }),
-                        },
-                    },
-                };
-            }
             const floorsOwn = isFloorsOwnDrop(next, body);
             return {
                 ...next,

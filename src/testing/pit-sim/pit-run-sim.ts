@@ -19,10 +19,10 @@
  * the same run, with and without one guarding the stairs of every tenth floor.
  *
  * With `bagLimits` and `restockEvery` it answers it for the bag limits and the
- * restock (doc 104): the bag stops at each item's limit, and on a restock
- * floor it is filled back up to what the team set out with, from a storage
- * that never runs out. The sim's bag holds only what its fights use, so the
- * bag's slots never fill.
+ * restock (doc 104): a bag slot holds each item's limit, a find opens another
+ * slot while one of the last rank's is free, and on a restock floor the bag is
+ * filled back up to what the team set out with, from a storage that never runs
+ * out. The sim's bag holds only what its fights use, so its slots hardly fill.
  *
  * A Max Elixir in the bag is drunk on arrival by whoever has under a fifth of
  * their PP, which the opening sim's short dungeons never needed.
@@ -52,6 +52,7 @@ import {
     type PitMiniBossRule,
     type PitRestRule,
 } from '../../app/shared/config/pit-config';
+import { RANK_TIERS } from '../../app/shared/config/rank.config';
 import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-spawn-tables.generated';
 import { relearnableMoves } from '../../app/features/dungeon/lib/progression/move-learn';
 import { tutorMovePower } from '../../app/features/dungeon/lib/progression/pit-tutor';
@@ -103,7 +104,7 @@ export interface PitSimOptions {
     rest: { rule: PitRestRule; use: RestFloorUse; sales?: PitSimSales } | null;
     /** Null or absent: the Pit without mini bosses. */
     miniBoss?: PitSimMiniBoss | null;
-    /** The bag takes no more of a find than `bagLimitFor` says, whatever `BALANCE.bagLimits.enabled` says. */
+    /** A bag slot holds `bagLimitFor` copies, whatever `BALANCE.bagLimits.enabled` says. Absent: the bag takes every find. */
     bagLimits?: boolean;
     /** A restock on the first rest floor after every this many floors (`isPitRestockFloor`). Absent: none. */
     restockEvery?: number;
@@ -139,6 +140,8 @@ export interface PitSimRun {
 const DRINK_AT = 0.2;
 /** No mini bosses at all, whatever `BALANCE.pitMiniBoss.enabled` says. */
 const NO_MINI_BOSSES: PitMiniBossRule = { ...BALANCE.pitMiniBoss, enabled: false };
+/** The slots of the biggest bag, which the strong teams have. */
+const BAG_SLOTS = Math.max(...RANK_TIERS.map(tier => tier.bagSlots));
 /** Steps from a rest floor's entrance to its stairs. */
 const CROSSING = BALANCE.pitRest.roomWidth - 3;
 
@@ -230,8 +233,11 @@ export class PitRunSim extends OpeningRunSim {
     }
 
     protected override pickUp(team: Team, item: string, qty: number): void {
-        const limit = (this.pit.bagLimits ? bagLimitFor(item) : undefined) ?? Infinity;
-        super.pickUp(team, item, Math.min(qty, Math.max(0, limit - (team.bag[item] ?? 0))));
+        const depth = (id: string) => bagLimitFor(id) ?? 1;
+        const slots = Object.entries(team.bag).reduce((sum, [id, count]) => sum + Math.ceil(count / depth(id)), 0);
+        const held = team.bag[item] ?? 0;
+        const room = Math.max(0, BAG_SLOTS - slots) * depth(item) + Math.ceil(held / depth(item)) * depth(item) - held;
+        super.pickUp(team, item, this.pit.bagLimits ? Math.min(qty, room) : qty);
     }
 
     /** Every item the team set out with, back up to as many as it set out with. */

@@ -286,11 +286,6 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | nul
  * A Treasure Box's own id with its foe in it is this device's alone, never
  * a message's (`floor-item-wire.ts`), so it is refused.
  */
-/** What a partial take left on its tile: at least one, and less than a stack. */
-function pileLeft(value: unknown): number | null {
-    return int(value, 1, BALANCE.itemStackCap - 1);
-}
-
 function itemKey(value: unknown): string | null {
     const key = id(value);
     return key !== null && treasureBoxFoe(key) === null && getItemDef(key) !== undefined ? key : null;
@@ -901,17 +896,13 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const key = itemKey(raw['itemKey']);
             const missionId = optional(raw['missionId'], value => id(value));
             const consumed = optional(raw['consumed'], flag);
-            const left = optional(raw['left'], pileLeft);
-            const seen = optional(raw['seen'], value => id(value));
-            if (!at || !key || bad(missionId) || bad(consumed) || bad(left) || bad(seen)) return null;
+            if (!at || !key || bad(missionId) || bad(consumed)) return null;
             return {
                 kind: 'claimItem',
                 at,
                 itemKey: key,
                 missionId: missionId ?? undefined,
                 consumed: consumed ?? undefined,
-                ...(left ? { left } : {}),
-                ...(seen ? { seen } : {}),
             };
         }
         case 'adoptMissionItem': {
@@ -1421,11 +1412,10 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const count = optional(raw['count'], v => int(v, 1, BALANCE.itemStackCap));
             const shopPrice = optional(raw['shopPrice'], amount);
             const consumed = optional(raw['consumed'], flag);
-            const left = optional(raw['left'], pileLeft);
             if (!peerId || !at || !key || !instanceId) return null;
             if (
                 bad(missionId) || bad(recipientPeerId) || bad(ownerPending) ||
-                bad(count) || bad(shopPrice) || bad(consumed) || bad(left)
+                bad(count) || bad(shopPrice) || bad(consumed)
             ) return null;
             if ((missionId === undefined) !== (recipientPeerId === undefined)) return null;
             if (ownerPending !== undefined && (missionId === undefined || recipientPeerId !== peerId)) {
@@ -1443,7 +1433,6 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 count: count ?? undefined,
                 shopPrice: shopPrice ?? undefined,
                 consumed: consumed ?? undefined,
-                ...(left ? { left } : {}),
             };
         }
         case 'missionItemAdopted': {
@@ -1459,8 +1448,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const instanceId = id(raw['instanceId']);
             const count = optional(raw['count'], v => int(v, 1, BALANCE.itemStackCap));
             const catcherPeerId = optional(raw['catcherPeerId'], v => id(v));
-            const leftBy = optional(raw['leftBy'], v => id(v));
-            if (!byPeerId || !at || !key || !instanceId || bad(count) || bad(catcherPeerId) || bad(leftBy)) {
+            if (!byPeerId || !at || !key || !instanceId || bad(count) || bad(catcherPeerId)) {
                 return null;
             }
             return {
@@ -1473,7 +1461,6 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 catcherPeerId: catcherPeerId ?? undefined,
                 ...parseBoxFoe(raw['boxFoe']),
                 ...(raw['spawned'] === true ? { spawned: true as const } : {}),
-                ...(leftBy ? { leftBy } : {}),
             };
         }
         case 'peerThrew': {
@@ -2082,8 +2069,7 @@ function floorItem(value: unknown): FloorItemInstance | null {
     const shopPrice = optional(value['shopPrice'], amount);
     const from = optional(value['from'], v => id(v));
     const caughtBy = optional(value['caughtBy'], v => id(v));
-    const leftBy = optional(value['leftBy'], v => id(v));
-    if (bad(shopPrice) || bad(from) || bad(caughtBy) || bad(leftBy)) return null;
+    if (bad(shopPrice) || bad(from) || bad(caughtBy)) return null;
     return {
         id: instanceId,
         itemKey: key,
@@ -2096,7 +2082,6 @@ function floorItem(value: unknown): FloorItemInstance | null {
         ...parseBoxFoe(value['boxFoe']),
         ...(from ? { from } : {}),
         ...(caughtBy ? { caughtBy } : {}),
-        ...(leftBy ? { leftBy } : {}),
         // Believed only of an item a floor makes; anything else marked so
         // reads as a player's goods, which the trade table then judges.
         ...(value['spawned'] === true && floorMakes(key) ? { spawned: true as const } : {}),

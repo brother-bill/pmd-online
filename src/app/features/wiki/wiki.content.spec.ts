@@ -793,11 +793,11 @@ describe('player wiki derived tables', () => {
     describe('with bag limits on (doc 104 §8)', () => {
         useBagLimits(true);
 
-        it('the item tables show each limit, and None for what does not stack', () => {
+        it('the item tables show how many one slot holds, 1 for what does not stack', () => {
             const table = itemTable('Seeds and orbs', i => i.category === 'seed' || i.category === 'orb');
-            expect(table.headings).toEqual(['Item', 'What it does', 'Bag limit']);
+            expect(table.headings).toEqual(['Item', 'What it does', 'Per bag slot']);
             const limits = new Map(table.rows.map(row => [row[0], row[2]]));
-            expect([limits.get('Reviver Seed'), limits.get('Escape Orb'), limits.get('Cleanse Orb')]).toEqual(['10', '3', 'None']);
+            expect([limits.get('Reviver Seed'), limits.get('Escape Orb'), limits.get('Cleanse Orb')]).toEqual(['10', '3', '1']);
             // Rows and columns of the table before stay where they were
             expect(table.rows.map(row => row.slice(0, 2))).toEqual(SEED_ORB_TABLE.rows);
             expect(itemTable('Held items', i => i.category === 'held').headings).toEqual(['Item', 'What it does']);
@@ -805,14 +805,14 @@ describe('player wiki derived tables', () => {
 
         it("a lookalike's limit is its original's", () => {
             const { headings, rows } = lookalikeTable();
-            const limit = headings.indexOf('Bag limit');
+            const limit = headings.indexOf('Per bag slot');
             expect(rows.find(row => row[0] === 'Reviser Seed')![limit]).toBe('10');
             expect(rows.find(row => row[0] === 'Oren Berry')![limit]).toBe('20');
-            expect(rows.find(row => row[0] === 'Gaggle Specs')![limit]).toBe('None');
+            expect(rows.find(row => row[0] === 'Gaggle Specs')![limit]).toBe('1');
         });
 
-        it('says each item has a limit, and no longer that a slot takes 99', () => {
-            expect(bagSlotSentence()).toBe('Each item has a limit, and all copies of it share one slot. The item tables show the limits.');
+        it('says a slot fills to the item\'s own limit, and no longer to 99', () => {
+            expect(bagSlotSentence()).toBe('A stackable item fills a slot up to its own limit, and the next copy opens a new slot. The item tables show each limit.');
         });
 
         it('no longer says storage counts the way the bag does', () => {

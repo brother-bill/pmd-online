@@ -36,7 +36,7 @@ class HostComponent {
     readonly townUse = signal(false);
     readonly artPx = signal<number | null>(null);
     readonly holder = signal<BagHolder | null>(null);
-    readonly inBag = signal<number | null>(null);
+    readonly inBag = signal(false);
 }
 
 const WORDS: Record<string, string> = {
@@ -68,26 +68,20 @@ describe('BagRowComponent (doc 85 §4)', () => {
     describe('with bag limits on (doc 104 §8)', () => {
         useBagLimits(true);
         const pack: Provider[] = [{ provide: TranslationService, useValue: { instant: enInstant } }];
-        const limitOf = (inBag: number | null, itemId = 'oran_berry') =>
+        const limitOf = (inBag: boolean, itemId = 'oran_berry') =>
             render(host => { host.itemId.set(itemId); host.inBag.set(inBag); }, pack).row.querySelector('.limit');
 
-        it('says the limit with the name', () => {
-            const { parts } = render(host => { host.inBag.set(3); host.townUse.set(true); }, pack);
+        it('says how many go to a stack with the name', () => {
+            const { parts } = render(host => { host.inBag.set(true); host.townUse.set(true); }, pack);
             expect(parts()).toEqual(['art', 'named', 'mark', 'marks', 'count']);
             TestBed.resetTestingModule();
-            expect(limitOf(20)?.textContent).toBe('20 at most');
+            expect(limitOf(true)?.textContent).toBe('20 a stack');
         });
 
-        it('a pile over it says so in words, not color alone', () => {
-            const over = limitOf(21)!;
-            expect(over.textContent).toBe('Over the limit of 20');
-            expect(over.classList).toContain('over');
-        });
-
-        it('says nothing on a row that is not a pile in the bag, or of an item with no limit', () => {
-            expect(limitOf(null)).toBeNull();
+        it('says nothing on a row that is not a stack in the bag, or of an item that does not stack', () => {
+            expect(limitOf(false)).toBeNull();
             TestBed.resetTestingModule();
-            expect(limitOf(3, 'power_band')).toBeNull();
+            expect(limitOf(true, 'power_band')).toBeNull();
         });
     });
 

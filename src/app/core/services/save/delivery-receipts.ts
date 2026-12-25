@@ -53,19 +53,19 @@ export function withoutReceipt(book: ReceiptBook, receipt: string): Record<strin
 }
 
 /**
- * The mark an over-limit move leaves on the bag row it took copies out of
+ * The mark a move out of a full town bag leaves on the bag row it took copies out of
  * (doc 104 §7), in the write that took them: `<receipt>#<n>`, the same key the
  * storage row gets with those copies. While the bag row has one, `n` copies
  * are in neither place unless the storage row has it too.
  */
 const LEFT_BAG = 'bag-limit:';
 
-/** A fresh receipt for one over-limit move. */
+/** A fresh receipt for one such move. */
 export function leftBagReceipt(id: string): string {
     return `${LEFT_BAG}${id}`;
 }
 
-/** The over-limit moves this row still has a mark of. */
+/** The moves this row still has a mark of. */
 export function leftBagMoves(book: ReceiptBook): { receipt: string; copies: number }[] {
     return Object.keys(book ?? {}).flatMap(key => {
         if (!key.startsWith(LEFT_BAG)) return [];

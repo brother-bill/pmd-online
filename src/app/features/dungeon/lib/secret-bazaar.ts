@@ -37,7 +37,6 @@ import {
 } from '../config/secret-bazaar.config';
 import type { BazaarServiceKind } from '../config/secret-bazaar.config';
 import { getItemDef, isExclusiveItem } from '../../../shared/config/item-registry';
-import { limitParams } from './turn-system/bag-pickup';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import { logLine, type LogLine } from '../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
@@ -333,11 +332,6 @@ export function applyBazaarOffer(
         if (!afford(ware.buyPrice)) return { ok: false, messages: [BROKE] };
         // Bag first: an item that will not fit must not cost money, and
         // `addToInventory` is the one thing here that can refuse.
-        // At the item's bag limit room would not help, and she sells the
-        // stack whole (doc 104 §7).
-        if ((store.limitRoom?.(ware.itemKey) ?? Infinity) < ware.count) {
-            return { ok: false, messages: [logLine('dungeon.log.bazaar.at-limit', limitParams(ware.itemKey))] };
-        }
         if (!store.addToInventory(ware.itemKey, ware.count)) {
             return { ok: false, messages: [logLine('dungeon.log.bazaar.bag-full')] };
         }
@@ -380,7 +374,7 @@ export function applyBazaarOffer(
         // that has nothing to give back is refused with the bag untouched.
         const back = bazaarTradeReturn(floorSeed, slot.itemKey, 1);
         // So is one whose return would not fit once the item has left: one off
-        // a stack frees no slot, and the return may be at its bag limit (doc 103).
+        // a stack frees no slot.
         if (!back || !store.hasRoomForSwap(slot.itemKey, back, index)) {
             return { ok: false, messages: [logLine('dungeon.log.bazaar.no-swap')] };
         }

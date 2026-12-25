@@ -472,7 +472,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                                 [count]="item.count"
                                 [sticky]="!!item.sticky"
                                 [holder]="item.heldBy ?? null"
-                                [inBag]="item.heldBy ? null : inBag(item.itemKey)"
+                                [inBag]="!item.heldBy"
                                 [artPx]="bagArtPx">
                                 <!-- In a quick slot (owner playtest 2026-12-10):
                                      the slot's number in words on a chip, never
@@ -595,7 +595,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 [itemId]="key"
                 [name]="getItemName(key)"
                 [description]="describeItem(key)"
-                [inBag]="inBag(key)"
+                [inBag]="true"
                 [helps]="boxHelps()"
                 [learners]="boxLearners()"
                 [notice]="boxNotice()" />
@@ -1182,14 +1182,9 @@ export class DungeonGroundMenuComponent {
         return tmLearnersSentence(names satisfies TmLearnerNames, t);
     });
 
-    /** Every copy of an item in the bag, loose and stuck, which its limit is read against. */
-    protected inBag(itemKey: string): number {
-        return this.inventoryItems().reduce((sum, stack) => (stack.itemKey === itemKey ? sum + stack.count : sum), 0);
-    }
-
-    /** The bag row's accessible name: `itemAriaLabel`'s words, a TM's type, then its bag limit. */
+    /** The bag row's accessible name: `itemAriaLabel`'s words, a TM's type, then how many go to a stack. */
     protected bagRowLabel(item: BagListRow): string {
-        const limit = item.heldBy ? null : bagLimitNote(item.itemKey, this.inBag(item.itemKey));
+        const limit = item.heldBy ? null : bagLimitNote(item.itemKey);
         return bagRowAriaLabel(
             this.itemAriaLabel(item),
             { tmType: bagTmFacts(item.itemKey)?.type ?? null, limit: limit && this.t(limit.key, limit.params) },
@@ -3132,7 +3127,6 @@ export class DungeonGroundMenuComponent {
             heldItem: held,
             sticky: member?.heldItemSticky,
             bagHasRoom: !!held && this.store.hasRoomFor(held),
-            atLimit: !!held && this.store.limitRoom?.(held) === 0,
         });
     });
 

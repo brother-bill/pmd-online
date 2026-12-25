@@ -28,7 +28,7 @@
  * - how it compares with Explorers of Sky, from the wiki's `EXPLORERS_SAME`
  *   and `EXPLORERS_DIFFERENT`, shown as they are;
  * - once the bag's limits are on (`BALANCE.bagLimits`, doc 104 §8), how many
- *   the bag holds, on a page with an item that has a limit.
+ *   one bag slot holds, on a page with an item that stacks.
  */
 import { isVaultEligible } from '@singularity/pmd-contracts';
 
@@ -229,7 +229,7 @@ export function effectCell(item: ItemDef, site: SiteContext): Html {
     return html`${words.slice(0, at)}${moveLink(facts, site)}${words.slice(at + move.length)}`;
 }
 
-/** Whether a category's table has the "Bag limit" column. */
+/** Whether a category's table has the "Per bag slot" column. */
 function showsBagLimits(items: readonly ItemDef[]): boolean {
     return BALANCE.bagLimits.enabled && items.some(item => bagLimitFor(item.id) !== undefined);
 }
@@ -267,7 +267,7 @@ function body(category: PageCategory, site: SiteContext): Html {
 <p>${count} ${categoryTradeSentence(category)} The Trade Post deals only in the goods it holds for you, so it has a rule of its own. Every item and its effect is in ${site.link(PARENT_PATH, 'Items & effects')}.</p>
 <table>
 <caption>${copy.h1} in PMD Online</caption>
-<thead><tr><th scope="col">Icon</th><th scope="col">Item</th><th scope="col">What it does</th><th scope="col">Trade</th><th scope="col">Compared with Explorers of Sky</th>${limits && html`<th scope="col">Bag limit</th>`}</tr></thead>
+<thead><tr><th scope="col">Icon</th><th scope="col">Item</th><th scope="col">What it does</th><th scope="col">Trade</th><th scope="col">Compared with Explorers of Sky</th>${limits && html`<th scope="col">Per bag slot</th>`}</tr></thead>
 <tbody>
 ${items.map(item => row(item, site, limits))}</tbody>
 </table>

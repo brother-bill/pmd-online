@@ -17,8 +17,8 @@ import type {
     SharedFloorWeather,
     StrikeRefusal,
 } from './protocol';
-import type { FloorItemInstance, FloorSimState } from './floor-state';
-import { floorLeaves, isFloorsOwnDrop, mayCrossFloors } from './party-goods';
+import type { FloorSimState } from './floor-state';
+import { isFloorsOwnDrop, mayCrossFloors } from './party-goods';
 import type { ScenePhase } from './scene-sync';
 import { fitStrikeMs, fitStrikeOutcome } from './parse';
 import {
@@ -186,16 +186,6 @@ function offerStands(
     offerer: { pos: GridPos; spent: number },
 ): boolean {
     return offer.round === state.round && offer.spent === offerer.spent && sameTile(offer.from, offerer.pos);
-}
-
-/**
- * Whether taking part of this pile can leave `left` on the tile (doc 104 §7).
- * Kecleon sells a ware whole and a job's item is always taken whole, so
- * neither leaves anything. With no ledger entry the pile is the floor's own.
- */
-function leavesPile(pile: FloorItemInstance | undefined, itemKey: string, left: number): boolean {
-    if (pile === undefined) return floorLeaves(itemKey, left);
-    return left < pile.count && pile.shopPrice === undefined && pile.missionId === undefined;
 }
 
 function sameTile(a: GridPos, b: GridPos): boolean {
@@ -758,31 +748,10 @@ export class FloorHost {
                     // somehow misses that heals off the snapshot ledger.
                     return [];
                 }
-                // What a partial take left is the same item on the same tile.
-                // A claim that names another instance was sent before its
-                // claimant heard of that take: they roll it back on that
-                // take's `itemClaimed`, so it is answered as above. A build
-                // that names none takes the leftover whole.
-                if (existing?.leftBy !== undefined && intent.seen !== undefined && intent.seen !== existing.id) {
-                    return [];
-                }
-                if (intent.left !== undefined && !leavesPile(existing, intent.itemKey, intent.left)) {
-                    // Nothing on this tile could leave that many. Nobody took
-                    // it, which is what `outOfReach` tells every floor.
-                    return [
-                        this.emit({
-                            kind: 'itemClaimRejected',
-                            peerId: from,
-                            at: intent.at,
-                            itemKey: intent.itemKey,
-                            outOfReach: true,
-                        }),
-                    ];
-                }
                 const missionRecipient = existing?.missionId
                     ? this.missionItemRecipient(existing.ownerPeerIds ?? [], from, state)
                     : undefined;
-                const events = [
+                return [
                     this.emit({
                         kind: 'itemClaimed',
                         peerId: from,
@@ -799,24 +768,8 @@ export class FloorHost {
                         count: existing?.count,
                         shopPrice: existing?.shopPrice,
                         consumed: intent.consumed ? true : undefined,
-                        ...(intent.left !== undefined ? { left: intent.left } : {}),
                     }),
                 ];
-                if (intent.left !== undefined) {
-                    // The rest of the pile, in the same batch: on no screen is
-                    // it ever gone, and nobody can claim it in between.
-                    events.push(this.emit({
-                        kind: 'itemDropped',
-                        byPeerId: existing?.from ?? from,
-                        at: intent.at,
-                        itemKey: intent.itemKey,
-                        count: intent.left,
-                        instanceId: this.mintInstanceId(),
-                        leftBy: from,
-                        ...(existing?.from === undefined ? { spawned: true as const } : {}),
-                    }));
-                }
-                return events;
             }
 
             case 'adoptMissionItem': {

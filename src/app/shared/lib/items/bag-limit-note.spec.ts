@@ -2,8 +2,8 @@ import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { enInstant } from '../../../../testing/en-pack';
 import { bagLimitNote } from './bag-limit-note';
 
-const words = (itemId: string, held: number): string | null => {
-    const note = bagLimitNote(itemId, held);
+const words = (itemId: string): string | null => {
+    const note = bagLimitNote(itemId);
     return note && enInstant(note.key, { ...note.params });
 };
 
@@ -11,20 +11,18 @@ describe('bagLimitNote', () => {
     describe('limits on', () => {
         useBagLimits(true);
 
-        it('says the limit, and in other words that a pile is over it', () => {
-            expect(words('reviver_seed', 0)).toBe('10 at most');
-            expect(words('reviver_seed', 10)).toBe('10 at most');
-            expect(words('reviver_seed', 11)).toBe('Over the limit of 10');
-            expect(bagLimitNote('reviver_seed', 11)?.over).toBe(true);
+        it('says how many go to a stack', () => {
+            expect(words('reviver_seed')).toBe('10 a stack');
+            expect(words('gravelerock')).toBe('99 a stack');
         });
 
         it("a lookalike says its original's number, so the number does not give it away", () => {
-            for (const held of [1, 12]) expect(words('reviser_seed', held)).toBe(words('reviver_seed', held));
-            expect(words('oren_berry', 1)).toBe('20 at most');
+            expect(words('reviser_seed')).toBe(words('reviver_seed'));
+            expect(words('oren_berry')).toBe('20 a stack');
         });
 
         it('an item that does not stack has none', () => {
-            expect(words('power_band', 3)).toBeNull();
+            expect(words('power_band')).toBeNull();
         });
     });
 
@@ -32,7 +30,7 @@ describe('bagLimitNote', () => {
         useBagLimits(false);
 
         it('says nothing', () => {
-            expect(words('reviver_seed', 99)).toBeNull();
+            expect(words('reviver_seed')).toBeNull();
         });
     });
 });

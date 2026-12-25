@@ -665,14 +665,13 @@ export class DungeonStateManager {
     }
 
     /**
-     * Throwable ammo (Gravelerock, Iron Thorn…) drops in handfuls of 3–5 (`BALANCE.floorThrowablePile`):
+     * Throwable ammo (Gravelerock, Iron Thorn…) drops in handfuls of 3–5 —
      * a single rock is a dead pick-up (doc 06 §2). gameplayRng keeps the
      * seeded MP floors identical across peers.
      */
     private rollItemCount(itemKey: string, rng: () => number = gameplayRng): number {
-        const { min, max } = BALANCE.floorThrowablePile;
         return getItemDef(itemKey)?.category === 'throwable'
-            ? min + Math.floor(rng() * (max - min + 1))
+            ? 3 + Math.floor(rng() * 3)
             : 1;
     }
 
@@ -1225,43 +1224,6 @@ export class DungeonStateManager {
             return true;
         }
         return false;
-    }
-
-    /**
-     * Take `taken` copies off the pile lying here, or buried in this wall, and
-     * leave the rest where it is (bag limits, doc 104 §7). The tile counts as
-     * taken from: a parked run rebuilds its floor from the seed, and a pile
-     * laid again whole would double what is already in the bag. A stolen
-     * ware's price goes with its copies.
-     */
-    takeFromPile(x: number, y: number, taken: number): void {
-        const key = `${x},${y}`;
-        const state = this.tileStates.get(key);
-        const lying = state?.hasItem && !state.hasItem.pickedUp ? state.hasItem : undefined;
-        const pile = lying ?? state?.hasBuriedItem;
-        if (!pile || taken <= 0 || taken >= pile.count) return;
-        if (lying?.shopPrice !== undefined) {
-            lying.shopPrice = Math.round((lying.shopPrice * (lying.count - taken)) / lying.count);
-            this.shelfTouched = true;
-        }
-        pile.count -= taken;
-        this.takenTiles.add(key);
-        this.changes.add(key);
-    }
-
-    /**
-     * Undo `takeFromPile`: the copies lie with the rest of their pile again.
-     * False when no such pile is here. The tile stays marked as taken from,
-     * because an earlier take from the same pile may still be in the bag.
-     */
-    returnToPile(x: number, y: number, itemKey: string, count: number): boolean {
-        const key = `${x},${y}`;
-        const state = this.tileStates.get(key);
-        const pile = state?.hasItem && !state.hasItem.pickedUp ? state.hasItem : state?.hasBuriedItem;
-        if (pile?.itemKey !== itemKey) return false;
-        pile.count += count;
-        this.changes.add(key);
-        return true;
     }
 
     /** Undo `pickUpItem`: the item taken off this tile lies on it again. False when none was. */

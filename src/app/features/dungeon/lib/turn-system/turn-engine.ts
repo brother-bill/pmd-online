@@ -14,7 +14,6 @@ import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { placeRefusal, placeRefusalLogLine, placeSlotIndex } from './place-item';
 import { foeTickLine } from './foe-tick-lines';
 import { waterBeside } from './fishable-water';
-import { atLimitLine, bagAdd, bagPickup, leftoverLine, limitParams } from './bag-pickup';
 import { abilityTheftRefusal, heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
@@ -1434,9 +1433,6 @@ export class TurnEngine implements TurnEngineContext {
     /** Party floors: see `TurnEngineContext.floorItemRefusal`. The scene sets it; solo has none. */
     floorItemRefusal?: (at: GridPosition) => LogLine | null;
 
-    /** See `TurnEngineContext.jobWantsItem`. The scene sets it: the jobs are its own. */
-    jobWantsItem?: (itemKey: string) => boolean;
-
     /** Party floors: did what lies on `at` come out of a player's bag? Solo has none. */
     floorItemIsGoods?: (at: GridPosition) => boolean;
 
@@ -1493,6 +1489,12 @@ export class TurnEngine implements TurnEngineContext {
         source: FullBagSource = 'step',
     ): Promise<void> {
         const itemName = getItemDef(itemKey)?.name ?? itemKey;
+        // A bag from before the bag limits may need more slots than it has
+        // (doc 104 §7). One stack out makes no room there, so nothing is asked.
+        if (BALANCE.bagLimits.enabled && this.store.inventorySlots() > this.store.bagCap()) {
+            this.sayLeftForFullBag(itemName, source);
+            return;
+        }
         const asked = this.onFullBagPrompt;
         const index = (await asked?.(itemKey, source)) ?? null;
         if (asked) this.onPlayerInput?.({ kind: 'choice', prompt: 'full-bag', drop: index });
@@ -1515,13 +1517,7 @@ export class TurnEngine implements TurnEngineContext {
         // The freed slot may still not hold the whole pile (a 5-rock tile
         // into a bag one slot short) — put the stack back and leave it,
         // rather than pocketing part of a pile the tile no longer has.
-        // What the item's bag limit does not admit stays on the tile (doc
-        // 104 §7), so the dropped stack goes beside it. With no tile free
-        // for it there is no trade.
-        const pickup = bagPickup(this.store, itemKey, count, { missionId, wanted: this.jobWantsItem?.(itemKey) });
-        const { take, left } = pickup;
-        const dropAt = left > 0 ? this.freeFloorItemTile(pos) : pos;
-        if (take === 0 || !dropAt || !bagAdd(this.store, itemKey, pickup)) {
+        if (!this.store.addToInventory(itemKey, count)) {
             this.store.addToInventory(slot.itemKey, slot.count, { returned: true });
             this.sayLeftForFullBag(itemName, source);
             return;
@@ -1532,26 +1528,22 @@ export class TurnEngine implements TurnEngineContext {
         const taken = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
         const stolenPrice = taken?.shopPrice;
         const own = taken?.own ? { own: true as const } : {};
-        if (left > 0) this.dungeonState.takeFromPile(pos.x, pos.y, take);
-        else this.dungeonState.pickUpItem(pos.x, pos.y);
-        const priceLeft = left > 0 ? taken?.shopPrice ?? 0 : 0;
-        this.dungeonState.setItemAt(dropAt.x, dropAt.y, slot.itemKey, slot.count);
-        if (stolenPrice !== undefined) this.store.bookStolenWare(stolenPrice - priceLeft);
+        this.dungeonState.pickUpItem(pos.x, pos.y);
+        this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
+        if (stolenPrice !== undefined) this.store.bookStolenWare(stolenPrice);
         const dropName = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
         this.addMessage('dungeon.log.bag.swapped', { dropped: dropName, item: itemName });
-        if (left > 0) this.addMessage(leftoverLine(itemKey, left));
         EventBus.emit(AppEvents.ITEM_PICKED_UP, {
             x: pos.x,
             y: pos.y,
             itemKey,
-            count: take,
+            count,
             missionId,
             ...own,
-            ...(left > 0 ? { left } : {}),
         });
         EventBus.emit(AppEvents.ITEM_DROPPED, {
-            x: dropAt.x,
-            y: dropAt.y,
+            x: pos.x,
+            y: pos.y,
             itemKey: slot.itemKey,
             count: slot.count,
             fromBag: true,
@@ -2108,7 +2100,6 @@ export class TurnEngine implements TurnEngineContext {
                         : null;
                 },
                 hasRoomFor: itemKey => this.store.hasRoomFor(itemKey),
-                atLimit: itemKey => this.store.limitRoom?.(itemKey) === 0,
                 bagSlots: () => ({ used: this.store.inventorySlots(), max: this.store.bagCap() }),
             }),
         );
@@ -3023,12 +3014,6 @@ export class TurnEngine implements TurnEngineContext {
         // copy has left it. Refused before the bag is touched, like the two
         // above: a dropped held item is not a trade the player agreed to.
         if (returned && !this.store.hasRoomForSwap(itemKey, returned)) {
-            // At its bag limit, room in the bag would not help (doc 104 §7).
-            if (this.store.limitRoom?.(returned) === 0) {
-                const { item: held, max } = limitParams(returned);
-                this.addMessage('dungeon.log.item.give-at-limit', { item: def.name, held, name: who(target), max });
-                return;
-            }
             this.addMessage('dungeon.log.item.give-bag-full', {
                 item: def.name,
                 held: getItemDef(returned)?.name ?? returned,
@@ -3098,7 +3083,6 @@ export class TurnEngine implements TurnEngineContext {
             heldItem: held,
             sticky: target.heldItemSticky,
             bagHasRoom: !!held && this.store.hasRoomFor(held),
-            atLimit: !!held && this.store.limitRoom?.(held) === 0,
         });
         if (refusal || !held) {
             this.addMessage(
@@ -8851,7 +8835,7 @@ export class TurnEngine implements TurnEngineContext {
         if (this.floorEntryPickupDisabled) return;
         // One event for the whole floor entry, so two allies with Pickup
         // make one pickup sound rather than two on the same frame.
-        const taken: { x: number; y: number; itemKey: string; count: number; left?: number }[] = [];
+        const taken: { x: number; y: number; itemKey: string; count: number }[] = [];
         for (const ally of this.entityGrid.getAllAllies()) {
             if (ally.isRemotePeer || !abilityPicksUpOnFloorEntry(ally)) continue;
             if (ally.heldItem) {
@@ -8901,13 +8885,9 @@ export class TurnEngine implements TurnEngineContext {
      * Bag. Empty hands always find something, so this is the only case left
      * for "more often". It leaves what a walk-over has its own rules for:
      * Poké piles, Kecleon's wares and a request's item. Draws once, and only
-     * for a holder of the item with something to take and room for it. An
-     * item at its bag limit stays, and of a bigger pile what does not fit
-     * does (doc 104 §7).
+     * for a holder of the item with something to take and room for it.
      */
-    private applyFullHandsPickup(
-        ally: DungeonEntity,
-    ): { x: number; y: number; itemKey: string; count: number; left?: number } | null {
+    private applyFullHandsPickup(ally: DungeonEntity): { x: number; y: number; itemKey: string; count: number } | null {
         if (exclusiveItemOfKind(ally.stats, 'pickupUp') === undefined) return null;
         const nearest = this.dungeonState
             .getItemLocations()
@@ -8917,20 +8897,15 @@ export class TurnEngine implements TurnEngineContext {
                     && !this.floorItemRefusal?.(item);
             })
             .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
-        if (!nearest) return null;
-        const { take, left } = bagPickup(this.store, nearest.itemKey, nearest.count);
-        if (take === 0 || !this.store.hasRoomFor(nearest.itemKey, take)) return null;
+        if (!nearest || !this.store.hasRoomFor(nearest.itemKey, nearest.count)) return null;
         if (!chance(BALANCE.exclusiveItems.pickupFullHandsChance)) return null;
-        if (left > 0) this.dungeonState.takeFromPile(nearest.x, nearest.y, take);
-        else this.dungeonState.pickUpItem(nearest.x, nearest.y);
-        this.store.addToInventory(nearest.itemKey, take);
+        this.dungeonState.pickUpItem(nearest.x, nearest.y);
+        this.store.addToInventory(nearest.itemKey, nearest.count);
         this.addMessage('dungeon.log.item.exclusive-pickup', {
             name: who(ally),
             item: indefiniteItem(nearest.itemKey),
         });
-        if (left === 0) return nearest;
-        this.addMessage(leftoverLine(nearest.itemKey, left));
-        return { ...nearest, count: take, left };
+        return nearest;
     }
 
     /**
@@ -8942,8 +8917,7 @@ export class TurnEngine implements TurnEngineContext {
      * The kept item goes in the bag. With no room for it, it lies at the
      * leader's feet and the ordinary full-bag prompt asks: a swap leaves the
      * dropped stack there, and "leave it" leaves the item there, to walk
-     * back onto. What its bag limit does not admit lies there too, and
-     * nothing is asked (doc 104 §7). No draws, and only on arrival: the caller skips it on a
+     * back onto. No draws, and only on arrival: the caller skips it on a
      * floor already in play, and what turns up later lies where it lands.
      */
     private async applyTrawl(): Promise<void> {
@@ -8964,30 +8938,20 @@ export class TurnEngine implements TurnEngineContext {
             return;
         }
         const { itemKey, count } = kept;
-        const pickup = bagPickup(this.store, itemKey, count);
-        const bagged = pickup.take > 0 && bagAdd(this.store, itemKey, pickup);
-        if (bagged) {
+        if (this.store.addToInventory(itemKey, count)) {
             this.addMessage('dungeon.log.trawl.kept', { item: indefiniteItem(itemKey) });
-            EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: at.x, y: at.y, itemKey, count: pickup.take });
-            if (pickup.left === 0) return;
+            EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: at.x, y: at.y, itemKey, count });
+            return;
         }
-        // Refused by the limit, all of it or the rest: a swap would not help.
-        const overLimit = bagged || pickup.take === 0;
         // Never null in play: the floor's items have just been taken, so only
         // stairs and Poké piles can hold a tile around the leader.
         const feet = this.freeFloorItemTile(at);
         if (!feet) {
-            if (overLimit) this.addMessage(atLimitLine(itemKey));
-            else this.sayLeftForFullBag(getItemDef(itemKey)?.name ?? itemKey, 'step');
+            this.sayLeftForFullBag(getItemDef(itemKey)?.name ?? itemKey, 'step');
             return;
         }
-        const laid = overLimit ? pickup.left : count;
-        this.dungeonState.setItemAt(feet.x, feet.y, itemKey, laid);
-        EventBus.emit(AppEvents.ITEM_DROPPED, { x: feet.x, y: feet.y, itemKey, count: laid, spawned: true });
-        if (overLimit) {
-            this.addMessage('dungeon.log.trawl.left-at-limit', limitParams(itemKey));
-            return;
-        }
+        this.dungeonState.setItemAt(feet.x, feet.y, itemKey, count);
+        EventBus.emit(AppEvents.ITEM_DROPPED, { x: feet.x, y: feet.y, itemKey, count, spawned: true });
         await this.handleFullBag(itemKey, feet, count, undefined, 'trawl');
     }
 
@@ -10543,8 +10507,8 @@ export class TurnEngine implements TurnEngineContext {
      * the same `ITEM_PICKED_UP` and so the same host claim as walking onto
      * it, which is what keeps it in exactly one bag. Nothing is eaten.
      *
-     * A full bag, the item's bag limit, a KO, the daily limit on goods from
-     * other players or a tile that no longer holds that item (somebody got there first) leaves
+     * A full bag, a KO, the daily limit on goods from other players or a
+     * tile that no longer holds that item (somebody got there first) leaves
      * it where it is: on the floor, pickable by anyone, never lost. Returns
      * whether we caught it.
      */
@@ -10565,26 +10529,16 @@ export class TurnEngine implements TurnEngineContext {
             return false;
         }
         const name = getItemDef(itemKey)?.name ?? itemKey;
-        const pickup = bagPickup(this.store, itemKey, count, { wanted: this.jobWantsItem?.(itemKey) });
-        const { take, left } = pickup;
-        if (take === 0) {
-            this.addMessage('dungeon.log.item.catch-at-limit', limitParams(itemKey));
-            return false;
-        }
-        if (!bagAdd(this.store, itemKey, pickup)) {
+        if (!this.store.addToInventory(itemKey, count)) {
             this.addMessage('dungeon.log.item.catch-bag-full', { item: name, ...this.bagFill() });
             return false;
         }
-        if (left > 0) this.dungeonState.takeFromPile(at.x, at.y, take);
-        else this.dungeonState.pickUpItem(at.x, at.y);
+        this.dungeonState.pickUpItem(at.x, at.y);
         this.addMessage('dungeon.log.item.throw-caught', {
             name: who(this.playerAdapter),
             item: name,
         });
-        if (left > 0) this.addMessage(leftoverLine(itemKey, left));
-        EventBus.emit(AppEvents.ITEM_PICKED_UP, {
-            x: at.x, y: at.y, itemKey, count: take, ...(left > 0 ? { left } : {}),
-        });
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: at.x, y: at.y, itemKey, count });
         return true;
     }
 

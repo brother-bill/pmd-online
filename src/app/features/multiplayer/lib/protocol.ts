@@ -766,20 +766,6 @@ export type FloorIntent =
           /** Nobody picked it up: a Pokémon trap turned it into a Pokémon.
            *  The claim is the same; only the pickup sound stays off. */
           consumed?: boolean;
-          /**
-           * I took only part of the pile, up to my bag's limit (doc 104 §7),
-           * and this many still lie there. The host keeps them on the tile
-           * for the party (`itemClaimed.left`).
-           */
-          left?: number;
-          /**
-           * The instance I took it from, `SEED_INSTANCE` for one the ledger
-           * has no entry for. Sent with bag limits on. What a partial take
-           * left is the same item on the same tile, so without it the host
-           * could not tell a claim on the leftover from a late one on the
-           * pile it came from.
-           */
-          seen?: string;
       }
     /**
      * I own the accepted find-item mission whose sole copy is temporarily
@@ -1158,13 +1144,6 @@ export type FloorEventBody =
           shopPrice?: number;
           /** The claim's `consumed`: no pickup sound on any screen. */
           consumed?: boolean;
-          /**
-           * The claimant took part of the pile. The next event of the same
-           * batch is the `itemDropped` that lays the rest (`leftBy`), so a
-           * build from before partial takes sees a pickup and a drop. Absent
-           * from an older host, which gave the claimant the whole tile.
-           */
-          left?: number;
       }
     /** A reconnected accepted owner takes over a copy whose prior recipient is absent. */
     | { kind: 'missionItemAdopted'; missionId: string; recipientPeerId: string }
@@ -1358,13 +1337,6 @@ export type FloorEventBody =
           boxFoe?: string;
           /** The floor made it (see the `dropItem` intent). */
           spawned?: true;
-          /**
-           * Nobody dropped it: it is what this peer's partial take left of
-           * the pile on this tile (`itemClaimed.left`). `byPeerId` is then
-           * whose goods the pile was, for a build that does not know the
-           * field.
-           */
-          leftBy?: string;
       }
     /**
      * A move intent lost host arbitration (tile already taken, or the

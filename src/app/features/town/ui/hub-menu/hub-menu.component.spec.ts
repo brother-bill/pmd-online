@@ -770,7 +770,7 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
     describe('with bag limits on (doc 104 §8)', () => {
         useBagLimits(true);
 
-        it('each pile says its limit in its row, its name and the item box, and one over it says so', async () => {
+        it('each item that stacks says how many go to a stack in its row, its name and the item box', async () => {
             const fixture = harness({
                 scene: sceneStream(Scenes.HubWorld),
                 bag: [{ itemId: 'reviver_seed', qty: 11 }, { itemId: 'grass_gummi', qty: 1 }, { itemId: 'power_band', qty: 1 }],
@@ -787,14 +787,14 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
                 fixture.detectChanges();
                 const rows = [...root.querySelectorAll<HTMLButtonElement>('.item-entry')];
                 expect(rows.map(row => row.getAttribute('aria-label'))).toEqual([
-                    'Reviver Seed, 11, story.bag.limit.over',
-                    'Grass Gummi, 1, story.bag.limit.max, story.bag.row.town_aria',
+                    'Reviver Seed, 11, story.bag.limit.stack',
+                    'Grass Gummi, 1, story.bag.limit.stack, story.bag.row.town_aria',
                     'Power Band, 1, story.bag.row.town_aria',
                 ]);
                 expect(rows.map(row => row.querySelector('.limit')?.textContent ?? null)).toEqual([
-                    'story.bag.limit.over', 'story.bag.limit.max', null,
+                    'story.bag.limit.stack', 'story.bag.limit.stack', null,
                 ]);
-                expect(root.querySelector('app-item-box .limit.over')).not.toBeNull();
+                expect(root.querySelector('app-item-box .limit')).not.toBeNull();
             } finally {
                 fixture.destroy();
             }

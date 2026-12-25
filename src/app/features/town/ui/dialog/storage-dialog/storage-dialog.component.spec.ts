@@ -236,7 +236,7 @@ describe('StorageDialogComponent', () => {
     describe('with bag limits on (doc 104 §8)', () => {
         useBagLimits(true);
 
-        it("a bag pile says its limit on the tile, in its label and in the pane; storage keeps its own 99", async () => {
+        it("a bag pile says how many go to a stack on the tile, in its label and in the pane; storage keeps its own 99", async () => {
             const save = TestBed.inject(SaveService);
             vi.spyOn(save, 'getBag').mockResolvedValue([
                 { itemId: 'apple_red', qty: 18, stickyQty: 0 },
@@ -247,11 +247,11 @@ describe('StorageDialogComponent', () => {
             const el = await render();
             const tiles = () => cells(el).map(c => c.querySelector<HTMLButtonElement>('button')!);
             expect(tiles().map(tile => tile.querySelector('.detail')?.textContent ?? null)).toEqual([
-                'story.bag.limit.max', 'story.bag.limit.over', null,
+                'story.bag.limit.stack', 'story.bag.limit.stack · story.storage.slots', null,
             ]);
-            expect(tiles()[1].getAttribute('aria-label')).toMatch(/×11 · story\.bag\.limit\.over$/);
+            expect(tiles()[1].getAttribute('aria-label')).toMatch(/×11 · story\.storage\.slots · story\.bag\.limit\.stack$/);
             expect(tiles()[2].getAttribute('aria-label')).toContain('story.storage.no-stack');
-            expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.limit.max');
+            expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.limit.stack');
 
             [...el.querySelectorAll<HTMLElement>('[role="tab"]')][1].click();
             await settle();

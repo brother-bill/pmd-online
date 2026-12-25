@@ -23,7 +23,7 @@ import type {
     RosterOrigin,
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
-import { afterSplit, landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
+import { landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
 import { copiesReceived, hasReceipt, leftBagMoves, leftBagReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
 import {
     pitRestockHolds,
@@ -98,7 +98,7 @@ import {
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
-import { bagTakesDelivery, copiesOverLimit, rowsFit } from '../../../shared/lib/items/item-stacking';
+import { bagOverflow, rowsFit } from '../../../shared/lib/items/item-stacking';
 import {
     balanceStorage,
     homeStorageCap,
@@ -2720,7 +2720,7 @@ export class SaveService {
 
     /**
      * The bag's rows. `moving` is for the copy of the save that leaves this
-     * device: it counts the copies an over-limit move has taken out of the bag
+     * device: it counts the copies a move to storage has taken out of the bag
      * and not yet put in storage (`moveBagExtrasToStorage`, stopped by a
      * closed tab), which are otherwise in neither list.
      */
@@ -2748,15 +2748,10 @@ export class SaveService {
         return rankForRp(profile.rankPoints).bagSlots;
     }
 
-    /**
-     * Whether the bag takes this delivery under the rank's slot cap. With bag
-     * limits on, an item at its limit is still taken: `addToBag` sends the
-     * copies past it to storage (`bagTakesDelivery`). `whole` asks whether
-     * every copy fits in the bag itself, limit included.
-     */
-    async canAddToBag(itemId: string, qty = 1, opts: { whole?: boolean } = {}): Promise<boolean> {
+    /** Whether every copy fits in the bag under the rank's slot cap. */
+    async canAddToBag(itemId: string, qty = 1): Promise<boolean> {
         const [bag, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
-        return (opts.whole ? rowsFit : bagTakesDelivery)(bag, itemId, qty, cap);
+        return rowsFit(bag, itemId, qty, cap);
     }
 
     /**
@@ -2767,9 +2762,9 @@ export class SaveService {
      * All-or-nothing: a partial add would leave the caller believing the
      * purchase failed while some of it landed.
      *
-     * With bag limits on (doc 104 §7) neither form puts an item over its
-     * limit: the copies past it go to storage, and true means every copy is in
-     * one of the two (`deliverToBag` says how many went where).
+     * With bag limits on (doc 104 §7) neither form fills more slots than the
+     * bag has: what does not fit goes to storage, and true means every copy is
+     * in one of the two (`deliverToBag` says how many went where).
      */
     async addToBag(itemId: string, qty = 1, opts: { enforceCap?: boolean } = {}): Promise<boolean> {
         return (await this.storageMutation(() => this.addToBagOwned(itemId, qty, opts))) ?? false;
@@ -2820,11 +2815,12 @@ export class SaveService {
     }
 
     /**
-     * The town bag's rule at an item's limit (doc 104 §7): each item keeps its
-     * limit, and the rest moves to storage, or to its locked bin when storage
-     * is full. Run on every visit to town, because a device on a build from
-     * before the limits can sync an over-limit bag again. Stuck copies stay.
-     * Answers what moved, for the square to say.
+     * The town bag when it needs more slots than it has (doc 104 §7), as one
+     * from before the bag limits can: as many stacks as fit stay
+     * (`bagOverflow`), and the rest moves to storage, or to its locked bin when
+     * storage is full. Run on every visit to town, because a device on a build
+     * from before the limits can sync such a bag again. Stuck copies stay, and
+     * so does the Egg. Answers what moved, for the square to say.
      *
      * Bag and storage are two writes, so both carry one receipt. The bag's
      * says how many copies left it, in the write that takes them out, and
@@ -2854,16 +2850,15 @@ export class SaveService {
             for (const { receipt } of leftBagMoves(doc.tutorialSkipReceipts)) await this.dropItemReceipts([doc.itemId], receipt);
         }
         const receipt = leftBagReceipt(mintId());
-        for (const row of await this.getBag()) {
-            const over = copiesOverLimit(row);
-            if (over <= 0) continue;
-            const doc = await pmdBag.findOne(row.itemId).exec();
+        const leaving = bagOverflow(await this.getBag(), await this.getBagCap(), itemId => !isEggItem(itemId));
+        for (const { itemId, qty } of leaving) {
+            const doc = await pmdBag.findOne(itemId).exec();
             await doc?.incrementalModify(current => ({
                 ...current,
-                qty: current.qty - over,
-                tutorialSkipReceipts: withCopiesReceived(current.tutorialSkipReceipts, receipt, over, Infinity),
+                qty: current.qty - qty,
+                tutorialSkipReceipts: withCopiesReceived(current.tutorialSkipReceipts, receipt, qty, Infinity),
             }));
-            await store(row.itemId, receipt, over);
+            await store(itemId, receipt, qty);
         }
         return [...moved.values()];
     }
@@ -3301,7 +3296,7 @@ export class SaveService {
                 if (!row || !owned()) return false;
                 let destination = row.destination;
                 if (!destination) {
-                    destination = await this.canAddToBag(good.itemId, qty, { whole: true }) ? 'bag'
+                    destination = await this.canAddToBag(good.itemId, qty) ? 'bag'
                         : (await this.storageRoom(good.itemId)) >= qty ? 'storage' : 'owed';
                     if (!owned()) return false;
                     destination = await this.db.planTutorialSkipItem(settlement.id, good.itemId, destination, owned) ?? undefined;
@@ -3465,7 +3460,7 @@ export class SaveService {
             if (!row || row.status === 'settled' || !owned()) return null;
             let destination = row.status === 'delivering' && (row.outcome === 'bag' || row.outcome === 'storage') ? row.outcome : null;
             if (!destination) {
-                destination = await this.canAddToBag(row.itemId, row.qty, { whole: true }) ? 'bag'
+                destination = await this.canAddToBag(row.itemId, row.qty) ? 'bag'
                     : (await this.storageRoom(row.itemId)) >= row.qty ? 'storage' : null;
                 if (!destination || !owned()) return null;
                 // Persist the chosen side before the atomic quantity+receipt.
@@ -3834,16 +3829,16 @@ export class SaveService {
     }
 
     /**
-     * `returnLootToBag` with bag limits on (doc 104 §7): each item fills the
-     * bag to its limit, the rest goes to storage, and what storage has no room
-     * for is owed. Bag first for every item, as with limits off.
+     * `returnLootToBag` with bag limits on (doc 104 §7): each item takes the
+     * slots the bag has free, the rest goes to storage, and what storage has no
+     * room for is owed. Bag first for every item, as with limits off.
      *
      * All of it lands under one receipt, so the same return asked for again
      * after it stopped at any write goes on from there. The receipt names the
      * goods as well as `runKey`, so a run resumed after its return stopped
      * is not refused what it picked up since.
      *
-     * Stuck copies stay in the bag over any limit, for the reason given there.
+     * Stuck copies stay in the bag whatever its slots, for the reason given there.
      */
     private async returnLootSplit(inventory: readonly BagRowInput[], runKey: string, isActive?: () => boolean) {
         const split = { toBag: [] as { itemId: string; qty: number }[],
@@ -3858,12 +3853,10 @@ export class SaveService {
         const receipt = `loot:${runKey}:${hashString(JSON.stringify([...goods])).toString(36)}`;
         const write = async (owned: () => boolean): Promise<typeof split> => {
             if (!(await this.returnIsClosed([...goods.keys()], receipt))) {
-                let space = await readGrantSpace(this);
                 for (const [itemId, { loose, stuck }] of goods) {
-                    if (stuck > 0) {
-                        if (!(await this.creditItemOnce('bag', itemId, stuck, stuck, `${receipt}:stuck`, owned))) return split;
-                        space = await readGrantSpace(this);
-                    }
+                    if (stuck > 0 && !(await this.creditItemOnce('bag', itemId, stuck, stuck, `${receipt}:stuck`, owned))) return split;
+                    // Read for each item: `landed` counts copies an earlier, stopped pass placed
+                    const space = await readGrantSpace(this);
                     const landed = loose > 0
                         ? await this.returnItemOwned(space, { itemId, qty: loose, receipt, to: 'bag' }, `${receipt}:${itemId}`, owned)
                         : { toBag: 0, toStorage: 0, owed: 0 };
@@ -3871,7 +3864,6 @@ export class SaveService {
                     if (landed.toBag + stuck > 0) split.toBag.push({ itemId, qty: landed.toBag + stuck });
                     if (landed.toStorage > 0) split.toStorage.push({ itemId, qty: landed.toStorage });
                     if (landed.owed > 0) split.owed.push({ itemId, qty: landed.owed });
-                    space = afterSplit(space, itemId, landed);
                 }
             }
             if (owned()) await this.closeReturn([...goods.keys()], receipt);
@@ -4067,17 +4059,14 @@ export class SaveService {
                 }));
             }
             const owedAs = round === null ? suspendedRunKey(state) : runLootKey(state.dungeonId, state.runSeed ?? 0, round);
-            let space = await readGrantSpace(this);
             for (const [itemId, { loose, stuck }] of goods) {
-                if (stuck > 0) {
-                    await this.creditItemOnce('bag', itemId, stuck, stuck, `${receipt}:stuck`, () => true);
-                    space = await readGrantSpace(this);
-                }
+                if (stuck > 0) await this.creditItemOnce('bag', itemId, stuck, stuck, `${receipt}:stuck`, () => true);
+                // Read for each item: `landed` counts copies an earlier, stopped pass placed
+                const space = await readGrantSpace(this);
                 const landed = loose > 0
                     ? await this.returnItemOwned(space, { itemId, qty: loose, receipt, to: asked.to }, `loot:${owedAs}:${itemId}`, () => true)
                     : { toBag: 0, toStorage: 0, owed: 0 };
                 if (!landed) continue;
-                space = afterSplit(space, itemId, landed);
                 if (landed.toBag + stuck > 0) split.toBag.push({ itemId, qty: landed.toBag + stuck });
                 if (landed.toStorage > 0) split.toStorage.push({ itemId, qty: landed.toStorage });
                 if (landed.owed > 0) split.owed.push({ itemId, qty: landed.owed });
@@ -5656,7 +5645,7 @@ export class SaveService {
             case 'item': {
                 const { itemId, qty } = payload;
                 if (BALANCE.bagLimits.enabled) {
-                    // Up to the item's limit in the bag, the rest in storage (doc 104 §7)
+                    // What fits in the bag, the rest in storage (doc 104 §7)
                     const { toBag, toStorage } = await this.deliverToBag(itemId, qty, `vault-withdrawal:${id}`);
                     return { applied: true, kind: 'item', itemId, toBag, toStorage };
                 }
