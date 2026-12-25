@@ -3943,8 +3943,8 @@ A hundred letters put into the Bouts column left the table's width as it was.
 ## §17 Renown
 
 _Planned 2026-12-22 for #6471 by fleet job 11247, after the owner unfroze it
-that day ("unfrozen, go ahead. Plan it"). The core is built and switched off
-(§17.7); nothing shows yet. §17.2 holds
+that day ("unfrozen, go ahead. Plan it"). The core (§17.7) and the arena's
+looks (§17.8) are built and switched off; nothing shows yet. §17.2 holds
 the owner's questions; the rest is written to the recommended answers, and an
 answer that differs wins over the text. §16 is kept for the Daily Card
 (#6469), written on a branch of its own._
@@ -4117,6 +4117,31 @@ built.
 - A choice shows only while its look is open, and with the switch off every
   signal says 0 and closed.
 
+### §17.8 As built: the arena (2026-12-25)
+
+- `scenes/colosseum-renown-looks.ts` holds the two rules: a flag's tint, and
+  who the fans are. `ColosseumScene.placeProps` and `castCrowd` ask
+  `ColosseumRenownService`, so a closed look or the switch being off leaves
+  the arena as it was. The 3D view needed no edit.
+- The fans are eight seats side by side in the north stand's front tier, as
+  near its middle as an unbroken block fits. They take nothing from the
+  bout's seed, so everybody else, the legends included, sits where they sat.
+- A new run's starter re-seats the stands even when it meets the same
+  opponent. A run that is over has no fans at the next casting.
+- **The rim flags are mostly out of the picture** (seen in the game, and
+  worked out from `cameraFit` for every pit). In 2D on a 16:9 screen they are
+  4 to 7 tiles above the top of the view between bouts, while placing and
+  while watching. In 3D the Final's pit shows their lower half between bouts,
+  and the opening pit none. The colors work in both views, but a player
+  hardly sees them.
+
+Pictures (`previews/renown-arena/`): [the five colors, 2D over
+3D](previews/renown-arena/flag-colors.png) (the 2D camera drawn back for the
+picture), the fans in the small pit in
+[2D](previews/renown-arena/fans-small-pit-2d.png) and
+[3D](previews/renown-arena/fans-small-pit-3d.png), and [a shiny starter's fans
+in the Final's pit](previews/renown-arena/fans-final-3d.png).
+
 ---
 
 ## Open items
@@ -4146,7 +4171,9 @@ Checked against the code on 2026-12-12. The #3120 children are built
   (§15.7–§15.10).
 - #6471 **Renown**, cosmetics only, never power (§14 call 5, v1
   §1.5). Unfrozen by the owner and designed 2026-12-22 (§17); the
-  owner approved every recommended answer in §17.2 that day.
+  owner approved every recommended answer in §17.2 that day. The arena
+  looks are built (§17.8), but the camera leaves the rim flags out of the
+  picture, so where the flag color shows is still to be settled.
 - none (dropped, #6472) **Watching a party member's run** (§8 M2). The owner
   said no on 2026-12-22: no player asked for it, and the Colosseum gets polish
   first.
