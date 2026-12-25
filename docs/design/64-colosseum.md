@@ -40,7 +40,7 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 Three of them change this design: fights start at 1× (§2.4, built
 2026-12-24), control is open from turn 1 in every bout (§2.2, built
 2026-12-23), and `opponentLevelGap` is tuned again (done 2026-12-23, §9.7, and
-2026-12-24, §9.8 to §9.10).
+2026-12-24, §9.8 to §9.10, and 2026-12-25, §9.11).
 Each ticket updates the section it changes.
 
 ### The starter pick (2026-10-30)
@@ -266,12 +266,12 @@ What follows from them, decided by this run (each is in its section):
 | 1 | 1 | Opening Bell | 1 | 1 | 12 | 13 (+1) | 12 × 8 | 100 |
 | 2 | 3 | — | 2 | 2 | 16 | 17 (+1) | 12 × 8 | 200 |
 | 3 | 4 | — | 3 | 3 | 20 | 23 (+3) | 14 × 8 | 350 |
-| 4 | 6 | Main Card | 4 | 4 | 25 | 30 (+5) | 14 × 10 | 550 |
-| 5 | 7 | Co-Main | 5 | 5 | 30 | 44 (+14) | 16 × 10 | 800 |
+| 4 | 6 | Main Card | 4 | 4 | 25 | 29 (+4) | 14 × 10 | 550 |
+| 5 | 7 | Co-Main | 5 | 5 | 30 | 43 (+13) | 16 × 10 | 800 |
 | F | 9 | **The Final** | **6** | **6** | 36 | 42 (+6) | **16 × 10** | **1,500** (the bonus) |
 
 (Army levels as re-tuned on 2026-10-30, §9.5; gaps as re-tuned on
-2026-12-24, §9.10, where §9.9 had +1, +1, +4, +5, +13 and +5. #3137 had the army
+2026-12-25, §9.11, where §9.10 had +1, +1, +3, +5, +14 and +6. #3137 had the army
 at 16, 19, 22, 27, 31, 36 against the bank's own levels moved by a shift,
 which put a Lv 16 starter against a Lv 9 opener, §9.4; the draft had the
 army at the band's midpoint, 11, 16, 20, 26, 30, 36, and no shift.)
@@ -1722,6 +1722,36 @@ run.
 - **The Final is at +6, not +5.** Both pass. +6 is the smaller drop from
   bout 5's +14, and makes the Final the biggest step (11.0pp).
 
+### §9.11 Re-tuned after ten moves took Explorers' effects (2026-12-25)
+
+#7910 gave ten moves the effect Explorers of Sky has (doc 83 §3.18), and the
+bank was rebuilt with them (§11.6). In the pit that is Wrap holding both
+fighters with no damage, Rapid Spin freeing its user, and Feint going through
+Protect. No fighter is dealt Knock Off or Strength any more. On the new bank
+§9.10's gaps missed one target: `steady` reached the Final in 34.2% of runs,
+35% wanted.
+
+| Knob | Was | Now |
+|---|---|---|
+| `opponentLevelGap` | +1, +1, +3, +5, +14, +6 | **+1, +1, +3, +4, +13, +6** |
+
+The card now reads Lv 12 against Lv 13, 16 against 17, 20 against 23, 25
+against 29, 30 against 43, and 36 against 42.
+
+**Runs**: `steady`'s win share of the bouts it played.
+
+| Bout | Runs | 1 | 2 | 3 | 4 | 5 | F | Final reach | Champion |
+|---|---|---|---|---|---|---|---|---|---|
+| §9.10's gaps, new bank | 2,000 | 69.5% | 65.3% | 62.3% | 54.8% | 49.9% | 44.4% | **34.2%** | 15.2% |
+| **§9.11** | 2,000 | 69.5% | 65.3% | 62.3% | 60.6% | 55.7% | 44.6% | 37.7% | 16.8% |
+| **§9.11** | 8,000 | 69.1% | 65.3% | 63.1% | 62.1% | 57.1% | 46.4% | 38.6% | 17.9% |
+
+`COLOSSEUM_ORACLE_RUNS=0 pnpm sim:colosseum runs --check` passes every
+target on it. `steady` nets 795 Poké a run (781 in §9.10). The oracle was not
+run. Easing bout 4 or bout 5 alone passed too, with the Final reached in
+36.3% and 35.8% of runs; easing both leaves more room over the floor. Bout
+4 is only 1.0pp harder than bout 3.
+
 ---
 
 ## §10 Delivery: the #3120 children
@@ -2535,7 +2565,14 @@ that a bank ships for it.
   cards 98.5% repeat-free (never more than one repeat), army cards 100%.
   `bank.vc6614ebc.json` is gone; a live army run whose card no longer re-deals
   the same is called off on its next entry, as below. The opponents' levels
-  were tuned again on it (§9.10).
+  were tuned again on it (§9.10). On 2026-12-25 ten moves took Explorers'
+  effects (#7910, doc 83 §3.18). The probe fields none of them, so
+  `simVersion` did not move, but the bank's fights did, so it was rebuilt
+  under the same name with `--shards 3`: 110 rows, 85376 sims, 336
+  candidates; exhibition cards 99.3% repeat-free (never more than one
+  repeat), army cards 100%. A live army run whose card no longer re-deals the
+  same is called off on its next entry, as below. The levels were tuned again
+  on it (§9.11).
 - It was `c6614ebc` before that (2026-12-21). Two changes share it. Static, Poison
   Point and Flame Body answer a physical hit only, on every body (owner
   2026-12-21, option B on #7240): a special move never sets them off, at any
@@ -2945,7 +2982,7 @@ teamCap: 6,                            // v2.1: 6v6 at most
 armyCap: [1, 2, 3, 4, 5, 6],           // was [3, 6, 9, 13, 17, 21, 25, 30]
 opponentCap: [1, 2, 3, 4, 5, 6],       // v2.1: N v N
 armyLevel: [12, 16, 20, 25, 30, 36],   // 2026-10-30 (§9.5); #3137 had 16–36, the draft the band midpoints 11–36
-opponentLevelGap: [1, 1, 3, 5, 14, 6],      // 2026-12-24 on the ff55c1c2 bank (§9.10); earlier that day [1, 1, 4, 5, 13, 5] on the bank rebuilt for room moves (§9.9) and [1, 0, 2, 6, 10, 4] (§9.8); 2026-12-23 had [1, 1, 3, 6, 11, 6] (§9.7); 2026-10-31 had [-2, 2, 5, 2, 9, 2] (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
+opponentLevelGap: [1, 1, 3, 4, 13, 6],      // 2026-12-25 on the bank rebuilt for ten moves (§9.11); 2026-12-24 had [1, 1, 3, 5, 14, 6] (§9.10); earlier that day [1, 1, 4, 5, 13, 5] on the bank rebuilt for room moves (§9.9) and [1, 0, 2, 6, 10, 4] (§9.8); 2026-12-23 had [1, 1, 3, 6, 11, 6] (§9.7); 2026-10-31 had [-2, 2, 5, 2, 9, 2] (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
 pits: [[12, 8], [12, 8], [14, 8], [14, 10], [16, 10], [16, 10]],
 armyStallBefore: [2, 4],               // before bouts 3 and 5
 // draftOffers, draftPicks, draftMinTypes: deleted (v2.1, one random starter)
@@ -2957,9 +2994,9 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
-opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '9a3665d9' }, // the opponents the gaps were last checked on (§13.2)
+opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '898f90a1' }, // the opponents the gaps were last checked on (§13.2)
 ownPokemonOpen: true, ownPerRun: 1, ownSizeBelow: { small: 340, mid: 470 }, // 2026-12-24, your own Pokémon (§15); switched on the same day (§15.10)
-// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.10)
+// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.11)
 ```
 
 **Removed** by recalibration (#3137), with the v1 code that read them (the
@@ -3045,7 +3082,7 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | ~~median run length~~ | ~~8–12 minutes at 3×~~ reported, not checked: the bouts' own time is measured, the menus' is an assumption (30 s a bout) |
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
-Last measured on 2026-12-24 (§9.10), on `simVersion ff55c1c2`, after
+Last measured on 2026-12-25 (§9.11), on `simVersion ff55c1c2`, after
 `opponentLevelGap` was re-tuned: every target passes, so `runs --check`
 exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
 starter rules move.
@@ -3319,6 +3356,10 @@ on earns `owner` 296.0 and `ownerMax` 957.7, against 54.4 and 107.1.
 target passes. `owner` reaches the Final in 34.6% of runs, wins it in 14.4%
 and nets 685; `ownerMax` 98.9%, 79.8% and 3,545. A minute, playing on earns
 `owner` 245.7 and `ownerMax` 1,002.3, against 44.7 and 107.1.
+**And on 2026-12-25, on bank `898f90a1`** with §9.11's gaps (+1, +1, +3, +4,
++13, +6): every target passes. `owner` reaches the Final in 37.5% of runs,
+wins it in 15.5% and nets 747; `ownerMax` 97.0%, 74.8% and 3,338. A minute,
+playing on earns `owner` 266.4 and `ownerMax` 958.2, against 45.6 and 106.4.
 The table above and the notes below are the first measurement's.
 
 - **The farm check passes, by about six times for `owner` and nine for
