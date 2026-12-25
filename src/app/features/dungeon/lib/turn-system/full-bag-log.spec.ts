@@ -115,7 +115,7 @@ describe('a full bag says how full it is', () => {
         f.engine.onFullBagPrompt = async () => 0;
         await f.stepOver('stick', 5);
         // The dropped stack went back; nothing was traded
-        expect(f.store.addToInventory).toHaveBeenLastCalledWith('stick', 3);
+        expect(f.store.addToInventory).toHaveBeenLastCalledWith('stick', 3, { returned: true });
         expect(f.store.addMessage).toHaveBeenCalledWith(
             'dungeon.log.bag.full-stepped-over',
             expect.objectContaining({ used: USED, max: CAP }),

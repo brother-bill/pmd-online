@@ -263,6 +263,17 @@ describe('gateDetail', () => {
                 moves: BALANCE.pitRest.movesPerRun,
             }),
         );
+        // A mini boss every ten floors is told only once they are switched on (doc 103 §7).
+        const miniBoss = 'Every 10 floors a mini boss guards the stairs.';
+        expect(pitDetail.rules.includes(miniBoss)).toBe(BALANCE.pitMiniBoss.enabled);
+        const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
+        const shippedMini = miniSwitch.enabled;
+        try {
+            miniSwitch.enabled = !shippedMini;
+            expect(entryInfo(infoContext(), { kind: 'pit' }).rules.includes(miniBoss)).toBe(!shippedMini);
+        } finally {
+            miniSwitch.enabled = shippedMini;
+        }
         // Off, the gate promises no rest floor.
         const pitRest: { enabled: boolean } = BALANCE.pitRest;
         const shipped = pitRest.enabled;

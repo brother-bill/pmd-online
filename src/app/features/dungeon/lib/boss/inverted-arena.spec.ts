@@ -7,14 +7,20 @@ import OBJECTS from '../../../../../testing/fixtures/objects-manifest.json';
 import { STORY_PROPS, storyPropTextureKey } from '../../../story/scenes/story-backdrops';
 import { LANTERN_ART } from '../../../story/scenes/story-lantern-art';
 import { INVERTED_ARENAS, invertedArenaFor, type InvertedArenaPropArt } from '../../config/inverted-arena.config';
-import { INVERTED_ARENA_WASH_COLOR, InvertedArena, quarterTurnsForShare } from './inverted-arena';
+import { viewTurnOf } from '../../../../shared/lib/pokemon-sprite/view-turn';
+import type { RotationGridLook } from '../dungeon-player/dungeon-player';
+import { canvasTextures, roomTiles } from './arena-canvas.fixture';
+import { ARENA_FLOOR_TEXTURE } from './arena-paint';
+import { InvertedArena, quarterTurnsForShare } from './inverted-arena';
 
 /**
  * Giratina's turned, inverted arena (doc 70 §14 item 11): the quarter turn
  * by the boss's HP share, the turn back on its fall, nothing turned under
- * Reduce motion, the input told the turn the view shows, and the props
- * hung from the arena's tiles. Over a fake scene, as `graypatch-wash.spec.ts`
- * drives the wash: a WebGL one whose filter list records, and a Canvas one.
+ * Reduce motion, the input and the scene told the turn the view shows, the
+ * floor painted over the tiles and nothing filtered on the camera, and the
+ * props hung from the arena's tiles. Over a fake scene whose canvas textures
+ * hold real pixels (`arena-canvas.fixture.ts`; the painting itself is
+ * `arena-paint.spec.ts`).
  */
 
 const ROW = INVERTED_ARENAS['world-abyss'];
@@ -51,55 +57,35 @@ const UNLISTED_FRAMES: Readonly<Record<string, { frame_width: number; frame_heig
 
 function imageStub(key: string, x: number, y: number) {
     const image = {
-        key, x, y, angle: 0, originX: 0.5, originY: 0.5, scale: 1, depth: 0, destroyed: false,
-        setOrigin: (ox: number, oy: number) => ((image.originX = ox), (image.originY = oy), image),
+        key, x, y, angle: 0, alpha: 1, originX: 0.5, originY: 0.5, scale: 1, depth: 0, destroyed: false,
+        onDestroy: [] as (() => void)[],
+        once: (_event: string, run: () => void) => (image.onDestroy.push(run), image),
+        setAlpha: (a: number) => ((image.alpha = a), image),
+        setOrigin: (ox: number, oy = ox) => ((image.originX = ox), (image.originY = oy), image),
         setScale: (s: number) => ((image.scale = s), image),
         setDepth: (d: number) => ((image.depth = d), image),
         setAngle: (a: number) => ((image.angle = a), image),
-        destroy: () => void (image.destroyed = true),
+        destroy: () => {
+            image.destroyed = true;
+            for (const run of image.onDestroy.splice(0)) run();
+        },
     };
     return image;
 }
 
-function rectStub(color: number) {
-    const rect = {
-        color, alpha: 1, depth: 0, scrollFactor: 1, destroyed: false,
-        setScrollFactor: (f: number) => ((rect.scrollFactor = f), rect),
-        setDepth: (d: number) => ((rect.depth = d), rect),
-        setAlpha: (a: number) => ((rect.alpha = a), rect),
-        destroy: () => void (rect.destroyed = true),
-    };
-    return rect;
-}
-
-function fakeScene(opts: { webgl: boolean; art?: boolean; cached?: boolean }) {
+function fakeScene(opts: { canvas?: boolean; art?: boolean; cached?: boolean }) {
     const events = new TestEventEmitter();
-    const matrixCalls: string[] = [];
-    const filters = {
-        list: [] as object[],
-        removed: [] as object[],
-        addColorMatrix: () => {
-            const matrix = { alpha: 1, negative: () => (matrixCalls.push('negative'), matrix) };
-            const filter = { colorMatrix: matrix };
-            filters.list.push(filter);
-            return filter;
-        },
-        remove: (filter: object) => {
-            filters.list.splice(filters.list.indexOf(filter), 1);
-            filters.removed.push(filter);
-            return filters;
-        },
-    };
+    const canvas = canvasTextures({ canvas: opts.canvas, loaded: () => opts.art !== false && opts.cached !== false });
+    const filter = vi.fn();
     const camera = {
         width: 800, height: 450, rotation: 0,
         setRotation(radians: number) { camera.rotation = radians; return camera; },
-        filters: opts.webgl ? { internal: filters } : undefined,
+        filters: { internal: { addColorMatrix: filter } },
     };
     const images: ReturnType<typeof imageStub>[] = [];
-    const rects: ReturnType<typeof rectStub>[] = [];
     const loader = Object.assign(new TestEventEmitter(), { image: vi.fn(), isLoading: () => false, start: vi.fn() });
     const scene = {
-        renderer: opts.webgl ? { gl: {} } : {},
+        renderer: { gl: {} },
         cameras: { main: camera },
         add: {
             image: (x: number, y: number, key: string) => {
@@ -107,38 +93,40 @@ function fakeScene(opts: { webgl: boolean; art?: boolean; cached?: boolean }) {
                 images.push(image);
                 return image;
             },
-            rectangle: (_x: number, _y: number, _w: number, _h: number, color: number) => {
-                const rect = rectStub(color);
-                rects.push(rect);
-                return rect;
-            },
         },
         // The art already in the cache (or, `art: false`, no asset joiner at
         // all; `cached: false`, a joiner and nothing cached, so it is fetched).
         assetUrl: opts.art === false ? undefined : (path: string) => `https://cdn.test/${path}`,
         load: loader,
-        textures: { exists: () => opts.art !== false && opts.cached !== false },
+        textures: canvas.textures,
         time: { delayedCall: vi.fn() },
         events,
     } as unknown as Phaser.Scene;
-    return { scene, camera, filters, matrixCalls, images, rects, events };
+    return {
+        scene, camera, filter, events, made: canvas.made,
+        floors: () => images.filter(image => image.key === ARENA_FLOOR_TEXTURE),
+        props: () => images.filter(image => image.key !== ARENA_FLOOR_TEXTURE),
+    };
 }
 
-function arena(opts: { webgl?: boolean; art?: boolean; cached?: boolean; share?: number | null; reduced?: boolean } = {}) {
-    const h = fakeScene({ webgl: opts.webgl ?? true, art: opts.art, cached: opts.cached });
-    const state = { share: opts.share ?? 1 as number | null, reduced: opts.reduced ?? false };
+function arena(opts: { canvas?: boolean; art?: boolean; cached?: boolean; share?: number | null; reduced?: boolean } = {}) {
+    const h = fakeScene(opts);
+    const state = { share: opts.share ?? 1 as number | null, reduced: opts.reduced ?? false, tiles: roomTiles() as ReturnType<typeof roomTiles> | null };
+    const grids: (RotationGridLook | null)[] = [];
     const inputTurns: number[] = [];
     const subject = new InvertedArena(h.scene, ROW, {
         bossHpShare: () => state.share,
         reducedMotion: () => state.reduced,
         turnInput: turns => inputTurns.push(turns),
+        tiles: () => state.tiles,
+        gridLook: look => grids.push(look),
     });
     /** `ms` of frames at 60 fps, through the scene's own update event. */
     const run = (ms: number) => {
         for (let t = 0; t < ms; t += FRAME_MS) h.events.emit('update', 0, FRAME_MS);
     };
     const lastInput = () => inputTurns[inputTurns.length - 1];
-    return { ...h, state, subject, run, inputTurns, lastInput };
+    return { ...h, state, subject, run, inputTurns, lastInput, lastGrid: () => grids[grids.length - 1] };
 }
 
 /** Long enough for any turn here (at most two quarters) and the inversion to land. */
@@ -205,31 +193,62 @@ describe('the inverted arena config', () => {
 });
 
 describe('InvertedArena', () => {
-    it('turns the colors negative through a camera ColorMatrix, faded in', () => {
+    it('fades its own floor in over the tiles, and filters nothing: the fighters keep their colors', () => {
         const h = arena();
-        expect(h.subject.mode).toBe('filter');
-        expect(h.filters.list).toHaveLength(1);
-        expect(h.matrixCalls).toEqual(['negative']);
-        const matrix = (h.filters.list[0] as { colorMatrix: { alpha: number } }).colorMatrix;
-        expect(matrix.alpha).toBe(0);
+        const [floor] = h.floors();
+        expect(h.state.tiles!.laid).toEqual([floor]);
+        expect(floor.alpha).toBe(0);
         h.run(BALANCE.invertedArena.invertMs / 2);
-        expect(matrix.alpha).toBeGreaterThan(0.3);
-        expect(matrix.alpha).toBeLessThan(0.7);
+        expect(floor.alpha).toBeGreaterThan(0.3);
+        expect(floor.alpha).toBeLessThan(0.7);
         h.run(BALANCE.invertedArena.invertMs);
-        expect(matrix.alpha).toBe(1);
-        expect(h.subject.snapshot().inversion).toBe(1);
+        expect(floor.alpha).toBe(1);
+        expect(h.subject.snapshot()).toMatchObject({ painted: true, inversion: 1 });
+        expect(h.filter).not.toHaveBeenCalled();
     });
 
-    it('falls back to a flat wash with no WebGL filters', () => {
-        const h = arena({ webgl: false });
-        expect(h.subject.mode).toBe('overlay');
-        expect(h.rects).toHaveLength(1);
-        expect(h.rects[0].color).toBe(INVERTED_ARENA_WASH_COLOR);
-        expect(h.rects[0].scrollFactor).toBe(0);
+    it('leaves the plain floor where it cannot be painted, and still turns', () => {
+        const h = arena({ canvas: false, share: 0.5 });
         h.run(SETTLE_MS);
-        expect(h.rects[0].alpha).toBeCloseTo(0.45, 6);
+        expect(h.floors()).toEqual([]);
+        expect(h.subject.snapshot()).toMatchObject({ painted: false, turns: 1 });
+    });
+
+    it('paints a rebuilt floor again, once, and waits out the gap before it', () => {
+        const h = arena();
+        h.run(SETTLE_MS);
+        h.state.tiles = null;
+        h.run(FRAME_MS * 3);
+        expect(h.floors()).toHaveLength(1);
+        const rebuilt = roomTiles();
+        h.state.tiles = rebuilt;
+        h.run(FRAME_MS * 3);
+        const [before, after] = h.floors();
+        expect(before.destroyed).toBe(true);
+        expect(rebuilt.laid).toEqual([after]);
+        expect(after.alpha).toBe(1);
+        expect(h.made.has(ARENA_FLOOR_TEXTURE)).toBe(true);
+    });
+
+    it('rules the Face grid over the open floor in the arena\'s color, and gives the usual one back', () => {
+        const h = arena();
+        h.run(FRAME_MS);
+        const look = h.lastGrid();
+        expect(look).toEqual({ ...ROW.grid, tiles: { left: 2, top: 2, right: 4, bottom: 3 } });
+        h.run(FRAME_MS);
+        // The same object each frame: the leader compares it by identity.
+        expect(h.lastGrid()).toBe(look);
         h.subject.destroy();
-        expect(h.rects[0].destroyed).toBe(true);
+        expect(h.lastGrid()).toBeNull();
+    });
+
+    it('tells the scene the turn, for the bodies that stand upright in it', () => {
+        const h = arena({ share: 0.2 });
+        h.run(SETTLE_MS);
+        expect(viewTurnOf(h.scene).quarters).toBe(2);
+        expect(viewTurnOf(h.scene).radians).toBeCloseTo(Math.PI, 9);
+        h.subject.destroy();
+        expect(viewTurnOf(h.scene)).toEqual({ radians: 0, quarters: 0 });
     });
 
     it('turns the view a quarter at two thirds of the boss\'s HP and a half at one third, and the input with it', () => {
@@ -290,17 +309,16 @@ describe('InvertedArena', () => {
         h.state.share = 0.1;
         h.run(SETTLE_MS);
         expect(h.camera.rotation).toBe(0);
-        // The colors stay negative until the arena ends.
+        // The arena keeps its colors until it ends.
         expect(h.subject.snapshot()).toMatchObject({ active: true, inversion: 1 });
     });
 
-    it('never turns under Reduce motion, and still inverts', () => {
+    it('never turns under Reduce motion, and still changes color', () => {
         const h = arena({ share: 0.2, reduced: true });
         h.run(SETTLE_MS);
         expect(h.camera.rotation).toBe(0);
         expect(h.inputTurns.every(turns => turns === 0)).toBe(true);
-        expect(h.subject.snapshot().inversion).toBe(1);
-        expect(h.matrixCalls).toEqual(['negative']);
+        expect(h.subject.snapshot()).toMatchObject({ painted: true, inversion: 1 });
     });
 
     it('cuts the turn back when Reduce motion is switched on mid-fight', () => {
@@ -316,16 +334,17 @@ describe('InvertedArena', () => {
     it('hangs the door, the paper lantern, the kite, the teapot and the swing from their tiles, swinging from the top edge', async () => {
         const h = arena();
         await h.subject.propsHung;
-        expect(h.images).toHaveLength(ROW.props.length);
+        expect(h.props()).toHaveLength(ROW.props.length);
         ROW.props.forEach((prop, i) => {
-            const image = h.images[i];
-            expect(image.key).toBe(ART_TEXTURE[prop.art]);
+            const image = h.props()[i];
+            // Each its art's own dimmed copy.
+            expect(image.key).toBe(`${ART_TEXTURE[prop.art]}:hanging`);
             expect({ x: image.x, y: image.y }).toEqual({ x: tileToWorld(prop.tile.x), y: tileToWorld(prop.tile.y) });
             expect({ originX: image.originX, originY: image.originY, scale: image.scale }).toEqual({ originX: 0.5, originY: 0, scale: prop.scale });
         });
         expect(STORY_PROPS.doorDusk).toBe('Door_Dusk.None');
         expect(LANTERN_ART.path).toBe('objects/Lantern_Paper.None.png');
-        const angles = () => h.images.map(image => image.angle);
+        const angles = () => h.props().map(image => image.angle);
         const before = angles();
         h.run(BALANCE.invertedArena.swayPeriodMs / 4);
         expect(angles()).not.toEqual(before);
@@ -347,13 +366,13 @@ describe('InvertedArena', () => {
         const h = arena({ reduced: true });
         await h.subject.propsHung;
         h.run(BALANCE.invertedArena.swayPeriodMs / 3);
-        expect(h.images.map(image => image.angle)).toEqual(ROW.props.map(() => 0));
+        expect(h.props().map(image => image.angle)).toEqual(ROW.props.map(() => 0));
     });
 
     it('hangs nothing when the art is not there, and the rest still works', async () => {
         const h = arena({ art: false, share: 0.5 });
         await h.subject.propsHung;
-        expect(h.images).toEqual([]);
+        expect(h.props()).toEqual([]);
         h.run(SETTLE_MS);
         expect(h.camera.rotation).toBeCloseTo(QUARTER, 9);
     });
@@ -370,9 +389,8 @@ describe('InvertedArena', () => {
         expect(h.subject.active).toBe(false);
         expect(h.camera.rotation).toBe(0);
         expect(h.lastInput()).toBe(0);
-        expect(h.filters.list).toEqual([]);
-        expect(h.filters.removed).toHaveLength(1);
-        expect(h.images.every(image => image.destroyed)).toBe(true);
+        expect(h.made.has(ARENA_FLOOR_TEXTURE)).toBe(false);
+        expect([...h.props(), ...h.floors()].every(image => image.destroyed)).toBe(true);
         // Inert afterwards: no listener left on the scene.
         const writes = h.inputTurns.length;
         h.run(SETTLE_MS);
@@ -384,7 +402,7 @@ describe('InvertedArena', () => {
         h.run(SETTLE_MS);
         h.subject.end();
         expect(h.subject.active).toBe(false);
-        expect(h.filters.list).toEqual([]);
+        expect(h.floors().every(image => image.destroyed)).toBe(true);
     });
 
     it('takes itself down with the scene, the camera straight and the input as pressed', () => {
@@ -394,13 +412,13 @@ describe('InvertedArena', () => {
         expect(h.subject.active).toBe(false);
         expect(h.camera.rotation).toBe(0);
         expect(h.lastInput()).toBe(0);
-        expect(h.filters.list).toEqual([]);
+        expect(h.floors().every(image => image.destroyed)).toBe(true);
     });
 
     it('hangs no prop whose art lands after the arena was taken down', async () => {
         const h = arena();
         h.subject.destroy();
         await h.subject.propsHung;
-        expect(h.images).toEqual([]);
+        expect(h.props()).toEqual([]);
     });
 });

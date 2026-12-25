@@ -28,14 +28,16 @@ const ROOT = nodeProcess?.cwd() ?? '';
 const read = (relative: string) => readFileSync(join(ROOT, relative), 'utf-8');
 
 const DUNGEON_SCENE = 'src/app/features/dungeon/scenes/dungeon.scene.ts';
-/** The boss floor's half of the scene: the boss recruit, raid and Pit prizes. */
+/** The boss floor's half of the scene: the raid and Pit prizes. */
 const BOSS_FLOOR = 'src/app/features/dungeon/scenes/boss-floor.ts';
+/** Any ordinary boss's offer to join, the Pit's mini bosses among them. */
+const BOSS_OFFER = 'src/app/features/dungeon/scenes/boss-recruit-offer.ts';
 const QUIZ_SCENE = 'src/app/features/story/scenes/personality-quiz/personality-quiz.scene.ts';
 const SAVE_SERVICE = 'src/app/core/services/save/save.service.ts';
 const PARTY_SESSION = 'src/app/features/multiplayer/services/party-session.service.ts';
 
 describe('roster cap coverage (doc 28 §4)', () => {
-    const dungeon = read(DUNGEON_SCENE) + read(BOSS_FLOOR);
+    const dungeon = read(DUNGEON_SCENE) + read(BOSS_FLOOR) + read(BOSS_OFFER);
 
     it('mirrors the contracts cap and page size in one place', () => {
         expect(BALANCE.rosterCap).toBe(1000);

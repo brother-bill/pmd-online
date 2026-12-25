@@ -195,6 +195,14 @@ export interface RunStartPayload {
      * only its own parked record, as before.
      */
     floorTaken?: FloorTaken;
+    /**
+     * The Pit only: the mini boss of `floor` has already fallen on this run
+     * (doc 103 §6), so whoever comes in builds the floor without it, its
+     * stairs open, and is paid nothing for it. Never sent as `false`.
+     * A build that predates it stands one up, and the floor host's roster
+     * takes it away again.
+     */
+    miniBossDown?: true;
 }
 
 /** Starter asks every connected member for accepted jobs in one dungeon. */

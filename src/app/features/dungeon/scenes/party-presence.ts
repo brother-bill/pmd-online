@@ -13,6 +13,7 @@ import { GhostStepQueue } from '../lib/ghost-step-queue';
 import type { ParticleLoaderService } from '../lib/particle/particle-loader.service';
 import type { PlayerEntityAdapter } from '../lib/turn-system';
 import { getPMDMove, getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { standingAt, turnTo } from '../../../shared/lib/pokemon-sprite/view-turn';
 import { MAX_MOVES } from '../../../shared/types/pokemon';
 import type { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { PartySessionService, PeerPresence } from '../../multiplayer/services/party-session.service';
@@ -360,9 +361,9 @@ export class PartyPresence {
             });
             this.waitMarkers.set(key, marker);
         }
-        marker
-            .setVisible(true)
-            .setPosition(sprite.x, sprite.y - sprite.displayHeight * 0.45);
+        const at = standingAt(sprite, sprite.rotation ?? 0, 0, -sprite.displayHeight * 0.45);
+        marker.setVisible(true).setPosition(at.x, at.y);
+        turnTo(marker, sprite.rotation ?? 0);
     }
 
     /**

@@ -165,6 +165,10 @@ describe('CarriedBag', () => {
         await f.bag.returnUnsaved();
         expect(f.bag.outstanding()).toEqual([]);
         expect(f.given).toEqual([SEED, ORAN]);
+        // The retried row is the same return, so a part that landed is not added again
+        const returnIds = (f.giveBack.mock.calls as unknown as [CarriedRow[], string][]).map(([[row], id]) => `${row.itemId}:${id}`);
+        expect(returnIds[2]).toBe(returnIds[0]);
+        expect(new Set(returnIds).size).toBe(2);
     });
 
     it('answers for the rows that left before a removal threw', async () => {

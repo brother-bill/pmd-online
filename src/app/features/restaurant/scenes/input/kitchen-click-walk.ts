@@ -183,6 +183,24 @@ export type KitchenClickStep =
     /** Held short by something the plan did not know about: stop where the chef is. */
     | { kind: 'stuck'; target: KitchenClickTarget };
 
+/** Did the way from `a` to `b` (a chef's straight run) come within `slack` of `p` on both axes at once? */
+function passed(a: { x: number; y: number }, b: { x: number; y: number }, p: { x: number; y: number }, slack: number): boolean {
+    let from = 0;
+    let to = 1;
+    for (const axis of ['x', 'y'] as const) {
+        const run = b[axis] - a[axis];
+        const low = p[axis] - slack - a[axis];
+        const high = p[axis] + slack - a[axis];
+        if (run === 0) {
+            if (low > 0 || high < 0) return false;
+            continue;
+        }
+        from = Math.max(from, Math.min(low / run, high / run));
+        to = Math.min(to, Math.max(low / run, high / run));
+    }
+    return from <= to;
+}
+
 export class KitchenClickWalk {
     private points: { x: number; y: number }[] = [];
     private goalCell = -1;
@@ -190,6 +208,8 @@ export class KitchenClickWalk {
     private face: KitchenDir = 0;
     /** Where the machine last moved the chef to, and when (the stuck rule: no movement for `stuckMs`). */
     private moved: { x: number; y: number; at: number } | null = null;
+    /** Where the last frame had the chef: a slow frame steps over a corner, and the way since then says so. */
+    private last: { x: number; y: number } | null = null;
 
     get active(): boolean {
         return this.aimed !== null;
@@ -231,13 +251,18 @@ export class KitchenClickWalk {
         this.aimed = null;
         this.face = 0;
         this.moved = null;
+        this.last = null;
     }
 
     /**
      * One frame: the direction to hold toward the next corner, from where
      * the chef will be once its sent moves land (`at`, machine units).
      * `slackUnits` is half a tick's travel at the chef's pace: within it of a
-     * corner on an axis counts as on it. Null with no walk.
+     * corner on an axis counts as on it. A corner the chef went past since
+     * the last frame counts too: at a slow device's frame rate one frame is
+     * several ticks' travel, and a corner asked only "is the chef near it
+     * now?" is stepped over, turned back for, and stepped over again.
+     * Null with no walk.
      */
     steer(
         at: { x: number; y: number },
@@ -254,8 +279,9 @@ export class KitchenClickWalk {
     ): KitchenClickStep | null {
         const target = this.aimed;
         if (!target) return null;
-        const near = (p: { x: number; y: number }) => Math.abs(p.x - at.x) <= slackUnits && Math.abs(p.y - at.y) <= slackUnits;
-        while (this.points.length > 0 && near(this.points[0])) this.points.shift();
+        const last = this.last ?? at;
+        this.last = { x: at.x, y: at.y };
+        while (this.points.length > 0 && passed(last, at, this.points[0], slackUnits)) this.points.shift();
         const next = this.points[0];
         if (!next) {
             const face = this.face;

@@ -682,6 +682,15 @@ function capPower(move: { id: string; basePower: number }): number {
     return moveDamageRule(move.id) === 'ohko' ? Infinity : move.basePower || 0;
 }
 
+/**
+ * May this enemy pick `move` at this dungeon level? The mob or boss cap
+ * (`isMoveBpAllowedForEnemy`), except for a boss whose registry row names
+ * its attacks (`DungeonEntity.ignoresPowerCap`: Deoxys at Meteor Cave).
+ */
+function withinPowerCap(entity: DungeonEntity, move: { id: string; basePower: number }, dungeonLevel: number): boolean {
+    return !!entity.ignoresPowerCap || isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss);
+}
+
 // ─── Partner status gate (#5608) ───
 
 /**
@@ -1556,6 +1565,9 @@ export class EnemyAI {
                 lastResortWalkable,
             );
         }
+
+        // A guard stays by what it guards
+        if (entity.holdsPost) return { type: 'wait' };
 
         // No target — wander (corridor-aware)
         return this.wander(entity, context, moveWalkable);
@@ -2731,11 +2743,7 @@ export class EnemyAI {
             // Player-side allies are exempt — the cap tunes enemies only.
             if (
                 !entity.isAlly &&
-                !isMoveBpAllowedForEnemy(
-                    capPower(move),
-                    context.getDungeonLevel?.() ?? 1,
-                    entity.isBoss,
-                )
+                !withinPowerCap(entity, move, context.getDungeonLevel?.() ?? 1)
             ) {
                 continue;
             }
@@ -2842,7 +2850,7 @@ export class EnemyAI {
             if (move.category === 'Status' || move.range === 'self') continue;
             if (
                 !entity.isAlly &&
-                !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
+                !withinPowerCap(entity, move, dungeonLevel)
             ) {
                 continue;
             }
@@ -3111,7 +3119,7 @@ export class EnemyAI {
             if (this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context)) continue;
             if (
                 !entity.isAlly &&
-                !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
+                !withinPowerCap(entity, move, dungeonLevel)
             ) {
                 continue;
             }

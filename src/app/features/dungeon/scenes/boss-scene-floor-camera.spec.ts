@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type Phaser from 'phaser';
+import { setViewTurn } from '../../../shared/lib/pokemon-sprite/view-turn';
 import { BossFloor } from './boss-floor';
 import { DungeonScene } from './dungeon.scene';
 import type { BossFloorHost } from './boss-floor';
@@ -119,6 +121,20 @@ describe('the follow offset across a scene', () => {
         state.cover = 0.2125;
         call(dungeon, 'frameHudBar');
         expect(camera.followOffset.y).toBe(-23);
+    });
+
+    it('holds the leader up the SCREEN under a turned view', () => {
+        const { camera, dungeon } = scene();
+        setViewTurn(dungeon as unknown as Phaser.Scene, Math.PI);
+        call(dungeon, 'frameHudBar');
+        expect(camera.followOffset).toEqual({ x: 0, y: 23 });
+        setViewTurn(dungeon as unknown as Phaser.Scene, Math.PI / 2);
+        call(dungeon, 'frameHudBar');
+        // The camera at 90°: up the screen is west on the board.
+        expect(camera.followOffset).toEqual({ x: -23, y: 0 });
+        setViewTurn(dungeon as unknown as Phaser.Scene, 0);
+        call(dungeon, 'frameHudBar');
+        expect(camera.followOffset).toEqual({ x: 0, y: -23 });
     });
 
     it('follows the bar outside a scene, a bar that goes away included', () => {
