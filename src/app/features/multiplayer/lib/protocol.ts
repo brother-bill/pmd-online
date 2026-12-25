@@ -939,6 +939,12 @@ export type FloorIntent =
            * same message as a real stairs report, or as `leave`.
            */
           deciding?: boolean;
+          /**
+           * With `deciding: true`: what is open is Kangaskhan's restock (doc
+           * 104 §6), not a move. Only the words differ, so a build from
+           * before it drops this and waits as it does for a move.
+           */
+          restock?: boolean;
           /** With `deciding: true`, while the party waits for it. */
           note?: MoveWaitNote;
           /**
@@ -1476,6 +1482,8 @@ export type FloorEventBody =
            * either field applies it as no change and sees no gap.
            */
           deciding?: boolean;
+          /** `stairsWait.restock`, as the host heard it. */
+          restock?: boolean;
           /** What the others read about it (never kept in the floor's state). */
           note?: MoveWaitNote;
           /** The party's word on leaving this floor (`PartyLeave`). */
