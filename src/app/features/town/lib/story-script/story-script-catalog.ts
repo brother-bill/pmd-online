@@ -2326,7 +2326,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-long-walk',
             title: 'The Long Walk',
-            where: "The Skyreach waystation, on the Skyreach Steps map (A3-2b, key scene; skyreach-long-walk-cutscene.ts). The square hands it off at the first entry at or after the next dusk (the real-time wait, doc 70 §15.3): a fade, and the scene plays on arrival.",
+            where: "The Skyreach waystation, on the Skyreach Steps map (A3-2b, key scene; skyreach-long-walk-cutscene.ts). The square hands it off at the first entry at or after the next dusk, 7:00 PM New York time (the real-time wait, doc 70 §15.3): a fade, and the scene plays on arrival.",
             beatId: 'act3.long-walk',
             entries: [
                 stage('A dusk grade on the Steps (night after 21:00). Chime stands beside Bronzong at the bell at the top.'),

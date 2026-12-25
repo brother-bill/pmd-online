@@ -1892,8 +1892,11 @@
                 "yard": "Munchlax has chalked a game board on the Guild Grounds. Twice. The rain got the first one.",
                 "post-intro": "There is mail for your team. It is up at the Pelipper Post Office on the Guild Grounds, where it is being sighed at.",
                 "festival": "Paper lanterns are going up down at the Landing. Jirachi keeps waking up to ask whether it's evening yet.",
+                "festival-wait": "Paper lanterns are going up down at the Landing. Jirachi keeps waking up to ask whether it's evening yet. The festival opens after {{time}} (your time).",
                 "saltlight-epilogue": "Ampharos left the guild early tonight. Somebody saw him on the coast road, carrying a lamp.",
-                "long-walk": "{{partner}} wants to walk at sunset.",
+                "long-walk": "{{partner}} wants to walk at sunset. Come back to the square after {{time}} (your time).",
+                "long-walk-open": "{{partner}} wants to walk now. The sun is setting: go to the square.",
+                "square-reenter": "A story scene is ready in the square. Step out of the square and come back in to start it.",
                 "soul-dew": "The Soul Dew is still wrapped up in your bag. At the café, somebody has poured a second cup and is pretending not to wait.",
                 "worst-oath": "Ampharos has polished the guild's lamp twice today. Team Rascal have been seen outside the desk, not going in.",
                 "mewtwo-epilogue": "Western Cave has been very quiet since the well. Mewtwo did say it wanted to hear who called you."
@@ -3940,10 +3943,10 @@
                         "grounds": "Next: a scene is waiting on the Guild Grounds.",
                         "town": "Next: a scene is waiting in town.",
                         "festival": "Next: the Lantern Festival. Head to the pond down at the Landing.",
-                        "festival-tomorrow": "Next: the Lantern Festival, at the Landing pond on the next game day. A new day starts at 2:00 AM New York time.",
-                        "jirachi-tomorrow": "Next: Jirachi's day {{day}}. It comes on the next game day, or sooner once you clear a dungeon to the end.",
-                        "tomorrow": "Next: the story picks up on the next game day. A new day starts at 2:00 AM New York time.",
-                        "dusk": "Next: the story picks up at dusk.",
+                        "festival-tomorrow": "Next: the Lantern Festival, at the Landing pond after {{time}} (your time).",
+                        "jirachi-tomorrow": "Next: Jirachi's day {{day}}. It comes after {{time}} (your time), or sooner once you clear a dungeon to the end.",
+                        "tomorrow": "Next: the story picks up after {{time}} (your time).",
+                        "dusk": "Next: the story picks up at dusk. Come back to Pokémon Square after {{time}} (your time).",
                         "clears": "Next: clear the places this act still needs. The Dungeon Gate's Story tab lists them.",
                         "post-office": "Next: a scene is waiting at the Pelipper Post Office, on the Guild Grounds."
                     },
@@ -16954,7 +16957,8 @@
         "act4": {
             "nudge": {
                 "festival": "Paper lanterns are going up at the Landing again. Ogerpon has asked three times whether guests get one.",
-                "walk": "The Chasm, tomorrow."
+                "walk": "The Chasm, tomorrow. Come back to the square after {{time}} (your time).",
+                "walk-open": "Today, the Chasm. Go to the square: {{partner}} is ready to walk."
             },
             "road": {
                 "name": "The Map Road",

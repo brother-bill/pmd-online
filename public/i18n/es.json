@@ -609,7 +609,10 @@
                 "yard": "Munchlax ha pintado con tiza un tablero de juego en el Recinto del Gremio. Dos veces. La lluvia se llevó el primero.",
                 "post-intro": "Hay correo para tu equipo. Está arriba, en la Oficina de Correos Pelipper del Recinto del Gremio, donde le están suspirando.",
                 "festival": "Están colgando farolillos de papel abajo, en el Embarcadero. Jirachi no para de despertarse para preguntar si ya es de noche.",
-                "long-walk": "{{partner}} quiere pasear al atardecer.",
+                "festival-wait": "Están colgando farolillos de papel abajo, en el Embarcadero. Jirachi no para de despertarse para preguntar si ya es de noche. El festival abre después de esta hora: {{time}} (en tu hora local).",
+                "long-walk": "{{partner}} quiere pasear al atardecer. Vuelve a la plaza después de esta hora: {{time}} (en tu hora local).",
+                "long-walk-open": "{{partner}} quiere pasear ahora. El sol se está poniendo: ve a la plaza.",
+                "square-reenter": "Hay una escena de la historia lista en la plaza. Sal de la plaza y vuelve a entrar para empezarla.",
                 "saltlight-epilogue": "Ampharos se ha ido pronto del gremio esta noche. Alguien lo ha visto en el camino de la costa, con un farol.",
                 "soul-dew": "El Rocío Bondad sigue envuelto en tu bolsa. En el café, alguien ha servido una segunda taza y finge no estar esperando.",
                 "worst-oath": "Ampharos ha pulido dos veces hoy el farol del gremio. Han visto al Equipo Granuja delante del mostrador, sin decidirse a entrar.",
@@ -2092,10 +2095,10 @@
                         "grounds": "Siguiente: una escena te espera en el Recinto del Gremio.",
                         "town": "Siguiente: una escena te espera en el pueblo.",
                         "festival": "Siguiente: el Festival de los Farolillos. Ve al estanque del Embarcadero.",
-                        "festival-tomorrow": "Siguiente: el Festival de los Farolillos, en el estanque del Embarcadero, el próximo día de juego. Cada día empieza a las 2:00 de la madrugada, hora de Nueva York.",
-                        "jirachi-tomorrow": "Siguiente: el día {{day}} de Jirachi. Llega el próximo día de juego, o antes si completas una mazmorra hasta el final.",
-                        "tomorrow": "Siguiente: la historia sigue el próximo día de juego. Cada día empieza a las 2:00 de la madrugada, hora de Nueva York.",
-                        "dusk": "Siguiente: la historia sigue al atardecer.",
+                        "festival-tomorrow": "Siguiente: el Festival de los Farolillos, en el estanque del Embarcadero, después de esta hora: {{time}} (en tu hora local).",
+                        "jirachi-tomorrow": "Siguiente: el día {{day}} de Jirachi. Llega después de esta hora: {{time}} (en tu hora local), o antes si completas una mazmorra hasta el final.",
+                        "tomorrow": "Siguiente: la historia sigue después de esta hora: {{time}} (en tu hora local).",
+                        "dusk": "Siguiente: la historia sigue al atardecer. Vuelve a la Plaza Pokémon después de esta hora: {{time}} (en tu hora local).",
                         "clears": "Siguiente: supera los lugares que este acto aún necesita. La pestaña Historia de la Puerta de la mazmorra los muestra.",
                         "post-office": "Siguiente: una escena te espera en la Oficina de Correos Pelipper, en el Recinto del Gremio."
                     },
@@ -16825,7 +16828,8 @@
             },
             "nudge": {
                 "festival": "Vuelven a colgar farolillos de papel en el Embarcadero. Ogerpon ha preguntado tres veces si a los invitados les dan uno.",
-                "walk": "El Barranco, mañana."
+                "walk": "El Barranco, mañana. Vuelve a la plaza después de esta hora: {{time}} (en tu hora local).",
+                "walk-open": "Hoy, el Barranco. Ve a la plaza: {{partner}} ya quiere echar a andar."
             },
             "ogerpon": {
                 "first": {
