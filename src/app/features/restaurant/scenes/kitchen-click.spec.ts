@@ -242,6 +242,36 @@ describe('KitchenClickControl', () => {
         expect(control.pointer.take()).toMatchObject({ interact: true, aimAt: at(1, 1) });
     });
 
+    it('a re-walk one step long holds its direction until the machine has moved the chef (a slow device, e2e 2026-12-25)', () => {
+        // The run's own numbers: the chef two cells off the crate, one tick's diagonal from its reach.
+        const start = kitchenAt(2, 3);
+        start.chefs[0].x = 536;
+        start.chefs[0].y = 768;
+        const { control, fire, service } = mount(start);
+        const applied = () => ({ x: service.state.chefs[0].x, y: service.state.chefs[0].y });
+        let ahead = false;
+        // The prediction counts a step the moment a direction is held.
+        (service.link as { ownChef: () => { x: number; y: number } }).ownChef = () => {
+            const { x, y } = applied();
+            return ahead ? { x: x - 90, y: y - 90 } : { x, y };
+        };
+        fire('pointerdown', px(1, 1));
+        // Two frames to a tick: only the last order before it lands, so a walk stopped on the next frame never happened.
+        let order: KitchenIntent = { kind: 'mv', d: 0, x: 0, y: 0 };
+        let ms = 0;
+        for (let frame = 1; frame <= 60 && !control.trace.some(line => line.startsWith('use station')); frame++) {
+            const step = control.steer(service.link, false, (ms += 25));
+            order = { kind: 'mv', d: step?.kind === 'walk' ? step.dir : 0, x: 0, y: 0 };
+            ahead = order.d !== 0;
+            if (frame % 2 === 0) {
+                service.apply([order]);
+                ahead = false;
+            }
+        }
+        expect(control.trace.filter(line => line.endsWith('given up'))).toEqual([]);
+        expect(control.pointer.take()).toMatchObject({ interact: true, aimAt: at(1, 1) });
+    });
+
     it("from where the e2e's pace samples left the chef (744, 948), facing left, a click on day 1's steak crate takes a steak", () => {
         // Day 1 of a Solo run in the Open Kitchen cooks steak alone, from one crate.
         const s = initKitchen({
