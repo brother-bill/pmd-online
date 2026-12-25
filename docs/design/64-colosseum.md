@@ -3631,7 +3631,7 @@ outside them (Open items).
 ### §16.7 The friends ranking
 
 _Status: **approved 2026-12-22, built 2026-12-25** (§16.7.10 is the game's
-as-built note). The owner took the recommended
+as-built note; the server's half is #7614, Open items). The owner took the recommended
 answer to all three questions in §16.7.2. Written by fleet job 11317 for #6469, on the owner's answer to Q-D5
 (2026-12-22): "Yes, plus a friends ranking (needs server work)". The code was
 read at pmd-online `1be1c4806` with #7542's branch, pmd-shared `51b8a84` and
@@ -4101,10 +4101,14 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #6469 done: **the Daily Card, a seeded daily army run** (§16; §14 call 3,
   v1 phase 7). The run core (#7542), the arena screen (#7543, §16.6) and the
   manual's part (#7544, §16.5) are built, 2026-12-23.
-- #7613, #7614, #7615 done **Friends see each other's Daily Card results in a
-  ranking** (the owner's change to Q-D5, 2026-12-22). Planned in §16.7; the
-  owner approved its three questions as recommended on 2026-12-22. The game's
-  half is built, 2026-12-25 (§16.7.10).
+- #7613 done, #7615 done **Friends see each other's Daily Card results in a
+  ranking** (the owner's change to Q-D5, 2026-12-22): the shared rules and
+  routes, and the game's half (§16.7.10, 2026-12-25). The owner approved
+  §16.7's three questions as recommended on 2026-12-22.
+- #7614 **The ranking's server half in api-time**: the table (with its
+  migration) and the two routes (§16.7.5). This repository cannot say whether
+  it is live. Until it is, results wait in the save and the ranking says it
+  cannot be read.
 - #6470 done **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
   designed 2026-12-22; the owner approved every recommended answer in §15.2
   that day. Built, measured (§15.5) and open to players since 2026-12-24
