@@ -197,10 +197,11 @@ describe('the Pit\'s mini bosses (doc 103)', () => {
         for (const seed of SEEDS.slice(0, 12)) {
             for (let start = 1; start <= 125; start += PIT_SEGMENT_FLOORS) {
                 const fighting = Array.from({ length: PIT_SEGMENT_FLOORS }, (_, i) => start + i)
-                    .filter(floor => !isPitRestFloor(seed, floor, REST, ON) && !isPitBossFloor(floor));
+                    .filter(floor => !isPitRestFloor(seed, floor, REST, ON) && !isPitBossFloor(floor) && !isPitMiniBossFloor(floor, ON));
                 for (let at = 1; at <= 25; at++) {
                     const reached = fighting.filter(floor => pitFloorInBand(floor, [at, at], 25, pitSegmentSlot(seed, floor, REST, ON)));
-                    if (fighting.length < PIT_SEGMENT_FLOORS - 1 || fighting.at(-1) === start + PIT_SEGMENT_FLOORS - 1) {
+                    // A trial's segment keeps its five floors, unless one of them is a rest floor
+                    if (fighting.length < PIT_SEGMENT_FLOORS - 1 || !isPitBossFloor(start + PIT_SEGMENT_FLOORS - 1)) {
                         expect(reached.length, `seed ${seed}, segment ${start}, band ${at}/25`).toBeGreaterThan(0);
                     }
                 }

@@ -179,11 +179,12 @@ test('the static block sits before app-root and the overlays, out of the flow, u
     );
 });
 
-test('robots.txt allows everything and names the sitemap', () => {
+test('robots.txt allows everything but the Discuss links, whose first visit creates a Discord post, and names the sitemap', () => {
     const robots = read('public/robots.txt');
     assert.match(robots, /^User-agent: \*$/m);
     assert.match(robots, /^Allow: \/$/m);
-    assert.doesNotMatch(robots, /^Disallow:\s*\S/m);
+    assert.deepEqual(robots.match(/^\s*Disallow:.*$/gim), ['Disallow: /api/pmd/wiki/discuss/']);
+    assert.match(robots, /^Allow: \/\nDisallow: /m, 'in the same group as the Allow');
     assert.match(robots, new RegExp(`^Sitemap: ${SITE_URL}sitemap\\.xml$`, 'm'));
 });
 

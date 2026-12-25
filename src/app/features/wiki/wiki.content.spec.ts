@@ -25,7 +25,7 @@ import {
     CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
     FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
     FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
-    PIT_KEEPER_BULLETS, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS,
+    PIT_KEEPER_BULLETS, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS, pitMiniBossBullets,
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
@@ -71,7 +71,14 @@ import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
 import { DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { haulFor } from '../../shared/lib/material-haul/material-haul';
 import { wardrobeKey } from '../../shared/config/accessories.config';
-import { PIT_ENTRY_LEVEL, PIT_NAME } from '../../shared/config/pit-config';
+import {
+    PIT_BOSS_INTERVAL,
+    PIT_ENTRY_LEVEL,
+    PIT_NAME,
+    isPitMiniBossFloor,
+    pitEnemyLevel,
+    pitMiniBossLevel,
+} from '../../shared/config/pit-config';
 import { MAX_MOVES } from '../../shared/types/pokemon';
 import type { PmdRosterEntry } from '../../core/services/database/database.service';
 import { hasPitMoveChoice } from '../dungeon/ui/dialog/pit-moves-dialog/pit-move-sheet';
@@ -1906,6 +1913,27 @@ describe('rescues spelled out (#6139 audit)', () => {
         // Which moves he sells is said once, with the other relearning.
         expect((pitTopic().links ?? []).map(l => l.href)).toContain('/wiki#party');
         expect(section('party').topics.flatMap(t => t.paragraphs ?? [])).toContain(PIT_TUTOR_PARAGRAPHS[0]);
+    });
+
+    it('tells who guards the stairs every ten floors of the Pit, only while they are switched on (doc 103 §2)', () => {
+        const rule = BALANCE.pitMiniBoss;
+        expect(pitMiniBossBullets({ ...rule, enabled: false })).toEqual([]);
+        const lines = pitMiniBossBullets({ ...rule, enabled: true });
+        const [where, who, shut, joins, rest] = lines;
+        // The panel's first sentence, word for word, then the trials it leaves out.
+        const [panel, pays] = enText('dungeon_select.info.pit_rule.mini_boss')
+            .replace('{{interval}}', String(rule.intervalFloors)).replace('{{poke}}', String(rule.poke)).split('. ');
+        expect(where.startsWith(`${panel}, except on every 50th floor`)).toBe(true);
+        expect(isPitMiniBossFloor(PIT_BOSS_INTERVAL, { ...rule, enabled: true })).toBe(false);
+        expect(who).toContain(`up to ${pitMiniBossLevel(10) - pitEnemyLevel(10)} levels over what the depth gives`);
+        expect(shut).toContain('shut until the mini boss is beaten');
+        // Both name what one pays: "an item" is one draw (`BALANCE.pitMiniBoss.items`)
+        expect(rule.items).toBe(1);
+        for (const text of [pays, shut]) expect(text).toContain(`${rule.poke} Poké and an item`);
+        expect(joins).toContain('asks to join');
+        expect(rest).toContain('skip a mini boss’s floor');
+        const inTopic = (pitTopic().bullets ?? []).filter(line => lines.includes(line));
+        expect(inTopic).toEqual(rule.enabled ? lines : []);
     });
 
     it("prints the Pit's faint song chance as the 0.25% it is, not a rounded 0.3% or 0%", () => {
