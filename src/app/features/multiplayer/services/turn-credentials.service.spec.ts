@@ -22,6 +22,7 @@ import { answerPmdApi, failPmdApiOffline, type PmdApiAnswer } from '../../../../
 
 const URL = '/api/pmd/turn-credentials';
 const CONSENT_REQUIRED: PmdApiAnswer = { status: 403, body: { code: ONLINE_STANDING_ERRORS.consentRequired, message: 'x' } };
+const BANNED: PmdApiAnswer = { status: 403, body: { code: ONLINE_STANDING_ERRORS.banned, message: 'x' } };
 const UNCONFIGURED: PmdApiAnswer = { status: 503, body: { code: TURN_UNCONFIGURED_CODE } };
 
 describe('TurnCredentialsService (doc 52 §2.4)', () => {
@@ -445,7 +446,7 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
         describe('refused until the online-play notice is accepted', () => {
             it('asks nothing more on a timer, and says why', async () => {
                 await joinWithout(CONSENT_REQUIRED);
-                expect(service.consentRefused()).toBe(true);
+                expect(service.standingRefusal()).toBe('consent-required');
                 await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsRetryMs * 30);
                 noFetch();
                 expect(logged).toEqual(['consent-required']);
@@ -454,12 +455,12 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
             it('asks at once when told the answer has changed, and the room gets the set', async () => {
                 const seen = await joinWithout(CONSENT_REQUIRED);
                 service.askAgain();
-                expect(service.consentRefused()).toBe(false);
+                expect(service.standingRefusal()).toBeNull();
                 await vi.advanceTimersByTimeAsync(0);
                 answerTurn();
                 await vi.advanceTimersByTimeAsync(0);
                 expect(seen).toEqual([SAMPLE_TURN]);
-                expect(service.consentRefused()).toBe(false);
+                expect(service.standingRefusal()).toBeNull();
             });
 
             it('waits out a request sent before the change, whose answer is the old one', async () => {
@@ -471,7 +472,7 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
                 await vi.advanceTimersByTimeAsync(0);
                 answerTurn();
                 await vi.advanceTimersByTimeAsync(0);
-                expect(service.consentRefused()).toBe(false);
+                expect(service.standingRefusal()).toBeNull();
             });
 
             it('does not retry a refresh refused while the old set is still valid', async () => {
@@ -494,10 +495,39 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
 
             it('keeps the schedule for any other 403', async () => {
                 await joinWithout({ status: 403, body: {} });
-                expect(service.consentRefused()).toBe(false);
+                expect(service.standingRefusal()).toBeNull();
                 await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsMissingRetryMs[0]);
                 answerTurn();
                 await vi.advanceTimersByTimeAsync(0);
+            });
+        });
+
+        describe('refused for a ban', () => {
+            it('asks nothing more on a timer, and says why', async () => {
+                await joinWithout(BANNED);
+                expect(service.standingRefusal()).toBe('banned');
+                await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsRetryMs * 30);
+                noFetch();
+                expect(logged).toEqual(['banned']);
+            });
+
+            it('does not retry a refresh refused while the old set is still valid', async () => {
+                await currentAnswered();
+                service.watch(() => undefined);
+                await vi.advanceTimersByTimeAsync(SAMPLE_TURN.ttlSeconds * 1000 * BALANCE.turnCredentialsRefreshFraction);
+                answerTurn(BANNED);
+                await vi.advanceTimersByTimeAsync(SAMPLE_TURN.ttlSeconds * 1000 * 2);
+                noFetch();
+            });
+
+            it('asks once when told the answer has changed', async () => {
+                const seen = await joinWithout(BANNED);
+                service.askAgain();
+                await vi.advanceTimersByTimeAsync(0);
+                answerTurn();
+                await vi.advanceTimersByTimeAsync(0);
+                expect(seen).toEqual([SAMPLE_TURN]);
+                expect(service.standingRefusal()).toBeNull();
             });
         });
 

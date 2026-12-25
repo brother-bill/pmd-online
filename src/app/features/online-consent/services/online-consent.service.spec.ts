@@ -273,7 +273,7 @@ describe('OnlineConsentService', () => {
     describe('over a party room that is already open', () => {
         it('shows the same notice, which only its buttons answer', async () => {
             const { consent, http, dialogs } = build();
-            const asked = consent.askForOpenRoom();
+            const asked = consent.askForOpenRoom('consent-required');
             await answerStanding(http, UNACCEPTED);
             const dialog = await consentDialog(dialogs);
             expect(dialog.config.disableClose).toBe(true);
@@ -283,7 +283,7 @@ describe('OnlineConsentService', () => {
 
         it('reads a notice a scene handoff closed as unanswered, not declined', async () => {
             const { consent, http, dialogs } = build();
-            const asked = consent.askForOpenRoom();
+            const asked = consent.askForOpenRoom('consent-required');
             await answerStanding(http, UNACCEPTED);
             (await consentDialog(dialogs)).close(undefined);
             await expect(asked).resolves.toBe('unanswered');
@@ -292,12 +292,42 @@ describe('OnlineConsentService', () => {
         it('leaves a notice another press put up to that press', async () => {
             const { consent, http, dialogs } = build();
             const gate = consent.gate();
-            await expect(consent.askForOpenRoom()).resolves.toBe('unanswered');
+            await expect(consent.askForOpenRoom('consent-required')).resolves.toBe('unanswered');
             await answerStanding(http, UNACCEPTED);
             const dialog = await consentDialog(dialogs);
             expect(dialog.config.disableClose).toBe(false);
             dialog.close('declined');
             await expect(gate).resolves.toBe(false);
+        });
+
+        it('shows a ban the room was refused for, with its end from the standing', async () => {
+            const { consent, http, dialogs } = build();
+            const asked = consent.askForOpenRoom('banned');
+            await answerStanding(http, standing({ ban: { since: '2026-12-01T00:00:00.000Z', until: null } }));
+            await vi.waitFor(() => expect(dialogs.banDialogs()).toHaveLength(1));
+            expect(dialogs.banDialogs()[0].config.data).toEqual({ until: null, known: true, appealUrl: null });
+            dialogs.banDialogs()[0].close();
+            await expect(asked).resolves.toBe('banned');
+        });
+
+        it('still says the ban when the standing cannot be read, whatever this device remembers', async () => {
+            recordConsent(USER, ONLINE_CONSENT_VERSION);
+            const { consent, http, dialogs } = build();
+            const asked = consent.askForOpenRoom('banned');
+            await answerStanding(http, {}, 503);
+            await vi.waitFor(() => expect(dialogs.banDialogs()).toHaveLength(1));
+            expect(dialogs.banDialogs()[0].config.data).toEqual({ until: null, known: false, appealUrl: null });
+            dialogs.banDialogs()[0].close();
+            await expect(asked).resolves.toBe('banned');
+            expect(recordedConsent(USER)).toBe(true);
+        });
+
+        it('says nothing of a ban that has ended', async () => {
+            const { consent, http, dialogs } = build();
+            const asked = consent.askForOpenRoom('banned');
+            await answerStanding(http, standing());
+            await expect(asked).resolves.toBe('allowed');
+            expect(dialogs.opened).toHaveLength(0);
         });
     });
 

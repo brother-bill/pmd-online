@@ -8,33 +8,38 @@ import { presenceForScene } from '../../../shared/config/scene-registry';
 import { OnlineConsentService } from '../../online-consent/services/online-consent.service';
 import { injectActivityBusy } from './activity-busy';
 import { PartySessionService } from './party-session.service';
-import { TurnCredentialsService } from './turn-credentials.service';
+import { TurnCredentialsService, type TurnStandingRefusal } from './turn-credentials.service';
 
-/** A party room open without the notice accepted: whose, and which. */
+/** An open party room refused its TURN credentials: which, whose, and why. */
 interface OpenRoomQuestion {
     code: string;
     userId: number | null;
+    refusal: TurnStandingRefusal;
 }
 
 /**
- * The online-play notice for a party room that is ALREADY open.
+ * The online-play notice, or a ban, for a party room that is ALREADY open.
  *
  * Every room is gated as it opens (`OnlineConsentService`), but the gate has
  * nothing to ask a guest. A guest who opens a party and then signs in holds
  * a room under an account that never accepted the notice, and so does a
  * player whose notice changed while their party was open. api-time refuses
  * such an account its TURN credentials (403 `online_consent_required`), so
- * the party has no relay and may not connect.
+ * the party has no relay and may not connect. An account banned while its
+ * party is open is refused the same way (403 `online_banned`).
  *
  * - A new account session under an open room asks for TURN again at once
  *   (`TurnCredentialsService.askAgain`), rather than when the guest's set
  *   runs out, so the refusal is met now.
- * - That refusal (`consentRefused`) puts the same notice on screen at the
- *   next quiet moment (`quiet`), once per party and account.
+ * - That refusal (`standingRefusal`) puts the same notice, or the ban, on
+ *   screen at the next quiet moment (`quiet`), once per party, account and
+ *   refusal.
  * - Accepted there or at any other gate, the room asks for its credentials
  *   again at once. Stay offline leaves the party, as it leaves Zosma; so
- *   does a ban the standing turns out to hold. A notice taken off the screen
+ *   does a ban, once its message is closed. A notice taken off the screen
  *   unanswered is shown again at the next quiet moment.
+ * - A ban over by the time it would be shown shows nothing: the standing
+ *   allows online play again, and the room asks for its credentials.
  */
 @Injectable({ providedIn: 'root' })
 export class OpenRoomConsentService {
@@ -52,14 +57,16 @@ export class OpenRoomConsentService {
     private readonly question = computed<OpenRoomQuestion | null>(
         () => {
             const code = this.session.shareCode();
-            if (code === null || !this.turnCredentials.consentRefused() || !this.auth.isSignedIn()) return null;
-            return { code, userId: this.auth.user()?.id ?? null };
+            const refusal = this.turnCredentials.standingRefusal();
+            if (code === null || refusal === null || !this.auth.isSignedIn()) return null;
+            return { code, userId: this.auth.user()?.id ?? null, refusal };
         },
         { equal: sameQuestion },
     );
     /**
-     * The question last answered. Refused again after an acceptance, api-time
-     * and this page disagree, and asking again would loop.
+     * The question last answered. Refused again for the same reason after the
+     * standing allowed it, api-time and this page disagree, and asking again
+     * would loop.
      */
     private answered: OpenRoomQuestion | null = null;
     private asking = false;
@@ -73,13 +80,13 @@ export class OpenRoomConsentService {
         const subscriptions = [
             this.auth.sessionStarted$.subscribe(() => this.turnCredentials.askAgain()),
             this.consent.accepted$.subscribe(() => {
-                if (this.turnCredentials.consentRefused()) this.turnCredentials.askAgain();
+                if (this.turnCredentials.standingRefusal() !== null) this.turnCredentials.askAgain();
             }),
         ];
         // Refused as an account and signed out since: a guest may have a set.
         effect(
             () => {
-                if (!this.turnCredentials.consentRefused() || this.auth.isSignedIn()) return;
+                if (this.turnCredentials.standingRefusal() === null || this.auth.isSignedIn()) return;
                 untracked(() => this.turnCredentials.askAgain());
             },
             { injector: this.injector },
@@ -133,7 +140,7 @@ export class OpenRoomConsentService {
     private async ask(question: OpenRoomQuestion): Promise<void> {
         this.asking = true;
         try {
-            const outcome = await this.consent.askForOpenRoom();
+            const outcome = await this.consent.askForOpenRoom(question.refusal);
             if (outcome === 'unanswered') return;
             this.answered = question;
             if (outcome !== 'allowed' && this.session.shareCode() === question.code) await this.session.leaveParty();
@@ -146,5 +153,5 @@ export class OpenRoomConsentService {
 }
 
 function sameQuestion(a: OpenRoomQuestion | null, b: OpenRoomQuestion | null): boolean {
-    return a?.code === b?.code && a?.userId === b?.userId;
+    return a?.code === b?.code && a?.userId === b?.userId && a?.refusal === b?.refusal;
 }
