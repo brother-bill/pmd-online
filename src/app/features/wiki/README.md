@@ -310,7 +310,11 @@ does not read `tool`.
 A move's address is `/wiki#moves?move=flamethrower` (`move-list/move-link.ts`,
 which imports nothing). `scrollTo` lands on the section and hands the move to
 the list, which shows it opened; the Journal opens on one the same way
-(`openJournal('moves?move=flamethrower')`).
+(`openJournal('moves?move=flamethrower')`). A screen that names a move opens
+it with `HANDBOOK.openMove('Flamethrower')`, mostly through
+`app-wiki-move-button` ("Read more in the Wiki"): Electivire's counter, a TM
+in the bag and the Team box's Info panel. The wiki lies over that screen, and
+closing it leaves the screen as it was.
 
 Who learns each move is `moveLearners` over the finder's Pokémon, read in
 batches the first time a move is opened or a filter asks

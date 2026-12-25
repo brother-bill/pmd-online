@@ -342,6 +342,11 @@ English only today, and this plan does not change that.
   fixed now, because players share them. Who learns what is a file of 52 KB,
   fetched when that filter is first used. "How it learns it" with no Pokémon
   lists the moves any Pokémon learns that way)
-- none (tickets 9, 10, 12 and 13: the owner said yes to Q2, Q3, Q4 and Q5)
+- none (ticket 13 is built: Electivire's counter, a TM in the bag (in town and
+  on a floor) and each move on the Team box's Info panel open the game's wiki
+  on that move, and the dungeon menu has a Wiki row before Options, as the town
+  menu does. The wiki opens over the screen it was opened from, which waits on
+  the same row. It takes no turn, and in a party the turn clock runs on)
+- none (tickets 9, 10 and 12: the owner said yes to Q2, Q3 and Q4)
 - #7321 the Discuss links, which had not landed when ticket 8 was built, so
   #7321 adds one to each move page (`body` in `pages/move/page.ts`)
