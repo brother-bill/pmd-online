@@ -181,6 +181,7 @@ import {
     type ShinyMet,
 } from '../../../shared/lib/boss-taken/boss-taken';
 import type { ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
+import { rowsToJoin, waitingRowsOf, withJoined } from '../../../shared/lib/registry/waiting-receipts';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
 import type { PmdLocalKind } from '../database/database.schema';
@@ -1650,6 +1651,7 @@ export class SaveService {
         const profile = await this.getProfile();
         const outcome: ReleaseOutcome = { freed: [], refused: [] };
         await this.settleAsksOf(ids);
+        await this.settleKeptOf(ids);
         for (const id of ids) {
             if (id === profile.heroRosterId) {
                 outcome.refused.push({ id, reason: 'hero' });
@@ -1693,6 +1695,20 @@ export class SaveService {
                 if (ids.includes(id) && (await this.rosterHolds(id))) await this.noteShinyTaken(met);
             }
         }
+    }
+
+    /**
+     * And one whose yes is still kept to be written (`KeptRecruitsStore`)
+     * joined, or it could not leave: it is written, so it never comes back.
+     */
+    private async settleKeptOf(ids: readonly string[]): Promise<void> {
+        if (!BALANCE.recruitReceipts) return;
+        const held = new Set((await this.getRoster()).map(entry => entry.id));
+        await this.mutateTownRecords(({ pendingReceipts }) => {
+            const rows = waitingRowsOf(pendingReceipts);
+            const joined = rowsToJoin(rows).map(row => row.id).filter(id => ids.includes(id) && held.has(id));
+            return { patch: joined.length > 0 ? { pendingReceipts: withJoined(rows, joined) } : {}, result: undefined };
+        });
     }
 
     /**

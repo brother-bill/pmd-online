@@ -406,6 +406,14 @@ export class PmdAuthService implements PmdApiSession {
         }
     });
 
+    /**
+     * The id of the account `isSignedIn` speaks of, the remembered one while
+     * the server has not named anybody yet (offline, an outage); null when
+     * nobody is signed in.
+     */
+    readonly accountId = computed(() =>
+        this.isSignedIn() ? (this._user()?.id ?? this._hint()?.id ?? null) : null);
+
     /** Callbacks fired after a successful interactive sign-in (sync flow). */
     onSignedIn?: () => void;
 

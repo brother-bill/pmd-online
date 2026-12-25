@@ -1,5 +1,6 @@
 import { localizeMissionClient } from '../../../lib/rescue-code/rescue-code-client';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import type { Signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { missionVariantOf, type Mission, type MissionVariant } from '@singularity/pmd-contracts';
@@ -126,6 +127,8 @@ export interface ExpeditionResultsData {
         stats: { atk: number; spAtk: number; def: number; spDef: number; speed: number };
         boostedKeys: string[];
     }[];
+    /** The list of who can be registered opens next (`RegisterListService`): the button says so. */
+    registerNext?: Signal<boolean>;
 }
 
 /**
@@ -257,7 +260,7 @@ export interface ExpeditionResultsData {
             </div>
             }
             <button type="button" class="action" pmdDialogFooter (click)="dialogRef.close()">
-                {{ t('story.results.return') }}
+                {{ t(data.registerNext?.() ? 'story.results.register-next' : 'story.results.return') }}
             </button>
         </app-pmd-dialog-frame>
     `,

@@ -86,8 +86,12 @@ import {
     REGISTERED_SEAL_EMOJI,
 } from '../../../../shared/config/registry.config';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
+import { RecruitReceiptsService } from '../../../../core/services/registry/recruit-receipts.service';
+import { OpenReceiptsService } from '../../../../core/services/registry/open-receipts.service';
+import { RegisterListService } from '../../../dungeon/services/register-list/register-list.service';
+import { within } from '../../../../shared/lib/util/within';
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
-import { classifyRejoinFollow, squareRunStartWay } from './rejoin-follow';
+import { classifyRejoinFollow, followedNumberKey, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
 import { floorBoostExtra, floorTakenExtra, saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
 import { startingFloorBoosts } from './starting-floor-boosts';
@@ -571,6 +575,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly gallery = inject(AssetGalleryService);
     private readonly guildRegistry = inject(RegistryService);
+    private readonly recruitReceipts = inject(RecruitReceiptsService);
+    private readonly openReceipts = inject(OpenReceiptsService);
+    private readonly registerList = inject(RegisterListService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly homeDeeds = inject(HomeDeedsService);
@@ -1101,6 +1108,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // either of them from HERE would put that rule in the wrong place —
         // there is more than one door.
         void this.guildRegistry.syncPending();
+        if (BALANCE.recruitReceipts) this.recruitReceipts.nudge();
         void this.guildRegistry.refreshAttestation();
         // Presence carries the leader's seal so teammates' sidebars and hub
         // ghosts read it (cosmetic — MP-1 keeps the real gate on the
@@ -3776,6 +3784,33 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.maybeAskTeamName();
             if (alive()) await this.maybeAskForHome();
         }
+        if (BALANCE.recruitReceipts && alive()) await this.offerRegistering(alive);
+    }
+
+    /**
+     * The list of who can be registered, after everything else this entry
+     * had (doc 28 §3.1.17): only when it holds one the player has not been
+     * shown, so it comes back after a page that closed on it, and never
+     * after it was answered. Something else on the screen by then, or a
+     * register slower than `registerListWaitMs`, keeps it for the next visit:
+     * it never opens over a player long since walking.
+     */
+    private async offerRegistering(alive: () => boolean): Promise<void> {
+        const free = () => alive() && !this.run.isActive() && !this.departing && !this.dialogService.hasOpenDialogs();
+        if (!(await within(this.registerList.prepare(), BALANCE.registerListWaitMs, false)) || !free()) return;
+        this.dialogBusy = true;
+        try {
+            await this.registerList.offer(free);
+        } finally {
+            this.dialogBusy = false;
+        }
+    }
+
+    /** Chansey's desk says how many Pokémon can be registered there. */
+    protected override stationPromptLabel(station: DistrictStationDef): string {
+        const label = super.stationPromptLabel(station);
+        const open = station.key === 'team' && BALANCE.recruitReceipts ? this.openReceipts.choices().length : 0;
+        return open > 0 ? this.storyText('story.square.station.team_open', { label, count: open }) : label;
     }
 
     /**
@@ -5607,14 +5642,37 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
+     * Ask the server for the number of the fresh run just started (doc 28
+     * §3.1.4), and roll its coats from it when the answer comes in time: the
+     * run starts without one otherwise, and rolls its own to its end. Asked
+     * once the run has its floors' seed, and settled before the first floor
+     * is built or the party told. Only a fresh start asks: a resume keeps
+     * the number it was parked with, and a follower takes the starter's.
+     * Never rejects.
+     */
+    private async takeRunNumber(dungeonId: string): Promise<void> {
+        try {
+            const runId = this.run.runInstanceId();
+            const number = await this.gatheringLine.during(
+                this.guildRegistry.requestRunNumber({ dungeonId, layoutSeed: this.run.runSeed() }),
+            );
+            if (!number || this.run.runInstanceId() !== runId) return;
+            if (number === 'signed-out') this.run.setCoatSalt(null, null, true);
+            else this.run.setCoatSalt(number.coatNumber, number.numberKey);
+        } catch (error) {
+            this.crashReports.reportRejection('hub/run-number')(error);
+        }
+    }
+
+    /**
      * The run start's word on this visit's contents and coat salts
      * (`floor-contents.ts`, `saltExtras`), for the starts that do not go
      * through `startPartyRun`, so every member rolls the starter's items and
      * shiny coats: nothing when the run replays its contents. With them, the
-     * run's floor boosts (`floorBoostExtra`), so every member builds the
-     * starter's floors.
+     * run's number when it has one, and its floor boosts (`floorBoostExtra`),
+     * so every member builds the starter's floors.
      */
-    private floorExtras(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'floorBoosts'> {
+    private floorExtras(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'noAccount' | 'floorBoosts'> {
         return { ...saltExtras(this.run), ...floorBoostExtra(this.run) };
     }
 
@@ -6144,8 +6202,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // shiny coats on the seed's floors. No field (a starter that predates
         // per-run salts): the run replays them, as that starter does.
         this.run.setContentsSalt(payload.contentsSalt ?? null);
-        // …and the starter's coat salt, when a resume kept its coats apart.
-        this.run.setCoatSalt(payload.coatSalt ?? null);
+        // …and the starter's coat salt, when it is another one, with the
+        // run's number: our own run names the party's.
+        this.run.setCoatSalt(payload.coatSalt ?? null, followedNumberKey(payload, ownRun?.parked), payload.noAccount === true);
         // …and what the party's bags raise on its floors (doc 88 §8, EX-6d).
         this.run.setFloorBoosts(payload.floorBoosts ?? NO_FLOOR_BOOSTS);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
@@ -6200,7 +6259,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (!(await this.pitPartyReady())) return;
         this.run.startPitRun();
         await this.packForRun();
-        await this.settleFloorBoosts();
+        await Promise.all([this.settleFloorBoosts(), this.takeRunNumber(PIT_ID)]);
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
@@ -6326,8 +6385,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // every client stages identical objectives in identical order
         // A rescue walks the fallen team's floors, so the rescuer's own bag
         // raises nothing on them (doc 88 §8, EX-6d).
-        if (this.session.isActive()) await this.startPartyRun(def.id, undefined, rescueSeed === null ? {} : null);
+        const runNumber = this.takeRunNumber(def.id);
+        if (this.session.isActive()) await this.startPartyRun(def.id, undefined, rescueSeed === null ? {} : null, runNumber);
         else if (rescueSeed === null) await this.settleFloorBoosts();
+        await runNumber;
         void this.changeScene();
     }
 
@@ -6338,12 +6399,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * the starter gets an inline, keyboard/gamepad/screen-reader operable
      * choice and only that story enters the plan. `floors` is the parked run
      * a resume's floor boosts are read off (`settleFloorBoosts`), or null
-     * for a run that takes none.
+     * for a run that takes none. `runNumber` is a fresh run's number on its
+     * way (`takeRunNumber`).
      */
     private startPartyRun(
         dungeonId: string,
         resume?: PartyRunResume,
         floors: { parked?: PmdRunState } | null = {},
+        runNumber?: Promise<void>,
     ): Promise<void> {
         return startPartyRun(
             {
@@ -6352,6 +6415,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 run: this.run,
                 story: this.storyDirector,
                 gathering: this.gatheringLine,
+                runNumber,
                 ...(floors ? { settleFloorBoosts: offers => this.settleFloorBoosts({ ...floors, offers }) } : {}),
                 chooseStory: async stories => {
                     const result = await this.sayStory([

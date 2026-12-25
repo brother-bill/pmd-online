@@ -13,6 +13,10 @@ import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { AppEvents } from '../../../shared/events';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * Leaving a dungeon frees every stuck item (owner, 2026-12-04; doc 30 §1.4).

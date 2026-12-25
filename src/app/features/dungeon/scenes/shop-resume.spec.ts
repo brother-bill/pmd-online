@@ -10,6 +10,10 @@ import type { PmdRunState } from '../../../core/services/database/database.servi
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { AppEvents } from '../../../shared/events';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 describe('shop state across save/resume', () => {
     let run: DungeonRunService;

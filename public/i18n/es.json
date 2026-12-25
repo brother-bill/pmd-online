@@ -362,7 +362,8 @@
                 "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
                 "restock": "Pasado el piso {{floors}} hay un reabastecimiento cada {{floors}} pisos: en uno de los pisos de descanso, Kangaskhan te deja rellenar cada objeto hasta una pila desde tu almacén y guardar otros, una sola vez.",
                 "resume": "Si guardas y sales, tu expedición del Pozo conserva la bolsa que llevaba. Lo que haya en tu bolsa del pueblo se queda en el pueblo al continuar.",
-                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras en un piso propio. Cada jugador recibe {{poke}} Poké y un objeto por vencerlo."
+                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras en un piso propio. Cada jugador recibe {{poke}} Poké y un objeto por vencerlo.",
+                "registered": "El legendario variocolor de cada {{interval}} pisos se puede registrar en el gremio. Los demás, no."
             },
             "first_clear": {
                 "rule": "Primera superación: equipo limitado a Nv {{level}}",
@@ -2171,7 +2172,8 @@
                 "guild": "Gremio de los Fareros",
                 "appraisal": "Xatu",
                 "stairs": "El Gremio de los Fareros",
-                "swapshop": "Tienda de trueques"
+                "swapshop": "Tienda de trueques",
+                "team_open": "{{label}} · {{count}} por registrar"
             },
             "restaurant": {
                 "name": "Café de Spinda",
@@ -3343,7 +3345,8 @@
             "hint": {
                 "team": "El líder y hasta {{count}} Pokémon más entran juntos en las mazmorras.",
                 "register": "Los Pokémon registrados llevan el sello del gremio. Solo ellos pueden combatir contra otros jugadores.",
-                "favorites": "Tus Pokémon con estrella. Los favoritos van primero en la caja, sea cual sea el orden."
+                "favorites": "Tus Pokémon con estrella. Los favoritos van primero en la caja, sea cual sea el orden.",
+                "to-register": "Pokémon que se unieron a ti y aún se pueden registrar. Los registrados llevan el sello del gremio."
             },
             "guest": "Inicia sesión para que el gremio registre tus Pokémon. Todo lo demás funciona exactamente igual que ahora.",
             "empty": "Ningún Pokémon coincide con esta página.",
@@ -3643,7 +3646,81 @@
                 "off": "Desactivada",
                 "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
             },
-            "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos."
+            "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos.",
+            "no-account": {
+                "title": "Registrar Pokémon",
+                "body": "Este Pokémon es tuyo: puedes quedártelo y jugar con él. Para registrar uno en el gremio hace falta una cuenta gratuita. Los Pokémon que se unan antes de que inicies sesión no se podrán registrar después."
+            },
+            "run": {
+                "no-number": "Sin conexión con el gremio. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
+                "host-signed-out": "Tu anfitrión no ha iniciado sesión. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
+                "pit-no-number": "Sin conexión con el gremio. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
+                "pit-host-signed-out": "Tu anfitrión no ha iniciado sesión. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar."
+            },
+            "list": {
+                "tab": "Por registrar",
+                "title": "Registrar Pokémon",
+                "intro": "Elige a quién registrar en el gremio. Los demás se quedan contigo y podrás registrarlos más tarde en el mostrador de Chansey.",
+                "label": "Pokémon que puedes registrar",
+                "picked": "Registrar {{picked}} de {{open}}.",
+                "places": {
+                    "none": "Hoy no quedan plazas. Mañana habrá más.",
+                    "one": "Hoy queda 1 plaza.",
+                    "other": "Hoy quedan {{count}} plazas."
+                },
+                "column": {
+                    "pokemon": "Pokémon",
+                    "level": "Nivel",
+                    "joined": "Se unió en",
+                    "until": "Hasta el"
+                },
+                "row": {
+                    "until": "Se puede registrar hasta el {{date}}",
+                    "missing": "Este Pokémon no está en esta partida.",
+                    "missing_short": "No está aquí",
+                    "picked": "Elegido. El gremio lo registrará en cuanto pueda.",
+                    "picked_short": "Elegido",
+                    "boss": "jefe",
+                    "held": "No había sitio en tu lista para este Pokémon. Libera a algunos Pokémon y reclámalo; después podrás registrarlo.",
+                    "held_short": "Por reclamar"
+                },
+                "action": {
+                    "register": "Registrar",
+                    "later": "Más tarde",
+                    "done": "Listo",
+                    "retry": "Reintentar"
+                },
+                "choose": "Elige primero un Pokémon.",
+                "full": "Ya has elegido todos los que puedes registrar hoy.",
+                "sending": "Preguntando al gremio…",
+                "loading": "Abriendo el Registro del Gremio…",
+                "unheard": "Ahora no se puede contactar con el gremio. No se pierde ningún Pokémon: la lista volverá cuando recuperes la conexión.",
+                "empty": "Ahora no hay nadie por registrar. Aquí aparecen los Pokémon que se unen a ti en una expedición y el variocolor de cada 100 pisos de la Sima.",
+                "unsent_one": "Falta 1 Pokémon: aparecerá aquí cuando el gremio sepa de él.",
+                "unsent_other": "Faltan {{count}} Pokémon: aparecerán aquí cuando el gremio sepa de ellos.",
+                "done_one": "{{name}} está registrado.",
+                "done_other": "{{count}} Pokémon registrados.",
+                "outcome": {
+                    "waiting": "El gremio aún no ha respondido. Tu elección está guardada y el gremio la registrará en cuanto pueda.",
+                    "no-places": "Hoy no quedan plazas. Podrás registrar al resto mañana.",
+                    "roster-full": "El Registro del Gremio está lleno ({{cap}}). Libera a un Pokémon registrado e inténtalo de nuevo.",
+                    "expired": "Uno de ellos ya no se puede registrar. Se queda contigo.",
+                    "account-banned": "Esta cuenta tiene prohibido el juego en línea, así que no puede registrar Pokémon.",
+                    "account-frozen": "Esta cuenta está en revisión, así que no puede registrar Pokémon hasta que se resuelva.",
+                    "failed": "Algo ha salido mal. Inténtalo de nuevo."
+                },
+                "no-boss-places": "Hoy no se pueden registrar más jefes, salvo los variocolor. Mañana habrá más plazas."
+            },
+            "ask": {
+                "yes": "Se podrá registrar tras la expedición.",
+                "yes_one": "Se podrá registrar tras la expedición. Hoy queda 1 plaza.",
+                "yes_other": "Se podrá registrar tras la expedición. Hoy quedan {{count}} plazas.",
+                "tomorrow": "Se podrá registrar a partir de mañana. Hoy no quedan plazas.",
+                "no": "Este Pokémon no se puede registrar.",
+                "boss_one": "Se podrá registrar tras la expedición. Hoy queda 1 plaza de jefe.",
+                "boss_other": "Se podrá registrar tras la expedición. Hoy quedan {{count}} plazas de jefe.",
+                "boss_tomorrow": "Se podrá registrar a partir de mañana. Hoy no quedan plazas de jefe."
+            }
         },
         "yard": {
             "dialog": {
@@ -10923,7 +11000,8 @@
             "boost-hint": "= mejorado con objetos/vitaminas",
             "return": "Volver al pueblo",
             "unknown-dungeon": "la mazmorra",
-            "boss-reward": "💰 Recompensa del jefe: {{amount}} Poké (primera superación)"
+            "boss-reward": "💰 Recompensa del jefe: {{amount}} Poké (primera superación)",
+            "register-next": "Elegir a quién registrar"
         },
         "reward": {
             "thanks": {
@@ -17837,6 +17915,22 @@
                 "raid-veteran": {
                     "name": "Veterano de incursiones",
                     "about": "Ha superado la incursión semanal en diez semanas distintas."
+                },
+                "trial-explorer": {
+                    "name": "Explorador de la Prueba",
+                    "about": "Llegó a S25 en un intento con premio de la Prueba semanal."
+                },
+                "trial-expert": {
+                    "name": "Experto de la Prueba",
+                    "about": "Llegó a S50 en un intento con premio de la Prueba semanal."
+                },
+                "trial-master": {
+                    "name": "Maestro de la Prueba",
+                    "about": "Superó los 99 pisos en un intento con premio de la Prueba semanal."
+                },
+                "trial-veteran": {
+                    "name": "Veterano de la Prueba",
+                    "about": "Llegó a S25 en el intento con premio de la Prueba semanal en diez semanas distintas."
                 }
             },
             "guild": "Gremio: {{guild}}",
@@ -20837,7 +20931,9 @@
                 "boss-declined": "{{name}} te vio marchar...",
                 "trial-prize": "✨ ¡Prueba {{trial}} superada! ¡{{name}} variocolor fue enviado al almacén!",
                 "raid-already-yours": "{{name}} hace una reverencia al equipo. Ya tienes el de esta semana.",
-                "boss-owned-party": "{{name}} quería unirse, pero ya tienes uno. En un grupo, un jefe solo se une a quienes no lo tienen."
+                "boss-owned-party": "{{name}} quería unirse, pero ya tienes uno. En un grupo, un jefe solo se une a quienes no lo tienen.",
+                "trial-registers": "Podrás registrar a {{name}} en el gremio después de esta expedición.",
+                "trial-unregistered": "{{name}} no se puede registrar. El del piso {{floor}}, sí."
             },
             "party": {
                 "leader-down": "¡Te has debilitado! La Semilla Revivir de un compañero, o que el equipo llegue al siguiente piso, te reanimará.",
@@ -22166,7 +22262,8 @@
             "failed": "Algo salió mal y no se movió nada. Inténtalo de nuevo.",
             "accountBanned": "Esta cuenta tiene prohibido el juego en línea, así que no se puede enviar a {{name}} a Minecraft. No se movió nada.",
             "accountFrozen": "Esta cuenta está en revisión, así que no se puede enviar a {{name}} a Minecraft hasta que se resuelva. No se movió nada.",
-            "dailyLimit": "Puedes enviar a Minecraft {{count}} Pokémon al día como máximo. {{name}} se queda contigo y podrás enviarlo mañana."
+            "dailyLimit": "Puedes enviar a Minecraft {{count}} Pokémon al día como máximo. {{name}} se queda contigo y podrás enviarlo mañana.",
+            "dailyLegendaryLimit": "Hoy no pueden viajar más Pokémon legendarios a Minecraft. {{name}} se queda contigo y podrás enviarlo mañana."
         }
     },
     "capacity": {
