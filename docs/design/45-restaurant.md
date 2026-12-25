@@ -3199,7 +3199,7 @@ a beginner they come close to a day's Gummis, but 30 berries are about ten
 beginner runs' worth. IQ 999 from berries alone takes 100 days and 3,000
 berries.
 
-## §22 A cleaner look for every café screen (owner, 2026-12-24; first stage built)
+## §22 A cleaner look for every café screen (owner, 2026-12-24; four screens built)
 
 The owner: "improve the UI in spinda's cafe as a whole." Every screen was
 photographed at 1920x1080, 844x390 and 390x844 with
@@ -3265,16 +3265,36 @@ Pictures, before beside after: `docs/design/previews/cafe-screens/`.
 Pay, timing and rules did not change, and no line a player reads was reworded.
 The owner approved the three on 2026-12-24 ("these all look good").
 
-### §22.3 Proposed next, in this order
+### §22.3 The title card (approved 2026-12-24, built)
 
-- **The title card**, next by the owner's word, drawn and waiting for them to
-  see it (`docs/design/previews/cafe-title/`): Continue filled and large, New
-  run beside it, then the other six as tiles with a picture each, three to a
-  row (two on an upright phone). All eight are in view with no scroll at
-  1920x1080, 844x390, 390x844 and 360x640, in Spanish and under a long café
-  name too. The pictures are the game's own. The code is commit `341162af3`
-  of #3535, taken out again by the commit after it.
-- **The service HUD and the phone's bar**: bigger table numbers and slips.
+Pictures: `docs/design/previews/cafe-title/`. Continue is filled and large
+with New run beside it, then the other six are tiles with a picture each,
+three to a row (two on an upright phone). All eight are in view with no
+scroll at 1920x1080, 844x390, 390x844 and 360x640, in Spanish and under a long
+café name too. The pictures are the game's own, and no line was reworded.
+
+### §22.4 The service screen and the phone's bar (waits for the owner)
+
+Pictures: `docs/design/previews/cafe-service/`. Not in the game: the code is
+commit `f08af65bd`, taken out again by the commit after it.
+
+A busy kitchen showed a worse fault than small text. On a computer the rail
+held two order slips and a third order could not be seen at all. On an
+upright phone the bar had room for one, and the arrows to the rest were white
+on cream.
+
+- **A computer**: every open order is on the rail. The oldest keep their
+  whole slip; past what fits, each later one is a line with its table, dish,
+  seconds and patience bar (`wholeSlips`). The critic's slip is always whole.
+  Up to eight orders fit. The table's number is cream on ink.
+- **A phone held upright**: the orders have a row of their own under the
+  clock, seven to a row, and the camera keeps the chef under both rows. The
+  bar is 104 px tall instead of 56.
+- **Both ways up**: table numbers are 14 px or more, the day's box says the
+  customers lost in words, and the arrows are ink.
+
+### §22.5 Proposed next, in this order
+
 - **The day card and the run summary**: the phone header and the pinned
   footer the results have.
 - **The juice bar**: on an upright phone, the pane right under the shelf.
@@ -3288,11 +3308,11 @@ the café atlas (§19). These are what the doc proposed and the build did not
 take up: the weekly board (designed since, §20), an idea ticket, and two
 ideas dropped.
 
-- none (waits for the owner to see its pictures, §22.3) **The title card's
-  redraw**: drawn, not in the game.
+- none (waits for the owner to see its pictures, §22.4) **The service
+  screen's redraw**: drawn, not in the game.
 - none (the owner picks from §22's pictures before a ticket is filed) **The
-  café screens not redrawn yet** (§22.3): the service HUD and the phone's bar, the day card, the run summary, the juice bar and the
-  records board.
+  café screens not redrawn yet** (§22.5): the day card, the run summary, the
+  juice bar and the records board.
 - #6476 **A weekly café leaderboard.** Left out of v1 (§1.5, §9), unfrozen
   by the owner on 2026-12-22 and designed in §20 as the Weekly Shift and its
   friends board. The shift is built, with the player's own best on their save

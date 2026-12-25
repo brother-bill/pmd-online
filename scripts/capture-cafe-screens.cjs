@@ -20,7 +20,7 @@
  * names what to photograph; what comes before it is still walked, and `--fast`
  * skips the cooked day (no results). `--title` takes the title card alone:
  * without a run (`title-new`), then with one. `--busy` takes a service with
- * four orders waiting, and one order opened on a phone.
+ * several orders waiting, and one order opened on a phone.
  *
  * It also MEASURES each screen, one JSON line each (`fit`): text under 12 CSS
  * px, words cut off, controls under 24 px (44 on a touch screen), text whose
