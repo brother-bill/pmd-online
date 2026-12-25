@@ -266,3 +266,16 @@ export interface ColosseumResult {
     /** Strikes resolved (the presenter's workload, and the bench's unit). */
     strikes: number;
 }
+
+// ─── A run's end ───────────────────────────────────────────────────────────
+
+/**
+ * How an army run ends (doc 64 §1.4 R9; the table is `colosseum-army-run.ts`'s).
+ * Here, and not beside the reducer, because the Daily Card's record is read
+ * from boot on (`ColosseumDailyBoardService`) and the reducer is not.
+ */
+export type ArmyEndReason = 'champion' | 'cashOut' | 'finalDrawn' | 'betLost' | 'finalLost' | 'hearts' | 'calledOff';
+
+export const ARMY_END_REASONS: readonly ArmyEndReason[] = [
+    'champion', 'cashOut', 'finalDrawn', 'betLost', 'finalLost', 'hearts', 'calledOff',
+];

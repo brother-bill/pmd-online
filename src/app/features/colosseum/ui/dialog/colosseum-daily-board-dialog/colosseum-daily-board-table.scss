@@ -1,0 +1,148 @@
+// The friends ranking's rows (doc 64 §16.7.7). No text can widen them, whatever
+// the server sends: the columns are shares of the table's width, and a cell's
+// text wraps inside its own.
+
+// One result as a block: rank and player on the first line, the rest under
+// them, each number under its column's heading (`data-label`). Six columns have
+// no room on a phone, nor on a computer at the largest text size: words broke
+// letter by letter. The template states the table's roles, because a table that
+// is not drawn as one loses them.
+@mixin stacked {
+    .board,
+    .board tbody {
+        display: block;
+    }
+
+    // Read out, not drawn: each block carries the headings it needs.
+    .board thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .board thead th {
+        position: static;
+    }
+
+    .board tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 0.9em;
+        padding: 6px 0 6px 3em;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .board tbody tr.heading {
+        padding-inline-start: 0;
+    }
+
+    .board tbody th,
+    .board tbody td {
+        min-width: 0;
+        padding: 0;
+    }
+
+    .board tbody .rank {
+        width: 2.1em;
+        margin-inline-start: -3em;
+    }
+
+    .board tbody .player {
+        flex: 1 0 calc(100% - 0.9em);
+        width: auto;
+    }
+
+    .board tbody :is(.won, .bouts, .paid) {
+        width: auto;
+    }
+
+    .board tbody [data-label]::before {
+        content: attr(data-label) ' ';
+        // The heading is already the cell's; said once (Safari 17.4 on).
+        content: attr(data-label) ' ' / '';
+        color: rgba(255, 255, 255, 0.8);
+        font-weight: normal;
+    }
+
+    // The row above has drawn the line already.
+    .board .other {
+        flex: 1;
+        border-top: 0;
+    }
+}
+
+.board {
+    width: 100%;
+    margin: 0 0 calc(6px * var(--ui-chrome, 1));
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    line-height: 1.4;
+}
+
+.board th,
+.board td {
+    padding: 4px 6px;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+// Over the rows as they scroll, so a row far down still has its headings.
+.board thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    vertical-align: bottom;
+    color: #d2d5dd;
+    background: rgb(24, 36, 72);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.board .rank {
+    width: 10%;
+}
+
+.board .player {
+    width: 28%;
+}
+
+.board .won {
+    width: 15%;
+}
+
+.board .bouts {
+    width: 17%;
+}
+
+.board .paid {
+    width: 13%;
+}
+
+.board tbody th {
+    font-weight: normal;
+}
+
+.board .other {
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.35);
+    font-weight: bold;
+}
+
+// The player's row: bold as well as its "(you)", never color alone.
+.board tr.you th,
+.board tr.you td {
+    font-weight: bold;
+    color: var(--pmd-gold-bright, #ffd86b);
+}
+
+@container ranking (max-width: 30em) {
+    @include stacked;
+}
+
+// UI_DIALOG_FILL_QUERY: a phone either way up, where the whole dialog scrolls
+// and no heading could stay over the rows.
+@media (max-height: 500px), (max-width: 500px) {
+    @include stacked;
+}

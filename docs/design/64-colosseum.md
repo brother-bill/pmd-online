@@ -3663,7 +3663,8 @@ outside them (Open items).
 
 ### §16.7 The friends ranking
 
-_Status: **approved 2026-12-22, not built.** The owner took the recommended
+_Status: **approved 2026-12-22, built 2026-12-25** (§16.7.10 is the game's
+as-built note; the server's half is #7614, Open items). The owner took the recommended
 answer to all three questions in §16.7.2. Written by fleet job 11317 for #6469, on the owner's answer to Q-D5
 (2026-12-22): "Yes, plus a friends ranking (needs server work)". The code was
 read at pmd-online `1be1c4806` with #7542's branch, pmd-shared `51b8a84` and
@@ -3912,6 +3913,64 @@ pmd-online doc 64 §16.7 is the authority, §16.7.7 for the screens. The record'
 FLEET_TICKET_END
 ```
 
+#### §16.7.10 As built: the game's half (2026-12-25)
+
+- **Sending** is `ColosseumDailyBoardService`, listening from boot
+  (`provideColosseumDailyBoard`), because a result can outlive the visit it was
+  won on. A finished Daily Card asks for its save push soon
+  (`markDirty({ soon: true })`) and does not wait for the five-minute window.
+- **An answer belongs to the session that asked.** When the account changes
+  between the push and the send, nothing is sent. When it changes before the
+  answer, nothing is written.
+- **`friend-board.impossible` leaves the result unsent.** This build's rules
+  allow every result its reducer can end on (`colosseum-daily-board.spec.ts`),
+  so that refusal means a server a release behind. The result goes up again
+  until its day closes.
+- **"Too late to count" shows beside the next card.** A day stays open until
+  the one after it ends, so a late result is never today's. The start panel
+  names its day until a newer card is started.
+- **"Until you finish" is the account's.** A result from another save slot or
+  device is on the ranking, so today's results show in this save as well.
+- **The player's own result** has a line above the table while the ranking has
+  no row for it: waiting, too late or held.
+- **A ban is also read from the online standing**, so it is said with nothing
+  left to send. No route tells the game about a review except a refused send,
+  so an account under review whose result went up before the review began
+  finds its row missing with no reason given.
+- **The rows are text**, with no portraits, as on the seeded runs' friends
+  board.
+
+#### §16.7.11 The ranking at its limits (2026-12-25)
+
+The owner asked what happens at the extremes, "a hundred bouts" for one. A
+card has 6 bouts at most (`BALANCE.colosseum.bouts`), so a hundred cannot
+happen: a result with more than 6 is refused in the save, by the server and in
+its answer. What can be large is the list, 100 friends and the player.
+
+- **The player's own row is in view as a day opens.** When the top of the list
+  does not show it, the list opens scrolled to it, in the middle. It is kept
+  in view as the dialog grows to its height and as a phone is turned, until
+  the player scrolls.
+- **On a computer** it is the table, its headings over the rows as they scroll.
+- **On a phone, and on a computer at the largest text size,** each result is a
+  block: rank and player, then the rest, with the headings of the two numbers.
+  Six columns there broke words letter by letter.
+- **No text widens it.** The columns are shares of the table's width, and
+  every cell wraps inside its own.
+- **There is no Close in the footer.** The frame's X, B and Escape close it,
+  as in the other dialogs, and the rows have the room.
+
+Measured in a browser: 100 friends on one card and on 100 different cards, the
+player's row 61st and first; the longest generated name (`Thoughtful
+Masquerain #9999`) and the longest chosen one (12 characters, Latin and
+Japanese, alone and with `#9999` after it, which is more than the game
+allows); every way a run can end, 5,400 Poké among them; at 360x640, 390x844,
+844x390 and 1280x720; text size 1 and 2; in en, es and ja. In all 72 cases no
+text left its cell, no word broke except a name of 12 wide letters, nothing
+scrolled sideways, and the player's row was in view. Arrow keys, Page Up and
+Down, Home and End, the d-pad and triggers, a finger and a wheel scroll it.
+A hundred letters put into the Bouts column left the table's width as it was.
+
 ---
 
 ## §17 Renown
@@ -4106,9 +4165,14 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #6469 done: **the Daily Card, a seeded daily army run** (§16; §14 call 3,
   v1 phase 7). The run core (#7542), the arena screen (#7543, §16.6) and the
   manual's part (#7544, §16.5) are built, 2026-12-23.
-- #7613, #7614, #7615 **Friends see each other's Daily Card results in a
-  ranking** (the owner's change to Q-D5, 2026-12-22). Planned in §16.7; the
-  owner approved its three questions as recommended on 2026-12-22.
+- #7613 done, #7615 done **Friends see each other's Daily Card results in a
+  ranking** (the owner's change to Q-D5, 2026-12-22): the shared rules and
+  routes, and the game's half (§16.7.10, 2026-12-25). The owner approved
+  §16.7's three questions as recommended on 2026-12-22.
+- #7614 **The ranking's server half in api-time**: the table (with its
+  migration) and the two routes (§16.7.5). This repository cannot say whether
+  it is live. Until it is, results wait in the save and the ranking says it
+  cannot be read.
 - #6470 done **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
   designed 2026-12-22; the owner approved every recommended answer in §15.2
   that day. Built, measured (§15.5) and open to players since 2026-12-24
