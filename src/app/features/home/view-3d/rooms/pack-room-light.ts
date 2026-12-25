@@ -23,8 +23,8 @@ export interface RoomWindow {
     readonly toward: readonly [number, number, number];
 }
 
-/** Which way the light of a window slants: down into the room, and along the wall. */
-const SLANT = { in: 1, down: 0.85, along: 0.3 } as const;
+/** Which way the light of a window slants: down into the room, and along the wall. Low enough that a wall as thick as the pack's does not swallow it. */
+const SLANT = { in: 1, down: 0.62, along: 0.28 } as const;
 
 /** `RoomWindow.toward` for a wall that faces `axis`. */
 export function sunThrough(axis: 'x' | 'z', inward: 1 | -1): readonly [number, number, number] {
@@ -34,9 +34,7 @@ export function sunThrough(axis: 'x' | 'z', inward: 1 | -1): readonly [number, n
 }
 
 interface Reach {
-    /** Where it comes from; one that shines all one way says which instead. */
     readonly bulb: RoomBulb;
-    readonly toward?: readonly [number, number, number];
     readonly cells: Uint32Array;
     readonly amounts: Float32Array;
 }
@@ -74,6 +72,8 @@ export class RoomLightGrid {
     readonly from: Float32Array;
     /** Per cell: how much of what is round it is open, 0 to 1: corners and the floor under a table are not. */
     readonly open: Float32Array;
+    /** Per cell: how much of the sun gets there through a window, 0 to 1. */
+    private readonly sunny: Float32Array;
     private readonly solid: Uint8Array;
     private readonly reaches: Reach[] = [];
     /** The grid this one is a small change of, and the cells that changed. */
@@ -88,6 +88,7 @@ export class RoomLightGrid {
         const cells = this.cols * this.layers * this.rows;
         this.light = new Float32Array(cells * 4);
         this.from = new Float32Array(cells * 4);
+        this.sunny = new Float32Array(cells);
         this.solid = new Uint8Array(cells);
         this.open = new Float32Array(cells).fill(1);
     }
@@ -133,8 +134,12 @@ export class RoomLightGrid {
         return this.reaches.length - 1;
     }
 
-    /** Add the sun or the moon through a window, after everything that stands is in: a patch on whatever it falls on. Answers its number for `mix`. */
-    addSun(window: RoomWindow): number {
+    /**
+     * Add the sun or the moon through a window, after everything that stands
+     * is in. Only for whoever walks through it (`sunAt`): what it falls on in
+     * the room is drawn by `SunMap`, far finer than these cells.
+     */
+    addSun(window: RoomWindow): void {
         const { CELL } = RoomLightGrid;
         const { x, y, z, axis, inward, wide, high, toward } = window;
         const [tx, ty, tz] = toward;
@@ -147,8 +152,6 @@ export class RoomLightGrid {
             [Math.max(0, Math.floor((Math.min(...values) - min) / CELL)), Math.min(count - 1, Math.ceil((Math.max(...values) - min) / CELL))];
         const [c0, c1] = span(axis === 'x' ? [plane, deepest] : aside, this.min.x, this.cols);
         const [r0, r1] = span(axis === 'x' ? aside : [plane, deepest], this.min.z, this.rows);
-        const cells: number[] = [];
-        const amounts: number[] = [];
         for (let row = r0; row <= r1; row++) {
             for (let layer = 0; layer < this.layers; layer++) {
                 for (let col = c0; col <= c1; col++) {
@@ -162,14 +165,17 @@ export class RoomLightGrid {
                     // Up to the wall the pane is in, which would stop it.
                     const most = Math.max(0, t - FRAME / Math.abs(slant));
                     const amount = Math.min(1, 0.5 - over / SOFT) * this.clear(ax, ay, az, { x: ax + tx * most, y: ay + ty * most, z: az + tz * most }, most);
-                    if (amount < 1e-3) continue;
-                    cells.push((row * this.layers + layer) * this.cols + col);
-                    amounts.push(amount);
+                    const i = (row * this.layers + layer) * this.cols + col;
+                    this.sunny[i] = Math.max(this.sunny[i], amount);
                 }
             }
         }
-        this.reaches.push({ bulb: { x, y, z, color: [1, 1, 1], power: 0 }, toward, cells: Uint32Array.from(cells), amounts: Float32Array.from(amounts) });
-        return this.reaches.length - 1;
+    }
+
+    /** How much of the sun a body at a point stands in, 0 to 1. */
+    sunAt(x: number, y: number, z: number): number {
+        const i = this.index(x, y, z);
+        return i < 0 ? 0 : this.sunny[i];
     }
 
     /**
@@ -230,7 +236,7 @@ export class RoomLightGrid {
         if (!this.before) return null;
         const { grid, changed } = this.before;
         const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-4;
-        const known = grid.reaches.find(({ bulb: its, toward }) => !toward && same(its.x, bulb.x) && same(its.y, bulb.y) && same(its.z, bulb.z) && same(its.power, bulb.power));
+        const known = grid.reaches.find(({ bulb: its }) => same(its.x, bulb.x) && same(its.y, bulb.y) && same(its.z, bulb.z) && same(its.power, bulb.power));
         if (!known) return null;
         for (const i of changed) {
             const { x, y, z } = this.middle(i);
@@ -255,7 +261,7 @@ export class RoomLightGrid {
         this.light.fill(0);
         this.from.fill(0);
         const weights = new Float32Array(this.solid.length);
-        this.reaches.forEach(({ bulb, toward, cells, amounts }, n) => {
+        this.reaches.forEach(({ bulb, cells, amounts }, n) => {
             const given = levels[n] ?? 0;
             const [level, color] = typeof given === 'number' ? [given, bulb.color] : [1, given];
             if (level <= 0) return;
@@ -264,9 +270,9 @@ export class RoomLightGrid {
                 const i = cells[k];
                 const amount = amounts[k] * level;
                 for (let c = 0; c < 3; c++) this.light[i * 4 + c] += color[c] * amount;
-                const dx = toward ? toward[0] : bulb.x - (this.min.x + ((i % this.cols) + 0.5) * CELL);
-                const dy = toward ? toward[1] : bulb.y - (this.min.y + ((Math.floor(i / this.cols) % this.layers) + 0.5) * CELL);
-                const dz = toward ? toward[2] : bulb.z - (this.min.z + (Math.floor(i / (this.cols * this.layers)) + 0.5) * CELL);
+                const dx = bulb.x - (this.min.x + ((i % this.cols) + 0.5) * CELL);
+                const dy = bulb.y - (this.min.y + ((Math.floor(i / this.cols) % this.layers) + 0.5) * CELL);
+                const dz = bulb.z - (this.min.z + (Math.floor(i / (this.cols * this.layers)) + 0.5) * CELL);
                 const share = (amount * luma) / Math.max(0.05, Math.hypot(dx, dy, dz));
                 this.from[i * 4] += dx * share;
                 this.from[i * 4 + 1] += dy * share;

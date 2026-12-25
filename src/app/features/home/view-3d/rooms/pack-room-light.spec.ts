@@ -84,19 +84,18 @@ describe('the lamplight after a small change', () => {
         const sunned = (stands?: (grid: RoomLightGrid) => void): RoomLightGrid => {
             const grid = new RoomLightGrid({ min: { x: -2.3, y: -0.15, z: -2.3 }, max: { x: 2.3, y: 3, z: 2.3 } });
             stands?.(grid);
-            grid.mix([[1, 0.5, 0.25]].map((_, n) => (n === grid.addSun(window) ? [1, 0.5, 0.25] as const : 0)));
+            grid.addSun(window);
             return grid;
         };
-        const at = (grid: RoomLightGrid, x: number, y: number, z: number): number[] => [...grid.at(x, y, z, [0, 0, 0])];
         /** Where the middle of the pane's light lands. */
         const [tx, ty, tz] = window.toward;
         const land = { x: -2 - tx * (1.5 / ty), z: -tz * (1.5 / ty) };
 
-        it('lands as a patch in the room, in the color it is given, and nowhere else', () => {
+        it('falls on whoever stands in its patch, and on no one else', () => {
             const grid = sunned();
-            expect(at(grid, land.x, 0.05, land.z)).toEqual([1, 0.5, 0.25]);
-            expect(at(grid, land.x, 0.05, land.z + 1.5)).toEqual([0, 0, 0]);
-            expect(at(grid, -1.8, 0.05, 0)).toEqual([0, 0, 0]);
+            expect(grid.sunAt(land.x, 0.05, land.z)).toBe(1);
+            expect(grid.sunAt(land.x, 0.05, land.z + 1.5)).toBe(0);
+            expect(grid.sunAt(-1.8, 0.05, 0)).toBe(0);
         });
 
         it('is stopped by what stands in it', () => {
@@ -104,7 +103,7 @@ describe('the lamplight after a small change', () => {
             const grid = sunned(into => {
                 for (let y = -0.4; y <= 0.4; y += 0.1) for (let z = -0.6; z <= 0.6; z += 0.1) for (const x of [0, 0.15, 0.3]) into.block(half.x + x, half.y + y, half.z + z);
             });
-            expect(at(grid, land.x, 0.05, land.z)[0]).toBeLessThan(0.1);
+            expect(grid.sunAt(land.x, 0.05, land.z)).toBeLessThan(0.1);
         });
     });
 });

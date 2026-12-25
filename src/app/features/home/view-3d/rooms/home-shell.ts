@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { floorLevel } from './floor-level';
 import { HOME_WALL_THICK, boundsOf, stretches, type HomePlan, type HomeRoom, type HomeSide, type HomeStretch } from './home-plan';
 import { ROOM_PLOT } from './pack-room';
+import { FLOOR_LAYS, WALL_LAYS, layOut, type Corner, type Face } from './home-lay';
 import type { WindowLook } from './home-looks';
 import { cutAway, doorwayFrame } from './pack-room-doorway';
 
 /**
  * A home's walls, floors and windows, built to any size out of the pack's
- * own: a stretch of a room's wall and a square of its floor are laid again
- * and again, every other one mirrored, so what is painted on them runs on,
- * and cut to the room.
+ * own: a stretch of a room's wall and a square of its floor are laid by
+ * their own pattern (`home-lay.ts`) and cut to the room.
  */
 
 const HIGH = 3.6;
@@ -131,8 +131,12 @@ export class HomeKit {
             // The near face of a left wall and the far one of a back wall read the wall from its end.
             const turned = (side === 'left') !== far;
             const holes = cuts.map(({ from: a, to: b, low, high }) => ({ from: turned ? to - b : a - from, to: turned ? to - a : b - from, low, high }));
+            // The room's own wall may be several stretches: its pattern runs on from one to the next.
+            const of = far ? beyond! : room;
+            const [begin, end] = side === 'left' ? [of.z, of.z + of.d] : [of.x, of.x + of.w];
+            const past = Math.max(0, turned ? end - to : from - begin);
             const at = place(seen, turned ? to : from, far ? line : line + THICK);
-            for (const { geometry, material } of this.laid('Wall', look, to - from, 0, holes)) {
+            for (const { geometry, material } of this.laid('Wall', look, to - from, 0, holes, past)) {
                 const mesh = new THREE.Mesh(geometry, material);
                 mesh.applyMatrix4(at);
                 meshes.push(mesh);
@@ -178,15 +182,19 @@ export class HomeKit {
     }
 
     /** A look laid over a length (a wall), or a length and a depth (a floor), less the holes. */
-    private laid(kind: 'Wall' | 'Floor', file: number, long: number, deep: number, holes: readonly WallHole[]): { readonly geometry: THREE.BufferGeometry; readonly material: THREE.Material }[] {
+    private laid(kind: 'Wall' | 'Floor', file: number, long: number, deep: number, holes: readonly WallHole[], before = 0): { readonly geometry: THREE.BufferGeometry; readonly material: THREE.Material }[] {
         const { name, parts } = this.look(kind, file);
+        const own = (kind === 'Wall' ? WALL_LAYS : FLOOR_LAYS)[Number(name.split('_')[1])];
         const size = spanOf(parts, 'x');
+        const lay = own ?? { x: [0, size], z: deep ? [0, size] : undefined };
+        // A plain one is the same all along.
+        const past = own ? before : 0;
         return parts.map(({ geometry: source, material }, i) => {
-            const key = `${name} ${i} ${long.toFixed(3)} ${deep.toFixed(3)} ${holes.map(({ from, to, low, high }) => [from, to, low, high].map(value => value.toFixed(3)).join()).join(';')}`;
+            const key = `${name} ${i} ${long.toFixed(3)} ${deep.toFixed(3)} ${past.toFixed(3)} ${holes.map(({ from, to, low, high }) => [from, to, low, high].map(value => value.toFixed(3)).join()).join(';')}`;
             let geometry = this.built.get(key);
             this.built.delete(key);
             if (!geometry) {
-                geometry = repeat(source, size, long, deep);
+                geometry = shapeOf(layOut(facesOf(source), lay, long, deep, past));
                 for (const { from, to, low, high } of holes) {
                     geometry = cutAway(geometry, new THREE.Box3(new THREE.Vector3(from, low - (low <= 0 ? 1 : 0), -1), new THREE.Vector3(to, high, 1)));
                 }
@@ -250,34 +258,24 @@ function spanOf(parts: readonly { readonly geometry: THREE.BufferGeometry }[], a
     }));
 }
 
-/** A piece `size` long laid over `long`, and `size` deep over `deep` when that is not 0, every other one mirrored. */
-function repeat(source: THREE.BufferGeometry, size: number, long: number, deep: number): THREE.BufferGeometry {
-    const [position, normal, uv] = ['position', 'normal', 'uv'].map(name => source.getAttribute(name));
-    const index = source.getIndex()!;
-    const out = { position: [] as number[], normal: [] as number[], uv: [] as number[] };
-    const cols = Math.ceil(long / size - 1e-6);
-    const rows = deep ? Math.ceil(deep / size - 1e-6) : 1;
-    for (let row = 0; row < rows; row++) {
-        for (let col = 0; col < cols; col++) {
-            const [fx, fz] = [col % 2 === 1, row % 2 === 1];
-            const order = fx !== fz ? [0, 2, 1] : [0, 1, 2];
-            for (let i = 0; i + 2 < index.count; i += 3) {
-                for (const k of order) {
-                    const at = index.getX(i + k);
-                    out.position.push((col + (fx ? 1 : 0)) * size + (fx ? -1 : 1) * position.getX(at), position.getY(at), (deep ? (row + (fz ? 1 : 0)) * size : 0) + (fz ? -1 : 1) * position.getZ(at));
-                    out.normal.push((fx ? -1 : 1) * normal.getX(at), normal.getY(at), (fz ? -1 : 1) * normal.getZ(at));
-                    out.uv.push(uv.getX(at), uv.getY(at));
-                }
-            }
-        }
+function facesOf(geometry: THREE.BufferGeometry): Face[] {
+    const [position, normal, uv] = ['position', 'normal', 'uv'].map(name => geometry.getAttribute(name));
+    const index = geometry.getIndex()!;
+    const corners = Array.from({ length: position.count }, (_, i): Corner => [position.getX(i), position.getY(i), position.getZ(i), normal.getX(i), normal.getY(i), normal.getZ(i), uv.getX(i), uv.getY(i)]);
+    return Array.from({ length: index.count / 3 }, (_, i): Face => [corners[index.getX(3 * i)], corners[index.getX(3 * i + 1)], corners[index.getX(3 * i + 2)]]);
+}
+
+function shapeOf(faces: readonly Face[]): THREE.BufferGeometry {
+    const geometry = new THREE.BufferGeometry();
+    const corners = faces.flat();
+    for (const [name, at, size] of [['position', 0, 3], ['normal', 3, 3], ['uv', 6, 2]] as const) {
+        const values = new Float32Array(corners.length * size);
+        corners.forEach((corner, i) => {
+            for (let k = 0; k < size; k++) values[i * size + k] = corner[at + k];
+        });
+        geometry.setAttribute(name, new THREE.BufferAttribute(values, size));
     }
-    let geometry = new THREE.BufferGeometry();
-    for (const [name, values] of Object.entries(out)) geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, name === 'uv' ? 2 : 3));
-    geometry.setIndex(Array.from({ length: out.uv.length / 2 }, (_, i) => i));
-    const far = 1000;
-    if (cols * size > long + 1e-6) geometry = cutAway(geometry, new THREE.Box3(new THREE.Vector3(long, -far, -far), new THREE.Vector3(far, far, far)));
-    if (deep && rows * size > deep + 1e-6) geometry = cutAway(geometry, new THREE.Box3(new THREE.Vector3(-far, -far, deep), new THREE.Vector3(far, far, far)));
-    return geometry;
+    return geometry.setIndex(Array.from({ length: corners.length }, (_, i) => i));
 }
 
 /** A wall's side view less its holes, as upright boxes. */
