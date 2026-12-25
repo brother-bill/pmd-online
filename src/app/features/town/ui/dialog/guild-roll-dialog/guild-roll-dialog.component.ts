@@ -44,6 +44,7 @@ import { FriendsService } from '../../../../multiplayer/services/friends.service
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { GuildNewsService } from '../../../services/guild-roll/guild-news.service';
 import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
+import type { GuildRollCard } from '../../../services/guild-roll/guild-settings.route';
 import {
     FOUND_BLOCK_KEYS,
     GUILD_OUTCOME_KEYS,
@@ -60,9 +61,9 @@ import {
     guildFormRefusalField,
     guildSettingsChange,
     type GuildFormRefusal,
+    type GuildFormRequest,
     type GuildOutcome,
 } from '../../../services/guild-roll/guild-roll.model';
-import type { PennantGuildCard } from '../../../lib/guild-corner/guild-lamps.contract';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
 import { emblemLabel, guildLabel } from '../../guild-emblem/guild-emblem-text';
 import { GuildFormComponent } from './guild-form.component';
@@ -105,15 +106,15 @@ type LoadState = 'loading' | 'ready' | 'error';
  *    as fit.
  *  - **A guild's card.** Its emblem, name and tag, its server facts (members
  *    by badge, confirmed rescues, raid claims), its pennants and its roster.
- *    Apply, or Report its name, tag or emblem; in the caller's own guild,
- *    the week's lamps (`GuildLampsComponent`), the home of the week and its
- *    open homes (`GuildHomesComponent`), Leave, for its leader Rename and
- *    Edit, and
+ *    Apply (Join, in a guild anyone may join without asking), or Report its
+ *    name, tag or emblem; in the caller's own guild, the week's lamps
+ *    (`GuildLampsComponent`), the home of the week and its open homes
+ *    (`GuildHomesComponent`), Leave, for its leader Rename and Edit, and
  *    for its leader and officers the applications to answer, Invite a
  *    friend, and Promote, Demote and Remove on each member their role may
  *    act on.
  *  - **Found a Guild**, the form (`GuildFormComponent`); **Rename** (once a
- *    week) and **Edit** (tag, emblem, Open to new players) are the same form
+ *    week) and **Edit** (tag, emblem, Open to new players, joining without asking) are the same form
  *    with only their own fields.
  *  - **Invite a friend**: the caller's mutual friends (`FriendsService`).
  *
@@ -270,6 +271,9 @@ type LoadState = 'loading' | 'ready' | 'error';
                         @if (guild.openToNewPlayers) {
                         <p class="card-line roll-open">{{ t('story.guild_roll.open-to-new') }}</p>
                         }
+                        @if (guild.joinWithoutAsking && !isOwnGuild(guild)) {
+                        <p class="card-line roll-open join-freely">{{ t('story.guild_roll.card.join-freely') }}</p>
+                        }
                     </div>
                 </div>
 
@@ -364,8 +368,9 @@ type LoadState = 'loading' | 'ready' | 'error';
                     } @else {
                     @if (hasApplied(guild)) {
                     <p class="note applied">{{ t('story.guild_roll.card.applied') }}</p>
-                    } @else if (mayApply()) {
-                    <button type="button" libGameBtn class="apply" [attr.aria-busy]="busyOn('apply') || null" (click)="apply(guild)">{{ t('story.guild_roll.card.apply') }}</button>
+                    }
+                    @if (mayApply(guild)) {
+                    <button type="button" libGameBtn class="apply" [attr.aria-busy]="busyOn('apply') || null" (click)="apply(guild)">{{ t(guild.joinWithoutAsking ? 'story.guild_roll.card.join' : 'story.guild_roll.card.apply') }}</button>
                     }
                     <button type="button" libGameBtn variant="secondary" class="report" (click)="report(guild)">{{ t('story.guild_roll.report.open') }}</button>
                     }
@@ -721,7 +726,7 @@ export class GuildRollDialogComponent {
     );
 
     // ── a guild's card ──
-    protected readonly guildCard = signal<PennantGuildCard | null>(null);
+    protected readonly guildCard = signal<GuildRollCard | null>(null);
     protected readonly cardState = signal<LoadState>('loading');
     protected readonly cardError = signal('');
 
@@ -872,10 +877,14 @@ export class GuildRollDialogComponent {
         return this.mine()?.applications.some(application => application.guild.id === guild.id) ?? false;
     }
 
-    /** Apply is offered to a player in no guild; the server says the rest (`rejoin-wait`, `guild-full`). */
-    protected mayApply(): boolean {
+    /**
+     * Apply is offered to a player in no guild, and again to one already
+     * waiting when the guild now lets them join without asking (doc 87 §6.5);
+     * the server says the rest (`rejoin-wait`, `guild-full`).
+     */
+    protected mayApply(guild: GuildRollCard): boolean {
         const mine = this.mine();
-        return mine !== null && mine.membership === null;
+        return mine !== null && mine.membership === null && (guild.joinWithoutAsking === true || !this.hasApplied(guild));
     }
 
     private isSelf(member: GuildMember): boolean {
@@ -1064,12 +1073,13 @@ export class GuildRollDialogComponent {
 
     /**
      * One write at a time: run it, say how it went, and re-read the page it
-     * changed. `refused`, when given, says a refusal instead of the notice.
+     * changed. `refused`, when given, says a refusal instead of the notice;
+     * `success` is read once the write is done, for one that ends two ways.
      */
     private async act(
         key: string,
         run: () => Promise<GuildOutcome>,
-        success: string,
+        success: string | (() => string),
         params?: Record<string, string | number>,
         refused?: (outcome: GuildOutcome) => void,
     ): Promise<boolean> {
@@ -1078,7 +1088,8 @@ export class GuildRollDialogComponent {
         try {
             const outcome = await run();
             if (outcome !== 'ok' && refused) refused(outcome);
-            else this.say(outcome === 'ok' ? success : GUILD_OUTCOME_KEYS[outcome], params);
+            else if (outcome === 'ok') this.say(typeof success === 'string' ? success : success(), params);
+            else this.say(GUILD_OUTCOME_KEYS[outcome], params);
             return outcome === 'ok';
         } finally {
             this.busy.set(null);
@@ -1117,7 +1128,7 @@ export class GuildRollDialogComponent {
     }
 
     /** Save the Edit page: only what was changed is sent. */
-    protected async edit(request: FoundGuildRequest): Promise<void> {
+    protected async edit(request: GuildFormRequest): Promise<void> {
         const guild = this.guildCard();
         if (!guild) return;
         const change = guildSettingsChange(guild, request);
@@ -1174,8 +1185,14 @@ export class GuildRollDialogComponent {
         });
     }
 
+    /** Apply, then say which it was: a member at once, or an application that waits. Only the standing read after it knows. */
     protected async apply(guild: GuildCard): Promise<void> {
-        await this.act('apply', () => this.guilds.apply(guild.id), 'story.guild_roll.card.applied-now', { guild: this.label(guild) });
+        await this.act(
+            'apply',
+            () => this.guilds.apply(guild.id),
+            () => (this.isOwnGuild(guild) ? 'story.guild_roll.invites.joined' : 'story.guild_roll.card.applied-now'),
+            { guild: this.label(guild) },
+        );
         this.reloadGuild();
     }
 

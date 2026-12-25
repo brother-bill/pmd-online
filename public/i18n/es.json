@@ -18085,7 +18085,9 @@
                 "apply": "Pedir entrar",
                 "applied": "Pediste entrar. El líder o un oficial del Gremio responderá.",
                 "applied-now": "Pediste entrar en {{guild}}.",
-                "rescues-note": "Rescates: cada SOS del tablón por el que un miembro cobró, incluso de antes de unirse. Los códigos de rescate no cuentan."
+                "rescues-note": "Rescates: cada SOS del tablón por el que un miembro cobró, incluso de antes de unirse. Los códigos de rescate no cuentan.",
+                "join-freely": "Puedes entrar sin pedirlo",
+                "join": "Unirme"
             },
             "applications": {
                 "heading": "Piden entrar",
@@ -18230,7 +18232,9 @@
                 "open": "Editar",
                 "heading": "Editar el Gremio",
                 "intro": "Cambia la sigla y el emblema de tu Gremio, y si está abierto a jugadores nuevos.",
-                "done": "Tus cambios se guardaron."
+                "done": "Tus cambios se guardaron.",
+                "join-freely": "Cualquiera puede entrar sin pedirlo",
+                "join-freely-hint": "Los jugadores entran de inmediato mientras haya sitio. Quienes tu Gremio rechazó o expulsó todavía tienen que pedirlo."
             },
             "save": "Guardar",
             "saving": "Guardando…",

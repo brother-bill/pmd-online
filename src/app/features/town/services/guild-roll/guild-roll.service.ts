@@ -17,9 +17,7 @@ import { pmdRoute, pmdRouteSend } from '../../../../shared/lib/http/pmd-route';
 import { GuildHomesResponseSchema, pmdListGuildHomes, type GuildHomesResponse } from '../../lib/guild-corner/guild-homes.route';
 import {
     LampGuildResponseSchema,
-    PennantGuildCardSchema,
     type LampGuildResponse,
-    type PennantGuildCard,
 } from '../../lib/guild-corner/guild-lamps.contract';
 import {
     guildOutcomeOf,
@@ -27,7 +25,7 @@ import {
     type GuildOutcome,
     type GuildReportOutcome,
 } from './guild-roll.model';
-import { pmdUpdateGuildSettings, type UpdateGuildSettingsRequest } from './guild-settings.route';
+import { GuildRollCardSchema, pmdUpdateGuildSettings, type GuildRollCard, type UpdateGuildSettingsRequest } from './guild-settings.route';
 
 /**
  * The Guild Roll (doc 87 §6; owner, 2026-12-09: there is no separate guild
@@ -95,8 +93,8 @@ export class GuildRollService {
     }
 
     /** `GET /pmd/guilds/{id}`: a guild's card. */
-    loadGuild(id: number): Promise<GuildRead<PennantGuildCard>> {
-        return this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetGuild, { params: { id: String(id) } }), PennantGuildCardSchema);
+    loadGuild(id: number): Promise<GuildRead<GuildRollCard>> {
+        return this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetGuild, { params: { id: String(id) } }), GuildRollCardSchema);
     }
 
     /** `GET /pmd/guilds/mine/homes`: the homes in the caller's guild that are open to them. */

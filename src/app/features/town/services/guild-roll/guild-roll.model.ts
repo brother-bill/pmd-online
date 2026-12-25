@@ -7,6 +7,7 @@ import {
     GuildTagSchema,
     PLAYER_REPORT_ERROR_CODES,
     isGuildNameAllowed,
+    type FoundGuildRequest,
     type GuildEmblem,
     type GuildEmblemColor,
     type GuildEmblemShape,
@@ -249,13 +250,19 @@ export function guildFormRefusalField(outcome: GuildOutcome): GuildFormRefusal['
 // ─── Editing ───
 
 /** What the Edit page may change. The name has its own page and its own wait. */
-export type GuildEdit = Pick<GuildSummary, 'tag' | 'emblem' | 'openToNewPlayers'>;
+export interface GuildEdit extends Pick<GuildSummary, 'tag' | 'emblem' | 'openToNewPlayers'> {
+    /** Absent when api-time does not know the setting, and then never sent. */
+    joinWithoutAsking?: boolean;
+}
+
+/** What the form hands back: a found's request, and the one setting founding does not ask about. */
+export type GuildFormRequest = FoundGuildRequest & Pick<GuildEdit, 'joinWithoutAsking'>;
 
 /**
  * What saving `edit` sends: the settings that differ from the guild's, so a
  * tag kept from before is not checked again; null when nothing does.
  */
-export function guildSettingsChange(guild: Pick<GuildSummary, keyof GuildEdit>, edit: GuildEdit): UpdateGuildSettingsRequest | null {
+export function guildSettingsChange(guild: GuildEdit, edit: GuildEdit): UpdateGuildSettingsRequest | null {
     const { shape, symbol, primary, secondary } = guild.emblem;
     const redrawn = edit.emblem.shape !== shape || edit.emblem.symbol !== symbol
         || edit.emblem.primary !== primary || edit.emblem.secondary !== secondary;
@@ -263,6 +270,9 @@ export function guildSettingsChange(guild: Pick<GuildSummary, keyof GuildEdit>, 
         ...(edit.tag === guild.tag ? {} : { tag: edit.tag }),
         ...(redrawn ? { emblem: edit.emblem } : {}),
         ...(edit.openToNewPlayers === guild.openToNewPlayers ? {} : { openToNewPlayers: edit.openToNewPlayers }),
+        ...(edit.joinWithoutAsking === undefined || edit.joinWithoutAsking === guild.joinWithoutAsking
+            ? {}
+            : { joinWithoutAsking: edit.joinWithoutAsking }),
     };
     return Object.keys(change).length === 0 ? null : change;
 }

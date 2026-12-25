@@ -17,12 +17,10 @@ import { LIB_GAME_CHOICE, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     GUILD_LIMITS,
-    type FoundGuildRequest,
     type GuildEmblem,
     type GuildEmblemColor,
     type GuildEmblemShape,
     type GuildEmblemSymbol,
-    type GuildSummary,
 } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
@@ -38,7 +36,9 @@ import {
     checkGuildName,
     checkGuildTag,
     type GuildFieldCheck,
+    type GuildEdit,
     type GuildFormRefusal,
+    type GuildFormRequest,
 } from '../../../services/guild-roll/guild-roll.model';
 import { emblemLabel } from '../../guild-emblem/guild-emblem-text';
 import { guildEmblemPairIsLow } from '../../../config/guild-emblem-art';
@@ -199,6 +199,13 @@ interface PartPicker {
                 <span>{{ t('story.guild_roll.found.open') }}</span>
             </label>
             <p class="note">{{ t('story.guild_roll.found.open-hint') }}</p>
+            @if (offersJoinFreely()) {
+            <label libGameChoice class="open-row join-freely">
+                <input type="checkbox" libGameCheckbox [checked]="joinFreely()" [attr.aria-describedby]="ids.joinHint" (change)="toggleJoinFreely($event)" />
+                <span>{{ t('story.guild_roll.edit.join-freely') }}</span>
+            </label>
+            <p class="note" [id]="ids.joinHint">{{ t('story.guild_roll.edit.join-freely-hint') }}</p>
+            }
             }
 
             <!-- api-time's refusal that is about neither field, right above the
@@ -354,7 +361,7 @@ export class GuildFormComponent {
 
     readonly mode = input<GuildFormMode>('found');
     /** The guild being renamed or edited, whose values the fields start from; null when founding. */
-    readonly guild = input<GuildSummary | null>(null);
+    readonly guild = input<(GuildEdit & { readonly name: string }) | null>(null);
     /** The request is out: the fields are read-only and the submit button says so. */
     readonly busy = input(false);
     /**
@@ -364,7 +371,7 @@ export class GuildFormComponent {
      */
     readonly refusal = input<GuildFormRefusal | null>(null);
     /** The player pressed the submit button with every shown field allowed: the whole form, shown or not. */
-    readonly submitted = output<FoundGuildRequest>();
+    readonly submitted = output<GuildFormRequest>();
     readonly cancelled = output<void>();
 
     private static nextId = 0;
@@ -376,6 +383,7 @@ export class GuildFormComponent {
         tag: `pmd-guild-found-tag-${this.instance}`,
         tagHint: `pmd-guild-found-tag-hint-${this.instance}`,
         tagError: `pmd-guild-found-tag-error-${this.instance}`,
+        joinHint: `pmd-guild-found-join-hint-${this.instance}`,
         group: `pmd-guild-found-${this.instance}-`,
     };
     protected readonly limits = GUILD_LIMITS;
@@ -387,6 +395,9 @@ export class GuildFormComponent {
     protected readonly tag = linkedSignal(() => this.guild()?.tag ?? '');
     protected readonly emblem = linkedSignal<GuildEmblem>(() => this.guild()?.emblem ?? DEFAULT_GUILD_EMBLEM);
     protected readonly openToNew = linkedSignal(() => this.guild()?.openToNewPlayers ?? true);
+    protected readonly joinFreely = linkedSignal(() => this.guild()?.joinWithoutAsking ?? false);
+    /** Not asked when founding (doc 87 §6.5), nor when api-time does not send the setting. */
+    protected readonly offersJoinFreely = computed(() => this.mode() === 'edit' && this.guild()?.joinWithoutAsking !== undefined);
     protected readonly keyboard = signal<KeyboardField | null>(null);
     /** A field the player has typed in or tried to send: from then on its refusal shows. */
     private readonly touched = signal<ReadonlySet<KeyboardField>>(new Set());
@@ -513,6 +524,10 @@ export class GuildFormComponent {
         this.openToNew.set((event.target as HTMLInputElement).checked);
     }
 
+    protected toggleJoinFreely(event: Event): void {
+        this.joinFreely.set((event.target as HTMLInputElement).checked);
+    }
+
     setField(field: KeyboardField, value: string): void {
         if (field === 'name') this.name.set(value);
         else this.tag.set(value);
@@ -555,7 +570,13 @@ export class GuildFormComponent {
             (name.ok ? this.tagField() : this.nameField())?.nativeElement.focus();
             return;
         }
-        this.submitted.emit({ name: name.value, tag: tag.value, emblem: this.emblem(), openToNewPlayers: this.openToNew() });
+        this.submitted.emit({
+            name: name.value,
+            tag: tag.value,
+            emblem: this.emblem(),
+            openToNewPlayers: this.openToNew(),
+            ...(this.offersJoinFreely() ? { joinWithoutAsking: this.joinFreely() } : {}),
+        });
     }
 
     closeKeyboard(refocus = true): void {

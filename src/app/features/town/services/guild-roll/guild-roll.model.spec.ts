@@ -130,6 +130,13 @@ describe('guildSettingsChange', () => {
         expect(guildSettingsChange(now, { ...now, openToNewPlayers: false })).toEqual({ openToNewPlayers: false });
         const emblem = { ...DEFAULT_GUILD_EMBLEM, symbol: 'moon' as const };
         expect(guildSettingsChange(now, { ...now, emblem })).toEqual({ emblem });
+        const asks = { ...now, joinWithoutAsking: false };
+        expect(guildSettingsChange(asks, { ...asks, joinWithoutAsking: true })).toEqual({ joinWithoutAsking: true });
+    });
+
+    it('never names joining without asking when the form did not offer it', () => {
+        expect(guildSettingsChange(now, now)).toBeNull();
+        expect(guildSettingsChange({ ...now, joinWithoutAsking: true }, { ...now, tag: 'LITE' })).toEqual({ tag: 'LITE' });
     });
 });
 

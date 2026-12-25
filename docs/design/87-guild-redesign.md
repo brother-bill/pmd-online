@@ -981,7 +981,7 @@ from those contracts, which its routes implement.
 | **Emblem** | Built from parts, never uploaded: 8 shapes, 12 symbols, two brand colors |
 | **Members** | Signed-in accounts, one guild each, a cap of 30 |
 | **Roles** | A leader, up to 4 officers, members. The leader invites, removes, promotes and renames; officers invite and remove members |
-| **Joining** | An invite to a friend from the leader or an officer, or an application one of them accepts; 24 hours before a leaver or a removed member can join again |
+| **Joining** | An invite to a friend from the leader or an officer, or an application one of them accepts, or, where the leader turned it on, Join with nobody asked (§6.5); 24 hours before a leaver or a removed member can join again |
 | **Leaving** | Any time. A leader who leaves names a successor or the longest-serving officer takes over; so does a leader away 30 days; an empty guild is deleted |
 | **Where** | **The Lampkeepers' hall (Owner).** The guild roll is the RIGHT-hand board on the hall's back wall, beside the left one that keeps the Team Log (`story.district.guildHall.ampharos.greeting.1` already names the two boards). Founding, the roll of every guild, a guild's card, invites and applications all open there |
 
@@ -1021,12 +1021,20 @@ and a member who leaves takes their rescues with them.
 There is no phase 4: the hall is the Lampkeepers' (Owner). Phases 2 and 3
 are decided after phase 1 has players.
 
-### 6.5 Joining without asking (Owner, decided 2026-12-24; planned, not built)
+### 6.5 Joining without asking (Owner, decided 2026-12-24; built 2026-12-25)
 
 A player on Discord asked for "an Auto-Approval Option for Guilds". The
 owner said yes, before Season 1, with the plan first and the contract, the
 server and the game each in a pull request of its own. This is that plan
-(fleet job 11699).
+(fleet job 11699), and all three are written.
+
+**As built, the game's half (fleet job 11866,
+[pictures](previews/guild-join/README.md)):** as planned below, with two
+choices of its own. The card's line is for everyone but the guild's own
+members, who are in it already. And the game's pinned contract is older than
+the setting, so it is declared beside the settings route
+(`guild-settings.route.ts`) until the pin moves. It merges only once the
+server's half is deployed.
 
 **Owner:** a guild setting, off by default, that the leader can turn on. An
 application is then accepted at once while there is room. Bans and past
@@ -1140,10 +1148,14 @@ before G-3 the hall would have no way in.
 
 ## Open items
 
-- none (planned 2026-12-24, fleet job 11699; its three tickets are proposed
-  in that job's report and have no ids yet) joining without asking (§6.5):
-  the contract, then the server with one migration, then the game. After
-  #7802 and #7812.
+- #7862 done: joining without asking (§6.5), the contract: the setting, and
+  the field on a guild's summary.
+- #7863 done: joining without asking (§6.5), the server: the column, the
+  refusals and joining at once, merged 2026-12-25. It goes live with the
+  next api-time deploy, which runs its migration.
+- none (built 2026-12-25, fleet job 11866) joining without asking (§6.5), the
+  game: the leader's checkbox, the card's line and Join. It merges after
+  #7812, once the server's half is deployed and the owner has seen the words.
 - none (built 2026-12-23, fleet jobs 11181 and 11300) the Guild Roll's
   registered guilds as a grid of tiles (owner, 2026-12-22), its page rail in
   the footer: `docs/design/previews/guild-roll/README.md`.

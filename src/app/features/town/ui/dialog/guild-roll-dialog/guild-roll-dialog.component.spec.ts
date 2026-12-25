@@ -19,8 +19,9 @@ import { StoryStateService } from '../../../../story/services/story-state.servic
 import { GuildHomesService, type GuildHomesView } from '../../../services/guild-roll/guild-homes.service';
 import { GuildNewsService } from '../../../services/guild-roll/guild-news.service';
 import { GuildRollService, type GuildRead } from '../../../services/guild-roll/guild-roll.service';
-import type { LampGuildResponse, PennantGuildCard } from '../../../lib/guild-corner/guild-lamps.contract';
+import type { LampGuildResponse } from '../../../lib/guild-corner/guild-lamps.contract';
 import type { GuildOutcome } from '../../../services/guild-roll/guild-roll.model';
+import type { GuildRollCard } from '../../../services/guild-roll/guild-settings.route';
 import { GuildRollDialogComponent, GUILD_FOUND_CHARTER_BEAT } from './guild-roll-dialog.component';
 import { enText } from '../../../../../../testing/en-pack';
 import { fakeInputDevice } from '../../../../../../testing/input-device-drive';
@@ -85,6 +86,8 @@ interface Options {
     /** The guild the dialog opens on, as the hall's banner asks. */
     guildId?: number;
     homes?: GuildHomesView | null;
+    /** What each guild's card says about joining without asking; absent, as from an older api-time. */
+    joinWithoutAsking?: boolean;
 }
 
 interface Claim {
@@ -97,7 +100,10 @@ async function render(opts: Options = {}) {
     const mine = signal<LampGuildResponse | null>(null);
     const standing = opts.mine ?? NONE;
     const pages = opts.pages ?? { first: { items: [LAMPS, EMBERS], nextCursor: 'c2', hasMore: true }, c2: { items: [summary(9, 'Last Light', 'LL')], nextCursor: null, hasMore: false } };
-    const cards = new Map<number, GuildCard>([LAMPS, EMBERS, summary(9, 'Last Light', 'LL')].map(guild => [guild.id, guildCard(guild)]));
+    const cards = new Map<number, GuildRollCard>([LAMPS, EMBERS, summary(9, 'Last Light', 'LL')].map(guild => [
+        guild.id,
+        { ...guildCard(guild), ...(opts.joinWithoutAsking === undefined ? {} : { joinWithoutAsking: opts.joinWithoutAsking }) },
+    ]));
     const write = () => vi.fn(async (): Promise<GuildOutcome> => 'ok');
     const guilds = {
         mine,
@@ -108,7 +114,7 @@ async function render(opts: Options = {}) {
             return { ok: true, data: standing };
         }),
         loadRoll: vi.fn(async (cursor: string | null): Promise<GuildRead<GuildRollPage>> => ({ ok: true, data: pages[cursor ?? 'first']! })),
-        loadGuild: vi.fn(async (id: number): Promise<GuildRead<PennantGuildCard>> => {
+        loadGuild: vi.fn(async (id: number): Promise<GuildRead<GuildRollCard>> => {
             const found = cards.get(id);
             return found ? { ok: true, data: found } : { ok: false, outcome: 'guild-gone' };
         }),
@@ -428,6 +434,79 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         expect(notice()).toBe(text('story.guild_roll.card.applied-now', { guild: 'Lamp Bearers [LAMP]' }));
     });
 
+    describe('a guild anyone may join without asking (doc 87 §6.5)', () => {
+        const waiting: MyGuildResponse = {
+            ...NONE,
+            applications: [{ id: 41, kind: 'application', guild: LAMPS, player: player(13, 'Cy'), createdAt: '2026-12-20T00:00:00.000Z' }],
+        };
+        const joined: MyGuildResponse = {
+            ...NONE,
+            membership: { guild: guildCard(LAMPS), role: 'member', joinedAt: '2026-12-25T00:00:00.000Z', renameAvailableAt: null, applications: [] },
+        };
+        const says = (el: HTMLElement) => el.querySelector('.join-freely')?.textContent!.trim();
+        const label = (el: HTMLElement) => el.querySelector('.apply')?.textContent!.trim();
+
+        it('says so on its card and offers Join; any other guild offers Ask to join', async () => {
+            const open = await render({ guildId: 7, joinWithoutAsking: true });
+            expect(says(open.el)).toBe(text('story.guild_roll.card.join-freely'));
+            expect(label(open.el)).toBe(text('story.guild_roll.card.join'));
+            for (const joinWithoutAsking of [false, undefined]) {
+                const asks = await render({ guildId: 7, joinWithoutAsking });
+                expect(says(asks.el)).toBeUndefined();
+                expect(label(asks.el)).toBe(text('story.guild_roll.card.apply'));
+            }
+        });
+
+        it('says the player joined when they are a member after it', async () => {
+            const { el, guilds, press, notice } = await render({ guildId: 7, joinWithoutAsking: true });
+            guilds.apply.mockImplementation(async () => {
+                guilds.mine.set(joined);
+                return 'ok';
+            });
+            await press(text('story.guild_roll.card.join'));
+            expect(guilds.apply).toHaveBeenCalledWith(7);
+            expect(notice()).toBe(text('story.guild_roll.invites.joined', { guild: 'Lamp Bearers [LAMP]' }));
+            // Their own guild's card now: Leave, and neither Join nor the line about joining.
+            expect(el.querySelector('.leave')).not.toBeNull();
+            expect(el.querySelector('.apply, .join-freely')).toBeNull();
+        });
+
+        it('says the player asked when a person still has to answer, and keeps Join beside the waiting line', async () => {
+            const { el, guilds, press, notice } = await render({ guildId: 7, joinWithoutAsking: true });
+            guilds.apply.mockImplementation(async () => {
+                guilds.mine.set(waiting);
+                return 'ok';
+            });
+            await press(text('story.guild_roll.card.join'));
+            expect(notice()).toBe(text('story.guild_roll.card.applied-now', { guild: 'Lamp Bearers [LAMP]' }));
+            expect(el.querySelector('.applied')!.textContent!.trim()).toBe(text('story.guild_roll.card.applied'));
+            expect(label(el)).toBe(text('story.guild_roll.card.join'));
+        });
+
+        it('gives a player already waiting the button only when the guild lets anyone in', async () => {
+            const open = await render({ guildId: 7, joinWithoutAsking: true, mine: waiting });
+            expect(open.el.querySelector('.applied')).not.toBeNull();
+            expect(label(open.el)).toBe(text('story.guild_roll.card.join'));
+            const asks = await render({ guildId: 7, joinWithoutAsking: false, mine: waiting });
+            expect(asks.el.querySelector('.applied')).not.toBeNull();
+            expect(asks.el.querySelector('.apply')).toBeNull();
+        });
+
+        it('says a full guild is full, and claims neither', async () => {
+            const { el, guilds, press, notice } = await render({ guildId: 7, joinWithoutAsking: true });
+            guilds.apply.mockResolvedValueOnce('guild-full');
+            await press(text('story.guild_roll.card.join'));
+            expect(notice()).toBe(text('story.guild_roll.outcome.guild-full'));
+            expect(el.querySelector('.leave, .applied')).toBeNull();
+        });
+
+        it('leaves the tiles of the roll as they are', async () => {
+            const pages = { first: { items: [{ ...LAMPS, joinWithoutAsking: true }], nextCursor: null, hasMore: false } };
+            const { el } = await render({ pages, joinWithoutAsking: true });
+            expect(el.querySelector('.roll-row')!.textContent).not.toContain(text('story.guild_roll.card.join-freely'));
+        });
+    });
+
     it('reports a guild after asking, and says it was sent', async () => {
         const { el, guilds, press, confirm, notice, settle } = await render();
         el.querySelector<HTMLButtonElement>('.roll-row')!.click();
@@ -582,6 +661,33 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
                 expect(guilds.updateSettings).toHaveBeenCalledWith({ emblem: { ...LAMPS.emblem, secondary: 'ivory' }, openToNewPlayers: false });
                 expect(title(el)).toBe('Lamp Bearers [LAMP]');
                 expect(notice()).toBe(text('story.guild_roll.edit.done'));
+            });
+
+            it('offers joining without asking under "Open to new players", its hint tied to it, and sends it alone', async () => {
+                const { el, guilds, press, settle } = await render({ me: 11, mine: asLeader, guildId: 7, joinWithoutAsking: false });
+                await press(text('story.guild_roll.edit.open'));
+                const boxes = [...el.querySelectorAll<HTMLInputElement>('input[type="checkbox"][libGameCheckbox]')];
+                expect(boxes.map(box => box.closest('label')!.textContent!.trim())).toEqual([
+                    text('story.guild_roll.found.open'),
+                    text('story.guild_roll.edit.join-freely'),
+                ]);
+                const box = boxes[1]!;
+                expect(box.checked).toBe(false);
+                expect(el.querySelector(`#${box.getAttribute('aria-describedby')!}`)!.textContent!.trim()).toBe(text('story.guild_roll.edit.join-freely-hint'));
+                box.click();
+                await settle();
+                await press(text('story.guild_roll.save'));
+                expect(guilds.updateSettings).toHaveBeenCalledWith({ joinWithoutAsking: true });
+            });
+
+            it('does not offer joining without asking when api-time does not send it, nor when founding', async () => {
+                const old = await render({ me: 11, mine: asLeader, guildId: 7 });
+                await old.press(text('story.guild_roll.edit.open'));
+                expect(old.el.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+                expect(old.el.textContent).not.toContain(text('story.guild_roll.edit.join-freely'));
+                const founding = await render({ joinWithoutAsking: false });
+                await founding.press(text('story.guild_roll.found.open-form'));
+                expect(founding.el.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
             });
 
             it('refuses a tag that cannot be used, and sends nothing when nothing changed', async () => {
