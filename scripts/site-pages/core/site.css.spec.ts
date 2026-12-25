@@ -161,6 +161,12 @@ test('a table scrolls inside its box, its first column pinned, and a wide screen
     assert.match(wide, /\.site-table > table\s*\{[^}]*visibility:\s*visible;/);
 });
 
+test('a move the filters leave out is gone, on a phone too, where a row is a flex box', () => {
+    assert.match(withoutComments, /\n\.site-table \.site-move-list tr\[hidden\]\s*\{\s*display:\s*none;/);
+    assert.match(withoutComments, /button:focus,\s*input:focus,\s*select:focus\s*\{[^}]*outline:\s*3px solid var\(--site-gold\)/);
+    assert.match(withoutComments, /input\[type='search'\],\s*\.site-filters input,\s*select\s*\{[^}]*min-height:\s*44px;/);
+});
+
 test('the move list is blocks on a phone: nothing to scroll, so its box is no tab stop', () => {
     const phone = withoutComments.match(/@media \(max-width: 47\.99rem\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
     assert.match(phone, /\.site-table:has\(> \.site-move-list\)\s*\{[^}]*overflow-x:\s*visible;[^}]*visibility:\s*hidden;/);

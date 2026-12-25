@@ -106,6 +106,12 @@ describe('RestaurantResultsComponent pay lines', () => {
         ]);
     });
 
+    it('has one filled button, the way on', () => {
+        const host = render(PAYOUT, 'on');
+        const filled = [...host.querySelectorAll('.actions button[data-variant="primary"]')];
+        expect(filled.map(button => button.textContent?.trim())).toEqual(['story.restaurant.results.plan']);
+    });
+
     it('hides the coin from a screen reader, which hears the word', () => {
         const coins = [...render(PAYOUT, 'on').querySelectorAll('.coin')];
         expect(coins.length).toBeGreaterThan(0);

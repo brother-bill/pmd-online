@@ -4,10 +4,9 @@ _Provenance: **a plan written by an automated job** (fleet job 11540,
 2026-12-24). Nothing here was built when it was written; the Open items say
 what is since. The owner asked for it the same day: "I
 feel like moves should be more easily reviewed/accessible from the wiki. We
-should dispatch a ticket to reorganize the wiki." The owner's words are the
-only owner decision here. The questions in §1 are open, each with a
-recommendation. Every count was measured at pmd-online `e3c8ae138` by
-building the site's pages and searching them._
+should dispatch a ticket to reorganize the wiki." The owner said yes to all
+five recommendations in §1 on the same day. Every count was measured at
+pmd-online `e3c8ae138` by building the site's pages and searching them._
 
 ## §1 Questions for the owner
 
@@ -190,6 +189,13 @@ On a phone each move is a short block, so nothing scrolls sideways:
 
 ![The move list on a phone](101-wiki-structure/2-moves-phone.png)
 
+As built in the game's wiki (ticket 11), with a move open, on a computer and
+on a phone:
+
+![The game's wiki, a move open in the list](101-wiki-structure/11-built-computer.png)
+
+![The same on a phone](101-wiki-structure/11-built-phone.png)
+
 ### One move
 
 ![Flamethrower's page](101-wiki-structure/3-one-move.png)
@@ -301,7 +307,16 @@ English only today, and this plan does not change that.
 - none (ticket 1 of §8 is built: `searchRows` on the type pages puts every
   move's name in the search index, 97 KB of its 160 KB; ticket 8 points those
   results at the move pages)
-- none (ticket 2 of §8 needs no answer from the owner)
+- none (ticket 8 is built: `scripts/site-pages/pages/move/` writes a page for
+  each move that `moveLearners` finds a learner for among every form in the
+  data. That is 757 today, not 759; the other 135 stay a row that says why.
+  11 of the 757 are learned only by a form the wiki does not list, such as
+  Kyurem-Black, and their pages say so. The names in the list and on the type
+  pages open the pages, and the search finds a move's page as it found its
+  row. The search file is 138 KB of its 160 KB)
+- none (ticket 2 of §8 is built: `MOVE_TYPE_LINKS` in `wiki.content.ts` is the
+  row of 18 types both wikis draw at the top of Moves, and each TM's move on
+  `/wiki/items/tm/` opens its row)
 - none (ticket 5 is built: `src/app/features/wiki/lib/move-facts.ts` has every
   move's facts and, from `speciesMoves` and `moveLearners`, who learns it by
   level, TM or egg and on which page of Electivire's counter. Measured there on
@@ -309,12 +324,24 @@ English only today, and this plan does not change that.
   public page learn 718 of them, the 1,086 the game's wiki lists learn 746, and
   every form in the data learns 757. Ticket 8 counts its pages from it, not
   from the 759 above)
-- none (tickets 3 and 4 wait for the owner's answer to Q1)
+- none (tickets 3 and 4: the owner said yes to Q1)
 - none (ticket 6 is built: `scripts/site-pages/pages/moves/move-list.ts` puts
   all 892 moves first on `/wiki/moves/`, each name opening its row on its type's
   page, with a line of links to the headings below. A withheld move says why
-  under its name. Ticket 8 points the names at the move pages, and gives the
+  under its name. Ticket 8 pointed the names at the move pages, and gave the
   other moves without a page their reason)
-- none (tickets 7 and 11 follow ticket 5)
-- none (tickets 8 and 10 wait for Q2, ticket 9 for Q3, ticket 12 for Q4 and ticket 13 for Q5)
-- #7321 the Discuss links, which join the move pages of ticket 8
+- none (ticket 11 is built: `src/app/features/wiki/move-list/` draws every move
+  in the Moves section of the game's wiki, with the filters of ticket 7's list
+  except My team, which is ticket 12's. A move opens in place, also from
+  `/wiki#moves?move=flamethrower`. It shows 25 moves at first and more on
+  request, so the text below it stays near)
+- none (ticket 7 is built: `scripts/site-pages/pages/moves/move-filters.ts`
+  filters the list by name, type, category, power, range, who learns it and
+  how. The address holds the filters, such as
+  `/wiki/moves/?type=fire&learned-by=charmander&how=tm`; the words in it are
+  fixed now, because players share them. Who learns what is a file of 52 KB,
+  fetched when that filter is first used. "How it learns it" with no Pokémon
+  lists the moves any Pokémon learns that way)
+- none (tickets 9, 10, 12 and 13: the owner said yes to Q2, Q3, Q4 and Q5)
+- #7321 the Discuss links, which had not landed when ticket 8 was built, so
+  #7321 adds one to each move page (`body` in `pages/move/page.ts`)

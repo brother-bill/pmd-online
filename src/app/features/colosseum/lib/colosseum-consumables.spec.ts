@@ -409,7 +409,9 @@ describe('determinism', () => {
         // stats among fighters of the top level, not the first, #7349), and
         // at c6614ebc (2026-12-21: Static, Poison Point and Flame Body
         // answer a physical hit only, #7240, and the rampage moves strike
-        // several weaker times, #7188): all combat changes, not token ones.
+        // several weaker times, #7188), and at ff55c1c2 (2026-12-24: a
+        // 2-tile move passes its user's own side): all combat changes, not
+        // token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -418,7 +420,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('2da8e9ab');
+        expect(h.toString(16).padStart(8, '0')).toBe('026a5bbc');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {

@@ -1,5 +1,7 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
+import { GraphicsSettingsService } from '../../../core/services/graphics/graphics-settings.service';
 import { GRAPHICS } from '../../config/graphics.config';
 import {
     AUTO_MAX_PRESET, ambienceQualityOfPreset, capAutoGraphicsPreset, DEFAULT_GRAPHICS_LIMITS, GRAPHICS_MODES, GRAPHICS_PRESET_ORDER, GraphicsFpsWatchdog, GraphicsFrameCap, GraphicsFrameProbe,
@@ -288,6 +290,65 @@ describe('Auto\'s inputs', () => {
         ]) {
             expect(guessGraphicsPreset({ gpu, mobile: false }), gpu).toBe('software');
         }
+    });
+});
+
+describe('an iPhone whose browser hides its memory (owner, 2026-12-24)', () => {
+    const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+    const CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/137.0.7151.79 Mobile/15E148 Safari/604.1';
+    const IPAD = 'Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+    const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15';
+    const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36';
+    const FIREFOX_WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:139.0) Gecko/20100101 Firefox/139.0';
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        TestBed.resetTestingModule();
+    });
+
+    it.each([['Safari', SAFARI], ['Chrome', CHROME]])('starts at Low in %s, without bloom, before and after its GPU is told', (_, userAgent) => {
+        for (const gpu of ['', 'Apple GPU']) {
+            const guess = guessGraphicsPreset(detectGraphicsDevice(gpu, { userAgent }, true));
+            expect(guess, gpu).toBe('low');
+            expect(graphicsPreset(guess).bloom).toBe(false);
+        }
+    });
+
+    it('stays at Low when its first frames are fast', () => {
+        const device = detectGraphicsDevice('Apple GPU', { userAgent: SAFARI }, true);
+        expect(probeGraphicsPreset(guessGraphicsPreset(device), 60, device)).toBe('low');
+    });
+
+    it('is believed if its browser ever tells the memory', () => {
+        const device = detectGraphicsDevice('Apple GPU', { userAgent: SAFARI, deviceMemory: 8 }, true);
+        expect(device.memoryGb).toBe(8);
+        expect(guessGraphicsPreset(device)).toBe('medium');
+    });
+
+    it.each([
+        ['an iPad', IPAD, 'Apple GPU', false],
+        ['an iPad asking for the desktop site, or a Mac', MAC, 'Apple GPU', false],
+        ['an Android phone', ANDROID, 'Adreno (TM) 740', true],
+        ['a computer', FIREFOX_WINDOWS, 'NVIDIA GeForce RTX 3070', false],
+    ])('leaves %s that hides its memory at Medium', (_, userAgent, gpu, phoneScreen) => {
+        const device = detectGraphicsDevice(gpu, { userAgent }, phoneScreen);
+        expect(device).not.toHaveProperty('memoryGb');
+        expect(guessGraphicsPreset(device)).toBe('medium');
+    });
+
+    it('keeps a quality the player picked, through Auto\'s guess and probe and on the next visit', () => {
+        vi.stubGlobal('navigator', { userAgent: SAFARI });
+        const service = TestBed.inject(GraphicsSettingsService);
+        expect(service.preset()).toBe('low');
+        for (const picked of ['medium', 'high', 'ultra'] as const) {
+            service.setMode(picked);
+            const device = service.device('Apple GPU');
+            service.recordAutoGuess(device);
+            service.recordAutoProbe(60, device);
+            expect(service.settings(), picked).toEqual(graphicsPreset(picked));
+        }
+        TestBed.resetTestingModule();
+        expect(TestBed.inject(GraphicsSettingsService).preset()).toBe('ultra');
     });
 });
 

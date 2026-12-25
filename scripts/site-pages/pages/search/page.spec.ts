@@ -70,7 +70,7 @@ test('each page sits under its nearest hub, through pages that are not hubs; pag
 /** Index entries as the build reads them, from rendered fixture pages. */
 function indexOf(list: SitePage[]): SearchPage[] {
     const site = createSiteContext(list, FIXTURE_SPA);
-    const entries = list.map(page => searchEntry(page.path, renderPage(page, site, { stylesheet: '/s.css' }), { rows: page.searchRows }));
+    const entries = list.map(page => searchEntry(page.path, renderPage(page, site, { stylesheet: '/s.css' }), { rows: page.searchRows, byName: page.searchByName }));
     return (JSON.parse(writeSearchIndex(entries).json) as { pages: SearchPage[] }).pages;
 }
 
@@ -168,6 +168,37 @@ test('spaces and hyphens in a row’s name do not count', () => {
     assert.deepEqual(hrefs('psychicf'), ['/wiki/moves/psychic/#psychicfangs'], 'the start of a name is enough');
     assert.deepEqual(hrefs('turnu'), [], 'the words keep their order');
     assert.deepEqual(hrefs('lamethrower'), [], 'and start where a word does');
+});
+
+/** A move's own page as the search sees it. */
+const movePage = (name: string, type: string) =>
+    fixturePage({
+        path: `/wiki/move/${name.toLowerCase().replace(/[^a-z]+/g, '-')}/`,
+        title: `${name} in PMD Online: power, range, who learns it`,
+        description: `${name}, a ${type} move in PMD Online: physical, 100% accuracy, 12 PP. What it does and every Pokémon that learns it by level, TM or egg.`,
+        h1: name,
+        body: html`<p>It hits.</p><h2 id="how-to-get-it">How to get it</h2>`,
+        searchByName: true,
+    });
+const MOVE_PAGES = indexOf([
+    typePage('Fire', ['Max Flare']),
+    fixturePage({ path: '/wiki/moves/', title: 'Moves in PMD Online and their range', h1: 'Moves', body: html`<h2 id="range">Range</h2>` }),
+    ...[['Fire Punch', 'Fire'], ['Flamethrower', 'Fire'], ['U-turn', 'Bug']].map(([name, type]) => movePage(name, type)),
+]);
+
+test('a page about one move is found as a row is: by its name, spaces and hyphens aside, and with its type', () => {
+    const found = (query: string) => search(MOVE_PAGES, query).map(result => result.href);
+    for (const query of ['U-turn', 'uturn', 'u turn', 'uturn move', 'bug uturn']) assert.deepEqual(found(query), ['/wiki/move/u-turn/'], query);
+    for (const query of ['flamet', 'flame thrower', 'fire flamethrower']) assert.deepEqual(found(query), ['/wiki/move/flamethrower/'], query);
+    assert.deepEqual(found('firepu'), ['/wiki/move/fire-punch/']);
+    assert.equal(search(MOVE_PAGES, 'u-turn')[0].row, null, 'it is a page, listed with its own description');
+});
+
+test('those pages come after a page that covers more, and the words they all share do not bury it', () => {
+    const found = (query: string) => search(MOVE_PAGES, query).map(result => result.href);
+    assert.deepEqual(found('fire'), ['/wiki/moves/fire/', '/wiki/move/fire-punch/', '/wiki/move/flamethrower/']);
+    assert.equal(found('range')[0], '/wiki/moves/');
+    assert.equal(found('range').length, 4, 'still found, after it');
 });
 
 test('the status line counts the results, says what was searched, and says when the list is cut', () => {

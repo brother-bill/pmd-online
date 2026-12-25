@@ -49,6 +49,16 @@ describe('pit config (endless mode)', () => {
         expect(isPitBossFloor(0)).toBe(false);
     });
 
+    // Owner, 2026-12-24: "you can go past floor 300, and every hundred floors
+    // would have the shiny guarantee". The rule has no deepest floor.
+    it('holds a trial on every 100th floor, however deep the run goes', () => {
+        for (let floor = 100; floor <= 5000; floor += 100) {
+            expect(isPitBossFloor(floor), `floor ${floor}`).toBe(true);
+            expect(pitSegmentDef(floor).boss.species, `floor ${floor}`).toBeTruthy();
+            expect(isPitRestFloor(floor, floor), `floor ${floor}`).toBe(false);
+        }
+    });
+
     it('the 50F boss is the shiny of the segment it lands in', () => {
         // Floor 50 sits in segment 9 (floors 46-50) → the 10th dungeon
         const def = pitSegmentDef(PIT_BOSS_INTERVAL);

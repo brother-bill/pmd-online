@@ -145,6 +145,46 @@ test('the spawn finder fetches its tables on demand and finds Gabite by keyboard
     await test.info().attach('finder: Gabite on a phone', { body: await finder.screenshot({ style: HIDE_BANNER }), contentType: 'image/png' });
 });
 
+// The move list (doc 101 §8 ticket 11): its own chunk, a link that lands on an
+// opened move, the real keyboard, and rows that turn into blocks on a phone.
+// What it lists and says is `move-list.component.spec.ts`'s.
+test('a move link opens its move in the list, and the keyboard filters and opens another, desktop and phone', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await reader(page, '#moves?move=flamethrower');
+    const list = page.locator('app-wiki-move-list');
+    const linked = list.getByRole('button', { name: 'Flamethrower' });
+    await expect(linked).toHaveAttribute('aria-expanded', 'true');
+    await expect(linked).toBeFocused();
+    await expect(linked).toBeInViewport();
+    // Who learns it needs two more chunks and a pass over every learnset, so it
+    // is the rest of the page's load, bounded as `reader` is. By attribute: a
+    // role query reads this whole page's tree each poll, between those passes.
+    const byTm = list.locator('[data-way="tm"]');
+    await expect(byTm).toBeVisible({ timeout: OPEN_APP_DEADLINE_MS });
+    await expect(byTm).toHaveAccessibleName(/^By TM: \d+ Pokémon$/);
+    await test.info().attach('move list: a linked move on a desktop', { body: await page.screenshot({ style: HIDE_BANNER }), contentType: 'image/png' });
+
+    await list.getByRole('button', { name: 'Clear the filters' }).press('Enter');
+    await expect(list.getByRole('searchbox', { name: 'Name' })).toBeFocused();
+    await page.keyboard.type('ember');
+    await expect(list.getByRole('status')).toHaveText(/^Moves that match: \d+ of \d+\.$/);
+    const ember = list.getByRole('button', { name: 'Ember', exact: true });
+    await ember.focus();
+    await page.keyboard.press('Space');
+    await expect(ember).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Enter');
+    await expect(ember).toHaveAttribute('aria-expanded', 'false');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await viewportOwned(page);
+    await ember.click();
+    await expect(list.locator('[data-way="level"]')).toHaveAccessibleName(/^By level: \d+ Pokémon$/);
+    expect(await list.evaluate(node => node.scrollWidth <= node.clientWidth), 'nothing scrolls sideways').toBe(true);
+    // A block row is still a table row to a screen reader.
+    await expect(list.getByRole('row').filter({ has: page.getByRole('button', { name: 'Ember', exact: true }) }).getByRole('cell', { name: 'Fire' })).toBeVisible();
+    await test.info().attach('move list: an open move on a phone', { body: await page.screenshot({ style: HIDE_BANNER }), contentType: 'image/png' });
+});
+
 /**
  * A viewport screenshot with `part` at the top. The calculator sits inside
  * the reader's own scroll box, where an element screenshot only paints what

@@ -223,6 +223,9 @@ export function learnLevelText(level: number): string {
 /** The level cell of a move learned on evolving. */
 export const EVOLVING_LEVEL = 'On evolving';
 
+/** What that cell means, under a table that has one. */
+export const EVOLVING_NOTE = `${EVOLVING_LEVEL}: the mainline games teach the move as the Pokémon evolves. The game never teaches it on a level-up, but a Pokémon can start with it, and the move relearner offers it.`;
+
 /** The "In the game" cell of a learnset row. */
 export const LEARNED = 'Learned';
 export const SKIPPED = 'Skipped: the game withholds this move';
@@ -250,7 +253,7 @@ ${rows.map(
 `,
               )}</tbody>
 </table>
-${evolving && html`<p>${EVOLVING_LEVEL}: the mainline games teach the move as the Pokémon evolves. The game never teaches it on a level-up, but a Pokémon can start with it, and the move relearner offers it.</p>
+${evolving && html`<p>${EVOLVING_NOTE}</p>
 `}`;
     return html`<section aria-labelledby="moves">
 <h2 id="moves">Moves it learns</h2>

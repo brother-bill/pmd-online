@@ -43,8 +43,20 @@ import { TranslationService } from '@singularity/ngx-utils';
                 white-space: nowrap;
             }
 
+            /* A long name is what gives way: cut with an ellipsis, so the
+               level and the tags after it are always whole. */
             .name {
+                flex: 0 1 auto;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
                 color: var(--dhud-text);
+            }
+
+            .shiny,
+            .tag,
+            .level {
+                flex: none;
             }
 
             /* The level: a size down, pushed to the row's end, and in the

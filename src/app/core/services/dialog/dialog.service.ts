@@ -352,15 +352,15 @@ export class DialogService {
                 case PAD_ACTIONS.DOWN:
                     if (!this.forwardToArrowOwner('ArrowDown')) this.stepVertical(1);
                     break;
-                // Left/right: on a focused slider or radio choice they
+                // Left/right: on a focused slider, radio choice or drop-down they
                 // CHANGE THE VALUE (volume bars were untouchable from a
                 // controller); everywhere else they walk focus like up/down
                 case PAD_ACTIONS.LEFT:
-                    if (this.adjustFocusedRange(-1) || this.cycleFocusedRadio(-1) || this.forwardToArrowOwner('ArrowLeft')) break;
+                    if (this.adjustFocusedRange(-1) || this.cycleFocusedRadio(-1) || this.stepFocusedSelect(-1) || this.forwardToArrowOwner('ArrowLeft')) break;
                     this.moveFocus(-1);
                     break;
                 case PAD_ACTIONS.RIGHT:
-                    if (this.adjustFocusedRange(1) || this.cycleFocusedRadio(1) || this.forwardToArrowOwner('ArrowRight')) break;
+                    if (this.adjustFocusedRange(1) || this.cycleFocusedRadio(1) || this.stepFocusedSelect(1) || this.forwardToArrowOwner('ArrowRight')) break;
                     this.moveFocus(1);
                     break;
                 case PAD_ACTIONS.CONFIRM: {
@@ -876,6 +876,25 @@ export class DialogService {
         const next = choices[(index + direction + choices.length) % choices.length];
         next.focus();
         if (!(next as HTMLInputElement).checked) next.click();
+        return true;
+    }
+
+    /**
+     * D-pad Left/Right on a drop-down: pick the option before or after, as
+     * the keyboard's arrows do natively, stopping at the ends. A click opens
+     * no native list, so A does nothing here and this is the pad's only way
+     * to change one. False when focus is not on a drop-down.
+     */
+    private stepFocusedSelect(direction: 1 | -1): boolean {
+        const active = this.documentRef.activeElement;
+        if (!(active instanceof HTMLSelectElement) || active.multiple || !this.inPanes(active)) return false;
+        const options = Array.from(active.options);
+        let next = active.selectedIndex + direction;
+        while (options[next] && (options[next].disabled || options[next].closest('optgroup')?.disabled)) next += direction;
+        if (!options[next]) return true;
+        active.selectedIndex = next;
+        active.dispatchEvent(new Event('input', { bubbles: true }));
+        active.dispatchEvent(new Event('change', { bubbles: true }));
         return true;
     }
 

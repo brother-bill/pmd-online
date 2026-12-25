@@ -283,7 +283,7 @@ no, as long as a page is worked out from what is already stored.
 
 The owner approved all of these on 2026-12-24.
 
-- #7803 (idea 1): the Guild's corner in the hall.
+- #7803 done (idea 1): the Guild's corner in the hall.
 - #7806, #7807 (idea 2; one migration): five lamps a week.
 - #7813, #7808 (idea 3; after Friends chat, #7144): a Guild channel, and who is around.
 - #7804, #7805 (idea 4): guildmates' calls for help first.

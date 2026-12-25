@@ -363,14 +363,14 @@ describe('RangeResolver targeting', () => {
         // dash, Flamethrower a 10-tile line.
         const LINES = ['Vine Whip', 'Thunderclap', 'Flamethrower'];
 
-        it.each(LINES)('%s: a partner in front shields the foe behind, and the move hits nothing', name => {
+        it('Flamethrower: a partner in front shields the foe behind, and the move hits nothing', () => {
             const user = makeEntity('user', 5, 5, 'player');
             const partner = makeEntity('partner', 6, 5, 'ally');
             const foe = makeEntity('foe', 7, 5, 'enemy');
             const context = makeContext([user, partner, foe]);
-            expect(RangeResolver.findTargetsInRange(user, name, context)).toEqual([]);
+            expect(RangeResolver.findTargetsInRange(user, 'Flamethrower', context)).toEqual([]);
             // The AI reads the same reach, so it never aims through its own side.
-            expect(RangeResolver.findAiTargetsInRange(user, name, context)).toEqual([]);
+            expect(RangeResolver.findAiTargetsInRange(user, 'Flamethrower', context)).toEqual([]);
         });
 
         it.each(LINES)('%s: a foe in front takes the hit, and the body behind it is never reached', name => {
@@ -398,6 +398,55 @@ describe('RangeResolver targeting', () => {
             expect(RangeResolver.findTargetsInRange(user, 'Vine Whip', context, true).map(t => t.id)).toEqual([
                 'partner',
             ]);
+        });
+
+        describe('a 2-tile move passes its user\'s own side (owner 2026-12-24)', () => {
+            const DASHES = ['Quick Attack', 'Vine Whip', 'Thunderclap'];
+            const ids = (found: DungeonEntity[]) => found.map(t => t.id);
+
+            it.each(DASHES)('%s: the leader hits the foe behind the partner, and the partner takes nothing', name => {
+                const user = makeEntity('user', 5, 5, 'player');
+                const context = makeContext([user, makeEntity('partner', 6, 5, 'ally'), makeEntity('foe', 7, 5, 'enemy')]);
+                expect(ids(RangeResolver.findTargetsInRange(user, name, context))).toEqual(['foe']);
+            });
+
+            it.each(DASHES)('%s: a partner aims and hits through the leader', name => {
+                const partner = makeEntity('partner', 5, 5, 'ally');
+                const context = makeContext([partner, makeEntity('leader', 6, 5, 'player'), makeEntity('foe', 7, 5, 'enemy')]);
+                expect(ids(RangeResolver.findAiTargetsInRange(partner, name, context))).toEqual(['foe']);
+                expect(ids(RangeResolver.findTargetsInRange(partner, name, context))).toEqual(['foe']);
+            });
+
+            it.each(DASHES)('%s: a wild Pokémon aims and hits through another wild Pokémon', name => {
+                const wild = makeEntity('wild', 5, 5, 'enemy');
+                const context = makeContext([wild, makeEntity('friend', 6, 5, 'enemy'), makeEntity('leader', 7, 5, 'player')]);
+                expect(ids(RangeResolver.findAiTargetsInRange(wild, name, context))).toEqual(['leader']);
+                expect(ids(RangeResolver.findTargetsInRange(wild, name, context))).toEqual(['leader']);
+            });
+
+            it('reaches no farther than two tiles, and no foe at all behind two teammates', () => {
+                const user = makeEntity('user', 5, 5, 'player');
+                const context = makeContext([
+                    user,
+                    makeEntity('partner', 6, 5, 'ally'),
+                    makeEntity('second', 7, 5, 'ally'),
+                    makeEntity('foe', 8, 5, 'enemy'),
+                ]);
+                expect(RangeResolver.findTargetsInRange(user, 'Quick Attack', context)).toEqual([]);
+            });
+
+            it('still hits one foe, the nearer one', () => {
+                const user = makeEntity('user', 5, 5, 'player');
+                const context = makeContext([user, makeEntity('near', 6, 5, 'enemy'), makeEntity('far', 7, 5, 'enemy')]);
+                expect(ids(RangeResolver.findTargetsInRange(user, 'Quick Attack', context))).toEqual(['near']);
+            });
+
+            it('a calm shopkeeper is on no one\'s side, so he stops a wild Pokémon\'s', () => {
+                const wild = makeEntity('wild', 5, 5, 'enemy');
+                const keeper = { ...makeEntity('keeper', 6, 5, 'enemy'), isPassive: true };
+                const context = makeContext([wild, keeper, makeEntity('leader', 7, 5, 'player')]);
+                expect(RangeResolver.findTargetsInRange(wild, 'Quick Attack', context)).toEqual([]);
+            });
         });
 
         it('a piercing line still passes the partner and hits every foe behind', () => {

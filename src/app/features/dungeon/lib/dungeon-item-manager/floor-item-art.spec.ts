@@ -60,7 +60,7 @@ describe('floorItemArt', () => {
         });
         for (const item of Object.values(ITEM_REGISTRY)) {
             if (item.category === 'furniture') continue;
-            const icon = item.lookalike?.icon;
+            const icon = item.icon ?? item.lookalike?.icon;
             const art = floorItemArt(item.id);
             expect(art?.path, item.id).toBe(icon ?? (art ? itemIconChain(item.id)[0]!.path : undefined));
         }
@@ -129,6 +129,14 @@ describe('floorItemImage', () => {
         expect(floorItemImage(sceneWith({ [art.key]: { width: 16, height: 16 }, [texture]: { width: 16, height: 16 } }).scene, 'via_seed'))
             .toEqual({ key: art.key, scale: 1 });
         expect(floorItemImage(sceneWith({ [texture]: { width: 16, height: 16 } }).scene, 'via_seed')).toEqual({ key: texture, scale: 1 });
+    });
+
+    it("draws the Life Seed's own picture, and today's blue seed until it loads or when it fails", () => {
+        const art = floorItemArt('life_seed')!;
+        expect(art.path).toBe('item/Seed_Life.None.png');
+        const blue = { 'Seed_Blue.None': { width: 16, height: 16 } };
+        expect(floorItemImage(sceneWith(blue).scene, 'life_seed')).toEqual({ key: 'Seed_Blue.None', scale: 1 });
+        expect(floorItemImage(sceneWith({ ...blue, [art.key]: { width: 16, height: 16 } }).scene, 'life_seed')).toEqual({ key: art.key, scale: 1 });
     });
 
     it("draws the Egg on a floor from EG-8's own icon, the same file the bag shows", () => {

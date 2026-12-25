@@ -15,6 +15,7 @@ import { RaidScheduleService } from '../../../services/raid-schedule.service';
 import { DungeonSpawnTablesService, type DungeonSpawnTables } from '../../../services/dungeon-spawn-tables.service';
 import { DUNGEON_SPAWN_TABLES } from '../../../config/dungeon-spawn-tables.generated';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { StoryQuestService } from '../../../../story/services/story-quest.service';
 import { StoryDirectorService } from '../../../../story/services/story-director.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
@@ -133,6 +134,11 @@ describe('SetOutDialogComponent', () => {
      */
     const SPEC_DAY_GENERATOR = seededRunForKey('daily', '2026-11-05')!.generatorVersion;
     let seededGenerator = SPEC_DAY_GENERATOR;
+    /** The dungeons this save has starred; none unless a test says so. */
+    let starred = new Set<string>();
+    /** Every star write waits for this: a test can fail it. */
+    let starWrite: () => Promise<void> = async () => undefined;
+    const markDirty = vi.fn();
     const openJournal = vi.fn(async (_section?: string) => undefined);
     const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
     /** The on-demand spawn tables (#4924), stood in: loaded unless a test says otherwise. */
@@ -161,6 +167,9 @@ describe('SetOutDialogComponent', () => {
         journalRows = [];
         seeded = {};
         seededGenerator = SPEC_DAY_GENERATOR;
+        starred = new Set();
+        starWrite = async () => undefined;
+        markDirty.mockClear();
         openJournal.mockClear();
         localStorage.removeItem('pmd:gate-notices-only');
         localStorage.removeItem('pmd:gate-money-warn-snoozed-until');
@@ -222,8 +231,15 @@ describe('SetOutDialogComponent', () => {
                         getBagCap: async () => 24,
                         getMissions: vi.fn(async () => missions),
                         hasClaimedRaid: async () => false,
+                        getFavoriteDungeons: async () => new Set(starred),
+                        setFavoriteDungeon: async (id: string, on: boolean) => {
+                            await starWrite();
+                            if (on) starred.add(id);
+                            else starred.delete(id);
+                        },
                     },
                 },
+                { provide: SyncService, useValue: { markDirty } },
                 { provide: StoryQuestService, useValue: { accept: vi.fn(), notice: () => '' } },
                 {
                     provide: StoryStateService,
@@ -342,7 +358,7 @@ describe('SetOutDialogComponent', () => {
     const selectedTab = () => pane().querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!;
     const rowButtons = () => [...pane().querySelectorAll<HTMLButtonElement>('.place-list button.place')];
     const groupButtons = () => [...pane().querySelectorAll<HTMLButtonElement>('.place-list button.group')];
-    const allRows = () => [...pane().querySelectorAll<HTMLButtonElement>('.place-list button')];
+    const allRows = () => [...pane().querySelectorAll<HTMLButtonElement>('.place-list button:is(.place, .group)')];
     const chip = (key: string) => pane().querySelector<HTMLButtonElement>(`[data-set-out-chip="${key}"]`);
     /** Free Exploration's region strip (owner 2026-12-12, #6365 item 3). */
     const regionStrip = () => pane().querySelector<HTMLElement>('[data-set-out-regions]');
@@ -392,7 +408,7 @@ describe('SetOutDialogComponent', () => {
     }
 
     describe('the shell', () => {
-        it('a vertical rail of Story, Free Exploration and Events; Free when no scene waits', async () => {
+        it('a vertical rail of Story, Free Exploration and Events (Favorites waits for a star); Free when no scene waits', async () => {
             await open();
             const list = pane().querySelector('[role="tablist"]')!;
             expect(list.getAttribute('aria-orientation')).toBe('vertical');
@@ -1672,7 +1688,7 @@ describe('SetOutDialogComponent', () => {
             expect(run.querySelector('[data-set-out-badge="story"]')?.textContent).toContain(enText('set_out.row.beacon'));
             expect(run.getAttribute('aria-disabled')).toBeNull();
             // Listed straight under Act 2's header.
-            const items = [...pane().querySelectorAll<HTMLButtonElement>('.place-list button')];
+            const items = [...pane().querySelectorAll<HTMLButtonElement>('.place-list button:is(.place, .group)')];
             const act2 = items.findIndex(b => b.getAttribute('data-kind') === 'act' && b.textContent?.includes(enInstant('set_out.story.act', { n: 2, name: enText(CAMPAIGN_ROUTE[1].nameKey) })));
             expect(items[act2 + 1]).toBe(run);
 
@@ -2384,7 +2400,7 @@ describe('SetOutDialogComponent', () => {
             const tiny = row(/tiny woods/i);
             expect(badgeKeys(tiny)).toEqual(['next', 'requests']);
             expect(tiny.querySelector('[data-set-out-badge="requests"] [aria-hidden="true"]')!.textContent).toBe('▤1');
-            // ★ Cleared is not drawn, but the row's name still says it.
+            // ✓ Cleared is not drawn, but the row's name still says it.
             expect(tiny.querySelector('[data-set-out-badge="cleared"]')).toBeNull();
             expect(tiny.querySelector('[data-set-out-badges-more]')!.textContent).toBe(enText('set_out.row.cleared'));
             expect(tiny.textContent).toContain(enText('set_out.row.cleared'));
@@ -2922,6 +2938,172 @@ describe('SetOutDialogComponent', () => {
             expect(section.querySelector('app-set-out-wildlife')).toBeNull();
             expect(section.querySelector('[data-fact="boss"]')).not.toBeNull();
             expect(pane().textContent).not.toContain(enText('set_out.wildlife.loading'));
+        });
+    });
+
+    describe('favorites: a star on each dungeon and a tab for the starred (owner 2026-12-24)', () => {
+        const star = (id: string) => pane().querySelector<HTMLButtonElement>(`[data-set-out-star="${id}"]`);
+        const hasFavoritesTab = () => tabs().some(b => b.textContent?.includes(enText('set_out.tab.favorites.name')));
+        const names = () => rowButtons().map(b => b.querySelector('.name')!.textContent!.trim());
+        const THUNDER = DUNGEON_REGISTRY.find(d => d.id === 'mt-thunder')!;
+        let restoreLayout: (() => void) | null = null;
+        afterEach(() => {
+            restoreLayout?.();
+            restoreLayout = null;
+        });
+
+        it('a press stars the place: filled, pressed, named, in the save; it neither enters nor opens anything', async () => {
+            const { closed } = await openFree();
+            const button = star(TINY_WOODS.id)!;
+            expect(button.getAttribute('aria-pressed')).toBe('false');
+            expect(button.getAttribute('aria-label')).toBe('Favorite: Tiny Woods');
+            expect(button.textContent!.trim()).toBe('☆');
+            expect(hasFavoritesTab()).toBe(false);
+
+            button.click();
+            await settle();
+            expect(star(TINY_WOODS.id)!.getAttribute('aria-pressed')).toBe('true');
+            expect(star(TINY_WOODS.id)!.getAttribute('aria-label')).toBe('Favorite: Tiny Woods');
+            expect(star(TINY_WOODS.id)!.textContent!.trim()).toBe('★');
+            expect(starred).toEqual(new Set([TINY_WOODS.id]));
+            expect(markDirty).toHaveBeenCalledTimes(1);
+            expect(hasFavoritesTab()).toBe(true);
+            expect(closed).not.toHaveBeenCalled();
+
+            star(TINY_WOODS.id)!.click();
+            await settle();
+            expect(starred.size).toBe(0);
+            expect(hasFavoritesTab()).toBe(false);
+        });
+
+        it('the Favorites tab lists the starred places of every region, and Enter! sets out from it', async () => {
+            unlockAll = true;
+            const far = DUNGEON_REGISTRY.find(d => placementFor(d.id)?.regionId !== 'the-hometown-wilds')!;
+            starred = new Set([far.id, THUNDER.id]);
+            const { closed } = await openFree();
+            tab('set_out.tab.favorites.name').click();
+            await settle();
+            expect(names()).toEqual([THUNDER.displayName, far.displayName]);
+            expect(chip('requests')).toBeNull();
+            row(new RegExp(THUNDER.displayName, 'i')).click();
+            await settle();
+            expect(detailTitle()).toBe(THUNDER.displayName);
+            enterButton().click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith(THUNDER);
+        });
+
+        it('taking a star off there moves focus to the next row, and after the last one to the tab, which stays', async () => {
+            unlockAll = true;
+            starred = new Set([TINY_WOODS.id, THUNDER.id]);
+            await openFree();
+            tab('set_out.tab.favorites.name').click();
+            await settle();
+            star(TINY_WOODS.id)!.focus();
+            star(TINY_WOODS.id)!.click();
+            await settle();
+            expect(names()).toEqual([THUNDER.displayName]);
+            expect(document.activeElement).toBe(rowButtons()[0]);
+
+            star(THUNDER.id)!.focus();
+            star(THUNDER.id)!.click();
+            await settle();
+            expect(selectedTab().textContent).toContain(enText('set_out.tab.favorites.name'));
+            expect(document.activeElement).toBe(selectedTab());
+            expect(pane().querySelector('.places .empty')!.textContent).toBe(enText('set_out.empty.favorites'));
+            // Said once: not again in the detail beside it.
+            expect(pane().querySelector('app-set-out-detail')!.textContent).not.toContain(enText('set_out.empty.favorites'));
+
+            // Left with nothing in it, the tab goes.
+            tab('set_out.tab.free.name').click();
+            await settle();
+            expect(hasFavoritesTab()).toBe(false);
+        });
+
+        it("keyboard and pad: Right from a row is its star, Left is back on the row; only the cursor row's star is a Tab stop", async () => {
+            restoreLayout = makeElementsVisible();
+            unlockAll = true;
+            await openFree();
+            row(/tiny woods/i).focus();
+            await settle();
+            expect([...pane().querySelectorAll('[data-set-out-star][tabindex="0"]')]).toEqual([star(TINY_WOODS.id)]);
+            key('ArrowRight');
+            expect(document.activeElement).toBe(star(TINY_WOODS.id));
+            key('ArrowLeft');
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            pad('pmdDialogRight', 'down');
+            pad('pmdDialogRight', 'up');
+            expect(document.activeElement).toBe(star(TINY_WOODS.id));
+            // Down goes on along the list from the star.
+            key('ArrowDown');
+            await settle();
+            expect(document.activeElement).toBe(rowButtons()[1]);
+        });
+
+        it('on a phone a star does not open the detail page', async () => {
+            const { ref } = await openFree();
+            ref.componentInstance!['layout'].set('narrow');
+            await settle();
+            star(TINY_WOODS.id)!.click();
+            await settle();
+            expect(page()).toBe('list');
+            expect(starred).toEqual(new Set([TINY_WOODS.id]));
+        });
+
+        it('a shut place has no star; one starred before it shut keeps it, to be taken off', async () => {
+            starred = new Set([THUNDER.id]);
+            await openFree();
+            expect(rowButtons().filter(b => b.classList.contains('locked')).length).toBeGreaterThan(1);
+            expect([...pane().querySelectorAll('[data-set-out-star]')].map(el => el.getAttribute('data-set-out-star'))).toEqual([
+                TINY_WOODS.id,
+                THUNDER.id,
+            ]);
+            // Its name stays unsaid, as on its row.
+            expect(star(THUNDER.id)!.getAttribute('aria-label')).toBe('Favorite: ???');
+        });
+
+        it('the Pit, the raid and the seeded runs have none', async () => {
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            expect(rowButtons().length).toBeGreaterThan(0);
+            expect(pane().querySelector('[data-set-out-star]')).toBeNull();
+        });
+
+        it('a write that fails puts the star back and is reported', async () => {
+            starWrite = async () => Promise.reject(new Error('disk full'));
+            await openFree();
+            star(TINY_WOODS.id)!.click();
+            await settle();
+            expect(star(TINY_WOODS.id)!.getAttribute('aria-pressed')).toBe('false');
+            expect(reported).toHaveBeenCalledWith('SetOutDialog.toggleFavorite', expect.any(Error));
+            expect(markDirty).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('what kind of place it is (owner 2026-12-24)', () => {
+        const kind = () => pane().querySelector('[data-set-out-place-kind]');
+
+        it('a place says its kind right over its Materials; a shut one says nothing', async () => {
+            await openFree();
+            row(/tiny woods/i).click();
+            await settle();
+            expect(kind()!.textContent).toBe('Kind of place: forest');
+            expect(kind()!.nextElementSibling).toBe(detailSection('materials'));
+            rowButtons().find(b => b.classList.contains('locked'))!.click();
+            await settle();
+            expect(kind()).toBeNull();
+        });
+
+        it("the raid says its source dungeon's; the Pit and the seeded runs none", async () => {
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            for (const event of ['pit', 'raid', 'daily', 'weekly']) {
+                rowButtons().find(b => b.getAttribute('data-kind') === event)!.click();
+                await settle();
+                expect(kind()?.textContent ?? null, event).toBe(event === 'raid' ? 'Kind of place: forest' : null);
+            }
         });
     });
 

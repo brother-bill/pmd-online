@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -26,6 +27,7 @@ function mount(opts: { scene?: string; now?: Date; alwaysDaytime?: boolean; game
     const listeners = new Set<() => void>();
     const dialogOpen = signal(false);
     const corners = signal(false);
+    const upright = signal(false);
     const lighting = {
         now: () => now,
         profile: (authored: object) => ({ ...authored, alwaysDaytime: opts.alwaysDaytime === true }),
@@ -39,6 +41,7 @@ function mount(opts: { scene?: string; now?: Date; alwaysDaytime?: boolean; game
         providers: [
             { provide: SceneService, useValue: { currentScene: scene } },
             { provide: TouchDeckService, useValue: { corners } },
+            { provide: TouchDeviceService, useValue: { isPortraitTouch: upright } },
             { provide: TownLightingService, useValue: lighting },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: DialogService, useValue: { hasOpenDialogs: dialogOpen } },
@@ -48,7 +51,7 @@ function mount(opts: { scene?: string; now?: Date; alwaysDaytime?: boolean; game
     fixture.detectChanges();
     const el = () => fixture.nativeElement.querySelector('[data-testid="hub-clock"]') as HTMLElement | null;
     return {
-        fixture, scene, el, listeners, dialogOpen, corners,
+        fixture, scene, el, listeners, dialogOpen, corners, upright,
         setNow: (next: Date) => { now = next; },
     };
 }
@@ -166,6 +169,47 @@ describe('HubClockComponent', () => {
 
         fixture.destroy();
         expect(frames.size).toBe(0);
+    });
+
+    it('on an upright phone takes the left corner while a picture is under the right one, and never swaps back over it', () => {
+        const frames = new Set<() => void>();
+        const game = {
+            canvas: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+            scale: { displayScale: { x: 1, y: 1 } },
+            events: { on: (_event: string, fn: () => void) => void frames.add(fn), off: (_event: string, fn: () => void) => void frames.delete(fn) },
+        };
+        const { el, fixture, upright } = mount({ game });
+        const panel = el()!;
+        const far = () => panel.classList.contains('far-corner');
+        Object.defineProperty(panel, 'offsetParent', { value: { getBoundingClientRect: () => ({ left: 0, right: 400 }) } });
+        panel.getBoundingClientRect = () => ({ ...(far() ? { left: 10, right: 190 } : { left: 210, right: 390 }), top: 10, bottom: 80 }) as DOMRect;
+        const frame = () => {
+            for (const fn of frames) fn();
+            fixture.detectChanges();
+        };
+        const banner = { left: 215, top: 20, width: 20, height: 30 };
+        const release = claimHudClearance({ game, cameras: { main: { zoom: 1, worldView: { x: 0, y: 0 } } } }, () => banner, 'sight');
+        frame();
+        // A desktop or a phone on its side keeps its corner.
+        expect(far()).toBe(false);
+        upright.set(true);
+        for (let i = 0; i < 3; i++) {
+            frame();
+            expect(far()).toBe(true);
+            // A picture is not a line being said: the panel stays readable.
+            expect(panel.classList.contains('stepped-aside')).toBe(false);
+        }
+        // Under both corners: no better place, so it stays in its own.
+        banner.left = 100;
+        banner.width = 150;
+        frame();
+        expect(far()).toBe(false);
+        banner.left = 215;
+        frame();
+        expect(far()).toBe(true);
+        release();
+        frame();
+        expect(far()).toBe(false);
     });
 
     it('is a readout: nothing focusable, no live region', () => {

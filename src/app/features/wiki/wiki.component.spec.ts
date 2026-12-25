@@ -1,15 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { NEVER } from 'rxjs';
 import { onTestFinished } from 'vitest';
-import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SEARCH_LIMIT, WikiComponent } from './wiki.component';
-import { WIKI_SECTIONS } from './wiki.content';
+import { MOVE_TYPE_LINKS, WIKI_SECTIONS } from './wiki.content';
 import { DUNGEON_MYSTERY_URL, FLOOR_GENERATION_ROWS, FLOOR_GENERATION_SECTION_ID, floorGenerationBands } from './lib/floor-generation';
 import { boardDepthLines } from './lib/board-depth';
 import { WIKI_MEDIA } from './wiki-media';
 import { WikiVotesService } from './wiki-votes/wiki-votes.service';
 import { searchWiki } from './lib/wiki-search';
+import { WikiMoveLearnersService } from './move-list/move-learners.service';
 import { PatchNotesService } from './wiki-patch-notes/patch-notes.service';
 import { keyEchoTranslation } from '../../../testing/fakes/translation';
 import { PlantingGuideService } from '../home/services/planting-guide.service';
@@ -386,6 +389,17 @@ describe('WikiComponent', () => {
         // An echoed key is followed by its params.
         expect([...lists[0].children].map(li => li.textContent?.split(' ')[0])).toEqual(boardDepthLines().map(line => line.key));
     }, RENDER_TIMEOUT_MS);
+    it('leads the Moves section with a named row of links to the 18 type pages, in the player\'s language', () => {
+        const row = page.querySelector<HTMLElement>('main > section[aria-labelledby="moves"] > .summary + .keyed-links')!;
+        expect(row.getAttribute('lang')).toBe('en');
+        expect(row.querySelector('p')?.textContent).toBe('story.wiki.moveTypes.title');
+        expect(row.querySelector('ul')?.getAttribute('aria-label')).toBe('story.wiki.moveTypes.title');
+        const links = [...row.querySelectorAll('a')];
+        // The key-echo translation: each label is the key it was read from.
+        expect(links.map(a => [a.textContent, a.getAttribute('href')])).toEqual(MOVE_TYPE_LINKS.links.map(link => [link.label.key, link.href]));
+        expect(links.every(a => a.getAttribute('target') === null)).toBe(true);
+        expect(page.querySelectorAll('.keyed-links')).toHaveLength(1);
+    }, RENDER_TIMEOUT_MS);
     it('owns same-page hash scrolling through its own hash listener', async () => {
         const originalUrl = location.href;
         history.replaceState(null, '', '/wiki');
@@ -451,6 +465,43 @@ describe('WikiComponent', () => {
                 link.remove();
             }
         } finally { fixture.destroy(); }
+    }, RENDER_TIMEOUT_MS);
+
+    it('opens the move a link names, on /wiki and in the Journal, and goes to it unless the reader has moved on', async () => {
+        const originalUrl = location.href;
+        onTestFinished(() => history.replaceState(null, '', originalUrl));
+        for (const [embedded, leaves] of [[false, false], [true, false], [false, true]]) {
+            const label = `${embedded ? 'in the Journal' : 'on /wiki'}${leaves ? ', left' : ''}`;
+            TestBed.resetTestingModule();
+            await TestBed.configureTestingModule({
+                imports: [WikiComponent],
+                providers: [
+                    ...stubs,
+                    { provide: TranslateService, useValue: { onLangChange: NEVER } },
+                    { provide: WikiMoveLearnersService, useValue: { species: async () => [], load: async () => new Map() } },
+                ],
+            }).compileComponents();
+            history.replaceState(null, '', embedded ? '/' : '/wiki#moves?move=flamethrower');
+            const fixture = TestBed.createComponent(WikiComponent);
+            drawOnly(fixture, 'moves');
+            if (embedded) {
+                fixture.componentRef.setInput('embedded', true);
+                fixture.componentRef.setInput('section', 'moves?move=flamethrower');
+            }
+            const root: HTMLElement = fixture.nativeElement;
+            document.body.append(root);
+            fixture.detectChanges(); await fixture.whenStable();
+            // The section first: the list is still on its way.
+            expect(document.activeElement, label).toBe(root.querySelector('#moves'));
+            if (leaves) root.querySelector<HTMLElement>('#wiki-top')!.focus();
+            const [list] = await fixture.getDeferBlocks();
+            await list.render(DeferBlockState.Complete);
+            fixture.detectChanges(); await fixture.whenStable();
+            const move = root.querySelector<HTMLElement>('#moves-list-flamethrower')!;
+            expect(move.getAttribute('aria-expanded'), label).toBe('true');
+            expect(document.activeElement, label).toBe(leaves ? root.querySelector('#wiki-top') : move);
+            fixture.destroy();
+        }
     }, RENDER_TIMEOUT_MS);
 
     it('scrolls an embedded reader only in its declared parent region and releases hash listeners', async () => {
@@ -536,6 +587,23 @@ describe('embedded Journal wiki', () => {
         expect([...root.querySelectorAll('h3')].find(heading => heading.textContent?.includes('story.journal.coop_title'))?.getAttribute('lang')).toBe('en');
         fixture.destroy();
     }, 30_000);
+
+    it('opens a type\'s page beside the game, never over it', () => {
+        TestBed.configureTestingModule({ imports: [WikiComponent], providers: [
+            { provide: TranslationService, useValue: keyEchoTranslation() },
+        ] });
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.componentRef.setInput('embedded', true);
+        drawOnly(fixture, 'moves');
+        fixture.detectChanges();
+        const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.keyed-links a')];
+        expect(links).toHaveLength(18);
+        for (const link of links) {
+            expect(link.getAttribute('target')).toBe('_blank');
+            expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+        }
+        fixture.destroy();
+    });
 
     it('offers the planting guide under the time-lapse, in the Journal only (#4607)', async () => {
         const guide = { show: vi.fn() };

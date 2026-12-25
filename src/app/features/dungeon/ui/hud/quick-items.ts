@@ -10,6 +10,10 @@ import type { InputBindingsService } from '../../../../core/services/input/input
 /** Cells in one row of the bar's grid (doc 69 §3 [I]: 2x4), and on an upright phone a page (one row). */
 export const QUICK_SLOT_COLUMNS = 4;
 
+/** A page of four: an upright phone's one row, and a bar short of room's two rows of `HALF_COLUMNS`. */
+export const HALF_PAGE = 4;
+export const HALF_COLUMNS = 2;
+
 /**
  * What a cell of the strip is (#6105, doc 69 D13):
  * - `filled`: an item the player put there, with some in the bag (or only

@@ -13,6 +13,10 @@ import {
     nextMinimapSize,
     parseDungeonHudPrefs,
     resolveDungeonHudPrefs,
+    SNUG_HUD_FOLDS,
+    isSnugHudFold,
+    parseSnugHudFolds,
+    type SnugHudFolds,
 } from './dungeon-hud-prefs';
 import { type ChatLayout, parseChatLayout } from './chat-layout-prefs';
 
@@ -29,6 +33,8 @@ interface StoredSettings {
     language?: GameLanguage;
     /** Only the dungeon HUD choices the player made (doc 69 §3.1). */
     dungeonHud?: Partial<DungeonHudPrefs>;
+    /** The folds chosen while the HUD was short of room (`SNUG_HUD_FOLDS`). */
+    dungeonHudSnug?: Partial<SnugHudFolds>;
     /** Absent until the player picks one — see `readLogAloud`. */
     readLogAloud?: ReadLogAloud;
     /** Absent until the player picks Always — see `onScreenControls`. */
@@ -157,6 +163,7 @@ export class UiSettingsService {
     private readonly _alwaysDaytime = signal(false);
     private readonly _language = signal<GameLanguage | undefined>(undefined);
     private readonly _dungeonHud = signal<Partial<DungeonHudPrefs>>({});
+    private readonly _dungeonHudSnug = signal<Partial<SnugHudFolds>>({});
     private readonly situationalHud = signal<Partial<DungeonHudPrefs>>({});
     private readonly _readLogAloud = signal<ReadLogAloud>(READ_LOG_ALOUD_DEFAULT);
     private readonly _onScreenControls = signal<OnScreenControls>(ON_SCREEN_CONTROLS_DEFAULT);
@@ -294,6 +301,7 @@ export class UiSettingsService {
                     this._language.set(stored.language);
                 }
                 this._dungeonHud.set(parseDungeonHudPrefs(stored.dungeonHud));
+                this._dungeonHudSnug.set(parseSnugHudFolds(stored.dungeonHudSnug));
                 if (isReadLogAloud(stored.readLogAloud)) {
                     this._readLogAloud.set(stored.readLogAloud);
                     this.readLogAloudChosen = true;
@@ -412,9 +420,13 @@ export class UiSettingsService {
         this.persist();
     }
 
-    /** The effective dungeon HUD prefs for this layout (doc 69 §3.1). */
-    dungeonHudPrefs(phone: boolean): DungeonHudPrefs {
-        return resolveDungeonHudPrefs({ ...this.situationalHud(), ...this._dungeonHud() }, phone);
+    /**
+     * The effective dungeon HUD prefs for this layout (doc 69 §3.1). `snug`
+     * is a HUD short of room (`PhoneLayoutService.snug`): its folds are its own.
+     */
+    dungeonHudPrefs(phone: boolean, snug = false): DungeonHudPrefs {
+        const prefs = resolveDungeonHudPrefs({ ...this.situationalHud(), ...this._dungeonHud() }, phone);
+        return snug ? { ...prefs, ...SNUG_HUD_FOLDS, ...this._dungeonHudSnug() } : prefs;
     }
 
     /**
@@ -435,8 +447,11 @@ export class UiSettingsService {
     }
 
     /** Fold or unfold one panel (the toolbar buttons, P / L / J). */
-    toggleDungeonHudFold(panel: HudFoldPanel, phone: boolean): void {
-        this.setDungeonHud(panel, flipFold(this.dungeonHudPrefs(phone)[panel]));
+    toggleDungeonHudFold(panel: HudFoldPanel, phone: boolean, snug = false): void {
+        const next = flipFold(this.dungeonHudPrefs(phone, snug)[panel]);
+        if (!snug || !isSnugHudFold(panel)) return this.setDungeonHud(panel, next);
+        this._dungeonHudSnug.update(chosen => ({ ...chosen, [panel]: next }));
+        this.persist();
     }
 
     /** Small → large → hidden → small (the map button, M, pad View). */
@@ -465,6 +480,7 @@ export class UiSettingsService {
                     ...(this.motionChosen ? { reduceMotion: this._reduceMotion() } : {}),
                     ...(this._language() ? { language: this._language() } : {}),
                     ...(Object.keys(this._dungeonHud()).length > 0 ? { dungeonHud: this._dungeonHud() } : {}),
+                    ...(Object.keys(this._dungeonHudSnug()).length > 0 ? { dungeonHudSnug: this._dungeonHudSnug() } : {}),
                     ...(this.readLogAloudChosen ? { readLogAloud: this._readLogAloud() } : {}),
                     // Written only off the default: an untouched install should
                     // not carry a copy of Auto.

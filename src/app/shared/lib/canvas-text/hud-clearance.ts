@@ -55,8 +55,16 @@ interface GameLike {
     };
 }
 
+/**
+ * What a claim is for: a `line` somebody is saying (the readout leaves until
+ * it is gone), or a `sight`, a picture that hangs there for the whole visit
+ * (the Guild's banner in the hall), which a readout takes another place for.
+ */
+export type ClearanceKind = 'line' | 'sight';
+
 interface Claim {
     scene: SceneLike;
+    kind: ClearanceKind;
     box: () => WorldBox | null;
 }
 
@@ -73,10 +81,10 @@ function gameOfScene(scene: SceneLike): unknown {
  * Keep DOM readouts off `box` (world px, read live each frame) while the
  * claim stands. Returns the release; releasing twice is harmless.
  */
-export function claimHudClearance(scene: unknown, box: () => WorldBox | null): () => void {
+export function claimHudClearance(scene: unknown, box: () => WorldBox | null, kind: ClearanceKind = 'line'): () => void {
     const game = gameOfScene(scene as SceneLike);
     if (!game || typeof game !== 'object') return () => undefined;
-    const claim: Claim = { scene: scene as SceneLike, box };
+    const claim: Claim = { scene: scene as SceneLike, kind, box };
     let set = claims.get(game);
     if (!set) {
         set = new Set();
@@ -92,10 +100,10 @@ export function hudClearanceCount(game: unknown): number {
 }
 
 /**
- * Every claimed box on `game` that is on screen now, in viewport CSS px.
+ * Every box claimed for `kind` on `game` that is on screen now, in viewport CSS px.
  * A claim on a scene that is asleep or hidden is not on screen.
  */
-export function clearanceBoxes(game: unknown): ScreenBox[] {
+export function clearanceBoxes(game: unknown, kind: ClearanceKind = 'line'): ScreenBox[] {
     if (!game || typeof game !== 'object') return [];
     const set = claims.get(game);
     if (!set || set.size === 0) return [];
@@ -106,7 +114,8 @@ export function clearanceBoxes(game: unknown): ScreenBox[] {
     const canvas = g.canvas?.getBoundingClientRect();
     if (!canvas) return [];
     const boxes: ScreenBox[] = [];
-    for (const { scene, box } of set) {
+    for (const { scene, kind: claimed, box } of set) {
+        if (claimed !== kind) continue;
         if (scene.sys?.isActive?.() === false || scene.sys?.isVisible?.() === false) continue;
         const camera = scene.cameras?.main;
         const view = camera?.worldView;

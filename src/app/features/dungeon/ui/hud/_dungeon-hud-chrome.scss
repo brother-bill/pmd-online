@@ -233,6 +233,9 @@ $member-indent: $member-face-lead - $member-face;
 // sized as a touch target: 44px drew 17px tall on a portrait phone.
 $member-face-compact-lead: 60px;
 $member-face-compact: 34px;
+// The leader's face in a one-line head, and a teammate's on a small card
+// (party-fit.ts): both beside one line of text.
+$member-face-line: 36px;
 // The panel's widths, expanded and collapsed, design px.
 $side-width: 340px;
 $side-width-compact: 84px;

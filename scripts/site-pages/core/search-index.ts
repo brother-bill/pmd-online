@@ -13,7 +13,8 @@
  * text, and the start of its body as plain text, capped at
  * {@link EXCERPT_CHARS}. A page that asks for it (`SitePage.searchRows`: the
  * moves of each type) also has the name of every table row, since the start
- * of its body holds only the first few.
+ * of its body holds only the first few, but not of a row whose name links to a
+ * page of its own: that page is the result.
  *
  * Left out: the search page itself, and any page under `/es/` or `/ja/` (the
  * index is English only; the static site has no translated pages yet).
@@ -59,6 +60,8 @@ export interface SearchEntry {
     text: string;
     /** Each table row's `[id, name]`, in page order, on a page that lists its rows (`SitePage.searchRows`). */
     rows?: [id: string, name: string][];
+    /** A page found by its h1 the way a row is by its name (`SitePage.searchByName`). */
+    byName?: true;
 }
 
 /** The file the build writes. */
@@ -140,8 +143,8 @@ const MAIN_PREFIX_CHARS = 6_144;
 /** A table row with an id, up to the end of the heading cell that names it. */
 const NAMED_ROW = /<tr\b[^>]*\sid="[^"]*"[^>]*>\s*<th\b[^>]*\sscope="row"[^>]*>[\s\S]*?<\/th>/g;
 
-/** One page's entry, read from its rendered HTML, with its table rows' names when `rows` asks for them. */
-export function searchEntry(path: string, html: string, options: { rows?: boolean } = {}): SearchEntry {
+/** One page's entry, read from its rendered HTML, with its table rows' names when `rows` asks for them, and marked `byName` when asked. */
+export function searchEntry(path: string, html: string, options: { rows?: boolean; byName?: boolean } = {}): SearchEntry {
     const main = /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? '';
     const head = [/<title>[\s\S]*?<\/title>/.exec(html)?.[0] ?? '', /<meta\s+name="description"[^>]*>/.exec(html)?.[0] ?? ''].join('');
     // Every h2 of the page, but not one in a dialog or a template, which no
@@ -149,7 +152,9 @@ export function searchEntry(path: string, html: string, options: { rows?: boolea
     const h2s = [...main.replace(/<(dialog|template)\b[\s\S]*?<\/\1>/g, '').matchAll(/<h2\b[^>]*>[\s\S]*?<\/h2>/g)]
         .map(match => match[0])
         .join('');
-    const named = options.rows ? [...main.matchAll(NAMED_ROW)].map(match => `${match[0]}</tr>`).join('') : '';
+    const named = options.rows
+        ? [...main.matchAll(NAMED_ROW)].filter(match => !/<a\b/.test(match[0])).map(match => `${match[0]}</tr>`).join('')
+        : '';
     const read = (body: string) => {
         const doc = parseHtml(`<!DOCTYPE html><html lang="en"><head>${head}</head><body><div>${h2s}<table>${named}</table></div><main>${body}</main></body></html>`);
         try {
@@ -174,6 +179,7 @@ export function searchEntry(path: string, html: string, options: { rows?: boolea
                 headings,
                 text: plainText(mainElement),
                 ...(rows.length > 0 ? { rows } : {}),
+                ...(options.byName ? { byName: true as const } : {}),
             };
         } finally {
             releaseHtml(doc);

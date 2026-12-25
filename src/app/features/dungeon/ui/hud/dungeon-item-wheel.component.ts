@@ -6,6 +6,7 @@ import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@si
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
@@ -279,6 +280,7 @@ export class DungeonItemWheelComponent {
     private readonly store = inject(DungeonTurnStore);
     private readonly quickSlots = inject(QuickSlotsService);
     private readonly dialogService = inject(DialogService);
+    private readonly layout = inject(PhoneLayoutService);
     private readonly pageOwners = inject(PageOwnerService);
     private readonly uiSfx = inject(UiSfxService);
     private readonly gamepad = inject(LibGamepadService);
@@ -467,19 +469,25 @@ export class DungeonItemWheelComponent {
     };
 
     /** Open only when the player can act, and never over the move wheel. */
+    /** At the largest text size the log steps aside for the eight cards (`PhoneLayoutService.logAway`). */
+    private setOpen(open: boolean): void {
+        this.open.set(open);
+        this.layout.setItemWheelUp(open);
+    }
+
     private tryOpen(): void {
         if (this.open()) return;
         if (!this.store.dungeonActive() || !this.store.isPlayerTurn()) return;
         if (this.store.groundMenuOpen() || this.store.hudFocusActive() || this.dialogService.hasOpenDialogs()) return;
         if (this.store.moveWheelOpen()) return;
         this.picked = false;
-        this.open.set(true);
+        this.setOpen(true);
         this.hold();
         this.playSound('menuSelect');
     }
 
     private close(): void {
-        this.open.set(false);
+        this.setOpen(false);
         this.handingOver.set(false);
         this.release();
     }
@@ -507,7 +515,7 @@ export class DungeonItemWheelComponent {
         if (!cell) return;
         this.picked = true;
         this.playSound(cell.kind === 'spent' ? 'menuCancel' : 'menuConfirm');
-        this.open.set(false);
+        this.setOpen(false);
         queueMicrotask(() => {
             // The ground menu refuses while the flag is up: clear it first.
             this.release();

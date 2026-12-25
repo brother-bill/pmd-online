@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { after, test } from 'node:test';
-import { buildSite, compilePageScript, loadPages, main, pageScriptPath, resolveOutDir, STYLESHEET_SOURCE, stylesheetPath } from './build.ts';
+import { buildSite, compilePageScript, loadPages, main, pageDataPath, pageScriptPath, resolveOutDir, STYLESHEET_SOURCE, stylesheetPath } from './build.ts';
 import { moveFacts } from '../../../src/app/features/wiki/lib/move-facts.ts';
-import { moveHref } from '../pages/moves/page.ts';
+import { moveHref, movePath } from '../pages/moves/page.ts';
 import { search } from '../pages/search/search.ts';
 import { htmlLinks, parseHtml, textLinks } from './check.ts';
 import { budgetProblems, isIndexedPath, kib, type SearchIndex } from './search-index.ts';
@@ -82,12 +82,15 @@ test('the real pages build into a fixture build and pass the check, leaving the 
     assert.ok(!indexed.includes(SEARCH_PATH), 'the search page is not in its own index');
     assert.deepEqual(new Set(indexed), new Set(result.pages.map(page => page.path).filter(path => isIndexedPath(path, SEARCH_PATH))));
     // Every move's name, typed into the search, lists that move first, by its
-    // name, and opens its row on its type's page (doc 101 §8 ticket 1). So
-    // does the name with its spaces and hyphens left out.
+    // name, and opens its own page, or its row on its type's page when it has
+    // none (doc 101 §8 tickets 1 and 8). So does the name with its spaces and
+    // hyphens left out.
+    const written = new Set(indexed);
     for (const typed of [(name: string) => name, (name: string) => name.replace(/[\s-]+/g, '')]) {
         const lost = moveFacts().filter(move => {
             const [best] = search(indexPages, typed(move.name));
-            return best?.href !== moveHref(move) || best.row !== move.name;
+            const own = written.has(movePath(move));
+            return best?.href !== (own ? movePath(move) : moveHref(move)) || (own ? best.page.h1 : best.row) !== move.name;
         });
         assert.deepEqual(lost.map(move => typed(move.name)), [], 'moves the search does not find by name');
     }
@@ -172,6 +175,40 @@ test('a page script is written once, hashed and stripped of types, loaded by eve
     for (const path of ['/wiki/a/', '/wiki/b/']) {
         assert.match(readFileSync(join(outDir, path, 'index.html'), 'utf8'), new RegExp(`<script type="module" src="${scripts[0].replaceAll('.', '\\.')}"></script>`));
     }
+});
+
+/** A pages/ folder of one module whose pages each have a data file of the given name. */
+function dataPagesDir(names: string[]): string {
+    const dir = tmp();
+    mkdirSync(join(dir, 'data'));
+    writeFileSync(
+        join(dir, 'data', 'page.ts'),
+        `import { html } from '${htmlModule}';\nexport function pages() { return ${JSON.stringify(names)}.map((name, n) => ({ path: '/wiki/d' + n + '/', title: 'Page with data ' + n + ' title', description: 'Page with data ' + n + ': a description long enough for the rule, with a few more words.', h1: 'H', body: site => html\`<p>\${site.data}</p>\`, data: { name, json: async () => ({ n }) } })); }\n`,
+    );
+    return dir;
+}
+
+test("a page's data file is written once, hashed, and only that page is told its path; a stale one is removed", async () => {
+    const outDir = build();
+    mkdirSync(join(outDir, 'static'));
+    writeFileSync(join(outDir, 'static/who-learns.000000000000.json'), 'old');
+    const result = await buildSite({ outDir, pagesDir: dataPagesDir(['who-learns', 'who']), sitemapSeed: null, spaTargets: { '/': [] } });
+    assert.deepEqual(result.problems, []);
+    const paths = [pageDataPath('who-learns', '{"n":0}\n'), pageDataPath('who', '{"n":1}\n')];
+    assert.match(paths[0], /^\/static\/who-learns\.[0-9a-f]{12}\.json$/);
+    assert.deepEqual(result.written.filter(file => file.endsWith('.json')), paths);
+    assert.ok(!existsSync(join(outDir, 'static/who-learns.000000000000.json')));
+    paths.forEach((path, n) => {
+        assert.deepEqual(JSON.parse(readFileSync(join(outDir, path), 'utf8')), { n });
+        assert.ok(readFileSync(join(outDir, `wiki/d${n}/index.html`), 'utf8').includes(`<p>${path}</p>`));
+    });
+});
+
+test('a data file name that is taken, or is not a plain one, is an error', async () => {
+    const options = { outDir: build(), sitemapSeed: null, spaTargets: { '/': [] } };
+    await assert.rejects(buildSite({ ...options, pagesDir: dataPagesDir(['same', 'same']) }), /"same" is taken/);
+    await assert.rejects(buildSite({ ...options, pagesDir: dataPagesDir(['search-index']) }), /"search-index" is taken/);
+    await assert.rejects(buildSite({ ...options, pagesDir: dataPagesDir(['No.Dots']) }), /is not a data file name/);
 });
 
 test('a page script that imports anything is refused: it is loaded alone', () => {

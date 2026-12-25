@@ -8,7 +8,7 @@ const NONE: RowBadgeState = { next: false, nextSpoken: NEXT, storyWaits: false, 
 
 /**
  * A row's badges (#6365 item 2): at most two, in the order ⚑ Next, ✦ Story
- * waits, ▤ requests (story quests + board + taken as ONE count), ★ Cleared.
+ * waits, ▤ requests (story quests + board + taken as ONE count), ✓ Cleared.
  */
 describe('rowBadges', () => {
     it('the order is Next, Story waits, Requests, Cleared, and the cap is two', () => {
@@ -62,7 +62,7 @@ describe('rowBadges', () => {
         expect(byKey['next']).toMatchObject({ glyph: '⚑', text: t('set_out.row.story_next_short'), spoken: NEXT });
         expect(byKey['story']).toMatchObject({ glyph: '✦', text: '', spoken: t('set_out.row.beacon') });
         expect(byKey['requests']).toMatchObject({ glyph: '▤', text: '3' });
-        expect(byKey['cleared']).toMatchObject({ glyph: '★', text: '', spoken: t('set_out.row.cleared') });
+        expect(byKey['cleared']).toMatchObject({ glyph: '✓', text: '', spoken: t('set_out.row.cleared') });
         for (const badge of [...shown, ...more]) expect(badge.spoken).not.toBe('');
     });
 

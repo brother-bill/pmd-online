@@ -22,6 +22,7 @@ import {
     defaultStoryLine,
     eventItems,
     eventKindsPresent,
+    favoriteItems,
     freeItems,
     regionStrip,
     regionVisit,
@@ -71,6 +72,25 @@ function context(overrides: Partial<SetOutListContext> = {}, rows: Partial<GateR
         ...overrides,
     };
 }
+
+describe('favorites (owner 2026-12-24)', () => {
+    it('nothing starred lists nothing', () => {
+        expect(favoriteItems(context())).toEqual([]);
+        expect(favoriteItems(context({ favorites: new Set() }))).toEqual([]);
+    });
+
+    it('the starred places of every region, flat, in the registry’s order whatever order they were starred in', () => {
+        const far = DUNGEON_REGISTRY.find(def => placementFor(def.id)?.regionId !== placementFor(TINY.id)?.regionId)!;
+        const items = favoriteItems(context({ favorites: new Set([far.id, TINY.id, 'moon-cellar']) }));
+        expect(items.map(entry => entry.id)).toEqual([TINY.id, far.id]);
+        expect(items.every(entry => entry.depth === 0 && entry.required === null)).toBe(true);
+    });
+
+    it('the region picked on the strip and "Has requests" leave it alone', () => {
+        const ctx = context({ favorites: new Set([TINY.id]), scopeRegion: REGIONS[1].id, noticesOnly: true });
+        expect(favoriteItems(ctx).map(entry => entry.id)).toEqual([TINY.id]);
+    });
+});
 
 describe('set out rows', () => {
     it('Story: four acts; the current one is open with its places, required ones marked', () => {

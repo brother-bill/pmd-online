@@ -412,3 +412,16 @@ describe('the move cards show each move’s rank (doc 87 §7; player request 202
         }
     });
 });
+
+describe('the cards two by two, in a bar short of room (#7763)', () => {
+    it('keeps every card, its key and its whole name', () => {
+        const view = render([TACKLE, { ...TACKLE, name: 'Growl', currentPp: 0 }]);
+        const names = () => [1, 2, 3, 4].map(slot => view.card(slot).getAttribute('aria-label') ?? view.card(slot).textContent?.trim());
+        const before = names();
+        view.fixture.componentRef.setInput('paired', true);
+        view.fixture.detectChanges();
+        expect(view.host.classList).toContain('paired');
+        expect(names()).toEqual(before);
+        expect(view.card(2).querySelector('.state')?.textContent).toBe('No PP');
+    });
+});

@@ -485,9 +485,23 @@ export class HudDockComponent {
         const destroyRef = inject(DestroyRef);
         const publish = () => this.publish(host);
 
+        let observer: ResizeObserver | null = null;
+        let watched: Element | null = null;
+        // The start lane is out of the host's flow, so the host's own size
+        // says nothing about it: a text size changed on a floor kept the
+        // bar clear of the log's old width (#7763).
+        const watchLane = () => {
+            const lane = host.querySelector('.hud-dock-start');
+            if (!observer || lane === watched) return;
+            if (watched) observer.unobserve(watched);
+            if (lane) observer.observe(lane);
+            watched = lane;
+        };
+
         afterNextRender(() => {
-            const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+            observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
             observer?.observe(host);
+            watchLane();
             if (host.parentElement) observer?.observe(host.parentElement);
             window.addEventListener('resize', publish);
             destroyRef.onDestroy(() => {
@@ -511,6 +525,7 @@ export class HudDockComponent {
         afterRenderEffect(() => {
             this.dock.items();
             this.corners();
+            watchLane();
             publish();
         });
     }

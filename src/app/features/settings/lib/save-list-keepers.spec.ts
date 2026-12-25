@@ -61,6 +61,12 @@ describe('save list keepers (PMD-ONLINE-CV)', () => {
             expect(dungeonIds.size * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.dungeonIdsMax);
             expect(REGIONS.length * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.dungeonIdsMax);
         });
+
+        it('starred dungeons: every dungeon starred at once is at most half of one setting’s value', () => {
+            // One comma-separated string (`favorite-dungeons.ts`).
+            const all = DUNGEON_REGISTRY.map(dungeon => dungeon.id).join(',');
+            expect(all.length * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.settingValueMax);
+        });
     });
 
     describe('(a) gameplay refuses first', () => {

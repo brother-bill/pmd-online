@@ -3,6 +3,7 @@ import {
     defaultDungeonHudPrefs,
     nextMinimapSize,
     parseDungeonHudPrefs,
+    parseSnugHudFolds,
     resolveDungeonHudPrefs,
 } from './dungeon-hud-prefs';
 import { UiSettingsService } from './ui-settings.service';
@@ -63,6 +64,36 @@ describe('dungeon HUD prefs (doc 69 §3.1)', () => {
             expect(parseDungeonHudPrefs(null)).toEqual({});
             expect(parseDungeonHudPrefs(['log'])).toEqual({});
             expect(parseDungeonHudPrefs('collapsed')).toEqual({});
+        });
+    });
+
+    describe('a HUD short of room (#7763)', () => {
+        it('starts folded, keeps the map size, and leaves the roomy HUD alone', () => {
+            const service = freshService();
+            service.cycleMinimapSize(false);
+            expect(service.dungeonHudPrefs(false, true)).toMatchObject({
+                partyCards: 'collapsed',
+                log: 'collapsed',
+                requests: 'collapsed',
+                minimap: 'large',
+            });
+            expect(service.dungeonHudPrefs(false).partyCards).toBe('expanded');
+        });
+
+        it('remembers what the player opened there, apart from the roomy HUD', () => {
+            const service = freshService();
+            service.toggleDungeonHudFold('partyCards', false, true);
+            service.toggleDungeonHudFold('log', false);
+            const reloaded = freshService();
+            expect(reloaded.dungeonHudPrefs(false, true)).toMatchObject({ partyCards: 'expanded', log: 'collapsed' });
+            expect(reloaded.dungeonHudPrefs(false)).toMatchObject({ partyCards: 'expanded', log: 'collapsed' });
+            reloaded.toggleDungeonHudFold('partyCards', false, true);
+            expect(reloaded.dungeonHudPrefs(false).partyCards).toBe('expanded');
+            expect(stored()['dungeonHud']).toEqual({ log: 'collapsed' });
+        });
+
+        it('keeps only known folds from storage', () => {
+            expect(parseSnugHudFolds({ log: 'expanded', minimap: 'large', requests: 1 })).toEqual({ log: 'expanded' });
         });
     });
 

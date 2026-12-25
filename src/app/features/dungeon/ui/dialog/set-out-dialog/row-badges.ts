@@ -11,7 +11,8 @@ import { requestCountsSpoken, type PlaceRequestCounts } from './detail/place-req
  *    as ONE number. Its words list the parts ("3 requests: 1 side quest(s),
  *    1 on the board, 1 taken"); the detail's Requests section tells them
  *    apart.
- * 4. **Cleared** (★).
+ * 4. **Cleared** (✓, the detail's own mark for it: ★ is the row's favorite
+ *    star, owner 2026-12-24).
  *
  * Each badge is a glyph (and, for Next, a short word) with its words for a
  * screen reader, so color is never the only cue (1.4.1). The ones past the
@@ -88,7 +89,7 @@ export function rowBadges(t: GateTranslate, state: RowBadgeState): RowBadges {
         all.push({ key: 'requests', glyph: '▤', text: String(total), spoken: requestsSpoken(t, state.requests) });
     }
     if (state.cleared) {
-        all.push({ key: 'cleared', glyph: '★', text: '', spoken: t('set_out.row.cleared') });
+        all.push({ key: 'cleared', glyph: '✓', text: '', spoken: t('set_out.row.cleared') });
     }
     return { shown: all.slice(0, ROW_BADGE_CAP), more: all.slice(ROW_BADGE_CAP) };
 }

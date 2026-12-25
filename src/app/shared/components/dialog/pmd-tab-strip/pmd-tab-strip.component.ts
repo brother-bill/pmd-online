@@ -6,11 +6,13 @@ import {
     Injector,
     type OnInit,
     afterNextRender,
+    afterRenderEffect,
     computed,
     effect,
     inject,
     input,
     output,
+    signal,
     untracked,
 } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
@@ -195,6 +197,13 @@ const FOCUSABLE_SELECTOR = [
  * assistive tech (the tablist already reaches every tab). The tablist stays
  * one element with its own keydown, so nothing above changes.
  *
+ * On a RAIL it means the tablist scrolls up and down in the height its host
+ * gives it, and only when the tabs outgrow that: the gate's fourth tab, on a
+ * phone held sideways, ran under the footer and slid the whole dialog body
+ * with it (2026-12-24). The cues stay above and below it, the selected tab is
+ * kept in view however it was picked, and a ▴ or ▾ at the edge says there are
+ * tabs past it.
+ *
  * The `?debug` asset gallery still does not use this; it is not a game
  * surface.
  */
@@ -226,6 +235,17 @@ const FOCUSABLE_SELECTOR = [
             } @else {
             <ng-container [ngTemplateOutlet]="tablist" />
             }
+            @if (railScrolls()) {
+            <!-- More tabs past the rail's edge. They take no room, so showing
+                 one never changes what it measures. Decoration: every tab is
+                 in the tablist for assistive tech, seen or not. -->
+            @if (railMore().above) {
+            <span class="rail-more above" aria-hidden="true"><span>▴</span></span>
+            }
+            @if (railMore().below) {
+            <span class="rail-more below" aria-hidden="true"><span>▾</span></span>
+            }
+            }
             @if (cue() || cueHeld()) {
             <lib-game-glyph class="cue" [class.held]="cueHeld()" decorative [keys]="nextKeys()" [buttons]="nextButtons()" />
             }
@@ -240,12 +260,14 @@ const FOCUSABLE_SELECTOR = [
             <div
                 class="strip"
                 [class.scrolls]="scrolls()"
+                [class.rail-scrolls]="railScrolls()"
                 role="tablist"
                 data-pmd-arrow-owner
                 [class.vertical]="vertical()"
                 [attr.aria-orientation]="vertical() ? 'vertical' : null"
                 [attr.aria-label]="ariaLabel() || null"
                 [attr.aria-describedby]="cue() ? hintId : null"
+                (scroll)="measureRail()"
                 (keydown)="onKeydown($event)">
                 @for (tab of tabs(); track tab.key) {
                 <!-- Gamepad confirm dispatches click without a pointerdown. -->
@@ -380,6 +402,55 @@ const FOCUSABLE_SELECTOR = [
                 flex-wrap: nowrap;
             }
 
+            /* overflow="scroll" on a rail: its own box scrolls, never the
+               dialog's. The focus ring is inset, so the clip cuts none of it. */
+            .row.vertical:has(> .rail-scrolls) {
+                height: 100%;
+            }
+
+            .strip.rail-scrolls {
+                flex: 0 1 auto;
+                min-height: 0;
+                overflow: hidden auto;
+                scrollbar-width: none;
+            }
+
+            /* Zero-height items beside the tablist, each drawing over its
+               edge: the detail pane's "More below", without the words. */
+            .rail-more {
+                position: relative;
+                flex: none;
+                height: 0;
+                z-index: 1;
+                pointer-events: none;
+            }
+
+            .rail-more.above {
+                order: -1;
+            }
+
+            .rail-more > span {
+                position: absolute;
+                left: 0;
+                right: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                line-height: 1;
+                text-align: center;
+                color: var(--pmd-gold-bright);
+            }
+
+            .rail-more.below > span {
+                bottom: 0;
+                padding-top: 4px;
+                background: linear-gradient(rgba(14, 21, 44, 0), rgba(14, 21, 44, 0.95) 60%);
+            }
+
+            .rail-more.above > span {
+                top: 0;
+                padding-bottom: 4px;
+                background: linear-gradient(rgba(14, 21, 44, 0.95) 40%, rgba(14, 21, 44, 0));
+            }
+
             /* A rail reads down its left edge: the lib centres a button's
                content, which in a full-width rail tab put each icon wherever
                its label's width left it (owner, 2026-11-04: "the icons [...]
@@ -447,7 +518,7 @@ const FOCUSABLE_SELECTOR = [
 
             .badge {
                 margin-left: 4px;
-                opacity: 0.7;
+                opacity: 0.85;
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
 
@@ -504,11 +575,12 @@ export class PmdTabStripComponent<K extends string = string> implements OnInit {
     /**
      * `wrap` (the default) lays a long strip out over as many rows as it
      * needs; `scroll` keeps it to one row that scrolls sideways, with paging
-     * arrows (see "Too many tabs for one line"). Horizontal strips only: a
-     * rail already has a line per tab.
+     * arrows (see "Too many tabs for one line"). On a rail, which already has
+     * a line per tab, `scroll` lets it scroll up and down in its host's height.
      */
     readonly overflow = input<'wrap' | 'scroll'>('wrap');
     protected readonly scrolls = computed(() => this.overflow() === 'scroll' && !this.vertical());
+    protected readonly railScrolls = computed(() => this.overflow() === 'scroll' && this.vertical());
     /**
      * Who the strip answers to: a CDK dialog (the default — only the dialog
      * the pad is driving) or an overlay that owns input while it is up (any
@@ -549,6 +621,46 @@ export class PmdTabStripComponent<K extends string = string> implements OnInit {
      */
     constructor() {
         this.keepFocusAcrossShape();
+        // A shoulder pressed in the panel moves focus there, not to the tab,
+        // so a scrolling rail brings the tab into view itself.
+        afterRenderEffect(() => {
+            if (!this.railScrolls()) return;
+            const id = this.tabId(this.selected());
+            this.tabs();
+            untracked(() => {
+                this.documentRef.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
+                this.watchRail();
+                this.measureRail();
+            });
+        });
+        this.destroyRef.onDestroy(() => this.railObserver?.disconnect());
+    }
+
+    /** Tabs past the rail's top or bottom edge, for its ▴ and ▾. */
+    protected readonly railMore = signal({ above: false, below: false });
+    private railObserver: ResizeObserver | null = null;
+
+    private railList(): HTMLElement | null {
+        return this.host.nativeElement.querySelector<HTMLElement>('.rail-scrolls');
+    }
+
+    /** A pane that changes size changes what fits, with no scroll and no new tab to say so. */
+    private watchRail(): void {
+        const Observer = this.documentRef.defaultView?.ResizeObserver;
+        const list = this.railList();
+        if (!Observer || !list) return;
+        this.railObserver ??= new Observer(() => this.measureRail());
+        this.railObserver.disconnect();
+        this.railObserver.observe(list);
+    }
+
+    protected measureRail(): void {
+        const list = this.railList();
+        if (!list) return;
+        const above = list.scrollTop > 4;
+        const below = list.scrollHeight - list.clientHeight - list.scrollTop > 4;
+        const now = this.railMore();
+        if (above !== now.above || below !== now.below) this.railMore.set({ above, below });
     }
 
     private keepFocusAcrossShape(): void {

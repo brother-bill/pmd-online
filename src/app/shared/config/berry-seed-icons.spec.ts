@@ -26,7 +26,9 @@ import { itemIconChain } from '../lib/items/item-icon';
  * its seven colors (owner, 2026-12-09). Totter, Violent, Vile, Quick and
  * Life wore the dump's `Herb_*` sprites until then, which are leaves (PMDO's
  * White, Mental and Power Herb), and now share a seed color until their own
- * recolors land.
+ * recolors land. The Life Seed's landed first (owner, 2026-12-24: rose). It
+ * is the row's `icon`, drawn ahead of the blue `texture` it shared with the
+ * Heal Seed, which shows until the file is on the CDN.
  *
  * Pecha, Cheri, Chesto, Rawst and Aspear were the order's rows 1 to 5,
  * berries the dump draws no sprite for, wearing another berry's. Their own
@@ -59,7 +61,7 @@ interface IconAuditRow {
     verdict: Verdict;
     /** The art order's row number. Every row that is not `own` has one. */
     order?: number;
-    /** A disguise row's contributed near copy (`lookalike.icon`), drawn ahead of `texture`. */
+    /** Drawn ahead of `texture`: the item's own `icon`, or a disguise row's near copy (`lookalike.icon`). */
     icon?: string;
 }
 
@@ -90,7 +92,7 @@ const AUDIT: Record<string, IconAuditRow> = {
     violent_seed: { texture: 'Seed_Red.None', verdict: 'shared', order: 12 },
     vile_seed: { texture: 'Seed_DarkBlue.None', verdict: 'shared', order: 13 },
     quick_seed: { texture: 'Seed_Green.None', verdict: 'shared', order: 14 },
-    life_seed: { texture: 'Seed_Blue.None', verdict: 'shared', order: 15 },
+    life_seed: { texture: 'Seed_Blue.None', verdict: 'own', icon: 'item/Seed_Life.None.png' },
     plain_seed: { texture: 'Seed_Brown.None', verdict: 'shared', order: 16 },
 
     oren_berry: { texture: 'Berry_Oran.None', verdict: 'disguise', icon: 'item/Berry_Oren.None.png' },
@@ -104,6 +106,11 @@ const AUDIT: Record<string, IconAuditRow> = {
 const shelf = Object.values(ITEM_REGISTRY).filter(def => def.category === 'berry' || def.category === 'seed');
 const rows = Object.entries(AUDIT);
 
+/** What the row draws: its `icon` when it has one, else its `texture`. */
+function pictureOf(row: IconAuditRow): string {
+    return row.icon ?? `item/${row.texture}.png`;
+}
+
 /** `Pecha Berry` → `Berry_Pecha.None`, the sprite a berry's own art is named. */
 function ownBerrySprite(name: string): string {
     return `Berry_${name.replace(/ Berry$/, '')}.None`;
@@ -115,7 +122,7 @@ describe('berry and seed icons (the audit, docs/art/orders/2026-12-04-berry-seed
         for (const def of shelf) {
             expect({ id: def.id, texture: def.texture }).toEqual({ id: def.id, texture: AUDIT[def.id].texture });
             const icon = AUDIT[def.id].icon;
-            expect({ id: def.id, icon: def.lookalike?.icon }).toEqual({ id: def.id, icon });
+            expect({ id: def.id, icon: def.icon ?? def.lookalike?.icon }).toEqual({ id: def.id, icon });
             const sprite = { path: `item/${def.texture}.png`, strip: false };
             expect(itemIconChain(def.id)).toEqual(icon ? [{ path: icon, strip: false }, sprite] : [sprite]);
         }
@@ -124,20 +131,20 @@ describe('berry and seed icons (the audit, docs/art/orders/2026-12-04-berry-seed
     it('gives each sprite at most one own row, and a berry its own name', () => {
         const owners = new Map<string, string>();
         for (const [id, row] of rows.filter(([, r]) => r.verdict === 'own')) {
-            expect({ id, sharedWith: owners.get(row.texture) }).toEqual({ id, sharedWith: undefined });
-            owners.set(row.texture, id);
+            expect({ id, sharedWith: owners.get(pictureOf(row)) }).toEqual({ id, sharedWith: undefined });
+            owners.set(pictureOf(row), id);
             const def = ITEM_REGISTRY[id];
             if (def.category === 'berry') expect(row.texture).toBe(ownBerrySprite(def.name));
         }
     });
 
     it('holds each verdict to what the row really wears', () => {
-        const ownTextures = new Set(rows.filter(([, r]) => r.verdict === 'own').map(([, r]) => r.texture));
+        const ownPictures = new Set(rows.filter(([, r]) => r.verdict === 'own').map(([, r]) => pictureOf(r)));
         for (const [id, row] of rows) {
             const def = ITEM_REGISTRY[id];
             const facts = { id, verdict: row.verdict, texture: row.texture };
             if (row.verdict === 'shared') {
-                expect({ ...facts, ok: def.category === 'seed' && ownTextures.has(row.texture) }).toEqual({ ...facts, ok: true });
+                expect({ ...facts, ok: def.category === 'seed' && ownPictures.has(pictureOf(row)) }).toEqual({ ...facts, ok: true });
             }
             if (row.verdict === 'disguise') {
                 const of = def.lookalike && 'of' in def.lookalike ? def.lookalike.of : undefined;

@@ -5,6 +5,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { sceneHasTownClock } from '../../../../shared/config/scene-registry';
@@ -77,6 +78,11 @@ export function formatTownTime(instant: Date, lang: string): string {
  * draws on the canvas, which no z-index can lift over HTML, makes it step
  * aside for as long as the two overlap (`hud-clearance.ts`, checked after
  * each rendered frame).
+ *
+ * Nor over a picture the map claims as a `sight` (the Guild's banner in the
+ * hall, owner 2026-12-24). On a phone held upright, where the map does not
+ * scroll and large text makes the panel half the screen wide, it stands in
+ * the top left corner instead, as long as it is clear of the picture there.
  */
 @Component({
     selector: 'app-hub-clock',
@@ -93,6 +99,7 @@ export function formatTownTime(instant: Date, lang: string): string {
                 data-testid="hub-clock"
                 [attr.data-phase]="phase()"
                 [class.beside-dock]="besideDock()"
+                [class.far-corner]="farCorner()"
                 [class.stepped-aside]="steppedAside()">
                 <span class="label">{{ t('story.hub.clock.label') }}</span>
                 <span class="reading">
@@ -132,6 +139,11 @@ export function formatTownTime(instant: Date, lang: string): string {
                 line-height: chrome.$line-height;
                 white-space: nowrap;
                 transition: opacity 150ms ease-out;
+            }
+            /* A picture to be seen is under the right corner: the left one. */
+            .hub-clock.far-corner {
+                right: auto;
+                left: calc(var(--hub-clock-edge) + env(safe-area-inset-left, 0px) / var(--ui-scale, 1));
             }
             /* A speech bubble is under it: out of the way until it is not. */
             .hub-clock.stepped-aside {
@@ -226,6 +238,9 @@ export class HubClockComponent {
     private readonly clock = viewChild<ElementRef<HTMLElement>>('clock');
     /** A speech bubble on the canvas overlaps the panel this frame. */
     protected readonly steppedAside = signal(false);
+    /** Upright, a picture of the map is under the right corner and not under the left. */
+    protected readonly farCorner = signal(false);
+    private readonly upright = inject(TouchDeviceService).isPortraitTouch;
 
     constructor() {
         const bump = () => this.tick.update(n => n + 1);
@@ -242,7 +257,10 @@ export class HubClockComponent {
         effect(onCleanup => {
             const game = this.scenes.currentScene()?.game;
             if (!game) return;
-            onCleanup(onRenderedFrame(game, () => this.steppedAside.set(this.bubbleUnder(game))));
+            onCleanup(onRenderedFrame(game, () => {
+                this.steppedAside.set(this.bubbleUnder(game));
+                this.farCorner.set(this.sightUnder(game));
+            }));
         });
     }
 
@@ -253,6 +271,19 @@ export class HubClockComponent {
         if (boxes.length === 0) return false;
         const own = el.getBoundingClientRect();
         return boxes.some(box => boxesOverlap(own, box));
+    }
+
+    /** Asked of the right corner wherever the panel stands now, so it never swaps back and forth. */
+    private sightUnder(game: unknown): boolean {
+        const el = this.clock()?.nativeElement;
+        const box = el?.offsetParent?.getBoundingClientRect();
+        if (!el || !box || !this.upright()) return false;
+        const sights = clearanceBoxes(game, 'sight');
+        if (sights.length === 0) return false;
+        const own = el.getBoundingClientRect();
+        const across = { left: box.left + box.right - own.right, right: box.left + box.right - own.left, top: own.top, bottom: own.bottom };
+        const [right, left] = this.farCorner() ? [across, own] : [own, across];
+        return sights.some(sight => boxesOverlap(right, sight)) && !sights.some(sight => boxesOverlap(left, sight));
     }
 
     protected t(key: string): string {

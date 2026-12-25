@@ -105,6 +105,7 @@ import {
             [attr.data-hud-obstacle]="portraitDeck() ? '' : null"
             [class.end-yielded]="deckYield.endYielded()"
             [class.start-yielded]="deckYield.startYielded()"
+            [class.stick-yielded]="deckYield.stickYielded()"
             (contextmenu)="$event.preventDefault()"
             (touchstart)="$event.preventDefault()">
             <!-- As wide and as tall as the safe area's insets: the one box
@@ -763,13 +764,20 @@ import {
                 .deck.start-yielded :is(.start, .report) {
                     visibility: hidden;
                 }
+
+                /* And for the left side, under the Colosseum's scoreboard
+                   and prompts. The stick stops claiming the canvas with it
+                   (stickAside). */
+                .deck.stick-yielded :is(.shoulder-l, .stick-base) {
+                    visibility: hidden;
+                }
             }
         `,
     ],
 })
 export class TouchControlsComponent {
     protected readonly reports = inject(IssueReportInputService);
-    /** Who holds R and the face buttons, or START and !, aside (landscape only). */
+    /** Who holds R and the face buttons, START and !, or the stick and L aside (landscape only). */
     protected readonly deckYield = inject(TouchDeckYieldService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly trans = inject(TranslationService);
@@ -901,6 +909,8 @@ export class TouchControlsComponent {
      * corners over the canvas, and only its controls are kept clear.
      */
     protected readonly portraitDeck = computed(() => this.controls()?.orientation === 'portrait');
+    /** The stick and L are hidden (`.stick-yielded`, landscape only): the stick claims no touch, and its band is free. */
+    private readonly stickAside = computed(() => this.deckYield.stickYielded() && !this.portraitDeck());
 
     private stickPointer: number | null = null;
     /** The planted base's center and radius in client px, fixed for the drag. */
@@ -944,10 +954,11 @@ export class TouchControlsComponent {
         const touch = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
         for (const type of touch) window.addEventListener(type, this.onTouch as EventListener, options);
         this.watchLayout();
-        // Swapped under a thumb (Settings picked with another finger): let go,
-        // so neither control leaves its direction held.
+        // Swapped under a thumb (Settings picked with another finger), or held
+        // aside under one: let go, so neither control leaves its direction held.
         effect(() => {
             this.dpad();
+            this.stickAside();
             untracked(() => {
                 this.letGoDpad();
                 if (this.stickPointer !== null) this.letGoStick();
@@ -1026,7 +1037,9 @@ export class TouchControlsComponent {
     }
 
     private publishBand(): void {
-        const deck = this.controls();
+        const drawn = this.controls();
+        // Held aside, the stick and L leave their side to what holds them.
+        const deck = drawn && this.stickAside() ? { ...drawn, shoulderL: null, stick: null } : drawn;
         const dock = this.hudDock.bounds();
         const lane = this.hudDock.startBounds();
         const root = this.documentRef.documentElement;
@@ -1173,8 +1186,12 @@ export class TouchControlsComponent {
      *
      * The D-pad stays put, so it claims its own box and nothing else: the
      * rest of the zone is the game's to tap.
+     *
+     * Held aside (`TouchDeckYieldService.holdStick`), either claims nothing:
+     * a control nobody can see must not take the tap.
      */
     private claims(target: EventTarget | null, x: number, y: number): boolean {
+        if (this.stickAside()) return false;
         const zone = this.stickZone().nativeElement;
         if (this.dpad()) {
             if (!(target instanceof HTMLCanvasElement) && !(target instanceof Node && zone.contains(target))) return false;

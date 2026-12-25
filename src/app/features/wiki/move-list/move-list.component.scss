@@ -1,0 +1,76 @@
+// Inside the wiki's page: its colors, table borders and 1rem rhythm, as the
+// finder (spawn-finder/). The reader is a page of its own on /wiki and a
+// narrower box in the Journal, so the layout follows the list's own width.
+// Focus, hover and pressed come from the app's ring and ngx-ui's buttons.
+:host { display: block; margin-block: 1rem 2rem; container-type: inline-size; }
+
+.filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: 1rem;
+    background: #182436;
+    border: 1px solid #69778b;
+}
+.field { display: flex; flex-direction: column; justify-content: flex-end; gap: 0.25rem; min-width: 0; }
+.field span { font-size: 0.9rem; color: #cbd5e3; }
+.field input, .field select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.4rem 0.6rem;
+    font: inherit;
+    color: #edf1f6;
+    background: #101a28;
+    border: 1px solid #8a98ad;
+    border-radius: 4px;
+    text-overflow: ellipsis;
+}
+
+.status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-block: 1rem; }
+.status { margin: 0; color: #cbd5e3; }
+.status-row button, .show-more, .fold { min-height: 44px; }
+
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+caption { text-align: left; font-weight: 700; padding-bottom: 0.6rem; }
+th, td { text-align: left; vertical-align: middle; padding: 0.3rem 0.65rem; border: 1px solid #69778b; overflow-wrap: break-word; }
+thead { background: #223247; }
+thead th { padding-block: 0.65rem; }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+.label { display: none; }
+
+// A move's name reads as text and answers Enter, Space, a tap and the pad.
+.name { display: inline-flex; align-items: center; min-height: 44px; padding: 0.25rem 0.4rem; margin-inline-start: -0.4rem; text-align: left; font: inherit; font-weight: 700; }
+.mark { flex: none; width: 1.1em; margin-inline-end: 0.25rem; }
+.withheld { font-size: 0.85rem; font-weight: 400; color: #cbd5e3; }
+
+.more td { padding: 0.75rem 1rem 1rem; background: #182436; }
+.more p { margin: 0 0 0.5rem; max-width: 75ch; }
+.more .effect { font-size: 1.05rem; }
+.more .how { margin-top: 1rem; }
+// One to a line, its Pokémon under it.
+.fold { display: flex; width: fit-content; max-width: 100%; margin-bottom: 0.5rem; text-align: left; }
+.learners { margin: 0 0 0.75rem; padding-inline-start: 1.4rem; max-width: 75ch; }
+.learners li + li { margin-top: 0.25rem; }
+// The wiki page's link look, restated: its styles stop at this component.
+.share { display: flex; width: fit-content; align-items: center; min-height: 44px; color: var(--pmd-gold); text-decoration: underline; text-underline-offset: 0.2em; }
+.show-more { margin-top: 1rem; }
+
+@container (min-width: 36rem) {
+    .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+// Too narrow for seven columns: each move is a short block, so nothing
+// scrolls sideways (doc 101 §4). The headings are said by each fact's label.
+@container (max-width: 43.99rem) {
+    table, caption, tbody, .more, .more td { display: block; }
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .move { display: flex; flex-wrap: wrap; gap: 0 1rem; padding-block: 0.25rem 0.6rem; border-top: 1px solid #69778b; }
+    .move th { flex: 0 0 100%; }
+    .move th, .move td { padding: 0; border: 0; text-align: left; }
+    .label { display: inline; color: #cbd5e3; }
+    .more td { border-width: 0 0 0 4px; border-color: var(--pmd-gold); }
+}
+
+@media (forced-colors: active) {
+    .filters, .field input, .field select { border-color: CanvasText; }
+}

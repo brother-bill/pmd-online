@@ -783,6 +783,8 @@ describe('appPmdCursorList pageSize="auto"', () => {
                     <li [appPmdCursorRow]="slot" style="margin-bottom: 4px">
                         <button [attr.tabindex]="slot.active ? 0 : -1"
                             (focus)="list.pointTo(slot.index)">{{ slot.item }}</button>
+                        <button class="second" [attr.tabindex]="slot.active ? 0 : -1"
+                            (focus)="list.pointTo(slot.index)"></button>
                     </li>
                 }
             </ul>
@@ -913,6 +915,21 @@ describe('appPmdCursorList pageSize="auto"', () => {
         await resize(148);
         expect(rendered()).toBe(6);
         expect(document.activeElement?.textContent).toBe('Item 4');
+    });
+
+    it("focus on a second control in the cursor's row stays there when the window is re-measured", async () => {
+        // The gate's favorite star: pressing the first one adds a tab over
+        // the list, which changes how many rows fit (2026-12-24).
+        const second = host.querySelectorAll<HTMLButtonElement>('.list .second')[1];
+        second.focus();
+        await settle();
+        await resize(52);
+        expect(rendered()).toBe(2);
+        expect(document.activeElement).toBe(second);
+        // A move still takes focus to the row it lands on.
+        second.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+        await settle();
+        expect(document.activeElement?.textContent).toBe('Item 0');
     });
 
     it('a new measured size keeps the window page-aligned around the cursor', async () => {

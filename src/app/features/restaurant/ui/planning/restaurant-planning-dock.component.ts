@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import type { DialogRef } from '@angular/cdk/dialog';
+import { MediaMatcher } from '@angular/cdk/layout';
 import { Overlay } from '@angular/cdk/overlay';
+import type { GlobalPositionStrategy } from '@angular/cdk/overlay';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -7,6 +10,8 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { RestaurantPlanningService } from '../../services/restaurant-planning.service';
+import { UI_PHONE_MAX_SHORT_SIDE_PX } from '../../../../shared/config/ui-scale.config';
+import { trackMediaQuery } from '../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { RestaurantPlanningComponent } from './restaurant-planning.component';
@@ -75,7 +80,13 @@ export class RestaurantPlanningDockComponent {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
 
-    private ref: { close(): void } | null = null;
+    /** A phone held upright: the edit strip lies along the bottom, where a wide one would hide the whole room's top. */
+    private readonly upright = trackMediaQuery(
+        inject(MediaMatcher),
+        inject(DestroyRef),
+        `(max-width: ${UI_PHONE_MAX_SHORT_SIDE_PX}px) and (orientation: portrait)`,
+    );
+    private ref: DialogRef<unknown, RestaurantPlanningComponent> | null = null;
     private openedFor: string | null = null;
     protected readonly open = signal(false);
 
@@ -94,6 +105,12 @@ export class RestaurantPlanningDockComponent {
             if (!key || key === this.openedFor) return;
             this.openedFor = key;
             queueMicrotask(() => this.openPanel());
+        });
+
+        // The phone was turned with the panel up.
+        effect(() => {
+            this.upright();
+            untracked(() => this.ref?.overlayRef?.updatePositionStrategy(this.place()));
         });
 
         const register = () =>
@@ -139,6 +156,12 @@ export class RestaurantPlanningDockComponent {
         return this.dialogs.hasOpenDialogs();
     }
 
+    /** Where the panel stands: the top right, or for a phone held upright the bottom, under the room it edits. */
+    private place(): GlobalPositionStrategy {
+        const at = this.overlay.position().global().right('0');
+        return this.upright() ? at.bottom('0') : at.top('0');
+    }
+
     protected openPanel(): void {
         if (this.ref || !this.planning.active()) return;
         // Docked on the right with no backdrop: the room stays in view, and
@@ -147,7 +170,7 @@ export class RestaurantPlanningDockComponent {
         // 16px and the safe area off the top and right edges.
         const ref = this.dialogs.open(RestaurantPlanningComponent, {
             hasBackdrop: false,
-            positionStrategy: this.overlay.position().global().right('0').top('0'),
+            positionStrategy: this.place(),
             ariaLabel: this.t('story.restaurant.planning.title'),
         });
         this.ref = ref;

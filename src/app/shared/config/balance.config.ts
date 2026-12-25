@@ -665,6 +665,10 @@ export const BALANCE = {
      * raise it with that in mind.
      */
     partyMaxPlayers: PARTY_MAX_PLAYERS,
+    /** The dungeon's party panel draws a teammate's full card up to this many teammates, small ones past it (`party-fit.ts`). */
+    partyFullCardsMax: 4,
+    /** The party panel's head gives up room while its list shows fewer teammates than this at once (`party-fit.ts`). */
+    partyListMinRows: 3,
     /**
      * The party cap (`partyMaxPlayers`, enforced in `party-session.service.ts`): how long a
      * joiner counts as ARRIVING after opening the room. An arrival honours a
@@ -7105,13 +7109,13 @@ export const BALANCE = {
          * is much higher levels in the beginning … it feels too easy").
          * Tuned with `pnpm sim:colosseum curve` and `runs` so the reference
          * army's win share falls at every bout from the opener to the Final:
-         * 72, 71, 65, 61, 56 and 46% of the bouts `steady` plays (doc 64 v2
-         * §9.9, re-tuned 2026-12-24 on the bank rebuilt for room moves that
-         * reach the whole pit; §9.8 had +1, 0, +2, +6, +10, +4 on the bank
-         * before). Uneven because the bank's rows are:
+         * 70, 66, 65, 60, 55 and 44% of the bouts `steady` plays, over 8,000
+         * runs (doc 64 v2 §9.10, re-tuned 2026-12-24 on the `ff55c1c2` bank;
+         * §9.9 had +1, +1, +4, +5, +13, +5 on the bank before). Uneven
+         * because the bank's rows are:
          * bout 5's are hordes of basic forms against an army with its giants.
          */
-        opponentLevelGap: [1, 1, 4, 5, 13, 5],
+        opponentLevelGap: [1, 1, 3, 5, 14, 6],
         /**
          * The opponents those levels were last checked on: the sim's
          * fingerprint and a hash of the bank file. Never edit it by hand:
@@ -7119,7 +7123,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: '3386d1b9' },
+        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '9a3665d9' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
@@ -7194,10 +7198,10 @@ export const BALANCE = {
 
         // ─── The player's own Pokémon in the draft (doc 64 §15), `colosseum-own.ts` ───
         /**
-         * The launch switch (`ColosseumRunService.ownOpen`), off until the
-         * launch ticket. A run that already took one plays on either way.
+         * The launch switch (`ColosseumRunService.ownOpen`), on since
+         * 2026-12-24. A run that already took one plays on either way.
          */
-        ownPokemonOpen: false as boolean,
+        ownPokemonOpen: true as boolean,
         /** How many of their own a run may take (RM-2). Asked at the pick only, so lowering it breaks no run in progress. */
         ownPerRun: 1,
         /**

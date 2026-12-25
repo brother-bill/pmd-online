@@ -51,10 +51,30 @@ describe('TouchDeckYieldService', () => {
         expect([deck.startYielded(), deck.endYielded()]).toEqual([false, true]);
     });
 
-    it('the deck hides START and ! in landscape only while the pair is held', () => {
+    it('holds the stick and L apart from the other two, by the same rules', () => {
+        const deck = TestBed.inject(TouchDeckYieldService);
+        const held = () => [deck.stickYielded(), deck.endYielded(), deck.startYielded()];
+        deck.holdStick('a', true);
+        deck.holdStick('a', true);
+        deck.holdStick('b', true);
+        expect(held()).toEqual([true, false, false]);
+        deck.holdStick('a', false);
+        expect(held()).toEqual([true, false, false]);
+        deck.holdEnd('b', true);
+        deck.holdStart('b', true);
+        deck.holdStick('b', false);
+        expect(held()).toEqual([false, true, true]);
+        deck.holdStick('never', false);
+        expect(deck.stickYielded()).toBe(false);
+    });
+
+    it.each([
+        ['START and !', 'start-yielded', 'startYielded', '.start, .report'],
+        ['the stick and L', 'stick-yielded', 'stickYielded', '.shoulder-l, .stick-base'],
+    ])('the deck hides %s in landscape only while they are held', (_, name, signal, parts) => {
         const deck = readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts'), 'utf-8');
-        expect(deck).toContain('[class.start-yielded]="deckYield.startYielded()"');
-        const rule = '.deck.start-yielded :is(.start, .report) {';
+        expect(deck).toContain(`[class.${name}]="deckYield.${signal}()"`);
+        const rule = `.deck.${name} :is(${parts}) {`;
         expect(deck.split(rule)).toHaveLength(2);
         const at = deck.indexOf(rule);
         expect(at).toBeGreaterThan(deck.lastIndexOf('@media (orientation: landscape) {'));

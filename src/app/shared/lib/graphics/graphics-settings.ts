@@ -265,7 +265,7 @@ export function stepDownGraphicsPreset(preset: GraphicsPreset): GraphicsPreset {
 export interface GraphicsDevice {
     /** The unmasked GPU string (`WEBGL_debug_renderer_info`), or '' where it is hidden. */
     readonly gpu: string;
-    /** `navigator.deviceMemory`, GB, where the browser tells. */
+    /** `navigator.deviceMemory`, GB, where the browser tells; an iPhone's that hides it is `GRAPHICS.auto.hiddenIphoneMemoryGb`. */
     readonly memoryGb?: number;
     /** A phone or tablet: its user agent says so, or its screen is phone-sized (`UI_PHONE_LAYOUT_QUERY`). */
     readonly mobile: boolean;
@@ -280,17 +280,24 @@ export interface GraphicsNavigator {
 
 const MOBILE_USER_AGENT = /android|iphone|ipad|ipod|mobile/i;
 
+/** An iPhone's user agent, in any of its browsers. Not a bare "iPhone": an iPod's says "CPU iPhone OS" too. */
+const IPHONE_USER_AGENT = /\(iPhone;/;
+
 /**
  * Auto's inputs: the GPU string the view's own context tells, the memory
  * and kind of device `navigator` tells, and whether the screen is
- * phone-sized (`PhoneLayoutService.phone`).
+ * phone-sized (`PhoneLayoutService.phone`). No iPhone browser tells its
+ * memory, so an iPhone is given a small one rather than the default.
  */
 export function detectGraphicsDevice(gpu: string, nav: GraphicsNavigator | undefined, phoneScreen: boolean): GraphicsDevice {
-    const memory = nav?.deviceMemory;
-    const uaMobile = nav?.userAgentData?.mobile === true || MOBILE_USER_AGENT.test(nav?.userAgent ?? '');
+    const told = nav?.deviceMemory;
+    const userAgent = nav?.userAgent ?? '';
+    const uaMobile = nav?.userAgentData?.mobile === true || MOBILE_USER_AGENT.test(userAgent);
+    const hidden = IPHONE_USER_AGENT.test(userAgent) ? GRAPHICS.auto.hiddenIphoneMemoryGb : undefined;
+    const memoryGb = typeof told === 'number' && Number.isFinite(told) && told > 0 ? told : hidden;
     return {
         gpu,
-        ...(typeof memory === 'number' && Number.isFinite(memory) && memory > 0 ? { memoryGb: memory } : {}),
+        ...(memoryGb === undefined ? {} : { memoryGb }),
         mobile: uaMobile || phoneScreen,
     };
 }

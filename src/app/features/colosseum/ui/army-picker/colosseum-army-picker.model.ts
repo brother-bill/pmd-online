@@ -1,7 +1,9 @@
-import { getPMDSpecies } from '../../../../shared/lib/pokemon-data';
+import type { TypeName } from '@pkmn/data';
+import { calcPMDTypeEffectiveness, getPMDMove, getPMDSpecies, isNearNeutral, moveDamageRule, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { portraitOf, type PortraitSubject } from '../../../../shared/lib/portraits/species-portrait';
 import { validNickname } from '../../../../shared/lib/team/pokemon-nickname';
 import type { ArmyMemberSource, OwnCopy } from '../../lib/colosseum-army';
+import { pitMoveDamages } from '../../lib/colosseum-pit-moves';
 import type { ColosseumFighterSpec } from '../../lib/colosseum-types';
 
 /**
@@ -101,8 +103,60 @@ export function cardPortrait({ fighter, own }: ArmyPickerCard): PortraitSubject 
 }
 
 /** The card's types as the dex names them, a mega's forme's own. */
-export function cardTypes(fighter: ColosseumFighterSpec): readonly string[] {
+export function cardTypes(fighter: ColosseumFighterSpec): readonly TypeName[] {
     return getPMDSpecies(cardDexName(fighter))?.types ?? getPMDSpecies(fighter.species)?.types ?? [];
+}
+
+/** The most foes either line of a card's fit names. */
+export const ARMY_PICKER_FIT_FOES = 2;
+
+/** The next opponent's species a choice suits or fears, by name, at most `ARMY_PICKER_FIT_FOES` each. */
+export interface ArmyPickerFit {
+    /** It knows an attack that is super effective on these. */
+    strong: readonly string[];
+    /** These know an attack that is super effective on it. */
+    weak: readonly string[];
+}
+
+/**
+ * How super effective `attacker`'s best attack is on `defender`, or 0 when
+ * none is. Types and moves alone: abilities, levels and the kit are not read.
+ * An attack whose damage reads no type is not one: a fixed number (Night
+ * Shade), a one-hit KO, a counter. Nor is Flying Press, which hits with two
+ * types, where the chart has one.
+ */
+function superEffect(attacker: ColosseumFighterSpec, defender: ColosseumFighterSpec): number {
+    const types = cardTypes(defender);
+    let best = 0;
+    for (const name of attacker.moves) {
+        if (!pitMoveDamages(name)) continue;
+        const move = getPMDMove(name);
+        const rule = moveDamageRule(move.id);
+        if (rule === 'fixed' || rule === 'ohko' || rule === 'resolver' || move.id === 'flyingpress') continue;
+        const factor = calcPMDTypeEffectiveness(move.type as TypeName, types, pmdGenerations.get(9));
+        if (factor > 1 && !isNearNeutral(factor)) best = Math.max(best, factor);
+    }
+    return best;
+}
+
+/**
+ * How a choice suits the next fight (doc 64 polish, finding 11), for the card
+ * to say in words, never as a number. Where more foes qualify than are named,
+ * the most super effective come first, then the opponent's own order. A foe can
+ * be in both lists: each side has an attack the other fears.
+ */
+export function cardFit(card: ArmyPickerCard, opponent: readonly ArmyPickerCard[]): ArmyPickerFit {
+    const named = (effect: (foe: ColosseumFighterSpec) => number): readonly string[] =>
+        opponent
+            .map(({ fighter }) => ({ species: fighter.species, effect: effect(fighter) }))
+            .filter(foe => foe.effect > 0)
+            .sort((a, b) => b.effect - a.effect)
+            .slice(0, ARMY_PICKER_FIT_FOES)
+            .map(foe => foe.species);
+    return {
+        strong: named(foe => superEffect(card.fighter, foe)),
+        weak: named(foe => superEffect(foe, card.fighter)),
+    };
 }
 
 /** How many cards must be picked: the input, floored, never more than there are offers. */

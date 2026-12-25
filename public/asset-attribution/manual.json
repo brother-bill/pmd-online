@@ -13881,6 +13881,16 @@
       "sourceUrl": "https://discord.com/channels/1093804400914481183/1581020726146633899/1582904248515956736"
     },
     {
+      "path": "item/Seed_Life.None.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist"
+      ],
+      "provenance": "The Life Seed's icon: a recolor of PMDO's blue seed (item/Seed_Blue.None.png), its five colors swapped one for one for a rose palette by scripts/capture-life-seed.cjs on 2026-12-24, look picked by the owner. The outline and shading are that sprite's, whose artist is not recorded, and it keeps that sprite's terms (THIRD_PARTY_NOTICES.md, the PMDO row).",
+      "sha256": "99936c669110c89ffe20b1738dd0892ee3191bf025a71d575f81ae6bd65b7794"
+    },
+    {
       "path": "item/Seed_Reviser.None.png",
       "kind": "art",
       "contributors": [

@@ -191,6 +191,15 @@ export class FrameHeightSmoother {
         if (moved) this.changed();
     }
 
+    /**
+     * The frame took another shape (a phone's filled screen to its own size,
+     * or back): that is a new box, not new content, so it is measured at once
+     * like a turned phone, never held at the old height and eased.
+     */
+    refit(): void {
+        this.onViewport();
+    }
+
     private readonly onViewport = (): void => {
         this.snapToViewport();
         // Again once the rest of the page has answered the new size (see

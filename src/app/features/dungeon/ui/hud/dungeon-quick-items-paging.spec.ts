@@ -380,3 +380,37 @@ describe('the wheel and a swipe page the strip (doc 86 §4)', () => {
         expect(view.count()).toBe('1/3');
     });
 });
+
+describe('a bar short of room: four slots to a page, two by two (#7763)', () => {
+    it('pages the slots in fours, and Up and Down move a row of two', () => {
+        const view = render(17);
+        view.fixture.componentRef.setInput('half', true);
+        view.flush();
+        expect(view.host.classList).toContain('half');
+        expect(view.host.querySelectorAll('button[data-quick-slot]')).toHaveLength(4);
+        expect(view.toolbar().getAttribute('aria-label')).toBe('Quick slots 1 to 4, page 1 of 6');
+        view.cell(1).focus();
+        view.key('ArrowDown');
+        expect(document.activeElement).toBe(view.cell(3));
+        view.key('ArrowDown');
+        expect(document.activeElement, 'the foot of the page').toBe(view.cell(3));
+        view.next().click();
+        view.flush();
+        expect(view.toolbar().getAttribute('aria-label')).toBe('Quick slots 5 to 8, page 2 of 6');
+        // Room again: a page is eight, and starts on the slots.
+        view.fixture.componentRef.setInput('half', false);
+        view.flush();
+        expect(view.count()).toBe('1/3');
+    });
+
+    it('keeps Menu named, with a tooltip, where it is only its icon', () => {
+        const view = render(2);
+        const menu = () => view.host.querySelector<HTMLElement>('.sys.menu')!;
+        expect(tooltipText(menu())).toBeFalsy();
+        view.fixture.componentRef.setInput('icons', true);
+        view.flush();
+        expect(view.host.classList).toContain('icons');
+        expect(menu().textContent).toContain('Menu');
+        expect(tooltipText(menu())).toBe('Menu');
+    });
+});

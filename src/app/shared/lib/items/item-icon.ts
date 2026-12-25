@@ -57,6 +57,9 @@ export function itemIconChain(itemId: string): readonly ItemIcon[] {
  * five stages, not sway frames, and its petals are a second sheet, so no one
  * frame of it is the plant. Its seed icon (`itemTexture`) is the picture.
  *
+ * An item with a picture of its own ahead of its `texture` (`ItemDef.icon`,
+ * the Life Seed): that picture, with the `texture` behind it.
+ *
  * A lookalike with a contributed sprite (`ItemDef.lookalike.icon`, doc 06
  * §3.12): that near copy of its counterpart's sprite, with the counterpart's
  * own sprite, the registry's `texture`, behind it.
@@ -69,8 +72,9 @@ export function itemIconChain(itemId: string): readonly ItemIcon[] {
  * not carry yet; those 404 once and fall back, the way their rooms do.
  */
 function ownArt(itemId: string): ItemIcon | undefined {
-    const lookalikeIcon = getItemDef(itemId)?.lookalike?.icon;
-    if (lookalikeIcon) return { path: lookalikeIcon, strip: false };
+    const def = getItemDef(itemId);
+    const icon = def?.icon ?? def?.lookalike?.icon;
+    if (icon) return { path: icon, strip: false };
     const furniture = getFurnitureDef(itemId);
     if (furniture) {
         if (furniture.placeholder || !furniture.baseTexture) return undefined;

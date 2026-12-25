@@ -1,0 +1,167 @@
+// The look the café's windows share (owner, 2026-12-24: "improve the UI in
+// spinda's cafe as a whole"): the Wares shop's and the Crafting window's gold
+// card, tinted sections and gold headings, on the game's navy dialog frame.
+// Screen space (a CDK pane), so real px, and every text states its line box.
+// Focus, hover, picked and greyed-out are ngx-ui's (`libGameBtn`).
+:host {
+    --cafe-note: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+    --cafe-body: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+}
+
+// The title and the tabs: one line where the width allows (the Crafting
+// window's), so a phone on its side spends one row on both.
+.heading-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px var(--ui-space-5);
+    min-width: 0;
+    // A phone's pinned title row pads itself until one line is as tall as the
+    // X. This row holds the tabs, which are that tall.
+    line-height: var(--pmd-frame-close-size, 1.2);
+}
+
+.title {
+    flex: none;
+    margin: 0;
+    font-size: calc(18px * var(--ui-font-scale, 1));
+}
+
+.tabs {
+    min-width: 0;
+}
+
+// A block of related choices or facts.
+.panel {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: var(--ui-space-4) var(--ui-space-5);
+    border-radius: var(--ui-radius-md);
+    background: rgb(255 255 255 / 0.06);
+}
+
+// The one block the screen is about.
+.feature {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: var(--ui-space-4) var(--ui-space-5);
+    border: 1px solid rgb(255 215 106 / 0.45);
+    border-radius: var(--ui-radius-md);
+    background: linear-gradient(135deg, rgb(255 215 106 / 0.16), rgb(74 104 190 / 0.2) 60%);
+}
+
+.section {
+    margin: 0 0 var(--ui-space-3);
+    font-size: var(--cafe-body);
+    font-weight: normal;
+    line-height: 1.2;
+    color: var(--pmd-gold);
+}
+
+.note,
+.status {
+    margin: 0;
+    font-size: var(--cafe-note);
+    line-height: 1.35;
+}
+
+.rows {
+    display: grid;
+    gap: var(--ui-space-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+// A row that is a button: ngx-ui's card, laid out as a line instead of the
+// card's own column.
+.pick {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--ui-space-3);
+    min-height: max(30px, var(--ui-target-min, 24px));
+    padding: var(--ui-space-2) var(--ui-space-4);
+    font-size: var(--cafe-body);
+    line-height: 1.2;
+    text-align: left;
+}
+
+.pick-mark {
+    flex: none;
+    width: 1em;
+    text-align: center;
+}
+
+.pick-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.pick-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.pick-desc,
+.pick-why {
+    font-size: var(--cafe-note);
+    line-height: 1.25;
+}
+
+.pick-desc {
+    opacity: 0.85;
+}
+
+.pick-why {
+    flex: 0 1 auto;
+    text-align: end;
+}
+
+.tag {
+    margin-inline-start: var(--ui-space-2);
+    font-size: var(--cafe-note);
+}
+
+.gold {
+    color: var(--pmd-gold);
+}
+
+// The shops' Poké icon, beside the word it stands for.
+.coin {
+    margin-inline-end: 4px;
+}
+
+.lib-game-btn.small {
+    font-size: var(--cafe-note);
+    line-height: 1.2;
+    padding: var(--ui-space-2) var(--ui-space-4);
+}
+
+// The footer: the next step first and filled, the way out last and apart.
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-3);
+}
+
+.actions > .apart {
+    margin-inline-start: auto;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

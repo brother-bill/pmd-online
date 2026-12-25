@@ -40,7 +40,7 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 Three of them change this design: fights start at 1× (§2.4, built
 2026-12-24), control is open from turn 1 in every bout (§2.2, built
 2026-12-23), and `opponentLevelGap` is tuned again (done 2026-12-23, §9.7, and
-2026-12-24, §9.8 and §9.9).
+2026-12-24, §9.8 to §9.10).
 Each ticket updates the section it changes.
 
 ### The starter pick (2026-10-30)
@@ -265,13 +265,13 @@ What follows from them, decided by this run (each is in its section):
 |---|---|---|---|---|---|---|---|---|
 | 1 | 1 | Opening Bell | 1 | 1 | 12 | 13 (+1) | 12 × 8 | 100 |
 | 2 | 3 | — | 2 | 2 | 16 | 17 (+1) | 12 × 8 | 200 |
-| 3 | 4 | — | 3 | 3 | 20 | 24 (+4) | 14 × 8 | 350 |
+| 3 | 4 | — | 3 | 3 | 20 | 23 (+3) | 14 × 8 | 350 |
 | 4 | 6 | Main Card | 4 | 4 | 25 | 30 (+5) | 14 × 10 | 550 |
-| 5 | 7 | Co-Main | 5 | 5 | 30 | 43 (+13) | 16 × 10 | 800 |
-| F | 9 | **The Final** | **6** | **6** | 36 | 41 (+5) | **16 × 10** | **1,500** (the bonus) |
+| 5 | 7 | Co-Main | 5 | 5 | 30 | 44 (+14) | 16 × 10 | 800 |
+| F | 9 | **The Final** | **6** | **6** | 36 | 42 (+6) | **16 × 10** | **1,500** (the bonus) |
 
 (Army levels as re-tuned on 2026-10-30, §9.5; gaps as re-tuned on
-2026-12-24, §9.9, where §9.8 had +1, 0, +2, +6, +10 and +4. #3137 had the army
+2026-12-24, §9.10, where §9.9 had +1, +1, +4, +5, +13 and +5. #3137 had the army
 at 16, 19, 22, 27, 31, 36 against the bank's own levels moved by a shift,
 which put a Lv 16 starter against a Lv 9 opener, §9.4; the draft had the
 army at the band's midpoint, 11, 16, 20, 26, 30, 36, and no shift.)
@@ -1683,6 +1683,45 @@ were tried. This one was picked because every bout is harder than the one
 before and the Final is the biggest step (10.6pp), with the shares close to
 §9.8's. The oracle was not run.
 
+### §9.10 Re-tuned after 2-tile moves pass teammates (2026-12-24)
+
+A 2-tile move aimed at a foe passes its user's own side again (doc 07), so
+the bank was rebuilt once more, with §9.9's room moves in it too (§11.6). On
+it, §9.9's gaps still passed every target, but bout 4 was won a little more
+often than bout 3, and the owner wants each bout harder than the last.
+
+| Knob | Was | Now |
+|---|---|---|
+| `opponentLevelGap` | +1, +1, +4, +5, +13, +5 | **+1, +1, +3, +5, +14, +6** |
+
+The card now reads Lv 12 against Lv 13, 16 against 17, 20 against 23, 25
+against 30, 30 against 44, and 36 against 42.
+
+**Runs**: `steady`'s win share of the bouts it played.
+
+| Bout | Runs | 1 | 2 | 3 | 4 | 5 | F | Final reach | Champion |
+|---|---|---|---|---|---|---|---|---|---|
+| §9.9, its own bank | 2,000 | 72.1% | 70.7% | 65.4% | 60.5% | 56.4% | 45.8% | 41.3% | 18.9% |
+| §9.9's gaps, new bank | 2,000 | 68.9% | 64.8% | 59.6% | **60.7%** | 58.7% | 46.6% | 38.0% | 17.8% |
+| §9.9's gaps, new bank | 8,000 | 69.7% | 65.6% | 59.4% | **60.2%** | 60.2% | 47.0% | 38.6% | 18.1% |
+| **§9.10** | 2,000 | 68.9% | 64.8% | 65.0% | 60.7% | 53.3% | 42.3% | 38.1% | 16.2% |
+| **§9.10** | 8,000 | 69.7% | 65.6% | 65.3% | 59.8% | 54.6% | 43.6% | 38.5% | 16.8% |
+
+`COLOSSEUM_ORACLE_RUNS=0 pnpm sim:colosseum runs --check` passes every
+target on it. `steady` nets 781 Poké a run (904 in §9.9). The oracle was not
+run.
+
+- **Bouts 2 and 3 are nearly even.** Over 8,000 runs bout 3 is 0.3pp harder,
+  and the 2,000 of the check are too few to show it (they read 0.1pp the
+  other way). At +4, bout 3 is clearly harder than bout 2, but then bout 4
+  is easier than bout 3 at +5, and at +6 too few runs reach the Final
+  (34.3%, 35% wanted). None of the 15 sets tried did better.
+- **Bout 5's +14 is the bank's, not a choice.** Its rows are weak for their
+  level: `steady` wins 73% at +10 and 76% at +9. At +13 it is as easy as
+  bout 4 (59.8% each, 8,000 runs).
+- **The Final is at +6, not +5.** Both pass. +6 is the smaller drop from
+  bout 5's +14, and makes the Final the biggest step (11.0pp).
+
 ---
 
 ## §10 Delivery: the #3120 children
@@ -2487,7 +2526,17 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `c6614ebc` today (2026-12-21). Two changes share it. Static, Poison
+- It is `ff55c1c2` today (2026-12-24). A 2-tile move (`front-2`) aimed at a
+  foe passes its user's own side again and hits the foe behind, unless the
+  user is confused; longer lines still stop at the first body. That moved it
+  from `c6614ebc`, and the token hash in `colosseum-consumables.spec.ts` to
+  `026a5bbc`. The bank was regenerated with `pnpm sim:colosseum bank --shards
+  4`: "simVersion ff55c1c2: 110 rows, 86608 sims, 329 candidates"; exhibition
+  cards 98.5% repeat-free (never more than one repeat), army cards 100%.
+  `bank.vc6614ebc.json` is gone; a live army run whose card no longer re-deals
+  the same is called off on its next entry, as below. The opponents' levels
+  were tuned again on it (§9.10).
+- It was `c6614ebc` before that (2026-12-21). Two changes share it. Static, Poison
   Point and Flame Body answer a physical hit only, on every body (owner
   2026-12-21, option B on #7240): a special move never sets them off, at any
   range, and draws nothing from the stream. Outrage, Thrash, Petal Dance and
@@ -2896,7 +2945,7 @@ teamCap: 6,                            // v2.1: 6v6 at most
 armyCap: [1, 2, 3, 4, 5, 6],           // was [3, 6, 9, 13, 17, 21, 25, 30]
 opponentCap: [1, 2, 3, 4, 5, 6],       // v2.1: N v N
 armyLevel: [12, 16, 20, 25, 30, 36],   // 2026-10-30 (§9.5); #3137 had 16–36, the draft the band midpoints 11–36
-opponentLevelGap: [1, 1, 4, 5, 13, 5],      // 2026-12-24 on the bank rebuilt for room moves (§9.9); earlier that day [1, 0, 2, 6, 10, 4] (§9.8); 2026-12-23 had [1, 1, 3, 6, 11, 6] (§9.7); 2026-10-31 had [-2, 2, 5, 2, 9, 2] (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
+opponentLevelGap: [1, 1, 3, 5, 14, 6],      // 2026-12-24 on the ff55c1c2 bank (§9.10); earlier that day [1, 1, 4, 5, 13, 5] on the bank rebuilt for room moves (§9.9) and [1, 0, 2, 6, 10, 4] (§9.8); 2026-12-23 had [1, 1, 3, 6, 11, 6] (§9.7); 2026-10-31 had [-2, 2, 5, 2, 9, 2] (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
 pits: [[12, 8], [12, 8], [14, 8], [14, 10], [16, 10], [16, 10]],
 armyStallBefore: [2, 4],               // before bouts 3 and 5
 // draftOffers, draftPicks, draftMinTypes: deleted (v2.1, one random starter)
@@ -2908,9 +2957,9 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
-opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: '3386d1b9' }, // the opponents the gaps were last checked on (§13.2)
-ownPokemonOpen: false, ownPerRun: 1, ownSizeBelow: { small: 340, mid: 470 }, // 2026-12-24, your own Pokémon (§15); off until its launch ticket
-// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.9)
+opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '9a3665d9' }, // the opponents the gaps were last checked on (§13.2)
+ownPokemonOpen: true, ownPerRun: 1, ownSizeBelow: { small: 340, mid: 470 }, // 2026-12-24, your own Pokémon (§15); switched on the same day (§15.10)
+// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.10)
 ```
 
 **Removed** by recalibration (#3137), with the v1 code that read them (the
@@ -2996,7 +3045,7 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | ~~median run length~~ | ~~8–12 minutes at 3×~~ reported, not checked: the bouts' own time is measured, the menus' is an assumption (30 s a bout) |
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
-Last measured on 2026-12-24 (§9.9), on `simVersion c6614ebc`, after
+Last measured on 2026-12-24 (§9.10), on `simVersion ff55c1c2`, after
 `opponentLevelGap` was re-tuned: every target passes, so `runs --check`
 exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
 starter rules move.
@@ -3091,7 +3140,7 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
    2026-12-22* in §16 (#6469); the run core is built, the screen is not.
 4. Roster mode (v1 §5, the Grand Exhibition at 20 species owned) fits v2 as
    "your own Pokémon in the draft". That is a later lane, not #3120.
-   *Designed 2026-12-22, not built* (§15).
+   *Designed 2026-12-22, built and open since 2026-12-24* (§15).
 5. Renown (v1 §1.5: cosmetics only, never power) is unbuilt and stays
    so until the owner answers §17.2. *Designed 2026-12-22* (§17).
 
@@ -3099,9 +3148,9 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 
 _Planned 2026-12-22 for #6470 by fleet job 11242, after the owner unfroze it
 that day ("unfrozen, go ahead. Plan it"). The owner answered §15.2 the same
-day, every question as recommended, which is what the rest is written to. The
-core, the looks and the screen are built and switched off (§15.7–§15.9), and
-it is measured (§15.5); players see none of it yet._
+day, every question as recommended, which is what the rest is written to.
+Built (§15.7–§15.9), measured (§15.5) and open to players since 2026-12-24
+(§15.10)._
 
 **Owner** (v1's brief): *"a battle mode that uses or fights the Pokémon
 you've gathered on adventures, e.g. a final-battle level that unlocks at 20+
@@ -3194,8 +3243,8 @@ Decided by this plan, given the recommended answers:
 - **After it joins,** its species is left out of the offers, as any member's
   is. The seat uses up the pick it is taken at: the army still grows by one a
   bout.
-- **The switch** is `BALANCE.colosseum.ownPokemonOpen`, `false` until the
-  launch ticket, so the parts before it can merge in any order.
+- **The switch** is `BALANCE.colosseum.ownPokemonOpen`. It was `false` until
+  the launch (§15.10), so the parts before it could merge in any order.
 - **A save edited by hand** can claim any four real moves. That is doc 38's
   trust limit, unchanged; the run's ceiling and the daily cap bound it.
 - **The Daily Card** (#6469) should not take own Pokémon: a card everyone
@@ -3266,6 +3315,10 @@ and `ownerMax` 963.4, against 50.0 and 107.6 for cashing out after bout 2.
 +5): every target passes. `owner` reaches the Final in 39.1% of runs, wins it
 in 17.5% and nets 846; `ownerMax` 98.0%, 74.4% and 3,361. A minute, playing
 on earns `owner` 296.0 and `ownerMax` 957.7, against 54.4 and 107.1.
+**And on bank `9a3665d9`** with §9.10's gaps (+1, +1, +3, +5, +14, +6): every
+target passes. `owner` reaches the Final in 34.6% of runs, wins it in 14.4%
+and nets 685; `ownerMax` 98.9%, 79.8% and 3,545. A minute, playing on earns
+`owner` 245.7 and `ownerMax` 1,002.3, against 44.7 and 107.1.
 The table above and the notes below are the first measurement's.
 
 - **The farm check passes, by about six times for `owner` and nine for
@@ -3274,7 +3327,7 @@ The table above and the notes below are the first measurement's.
   time at all the order is the same (703 against 3,063, and 3,801 against
   19,540).
 - **Nothing was tuned.** `ownSizeBelow` stays at 340 and 470, and
-  `ownPokemonOpen` stays off.
+  `ownPokemonOpen` was off while this was measured.
 - **No existing target missed, before or after.** The same command on the
   code before the bots passed all 13, and the bots that bring nobody play the
   same runs since: their numbers did not move.
@@ -3317,7 +3370,7 @@ through `ownRefusal` and `chooseArmyOwn`):
 | 2. Screen (built, §15.9) | Bring your own in the picker, and the roster dialog | 1 |
 | 3. Looks (built, §15.8) | its form, alternate colors and spots in the arena, 2D and 3D | 1 |
 | 4. Measure (done, §15.5) | the two bots, and the size limits if they need it | 1 |
-| 5. Launch | the switch, the start panel's words and the manual | 2, 3, 4 |
+| 5. Launch (done, §15.10) | the switch, the start panel's words and the manual | 2, 3, 4 |
 
 Tickets 2, 3 and 4 share no file, so they can run side by side.
 
@@ -3380,6 +3433,20 @@ Tickets 2, 3 and 4 share no file, so they can run side by side.
   that is refused because the Pokémon can no longer come, its card goes.
 - The card's face has its form, colors and spots; the fighter in the arena
   gets them too (§15.8).
+
+### §15.10 As built: the launch (2026-12-24)
+
+- `ownPokemonOpen` is `true`. The farm check passes on the bank and
+  `simVersion` the game ships (§15.5, the last measurement), so the size
+  limits stay at 340 and 470.
+- The start panel (`story.colosseum.start.lede`) says that for one pick a run
+  you may bring one of your own instead.
+- The manual's "Building your army" has the rule: one a run, the sizes by
+  bout, no legendaries, its own moves at the army's level, its held item at
+  home, and a copy that gains and loses nothing. The sizes are read from
+  `BALANCE` (`COLOSSEUM_OWN_SIZES`), and the wiki spec holds them to
+  `ownSizeLimit`. "The Daily Card" says it takes none of yours.
+- Closing it again is the one switch. A run that already took one plays on.
 
 ---
 
@@ -4009,10 +4076,10 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #7613, #7614, #7615 **Friends see each other's Daily Card results in a
   ranking** (the owner's change to Q-D5, 2026-12-22). Planned in §16.7; the
   owner approved its three questions as recommended on 2026-12-22.
-- #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
+- #6470 done **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
   designed 2026-12-22; the owner approved every recommended answer in §15.2
-  that day. The core, the looks and the screen are built, switched off
-  (§15.7–§15.9), and it is measured (§15.5); the launch is left (§15.6).
+  that day. Built, measured (§15.5) and open to players since 2026-12-24
+  (§15.7–§15.10).
 - #6471 **Renown**, cosmetics only, never power (§14 call 5, v1
   §1.5). Unfrozen by the owner and designed 2026-12-22 (§17); the
   owner approved every recommended answer in §17.2 that day.
