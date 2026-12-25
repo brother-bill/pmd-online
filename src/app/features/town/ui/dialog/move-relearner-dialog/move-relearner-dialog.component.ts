@@ -174,7 +174,7 @@ let nextDetailsId = 0;
  * that row: with the purchase on the pick, the only way to read a move was
  * to buy it.
  *
- * Under the details, "Read more in the Wiki" opens that move in the wiki
+ * Beside Back, "Read more in the Wiki" opens that move in the wiki
  * over the counter, which waits on the same page and row (doc 101 §8,
  * ticket 13).
  */
@@ -252,17 +252,12 @@ let nextDetailsId = 0;
                     </lib-game-menu>
                 </div>
 
-                @if (shownMove(); as shown) {
-                <div class="details-column">
-                    <div class="details" aria-live="polite" aria-atomic="true">
-                        <app-move-details [id]="detailsId" [move]="shown" />
-                        @if (otherLearners(); as line) {
-                        <p class="others">{{ line }}</p>
-                        }
-                    </div>
-                    <!-- Outside the live region, which would read the
-                         button out with every move the cursor passes. -->
-                    <app-wiki-move-button class="read-more" [move]="shown" />
+                @if (shownMove() !== null) {
+                <div class="details" aria-live="polite" aria-atomic="true">
+                    <app-move-details [id]="detailsId" [move]="shownMove()" />
+                    @if (otherLearners(); as line) {
+                    <p class="others">{{ line }}</p>
+                    }
                 </div>
                 }
             </div>
@@ -279,9 +274,16 @@ let nextDetailsId = 0;
                 <span class="purse">{{ t('story.relearner.purse', { money: money() }) }}</span>
                 }
                 @if (step() !== 'member') {
-                <button type="button" libGameBtn variant="secondary" class="action" (click)="goBack()">
-                    {{ t('story.relearner.back') }}
-                </button>
+                <span class="actions">
+                    <!-- Down here a long stock or a long effect never
+                         scrolls it away. -->
+                    @if (shownMove(); as shown) {
+                    <app-wiki-move-button [move]="shown" />
+                    }
+                    <button type="button" libGameBtn variant="secondary" class="action" (click)="goBack()">
+                        {{ t('story.relearner.back') }}
+                    </button>
+                </span>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -322,15 +324,11 @@ let nextDetailsId = 0;
                 min-width: 0;
             }
 
-            .details-column {
+            .details {
                 flex: 1 1 280px;
                 min-width: 0;
                 position: sticky;
                 top: 0;
-            }
-
-            .read-more {
-                margin-top: 8px;
             }
 
             /* Who else could be taught the move: a fact about the player's
@@ -361,7 +359,15 @@ let nextDetailsId = 0;
             }
 
             .purse {
+                min-width: 0;
                 opacity: 0.8;
+            }
+
+            .actions {
+                display: flex;
+                flex: none;
+                align-items: stretch;
+                gap: 6px;
             }
 
             /* A move row's price, after the name: a step smaller than the
@@ -397,7 +403,7 @@ let nextDetailsId = 0;
                 flex: 4 1 270px;
             }
 
-            .tm-stock .details-column {
+            .tm-stock .details {
                 flex: 1 1 230px;
             }
 
