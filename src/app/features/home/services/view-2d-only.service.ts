@@ -70,7 +70,7 @@ export class View2dOnlyService {
     readonly roomHeld = signal(false);
     /** The camp (the outdoor plot, its yard, a visited camp) is drawn as the one default camp. */
     readonly camp = computed(() => view2dOnly(this.cannot(), this.campHeld()));
-    /** The room (a tent, a cabin, a slot's view) is drawn as the default room. */
+    /** The room (a tent, a cabin) is drawn as the default room. */
     readonly room = computed(() => view2dOnly(this.cannot(), this.roomHeld()));
     /** Nothing is customizable: either surface is 2D-only. */
     readonly locked = computed(() => this.camp() || this.room());

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FRIEND_PLOT_CONFIG, MARKET_CONFIG } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../shared/config/balance.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { YARD_PLOTS, yardPlotPrice } from '../../shared/config/home/yard-plots.config';
@@ -165,12 +165,6 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
         it('links the Friend Areas row to its own section', () => {
             const links = topic('Who sells what').links ?? [];
             expect(links.map(l => l.href)).toContain('/wiki#friend-areas');
-        });
-
-        it('sells a friend’s plot for FRIEND_PLOT_CONFIG.deedPrice of carried Poké', () => {
-            expect(row('friend-plot').what).toContain(poke(FRIEND_PLOT_CONFIG.deedPrice));
-            expect(source('features/home/services/friend-plots.service.ts'))
-                .toMatch(/FRIEND_PLOT_CONFIG\.deedPrice[\s\S]{0,1600}money: Math\.max\(0, current\.money - price\)/);
         });
     });
 

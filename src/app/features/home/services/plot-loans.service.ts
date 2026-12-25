@@ -1,8 +1,14 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
-import type { MyDeedsResponse } from '@singularity/pmd-contracts';
 import { loanedCounts, loanHosts } from '../lib/plot-loans';
 import type { LoanDeed } from '../lib/plot-loans';
+
+/** One deed as `GET /pmd/plots/mine` lists it, as far as the loan reads it. */
+export interface ListedDeed {
+    readonly host: { readonly userId: number; readonly teamName: string; readonly alias: string };
+    readonly slot: number;
+    readonly placed: readonly { readonly furnitureId: string }[];
+}
 
 /** One account's offline copy of its deeds' pieces. */
 const STORAGE_PREFIX = 'pmd-plot-loans:';
@@ -12,8 +18,8 @@ const STORAGE_PREFIX = 'pmd-plot-loans:';
  * which friend's plot, as `GET /pmd/plots/mine` last said, kept per account
  * in localStorage so the count is still right offline.
  *
- * Deliberately dependency-free. `FriendPlotsService` (the network) writes
- * here; the home editor, the plot editor and the storage dialog read here.
+ * Deliberately dependency-free. `PlotRefundsService` (the network) writes
+ * here; the home editor and the storage dialog read here.
  * None of those readers has to pull an auth client in just to subtract a
  * number, and a spec of any of them gets an empty loan for free.
  *
@@ -37,7 +43,7 @@ export class PlotLoansService {
     }
 
     /** A verified `GET /pmd/plots/mine`: remember it, here and offline. */
-    record(userId: number, deeds: MyDeedsResponse['deeds']): void {
+    record(userId: number, deeds: readonly ListedDeed[]): void {
         const compact: LoanDeed[] = deeds.map(deed => ({
             host: { userId: deed.host.userId, name: deed.host.teamName || deed.host.alias },
             slot: deed.slot,

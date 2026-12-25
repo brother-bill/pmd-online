@@ -330,8 +330,8 @@ connected to Zosma. Guests have no account and so no friends.
     an ordinary request (204) and silently dropped**, so the block is never
     revealed. A request the other way (from the blocker) is refused
     `blocked`, and so is accepting an old request across a block.
-  - A blocked pair is therefore never friends, so the friends list and the
-    friend-plot deeds never see one.
+  - A blocked pair is therefore never friends, so the friends list never
+    sees one.
   - A world stranger can be blocked from their player card, by the card
     token (`PUT /pmd/friends/blocks/world`), as Add friend works there.
   - On the relay: a block either way makes a `dm` unreachable and keeps both

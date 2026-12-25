@@ -220,7 +220,6 @@ async function roomRig(options: RoomRigOptions = {}) {
                     heldFurnitureId: computed(() => heldDef()?.id ?? null),
                     fineSteps: signal(false),
                     itemUnderCursor: signal(undefined),
-                    plotMode: signal(false),
                     rot: signal(0),
                     validity: signal(null),
                     previewAt: vi.fn(),

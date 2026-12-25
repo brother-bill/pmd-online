@@ -2,12 +2,11 @@ import type { PlayerCard } from '@singularity/pmd-contracts';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getModelHome } from '../config/model-homes';
-import { boundHomeSnapshot, sanitizeHomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
-import type { HomeSnapshot, SnapshotPlots } from '../../../shared/lib/home-snapshot/home-snapshot';
-import type { GardenWaterPayload, PlotDirtyPayload } from '../../multiplayer/lib/protocol';
+import { sanitizeHomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
+import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
+import type { GardenWaterPayload } from '../../multiplayer/lib/protocol';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { HomeService } from './home.service';
-import { FriendPlotsService } from './friend-plots.service';
 
 /**
  * Visiting somebody else's home (design doc 22 §6, T2c) — both flavours,
@@ -40,13 +39,7 @@ export type VisitKind = 'live' | 'async' | 'model';
 /** What the road sign hands back when the player picks a house. */
 export type VisitTarget =
     | { kind: 'live'; peerId: string; teamName: string }
-    | {
-          kind: 'async';
-          userId: string;
-          teamName: string;
-          /** A deed holder's own friend-plot slot: arrive at its sign (doc 22 §6.4). */
-          plotSlot?: number;
-      }
+    | { kind: 'async'; userId: string; teamName: string }
     | { kind: 'model'; id: string; teamName: string };
 
 /**
@@ -70,16 +63,12 @@ export interface VisitState {
     snapshot: HomeSnapshot | null;
     /** Only asynchronous account visits carry canonical account identity. */
     owner?: Readonly<PlayerCard>;
-    /** The friend-plot slot whose sign this visit arrives at, if any. */
-    plotSlot?: number;
 }
 
 @Injectable({ providedIn: 'root' })
 export class HomeVisitStore {
     private readonly session = inject(PartySessionService);
     private readonly homes = inject(HomeService);
-    /** Friend plots are an account read, needed only by a host with someone on its doorstep. */
-    private readonly friendPlots = inject(FriendPlotsService);
 
     private readonly _visit = signal<VisitState | null>(null);
     /** Null means "standing on my own plot" — the only state that can edit. */
@@ -133,13 +122,6 @@ export class HomeVisitStore {
     /** Resolvers waiting on a live `homeSnap` from a given peer. */
     private readonly awaiting = new Map<string, (snapshot: HomeSnapshot | null) => void>();
 
-    /** My friend plots as last read for my visitors (doc 22 §6.4); null when unread or signed out. */
-    private hostPlots: SnapshotPlots | null = null;
-    /** Read them again before the next send: a `plotDirty` hint came, or I changed a slot. */
-    private hostPlotsStale = true;
-    private hostPlotsReadAt = Number.NEGATIVE_INFINITY;
-    private seenMineChanged = 0;
-
     // ─── hosting: my house, sent to whoever walked into it ───
 
     /**
@@ -151,7 +133,6 @@ export class HomeVisitStore {
     installHost(): void {
         if (this.hostTimer) return;
         this.session.onHomeSnap = (payload, fromPeerId) => this.receiveSnap(payload, fromPeerId);
-        this.session.onPlotDirty = (payload, fromPeerId) => this.receivePlotDirty(payload, fromPeerId);
         this.session.onGardenWater = (payload, fromPeerId) => this.receiveGardenWater(payload, fromPeerId);
         this.hostTimer = setInterval(() => void this.serveVisitors(), BALANCE.homeVisitHostTickMs);
     }
@@ -196,32 +177,14 @@ export class HomeVisitStore {
         // when the local save would not make a home a peer could draw, and
         // then the visitor's wait times out into the authored "nobody is
         // home" line rather than into an empty room.
-        const built = await this.homes.buildMine();
-        if (!built) return;
-        const plots = await this.plotsForVisitors();
-        const snapshot = plots ? boundHomeSnapshot({ ...built, plots }) : built;
+        const snapshot = await this.homes.buildMine();
+        if (!snapshot) return;
         const body = JSON.stringify(snapshot);
         for (const peer of visitors) {
             if (this.sentTo.get(peer.peerId) === body) continue;
             this.sentTo.set(peer.peerId, body);
             this.session.sendHomeSnap(snapshot, peer.peerId);
         }
-    }
-
-    // ─── hosting: the friend plots beside my house (doc 22 §6.4) ───
-
-    /**
-     * A visitor says they saved their plot. Believed only as far as "read
-     * your plots again": it must come from someone standing on my plot, it
-     * is skipped when I already hold that version, and the read itself
-     * waits for the next host tick and `plotDirtyRefetchMinMs` — so a flood
-     * of hints is one read per window, and the hint itself is never drawn.
-     */
-    private receivePlotDirty(hint: PlotDirtyPayload, fromPeerId: string): void {
-        if (!this.session.visitorsOnMyPlot().some(peer => peer.peerId === fromPeerId)) return;
-        const known = this.hostPlots?.plots.find(plot => plot.slot === hint.slot);
-        if (known && known.version >= hint.version) return;
-        this.hostPlotsStale = true;
     }
 
     // ─── hosting: a friend's water (v2, doc 31 §2.4) ───
@@ -267,44 +230,6 @@ export class HomeVisitStore {
         return this.session.sendGardenWater({ roomId, instanceId }, visit.plotKey);
     }
 
-    /**
-     * The plots to put in the next `homeSnap`: re-read from api-time when
-     * stale (first visitor, a hint, my own permission or eviction change) and
-     * the window allows, else the last read. A failed read keeps the last
-     * good copy rather than taking the signs away from my guests.
-     */
-    private async plotsForVisitors(): Promise<SnapshotPlots | null> {
-        const plots = this.friendPlots;
-        const changed = plots.mineChanged();
-        if (changed !== this.seenMineChanged) {
-            this.seenMineChanged = changed;
-            this.hostPlotsStale = true;
-        }
-        const host = plots.viewerId();
-        if (host === null) {
-            this.hostPlots = null;
-            return null;
-        }
-        if (this.hostPlotsStale && Date.now() - this.hostPlotsReadAt >= BALANCE.plotDirtyRefetchMinMs) {
-            this.hostPlotsStale = false;
-            this.hostPlotsReadAt = Date.now();
-            const read = await plots.plots('mine');
-            if (read.ok) this.hostPlots = { host, plots: read.plots };
-        }
-        return this.hostPlots?.host === host ? this.hostPlots : null;
-    }
-
-    /**
-     * I saved my plot beside the host I am visiting live: tell them, so
-     * their next `homeSnap` carries it to everyone else on the road. An
-     * async visit has nobody to tell — the next reader reads the server.
-     */
-    notifyPlotSaved(slot: number, version: number): void {
-        const visit = this._visit();
-        if (visit?.kind !== 'live') return;
-        this.session.sendPlotDirty({ slot, version }, visit.plotKey);
-    }
-
     // ─── visiting: somebody else's house, drawn and nothing else ───
 
     /**
@@ -342,7 +267,6 @@ export class HomeVisitStore {
             status: 'loading',
             source: target.kind === 'model' ? 'local' : 'server',
             snapshot: null,
-            ...(target.kind === 'async' && target.plotSlot !== undefined ? { plotSlot: target.plotSlot } : {}),
         };
         this._visit.set(pending);
         // Tell the party where we are BEFORE we wait: on a live visit this

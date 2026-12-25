@@ -297,9 +297,8 @@ describe('StorageDialogComponent', () => {
         // A piece on a friend's plot never left the pile (placing on a deed
         // moves nothing), so the count includes it and the words say where.
         TestBed.inject(PlotLoansService).record(5, [{
-            host: { userId: 328, teamName: 'Team 328', alias: 'Calm Eevee #328', aliasAvatar: 'Eevee', leaderSpecies: null, rankTier: 2 },
-            slot: 1, mayDecorate: true, version: 2,
-            placed: [{ instanceId: 'oran-berry-1', furnitureId: 'oran-berry', x: 1, y: 1, rot: 0, layer: 'object' }],
+            host: { userId: 328, teamName: 'Team 328', alias: 'Calm Eevee #328' },
+            slot: 1, placed: [{ furnitureId: 'oran-berry' }],
         }]);
         const el = await render();
         const label = cells(el)[0].querySelector('button')!.getAttribute('aria-label')!;

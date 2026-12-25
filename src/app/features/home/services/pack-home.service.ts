@@ -7,8 +7,10 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
 import { isCraftOnly } from '../../../shared/config/craft-recipes.config';
 import { prizeWallOf } from '../../../shared/config/pack-prizes.config';
 import { takePrize } from '../lib/furniture-conversion';
+import { withoutTraded } from '../lib/trade-furniture';
 import { PACK_HOME_MOST, emptyPackHome, readPackHome, type KeptRoom, type PackHome } from '../view-3d/rooms/pack-home';
 import { BIG_HOME } from '../view-3d/rooms/pack-room';
+import type { DecorPiece } from '../view-3d/rooms/pack-room-decor';
 import { HomeService } from './home.service';
 
 /** Whether a developer furnishes with everything there is, on this browser. */
@@ -31,6 +33,10 @@ export class PackHomeService {
     private writing = 0;
 
     readonly home = this.record.asReadonly();
+    /** The most of each ware this page has seen the player own. Fewer than that now: the rest was traded away, here or in another tab, and a room still open may show it. */
+    private readonly most: Record<string, number> = {};
+    /** A room of the home is being furnished: what is in hand there is not in the save yet, so nothing is given away meanwhile. */
+    readonly decorating = signal(false);
     /** What the player has to furnish with; for a developer who asked for it, all there is (`useEveryPiece`). */
     readonly owned = computed<Readonly<Record<string, number>>>(() => ({ ...this.every(), ...this.record().owned }));
     private readonly storage = inject(LIB_STORAGE);
@@ -39,7 +45,7 @@ export class PackHomeService {
     async load(): Promise<PackHome> {
         const { placed } = await this.save.getHome();
         const home = readPackHome(placed);
-        if (!this.writing) this.record.set(home);
+        if (!this.writing) this.show(home);
         if (isDevMode() && !this.every() && this.storage.getItem(EVERY_PIECE_KEY)) {
             try {
                 await this.useEveryPiece(true);
@@ -92,7 +98,7 @@ export class PackHomeService {
         } finally {
             this.writing--;
             if (this.writing === 0) {
-                if (kept) this.record.set(kept);
+                if (kept) this.show(kept);
                 else await this.load().catch(() => undefined);
             }
         }
@@ -104,17 +110,23 @@ export class PackHomeService {
         this.update(change).catch(this.crashes.reportRejection('PackHomeService.change'));
     }
 
-    /** Keep a room's plan, or its furniture (null: as it comes). */
-    keepRoom(id: string, { plan, pieces }: { readonly plan?: KeptRoom['plan']; readonly pieces?: KeptRoom['pieces'] | null }): void {
+    /** Keep a room's plan, or its furniture (null: as it comes). `wareOf` tells which piece is what: one that was traded away in another tab is not kept. */
+    keepRoom(id: string, { plan, pieces }: { readonly plan?: KeptRoom['plan']; readonly pieces?: KeptRoom['pieces'] | null }, wareOf: (piece: DecorPiece) => string | null = () => null): void {
         const short = (value: number): number => Math.round(value * 1000) / 1000;
         this.update(home => {
             const was = home.rooms[id] ?? {};
             const kept = pieces === undefined ? was.pieces : pieces?.map(piece => ({ ...piece, x: short(piece.x), y: short(piece.y), z: short(piece.z), turn: short(piece.turn) }));
-            return { ...home, rooms: { ...home.rooms, [id]: { ...((plan ?? was.plan) && { plan: plan ?? was.plan }), ...(kept && { pieces: kept }) } } };
+            const room = withoutTraded(home, id, { ...((plan ?? was.plan) && { plan: plan ?? was.plan }), ...(kept && { pieces: kept }) }, this.most, wareOf);
+            return { ...home, rooms: { ...home.rooms, [id]: room } };
         }).then(() => {
             // Visitors are given the home as it now is in the save.
             if (id === BIG_HOME.id) this.visitors.markDirty();
         }).catch(this.crashes.reportRejection('PackHomeService.keepRoom'));
+    }
+
+    private show(home: PackHome): void {
+        this.record.set(home);
+        for (const [ware, count] of Object.entries(home.owned)) this.most[ware] = Math.max(this.most[ware] ?? 0, count);
     }
 
     /** Whether the player owns as many kinds of furniture as a home keeps; more of a kind they have always fits. */
@@ -139,6 +151,28 @@ export class PackHomeService {
         if (this.fullFor(ware)) return false;
         await this.update(home => withMore(home, ware, count));
         return true;
+    }
+
+    /**
+     * One move of a trade (`mark`): so many more or fewer of each ware, all in
+     * one write, or nothing when the home as it is saved does not allow it.
+     * True as well, and nothing done, for a move it already made.
+     */
+    async trade(mark: string, moves: readonly (readonly [ware: string, count: number])[], allowed: (home: PackHome) => boolean = () => true): Promise<boolean> {
+        await this.load();
+        let done = false;
+        await this.update(home => {
+            const { trades = [] } = home;
+            done = trades.includes(mark) || allowed(home);
+            if (!done || trades.includes(mark)) return home;
+            const { owned } = moves.reduce((each, [ware, count]) => withMore(each, ware, count), home);
+            return {
+                ...home,
+                owned: Object.fromEntries(Object.entries(owned).filter(([, count]) => count > 0)),
+                trades: [...trades, mark].slice(-PACK_HOME_MOST.trades),
+            };
+        });
+        return done;
     }
 
     /** Pay for one and take it home; false, and nothing changed, for a player who is short or has no space for another kind, and for what is no shop's to sell. */

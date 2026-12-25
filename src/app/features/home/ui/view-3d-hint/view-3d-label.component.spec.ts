@@ -12,14 +12,13 @@ import { View3dLabelComponent, type View3dLabelKind } from './view-3d-label.comp
 
 @Component({
     imports: [View3dLabelComponent],
-    template: `<app-view-3d-label [kind]="kind()" [text]="text()" [x]="x()" [y]="y()" [fade]="fade()" [inPane]="inPane()" />`,
+    template: `<app-view-3d-label [kind]="kind()" [text]="text()" [x]="x()" [y]="y()" [inPane]="inPane()" />`,
 })
 class HostComponent {
     readonly kind = signal<View3dLabelKind>('prompt');
     readonly text = signal('[E] Your Door');
     readonly x = signal(120);
     readonly y = signal(80);
-    readonly fade = signal(1);
     readonly inPane = signal(false);
 }
 
@@ -27,7 +26,7 @@ class HostComponent {
  * The 3D views' one label (owner 2026-11-20: the room's "[E] Your Door" and
  * the camp's "For sale" signs did not match the HUD). What it owns: the key
  * drawn as a glyph for the device the player used last, the words without
- * the 2D prompt's bracket, the host's place and fade, and its size and
+ * the 2D prompt's bracket, the host's place, and its size and
  * motion settings. Where it is hung is the views' (their own specs).
  */
 describe('View3dLabelComponent', () => {
@@ -110,16 +109,12 @@ describe('View3dLabelComponent', () => {
         expect(glyph()?.getAttribute('data-face')).toBe('east');
     });
 
-    it('draws no key on a sign or a name, and keeps their words whole', () => {
+    it('draws no key on a name, and keeps its words whole', () => {
         const { glyph, words, host, parent } = render();
-        parent.kind.set('sign');
-        parent.text.set('[New] For sale: plot 3');
-        expect(glyph()).toBeNull();
-        expect(words()).toBe('[New] For sale: plot 3');
-        expect(host().getAttribute('data-kind')).toBe('sign');
         parent.kind.set('name');
-        parent.text.set('Table');
+        parent.text.set('[New] Table');
         expect(glyph()).toBeNull();
+        expect(words()).toBe('[New] Table');
         expect(host().getAttribute('data-kind')).toBe('name');
     });
 
@@ -130,12 +125,9 @@ describe('View3dLabelComponent', () => {
         expect(host().querySelector('[aria-live], [role]')).toBeNull();
     });
 
-    it('hangs from its point in whole px, and shows its distance fade as opacity', () => {
+    it('hangs from its point in whole px', () => {
         const { host, parent } = render();
         expect([host().style.left, host().style.top]).toEqual(['120px', '80px']);
-        expect(host().style.opacity).toBe('');
-        parent.fade.set(0.4);
-        expect(host().style.opacity).toBe('0.4');
         parent.x.set(300);
         expect(host().style.left).toBe('300px');
     });
@@ -150,7 +142,7 @@ describe('View3dLabelComponent', () => {
         expect(host().classList.contains('in-pane')).toBe(true);
     });
 
-    it('holds still under reduced motion: no fade-in, no eased fade', () => {
+    it('holds still under reduced motion: no fade-in', () => {
         const { host, ui } = render();
         ui.setReduceMotion(false);
         expect(host().classList.contains('still')).toBe(false);

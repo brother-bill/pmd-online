@@ -153,8 +153,7 @@ export class Camp3dWalkService extends FullViewHost {
             stopListening();
             this.deadline.disarm();
         });
-        // The camp's walk mode is a surface a Decorate swap hands over to
-        // (Done on a deed holder's lot, `View3dHandoverService`).
+        // The camp's walk mode is a surface a Decorate swap hands over to (`View3dHandoverService`).
         this.handover.addHost(this);
         effect(() => {
             const show = this.shows();
@@ -281,7 +280,7 @@ export class Camp3dWalkService extends FullViewHost {
 
     /**
      * Is a source other than `mine` attached now? A plot scene shutting down
-     * after the next scene (a room, a slot's view, the camp again) already
+     * after the next scene (a room, the camp again) already
      * attached its own must leave that one standing, not `leavePlot` it.
      */
     holdsOther(mine: PlotSceneSource | undefined): boolean {

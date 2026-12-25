@@ -198,7 +198,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
              Decorate follows ONE rule (decorate-entry.ts, store.entry()):
              on the player's own ground it is always there, in the room and
              in the yard (where it walks in and opens on the Yard); where it
-             cannot open (a tent, a frozen lot) it stays reachable,
+             cannot open (a tent) it stays reachable,
              aria-disabled, and a press says why beside it. -->
         @if (decorateShown() && (!hudPanel.holdsHud() || doorNotice())) {
         <ng-template appHudDockItem [dockOrder]="20">
@@ -219,10 +219,9 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             }
         </ng-template>
         }
-        <!-- A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there.
-             Not while the 3D house's phone row draws Residents as an icon
+        <!-- Not while the 3D house's phone row draws Residents as an icon
              (owner 2026-11-30, View3dHudPanelService). -->
-        @if (store.insideHouse() && !store.open() && !docked() && !store.plotTarget() && !hudPanel.holdsHud()) {
+        @if (store.insideHouse() && !store.open() && !docked() && !hudPanel.holdsHud()) {
         <ng-template appHudDockItem [dockOrder]="21">
             <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="releasePointerFocus($event); openResidents()">{{ inputDevice.boundPrompt(t('story.home.residents.title'), actions.HOME_RESIDENTS) }}</button>
         </ng-template>
@@ -1075,7 +1074,7 @@ export class HomeEditorComponent {
     /** The block's line, for the button's description. */
     protected readonly decorateReason = computed(() => {
         const block = this.decorateBlock();
-        return block ? this.t(DECORATE_BLOCK_KEYS[block], { team: this.store.plotTarget()?.hostName ?? '' }) : '';
+        return block ? this.t(DECORATE_BLOCK_KEYS[block]) : '';
     });
     protected readonly decorateReasonId = `home-editor-decorate-reason-${++legendIds}`;
     /** A blocked press's line, shown beside Decorate until the door changes. */
@@ -1091,21 +1090,13 @@ export class HomeEditorComponent {
      */
     protected readonly bagTabs: readonly BagTab[] = ['palette', 'sets', 'swatches'];
     protected readonly tabs = computed<readonly PmdTab<BagTab>[]>(() => this.bagTabs
-        // A friend plot is a yard: no wall, no floor, nothing to re-skin.
-        .filter(key => key !== 'swatches' || !this.store.plotMode())
         .filter(key => key !== 'sets' || furnitureSetsOffered().length)
         .map(key => ({ key, label: this.t(`story.home.editor.tab.${key}`) })),
     );
     protected readonly DONE_ICON = DONE_ICON;
     protected readonly BAG_ICON = BAG_ICON;
     /** Header icons whose image failed: those buttons show their words alone. */
-    /** Whose ground is being decorated, said in the heading the region is named by. */
-    protected readonly editorTitle = computed(() => {
-        const target = this.store.plotMode() ? this.store.plotTarget() : null;
-        return target
-            ? this.t('story.home.plots.editor.title', { team: target.hostName })
-            : this.t('story.home.editor.title');
-    });
+    protected readonly editorTitle = computed(() => this.t('story.home.editor.title'));
     protected readonly activeTab = signal<BagTab>('palette');
     protected readonly isTouch = this.inputDevice.isTouch;
 
@@ -1335,10 +1326,6 @@ export class HomeEditorComponent {
      * makes a trial WebGL context; never on a room switch.
      */
     private readonly view3dDevice = computed<{ readonly block: Home3dDeviceBlock | null } | null>(() => {
-        // A friend plot is offered too (doc 77 §4, C1): the docked view
-        // draws the lot the store is editing over its camp, and every commit
-        // still goes through the store's plot path. The door is the store's,
-        // so a visitor without the deed never has an open editor to ask this.
         if (!this.store.open() || !this.home3d.enabled()) return null;
         // Docked, the view is already up: there is nothing to ask the device.
         if (this.docked()) return { block: null };
@@ -1509,7 +1496,7 @@ export class HomeEditorComponent {
         this.hudPanel.residentsRequests
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => {
-                if (!this.docked() && this.store.insideHouse() && !this.store.open() && !this.store.plotTarget()) this.openResidents();
+                if (!this.docked() && this.store.insideHouse() && !this.store.open()) this.openResidents();
             });
 
         this.gamepad
@@ -1613,13 +1600,6 @@ export class HomeEditorComponent {
                     { injector: this.injector },
                 );
             });
-        });
-        // A friend plot has no Wall & floor tab; a Bag left there at home
-        // opens on Furniture instead of on a tab the strip no longer shows.
-        effect(() => {
-            if (this.store.plotMode() && this.activeTab() === 'swatches') {
-                untracked(() => this.activeTab.set('palette'));
-            }
         });
         // The Bag opening or shutting while the editor is up moves focus
         // with it, in the copy the player is driving: a piece taken shuts
@@ -1745,7 +1725,7 @@ export class HomeEditorComponent {
      */
     private dispatch(action: InputAction, source: 'key' | 'pad', button = -1): boolean {
         if (!this.store.open()) {
-            if (action === INPUT_ACTIONS.HOME_RESIDENTS && source === 'pad' && this.store.insideHouse() && !this.store.plotTarget()) {
+            if (action === INPUT_ACTIONS.HOME_RESIDENTS && source === 'pad' && this.store.insideHouse()) {
                 this.openResidents();
                 return true;
             }

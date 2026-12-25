@@ -902,6 +902,66 @@ The build ships the default for each one. Each answer is a one-row change.
    (`party-dialog.component.ts:83-93`). TR-5 is their first. A later "visit
    home" or "view" belongs in the same row.
 
+## §12 Furniture of the home (owner, 2026-12-25)
+
+"You should be able to trade wallpaper, floors or any other type of bought
+furniture." The packs' home owns wares (`PackHome.owned`), which are no items,
+so they get rows of their own on the same table.
+
+### §12.1 What can be given
+
+- A row is `pack:<ware>` (`shared/lib/items/ware-trade.ts`), 1 to 99 of it.
+  No item id can look like that. Terms, hash, resends and the daily limit on
+  goods treat it as any row.
+- Only what is **free**: a piece that stands neither in the home nor in the
+  yard, and a wall or floor that is up in no room (`freeWares`). The walls and
+  floors every home starts with are nobody's to give. How a piece was come by
+  (bought, crafted, won) makes no difference.
+- A standing piece the packs' list does not know holds back every ware of its
+  file, and without the lists nothing is given or taken.
+- Nothing is given while a room of the home is open for decorating.
+- `pf: 1` on `ask` and on an accepting `ans` says that a game trades
+  furniture. Without it from both sides none can be put on the table, and the
+  shelf says whose game is too old. A game that knows no `pack:` rows would
+  drop the whole offer.
+- Ready is off while a piece on the other side is unknown to this game, or
+  the home has no space for another kind (`TradeFurnitureStop`).
+
+### §12.2 Exactly once
+
+The furniture of one side moves in ONE write of the home's record, and that
+write also puts the trade's id into `PackHome.trades` (`<id>:out`, `:in` or
+`:back`; the last 40 are kept). So a move is done wholly or not at all, and a
+second try of it does nothing. The order in the ledger:
+
+- **Giving**: the items first, the furniture last. If the furniture is
+  refused, the items are put back.
+- **Receiving and refunds**: the items' grants first, the furniture last,
+  then the ledger row. After a crash between the last two, `recover` finds the
+  mark in the home and finishes the row.
+
+`trade-furniture.service.spec.ts` stops the page before and after every one
+of those writes and holds both homes to the same count.
+
+A room left open in another tab does not bring a traded piece back:
+`keepRoom` puts away what stands beyond what is owned (`withoutTraded`).
+
+A piece traded away cannot be paid out again: the furniture conversion only
+counts old item ids and keeps its counters with the giver, a prize is given
+once per save, and the shop buys nothing back.
+
+### §12.3 The Post Office
+
+Trades stay in the party's trade window. The Post Office moves goods between
+players who are not there together, so the server holds them meanwhile, and
+the server knows items and Pokémon only. Furniture in a parcel would need:
+
+- a list of the wares, with the same checks as the market's items, made from
+  the packs' list;
+- a parcel row kind for a ware, with its cap, held and returned as items are;
+- the client taking the piece out of the home before it posts the parcel, with
+  the same mark in `PackHome.trades`.
+
 ## Open items
 
 Checked against the code on 2026-12-13. TR-1…TR-6 are built (the provenance
@@ -910,3 +970,5 @@ note), and the last open item, the invite counting a cutscene as busy
 
 - none (nothing left undone: TR-1…TR-6 and #6465 are built, checked
   against the code on 2026-12-13)
+- none (furniture in Post Office parcels, §12.3, is described for the owner to
+  decide; nothing of it is built)

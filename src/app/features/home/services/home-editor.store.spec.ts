@@ -445,26 +445,6 @@ describe('HomeEditorStore — the Decorate entry (decorate-entry.ts)', () => {
         expect(store.doorNotice()).toBeNull();
     });
 
-    it('a frozen lot names its host in the reason', () => {
-        const { store } = setup();
-        store.setPlotTarget({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: false });
-        store.setHouseDoor({ place: 'room', access: 'frozen' }, {});
-        store.pressDecorate();
-        expect(store.doorNotice()).toMatchObject({ key: 'story.home.plots.editor.frozen', params: { team: 'Team 328' } });
-    });
-
-    it('a revoked lot keeps its entry, frozen, rather than taking it away (it is still my lot)', () => {
-        const { store } = setup();
-        const room = {};
-        store.setPlotTarget({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: true });
-        store.setHouseDoor(ROOM, room);
-        store.revokePlot();
-        expect(store.entry()).toEqual({ kind: 'blocked', block: 'frozen' });
-        // …and it is still the room's door: the room's late leave takes it down.
-        store.leaveHouse(room);
-        expect(store.entry()).toEqual({ kind: 'hidden' });
-    });
-
     it('an open whose home read spans a walk out does not open over the camp (F, then the door)', async () => {
         let release!: () => void;
         const held = new Promise<void>(resolve => { release = resolve; });

@@ -97,7 +97,6 @@ export function camp3dPieceModelId(item: PlacedItem, flower: FlowerLook | null, 
 /**
  * The model the camp's one signpost stands as: the road sign
  * (`PlotFacts.sign`), the crossroads signpost, its 2D art `PLOT_SIGN_ART`.
- * The friend-plot slots are rows of its menu (owner 2026-11-24), not signs.
  */
 export const CAMP_3D_LOT_SIGN_MODEL = 'sign_crossroads';
 

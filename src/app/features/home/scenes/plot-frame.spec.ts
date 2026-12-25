@@ -131,7 +131,7 @@ describe('plotFrame (ticket #3303, step 2)', () => {
         const shown = { text: '[E] Door', visible: true, anchor: { x: 556, y: 404 } };
         expect(plotFrame(input({ prompt: { ...shown, target: { kind: 'house' } } })).prompt)
             .toEqual({ text: '[E] Door', x: 556, y: 404, target: { kind: 'house' }, lift: 0.25 });
-        expect(plotFrame(input({ prompt: { ...shown, target: { kind: 'lot', slot: 2 } } })).prompt?.target).toEqual({ kind: 'lot', slot: 2 });
+        expect(plotFrame(input({ prompt: { ...shown, target: { kind: 'sign' } } })).prompt?.target).toEqual({ kind: 'sign' });
         expect(plotFrame(input({ prompt: { ...shown, target: null } })).prompt).not.toHaveProperty('target');
         // Over the stall's roof, where it hides nobody behind the counter.
         expect(plotFrame(input({ prompt: { ...shown, target: { kind: 'wares' }, lift: 2 } })).prompt?.lift).toBe(2);

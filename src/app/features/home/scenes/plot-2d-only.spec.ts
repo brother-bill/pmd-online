@@ -32,7 +32,6 @@ function scene(opts: { camp?: boolean; room?: boolean; snapshot?: { terrain: str
         visits: { snapshot: () => opts.snapshot ?? null, readOnly: () => !!opts.snapshot },
         editor: { rooms: () => [yard(), cabin()], room: () => cabin() },
         terrains: { def: () => terrainFor('cliff') },
-        lotView: () => null,
         visitedRoomId: () => 'main',
     });
     const call = <T>(name: string, ...args: unknown[]): T => Reflect.get(PlotScene.prototype, name).call(plot, ...args) as T;

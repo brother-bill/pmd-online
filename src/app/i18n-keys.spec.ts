@@ -11,6 +11,7 @@ import './features/story/lib/campaigns';
 import { storyCampaigns } from './features/story/lib/campaign-registry';
 import { isBeatBuilt } from './features/story/lib/campaign';
 import { ledgerSceneSlug } from './features/story/lib/scene-ledger';
+import type { TradeFurnitureStop } from './features/multiplayer/lib/trade-protocol';
 import type { PlayerStoryPlayOutcome } from './features/story/services/scene-ledger.service';
 import { GROUNDS_TOUR_STOPS } from './features/town/scenes/district/guild-tour-cutscene';
 import { readFileSync } from 'node:fs';
@@ -18,7 +19,6 @@ import { join, relative } from 'node:path';
 import { appSourceFiles, appSourceText } from '../testing/app-sources';
 import {
     FRIEND_ERROR_CODES,
-    FRIEND_PLOT_ERROR_CODES,
     MARKET_ERROR_CODES,
     WARES_SEASON_IDS,
     WARES_WEEKDAYS,
@@ -43,7 +43,6 @@ import type { ExitDirection } from './core/scenes/district-kit/district-exit-sig
 import type { MapCursorThing } from './features/dungeon/ui/hud/minimap-cursor';
 import type { IceRoute } from './features/multiplayer/lib/connection-diagnostics';
 import type { FriendsOutcomeCode } from './features/multiplayer/services/friends.service';
-import type { FriendPlotsOutcomeCode } from './features/home/services/friend-plots.service';
 import type { DeedRefusal } from './features/home/services/home-deeds.service';
 import type { GardenToolRefusal } from './features/home/services/garden.service';
 import { GARDEN_REFUSALS } from './features/home/lib/garden-verbs';
@@ -265,11 +264,6 @@ const FRIENDS_OUTCOMES = members<FriendsOutcomeCode>()([
     'success', 'signed-out', 'offline', 'invalid-response', 'unavailable',
 ]);
 
-const FRIEND_PLOTS_OUTCOMES = members<FriendPlotsOutcomeCode>()([
-    ...FRIEND_PLOT_ERROR_CODES,
-    'success', 'signed-out', 'offline', 'invalid-response', 'unavailable', 'not-enough-poke',
-]);
-
 /** Every value of every hole, in order. */
 interface Enumerated {
     readonly holes: readonly Values[];
@@ -349,6 +343,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     ]),
     'packRooms.menu.act.*': one(['open', 'close', 'turn', 'sit', 'lie', 'rise', 'seated', 'face', 'talk', 'lightOn', 'lightOff']),
     'packRooms.home.nth.*': one(['wall', 'floor']),
+    'story.trade.furniture.*': one(['wall', 'floor']),
+    'story.trade.furniture.stop.*': one(members<TradeFurnitureStop>()(['unknown', 'full'])),
     'packRooms.aisles.*': one(WARES_DEPARTMENTS),
     'packRooms.decor.act.*': one(PACK_ROOM_DECOR_ACTS),
     // The lantern wall (doc 92, `lib/lantern-wall.ts`): the closed vocabulary's
@@ -497,7 +493,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.shop.wares.season.*': one(WARES_SEASON_IDS),
     'story.shop.wares.season_name.*': one(WARES_SEASON_IDS),
     'story.friends.outcome.*': one(FRIENDS_OUTCOMES),
-    'story.home.plots.outcome.*': one(FRIEND_PLOTS_OUTCOMES),
     'story.rhythm.grade.*': one(members<RhythmGrade>()(['s', 'a', 'b', 'c', 'd'])),
     'story.rhythm.lane.*': one(RHYTHM_LANES),
     'story.rhythm.ui.judge.*': one(members<RhythmJudgement>()(['perfect', 'great', 'good', 'miss'])),

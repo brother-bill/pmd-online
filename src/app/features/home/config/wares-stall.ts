@@ -30,7 +30,7 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  * spawn, with the house's foot box in (`campSolidBoxes`): the stall's box is
  * clear of the map's colliders, the house, the road home and the spawn, at
  * least one walk-up radius from every other walk-up (the door, the road
- * sign, the pond, the friend-plot signs, the ground pickups), the ground in
+ * sign, the pond, the ground pickups), the ground in
  * front of the counter is standable and offers the Wares (never the road
  * home's prompt, which names the nearest way out), every other
  * walk-up is still reachable and offered for the roster's largest and

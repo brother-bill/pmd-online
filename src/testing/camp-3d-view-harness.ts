@@ -178,7 +178,6 @@ export interface FakeHomeEditor {
     readonly cursor: WritableSignal<Cell>;
     readonly heldDef: WritableSignal<FurnitureDef | undefined>;
     readonly fineSteps: WritableSignal<boolean>;
-    readonly plotMode: WritableSignal<boolean>;
     readonly rot: WritableSignal<number>;
     readonly validity: WritableSignal<{ ok: boolean } | null>;
     readonly itemUnderCursor: () => PlacedItem | undefined;
@@ -190,7 +189,6 @@ export interface FakeHomeEditor {
     /** The Decorate entry (`HomeEditorStore.entry`): in the yard, the press walks in; a spec sets another. */
     readonly entry: WritableSignal<DecorateEntry>;
     readonly pressDecorate: Mock<() => boolean>;
-    readonly plotTarget: WritableSignal<{ hostName: string } | null>;
 }
 
 function fakeHomeEditor(): FakeHomeEditor {
@@ -213,7 +211,6 @@ function fakeHomeEditor(): FakeHomeEditor {
         cursor,
         heldDef,
         fineSteps: signal(false),
-        plotMode: signal(false),
         rot: signal(0),
         validity: signal(null),
         itemUnderCursor,
@@ -230,7 +227,6 @@ function fakeHomeEditor(): FakeHomeEditor {
         setCursor: vi.fn(pointTo),
         entry: signal<DecorateEntry>({ kind: 'walk-in' }),
         pressDecorate: vi.fn(() => true),
-        plotTarget: signal<{ hostName: string } | null>(null),
     };
 }
 
@@ -293,8 +289,6 @@ export interface Camp3dViewRig {
         readonly anchor: Signal<PieceToolbarAnchor | null>;
         readonly setAnchor: Mock<(anchor: PieceToolbarAnchor | null) => void>;
     };
-    /** The deed's lot the scene names (`Home3dOverlayService.sceneLot`), for a lot's description. */
-    readonly sceneLot: WritableSignal<{ slot: number; sold: boolean; holder: string | null } | null>;
     /** Let the mount's awaits land, then render. */
     settle(): Promise<void>;
     /** One frame drawn, then render. */
@@ -355,7 +349,6 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         anchor: computed(() => (toolbarMode() ? toolbarAt() : null)),
         setAnchor: vi.fn((anchor: PieceToolbarAnchor | null) => toolbarAt.set(anchor ? { ...anchor } : null)),
     };
-    const sceneLot = signal<{ slot: number; sold: boolean; holder: string | null } | null>(null);
     const facts = options.facts === undefined ? CAMP_FACTS : options.facts;
     // Noon by default: the town's `day` keyframe.
     const at = new Date(Date.UTC(2026, 10, 2, 17 + ((options.phaseHour ?? 12) - 12), 0));
@@ -370,7 +363,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             },
             { provide: HomeEditorStore, useValue: editor },
             { provide: HomePieceToolbarService, useValue: toolbar },
-            { provide: Home3dOverlayService, useValue: { sceneLot } },
+            { provide: Home3dOverlayService, useValue: {} },
             { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), partingFrame: () => parting(), attach, holdFirstFrame, whenDrawn: () => Promise.resolve(), reportCamera, inputYaw, tap, face, pointsAt } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
@@ -422,7 +415,6 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         bindings: TestBed.inject(InputBindingsService),
         editor,
         toolbar,
-        sceneLot,
         settle: async () => {
             fixture.detectChanges();
             await fixture.whenStable();

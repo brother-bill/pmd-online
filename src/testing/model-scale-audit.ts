@@ -1,6 +1,6 @@
 import { CAMP_MODEL_BOUNDS } from '../app/features/home/config/camp-model-bounds.generated';
 import { CAMP_SCENERY, SCENERY_FOOTPRINT } from '../app/features/home/config/camp-scenery.config';
-import { PLOT_SIGN_ART } from '../app/features/home/config/friend-plots';
+import { PLOT_SIGN_ART } from '../app/features/home/config/road-sign';
 import { FURNITURE_MODEL_BOUNDS, type FurnitureModelBounds } from '../app/features/home/config/furniture-model-bounds.generated';
 import { furniture3dFitRow } from '../app/features/home/config/furniture-3d-fit.config';
 import { FURNITURE_3D_HEIGHTS, furniture3dHeightBand } from '../app/features/home/config/furniture-3d-heights.config';

@@ -8,10 +8,8 @@ import { isBase64Url, TRADE_ANSWERS, TRADE_LIMITS, TRADE_VERSION } from './trade
 import type { TradeMessage, TradeRow } from './trade-protocol';
 import { STORY_SHARE_MAX_PREMISES, STORY_SHARE_MAX_WATCHERS } from './story-share';
 import type { StoryShareAnswer, StoryShareHave, StorySharePack, StorySharePhase, StoryShareTitle } from './story-share';
-import { isTradeable } from '../../../shared/lib/items/item-trade';
-import { stackCapFor } from '../../../shared/lib/items/item-stacking';
+import { isTradeableRow, tradeRowMost, wareOfRow } from '../../../shared/lib/items/ware-trade';
 import {
-    FRIEND_PLOT_CONFIG,
     fromBase64,
     MissionSchema,
     RegisterMirrorSchema,
@@ -101,7 +99,6 @@ import type {
     PeerStrikeTiming,
     PeerVfxHit,
     PeerItemAction,
-    PlotDirtyPayload,
     GardenWaterPayload,
     PartyExit,
     PartyLeave,
@@ -2890,20 +2887,6 @@ export function parseExclusiveSetMessage(raw: unknown): ExclusiveSetPayload | nu
     return leader === undefined ? { set } : { set, leader };
 }
 
-// ─── friend plots (doc 22 §6.4) ───
-
-/**
- * The `plotDirty` hint: a real slot and a version, nothing else. It only
- * ever makes the host re-read its own plots (rate-limited there), so the
- * whole of what a hostile peer can do with it is ask for one read.
- */
-export function parsePlotDirty(raw: unknown): PlotDirtyPayload | null {
-    if (!isRecord(raw)) return null;
-    const slot = int(raw['slot'], 0, FRIEND_PLOT_CONFIG.maxPlotsPerHome - 1);
-    const version = int(raw['version'], 0, Number.MAX_SAFE_INTEGER);
-    return slot === null || version === null ? null : { slot, version };
-}
-
 /**
  * A visitor's `gardenWater` request: a room id and an instance id, each a
  * bounded non-empty label, nothing else. The owner looks both up in its own
@@ -3327,9 +3310,9 @@ const tradeKey = (value: unknown): string | null =>
  */
 function tradeRow(value: unknown): TradeRow | null {
     if (!Array.isArray(value) || value.length !== 2) return null;
-    const itemId = itemKey(value[0]);
-    if (itemId === null || !isTradeable(itemId)) return null;
-    const qty = int(value[1], 1, stackCapFor(itemId) * BALANCE.trade.maxRows);
+    const itemId = typeof value[0] === 'string' && wareOfRow(value[0]) !== null ? value[0] : itemKey(value[0]);
+    if (itemId === null || !isTradeableRow(itemId)) return null;
+    const qty = int(value[1], 1, tradeRowMost(itemId, BALANCE.trade.maxRows));
     return qty === null ? null : [itemId, qty];
 }
 
@@ -3346,6 +3329,11 @@ function tradeRoom(raw: Record<string, unknown>): { room?: number } {
     return room === null ? {} : { room };
 }
 
+/** Whether the sender's game trades the packs' furniture. */
+function tradesFurniture(raw: Record<string, unknown>): { pf?: 1 } {
+    return raw['pf'] === 1 ? { pf: 1 } : {};
+}
+
 /**
  * Total wire gate for the `trade` action. Rebuilds the message from known
  * fields only. Who sent it, and whether a `take`/`void` key matches, are the
@@ -3358,10 +3346,10 @@ export function parseTradeMessage(raw: unknown): TradeMessage | null {
     const k = raw['k'];
     switch (k) {
         case 'ask':
-            return raw['v'] === TRADE_VERSION ? { k, id, v: TRADE_VERSION, ...tradeRoom(raw) } : null;
+            return raw['v'] === TRADE_VERSION ? { k, id, v: TRADE_VERSION, ...tradeRoom(raw), ...tradesFurniture(raw) } : null;
         case 'ans': {
             const r = oneOf(raw['r'], TRADE_ANSWERS);
-            return r === null ? null : { k, id, r, ...tradeRoom(raw) };
+            return r === null ? null : { k, id, r, ...tradeRoom(raw), ...tradesFurniture(raw) };
         }
         case 'offer': {
             const rev = int(raw['rev'], 0, TRADE_LIMITS.rev);

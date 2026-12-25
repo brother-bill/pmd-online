@@ -7,7 +7,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { dressingHasFire } from '../../config/camp-dressing.config';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { campHouseChimney } from '../../config/camp-house-chimneys.config';
-import { PLOT_SIGN_ART } from '../../config/friend-plots';
+import { PLOT_SIGN_ART } from '../../config/road-sign';
 import { flatModelAsk } from '../../../../shared/config/flat-furniture-3d.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
 import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';

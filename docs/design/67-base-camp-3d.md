@@ -173,8 +173,6 @@ context has been lost on this visit.
     house and yard models standing (`Camp3dWalkService.holdFirstFrame`,
     within `HOME_3D_WALK.firstFrameSettleMs`): a placeholder card waits out
     of the scene for its model and stands in only for a slot with none.
-  - A friend plot's slot view (the show-home tour) is walked in this view,
-    in the theme of the camp its sign stands on (`lot-camp-view.ts`).
   - Presentation only: it never enters the save, a home snapshot or a party
     message, so a visitor never inherits it.
 - **What stores a choice.** J / L3 (`toggle`), the dock's "3D view
@@ -632,7 +630,7 @@ honored would be a wall in one and air in the other.
 **The guard.** A yard has no door-path rule outdoors, so an owner may put a
 crate on the porch. `plotPropColliders` floods the camp from the arrival spawn
 (at `reachStepPx`, 4) and skips any piece whose box would cut a route the bare
-camp has: the door, the sign, a friend plot's sign, or the road home. The
+camp has: the door, the sign, or the road home. The
 skipped piece is still drawn and still the owner's. It just is not solid.
 
 **Why camps join one by one**: the Forest, the Cave Stop, the Spring (its

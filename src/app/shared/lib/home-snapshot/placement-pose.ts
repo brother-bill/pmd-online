@@ -5,8 +5,8 @@ import { headingToQuarterTurn, quantizeHeading } from '../grid/heading';
 
 /**
  * How a stored placement's pose is read (doc 73 §3, §5 H1) — the one rule
- * every reader of a layout applies, so a peer's snapshot, a friend plot and
- * our own save all land on the same numbers.
+ * every reader of a layout applies, so a peer's snapshot and
+ * our own save land on the same numbers.
  *
  * - `x`, `y` sit on the 1/16-tile quantum: one art px (`CELL_PX` 16), exact
  *   in binary, so sums and comparisons of them are exact too.

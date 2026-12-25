@@ -33,6 +33,8 @@ import { PartyGoodsService } from '../../../core/services/party-goods/party-good
 import { injectActivityBusy } from './activity-busy';
 import { MpEventLogService } from './mp-event-log.service';
 import { PartySessionService } from './party-session.service';
+import { wareOfRow } from '../../../shared/lib/items/ware-trade';
+import { TRADE_FURNITURE } from './trade-furniture';
 import { TradeLedgerService } from './trade-ledger.service';
 
 /** Where the per-install trade secret lives (doc 54 §3.1). */
@@ -112,6 +114,7 @@ export class TradeSessionService {
     private readonly eventLog = inject(MpEventLogService);
     private readonly crashReports = inject(CrashReportService);
     private readonly goods = inject(PartyGoodsService);
+    private readonly furniture = inject(TRADE_FURNITURE);
     private readonly isBusy = injectActivityBusy();
 
     private readonly secret = loadTradeSecret();
@@ -201,6 +204,7 @@ export class TradeSessionService {
                 myKey: await this.keyFor(id),
                 peer: { name: peer.name, species: peer.species },
                 room: await this.room(),
+                furniture: this.furniture.on(),
                 now: Date.now(),
             });
             const trade: Trade = { state: step.state, peerId };
@@ -234,6 +238,7 @@ export class TradeSessionService {
             const trade = this.liveTrade();
             if (!trade) return;
             await this.step(trade, { e: 'room', room: await this.room() }, null);
+            await this.lookAtFurniture(trade);
             await this.step(trade, { e: 'ready' }, null);
         });
     }
@@ -273,6 +278,16 @@ export class TradeSessionService {
         });
     }
 
+    /** Whether the furniture on their side can come to my home: looked at with each offer, and again before a Ready. */
+    private async lookAtFurniture(trade: Trade): Promise<void> {
+        const wares = (trade.state.neg?.theirs ?? []).flatMap(([row, count]) => {
+            const ware = wareOfRow(row);
+            return ware === null ? [] : [[ware, count] as const];
+        });
+        const stop = wares.length ? await this.furniture.stopFor(wares).catch(() => 'unknown' as const) : null;
+        await this.step(trade, { e: 'stop', stop }, null);
+    }
+
     private onLive(where: string, event: TradeEvent): Promise<void> {
         return this.enqueue(where, async () => {
             const trade = this.liveTrade();
@@ -300,7 +315,9 @@ export class TradeSessionService {
         if (!this.started) return;
         const trade = this.trades.get(msg.id);
         if (trade) {
-            if (this.fromCounterparty(trade, msg, from)) await this.step(trade, { e: 'recv', msg }, from);
+            if (!this.fromCounterparty(trade, msg, from)) return;
+            await this.step(trade, { e: 'recv', msg }, from);
+            if (msg.k === 'offer') await this.lookAtFurniture(trade);
             return;
         }
         if (msg.k === 'ask') await this.asked(msg, from);
@@ -315,7 +332,7 @@ export class TradeSessionService {
         return true;
     }
 
-    private async asked({ id, room }: Extract<TradeMessage, { k: 'ask' }>, from: string): Promise<void> {
+    private async asked({ id, room, pf }: Extract<TradeMessage, { k: 'ask' }>, from: string): Promise<void> {
         if (this.seen.has(id)) return;
         const peer = this.session.peers().find(p => p.peerId === from);
         if (!peer) return;
@@ -339,8 +356,9 @@ export class TradeSessionService {
             myKey: await this.keyFor(id),
             peer: { name: peer.name, species: peer.species },
             room: await this.room(),
+            furniture: this.furniture.on(),
             now,
-        }, room ?? null);
+        }, room ?? null, pf === 1);
         this.trades.set(id, { state, peerId: from });
         this.makeLive(id);
         this.eventLog.trade('ask', id, { peer: from, outcome: 'prompt' });

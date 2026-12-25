@@ -5,7 +5,7 @@ import type { PlotFacts } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
-import { PLOT_SIGN_ART } from '../../config/friend-plots';
+import { PLOT_SIGN_ART } from '../../config/road-sign';
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';

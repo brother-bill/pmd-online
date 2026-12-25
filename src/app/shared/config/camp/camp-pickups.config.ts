@@ -21,8 +21,8 @@ import type { TerrainId } from '../terrain-registry';
  *  - outside the largest yard square, so no tier's yard ever grows over it
  *    (the yard is the owner's to build on, and a pickup under a flowerbed
  *    would be a prompt nobody could reach);
- *  - at least `BALANCE.walkUpPromptRadiusPx` from the door, the sign, the
- *    three friend-plot signs and every other node, so the walk-up prompt can
+ *  - at least `BALANCE.walkUpPromptRadiusPx` from the door, the sign
+ *    and every other node, so the walk-up prompt can
  *    always tell them apart.
  *
  * `camp-pickups.config.spec.ts` holds every row to those rules. A terrain

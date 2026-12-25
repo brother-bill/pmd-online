@@ -13,7 +13,7 @@
  * holds each row to that code, and every price here is read from the table
  * the game charges from.
  */
-import { FRIEND_PLOT_CONFIG, MARKET_CONFIG } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../shared/config/balance.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { PIT_NAME } from '../../shared/config/pit-config';
@@ -161,11 +161,6 @@ export const SHOP_ROWS: readonly ShopRow[] = [
     {
         id: 'friend-areas', who: 'Sudowoodo’s Wares: Friend Areas', where: 'Your camp, beside the west road',
         what: `Sells the Friend Areas your recruits live in, from ${commas(BALANCE.camps.price.meadow)} Poké each.`,
-        pays: 'carried',
-    },
-    {
-        id: 'friend-plot', who: 'A friend’s plot sign', where: 'Beside a friend’s home, on a visit',
-        what: `Sells the deed to a plot beside their home, ${commas(FRIEND_PLOT_CONFIG.deedPrice)} Poké. Signed in only.`,
         pays: 'carried',
     },
     {

@@ -41,7 +41,6 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_3D_CAMERA_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../../../shared/config/home/home-style.config';
-import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
@@ -52,7 +51,7 @@ import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.typ
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
-import { home3dFurnitureArt, home3dHouseArt, home3dLotSignArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
+import { home3dFurnitureArt, home3dHouseArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
 import type { Home3dCursorState } from './home-3d-cursor';
 import {
     home3dClientBox,
@@ -83,7 +82,6 @@ import {
 } from './home-3d-input';
 import {
     HOME_3D_WORLD_PER_PX,
-    home3dLotSignPoint,
     home3dShell,
     home3dYardShell,
     type Home3dShell,
@@ -99,9 +97,8 @@ import { VIEW_3D_ZOOM_GROUP_KEY, View3dCameraToolsComponent, type View3dCameraTo
 import { PANEL_DECORATE, PANEL_RESIDENTS, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { View3dPhoneService } from '../../services/view-3d-phone.service';
-import { labelFootY, promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
+import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
 import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
-import { documentLabelEmPx, signAimed, signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from './home-3d-walk-overlay';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { DOCUMENT } from '@angular/common';
@@ -199,14 +196,9 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  * (`tellGpu`), so a software rasterizer draws at the `software` row and a
  * device with no verdict yet at the guess from its real GPU.
  *
- * A friend-plot slot's view (doc 22 §6.4, doc 58 §1.6) is the one outdoor
- * room walk mode draws, and only ever read-only: the show home and its
- * "For sale" sign while unsold, the holder's pieces and their name sign once
- * sold. The sign stands in the lot's front margin (`home3dLotSignPoint`);
- * its words are a chip over it, and the canvas's name says them. The
- * editor mode here draws house rooms only: every yard, a deed holder's lot
- * included, is edited over its 3D camp (`Camp3dViewComponent` in editor
- * mode), or in 2D where it has no camp (doc 77 §2.1, A5, owner 2026-11-20).
+ * The editor mode here draws house rooms only: every yard is edited over its
+ * 3D camp (`Camp3dViewComponent` in editor mode), or in 2D where it has no
+ * camp (doc 77 §2.1, A5, owner 2026-11-20).
  *
  * Accessibility: the canvas is focusable, an `img` named by a description
  * of the room as it stands now (it changes as the room does, never with the
@@ -257,13 +249,6 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
             <!-- The room camera's fade or flash (sleep's fade to black),
                  laid over the room as 2D lays it. Set per frame. -->
             <div #shade class="screen-shade" aria-hidden="true"></div>
-            @if (signChip(); as sign) {
-                <!-- The slot's sign, its words over it as the 2D road paints
-                     them (walking, only near it). The canvas's name already
-                     reads them; this is their visual twin, aria-hidden, and
-                     is never read a second time. -->
-                <app-view-3d-label class="sign-chip" kind="sign" [text]="sign.text" [x]="sign.x" [y]="sign.y" [fade]="sign.fade" [inPane]="!walk()" />
-            }
             @if (!walk() && !toolbar.anchor() && nameChip(); as name) {
                 <!-- The piece the cursor is on, over its top. The canvas's
                      name already says it (#4474 part 3: "Under the cursor");
@@ -318,7 +303,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
         :host(.walk-view) .stage-tools { position: absolute; top: var(--view3d-safe-top, 0px); left: var(--view3d-safe-left, 0px); margin: 0.65em; max-width: 45%; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); --view3d-tool-min: 44px; }
         .stage-tools.touch-panel { max-width: calc(100% - var(--home3d-dock-inset, 0px) - calc(16px * var(--ui-dialog-zoom-inv, 0.3333))); --view3d-px: calc(1px * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.walk-view) .stage-tools.touch-panel { max-width: calc(100% - 1.3em - var(--view3d-safe-left, 0px) - var(--view3d-safe-right, 0px)); --view3d-px: 1px; }
-        /* The prompt, the slot sign and the name are app-view-3d-label: it
+        /* The prompt and the name are app-view-3d-label: it
            sizes itself as a canvas sibling, or through the editor's zoom
            (inPane), and draws its own panel. */
         /* A speech bubble: the 2D room's own (app-pmd-speech-bubble, light: navy on cream, well over 4.5:1, box and tail one outline). */
@@ -461,10 +446,8 @@ export class Home3dViewComponent {
         });
         if (!this.holdsHud()) return camera;
         return [...camera, ...view3dHudTools({
-            // A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there.
-            residents: this.editor.insideHouse() && !this.editor.plotTarget(),
+            residents: this.editor.insideHouse(),
             decorate: this.editor.entry(),
-            team: this.editor.plotTarget()?.hostName ?? '',
             name: (key, params) => this.t(key, params),
             shortcut: action => {
                 const key = this.bindings.keysFor(action)[0];
@@ -489,25 +472,6 @@ export class Home3dViewComponent {
      * so it draws the editor's.
      */
     private readonly room = computed(() => this.walk() ? this.overlay.sceneRoom() : this.editor.room());
-
-    /**
-     * The friend-plot slot walk mode is showing, or null in a house room.
-     * The editor never draws one here: a deed's lot, like every yard, is
-     * edited over its 3D camp or in 2D (doc 77 §2.1, A5).
-     */
-    private readonly lot = computed(() => this.walk() ? this.overlay.sceneLot() : null);
-
-    /**
-     * What the slot's sign says, in the 2D road sign's words: "For sale"
-     * while unsold, the holder's plot once sold — or plain "Sold" until
-     * their name has been read.
-     */
-    private readonly lotSignText = computed(() => {
-        const lot = this.lot();
-        if (!lot) return null;
-        if (!lot.sold) return this.t('story.home.plots.sign.for-sale', { slot: lot.slot + 1 });
-        return lot.holder ? this.t('story.home.plots.sign.owned', { team: lot.holder }) : this.t('story.home.view3d.lot-sold');
-    });
 
     /** The stage camera; `mount` builds a fresh one. */
     camera = new Home3dStageCamera({ reducedMotion: this.ui.reduceMotion() });
@@ -535,16 +499,6 @@ export class Home3dViewComponent {
     /** The chips' font, read once: what an emoji run's shift is measured in. */
     private chipFontFamily: string | null = null;
     private readonly chatPoint = new THREE.Vector3();
-    /** The slot sign's words over it, in walk mode and on a lot the editor decorates. Set as sparingly. */
-    protected readonly signChip = signal<{ text: string; x: number; y: number; fade: number } | null>(null);
-    /**
-     * Walk mode's leader this frame, for the sign's fade and clearance: its
-     * feet in room world units and its head on the canvas; null in the
-     * editor or before a frame.
-     */
-    private leaderSpot: { worldX: number; worldZ: number; head: { x: number; y: number }; prompt: string | null } | null = null;
-    /** One label em in CSS px, and the canvas size and text size it was read at. */
-    private labelEm: { key: string; px: number } | null = null;
     /** What `nameChip` was last worded from, so a still frame does not word it again. */
     private nameSaid: { key: string; lang: string; text: string } | null = null;
     private readonly walkPosition = signal('');
@@ -748,7 +702,6 @@ export class Home3dViewComponent {
                         this.updateWalkFrame(frame);
                         this.updateNameChip();
                         this.updateToolbarAnchor();
-                        this.updateSignChip();
                     },
                     camera,
                     onContextLost: () => this.interrupt(),
@@ -891,18 +844,13 @@ export class Home3dViewComponent {
         const house = facts?.house ?? null;
         const houseArt = (house?.visual ? home3dHouseArt(house.visual, this.lookup) : null)
             ?? (house ? home3dFurnitureArt(house.sheet, true, this.lookup) : null);
-        // A slot's view stands its sign, feet on its point, as the road does.
-        const sign = this.lot() && isOutdoorRoom(room)
-            ? { w: PLOT_SIGN_ART.w, h: PLOT_SIGN_ART.feetRow, at: home3dLotSignPoint(room) }
-            : null;
         return {
             // A structure with no picture still stands its model, as on the camp.
-            shell: home3dYardShell(room, cut, house, sign),
+            shell: home3dYardShell(room, cut, house),
             ground: ground && cut ? { kind: 'image', image: ground.image, region: cut.region } : null,
             house: houseArt,
             houseModels: house ? camp3dHouseModelIds(house) : [],
             houseSetbacks: house?.modelSetbacks ?? {},
-            sign: sign ? home3dLotSignArt() : null,
             onSupportFailure: () => this.supportFailure(),
             supports: (facts?.supports ?? []).map(tile => ({
                 at: tile.at,
@@ -914,8 +862,7 @@ export class Home3dViewComponent {
     /** Changes exactly when `artFor` would paint the shell differently. */
     private surfaceKey(room: RoomLayout): string {
         if (isOutdoorRoom(room)) {
-            const lot = this.lot();
-            return JSON.stringify([room.id, room.w, room.h, this.facts?.yard, lot ? [lot.slot, lot.sold] : null]);
+            return JSON.stringify([room.id, room.w, room.h, this.facts?.yard]);
         }
         return JSON.stringify([room.id, room.w, room.h, room.wallpaper ?? null, room.floor ?? null, this.backDoor(room)]);
     }
@@ -1028,7 +975,6 @@ export class Home3dViewComponent {
         // The editor lays no fade; walking, no frame holds the one on screen (`applyFrame`).
         if (this.walk()) this.shadeLook.applyFrame(this.shade().nativeElement, frame);
         else this.shadeLook.apply(this.shade().nativeElement, null);
-        this.leaderSpot = null;
         if (!this.walk() || !frame || !room || !shell) {
             this.walkSaid = null;
             this.walkPosition.set('');
@@ -1066,19 +1012,12 @@ export class Home3dViewComponent {
         this.promptCamera.updateMatrixWorld();
         this.updateChatChips(frame, room, canvas);
         this.updateEmoteChips(frame, room, canvas);
-        // The walker's head, through the same camera: no label hangs over
-        // the walker (promptChipFootY, labelFootY), and the sign fades with
-        // the feet's distance from it (updateSignChip, after this).
+        // The walker's head, through the same camera: no prompt hangs over
+        // the walker (promptChipFootY).
         const leaderWorldX = frame.leader.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2;
         const leaderWorldZ = frame.leader.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2;
         this.chatPoint.set(leaderWorldX, HOME_3D.chatHeadWorld, leaderWorldZ).project(this.promptCamera);
         const headY = (1 - this.chatPoint.y) / 2 * canvas.clientHeight;
-        this.leaderSpot = {
-            worldX: leaderWorldX,
-            worldZ: leaderWorldZ,
-            head: { x: (this.chatPoint.x + 1) / 2 * canvas.clientWidth, y: headY },
-            prompt: prompt?.text ?? null,
-        };
         if (!prompt) {
             this.promptChip.set(null);
             return;
@@ -1198,41 +1137,6 @@ export class Home3dViewComponent {
         this.toolbar.setAnchor(home3dClientBox(box, rect, w ? rect.width / w : 1));
     }
 
-    /**
-     * The slot sign's words, over its top where the camera draws it this
-     * frame — in walk mode and on a lot the editor decorates. Whole px, and
-     * set only when its words or its spot change, as the prompt chip is.
-     */
-    private updateSignChip(): void {
-        const text = this.lotSignText();
-        const top = text ? this.scene?.lotSignTop() ?? null : null;
-        const canvas = this.canvas().nativeElement;
-        const at = top && this.scene ? this.scene.toCanvas(top, canvas.clientWidth, canvas.clientHeight) : null;
-        // Walking, the words show near the sign and fade with distance, as the
-        // camp's do, and step aside while the prompt names the sign; the
-        // editor, which is looking at the lot rather than walking it, keeps
-        // them, and so does a walk before its first frame has a leader.
-        const leader = this.walk() ? this.leaderSpot : null;
-        const fade = !text || !top || !leader ? 1 : signAimed(leader.prompt, text) ? 0
-            : signLabelFade(Math.hypot(top.x - leader.worldX, top.z - leader.worldZ) / HOME_3D.cellWorld);
-        if (!text || !at || fade <= 0) {
-            this.signChip.set(null);
-            return;
-        }
-        const x = Math.round(at.x);
-        const y = Math.round(leader ? labelFootY(at, leader.head, this.labelEmPx(canvas) * HOME_3D_WALK.labelLeaderClearanceEm) : at.y);
-        const chip = this.signChip();
-        if (chip?.text === text && chip.x === x && chip.y === y && chip.fade === fade) return;
-        this.signChip.set({ text, x, y, fade });
-    }
-
-    /** One label em, CSS px (`documentLabelEmPx`), read again only when the canvas or the text size changes. */
-    private labelEmPx(canvas: HTMLCanvasElement): number {
-        const key = `${canvas.clientWidth}x${canvas.clientHeight}@${this.ui.scale()}`;
-        if (this.labelEm?.key !== key) this.labelEm = { key, px: documentLabelEmPx(this.host.nativeElement.ownerDocument, this.ui.scale()) };
-        return this.labelEm.px;
-    }
-
     /** Is this surface the thing input is for (no prompt raised over it)? */
     private driving(): boolean {
         if (this.requiredArtPending || !this.scene?.isReady() || this.interrupted()) return false;
@@ -1325,8 +1229,8 @@ export class Home3dViewComponent {
             const walk = this.walk();
             const room = this.room();
             // The yard's facade stands above its ground, so the fit holds it
-            // too: a slot's view where walk mode fits the whole width (a
-            // portrait phone follows along x instead). The editor draws no
+            // too, where walk mode fits the whole width (a portrait phone
+            // follows along x instead). No walk stands in a yard today. The editor draws no
             // yard here (doc 77 A5: it is the camp view's).
             const fitsYard = !!room && isOutdoorRoom(room) && walk && rect.width >= rect.height;
             const yard = fitsYard ? this.yardArt(room).shell : null;
@@ -1355,16 +1259,6 @@ export class Home3dViewComponent {
 
     private describe(room: RoomLayout | undefined): string {
         if (!room) return this.t('story.home.view3d.no-room');
-        const lot = this.lot();
-        const sign = this.lotSignText();
-        if (lot && sign) {
-            // A slot's view: its sign's words, then what stands on it. The
-            // show home is named by the road sign's own line about it.
-            const said = this.t('story.home.view3d.lot-description', {
-                slot: lot.slot + 1, w: room.w, h: room.h, sign, pieces: this.pieceList(room),
-            });
-            return lot.sold ? said : `${said} ${this.t('story.home.plots.sign.show-home')}`;
-        }
         const residents = room.id === this.residentsRoomId ? this.residents.map(resident => resident.species) : [];
         const list = (items: string[]) => (items.length ? items.join(', ') : this.t('story.home.view3d.none'));
         return this.t('story.home.view3d.description', {
@@ -1420,8 +1314,7 @@ export class Home3dViewComponent {
     }
 }
 
-/** Fit a yard's actual vertical facade as well as its ground: walk mode's
- * friend-plot slot view (its show home). The outdoor room shell has no back
+/** Fit a yard's actual vertical facade as well as its ground. The outdoor room shell has no back
  * wall, so fitting it alone omits the house roof. Use the renderer's native
  * coordinates and the camera's one angle (yaw 0, `pitch`), without changing
  * the house size, pivot or materials. (The editor's yard was fitted this way

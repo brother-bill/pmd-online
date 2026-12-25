@@ -13,8 +13,11 @@ import {
     type TradeCommand,
     type TradeEvent,
 } from '../lib/trade/trade-machine';
+import { wareOfRow } from '../../../shared/lib/items/ware-trade';
+import { TRADE_FURNITURE, type TradeWares } from './trade-furniture';
 import {
     tradeGrantId,
+    tradeOfGrant,
     tradePutBackId,
     tradeRefundGrantId,
     type ExpectOut,
@@ -66,6 +69,11 @@ const PARTNER_PHASES: readonly PartnerTradePhase[] = ['committing', 'committed',
  *   repeated `take` or a crash between a grant and its `mark` re-runs into a
  *   no-op. A full bag takes the grant's own path: bag, storage, then owed.
  *
+ * The packs' furniture (doc 54 §12) moves in the home's record instead: one
+ * write for all of a side's, after its items left and after the other side's
+ * came, with the trade's id in it. So it needs no `expectOut`; the home itself
+ * answers whether a move landed (`TradeFurniture.moved`).
+ *
  * What a reload can NOT tell apart: a stack that dropped to `expectOut`
  * because the removal landed, and one that dropped because something else
  * spent it. Nothing else runs between the page dying and `recover()`, so
@@ -83,6 +91,7 @@ export class TradeLedgerService {
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly goods = inject(PartyGoodsService);
+    private readonly furniture = inject(TRADE_FURNITURE);
     private readonly crashReports = inject(CrashReportService);
 
     private readonly openEscrows = signal<readonly RequesterLedgerRow[]>([]);
@@ -249,6 +258,12 @@ export class TradeLedgerService {
                     await this.finishEscrow(row, now);
                 } else if (row.role === 'partner' && row.phase === 'committing') {
                     await this.finishCommit(row, now, { interactive: false });
+                } else if (row.role === 'requester' && row.phase === 'escrowed') {
+                    // The furniture is a hand-over's last step before the row
+                    // says so: where it came home, all of it did.
+                    const to = waresOf(row.in).length && await this.furniture.moved(row.id, 'in') ? 'done'
+                        : waresOf(row.out).length && await this.furniture.moved(row.id, 'back') ? 'refunded' : null;
+                    if (to) await this.finishEscrowed(row, to, now, { interactive: false });
                 }
             }
             await this.pruneExpired(now);
@@ -281,7 +296,7 @@ export class TradeLedgerService {
         // negative here, which no stack can reach, so the removal is never
         // mistaken for one that landed (and never "put back" on a refusal).
         const expectOut: ExpectOut = Object.fromEntries(
-            draft.out.map(([itemId, qty]) => [itemId, (bag.get(itemId) ?? 0) - qty]),
+            itemsOf(draft.out).map(([itemId, qty]) => [itemId, (bag.get(itemId) ?? 0) - qty]),
         );
         const doc: PmdTrade = {
             id: draft.id,
@@ -341,7 +356,7 @@ export class TradeLedgerService {
         const taken: TradeRow[] = [];
         const back = await this.putBack(row);
         let refused = back.size > 0;
-        for (const [itemId, qty] of row.out) {
+        for (const [itemId, qty] of itemsOf(row.out)) {
             if (back.has(itemId)) continue;
             const stack = (await this.bagCounts()).get(itemId) ?? 0;
             const landed = itemId in row.expectOut && stack <= row.expectOut[itemId];
@@ -352,6 +367,9 @@ export class TradeLedgerService {
             refused = true;
             break;
         }
+        // Last, so that a refusal has only items to put back.
+        const wares = waresOf(row.out);
+        if (!refused && wares.length) refused = !(await this.furniture.take(row.id, wares));
         if (refused) {
             // Straight back to the bag, not through a grant: these copies
             // left it a moment ago, so there is room, and they were never
@@ -371,7 +389,7 @@ export class TradeLedgerService {
         const back = new Set<string>();
         if (!BALANCE.bagLimits.enabled) return back;
         const owed = new Set((await this.grants.owed()).map(grant => grant.id));
-        for (const [itemId] of row.out) {
+        for (const [itemId] of itemsOf(row.out)) {
             const id = tradePutBackId(row.id, itemId);
             if (owed.has(id) || (await this.grants.outcomeOf(id)) !== null) back.add(itemId);
         }
@@ -388,15 +406,20 @@ export class TradeLedgerService {
             const row = await this.get(id);
             if (row?.role !== 'requester' || row.phase !== 'escrowed') return false;
             if (to === 'reclaimed' && !mayReclaim(row, now)) return false;
-            const grants = to === 'done'
-                ? row.in.map(([itemId, qty]) => ({ id: tradeGrantId(id, itemId), itemId, qty }))
-                : row.out.map(([itemId, qty]) => ({ id: tradeRefundGrantId(id, itemId), itemId, qty }));
-            await this.credit(grants, opts);
-            await this.patch(id, { phase: to, settledAt: now });
-            if (to === 'done') await this.noteReceived(row);
+            await this.finishEscrowed(row, to, now, opts);
             await this.refresh();
             return true;
         });
+    }
+
+    private async finishEscrowed(row: RequesterLedgerRow, to: 'done' | 'refunded' | 'reclaimed', now: number, opts: TradeGrantOptions): Promise<void> {
+        const { id } = row;
+        const grants = to === 'done'
+            ? row.in.map(([itemId, qty]) => ({ id: tradeGrantId(id, itemId), itemId, qty }))
+            : row.out.map(([itemId, qty]) => ({ id: tradeRefundGrantId(id, itemId), itemId, qty }));
+        await this.credit(grants, opts);
+        await this.patch(id, { phase: to, settledAt: now });
+        if (to === 'done') await this.noteReceived(row);
     }
 
     /**
@@ -411,7 +434,9 @@ export class TradeLedgerService {
     }
 
     private async credit(grants: readonly TradeGrant[], opts: TradeGrantOptions): Promise<void> {
+        const wares = grants.filter(({ itemId }) => wareOfRow(itemId) !== null);
         for (const grant of grants) {
+            if (wares.includes(grant)) continue;
             await this.grants.grant({
                 id: grant.id,
                 itemId: grant.itemId,
@@ -422,6 +447,9 @@ export class TradeLedgerService {
                 interactive: opts.interactive ?? true,
             });
         }
+        if (!wares.length) return;
+        const { trade, back } = tradeOfGrant(wares[0].id);
+        await this.furniture.give(trade, back ? 'back' : 'in', waresOf(wares.map(({ itemId, qty }) => [itemId, qty])));
     }
 
     private async patch(id: string, patch: Partial<PmdTrade>): Promise<void> {
@@ -466,6 +494,12 @@ export class TradeLedgerService {
         this.openEscrows.set(rows.filter((row): row is RequesterLedgerRow => isOpenEscrow(row)));
     }
 }
+
+const itemsOf = (rows: readonly TradeRow[]): TradeRow[] => rows.filter(([row]) => wareOfRow(row) === null);
+const waresOf = (rows: readonly TradeRow[]): TradeWares => rows.flatMap(([row, count]) => {
+    const ware = wareOfRow(row);
+    return ware === null ? [] : [[ware, count] as const];
+});
 
 /**
  * A stored row as the trade machine's type, or null for one this build

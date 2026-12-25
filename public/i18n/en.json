@@ -6626,115 +6626,9 @@
                     "2": "I told the neighbors about you. At length. They were very patient."
                 }
             },
-            "plots": {
-                "sign": {
-                    "for-sale": "For sale: plot {{slot}}",
-                    "owned": "{{team}}'s plot",
-                    "yours": "Your plot",
-                    "show-home": "A show home stands here until somebody buys the plot.",
-                    "price": "Deed: {{price}} Poké",
-                    "host-unsold": "Your friends can buy a deed to this plot for {{price}} Poké.",
-                    "host-signed-out": "Sign in from Settings so your friends can buy this plot.",
-                    "host-unshared": "Let friends visit your home (the road sign, Who may visit) and they can buy this plot.",
-                    "unread": "The plot office could not be reached. Try again later.",
-                    "buyable": "This plot beside {{team}}'s home is yours if you buy the deed.",
-                    "not-friend": "Only {{team}}'s friends can buy this plot.",
-                    "already-owns": "You already hold a deed on this road.",
-                    "deed-limit": "You already hold {{max}} deeds, the most one team can.",
-                    "may-decorate": "May decorate",
-                    "on": "On",
-                    "off": "Off",
-                    "decorate-on": "{{team}} may decorate their plot.",
-                    "decorate-off": "{{team}} may not decorate their plot yet.",
-                    "owner-decorate-on": "{{team}} has said you may decorate.",
-                    "owner-decorate-off": "{{team}} has not said you may decorate yet.",
-                    "neighbour": "{{team}} holds the deed to this plot.",
-                    "tour": "Tour the show home",
-                    "look": "Look around",
-                    "close": "Close"
-                },
-                "buy": {
-                    "label": "Buy deed",
-                    "name": "Buy the deed to plot {{slot}}",
-                    "title": "Buy this plot?",
-                    "body": "A deed to plot {{slot}} beside {{team}}'s home costs {{price}} Poké. You have {{money}} Poké.",
-                    "confirm": "Buy",
-                    "cancel": "Not now",
-                    "short": "The deed costs {{price}} Poké. You have {{money}}."
-                },
-                "evict": {
-                    "label": "Evict",
-                    "name": "Evict {{team}}",
-                    "title": "Evict {{team}}?",
-                    "body": "{{team}} loses this plot. They get their {{price}} Poké back, and their furniture goes home with them.",
-                    "confirm": "Evict",
-                    "cancel": "Keep them"
-                },
-                "give-up": {
-                    "label": "Give up deed",
-                    "name": "Give up your deed at {{team}}'s home",
-                    "title": "Give up this deed?",
-                    "body": "You will not get your {{price}} Poké back. Your furniture comes home with you, and the plot beside {{team}}'s home goes back on sale.",
-                    "confirm": "Give up",
-                    "cancel": "Keep it"
-                },
-                "pack-up": {
-                    "label": "Pack up",
-                    "name": "Pack up your plot at {{team}}'s home",
-                    "title": "Pack up this plot?",
-                    "body": "Every piece on your plot beside {{team}}'s home comes back to you. You keep the deed.",
-                    "confirm": "Pack up",
-                    "cancel": "Leave it",
-                    "empty": "Your plot at {{team}}'s home has nothing on it to pack up."
-                },
-                "visit": {
-                    "label": "Visit",
-                    "name": "Visit your plot at {{team}}'s home"
-                },
-                "deeds": {
-                    "title": "My deeds",
-                    "none": "You hold no deeds. A friend's For sale sign is where to buy one.",
-                    "loading": "Checking your deeds…",
-                    "unknown": "Your deeds have not loaded yet.",
-                    "stale": "Could not refresh your deeds. Showing the last list we had.",
-                    "row": "Plot {{slot}} at {{team}}'s home",
-                    "decorate-on": "May decorate",
-                    "decorate-off": "May not decorate yet"
-                },
-                "done": {
-                    "bought": "The deed is yours. Your friends will see your name on the sign.",
-                    "evicted": "The plot is for sale again, and its price went back to your friend.",
-                    "given-up": "You gave up the deed. The plot is for sale again.",
-                    "packed": "Packed up. Everything on the plot came back to you."
-                },
-                "editor": {
-                    "title": "Your plot at {{team}}'s home",
-                    "opened": "Decorating your plot at {{team}}'s home. Everything you place here stays yours.",
-                    "frozen": "{{team}} has not said you may decorate. Your pieces stay as they are, and you can still pack up.",
-                    "not-yours": "This plot is not yours to decorate.",
-                    "conflict": "Your plot changed somewhere else, and that no longer fits. This is how it stands now.",
-                    "reapplied": "Your plot had changed somewhere else. Saved on top of the newer copy."
-                },
-                "outcome": {
-                    "not-friends": "Only friends can do that.",
-                    "own-home": "You cannot buy a plot beside your own home.",
-                    "home-gone": "That home is no longer shared.",
-                    "plot-gone": "That plot has changed hands. Read the sign again.",
-                    "slot-taken": "Somebody bought this plot first.",
-                    "deed-limit": "You already hold as many deeds as one team can.",
-                    "already-owns-plot": "You already hold a deed on this road.",
-                    "not-plot-owner": "That deed is not yours.",
-                    "not-home-owner": "Only the owner of this home can do that.",
-                    "decoration-forbidden": "The host has not said you may decorate.",
-                    "version-conflict": "The plot changed while you were away. Try again.",
-                    "rate-limited": "Please wait before trying again.",
-                    "success": "Done.",
-                    "signed-out": "Sign in from Settings to hold a deed.",
-                    "offline": "Could not reach the plot office. Please try again.",
-                    "invalid-response": "The plot office sent an unexpected answer. Please try again.",
-                    "unavailable": "Plots are unavailable right now. Please try again.",
-                    "not-enough-poke": "You do not have enough Poké for the deed."
-                }
+            "plotRefund": {
+                "text": "Friend plots have closed. You get {{amount}} Poké back for the deed you bought. The furniture you put there stayed yours.",
+                "ok": "OK"
             },
             "visit": {
                 "title": "The Road Sign",
@@ -7385,8 +7279,6 @@
                     "pinch-hint": "Pinch to zoom",
                     "toggle": "Camera buttons"
                 },
-                "lot-description": "Plot {{slot}} in three dimensions, {{w}} by {{h}} squares. Its sign reads “{{sign}}”. Furniture: {{pieces}}.",
-                "lot-sold": "Sold",
                 "walk-position": "Leader at column {{x}}, row {{y}}. Current prompt: {{prompt}}.",
                 "walk-controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact.",
                 "controls-short": "Aim with {{aim}} or W A S D; {{place}} places. {{controls}} lists every control.",
@@ -12772,6 +12664,26 @@
                 "mineNone": "You've already taken {{max}} items from other players today, the most in one day. You can still give items away: {{name}} has to take theirs off the table first.",
                 "theirs": "Too many for {{name}} today. This brings them {{items}}, and they can still take {{room}} from other players today, out of {{max}} a day. Offer fewer before you press Ready.",
                 "theirsNone": "{{name}} has already taken {{max}} items from other players today, the most in one day. Take yours off the table before you press Ready."
+            },
+            "shelf": {
+                "label": "What to offer from",
+                "bag": "Your bag",
+                "home": "Your home's furniture"
+            },
+            "furniture": {
+                "wall": "Wall look",
+                "floor": "Floor",
+                "free": "{{count}} free to give",
+                "none": "Nothing here is free to give. Pieces that stand in your rooms, walls and floors in use, and the ones every home starts with can't be traded.",
+                "noMatch": "Nothing you can give has that name.",
+                "theirGame": "{{name}}'s game is an older version that can't trade furniture. {{name}} has to reload the game first.",
+                "unreachable": "Your furniture can't be looked up right now. Close this trade and try again later.",
+                "decorating": "You're decorating a room. Close it before you trade furniture.",
+                "refunded": "The hand-over didn't go through. Everything you offered is yours again.",
+                "stop": {
+                    "unknown": "Your game can't take a piece of furniture on the other side. Reload the game to get the newest version, or have it taken off the table.",
+                    "full": "Your home can't keep any more kinds of furniture. Have the new ones taken off the table before you press Ready."
+                }
             }
         },
         "tradeSummary": {
@@ -13339,10 +13251,7 @@
                 "prompt": "The sign points down the road. Where to?",
                 "camps": "Friend Areas",
                 "friends": "Visit a friend's home",
-                "plots": "Friend plots",
-                "stay": "Stay here",
-                "plots-prompt": "Three plots stand beside this home. Which one?",
-                "back": "Back"
+                "stay": "Stay here"
             },
             "resident": {
                 "label": "Talk to {{name}}",
