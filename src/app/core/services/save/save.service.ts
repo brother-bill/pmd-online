@@ -172,8 +172,19 @@ import type { ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
 import type { PmdLocalKind } from '../database/database.schema';
-import { lootRoundOf, rememberedLootRound, runLootFlag, runLootFlagPrefix } from './run-loot-round';
-import { blobSuspendedRuns, mergeSuspendedRuns, parkedRunItemsFlag, parkedRunMoneyFlag, suspendedRunKey } from './suspended-runs';
+import { lootRoundOf, rememberedLootRound, runLootFlag, runLootFlagPrefix, runLootKey } from './run-loot-round';
+import {
+    bagWayHome,
+    blobSuspendedRuns,
+    mergeSuspendedRuns,
+    parkedRunItemsFlag,
+    parkedRunMoneyFlag,
+    suspendedRunKey,
+    withBagHome,
+    withBagHomeward,
+    withoutBagReturn,
+    type BagWayHome,
+} from './suspended-runs';
 import { sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
 import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
@@ -315,6 +326,16 @@ export interface BagRowInput {
     qty: number;
     stickyQty?: number;
 }
+
+/** Where a run's bag went as it came home, item by item. One item can be in all three. */
+export interface ReturnedLoot {
+    toBag: { itemId: string; qty: number }[];
+    toStorage: { itemId: string; qty: number }[];
+    owed: { itemId: string; qty: number }[];
+}
+
+/** The parked row a bag comes home from. The seed matters only to a played run's (`settleRunBag`). */
+type ParkedBag = Pick<PmdRunState, 'dungeonId' | 'updatedAt' | 'inventory'> & Partial<Pick<PmdRunState, 'runSeed'>>;
 
 /**
  * One removal in a multi-item spend (`SaveService.spendItems`): `qty` copies
@@ -3655,11 +3676,7 @@ export class SaveService {
         inventory: BagRowInput[],
         runKey = 'run',
         isActive?: () => boolean,
-    ): Promise<{
-        toBag: { itemId: string; qty: number }[];
-        toStorage: { itemId: string; qty: number }[];
-        owed: { itemId: string; qty: number }[];
-    }> {
+    ): Promise<ReturnedLoot> {
         if (BALANCE.bagLimits.enabled) return this.returnLootSplit(inventory, runKey, isActive);
         if (isActive) return this.returnLootIfOwned(inventory, runKey, isActive);
         const toBag: { itemId: string; qty: number }[] = [];
@@ -3783,34 +3800,147 @@ export class SaveService {
      * - `'storage'` banks it as `bankToStorage` does: what storage has no
      *   room for waits in the locked bin.
      *
-     * Each item's receipt lands in the same write as its copies, so a return
-     * that stopped part way goes on from where it stopped, whichever way the
-     * run ends next. Once all of it is home a story flag of the same name
+     * The row is marked before the first copy moves (`bagHomewardFlag`), so
+     * a return that stopped part way is finished and never resumed
+     * (`finishBagReturns`). Each item's receipt lands in the same write as its
+     * copies, so it goes on from where it stopped, whichever way the run ends
+     * next. Once all of it is home a story flag of the receipt's name
      * (`parkedRunItemsFlag`) says so, which the cloud save carries, and a
      * retry after the row's delete failed finds it and adds nothing.
      */
-    async returnParkedItems(
-        state: Pick<PmdRunState, 'dungeonId' | 'updatedAt' | 'inventory'>,
-        to: 'bag' | 'storage',
-    ): Promise<void> {
-        const goods = new Map<string, number>();
-        for (const { itemKey, count } of state.inventory) {
-            if (count > 0) goods.set(itemKey, (goods.get(itemKey) ?? 0) + count);
-        }
-        if (goods.size === 0) return;
-        const receipt = parkedRunItemsFlag(state);
-        await this.storageMutation(async () => {
-            if (!(await this.getStoryFlag(receipt))) {
-                let space = await readGrantSpace(this);
-                for (const [itemId, qty] of goods) {
-                    const landed = await this.returnItemOwned(space, { itemId, qty, receipt, to },
-                        `loot:${suspendedRunKey(state)}:${itemId}`, () => true);
-                    if (landed) space = afterSplit(space, itemId, landed);
-                }
-                await this.setStoryFlag(receipt);
-            }
-            await this.dropItemReceipts([...goods.keys()], receipt);
+    async returnParkedItems(state: ParkedBag, to: 'bag' | 'storage'): Promise<void> {
+        if (!state.inventory.some(stack => stack.count > 0)) return;
+        await this.storageMutation(() => this.bringBagHome(state, { to, round: null }));
+    }
+
+    /**
+     * A run played to its end hands its bag over: `'bag'` for a live exit,
+     * `'storage'` for what a collapse left (both as in `returnParkedItems`).
+     *
+     * The parked row is what a reload would resume, so it becomes the return
+     * itself before any copy moves: the bag as it comes home, under a mark
+     * that it is on its way. The page can then die at any write. Before the
+     * row is written the run is still the one last saved, with nothing of it
+     * home; after, `finishBagReturns` brings home exactly what is missing.
+     *
+     * `round` names the run on its seed, for what has no room
+     * (`runLootRound`). Answers where every copy went.
+     */
+    async settleRunBag(
+        run: Pick<PmdRunState, 'dungeonId' | 'runSeed' | 'floorNumber' | 'belly'>,
+        inventory: readonly BagRowInput[],
+        way: { to: 'bag' | 'storage'; round: number },
+    ): Promise<ReturnedLoot> {
+        const split = await this.storageMutation(async () => {
+            // An earlier run's return, still waiting under this id, is not written over
+            for (const row of await this.homewardRuns(run.dungeonId)) await this.finishBagReturn(row);
+            const parked = await this.db.getRunState(run.dungeonId);
+            const { dungeonId, runSeed, floorNumber, belly } = run;
+            const row: PmdRunState = {
+                ...(parked?.runSeed === runSeed ? parked : {}),
+                ...(parked?.walletAtCollapse
+                    ? { walletAtCollapse: parked.walletAtCollapse, collapseSettlementId: parked.collapseSettlementId } : {}),
+                id: dungeonId, dungeonId, runSeed, floorNumber, belly,
+                inventory: inventory.flatMap(({ itemId, qty, stickyQty }) => {
+                    const stuck = Math.max(0, Math.min(stickyQty ?? 0, qty));
+                    return [
+                        ...(stuck > 0 ? [{ itemKey: itemId, count: stuck, sticky: true }] : []),
+                        ...(qty > stuck ? [{ itemKey: itemId, count: qty - stuck }] : []),
+                    ];
+                }),
+                status: 'active',
+                // The run's Poké is the caller's to credit
+                money: 0,
+                // Never the parked row's own stamp, which the mark would then speak for
+                updatedAt: new Date(Math.max(Date.now(), parked ? (Date.parse(parked.updatedAt) || 0) + 1 : 0)).toISOString(),
+            };
+            await this.mutateProfile(({ storyFlags }) => ({ patch: { storyFlags: withBagHomeward(storyFlags, row, way) }, result: null }));
+            await this.db.writeSettlingRun(row);
+            return this.finishBagReturn(row);
         });
+        return split ?? { toBag: [], toStorage: [], owed: [] };
+    }
+
+    /**
+     * Finish every bag that was on its way home when the page died, and
+     * delete its row: before town offers the parked runs, before a dungeon
+     * entry writes over one, and before a cloud save is built. `dungeonId`
+     * asks about one activity. Resolves whether there was one; rejects when
+     * one could not be finished, which leaves it for the next call.
+     */
+    async finishBagReturns(dungeonId?: string): Promise<boolean> {
+        if ((await this.homewardRuns(dungeonId)).length === 0) return false;
+        // One still being settled in this tab has finished by the time this has the queue
+        await this.storageMutation(async () => {
+            for (const row of await this.homewardRuns(dungeonId)) await this.finishBagReturn(row);
+        });
+        return true;
+    }
+
+    /** The parked rows whose bag is on its way home (`bagWayHome`). */
+    private async homewardRuns(dungeonId?: string): Promise<PmdRunState[]> {
+        const rows = (await this.db.listRunStates()).filter(row => dungeonId === undefined || row.dungeonId === dungeonId);
+        if (rows.length === 0) return [];
+        const { storyFlags } = await this.getProfile();
+        return rows.filter(row => bagWayHome(storyFlags, row) !== null);
+    }
+
+    /** What is left of one row's return, then the row; the caller holds the save queue. */
+    private async finishBagReturn(row: PmdRunState): Promise<ReturnedLoot> {
+        const way = bagWayHome((await this.getProfile()).storyFlags, row) ?? { to: 'bag', round: null };
+        const split = await this.bringBagHome(row, way);
+        await this.creditParkedRunMoney(row);
+        await this.db.clearRunState(row.dungeonId);
+        if (way.round !== null) {
+            await this.mutateProfile(({ storyFlags }) => ({ patch: { storyFlags: withoutBagReturn(storyFlags, row) }, result: null }));
+        }
+        return split;
+    }
+
+    /** Every copy of a parked row's bag, each once; the caller holds the save queue. */
+    private async bringBagHome(state: ParkedBag, asked: BagWayHome): Promise<ReturnedLoot> {
+        const split: ReturnedLoot = { toBag: [], toStorage: [], owed: [] };
+        const { storyFlags } = await this.getProfile();
+        const begun = bagWayHome(storyFlags, state);
+        // How it is owed was settled when it set out; where it goes is the latest answer
+        const round = begun ? begun.round : asked.round;
+        const goods = new Map<string, { loose: number; stuck: number }>();
+        for (const { itemKey, count, sticky } of state.inventory) {
+            if (count <= 0) continue;
+            const sum = goods.get(itemKey) ?? { loose: 0, stuck: 0 };
+            // A run ended from town frees its stuck copies; a played one says itself what is stuck
+            if (sticky && round !== null) sum.stuck += count;
+            else sum.loose += count;
+            goods.set(itemKey, sum);
+        }
+        const receipt = parkedRunItemsFlag(state);
+        if (storyFlags[receipt] !== true) {
+            if (!begun) {
+                await this.mutateProfile(current => ({
+                    patch: { storyFlags: withBagHomeward(current.storyFlags, state, asked) }, result: null,
+                }));
+            }
+            const owedAs = round === null ? suspendedRunKey(state) : runLootKey(state.dungeonId, state.runSeed ?? 0, round);
+            let space = await readGrantSpace(this);
+            for (const [itemId, { loose, stuck }] of goods) {
+                if (stuck > 0) {
+                    await this.creditItemOnce('bag', itemId, stuck, stuck, `${receipt}:stuck`, () => true);
+                    space = await readGrantSpace(this);
+                }
+                const landed = loose > 0
+                    ? await this.returnItemOwned(space, { itemId, qty: loose, receipt, to: asked.to }, `loot:${owedAs}:${itemId}`, () => true)
+                    : { toBag: 0, toStorage: 0, owed: 0 };
+                if (!landed) continue;
+                space = afterSplit(space, itemId, landed);
+                if (landed.toBag + stuck > 0) split.toBag.push({ itemId, qty: landed.toBag + stuck });
+                if (landed.toStorage > 0) split.toStorage.push({ itemId, qty: landed.toStorage });
+                if (landed.owed > 0) split.owed.push({ itemId, qty: landed.owed });
+            }
+            await this.mutateProfile(current => ({ patch: { storyFlags: withBagHome(current.storyFlags, state) }, result: null }));
+        }
+        await this.dropItemReceipts([...goods.keys()], receipt);
+        await this.dropItemReceipts([...goods.keys()], `${receipt}:stuck`);
+        return split;
     }
 
     /**

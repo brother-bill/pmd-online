@@ -1,5 +1,4 @@
 import type { PmdRunState } from '../../../core/services/database/database.service';
-import { runLootKey } from '../../../core/services/save/run-loot-round';
 import type { DungeonLoadRecoveryActions } from '../../../core/services/scene/dungeon-floor-entry.service';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
@@ -46,7 +45,7 @@ export function dungeonEntryKind(run: DungeonEntryRun): DungeonEntryKind {
     return run.hasResume?.() ? 'resumed' : 'fresh';
 }
 
-/** One home-bag row, as `SaveService.returnLootToBag` takes it. */
+/** One home-bag row, as `SaveService.settleRunBag` takes it. */
 export interface RecoveredBagRow {
     itemId: string;
     qty: number;
@@ -76,11 +75,8 @@ export interface DungeonLoadRecoveryHost {
     savedRunId(): string | null;
     runSeed(): number;
     getRunState(id: string): Promise<PmdRunState | null>;
-    clearRunState(id: string): Promise<void>;
-    /** `SaveService.returnLootToBag`: bag first, overspill to storage, as a walk-out. */
-    returnLootToBag(rows: RecoveredBagRow[], runKey: string): Promise<unknown>;
-    /** Which of this save's runs on its seed the saved run is (`SaveService.runLootRound`). */
-    lootRound(saved: PmdRunState): Promise<number>;
+    /** `SaveService.settleRunBag`: bag first, overspill to storage, as a walk-out, and the saved run ends with it. */
+    settleBag(saved: PmdRunState, rows: RecoveredBagRow[]): Promise<unknown>;
     /** A carry no saved run holds goes home now, awaited (`CarriedBag.returnUnsaved`). */
     settleCarry(): Promise<void>;
     /** Arm the run's resume from its saved state (`DungeonRunService.resumeSaved`). */
@@ -165,16 +161,12 @@ export class DungeonLoadRecovery {
     }
 
     /**
-     * The bag goes home BEFORE the saved run is cleared: a failure between
-     * the two leaves a run on the board, never a bag in neither place.
+     * The saved run is marked as over, its bag goes home, and only then is
+     * it cleared: a page that closes in between finishes the return.
      */
     private async unpackFreshEntry(): Promise<void> {
         const saved = await this.savedRun();
-        const id = this.host.savedRunId();
-        if (!saved || !id) return;
-        const runKey = runLootKey(`load:${id}`, saved.runSeed, await this.host.lootRound(saved));
-        await this.host.returnLootToBag(savedBagRows(saved.inventory), runKey);
-        await this.host.clearRunState(id);
+        if (saved) await this.host.settleBag(saved, savedBagRows(saved.inventory));
     }
 
     /** This run's saved state: under its id AND on its seed, never another run parked there. */

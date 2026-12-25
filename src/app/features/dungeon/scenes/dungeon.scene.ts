@@ -8051,11 +8051,26 @@ export class DungeonScene extends BaseScene {
             // doc 30 §1.4), whatever the way out: a clear, an escape or a
             // collapse. The held items are freed with the save below.
             inventory = unstickReturnedRows(inventory);
+            // Only THIS activity's parked run — others stay on the board.
+            // Must match the id quicksaveRun parked under, or the run state
+            // outlives the run and blocks the next entry. With an id, the
+            // parked run is marked as over before the bag moves and is gone
+            // with the last of it (`SaveService.settleRunBag`): a page that
+            // closes on the way finishes the return, and never resumes.
+            const parkedId = this.run.isPit() ? PIT_ID : this.run.isRaid() ? RAID_ID : def?.id;
+            const settle = (to: 'bag' | 'storage') => parkedId === undefined ? null : this.saveService.settleRunBag({
+                dungeonId: parkedId,
+                runSeed: this.run.runSeed(),
+                floorNumber: this.dungeonTurnStore.floorNumber(),
+                belly: this.dungeonTurnStore.belly(),
+            }, inventory, { to, round: this.runLootRound });
             if (endReason === 'defeat') {
                 // A collapse doesn't hand the haul back: what survived the
                 // loss cut is banked, not carried (anti-duplication rule).
-                for (const entry of inventory) {
-                    await this.saveService.bankToStorage(entry.itemId, entry.qty);
+                if (!(await settle('storage'))) {
+                    for (const entry of inventory) {
+                        await this.saveService.bankToStorage(entry.itemId, entry.qty);
+                    }
                 }
                 results.lootBanked = inventory;
             } else {
@@ -8067,21 +8082,14 @@ export class DungeonScene extends BaseScene {
                 // mission reward does not, so without it a second
                 // expedition's surplus would collide with the first's. Its
                 // seed alone would not do: a seed can be played again.
-                const split = await this.saveService.returnLootToBag(
+                const split = (await settle('bag')) ?? await this.saveService.returnLootToBag(
                     inventory,
-                    runLootKey(def?.id ?? 'run', this.run.runSeed(), this.runLootRound),
+                    runLootKey('run', this.run.runSeed(), this.runLootRound),
                 );
                 results.lootBanked = split.toBag;
                 results.lootStored = split.toStorage;
                 results.lootOwed = split.owed;
             }
-            // Only THIS activity's parked run — others stay on the board
-            // Must match the id quicksaveRun parked under, or the run
-            // state outlives the run and blocks the next entry. With no id
-            // nothing is cleared: `clearRunState()` without one drops EVERY
-            // parked run, bags and all.
-            const parkedId = this.run.isPit() ? PIT_ID : this.run.isRaid() ? RAID_ID : def?.id;
-            if (parkedId) void this.db.clearRunState(parkedId);
         }
         // Nothing comes home stuck (owner, 2026-12-04): the team's held
         // items, and any stuck count the save still holds from before this
@@ -14339,13 +14347,25 @@ export class DungeonScene extends BaseScene {
      *   handed back. The run is not armed and must not be entered; null would
      *   start it afresh, and its entry save would write over the row.
      *
-     * A read or write that fails is reported and leaves the row as it was.
+     * A run that was already played out, with its bag still on the way home
+     * when the page closed, is finished first (`finishBagReturns`). One armed
+     * to be resumed is over, so it is `'refused'`, and so is any entry while
+     * that bag cannot be brought home: the entry save would write over it.
+     *
+     * Any other read or write that fails is reported and leaves the row as it was.
      */
     private async guardSavedRun(): Promise<{ count: number } | 'refused' | null> {
-        if (this.run.hasResume() || !this.run.isActive() || this.run.isDojo() || this.run.isTutorial?.() || this.run.isSeeded?.()) return null;
+        if (!this.run.isActive() || this.run.isDojo() || this.run.isTutorial?.() || this.run.isSeeded?.()) return null;
         const def = this.run.dungeon();
         if (!def) return null;
         const id = savedRunIdFor(this.run, def);
+        try {
+            if (await this.saveService.finishBagReturns(id) && this.run.hasResume()) return 'refused';
+        } catch (error) {
+            this.crashReports.reportRejection('dungeon/finish-bag-return')(error);
+            return 'refused';
+        }
+        if (this.run.hasResume()) return null;
         try {
             const saved = await this.db.getRunState(id);
             if (!saved) return null;
@@ -17300,10 +17320,10 @@ export class DungeonScene extends BaseScene {
             },
             runSeed: () => scene.run.runSeed(),
             getRunState: id => scene.db.getRunState(id),
-            clearRunState: id => scene.db.clearRunState(id),
-            returnLootToBag: (rows, runKey) => scene.saveService.returnLootToBag(rows, runKey),
-            lootRound: ({ dungeonId, runSeed, updatedAt }) =>
-                scene.saveService.runLootRound({ activityId: dungeonId, runSeed, savedAt: updatedAt }),
+            settleBag: async (saved, rows) => scene.saveService.settleRunBag(saved, rows, {
+                to: 'bag',
+                round: await scene.saveService.runLootRound({ activityId: saved.dungeonId, runSeed: saved.runSeed, savedAt: saved.updatedAt }),
+            }),
             settleCarry: () => scene.carriedBagCustody?.returnUnsaved() ?? Promise.resolve(),
             resumeSaved: state => scene.run.resumeSaved(state),
             restart: kind => {

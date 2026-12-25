@@ -240,6 +240,22 @@ describe('SyncService: a suspended run survives the cloud-save prompt (Discord r
         expect(run!.status).toBe('active');
     }
 
+    it('a save is never built with a finished run\'s bag half way home', async () => {
+        await seedLocal('Team 696', { 'cherry-berry': 1 });
+        await restOnSkyTower();
+        const row = (await parkedSkyTower())!;
+        const stopped = new Error('the page closed');
+        const land = vi.spyOn(database(), 'clearRunState').mockRejectedValueOnce(stopped);
+        await expect(save().settleRunBag(row, [{ itemId: 'oran-berry', qty: 4 }], { to: 'bag', round: 1 })).rejects.toBe(stopped);
+        land.mockRestore();
+        expect(await parkedSkyTower()).toBeDefined();
+
+        const wire = await TestBed.inject(SyncService).buildSaveBlob();
+        expect(wire.suspendedRuns).toEqual([]);
+        expect(wire.bag.find(entry => entry.itemId === 'oran-berry')?.qty).toBe(4);
+        expect(await parkedSkyTower()).toBeUndefined();
+    });
+
     describe('Rest and leave, the page closed before the upload, then "Use the cloud save"', () => {
         it('keeps the run, its floor and its bag, and the prompt says so first', async () => {
             // The report, step by step. The bag went into the run at entry,
