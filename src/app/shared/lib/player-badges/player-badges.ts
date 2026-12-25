@@ -74,32 +74,6 @@ export const PLAYER_BADGE_VIEWS: Readonly<Record<PlayerBadge, PlayerBadgeView>> 
         nameKey: 'story.player-card.badges.raid-veteran.name',
         aboutKey: 'story.player-card.badges.raid-veteran.about',
     },
-    // The Weekly Trial's (doc 87 §10.2). api-time sends the deepest of the
-    // first three only, so a card never shows two of them.
-    'trial-explorer': {
-        id: 'trial-explorer',
-        icon: 'flag',
-        nameKey: 'story.player-card.badges.trial-explorer.name',
-        aboutKey: 'story.player-card.badges.trial-explorer.about',
-    },
-    'trial-expert': {
-        id: 'trial-expert',
-        icon: 'star',
-        nameKey: 'story.player-card.badges.trial-expert.name',
-        aboutKey: 'story.player-card.badges.trial-expert.about',
-    },
-    'trial-master': {
-        id: 'trial-master',
-        icon: 'auto_awesome',
-        nameKey: 'story.player-card.badges.trial-master.name',
-        aboutKey: 'story.player-card.badges.trial-master.about',
-    },
-    'trial-veteran': {
-        id: 'trial-veteran',
-        icon: 'event_repeat',
-        nameKey: 'story.player-card.badges.trial-veteran.name',
-        aboutKey: 'story.player-card.badges.trial-veteran.about',
-    },
 };
 
 /**
