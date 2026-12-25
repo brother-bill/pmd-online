@@ -286,7 +286,7 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
                 height: calc(14px * var(--ui-font-scale, 1));
                 border: 1px solid currentColor;
                 border-radius: var(--ui-radius-sm);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1;
             }
 

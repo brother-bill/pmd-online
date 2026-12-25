@@ -17,7 +17,7 @@ import { RecruitRegisterPaneComponent } from './recruit-register-pane.component'
     imports: [PmdDialogFrameComponent, RecruitRegisterPaneComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.register.list.title')" scroll="none" fillBody="rest">
-            <h2 class="title fallback-face" pmdDialogHeader>{{ t('story.register.list.title') }}</h2>
+            <h2 class="title" pmdDialogHeader>{{ t('story.register.list.title') }}</h2>
             <p class="intro" pmdDialogHeader>{{ t('story.register.list.intro') }}</p>
             <app-recruit-register-pane [inDialog]="true" (closed)="dialogRef.close()" />
         </app-pmd-dialog-frame>
