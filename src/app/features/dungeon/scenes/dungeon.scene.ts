@@ -386,6 +386,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../story/services/progression.service';
 import { PartyGoodsService } from '../../../core/services/party-goods/party-goods.service';
+import { runLootKey } from '../../../core/services/save/run-loot-round';
 import { SaveService } from '../../../core/services/save/save.service';
 import { CraftingService } from '../../../core/services/craft-bench/crafting.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
@@ -870,6 +871,8 @@ export class DungeonScene extends BaseScene {
     get settlingRun(): boolean {
         return this._settlingRun;
     }
+    /** Which of this save's runs on its seed this one is (`settleLootRound`). */
+    private runLootRound = 1;
 
     /** A scene ledger replay's parked save: its boss outro is reached by `defeatAll` (see `devAction`). */
     private readonly parkedSave = inject(StoryDevStateService);
@@ -4257,6 +4260,7 @@ export class DungeonScene extends BaseScene {
                 // went in once, on the attempt's first floor.
                 if (!resume) stockSeededKit(this.dungeonTurnStore, this.run.seededKit());
             } else {
+                await this.settleLootRound(resume !== null);
                 await this.carryBagIn();
             }
             this.fillRestedBelly = !resume && (restedBonus > 0 || (meal?.bellyBonus ?? 0) > 0);
@@ -7973,12 +7977,13 @@ export class DungeonScene extends BaseScene {
                 // BAG (2026-07-28). Entering moves the home bag into the
                 // run, so banking it all to storage emptied the player's
                 // bag on every clear. Only the overspill goes to storage.
-                // The run seed keys the overflow grants: a haul repeats
-                // where a mission reward does not, so without it a second
-                // expedition's surplus would collide with the first's.
+                // The run keys the overflow grants: a haul repeats where a
+                // mission reward does not, so without it a second
+                // expedition's surplus would collide with the first's. Its
+                // seed alone would not do: a seed can be played again.
                 const split = await this.saveService.returnLootToBag(
                     inventory,
-                    `${def?.id ?? 'run'}:${this.run.runSeed()}`,
+                    runLootKey(def?.id ?? 'run', this.run.runSeed(), this.runLootRound),
                 );
                 results.lootBanked = split.toBag;
                 results.lootStored = split.toStorage;
@@ -14252,6 +14257,26 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * Which of this save's runs on its seed this is, before the run can owe
+     * anything (`run-loot-round.ts`): what it owes at the end is then never
+     * taken for an earlier run's. Before the entry save, whose row says when a
+     * resumed run was last saved. A read or write that fails is reported, and
+     * the run is taken for its seed's first.
+     */
+    private async settleLootRound(resumed: boolean): Promise<void> {
+        this.runLootRound = 1;
+        const def = this.run.dungeon();
+        if (!def || !this.run.isActive() || this.run.isTutorial?.()) return;
+        const activityId = savedRunIdFor(this.run, def);
+        try {
+            const savedAt = resumed ? ((await this.db.getRunState(activityId))?.updatedAt ?? '') : null;
+            this.runLootRound = await this.saveService.runLootRound({ activityId, runSeed: this.run.runSeed(), savedAt });
+        } catch (error) {
+            this.crashReports.reportRejection('dungeon/loot-round')(error);
+        }
+    }
+
+    /**
      * The run's first floor carries the home bag in, and the run (the Pit
      * too) is saved straight after, the save awaited, before any other
      * await of the build (#6007: `CarriedBag`). A failed save sends the
@@ -17163,6 +17188,8 @@ export class DungeonScene extends BaseScene {
             getRunState: id => scene.db.getRunState(id),
             clearRunState: id => scene.db.clearRunState(id),
             returnLootToBag: (rows, runKey) => scene.saveService.returnLootToBag(rows, runKey),
+            lootRound: ({ dungeonId, runSeed, updatedAt }) =>
+                scene.saveService.runLootRound({ activityId: dungeonId, runSeed, savedAt: updatedAt }),
             settleCarry: () => scene.carriedBagCustody?.returnUnsaved() ?? Promise.resolve(),
             resumeSaved: state => scene.run.resumeSaved(state),
             restart: kind => {

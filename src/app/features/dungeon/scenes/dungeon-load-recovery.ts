@@ -1,4 +1,5 @@
 import type { PmdRunState } from '../../../core/services/database/database.service';
+import { runLootKey } from '../../../core/services/save/run-loot-round';
 import type { DungeonLoadRecoveryActions } from '../../../core/services/scene/dungeon-floor-entry.service';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
@@ -78,6 +79,8 @@ export interface DungeonLoadRecoveryHost {
     clearRunState(id: string): Promise<void>;
     /** `SaveService.returnLootToBag`: bag first, overspill to storage, as a walk-out. */
     returnLootToBag(rows: RecoveredBagRow[], runKey: string): Promise<unknown>;
+    /** Which of this save's runs on its seed the saved run is (`SaveService.runLootRound`). */
+    lootRound(saved: PmdRunState): Promise<number>;
     /** A carry no saved run holds goes home now, awaited (`CarriedBag.returnUnsaved`). */
     settleCarry(): Promise<void>;
     /** Arm the run's resume from its saved state (`DungeonRunService.resumeSaved`). */
@@ -169,7 +172,8 @@ export class DungeonLoadRecovery {
         const saved = await this.savedRun();
         const id = this.host.savedRunId();
         if (!saved || !id) return;
-        await this.host.returnLootToBag(savedBagRows(saved.inventory), `load:${id}:${saved.runSeed}`);
+        const runKey = runLootKey(`load:${id}`, saved.runSeed, await this.host.lootRound(saved));
+        await this.host.returnLootToBag(savedBagRows(saved.inventory), runKey);
         await this.host.clearRunState(id);
     }
 

@@ -117,6 +117,12 @@ export class PendingGrantStore {
             .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
     }
 
+    /** Every row, the settled ones too. */
+    async all(): Promise<PmdPendingGrant[]> {
+        const collections = await this.db.collections();
+        return (await localRows(collections.pmdLocal, 'grant').find()).map(doc => doc.toJSON());
+    }
+
     async get(id: string): Promise<PmdPendingGrant | null> {
         const collections = await this.db.collections();
         const doc = await localRows(collections.pmdLocal, 'grant').findOne(id);

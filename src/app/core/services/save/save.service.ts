@@ -172,6 +172,7 @@ import type { ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
 import type { PmdLocalKind } from '../database/database.schema';
+import { lootRoundOf, rememberedLootRound, runLootFlag, runLootFlagPrefix } from './run-loot-round';
 import { blobSuspendedRuns, mergeSuspendedRuns, parkedRunItemsFlag, parkedRunMoneyFlag, suspendedRunKey } from './suspended-runs';
 import { sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
 import { withUniqueItemRows } from './blob-item-rows';
@@ -3640,7 +3641,8 @@ export class SaveService {
      *
      * `runKey` makes the grant ids unique per expedition (a haul repeats;
      * a mission reward does not), so re-entering this for the same run
-     * cannot duplicate the haul.
+     * cannot owe the same loot twice. It names the run and not only its
+     * seed, which can be played again (`runLootKey`, `runLootRound`).
      *
      * Deliberately NOT the collapse / awaiting-rescue path: those still hold
      * or bank the haul, which is the anti-duplication rule.
@@ -3706,8 +3708,8 @@ export class SaveService {
      *
      * All of it lands under one receipt, so the same return asked for again
      * after it stopped at any write goes on from there. The receipt names the
-     * goods as well as `runKey`, because a seed can be played twice
-     * (`suspended-runs.ts`) and a second haul on it is a delivery of its own.
+     * goods as well as `runKey`, so a run resumed after its return stopped
+     * is not refused what it picked up since.
      *
      * Stuck copies stay in the bag over any limit, for the reason given there.
      */
@@ -3809,6 +3811,43 @@ export class SaveService {
             }
             await this.dropItemReceipts([...goods.keys()], receipt);
         });
+    }
+
+    /**
+     * Which run of this save on `runSeed` is being entered (`run-loot-round.ts`),
+     * for the receipts of the loot it will owe.
+     *
+     * `savedAt` is null for a fresh entry: a run after every one the save has
+     * a receipt of. A resume passes its parked row's `updatedAt` and gets the
+     * round its entry settled. Without one remembered (parked by a build from
+     * before rounds, or its flags replaced by a restore), a row owed before
+     * that save is an earlier run's, and one owed since is this run's own,
+     * from a return the page died in.
+     */
+    async runLootRound(run: { activityId: string; runSeed: number; savedAt: string | null }): Promise<number> {
+        const { activityId, runSeed, savedAt } = run;
+        if (savedAt !== null) {
+            const remembered = rememberedLootRound((await this.getProfile()).storyFlags, activityId, runSeed);
+            if (remembered !== null) return remembered;
+        }
+        const owed = (await this.grants.all()).filter(row => lootRoundOf(row.id, runSeed) !== null);
+        const earlier = owed.filter(row => savedAt === null || row.createdAt < savedAt).map(row => row.id);
+        if (savedAt === null) {
+            // A return that stopped before it owed anything left its receipts on the item rows
+            const { pmdBag, pmdStorage } = await this.db.collections();
+            const rows = [...(await pmdBag.find().exec()), ...(await pmdStorage.find().exec())];
+            earlier.push(...rows.flatMap(row => Object.keys(row.tutorialSkipReceipts ?? {})));
+        }
+        const round = 1 + Math.max(0, ...earlier.map(id => lootRoundOf(id, runSeed) ?? 0));
+        const flag = owed.length > 0 || round > 1 ? runLootFlag(activityId, runSeed, round) : null;
+        await this.mutateProfile(current => {
+            const stale = Object.keys(current.storyFlags).filter(key => key.startsWith(runLootFlagPrefix(activityId)) && key !== flag);
+            if (stale.length === 0 && (flag === null || current.storyFlags[flag] === true)) return { patch: {}, result: null };
+            const storyFlags = { ...current.storyFlags, ...(flag === null ? {} : { [flag]: true }) };
+            for (const key of stale) delete storyFlags[key];
+            return { patch: { storyFlags }, result: null };
+        });
+        return round;
     }
 
     /** Take a settled receipt off the item rows that carry it; the caller holds the save queue. */
