@@ -46,11 +46,12 @@ describe('a boss that joins', () => {
         return { species: boss.species, shiny, floor: floors + 1, slot };
     };
 
-    it('has a receipt in every dungeon, in the coat it was fought in', () => {
+    it('has a receipt in every dungeon, in the coat and on the floor it was fought', () => {
         for (const { id, boss } of DUNGEON_REGISTRY) {
             const group = (boss.count ?? 1) > 1;
-            expect(bossReceiptAsk(run(id), met(id, true)), id).toEqual({ kind: 'boss', slot: 0, shiny: true, gender: null });
-            expect(bossReceiptAsk(run(id), met(id, false)), id).toEqual(group ? null : { kind: 'boss', slot: 0, shiny: false, gender: null });
+            const { floor } = met(id, true);
+            expect(bossReceiptAsk(run(id), met(id, true)), id).toEqual({ kind: 'boss', slot: 0, shiny: true, floor, gender: null });
+            expect(bossReceiptAsk(run(id), met(id, false)), id).toEqual(group ? null : { kind: 'boss', slot: 0, shiny: false, floor, gender: null });
         }
     });
 
@@ -67,11 +68,28 @@ describe('a boss that joins', () => {
         expect(bossReceiptAsk(run('tiny-woods'), met('tiny-woods', true, count))).toBeNull();
     });
 
-    it('a story descent\'s shiny stands on a floor the catalog does not list, and has none', () => {
-        for (const { dungeonId, floors } of STORY_DESCENTS) {
-            const boss = met(dungeonId, true);
-            expect(floors + 1, dungeonId).not.toBe(boss.floor);
-            expect(bossReceiptAsk(run(dungeonId), { ...boss, floor: floors + 1 }), dungeonId).toBeNull();
+    it('a story descent\'s has one on the descent\'s last floor, in either coat, and the request takes it', () => {
+        for (const { dungeonId, floors } of STORY_DESCENTS.filter(descent => !descent.crew)) {
+            for (const shiny of [true, false]) {
+                const boss = { ...met(dungeonId, shiny), floor: floors };
+                const ask = bossReceiptAsk(run(dungeonId), boss);
+                expect(ask, dungeonId).toEqual({ kind: 'boss', slot: 0, shiny, floor: floors, gender: null });
+                expect(ReceiptRequestItemSchema.parse({ ...ask, entryId: 'one', runKey: NUMBER }), dungeonId).toMatchObject({ floor: floors });
+                // `floors` counts the boss's own floor: the ones beside it hold no boss
+                for (const floor of [floors - 1, floors + 1]) expect(bossReceiptAsk(run(dungeonId), { ...boss, floor }), `${dungeonId} ${floor}`).toBeNull();
+            }
+            expect(bossReceiptAsk({ dungeonId }, { ...met(dungeonId, true), floor: floors }), dungeonId).toBeNull();
+        }
+    });
+
+    it('a descent fought against a crew has none, and the same dungeon at its full depth does', () => {
+        const crews = STORY_DESCENTS.filter(descent => descent.crew);
+        expect(crews).not.toEqual([]);
+        for (const { dungeonId, floors } of crews) {
+            for (const shiny of [true, false]) {
+                expect(bossReceiptAsk(run(dungeonId), { ...met(dungeonId, shiny), floor: floors }), dungeonId).toBeNull();
+                expect(bossReceiptAsk(run(dungeonId), met(dungeonId, shiny)), dungeonId).not.toBeNull();
+            }
         }
     });
 

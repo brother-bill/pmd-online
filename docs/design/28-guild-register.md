@@ -679,15 +679,22 @@ account asks for it. With no account there is none, also not after signing in.
 **A boss and a Pit prize have one too** (`bossReceiptAsk`), asked for the same
 way:
 
-- the boss of the dungeon, on an expedition, in the coat it was fought in;
+- the boss of the dungeon, on an expedition, in the coat it was fought in and
+  on the floor it was fought on;
 - the shiny of a Pit trial whose floor divides by 100 (`isPitReceiptFloor`),
   however deep. The one on any other trial floor has none, and the log says so
   and names the next floor whose shiny has.
 - A prize with no room on the roster is held at the register under the id and
   with the gender its receipt names, and joins as that Pokémon once it is
   claimed (`RegistryService.claimPrize`).
-- The boss of a story descent (`STORY_DESCENTS`) stands on another floor than
-  the catalog lists, so a shiny one has no receipt yet.
+- The boss of a story descent has one too. It stands on the descent's last
+  floor (`STORY_DESCENTS.floors`, which counts the boss's own), higher up than
+  the dungeon's own boss. The catalog lists those floors (`storyDescents`), and
+  the receipt is asked for with the `floor` of the fight, which a waiting one
+  keeps in the save. `acquisitionBossOnFloorIn` is the one lookup, here and on
+  the server. A descent fought against a crew has none: none of a crew joins.
+- A server from before `floor` ignores it and refuses such a shiny for good, so
+  a build that sends it ships after the server that reads it.
 
 - A run the register has not opened yet waits in the same list and is opened
   under the key it was first asked with, however long that takes.
@@ -1146,4 +1153,4 @@ Acceptance for both follows the house format (lint, both api-time tsconfigs + un
 - none (withdrawn in §3.1.12: a filing path needs its own server-side evidence and its own review before any ticket) A way to seal an existing local Pokémon, the owner's "later add a way for users to verify their client side pokemon".
 - none (idea, not approved) The `event` origin's festival drops (§3). Eggs, the other example, are minted through `/pmd/registry/egg` (doc 91).
 - none (not needed as a browser test: the queues are unit-tested in `registry-queue.spec.ts` and `registry.service.spec.ts`, and the app's e2e rule keeps out a test that needs no browser) The airplane-mode e2e for the offline registration and release queues in the Definition of done. The queues themselves are built (`pendingRegistrations`, `pendingAcquisitions`, `pendingReleases`).
-- none (proposed as a ticket with the pull request that added bosses, 2026-12-25) A receipt for the shiny boss of a story descent: the shared catalog has to list those floors first (§3.1.16).
+- #7976 done: a receipt for the shiny boss of a story descent (§3.1.16). The shared catalog lists the descents' floors, and the receipt names the floor of the fight.

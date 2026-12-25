@@ -3,6 +3,7 @@ import {
     ACQUISITION_CATALOG,
     ACQUISITION_CATALOG_VERSION,
     acquisitionBossIn,
+    acquisitionBossOnFloorIn,
     acquisitionPitBossIn,
     acquisitionSpecies,
     type ReceiptRequestItem,
@@ -20,9 +21,15 @@ function joinedAs(item: ReceiptRequestItem, dungeonId: string): Pick<RecruitRece
         const { floor, species, coatDraw } = item;
         return { floor, species, dexNo: acquisitionSpecies(species)!.dexNo, shiny: coatDraw !== undefined };
     }
-    const boss = item.kind === 'pit' ? acquisitionPitBossIn(ACQUISITION_CATALOG, item.floor)! : acquisitionBossIn(ACQUISITION_CATALOG, dungeonId)!;
-    const floor = item.kind === 'pit' ? item.floor : boss.floors + 1;
-    return { floor, species: boss.species, dexNo: boss.dexNo, shiny: item.kind === 'pit' || item.shiny };
+    if (item.kind === 'pit') {
+        const { species, dexNo } = acquisitionPitBossIn(ACQUISITION_CATALOG, item.floor)!;
+        return { floor: item.floor, species, dexNo, shiny: true };
+    }
+    // One that names no floor is the dungeon's own
+    const { species, dexNo, floors } = item.floor === undefined
+        ? acquisitionBossIn(ACQUISITION_CATALOG, dungeonId)!
+        : acquisitionBossOnFloorIn(ACQUISITION_CATALOG, dungeonId, item.floor)!;
+    return { floor: floors + 1, species, dexNo, shiny: item.shiny };
 }
 
 /**

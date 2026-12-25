@@ -1,7 +1,7 @@
 import {
     ACQUISITION_CATALOG,
     REGISTRATION_CONFIG,
-    acquisitionBossIn,
+    acquisitionBossOnFloorIn,
     acquisitionPitBossIn,
 } from '@singularity/pmd-contracts';
 import type { ReceiptAsk } from '../../../../shared/lib/registry/waiting-receipts';
@@ -30,11 +30,12 @@ export function nextPitReceiptFloor(floor: number): number {
 /**
  * What a boss's receipt is asked with on `run` (doc 28 §3.1.16), or null
  * where the Guild Register files none: a dungeon's own boss on an expedition,
- * and the prize of a Pit trial on `isPitReceiptFloor`.
+ * also at the end of a story descent, and the prize of a Pit trial on
+ * `isPitReceiptFloor`.
  *
- * A shiny is filed under the run's number, or not at all. A story descent's
- * boss stands higher up than the dungeon's own, on a floor the catalog does
- * not list, so a shiny there has no receipt either.
+ * A shiny is filed under the run's number, or not at all. The floor goes
+ * with the ask: a story descent's boss stands higher up than the dungeon's
+ * own, and the floor is part of what its coat was rolled from.
  */
 export function bossReceiptAsk(
     run: Pick<RunGrantAsk, 'dungeonId' | 'entryKind' | 'numberKey'>,
@@ -46,8 +47,8 @@ export function bossReceiptAsk(
         return acquisitionPitBossIn(ACQUISITION_CATALOG, floor)?.species === species ? { kind: 'pit', floor, gender: null } : null;
     }
     if (run.entryKind !== undefined) return null;
-    const boss = acquisitionBossIn(ACQUISITION_CATALOG, run.dungeonId);
+    const boss = acquisitionBossOnFloorIn(ACQUISITION_CATALOG, run.dungeonId, floor);
     if (boss?.species !== species || slot >= boss.count) return null;
-    if (shiny ? !run.numberKey || floor !== boss.floors + 1 : boss.count > 1) return null;
-    return { kind: 'boss', slot, shiny, gender: null };
+    if (shiny ? !run.numberKey : boss.count > 1) return null;
+    return { kind: 'boss', slot, shiny, floor, gender: null };
 }

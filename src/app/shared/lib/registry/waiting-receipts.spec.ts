@@ -118,6 +118,16 @@ describe('the waiting list (doc 28 §3.1.16)', () => {
         expect(waitingRowsOf([odd])).toEqual([{ ...recruit('a'), receipt: undefined }]);
     });
 
+    it('reads a boss\'s receipt back with the floor it was fought on, and one stored before that was kept without', () => {
+        const boss = (floor?: number) => recruit('a', {
+            receipt: { account: ME, run: 'entry-1', runKey: RUN_KEY, ask: { kind: 'boss', slot: 0, shiny: true, gender: null, ...(floor ? { floor } : {}) } },
+        });
+        for (const row of [boss(20), boss()]) {
+            const [back] = receiptsToAsk(waitingRowsOf(JSON.parse(JSON.stringify([row]))), ME);
+            expect(receiptItemOf(back)).toEqual({ ...row.receipt!.ask, entryId: 'a', runKey: RUN_KEY });
+        }
+    });
+
     it('keeps a pick once, for its account, whatever becomes of the others, until it is answered', () => {
         const [a, b] = [receipt('a'), receipt('b')];
         let rows = withPicks(withRecruit([], recruit('c'), run()), ME, [a, b]);

@@ -27,6 +27,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
+import { STORY_DESCENTS } from '../../story/config/story-descents.config';
 import { campOwnedFlag, habitatOf } from '../../../shared/lib/camp-housing/camp-housing';
 import type { ReceiptAsk } from '../../../shared/lib/registry/waiting-receipts';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
@@ -49,6 +50,9 @@ import { DungeonScene } from './dungeon.scene';
 
 const WILD = 'tiny-woods';
 const BOSS = getDungeonById('mt-thunder')!;
+/** A story descent: the same dungeon's boss, on a floor higher up. */
+const DESCENT = STORY_DESCENTS.find(descent => !descent.crew)!;
+const DESCENT_BOSS = getDungeonById(DESCENT.dungeonId)!;
 const FLOOR = 2;
 const SEED = 4242;
 const NUMBER = { salt: 987654321, key: crypto.randomUUID() };
@@ -66,7 +70,7 @@ let account: number | null;
 
 interface PageOptions {
     from?: 'fresh' | 'resume';
-    where?: 'wild' | 'boss' | 'pit';
+    where?: 'wild' | 'boss' | 'descent' | 'pit';
     /** Signed in, and given a number at Set Out. */
     numbered?: boolean;
     boxStaysUp?: boolean;
@@ -103,10 +107,12 @@ function services() {
 async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysUp = false, trial = PIT_BOSS_INTERVAL, inParty = false }: PageOptions = {}) {
     const { save, registry, receipts, kept } = services();
     const run = TestBed.runInInjectionContext(() => new DungeonRunService());
-    const id = where === 'wild' ? WILD : where === 'boss' ? BOSS.id : PIT_ID;
-    if (where === 'pit') run.startPitRun(SEED);
-    else run.startRun(where === 'boss' ? BOSS : getDungeonById(WILD)!, SEED);
-    const floor = where === 'wild' ? FLOOR : where === 'boss' ? run.totalFloors() + 1 : trial;
+    const dungeon = { wild: getDungeonById(WILD)!, boss: BOSS, descent: DESCENT_BOSS, pit: null }[where];
+    const id = dungeon?.id ?? PIT_ID;
+    if (dungeon) run.startRun(dungeon, SEED);
+    else run.startPitRun(SEED);
+    if (where === 'descent') await run.applyStoryDescent(DESCENT.beat);
+    const floor = where === 'wild' ? FLOOR : where === 'pit' ? trial : run.totalFloors() + 1;
     if (where === 'pit') run.pitAdvanceTo(floor);
     const row = from === 'resume' ? await db.getRunState(id) : null;
     if (row) run.setResume(parkedRunResume(row, row.floorNumber));
@@ -449,10 +455,43 @@ describe('a boss and a Pit prize have a receipt too', () => {
         await asked;
         const entry = await onceWithReceipt();
         expect(entry).toMatchObject({ species: BOSS.boss.species, shiny: true, isBossRecruit: true });
-        expect(register.items().flat()).toMatchObject([{ kind: 'boss', slot: 0, shiny: true, gender: entry.gender ?? null }]);
+        const floor = BOSS.floors + 1;
+        expect(register.items().flat()).toMatchObject([{ kind: 'boss', slot: 0, shiny: true, floor, gender: entry.gender ?? null }]);
         // The question spoke of the very receipt that was asked for
-        expect(one.told).toMatchObject([{ kind: 'boss', slot: 0, shiny: true }]);
+        expect(one.told).toMatchObject([{ kind: 'boss', slot: 0, shiny: true, floor }]);
         expect(register.asked('runs')[0].body).toMatchObject({ dungeonId: BOSS.id, numberKey: NUMBER.key });
+    });
+
+    it('the shiny boss of a story descent: the question says so, and it is filed on the descent\'s last floor', async () => {
+        const one = await page({ where: 'descent' });
+        const asked = one.boss.maybeRecruitBoss(DESCENT_BOSS);
+        await one.answer(true);
+        await asked;
+        const entry = await onceWithReceipt();
+        expect(entry).toMatchObject({ species: DESCENT_BOSS.boss.species, shiny: true, isBossRecruit: true });
+        const filed = { kind: 'boss', slot: 0, shiny: true, floor: DESCENT.floors };
+        expect(one.told).toMatchObject([filed]);
+        expect(register.items().flat()).toMatchObject([{ ...filed, entryId: entry.id }]);
+        expect([...register.issued.values()]).toMatchObject([{ dungeonId: DESCENT.dungeonId, floor: DESCENT.floors, species: entry.species }]);
+        expect(register.asked('runs')[0].body).toMatchObject({ dungeonId: DESCENT.dungeonId, numberKey: NUMBER.key });
+        expect(register.asked('runs')[0].body).not.toHaveProperty('entryKind');
+    });
+
+    it('its receipt waits with its floor: asked for after a reload, it still names it', async () => {
+        register.state.online = false;
+        const one = await page({ where: 'descent' });
+        const asked = one.boss.maybeRecruitBoss(DESCENT_BOSS);
+        await one.answer(true);
+        await asked;
+        expect(await roster()).toHaveLength(1);
+        // The run and the receipt, both in the save
+        expect(await waiting()).toHaveLength(2);
+        expect(register.receipts.size).toBe(0);
+
+        register.state.online = true;
+        await town();
+        const entry = await onceWithReceipt();
+        expect(register.items().at(-1)).toMatchObject([{ kind: 'boss', shiny: true, floor: DESCENT.floors, entryId: entry.id }]);
     });
 
     it('a shiny boss of a run with no number joins, and is not asked about', async () => {
