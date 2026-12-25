@@ -4258,6 +4258,41 @@ describe('ChatWidgetComponent — the log never keeps the keys after a click awa
         expect(arrowReachesGame(locked)).toBe(true);
     });
 
+    /**
+     * The touch deck's stick: it claims its press on window, in the capture
+     * phase, and stops it there (`TouchControlsComponent.onPointerDown`), so
+     * nothing below window ever hears that press.
+     */
+    function pushStick(ui: Awaited<ReturnType<typeof setup>>): void {
+        const claim = (event: Event) => event.stopPropagation();
+        window.addEventListener('pointerdown', claim, { capture: true });
+        try {
+            pointerDown(ui.canvas);
+        } finally {
+            window.removeEventListener('pointerdown', claim, { capture: true });
+        }
+        ui.detect();
+    }
+
+    it('gives the walker back on a push of the touch stick, whose press goes no further than window (in-game report 2026-12-25)', async () => {
+        const town = await setup();
+        town.chat.sendTeamTalk('hello square');
+        town.detect();
+        clickLog(town);
+        pushStick(town);
+        expect(document.activeElement).toBe(town.canvas);
+        expect(town.chat.inputCaptured()).toBe(false);
+        expect(town.chat.panelOpen()).toBe(false);
+    });
+
+    it('puts an open composer away on a push of the touch stick, as any press outside it does', async () => {
+        const town = await setup();
+        town.chat.panelOpen.set(true);
+        town.detect();
+        pushStick(town);
+        expect(town.chat.panelOpen()).toBe(false);
+    });
+
     it('lets a press on another control keep the focus it takes', async () => {
         const ui = await onAFloor();
         clickLog(ui);

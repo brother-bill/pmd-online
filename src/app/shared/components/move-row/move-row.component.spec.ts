@@ -58,8 +58,8 @@ describe('MoveRowComponent (doc 85 §3)', () => {
     it('draws, left to right: edge, type badge, name, host marks, category, power, PP', () => {
         const { row } = render();
         const parts = [...row.children].map(child => child.classList[0] ?? child.tagName.toLowerCase());
-        expect(parts).toEqual(['edge', 'type-icon', 'name', 'marks', 'col', 'col', 'col']);
-        expect([...row.querySelectorAll('.col')].map(col => col.classList[1])).toEqual(['cat', 'power', 'pp']);
+        expect(parts).toEqual(['edge', 'type-icon', 'name', 'marks', 'cols']);
+        expect([...row.querySelectorAll('.cols > .col')].map(col => col.classList[1])).toEqual(['cat', 'power', 'pp']);
     });
 
     it('prints the name in English, the power and PP as now/max', () => {

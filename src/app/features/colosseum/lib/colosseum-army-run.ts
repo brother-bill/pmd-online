@@ -2,7 +2,9 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { ArmyMember } from './colosseum-army';
 import { addToPouch, stackPrice, type ConsumableStack } from './colosseum-consumables';
 import { FINAL_BOUT } from './colosseum-opponents';
-import type { KitPiece, KitRarity } from './colosseum-types';
+import type { ArmyEndReason, KitPiece, KitRarity } from './colosseum-types';
+
+export { ARMY_END_REASONS, type ArmyEndReason } from './colosseum-types';
 
 /**
  * A v2 Colosseum run (doc 64 v2 §1.4, §5, §6; the v2.1 rules, owner
@@ -39,12 +41,6 @@ const C = BALANCE.colosseum;
 
 /** How a bout ended for the army (the army is Red). */
 export type BoutOutcome = 'win' | 'lose' | 'draw';
-
-export type ArmyEndReason = 'champion' | 'cashOut' | 'finalDrawn' | 'betLost' | 'finalLost' | 'hearts' | 'calledOff';
-
-export const ARMY_END_REASONS: readonly ArmyEndReason[] = [
-    'champion', 'cashOut', 'finalDrawn', 'betLost', 'finalLost', 'hearts', 'calledOff',
-];
 
 export interface ArmyRun {
     /** The bout to be played next (0-based); `bouts` once the Final is played. */

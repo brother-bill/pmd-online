@@ -61,9 +61,11 @@ import { MOVE_ROW_POWER_DASH, moveRowPower, type MoveRowPp } from './move-row-la
         <span class="state" [class.alert]="stateAlert()">{{ state() }}</span>
         }
         <span class="marks"><ng-content /></span>
-        <span class="col cat" aria-hidden="true"><app-move-category-icon [category]="category()" /></span>
-        <span class="col power" [class.none]="shownPower() === null">{{ powerText() }}</span>
-        <span class="col pp" [class.empty]="ppEmpty()">{{ ppText() }}</span>
+        <span class="cols">
+            <span class="col cat" aria-hidden="true"><app-move-category-icon [category]="category()" /></span>
+            <span class="col power" [class.none]="shownPower() === null">{{ powerText() }}</span>
+            <span class="col pp" [class.empty]="ppEmpty()">{{ ppText() }}</span>
+        </span>
     `,
     styles: [
         `
@@ -74,6 +76,11 @@ import { MOVE_ROW_POWER_DASH, moveRowPower, type MoveRowPp } from './move-row-la
                 flex: 1 1 auto;
                 min-width: 0;
                 block-size: var(--move-row-block-size, auto);
+                /* A host in a narrow sheet lets a row that does not fit take
+                   a second line (--move-row-wrap: wrap) instead of cutting
+                   the name down to nothing. */
+                flex-wrap: var(--move-row-wrap, nowrap);
+                row-gap: 0.4em;
                 /* The badge and the edge are as tall as the row's own text
                    box allows, with the row's padding to spare, so neither
                    touches the next row's. */
@@ -123,6 +130,16 @@ import { MOVE_ROW_POWER_DASH, moveRowPower, type MoveRowPp } from './move-row-la
                 align-items: center;
                 gap: 0.2em;
                 flex: 1 0 auto;
+            }
+
+            /* The three columns stay together, at the row's end, on the
+               second line of a row that wraps too. */
+            .cols {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.2em;
+                flex: none;
+                margin-inline-start: auto;
             }
 
             .col {

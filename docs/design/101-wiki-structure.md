@@ -222,6 +222,12 @@ on a phone:
 
 ![The wiki's start page](101-wiki-structure/1-start.png)
 
+As built in the game's wiki (ticket 4), its list on a computer and on a phone:
+
+![The game's wiki, its list in groups and Moves first](101-wiki-structure/4-built-computer.png)
+
+![The same list on a phone](101-wiki-structure/4-built-phone.png)
+
 The sketches are also plain pages that open in a browser:
 [start](101-wiki-structure/1-start.html),
 [move list](101-wiki-structure/2-moves.html) and
@@ -329,8 +335,12 @@ English only today, and this plan does not change that.
   are drawn from it, and a section in no group, or in two, fails
   `wiki-groups.spec.ts`. The Items tile names all twelve kinds, and Furniture
   and Base camps sit under Home, because no other list links them)
-- none (ticket 4: the owner said yes to Q1; the game's wiki reads the same
-  table)
+- none (ticket 4 is built: `wikiSectionGroups` and `inWikiOrder` in
+  `wiki-groups.ts` give the game's wiki its list and the order of its page.
+  The list is of what is on that page, so the table's public pages, such as
+  Pokémon and Dungeons, are not in it. Every `/wiki#...` name is the same.
+  Moves draws first and its list arrives late, so the reader holds its place
+  itself where the browser has no scroll anchoring)
 - none (ticket 6 is built: `scripts/site-pages/pages/moves/move-list.ts` puts
   all 892 moves first on `/wiki/moves/`, each name opening its row on its type's
   page, with a line of links to the headings below. A withheld move says why

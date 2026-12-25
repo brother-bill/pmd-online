@@ -7,6 +7,7 @@ import { InputDeviceService } from '../../../core/services/input/input-device.se
 import { TouchDeckYieldService } from '../../../core/services/touch-device/touch-deck-yield.service';
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { ColosseumHudStore, type ColosseumHudActions, type ColosseumStage, type ColosseumWatch } from '../services/colosseum-hud.store';
+import { ColosseumDailyBoardService } from '../services/colosseum-daily-board.service';
 import { ColosseumRunService } from '../services/colosseum-run.service';
 import { ColosseumHudComponent } from './colosseum-hud.component';
 
@@ -34,11 +35,12 @@ function mount(sideways = true) {
             { provide: TranslationService, useValue: enTranslation() },
             { provide: InputDeviceService, useValue: { device: signal('keyboard').asReadonly() } },
             { provide: TouchDeviceService, useValue: { isPhoneSideways: phoneSideways, isTouchDevice: signal(true), isPortraitTouch: signal(false) } },
+            { provide: ColosseumDailyBoardService, useValue: { standing: () => null } },
             {
                 provide: ColosseumRunService,
                 useValue: {
                     receipt: signal(null), money: signal(500), nextMatchup: () => null, phase: () => null, book: () => 'open', refusal: () => null,
-                    gateOpen: () => true, dailyStatus: () => 'open', dailyToday: () => null, dailyBest: () => null,
+                    gateOpen: () => true, dailyStatus: () => 'open', dailyToday: () => null, dailyLatest: () => null, dailyBest: () => null,
                 },
             },
         ],

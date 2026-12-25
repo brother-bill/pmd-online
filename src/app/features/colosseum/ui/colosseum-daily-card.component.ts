@@ -4,9 +4,11 @@ import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { ColosseumDailyBoardService } from '../services/colosseum-daily-board.service';
 import { ColosseumHudStore } from '../services/colosseum-hud.store';
 import { ColosseumRunService } from '../services/colosseum-run.service';
-import { colosseumT, dailyEnd, dailyLetters, dailyShareLine, dailyWords } from './colosseum-hud.model';
+import { DAILY_STANDING_KEYS, colosseumT, dailyEnd, dailyLetters, dailyShareLine, dailyWords } from './colosseum-hud.model';
+import { ColosseumDailyBoardDialogComponent } from './dialog/colosseum-daily-board-dialog/colosseum-daily-board-dialog.component';
 
 /**
  * The Daily Card on the arena's start panel (doc 64 §16): one army run a
@@ -17,6 +19,11 @@ import { colosseumT, dailyEnd, dailyLetters, dailyShareLine, dailyWords } from '
  *   button's place, as the normal start does.
  * - **Played today**: the bouts in words, how it ended and what it paid, the
  *   best day, and the line Copy result puts on the clipboard.
+ *
+ * - **The friends ranking** (§16.7): the result says where it stands on it,
+ *   and Friends ranking opens it (`ColosseumDailyBoardDialogComponent`), before
+ *   the card is played and after. A result whose day closed before it was sent
+ *   says so once its own day is over, which is the only time it can be late.
  *
  * It follows the game day, so it opens again at the rollover with the panel
  * up. The start panel is not shown during a run, so the one-run rule needs
@@ -36,6 +43,9 @@ import { colosseumT, dailyEnd, dailyLetters, dailyShareLine, dailyWords } from '
     template: `
         <h3 class="heading" data-testid="colosseum-daily-heading">{{ t('story.colosseum.daily.heading', { day: clock.gameDay() }) }}</h3>
         @if (run.dailyStatus() === 'open') {
+            @if (lateDay(); as day) {
+                <p class="note" data-testid="colosseum-daily-late">{{ t('story.colosseum.daily.standing.lateDay', { day: day }) }}</p>
+            }
             <p>{{ t('story.colosseum.daily.lede', { starters: rules.starterOffers }) }}</p>
             @if (!run.gateOpen()) {
                 <p class="note" data-testid="colosseum-daily-closed">{{ t('story.colosseum.daily.closed') }}</p>
@@ -57,6 +67,7 @@ import { colosseumT, dailyEnd, dailyLetters, dailyShareLine, dailyWords } from '
                     {{ result.bouts }}
                 </p>
                 <p data-testid="colosseum-daily-end">{{ result.end }}</p>
+                <p class="note" role="status" data-testid="colosseum-daily-standing">{{ result.standing }}</p>
                 @if (best(); as b) {
                     <p class="note" data-testid="colosseum-daily-best">
                         {{ t('story.colosseum.daily.best', { day: b.day }) }}
@@ -94,6 +105,14 @@ import { colosseumT, dailyEnd, dailyLetters, dailyShareLine, dailyWords } from '
             }
             <p class="note">{{ t('story.colosseum.daily.spent') }}</p>
         }
+        <button type="button"
+            #ranking
+            libGameBtn variant="secondary"
+            data-testid="colosseum-daily-ranking"
+            aria-haspopup="dialog"
+            (click)="openRanking(ranking)">
+            {{ t('story.colosseum.daily.board.title') }}
+        </button>
     `,
     styles: [
         `
@@ -133,6 +152,7 @@ import { colosseumT, dailyEnd, dailyLetters, dailyShareLine, dailyWords } from '
                 border: 2px solid rgba(255, 255, 255, 0.5);
                 border-radius: 4px;
             }
+            .note:empty,
             .status:empty {
                 display: none;
             }
@@ -143,6 +163,7 @@ export class ColosseumDailyCardComponent {
     protected readonly store = inject(ColosseumHudStore);
     protected readonly run = inject(ColosseumRunService);
     protected readonly clock = inject(ServerClock);
+    private readonly board = inject(ColosseumDailyBoardService);
     private readonly dialogs = inject(DialogService);
     protected readonly t = colosseumT(inject(TranslationService));
 
@@ -155,13 +176,21 @@ export class ColosseumDailyCardComponent {
     protected readonly today = computed(() => {
         const result = this.run.dailyToday();
         if (!result) return null;
+        const standing = this.board.standing(result);
         return {
+            standing: standing ? this.t(DAILY_STANDING_KEYS[standing]) : '',
             bouts: result.outcomes.length > 0
                 ? this.t('story.colosseum.daily.outcomes', { list: dailyWords(this.t, result) })
                 : this.t('story.colosseum.daily.noBouts'),
             end: this.t(`story.colosseum.end.${result.end}`, { amount: result.paid.toLocaleString('en-US') }),
             line: dailyShareLine(this.t, result),
         };
+    });
+
+    /** The day of a result that was sent too late to count, while no newer card has been started. */
+    protected readonly lateDay = computed(() => {
+        const latest = this.run.dailyLatest();
+        return latest?.sent === 'late' ? latest.dayKey : null;
     });
 
     /** The best day, when it is another day than today. */
@@ -198,6 +227,13 @@ export class ColosseumDailyCardComponent {
 
     protected async start(): Promise<void> {
         await this.store.run(a => a.startDaily());
+    }
+
+    /** The friends ranking, with focus back on the button after: a tap or click never focuses it in Safari. */
+    protected openRanking(button: HTMLElement): void {
+        this.dialogs.open(ColosseumDailyBoardDialogComponent).closed.subscribe(() => {
+            if (button.isConnected && !this.dialogs.hasOpenDialogs()) button.focus({ preventScroll: true });
+        });
     }
 
     protected selectAll(event: Event): void {

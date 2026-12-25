@@ -124,7 +124,7 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
                 min-width: 0;
                 overflow: hidden;
                 text-overflow: ellipsis;
-                white-space: nowrap;
+                white-space: var(--move-box-white-space, nowrap);
             }
 
             .category {
@@ -133,10 +133,14 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
             }
 
             /* The four values on one line, the range word the one that gives
-               way (an ellipsis) when a long word meets a large text size. */
+               way (an ellipsis) when a long word meets a large text size. A
+               host whose box scrolls (the dungeon menu's sheet) wraps them,
+               and shows the text and the hint whole, through the three
+               --move-box-* properties here. */
             .stats {
                 display: flex;
-                gap: 0.8em;
+                flex-wrap: var(--move-box-stats-wrap, nowrap);
+                gap: 0 0.8em;
             }
 
             .stat {
@@ -165,9 +169,9 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
                 display: -webkit-box;
                 flex: none;
                 -webkit-box-orient: vertical;
-                -webkit-line-clamp: var(--move-box-text-lines, 1);
-                line-clamp: var(--move-box-text-lines, 1);
-                max-height: calc(var(--move-box-text-lines, 1) * 1lh);
+                -webkit-line-clamp: var(--move-box-clamp, var(--move-box-text-lines, 1));
+                line-clamp: var(--move-box-clamp, var(--move-box-text-lines, 1));
+                max-height: var(--move-box-text-max, calc(var(--move-box-text-lines, 1) * 1lh));
                 overflow: hidden;
             }
 

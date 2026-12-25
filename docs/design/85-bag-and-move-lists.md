@@ -326,8 +326,23 @@ The choices made while building it:
   `PmdBandSheetDirective`): rows at least 44px and text at least 14px, the
   box docked at the foot so the list never moves under a thumb, and the
   sheet's own Use and Back, because it covers the deck's A and B
-  (doc 59). The dungeon ground menu gets the same rules wherever it reaches
-  the band.
+  (doc 59).
+- **The dungeon menu on a phone held upright is that sheet on every page**
+  (2026-12-25). Only the bag's pages were; the actions page was drawn in the
+  180px picture, taller than it, and lost its title, Moves and Rest.
+
+  | Before | After |
+  |---|---|
+  | ![The actions page before, 390x844](previews/dungeon-menu-phone/before-390x844.jpg) | ![The actions page after, 390x844](previews/dungeon-menu-phone/after-390x844.jpg) |
+
+- **Behavior (decided):** the sheet stands under the picture and never over
+  it. A page taller than the band (the actions page at 360x640) covers the
+  deck's L / START / R row, and a longer one scrolls its rows while the title,
+  the way back and the description stay. The button reads Close on the
+  actions page and Back on the rest. At a large text size a move's row takes
+  two lines, and the description scrolls. The bag's pages keep the box of
+  their own (§4). The screen's shape and pointer decide it, not the input used
+  last, so a key press puts the deck away and leaves the menu where it is.
 - **Row height is uniform by arithmetic** (doc 29 §6.1): a windowed list
   measures one row and fits a page. A row with art is taller than 26 design
   px, so every row on the page grows together (Q2), and nothing wraps.

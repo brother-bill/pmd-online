@@ -7,6 +7,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SEARCH_LIMIT, WikiComponent } from './wiki.component';
 import { MOVE_TYPE_LINKS, WIKI_SECTIONS } from './wiki.content';
+import { inWikiOrder, WIKI_GROUPS } from './wiki-groups';
 import { DUNGEON_MYSTERY_URL, FLOOR_GENERATION_ROWS, FLOOR_GENERATION_SECTION_ID, floorGenerationBands } from './lib/floor-generation';
 import { boardDepthLines } from './lib/board-depth';
 import { WIKI_MEDIA } from './wiki-media';
@@ -171,12 +172,13 @@ describe('WikiComponent', () => {
         // being loosened to accommodate it.
         const sectionHeadings = [...root.querySelectorAll<HTMLElement>('main > section > h2')];
         expect(sectionHeadings).toHaveLength(WIKI_SECTIONS.length);
-        expect(sectionHeadings.map(h => h.id)).toEqual(WIKI_SECTIONS.map(s => s.id));
+        const inOrder = inWikiOrder(WIKI_SECTIONS).map(s => s.id);
+        expect(sectionHeadings.map(h => h.id)).toEqual(inOrder);
 
         // The discussion's two links lead the nav (the next test), then one
         // entry per generated section, in page order.
         const navLinks = [...root.querySelectorAll<HTMLAnchorElement>('nav ul.nav-sections a')];
-        expect(navLinks.map(a => a.hash.slice(1))).toEqual(WIKI_SECTIONS.map(s => s.id));
+        expect(navLinks.map(a => a.hash.slice(1))).toEqual(inOrder);
 
         // Each section keeps its own evidence disclosure, and the section is
         // labelled by its own heading for assistive technology.
@@ -193,6 +195,24 @@ describe('WikiComponent', () => {
                 throw new Error(`unexpected ${heading.tagName} inside a wiki section`);
             }
         }
+    }, RENDER_TIMEOUT_MS);
+
+    it('lists the sections in the groups of the public start page, each list named by its group (doc 101 ticket 4)', () => {
+        const nav = page.querySelector('nav')!;
+        const titles = [...nav.querySelectorAll('h3')].map(h => h.textContent);
+        expect(titles).toEqual(WIKI_GROUPS.map(group => group.title));
+        const lists = [...nav.querySelectorAll<HTMLElement>(':scope > ul.nav-sections')];
+        expect(lists.map(list => list.getAttribute('aria-label'))).toEqual(titles);
+        expect([...lists[0].querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href')])).toEqual([
+            ['Moves', '/wiki#moves'],
+            ['Items', '/wiki#items'],
+            ['Exclusive items', '/wiki#exclusive-items'],
+            ['Abilities', '/wiki#abilities'],
+            ['Status conditions', '/wiki#statuses'],
+        ]);
+        // Under Items, not beside it.
+        const items = lists[0].querySelector('a[href="/wiki#items"]')!.closest('li')!;
+        expect(items.querySelector(':scope > ul a')?.getAttribute('href')).toBe('/wiki#exclusive-items');
     }, RENDER_TIMEOUT_MS);
 
     it('keeps the header short and shows the difference and limitation boxes in topics', () => {
@@ -237,7 +257,7 @@ describe('WikiComponent', () => {
     it('pins the nav only while all of it fits the screen', async () => {
         const observers: (() => void)[] = [];
         vi.stubGlobal('ResizeObserver', class {
-            constructor(private readonly callback: () => void) { observers.push(() => this.callback()); }
+            constructor(private readonly callback: (entries: unknown[]) => void) { observers.push(() => this.callback([])); }
             observe(): void { /* driven by hand below */ }
             disconnect(): void { observers.length = 0; }
         });
@@ -270,6 +290,58 @@ describe('WikiComponent', () => {
         expect(nav.classList.contains('pinned')).toBe(true);
         fixture.destroy();
         expect(observers).toHaveLength(0);
+    }, RENDER_TIMEOUT_MS);
+
+    it('keeps the reader\'s place when a section above it draws late, unless the browser does (doc 101 ticket 4)', async () => {
+        const watchers: { run: (entries: { target: Element }[]) => void; seen: Element[] }[] = [];
+        vi.stubGlobal('ResizeObserver', class {
+            private readonly watcher: (typeof watchers)[number];
+            constructor(run: (entries: { target: Element }[]) => void) { watchers.push(this.watcher = { run, seen: [] }); }
+            observe(target: Element): void { this.watcher.seen.push(target); }
+            disconnect(): void { this.watcher.seen.length = 0; }
+        });
+        onTestFinished(() => { vi.unstubAllGlobals(); });
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
+        const fixture = TestBed.createComponent(WikiComponent);
+        // One section drawn: `moves`, whose list arrives late.
+        drawOnly(fixture, 'moves');
+        const root: HTMLElement = fixture.nativeElement;
+        document.body.append(root);
+        onTestFinished(() => root.remove());
+        fixture.detectChanges(); await fixture.whenStable();
+        const section = root.querySelector<HTMLElement>('main > section')!;
+        const watcher = watchers.find(({ seen }) => seen.includes(section))!;
+        const layout = { width: 900, height: 800, bottom: -10 };
+        Object.defineProperty(section, 'offsetWidth', { configurable: true, get: () => layout.width });
+        Object.defineProperty(section, 'offsetHeight', { configurable: true, get: () => layout.height });
+        vi.spyOn(section, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, layout.bottom - layout.height, layout.width, layout.height));
+        vi.spyOn(root, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 900, 700));
+        const grow = (change: number, bottom: number) => {
+            layout.height += change;
+            layout.bottom = bottom;
+            root.scrollTop = 1000;
+            watcher.run([{ target: section }]);
+            return root.scrollTop;
+        };
+        grow(0, -10);
+        // It ended 10px above the screen, then grew by 1,700.
+        expect(grow(1700, 1690)).toBe(2700);
+        // Still on screen before it grew: what is under the reader stays put.
+        expect(grow(300, 400)).toBe(1000);
+        // A new width is a resize, which `onResize` answers.
+        layout.width = 390;
+        expect(grow(500, 490)).toBe(1000);
+        // A browser with scroll anchoring has already done it.
+        const computed = window.getComputedStyle.bind(window);
+        vi.spyOn(window, 'getComputedStyle').mockImplementation((node, pseudo) => {
+            const style = computed(node, pseudo);
+            Object.defineProperty(style, 'overflowAnchor', { configurable: true, value: 'auto' });
+            return style;
+        });
+        onTestFinished(() => { vi.restoreAllMocks(); });
+        expect(grow(1700, 1690)).toBe(1000);
+        fixture.destroy();
+        expect(watcher.seen).toHaveLength(0);
     }, RENDER_TIMEOUT_MS);
 
     it('ends with Discuss on Discord and the patch notes, inside the content landmark', () => {
@@ -314,7 +386,7 @@ describe('WikiComponent', () => {
         // links at its end may start below the fold.
         const navLinks = [...root.querySelectorAll<HTMLAnchorElement>('nav a')];
         expect(read(navLinks.slice(0, 2))).toEqual(expected);
-        expect(navLinks.slice(2).map(a => a.hash.slice(1))).toEqual(WIKI_SECTIONS.map(s => s.id));
+        expect(navLinks.slice(2).map(a => a.hash.slice(1))).toEqual(inWikiOrder(WIKI_SECTIONS).map(s => s.id));
 
         // Both groups are named, and carry the translation's language: the
         // page itself is lang="en".
@@ -761,7 +833,7 @@ describe('wiki search', () => {
         expect(links().map(link => link.getAttribute('href'))).toEqual(['/wiki#abilities']);
 
         type(fixture, field, 'monster house');
-        const hits = searchWiki('monster house', WIKI_SECTIONS);
+        const hits = searchWiki('monster house', inWikiOrder(WIKI_SECTIONS));
         expect(hits.length).toBeGreaterThan(1);
         expect(hits.length).toBeLessThanOrEqual(WIKI_SEARCH_LIMIT);
         expect(status.textContent?.trim()).toBe(`story.wiki.search.status.many {"count":${hits.length}}`);

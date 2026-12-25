@@ -1,14 +1,18 @@
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
+import { Subject } from 'rxjs';
 import { enTranslation } from '../../../../testing/fakes/translation';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { dailyStatus, isDailyResult, type DailyRecord, type DailyResult } from '../lib/colosseum-daily';
+import type { DailyStanding } from '../lib/colosseum-daily-board';
+import { ColosseumDailyBoardService } from '../services/colosseum-daily-board.service';
 import { ColosseumHudStore, type ColosseumHudActions } from '../services/colosseum-hud.store';
 import { ColosseumRunService } from '../services/colosseum-run.service';
 import { ColosseumDailyCardComponent } from './colosseum-daily-card.component';
+import { ColosseumDailyBoardDialogComponent } from './dialog/colosseum-daily-board-dialog/colosseum-daily-board-dialog.component';
 
 /**
  * The Daily Card on the start panel (doc 64 §16), over a stand-in run service
@@ -31,6 +35,9 @@ interface Mounted {
     gateOpen: ReturnType<typeof signal<boolean>>;
     startDaily: ReturnType<typeof vi.fn>;
     walkFocus: ReturnType<typeof vi.fn>;
+    standing: ReturnType<typeof signal<DailyStanding | null>>;
+    open: ReturnType<typeof vi.fn>;
+    closed: Subject<void>;
 }
 
 function mount(record: DailyRecord = { day: null, best: null }): Mounted {
@@ -38,12 +45,16 @@ function mount(record: DailyRecord = { day: null, best: null }): Mounted {
     const money = signal(500);
     const gateOpen = signal(true);
     const walkFocus = vi.fn();
+    const standing = signal<DailyStanding | null>('waiting');
+    const closed = new Subject<void>();
+    const open = vi.fn(() => ({ closed }));
     TestBed.configureTestingModule({
         imports: [ColosseumDailyCardComponent],
         providers: [
             { provide: TranslationService, useValue: enTranslation() },
             { provide: ServerClock, useValue: { gameDay: today } },
-            { provide: DialogService, useValue: { walkFocus } },
+            { provide: DialogService, useValue: { walkFocus, open, hasOpenDialogs: () => false } },
+            { provide: ColosseumDailyBoardService, useValue: { standing } },
             {
                 provide: ColosseumRunService,
                 useValue: {
@@ -51,6 +62,7 @@ function mount(record: DailyRecord = { day: null, best: null }): Mounted {
                     gateOpen,
                     dailyStatus: () => dailyStatus(record, today()),
                     dailyToday: () => (isDailyResult(record.day) && record.day.dayKey === today() ? record.day : null),
+                    dailyLatest: () => (isDailyResult(record.day) ? record.day : null),
                     dailyBest: () => record.best,
                 },
             },
@@ -62,7 +74,7 @@ function mount(record: DailyRecord = { day: null, best: null }): Mounted {
     const root = fixture.nativeElement as HTMLElement;
     document.body.appendChild(root);
     fixture.detectChanges();
-    return { fixture, root, today, money, gateOpen, startDaily, walkFocus };
+    return { fixture, root, today, money, gateOpen, startDaily, walkFocus, standing, open, closed };
 }
 
 const q = <T extends HTMLElement = HTMLElement>(root: HTMLElement, id: string) => root.querySelector<T>(`[data-testid="colosseum-daily-${id}"]`);
@@ -166,5 +178,51 @@ describe('ColosseumDailyCardComponent (doc 64 §16)', () => {
         m.fixture.detectChanges();
         expect(q(m.root, 'start')).not.toBeNull();
         expect(document.activeElement).toBe(other);
+    });
+
+    it('the result says where it stands on the friends ranking, in every state', () => {
+        const m = mount({ day: CHAMPION, best: CHAMPION });
+        const words: Record<DailyStanding, string> = {
+            counted: "This result is on your friends' ranking.",
+            waiting: "This result is waiting to be sent to your friends' ranking.",
+            guest: 'This result is not sent to a friends ranking, because you are not signed in.',
+            banned: "This account is banned from online play, so your results are not on your friends' ranking.",
+            frozen: "This account is under review, so your results are not on your friends' ranking until that is settled.",
+            late: "This result was sent too late to count on your friends' ranking.",
+            other: 'Your first result today is the one your friends see.',
+        };
+        for (const [standing, line] of Object.entries(words)) {
+            m.standing.set(standing as DailyStanding);
+            m.fixture.detectChanges();
+            expect(text(m.root, 'standing')).toBe(line);
+        }
+        expect(q(m.root, 'standing')!.getAttribute('role')).toBe('status');
+        // A build with no server has no ranking to stand on.
+        m.standing.set(null);
+        m.fixture.detectChanges();
+        expect(text(m.root, 'standing')).toBe('');
+    });
+
+    it('Friends ranking opens it, before the card is played and after, with focus back on the button', () => {
+        for (const record of [{ day: null, best: null }, { day: CHAMPION, best: CHAMPION }]) {
+            const m = mount(record);
+            const button = q<HTMLButtonElement>(m.root, 'ranking')!;
+            expect(button.textContent!.trim()).toBe('Friends ranking');
+            expect(button.classList).toContain('lib-game-btn');
+            button.click();
+            expect(m.open).toHaveBeenCalledExactlyOnceWith(ColosseumDailyBoardDialogComponent);
+            m.closed.next();
+            expect(document.activeElement).toBe(button);
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('beside the new card, says when the last one was sent too late, and nothing of one that was not', () => {
+        const last: DailyResult = { ...CHAMPION, dayKey: '2026-12-19' };
+        const late = mount({ day: { ...last, sent: 'late' }, best: last });
+        expect(q(late.root, 'start')).not.toBeNull();
+        expect(text(late.root, 'late')).toBe("Your Daily Card of 2026-12-19 was sent too late to count on your friends' ranking.");
+        TestBed.resetTestingModule();
+        expect(q(mount({ day: { ...last, sent: 'counted' }, best: last }).root, 'late')).toBeNull();
     });
 });

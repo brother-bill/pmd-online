@@ -2,7 +2,8 @@ import { hashString } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { mixSeed } from '../../../shared/lib/util/rng';
-import { ARMY_END_REASONS, type ArmyEndReason, type BoutOutcome } from './colosseum-army-run';
+import type { BoutOutcome } from './colosseum-army-run';
+import { ARMY_END_REASONS, type ArmyEndReason } from './colosseum-types';
 
 /**
  * The Daily Card (doc 64 §16.3): one army run a game day, the same for
@@ -16,6 +17,9 @@ import { ARMY_END_REASONS, type ArmyEndReason, type BoutOutcome } from './coloss
  *   the latest attempt, opened at the start: a row for today is what says
  *   the attempt is spent, because the next normal run overwrites the
  *   receipt. `best` is the best finished day.
+ * - `day` also keeps what the friends ranking answered its result (`sent`,
+ *   §16.7.7). `ColosseumDailyBoardService` reads it from boot on, so this file
+ *   takes no value from the reducer, whose items and banks boot does not need.
  */
 
 export const COLOSSEUM_DAILY_KEY = 'colosseum.daily.v1'; // gitleaks:allow (a settings key's name)
@@ -70,9 +74,27 @@ export interface DailyResult extends DailyAttempt {
     paid: number;
 }
 
+/**
+ * What api-time answered the day's result, sent for the friends ranking (doc
+ * 64 §16.7.7): it is the one friends see, another result of the account's was
+ * there first (another save slot or device), or its day had closed.
+ */
+export const DAILY_SENT = ['counted', 'other', 'late'] as const;
+export type DailySent = (typeof DAILY_SENT)[number];
+
+/** The latest attempt. A finished one with no `sent` is still to be sent. */
+export interface DailyDay extends DailyAttempt {
+    sent?: DailySent;
+}
+
+/** The latest attempt, finished. */
+export interface DailyDayResult extends DailyResult {
+    sent?: DailySent;
+}
+
 export interface DailyRecord {
     /** The latest day played, in play or finished. */
-    day: DailyAttempt | null;
+    day: DailyDay | null;
     best: DailyResult | null;
 }
 
@@ -88,7 +110,7 @@ export function isDailyOutcomes(v: unknown): v is DailyOutcome[] {
     return Array.isArray(v) && v.length <= BALANCE.colosseum.bouts && v.every(o => o === 'W' || o === 'L' || o === 'D');
 }
 
-export function isDailyResult(a: DailyAttempt | null): a is DailyResult {
+export function isDailyResult<T extends DailyAttempt>(a: T | null): a is T & DailyResult {
     return a?.end !== undefined && a.paid !== undefined;
 }
 
@@ -102,6 +124,16 @@ function readAttempt(v: unknown): DailyAttempt | null {
     if (!ARMY_END_REASONS.includes(end as ArmyEndReason) || end === 'calledOff') return null;
     if (!Number.isSafeInteger(paid) || (paid as number) < 0) return null;
     return { ...attempt, end: end as ArmyEndReason, paid: paid as number };
+}
+
+/**
+ * The latest attempt with its `sent`. One this build cannot read is left out,
+ * so the result is sent again, which the server answers as it did the first time.
+ */
+function readDay(v: unknown): DailyDay | null {
+    const day = readAttempt(v);
+    const sent = isRecord(v) ? DAILY_SENT.find(s => s === v['sent']) : undefined;
+    return isDailyResult(day) && sent ? { ...day, sent } : day;
 }
 
 /**
@@ -119,7 +151,7 @@ export function readDailyRecord(settings: Record<string, unknown> | undefined): 
     }
     if (!isRecord(parsed)) return EMPTY_DAILY_RECORD;
     const best = readAttempt(parsed['best']);
-    return { day: readAttempt(parsed['day']), best: isDailyResult(best) ? best : null };
+    return { day: readDay(parsed['day']), best: isDailyResult(best) ? best : null };
 }
 
 /** The record as `profile.settings[COLOSSEUM_DAILY_KEY]` stores it. */
@@ -149,6 +181,22 @@ export function finishDaily(record: DailyRecord, result: DailyResult): DailyReco
 /** The card was called off: the day can be played again, and the best day stands. */
 export function giveBackDaily(record: DailyRecord, dayKey: string): DailyRecord {
     return record.day?.dayKey === dayKey ? { ...record, day: null } : record;
+}
+
+/** The day's result while the friends ranking has had no answer for it, else null. */
+export function unsentDaily(record: DailyRecord): DailyResult | null {
+    return isDailyResult(record.day) && record.day.sent === undefined ? record.day : null;
+}
+
+/**
+ * Keep the ranking's answer to `result` on the day. Null when the day is no
+ * longer that result (the next card was started while it was on its way).
+ */
+export function markDailySent(record: DailyRecord, result: DailyResult, sent: DailySent): DailyRecord | null {
+    const { day } = record;
+    const same = isDailyResult(day) && day.dayKey === result.dayKey && day.code === result.code && day.end === result.end
+        && day.paid === result.paid && day.outcomes.join('') === result.outcomes.join('');
+    return same ? { ...record, day: { ...day, sent } } : null;
 }
 
 const wins = (a: DailyAttempt): number => a.outcomes.filter(o => o === 'W').length;
