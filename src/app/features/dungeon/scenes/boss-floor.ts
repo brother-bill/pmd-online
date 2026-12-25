@@ -162,6 +162,7 @@ import type {
     ResultsHeading,
     WitnessedSceneSkip,
 } from './boss-cutscene';
+import { offerBossRecruit, type BossAnswer } from './boss-recruit-offer';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 import { loadStoryProp, storyPropTextureKey } from '../../story/scenes/story-backdrops';
 
@@ -3787,52 +3788,17 @@ export class BossFloor {
     }
 
     /**
-     * One boss's offer to join: the roster cap, the question, and the
-     * hand-over. `member` names a group boss's shiny, for its own mark.
+     * One boss's offer to join (`offerBossRecruit`), and the box that says it
+     * did. `member` names a group boss's shiny, for its own mark.
      */
-    private async offerBoss(def: DungeonDef, shiny: boolean, member?: BossGroupMember): Promise<'joined' | 'declined' | 'full'> {
-        // Roster cap (doc 28 §4). Refused BEFORE the offer, and the offer is
-        // not consumed: declining writes nothing, so a boss that couldn't fit
-        // today can still ask on a later revisit once there's room.
-        if (!(await this.host.saveService.canAddToRoster())) {
-            this.host.dungeonTurnStore.addMessage(
-                'story.register.cap.boss',
-                { species: def.boss.species, cap: BALANCE.rosterCap },
-            );
-            return 'full';
-        }
-
-        // The player decides, same as a wild recruit (doc 03 §3): a legendary
-        // joining is an offer, not a conscription. Declining writes nothing,
-        // so the offer can come round again on a later revisit.
-        const accepted = await this.host.dialogService.confirm(
-            {
-                title: shiny
-                    ? this.registerText('story.dungeon.recruit.title-shiny', { name: def.boss.species })
-                    : this.registerText('story.dungeon.boss.recruit.title', { species: def.boss.species }),
-                body: this.registerText('story.dungeon.boss.recruit.body', { species: def.boss.species }),
-                confirmLabel: this.registerText('story.dungeon.recruit.accept'),
-                cancelLabel: this.registerText('story.colosseum.finalBet.cancel'),
-            },
-            STORY_DIALOG_BACKDROP,
-        );
-        if (!accepted) {
-            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.boss-declined', {
-                name: def.boss.species,
-            });
-            return 'declined';
-        }
-
-        const level = this.host.run.bossLevel();
-        const moves = await getDefaultMoveset(def.boss.species, level);
-        // No `prizeSource`: a story boss moved to join is a recruit, not a
-        // prize, and it has no run to name — so it writes no ledger row.
-        await this.payBossOnce(() => this.host.saveService.addToRoster(def.boss.species, level, {
-            moves,
-            isBossRecruit: true,
-            ...(shiny ? { shiny: true } : {}),
-            origin: 'boss',
-        }), member);
+    private async offerBoss(def: DungeonDef, shiny: boolean, member?: BossGroupMember): Promise<BossAnswer> {
+        const answer = await offerBossRecruit(this.host, {
+            species: def.boss.species,
+            level: this.host.run.bossLevel(),
+            shiny,
+            once: handOver => this.payBossOnce(handOver, member),
+        });
+        if (answer !== 'joined') return answer;
         const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
             {

@@ -9,7 +9,17 @@ import { itemNameLine } from '../../../shared/lib/items/item-name';
 import type { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { scaledBossMaxHp } from '../../multiplayer/lib/run-entrants';
 import type { SharedEnemyRoster } from '../../multiplayer/lib/enemy-roster';
-import { isPitMiniBossId, pitMiniBossHpScale, pitMiniBossId, pitMiniBossItem, pitMiniBossSpecies } from '../lib/pit-mini-boss';
+import { PIT_MINI_BOSS_DRAW, type PmdRecruitAsk } from '../../../shared/lib/recruit-ask/recruit-ask';
+import type { RecruitModifiers } from '../lib/progression';
+import {
+    isPitMiniBossId,
+    pitMiniBossAsks,
+    pitMiniBossHpScale,
+    pitMiniBossId,
+    pitMiniBossItem,
+    pitMiniBossShiny,
+    pitMiniBossSpecies,
+} from '../lib/pit-mini-boss';
 import { EnemyEntity } from '../lib/turn-system/enemy-entity';
 import { loadSpawnSprite, spawnArtDeadline } from '../lib/turn-system/enemy-spawner';
 import { createEntityStats, getDefaultMoveset } from '../lib/turn-system/entity-stats-factory';
@@ -45,8 +55,14 @@ export interface PitMiniBossHost {
     keepItem(itemId: string, qty: number): boolean;
     /** Owed in town instead, once however often it is asked. */
     oweItem(id: string, itemId: string, qty: number): void;
+    /** This player's rank and leader's held item, as a boss's recruit roll reads them. */
+    recruitMods(): Pick<RecruitModifiers, 'rankBonus' | 'itemBonus'>;
+    /** It will ask to join: on the run, which the next park writes, until it is answered. */
+    openAsk(ask: PmdRecruitAsk): void;
     /** Save the run as it stands, and the mark that outlives it. */
     park(): void;
+    /** Put the open question to the player now (`askPitMiniBoss`). */
+    raiseAsk(): void;
     say(key: string, params?: LogParams): void;
 }
 
@@ -75,6 +91,10 @@ interface Guard {
  * The fall saves the run at once with the item in the bag and the floor marked
  * (`PmdRunState.bossTakenFloor`, the mark a trial's prize leaves), so a reload
  * after it finds nobody, open stairs and nothing to be given twice.
+ *
+ * **It may ask to join** (doc 103 §2.3): the question is opened in that same
+ * save and put to the player by `pit-mini-boss-ask.ts`, so a page that closes
+ * before the answer asks again on the resume.
  */
 export class PitMiniBoss {
     private guard: Guard | null = null;
@@ -159,7 +179,7 @@ export class PitMiniBoss {
 
     /** What makes a body on this board the mini boss rather than a wild Pokémon of its species. */
     dress(body: DungeonEntity): void {
-        // Statuses wear off it as off a boss, and nobody recruits it
+        // Statuses wear off it as off a boss, and it takes no wild recruit roll
         body.isBoss = true;
         body.holdsPost = true;
         if (body instanceof EnemyEntity) body.showNameplate(true);
@@ -186,11 +206,20 @@ export class PitMiniBoss {
         // The mark before the item: the one save below holds both
         host.markDown();
         const kept = host.keepItem(itemId, qty);
+        const asks = pitMiniBossAsks(run, guard.floor, host.recruitMods());
+        if (asks) host.openAsk(this.question(guard));
         host.park();
         if (!kept) host.oweItem(`pit-mini:${run.runSeed}:${run.coatSalt}:${guard.floor}`, itemId, qty);
         host.say(kept ? 'story.gift.items.toBag' : 'story.gift.items.owed', {
             items: logLine('story.gift.items.row', { item: itemNameLine(itemId), qty }),
         });
+        if (asks) host.raiseAsk();
+    }
+
+    /** Its moves are left out: it joins with its level-up moves, as any boss does (`offerBossRecruit`). */
+    private question({ floor, species, level, body }: Guard): PmdRecruitAsk {
+        const { x, y } = body?.position ?? { x: 0, y: 0 };
+        return { floor, draw: PIT_MINI_BOSS_DRAW, species, level, moves: [], x, y };
     }
 
     private async build(guard: Guard): Promise<EnemyEntity | null> {
@@ -198,8 +227,9 @@ export class PitMiniBoss {
         const id = pitMiniBossId(floor);
         const moves = await getDefaultMoveset(species, level);
         const { spriteId } = getPMDSpriteInfo(species);
+        const shiny = pitMiniBossShiny({ runSeed: this.host.runSeed(), coatSalt: this.host.coatSalt() }, floor);
         const manager = await loadSpawnSprite(
-            () => this.host.pokemonLoader.loadPokemon(this.host.stage, spriteId, species, { animations: animationsForMoves(moves) }),
+            () => this.host.pokemonLoader.loadPokemon(this.host.stage, spriteId, species, { shiny, animations: animationsForMoves(moves) }),
             spawnArtDeadline(),
         );
         // The floor can go while its sprite loads
@@ -211,6 +241,7 @@ export class PitMiniBoss {
         const driver = manager ? new PMDAnimationDriver(this.host.stage, manager) : PMDAnimationDriver.standIn(this.host.stage, spriteId);
         const stats = this.statsFor(id, species, level)!;
         const body = new EnemyEntity(id, species, spriteId, tile, this.host.stage, driver, stats, moves);
+        body.isShiny = shiny;
         this.dress(body);
         // Refused, it is destroyed there
         return board.addEnemy(body) ? body : null;

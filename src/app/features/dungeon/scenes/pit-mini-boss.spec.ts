@@ -12,7 +12,8 @@ import type { SharedEnemyRoster } from '../../multiplayer/lib/enemy-roster';
 import type { DungeonEntity } from '../lib/turn-system/entity-types';
 import type { TurnEngine } from '../lib/turn-system/turn-engine';
 import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
-import { pitMiniBossId, pitMiniBossItem, pitMiniBossSpecies } from '../lib/pit-mini-boss';
+import { pitMiniBossAsks, pitMiniBossId, pitMiniBossItem, pitMiniBossShiny, pitMiniBossSpecies } from '../lib/pit-mini-boss';
+import { PIT_MINI_BOSS_DRAW, type PmdRecruitAsk } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { PitMiniBoss, type PitMiniBossHost } from './pit-mini-boss';
 
 /**
@@ -26,7 +27,15 @@ const SEED = 7;
 const FLOOR = 10;
 const ID = pitMiniBossId(FLOOR);
 const SPECIES = pitMiniBossSpecies(SEED, FLOOR, POOL)!;
-const ITEM = pitMiniBossItem({ runSeed: SEED, coatSalt: 3 }, FLOOR, pitDungeonLevel(FLOOR));
+/** The first coat salt whose visit answers so: whether it asks to join, and in which coat. */
+const saltWhere = (asks: boolean, shiny: boolean, floor = FLOOR): number => {
+    for (let coatSalt = 1; ; coatSalt++) {
+        const visit = { runSeed: SEED, coatSalt };
+        if (pitMiniBossAsks(visit, floor, {}) === asks && pitMiniBossShiny(visit, floor) === shiny) return coatSalt;
+    }
+};
+const SALT = saltWhere(false, false);
+const ITEM = pitMiniBossItem({ runSeed: SEED, coatSalt: SALT }, FLOOR, pitDungeonLevel(FLOOR));
 
 class Board {
     bodies: DungeonEntity[] = [];
@@ -47,6 +56,7 @@ class Board {
 }
 
 function floor(over: Partial<PitMiniBossHost> = {}) {
+    const asked: PmdRecruitAsk[] = [];
     const state = { board: new Board() as Board | undefined, down: false, room: true, roster: null as SharedEnemyRoster | null, crowd: 0, running: true };
     const calls: string[] = [];
     const said: unknown[][] = [];
@@ -57,7 +67,7 @@ function floor(over: Partial<PitMiniBossHost> = {}) {
         floor: () => FLOOR,
         dungeonLevel: () => pitDungeonLevel(FLOOR),
         runSeed: () => SEED,
-        coatSalt: () => 3,
+        coatSalt: () => SALT,
         crowd: () => state.crowd,
         partyRoster: () => state.roster,
         pickTile: () => ({ x: 4, y: 5 }),
@@ -72,12 +82,18 @@ function floor(over: Partial<PitMiniBossHost> = {}) {
             return state.room;
         },
         oweItem: (id, itemId, qty) => void calls.push(`owe:${id}:${itemId}x${qty}`),
+        recruitMods: () => ({}),
+        openAsk: ask => {
+            asked.push(ask);
+            calls.push('ask');
+        },
         park: () => void calls.push('park'),
+        raiseAsk: () => void calls.push('raise'),
         say: (...line) => void said.push(line),
         ...over,
     };
     const boss = new PitMiniBoss(host);
-    return { state, calls, said, boss, host, guard: () => state.board?.stairsGuard?.() ?? null };
+    return { state, calls, said, asked, boss, host, guard: () => state.board?.stairsGuard?.() ?? null };
 }
 
 const roster = (standing: boolean, defeated: string[] = []): SharedEnemyRoster =>
@@ -167,7 +183,7 @@ describe('its fall, alone', () => {
         await f.boss.arm(POOL);
         f.state.board!.fell()();
         f.boss.poll();
-        expect(f.calls).toEqual(['mark', 'park', `owe:pit-mini:${SEED}:3:${FLOOR}:${ITEM.itemId}x${ITEM.qty}`]);
+        expect(f.calls).toEqual(['mark', 'park', `owe:pit-mini:${SEED}:${SALT}:${FLOOR}:${ITEM.itemId}x${ITEM.qty}`]);
         expect(f.said.at(-1)![0]).toBe('story.gift.items.owed');
     });
 
@@ -260,5 +276,58 @@ describe('in a party the floor host\'s roster is the word', () => {
         f.boss.poll();
         expect(f.guard()).toBeNull();
         expect(f.calls).toEqual([]);
+    });
+});
+
+describe('it may ask to join (doc 103 §2.3)', () => {
+    const beaten = async (coatSalt: number, over: Partial<PitMiniBossHost> = {}) => {
+        const f = floor({ coatSalt: () => coatSalt, ...over });
+        await f.boss.arm(POOL);
+        const [body] = f.state.board!.bodies;
+        f.state.board!.fell()();
+        f.boss.poll();
+        f.boss.poll();
+        return { ...f, body };
+    };
+
+    it('its question is in the one save its fall writes, and is put to the player after it, once', async () => {
+        const f = await beaten(saltWhere(true, false));
+        expect(f.calls.map(call => call.split(':')[0])).toEqual(['mark', 'bag', 'ask', 'park', 'raise']);
+        expect(f.asked).toEqual([
+            { floor: FLOOR, draw: PIT_MINI_BOSS_DRAW, species: SPECIES, level: pitEnemyLevel(FLOOR) + 3, moves: [], x: 4, y: 5 },
+        ]);
+        expect(f.body.isShiny).toBe(false);
+    });
+
+    it('a shiny one is drawn shiny and always asks', async () => {
+        const loaded: unknown[] = [];
+        const f = await beaten(saltWhere(true, true), {
+            pokemonLoader: { loadPokemon: async (_scene, _id, _name, opts) => {
+                loaded.push(opts);
+                return {} as never;
+            } },
+        });
+        expect(f.body.isShiny).toBe(true);
+        expect(loaded).toEqual([expect.objectContaining({ shiny: true })]);
+        expect(f.asked).toHaveLength(1);
+    });
+
+    it('rank and the leader\'s item raise the chance', async () => {
+        const at = (coatSalt: number, mods: object) => pitMiniBossAsks({ runSeed: SEED, coatSalt }, FLOOR, mods);
+        let salt = 1;
+        while (at(salt, {}) || !at(salt, { rankBonus: 0.05, itemBonus: 0.1 })) salt++;
+        expect((await beaten(salt)).asked).toEqual([]);
+        expect((await beaten(salt, { recruitMods: () => ({ rankBonus: 0.05, itemBonus: 0.1 }) })).asked).toHaveLength(1);
+    });
+
+    it('never asks somebody who came after it fell', async () => {
+        const salt = saltWhere(true, false);
+        const f = floor({ coatSalt: () => salt });
+        await f.boss.arm(POOL);
+        f.state.roster = roster(false, [ID]);
+        f.boss.arrivedLate([ID]);
+        f.boss.poll();
+        expect(f.asked).toEqual([]);
+        expect(f.calls).not.toContain('raise');
     });
 });
