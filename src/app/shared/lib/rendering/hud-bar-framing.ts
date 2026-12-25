@@ -34,3 +34,32 @@ export function hudBarCover(barTop: number, frame: { top: number; bottom: number
     if (!(covered > 0)) return 0;
     return Math.min(covered / height, HUD_BAR_COVER_MAX);
 }
+
+/** The share of `frame`'s height covered from the top down to `bottom`: the HP bar's (`hudBarCover`'s other end). */
+export function hudTopCover(bottom: number, frame: { top: number; bottom: number }): number {
+    const height = frame.bottom - frame.top;
+    if (!(height > 0) || !(bottom > frame.top)) return 0;
+    return Math.min((bottom - frame.top) / height, HUD_BAR_COVER_MAX);
+}
+
+/**
+ * How far off the view's middle, as a share of its width, the free lane lies
+ * between the party panel and a floor pill that has wrapped under the HP bar
+ * (an upright phone). Whoever stands in it has both pills clear of their head.
+ * 0 while the pill is beside the HP bar, where nothing hangs lower.
+ */
+export function hudTopLane(
+    frame: { left: number; right: number },
+    vitals: { bottom: number },
+    pill: { left: number; top: number },
+    panel: { right: number },
+): number {
+    const width = frame.right - frame.left;
+    // A pixel of slack: boxes in a row share an edge
+    if (!(width > 0) || pill.top < vitals.bottom - 1 || pill.left <= panel.right) return 0;
+    const middle = (Math.max(panel.right, frame.left) + pill.left) / 2;
+    return Math.max(-HUD_TOP_LANE_MAX, Math.min(0, (middle - frame.left) / width - 0.5));
+}
+
+/** The furthest off the middle anybody is stood for it. */
+export const HUD_TOP_LANE_MAX = 0.25;
