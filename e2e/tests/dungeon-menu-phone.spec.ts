@@ -1,0 +1,152 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { UI_SCALE_PREF_MAX } from '@pmd-app/shared/config/ui-scale.config';
+import { assetsReachable, enterDungeon, openApp, playFromMenu } from '../helpers/boot';
+import { BAND_SHEET, phoneFloorFaultLines } from '../helpers/phone-floors';
+
+/**
+ * The dungeon menu on a phone held upright (2026-12-25). It was drawn in the
+ * 180px picture, where the actions page is taller than the picture: the title
+ * and Moves were above the screen and Rest was under the log. Every page is a
+ * sheet under the picture now, as the town menu is.
+ *
+ * It needs a browser: the answer is where a fixed box in the overlay
+ * container lands against the canvas strip, the touch deck and the window's
+ * two sizes. Which pages are a sheet, and what its button does, is
+ * `dungeon-ground-menu-exclusive.spec.ts`. The other languages are read with
+ * `scripts/capture-dungeon-menu-phone.cjs`.
+ *
+ * COLD BOOT: `isMobile` / `hasTouch` are context options, which the shared
+ * desktop page cannot change.
+ */
+const PHONES = [{ width: 390, height: 844 }, { width: 360, height: 640 }];
+const SHEET = `${BAND_SHEET.root} .ground-menu.sheet`;
+const ROWS = ':is(.lib-game-menu-item, .item-entry, .reorder-pick, .reorder-arrow)';
+
+test.use({ viewport: PHONES[0], isMobile: true, hasTouch: true });
+
+interface Reading {
+    /** What of the page a player cannot see or press, in words. Empty is the pass. */
+    wrong: string[];
+    rows: number;
+    /** The rows need scrolling to be read. */
+    scrolls: boolean;
+}
+
+/** Each row scrolled to in turn, then the title and the way back, which never scroll away. */
+const read = (page: Page): Promise<Reading> =>
+    page.evaluate(({ sheetSelector, rowSelector }) => {
+        const sheet = document.querySelector(sheetSelector);
+        if (!sheet) return { wrong: ['no sheet'], rows: 0, scrolls: false };
+        const wrong: string[] = [];
+        const picture = document.querySelector('#game-container')!.getBoundingClientRect();
+        const box = sheet.getBoundingClientRect();
+        if (box.top < picture.bottom - 1) wrong.push(`the sheet is ${Math.round(picture.bottom - box.top)}px over the picture`);
+        const see = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            const top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+            const inside = r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5;
+            if (!inside || !top || !el.contains(top)) {
+                wrong.push(`${el.textContent!.trim().replace(/\s+/g, ' ')}: ${r.top.toFixed(1)}..${r.bottom.toFixed(1)} of ${innerHeight}${inside ? ', covered' : ''}`);
+            }
+        };
+        const rows = [...sheet.querySelectorAll(rowSelector)];
+        const list = sheet.querySelector('.ground-rows, .reorder-rows');
+        const scrolls = !!list && list.scrollHeight > list.clientHeight + 1;
+        for (const row of rows) {
+            if (scrolls) row.scrollIntoView({ block: 'nearest' });
+            see(row);
+        }
+        for (const part of sheet.querySelectorAll('.menu-title, .sheet-dismiss')) see(part);
+        return { wrong, rows: rows.length, scrolls };
+    }, { sheetSelector: SHEET, rowSelector: ROWS });
+
+/** The open page on both phones: every row in the window, a finger's size, and nothing under 14px. */
+async function expectPageFits(page: Page, name: string, allAtOnce = false): Promise<void> {
+    for (const size of PHONES) {
+        const at = `${name}, ${size.width}x${size.height}`;
+        await page.setViewportSize(size);
+        await expect.poll(async () => (await read(page)).wrong, { message: at }).toEqual([]);
+        const { rows, scrolls } = await read(page);
+        expect(rows, `${at}: rows`).toBeGreaterThan(0);
+        if (allAtOnce) expect(scrolls, `${at}: every row at once`).toBe(false);
+        expect(await phoneFloorFaultLines(page, at, BAND_SHEET)).toEqual([]);
+    }
+}
+
+test('upright, every page of the dungeon menu is a sheet under the picture with each row in the window', async ({ page }) => {
+    test.skip(!(await assetsReachable(page)), 'asset CDN unreachable');
+    await openApp(page);
+    await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Charmander'));
+    await playFromMenu(page);
+    await enterDungeon(page, 'tiny-woods', { seed: 2211 });
+    await page.evaluate(() => {
+        for (const id of ['oran_berry', 'reviver_seed', 'blast_seed', 'pecha_scarf']) (window as any).__pmdTestApi.addToRunInventory(id, 1);
+    });
+
+    const sheet = page.locator(SHEET);
+    const title = sheet.locator('.menu-title');
+    const out = sheet.locator('.sheet-dismiss');
+    const deck = page.locator('app-touch-controls');
+    const row = (name: RegExp) => sheet.locator(':is(.lib-game-menu-item, .item-entry)').filter({ hasText: name }).first();
+    await page.waitForFunction(() => (window as any).__pmdTestApi.dungeonState().phase === 'player');
+    await deck.locator('button', { hasText: 'START' }).tap();
+
+    await expect(title).toContainText('Actions');
+    await expect(row(/^\s*Moves/)).toBeVisible();
+    await expect(row(/Rest \(save & leave\)/)).toBeVisible();
+    await expectPageFits(page, 'Actions', true);
+
+    // A keyboard used last puts the deck away; the menu is still the sheet.
+    await page.keyboard.press('ArrowDown');
+    await expect(deck).toHaveCount(0);
+    await expectPageFits(page, 'Actions by keys', true);
+    await title.tap({ position: { x: 8, y: 8 } });
+    await expect(deck).toHaveCount(1);
+
+    // Page by page, there by a tap and back by the sheet's own button.
+    await row(/^\s*Moves/).tap();
+    await expect(sheet.locator('app-move-box')).toBeVisible();
+    await expectPageFits(page, 'Moves');
+    await row(/^\s*Reorder moves/).tap();
+    await expect(sheet.locator('app-move-reorder-list')).toBeVisible();
+    await expectPageFits(page, 'Reorder moves');
+    await out.tap();
+    await row(/^\s*Link moves/).tap();
+    await expect(sheet.locator('app-move-box')).toHaveCount(0);
+    await expectPageFits(page, 'Link moves');
+    await out.tap();
+    await out.tap();
+
+    await row(/^\s*Team/).tap();
+    await expect(title).toContainText('Team');
+    await expectPageFits(page, 'Team');
+    await row(/Charmander/).tap();
+    await expectPageFits(page, 'a teammate');
+    await row(/^\s*Tactics/).tap();
+    await expectPageFits(page, 'Tactics');
+    await out.tap();
+    await out.tap();
+    await out.tap();
+
+    // The bag's sheet keeps its own box, and an item's pages with it.
+    await row(/^\s*Items/).tap();
+    await expect(sheet).toHaveClass(/\bbag-sheet\b/);
+    await expect(sheet.locator('.item-entry')).toHaveCount(4);
+    await expectPageFits(page, 'Items');
+    await sheet.locator('.item-entry').first().tap();
+    await expectPageFits(page, 'an item');
+    await row(/^\s*Quick slot/).tap();
+    await expectPageFits(page, 'Quick slot');
+    await out.tap();
+    await out.tap();
+    await out.tap();
+
+    // The largest text, then out by Close.
+    await expect(title).toContainText('Actions');
+    await page.evaluate(pref => (window as any).__pmdTestApi.uiScale(pref), UI_SCALE_PREF_MAX);
+    await expectPageFits(page, 'Actions at the largest text');
+    await expect(out).toHaveText(/Close/);
+    await out.tap();
+    await expect(sheet).toHaveCount(0);
+});

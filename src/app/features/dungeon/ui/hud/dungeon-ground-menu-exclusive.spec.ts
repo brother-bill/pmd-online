@@ -80,7 +80,7 @@ function render(bag: string[], team: ExclusiveTeamView = TEAM, portrait = false)
     }
     function openBag() {
         key('Escape');
-        const items = [...host().querySelectorAll<HTMLButtonElement>('button')].find(b =>
+        const items = [...(portrait ? document : host()).querySelectorAll<HTMLButtonElement>('button')].find(b =>
             (b.textContent?.trim() ?? '').startsWith('Items'),
         );
         expect(items).toBeDefined();
@@ -162,9 +162,10 @@ describe('ground menu — exclusive items in the bag (doc 88 §6)', () => {
 });
 
 // Owner 2026-12-22: on a phone held upright the bag showed one item a page,
-// in the 200px strip the game is there. The rows are measured in a browser
-// (scripts/capture-exclusive-who.cjs); this holds the wiring.
-describe('ground menu — the bag on a phone held upright', () => {
+// in the 200px strip the game is there, and on 2026-12-25 the actions page was
+// found taller than that strip. The rows are measured in a browser
+// (e2e/tests/dungeon-menu-phone.spec.ts); this holds the wiring.
+describe('ground menu — on a phone held upright', () => {
     afterEach(() => TestBed.resetTestingModule());
     const sheet = () => document.querySelector<HTMLElement>('.cdk-overlay-container .pmd-band-sheet-pane .ground-menu.sheet');
 
@@ -179,16 +180,37 @@ describe('ground menu — the bag on a phone held upright', () => {
         view.fixture.detectChanges();
         expect(sheet()!.querySelector('.menu-title')!.textContent).toContain('Oran Berry');
 
-        // Back to the bag, then to the main page, which stays in the strip.
+        // Back to the bag, then to the actions page: a sheet too, without the
+        // bag's own box, and its button closes the menu.
         const back = () => {
             sheet()!.querySelector<HTMLButtonElement>('.sheet-dismiss')!.click();
             view.fixture.detectChanges();
         };
         back();
         expect(sheet()!.querySelectorAll('app-bag-row').length).toBe(1);
+        expect(sheet()!.querySelector('.sheet-dismiss')!.textContent!.trim()).toBe('Back');
+        back();
+        expect(sheet()!.classList).not.toContain('bag-sheet');
+        expect(sheet()!.querySelector('.menu-title')!.textContent).toContain('Actions');
+        expect(sheet()!.querySelector('.sheet-dismiss')!.textContent!.trim()).toBe('Close');
         back();
         expect(sheet()).toBeNull();
-        expect((view.fixture.nativeElement as HTMLElement).querySelector('.ground-menu')).not.toBeNull();
+        expect((view.fixture.nativeElement as HTMLElement).querySelector('.ground-menu')).toBeNull();
+        view.fixture.destroy();
+    });
+
+    it('leaves Enter and Space on the sheet’s button to that button, never to the row under the cursor', () => {
+        const view = render(['oran_berry'], TEAM, true);
+        view.key('Escape');
+        const press = (key: string) => {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            sheet()!.querySelector('.sheet-dismiss')!.dispatchEvent(event);
+            view.fixture.detectChanges();
+            return event.defaultPrevented;
+        };
+        expect([press('Enter'), press(' ')]).toEqual([false, false]);
+        // Still the actions page: the first row (Moves) was not opened.
+        expect(sheet()!.querySelector('.menu-title')!.textContent).toContain('Actions');
         view.fixture.destroy();
     });
 
@@ -197,5 +219,6 @@ describe('ground menu — the bag on a phone held upright', () => {
         view.openBag();
         expect(view.rows().length).toBe(1);
         expect(sheet()).toBeNull();
+        expect(document.querySelector('.sheet-dismiss')).toBeNull();
     });
 });
