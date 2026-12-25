@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { Subject, firstValueFrom } from 'rxjs';
 import {
     ONLINE_CONSENT_VERSION,
     ONLINE_STANDING_ERRORS,
@@ -33,10 +33,15 @@ export type OnlineGateOutcome =
     /** The notice is not accepted: the player declined it, or was not asked. Stay offline. */
     | 'declined'
     /** A ban from online play is in force. Stay offline. */
-    | 'banned';
+    | 'banned'
+    /** `askForOpenRoom` only: the notice was taken away (a scene handoff) or could not be shown. Ask again later. */
+    | 'unanswered';
 
-/** How a gate meets a notice nobody has accepted yet. */
-type GateMode = 'ask' | 'quiet';
+/**
+ * How a gate meets a notice nobody has accepted yet: shows it (`ask`), does
+ * not (`quiet`), or shows it for a room that is already open (`open-room`).
+ */
+type GateMode = 'ask' | 'quiet' | 'open-room';
 
 /**
  * The online-play gate (the anti-cheat system's player-facing side): before
@@ -52,6 +57,9 @@ type GateMode = 'ask' | 'quiet';
  * a ban, which is shown with its end and the appeal link
  * (`OnlineBanDialogComponent`). `allowedWithoutAsking()` is the same check
  * with no dialog, for what starts on its own (a reload's party rejoin).
+ * `askForOpenRoom()` is for a party room that is open already
+ * (`OpenRoomConsentService`): a guest who signed in under one, or a notice
+ * that changed since it opened.
  *
  * What never asks:
  * - offline play: nothing calls the gate until an online mode is chosen;
@@ -79,6 +87,13 @@ export class OnlineConsentService {
     /** A standing that allowed online play, for whom and when it was read. Nothing else is kept. */
     private allowed: { userId: number | null; at: number } | null = null;
     private pending: { mode: GateMode; outcome: Promise<OnlineGateOutcome> } | null = null;
+
+    private readonly accepted = new Subject<void>();
+    /**
+     * Emits when api-time has said this account's consent is current: the
+     * notice's Accept was recorded, or a standing read says it already was.
+     */
+    readonly accepted$ = this.accepted.asObservable();
 
     /**
      * True when going online needs nothing read and nothing asked: no
@@ -109,10 +124,29 @@ export class OnlineConsentService {
      * gates again, asking. True when the player accepted.
      */
     async consentRefused(): Promise<boolean> {
+        this.forgetAllowed();
+        return this.gate();
+    }
+
+    /**
+     * api-time refused an OPEN party room its TURN credentials 403
+     * `online_consent_required`: the same notice, over a room the player is
+     * already in. Declining it there costs them the party, so only its two
+     * buttons answer it: Escape, B and the backdrop do not close it, and one
+     * a scene handoff closed is `unanswered`, not declined. `unanswered` too
+     * while another gate is asking, whose answer is about that press.
+     */
+    async askForOpenRoom(): Promise<OnlineGateOutcome> {
+        if (this.pending && this.pending.mode !== 'quiet') return 'unanswered';
+        this.forgetAllowed();
+        return this.check('open-room');
+    }
+
+    /** What this page and this device believed about the account's consent is stale. */
+    private forgetAllowed(): void {
         this.allowed = null;
         const userId = this.userId();
         if (userId !== null) forgetConsent(userId);
-        return this.gate();
     }
 
     /**
@@ -130,7 +164,7 @@ export class OnlineConsentService {
         // A quiet check behind an asking one waits for its answer; an asking
         // one behind a quiet one still gets to ask.
         const pending = this.pending;
-        if (pending && (pending.mode === 'ask' || mode === 'quiet')) return pending.outcome;
+        if (pending && (pending.mode !== 'quiet' || mode === 'quiet')) return pending.outcome;
         const outcome = this.decide(mode).finally(() => {
             if (this.pending?.outcome === outcome) this.pending = null;
         });
@@ -149,10 +183,10 @@ export class OnlineConsentService {
         if (read === 'signed-out') return 'allowed';
         if (read === 'unreachable') {
             if (recordedConsent(userId)) return 'allowed';
-            return mode === 'ask' ? this.ask() : 'declined';
+            return mode === 'quiet' ? 'declined' : this.ask(mode);
         }
         if (read.ban !== null) {
-            if (mode === 'ask') await this.showBan(read);
+            if (mode !== 'quiet') await this.showBan(read);
             return 'banned';
         }
         if (hasCurrentOnlineConsent(read)) {
@@ -160,25 +194,27 @@ export class OnlineConsentService {
             return 'allowed';
         }
         if (userId !== null) forgetConsent(userId);
-        return mode === 'ask' ? this.ask() : 'declined';
+        return mode === 'quiet' ? 'declined' : this.ask(mode);
     }
 
     /** Show the notice; 'allowed' once its Accept has been recorded by api-time. */
-    private async ask(): Promise<OnlineGateOutcome> {
+    private async ask(mode: Exclude<GateMode, 'quiet'>): Promise<OnlineGateOutcome> {
         const ref = this.dialogs.open<OnlineConsentDialogComponent, OnlineConsentDialogData, OnlineConsentChoice>(
             OnlineConsentDialogComponent,
             {
                 // A question the player must answer before going online. Escape,
-                // B and the backdrop answer it too: as Stay offline.
+                // B and the backdrop answer it too: as Stay offline. Not over
+                // an open room (`askForOpenRoom`).
                 role: 'alertdialog',
+                disableClose: mode === 'open-room',
                 ariaDescribedBy: 'online-consent-notice',
                 data: { accept: () => this.accept() },
             },
             { prompt: true },
         );
         const choice = await firstValueFrom(ref.closed);
-        if (choice !== 'accepted') return 'declined';
-        return 'allowed';
+        if (choice === 'accepted') return 'allowed';
+        return mode === 'open-room' && choice === undefined ? 'unanswered' : 'declined';
     }
 
     /** The notice's Accept: `POST /pmd/online/consent` at this build's version. */
@@ -208,6 +244,7 @@ export class OnlineConsentService {
         const userId = this.userId();
         this.allowed = { userId, at: Date.now() };
         if (userId !== null && standing.consent !== null) recordConsent(userId, standing.consent.version);
+        this.accepted.next();
     }
 
     private async readStanding(): Promise<OnlineStanding | null> {

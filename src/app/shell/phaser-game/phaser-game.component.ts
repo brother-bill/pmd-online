@@ -5,6 +5,7 @@ import { PartyInviteService } from '../../features/multiplayer/services/party-in
 import { PartyStoryListener } from '../../features/player-stories/services/party-story-listener';
 import { WorldRestartNoticeService } from '../../features/multiplayer/services/world-restart-notice.service';
 import { FriendMessagesService } from '../../features/multiplayer/services/friend-messages.service';
+import { OpenRoomConsentService } from '../../features/multiplayer/services/open-room-consent.service';
 import { PartyWorldOfferService } from '../../features/multiplayer/services/party-world-offer.service';
 import { OlderPageNoticeService } from '../../features/multiplayer/services/older-page-notice.service';
 import { TradePromptService } from '../../features/multiplayer/services/trade-prompt.service';
@@ -355,6 +356,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // And the town's "Your party is in Chertan" (doc 50 §7a.2): a party
         // split across two worlds is asked once, in town, whether to move.
         inject(PartyWorldOfferService).start();
+        // And for a party room open without the online-play notice accepted
+        // (a guest who signed in under one): it is shown at a quiet moment.
+        inject(OpenRoomConsentService).start();
         // And for a teammate whose page is on another build, which cannot
         // link to this one: whichever of the two is ours, the player hears it.
         inject(OlderPageNoticeService).start();

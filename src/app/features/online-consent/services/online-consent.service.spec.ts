@@ -41,7 +41,7 @@ const UNACCEPTED = standing({ consent: null });
 
 interface Opened {
     component: unknown;
-    config: { role?: string; ariaDescribedBy?: string; data?: unknown };
+    config: { role?: string; disableClose?: boolean; ariaDescribedBy?: string; data?: unknown };
     close(result?: unknown): void;
 }
 
@@ -268,6 +268,54 @@ describe('OnlineConsentService', () => {
         (await consentDialog(dialogs)).close('declined');
         await expect(again).resolves.toBe(false);
         expect(recordedConsent(USER)).toBe(false);
+    });
+
+    describe('over a party room that is already open', () => {
+        it('shows the same notice, which only its buttons answer', async () => {
+            const { consent, http, dialogs } = build();
+            const asked = consent.askForOpenRoom();
+            await answerStanding(http, UNACCEPTED);
+            const dialog = await consentDialog(dialogs);
+            expect(dialog.config.disableClose).toBe(true);
+            dialog.close('declined');
+            await expect(asked).resolves.toBe('declined');
+        });
+
+        it('reads a notice a scene handoff closed as unanswered, not declined', async () => {
+            const { consent, http, dialogs } = build();
+            const asked = consent.askForOpenRoom();
+            await answerStanding(http, UNACCEPTED);
+            (await consentDialog(dialogs)).close(undefined);
+            await expect(asked).resolves.toBe('unanswered');
+        });
+
+        it('leaves a notice another press put up to that press', async () => {
+            const { consent, http, dialogs } = build();
+            const gate = consent.gate();
+            await expect(consent.askForOpenRoom()).resolves.toBe('unanswered');
+            await answerStanding(http, UNACCEPTED);
+            const dialog = await consentDialog(dialogs);
+            expect(dialog.config.disableClose).toBe(false);
+            dialog.close('declined');
+            await expect(gate).resolves.toBe(false);
+        });
+    });
+
+    it('says when an acceptance is recorded, and not when it fails', async () => {
+        const { consent, http, dialogs } = build();
+        let accepted = 0;
+        consent.accepted$.subscribe(() => accepted++);
+        void consent.gate();
+        await answerStanding(http, UNACCEPTED);
+        const accept = ((await consentDialog(dialogs)).config.data as OnlineConsentDialogData).accept;
+        const failed = accept();
+        answerPmdRequest(await sentPmdApi(http, 'POST', CONSENT), { status: 503, body: {} });
+        await failed;
+        expect(accepted).toBe(0);
+        const landed = accept();
+        answerPmdRequest(await sentPmdApi(http, 'POST', CONSENT), { body: standing() });
+        await landed;
+        expect(accepted).toBe(1);
     });
 
     it('shows the ban api-time refused a ticket for, reading its end from the standing', async () => {

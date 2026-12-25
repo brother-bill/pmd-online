@@ -362,6 +362,16 @@ same of the deployed image and config, with the quotas and `max-bps`
   then every minute (`turnCredentialsMissingRetryMs`), so TURN is always the
   fallback a signed-in player's room ends up holding (2026-12-07). Signed
   out or `turn_unconfigured`, it is not asked again.
+  _A 403 `online_consent_required` (2026-12-25)_ is not asked again on a
+  timer either: three players' open rooms had asked every minute for an
+  answer only they could change. They held a room without an accepted notice
+  because the gate never asks a guest, and they can sign in under an open
+  party (a notice that changes while a party is open ends the same way).
+  `OpenRoomConsentService` closes that. A new account session under an open
+  room asks for its set at once. A refusal shows the same notice at the next
+  quiet moment in town, on a plot or on a region map. Accepting it there or
+  at any other gate fetches the set at once, and Stay offline leaves the
+  party, as it leaves Zosma.
 - **Passed as `turnConfig`, not `rtcConfig`.** `turnConfig` is appended to
   Trystero's default STUN servers, while `rtcConfig.iceServers` would REPLACE
   them. Never set `iceTransportPolicy: 'relay'`: ICE picks a direct route
@@ -664,7 +674,7 @@ log, and adds nothing to the report except its summary line.
 | `pc-state` | every `connectionstatechange` | the same, at the PC level |
 | `ice-remote` | on `failed`, and once after `connected` | the remote candidate counts by type seen in the checks (`getStats` `remote-candidate`) |
 | `ice-route` | once after `connected` | the selected pair's route and relay protocol (`connection-diagnostics.ts`'s reducer, reused) |
-| `turn-creds` | each credential fetch | `ok ttl=3600` / `unconfigured` / `signed-out` / `timeout` / `error` |
+| `turn-creds` | each credential fetch | `ok ttl=3600` / `unconfigured` / `signed-out` / `consent-required` / `timeout` / `error` |
 | `relay-sockets` | on `joinRoom`, on every `visibilitychange`, and on each rejoin attempt | open/connecting/closed counts from `getRelaySockets()` (never the URLs) |
 | `rejoin` | every `RejoinStatus` transition in `PartyRejoinService`, and the follow outcome | `rejoining`, `rejoined` (ticket 6 removed the attempts: one window, then Try again), `empty`, `follow dungeon`, `follow none`, `follow blocked:<reason>` |
 | `page` | `visibilitychange`, `pagehide` | `hidden` / `visible` / `pagehide persisted=…` |
@@ -716,7 +726,10 @@ present, and the last rejoin outcome.
   `ice-route` is the route plus, when relayed, the protocol to the TURN
   server: `relayed tls`. A stats read that fails is `ice-remote unreadable`.
 - `turn-creds`: `unconfigured` is a 503 whose body carries
-  `turn_unconfigured`. Any other failure status is `error`, and so is a
+  `turn_unconfigured`, and `consent-required` a signed-in player's 403
+  `online_consent_required` (an issue report's `attempts[].turn` says `error`
+  for it, since the report's contract has no such value). Any other failure
+  status is `error`, and so is a
   body the contract refuses. A set served from the cache is not a fetch and
   logs nothing. The summary's `turn` is whether the room holds credentials:
   set at every join, and set to true when a late set arrives.
