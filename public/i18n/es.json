@@ -18,7 +18,7 @@
             "link": "Vincular Discord",
             "unlink": "Desvincular",
             "unlinkLabel": "Desvincular Discord",
-            "hint": "Vincula Discord para mostrar tus roles del servidor (SOS Rescuer, Helper, Playtester) como insignias en tu tarjeta de jugador.",
+            "hint": "Vincula Discord para mostrar tus roles del servidor (SOS Rescuer, Staff, Playtester) como insignias en tu tarjeta de jugador.",
             "confirmTitle": "¿Desvincular Discord?",
             "confirmBody": "Al desvincularlo se quitan tus insignias de Discord.",
             "unlinked": "Discord desvinculado. Se quitaron tus insignias de Discord.",
@@ -10554,7 +10554,7 @@
                 "mute": "Silenciar y ocultar",
                 "mute-aria": "Silenciar y ocultar a {{name}}",
                 "exploring": "explorando",
-                "helper": "Ayudante"
+                "helper": "Staff"
             },
             "invite": {
                 "button": "Invitar",
@@ -17819,8 +17819,8 @@
                     "about": "Responde a las peticiones de rescate SOS de otros jugadores."
                 },
                 "helper": {
-                    "name": "Ayudante",
-                    "about": "Ayuda a los jugadores nuevos a orientarse."
+                    "name": "Staff",
+                    "about": "Colabora de forma voluntaria en el equipo de PMD Online."
                 },
                 "playtester": {
                     "name": "Probador",

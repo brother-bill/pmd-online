@@ -4,10 +4,10 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { PlayerBadgeView } from '../../lib/player-badges/player-badges';
 
 /**
- * A player's badges on a card (#6137): SOS Rescuer, Helper, Playtester,
+ * A player's badges on a card (#6137): SOS Rescuer, Staff, Playtester,
  * the standings an account holds through the community's roles. The host
  * picks them with `playerBadgesOf`, which drops an id this build does not
- * know and merges the Helper flag, so Helper shows once.
+ * know and merges the `helper` flag, so Staff shows once.
  *
  * Each badge is a pill: an icon, which is decoration, and the badge's name
  * in words, so its meaning never rests on its icon or its color. A screen
