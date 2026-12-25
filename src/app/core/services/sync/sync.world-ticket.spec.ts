@@ -68,6 +68,7 @@ describe('SyncService — the save a world ticket names', () => {
                         getStorage: async () => [],
                         getMissions: async () => [],
                         getSyncExtra: async () => undefined,
+                        finishBagReturns: async () => false,
                         isFreshInstall: async () => false,
                         dropAwayElsewhere: async () => [],
                     },

@@ -1,4 +1,6 @@
-import type { SaveService } from '../save/save.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { isEggItem } from '../../../shared/config/item-registry';
+import { bagRoomFor } from '../../../shared/lib/items/storage-quantity';
 import { rowSlotsUsed, rowsFit, type SlotRow } from '../../../shared/lib/items/item-stacking';
 import {
     STORAGE_POOLS,
@@ -53,8 +55,16 @@ export function storageUsed(space: GrantSpace, pool: StoragePool): number {
     return poolUsage(space.storage, pool);
 }
 
+/** The four reads `readGrantSpace` makes; `SaveService` satisfies it. */
+export interface GrantSpaceSource {
+    getBag(): Promise<readonly SlotRow[]>;
+    getBagCap(): Promise<number>;
+    getStorage(): Promise<readonly StorageRow[]>;
+    getStorageCaps(): Promise<StorageCaps>;
+}
+
 /** Read the current bag/storage headroom. */
-export async function readGrantSpace(save: SaveService): Promise<GrantSpace> {
+export async function readGrantSpace(save: GrantSpaceSource): Promise<GrantSpace> {
     const [bag, bagCap, storage, storageCaps] = await Promise.all([
         save.getBag(),
         save.getBagCap(),
@@ -64,13 +74,24 @@ export async function readGrantSpace(save: SaveService): Promise<GrantSpace> {
     return { bag, bagCap, storage, storageCaps };
 }
 
+/** How one delivery divides: copies in each place, and copies neither side has room for. */
+export interface GrantSplit {
+    toBag: number;
+    toStorage: number;
+    owed: number;
+}
+
+/** Where a delivery ended: null while a copy is still owed, storage when any copy went there. */
+export function landedAt(split: GrantSplit): 'bag' | 'storage' | null {
+    if (split.owed > 0) return null;
+    return split.toStorage > 0 ? 'storage' : 'bag';
+}
+
 /**
- * Where `qty` of one item can go, or null when neither side will take it —
- * the dead end the owner hit on 2026-09-12 (full bag + full storage + a
- * reward inside a cutscene you cannot refuse), and the signal that turns
- * into the make-room step. Storage means the item's OWN limit.
+ * How `qty` of one item divides between the bag and storage. Storage means the
+ * item's OWN limit.
  *
- * The order follows the item's pool, so no caller picks it:
+ * The order follows the item's pool, so no grant picks it:
  *
  * - `home` (furniture, tools) and `materials` go to storage first (doc 53
  *   §1.5, `storageFirst`). Nothing in a dungeon uses them, and the bag rides
@@ -82,24 +103,57 @@ export async function readGrantSpace(save: SaveService): Promise<GrantSpace> {
  *   something they were just handed, and the only one of the two they can
  *   use items out of.
  *
- * A shop purchase is not a grant and still lands in the bag.
+ * `first` is for what is not a grant: a purchase, or a run's own bag coming
+ * home, goes to the bag first whatever the item is.
+ *
+ * With bag limits on (doc 104 §7) the first place takes what it has room for
+ * and the other takes the rest. Off, a delivery goes whole to one place or
+ * nowhere.
+ */
+export function splitGrant(
+    space: GrantSpace,
+    itemId: string,
+    qty: number,
+    first: 'bag' | 'storage' = storageFirst(itemId) ? 'storage' : 'bag',
+): GrantSplit {
+    const split: GrantSplit = { toBag: 0, toStorage: 0, owed: qty };
+    const places = first === 'bag' ? (['bag', 'storage'] as const) : (['storage', 'bag'] as const);
+    for (const place of places) {
+        const taken = placeTakes(space, itemId, split.owed, place);
+        if (place === 'bag') split.toBag += taken;
+        else split.toStorage += taken;
+        split.owed -= taken;
+    }
+    return split;
+}
+
+/** How many of `qty` one side takes; with limits off, all of them or none. */
+function placeTakes(space: GrantSpace, itemId: string, qty: number, place: 'bag' | 'storage'): number {
+    if (qty <= 0) return 0;
+    if (!BALANCE.bagLimits.enabled) {
+        const fits = place === 'bag'
+            ? rowsFit(space.bag, itemId, qty, space.bagCap)
+            : qty <= storageRoomFor(space.storage, itemId, space.storageCaps);
+        return fits ? qty : 0;
+    }
+    if (place === 'bag') return Math.min(qty, bagRoomFor(space.bag, itemId, space.bagCap));
+    // The Egg's place in storage is its own tab, which is never full (doc 91 §3.4)
+    if (isEggItem(itemId)) return qty;
+    return Math.min(qty, storageRoomFor(space.storage, itemId, space.storageCaps));
+}
+
+/**
+ * Where `qty` of one item can go, or null when some of it has no place: the
+ * dead end the owner hit on 2026-09-12 (full bag + full storage + a reward
+ * inside a cutscene you cannot refuse), and the signal that turns into the
+ * make-room step. `splitGrant` has the amounts and the order.
  */
 export function grantDestination(
     space: GrantSpace,
     itemId: string,
     qty: number,
 ): 'bag' | 'storage' | null {
-    const fitsBag = (): boolean => rowsFit(space.bag, itemId, qty, space.bagCap);
-    const fitsStorage = (): boolean =>
-        qty <= storageRoomFor(space.storage, itemId, space.storageCaps);
-    if (storageFirst(itemId)) {
-        if (fitsStorage()) return 'storage';
-        if (fitsBag()) return 'bag';
-        return null;
-    }
-    if (fitsBag()) return 'bag';
-    if (fitsStorage()) return 'storage';
-    return null;
+    return landedAt(splitGrant(space, itemId, qty));
 }
 
 /** Rows with `qty` more of an item, merged into its row when it has one. */
@@ -125,6 +179,12 @@ export function afterPlacing(
         : { ...space, storage: withQty(space.storage, itemId, qty) };
 }
 
+/** The space left after a delivery landed as `split` says. */
+export function afterSplit(space: GrantSpace, itemId: string, split: GrantSplit): GrantSpace {
+    const bagged = split.toBag > 0 ? afterPlacing(space, itemId, split.toBag, 'bag') : space;
+    return split.toStorage > 0 ? afterPlacing(bagged, itemId, split.toStorage, 'storage') : bagged;
+}
+
 /**
  * Plan a whole haul in arrival order — where each item would land given
  * everything before it already landed.
@@ -138,12 +198,21 @@ export function planGrants(
     space: GrantSpace,
     items: readonly { itemId: string; qty: number }[],
 ): ('bag' | 'storage' | null)[] {
-    let running = space;
-    return items.map(item => {
-        const destination = grantDestination(running, item.itemId, item.qty);
-        if (destination) running = afterPlacing(running, item.itemId, item.qty, destination);
-        return destination;
+    return planSplits(space, items).splits.map(landedAt);
+}
+
+/** `planGrants` with the amounts, and the space once everything placed has landed. */
+function planSplits(
+    space: GrantSpace,
+    items: readonly { itemId: string; qty: number }[],
+): { splits: GrantSplit[]; landed: GrantSpace } {
+    let landed = space;
+    const splits = items.map(item => {
+        const split = splitGrant(landed, item.itemId, item.qty);
+        landed = afterSplit(landed, item.itemId, split);
+        return split;
     });
+    return { splits, landed };
 }
 
 /**
@@ -157,14 +226,10 @@ export function storageShortfall(
     space: GrantSpace,
     items: readonly { itemId: string; qty: number }[],
 ): Record<StoragePool, number> {
-    const plan = planGrants(space, items);
-    let landed = space;
-    const homeless: { itemId: string; qty: number }[] = [];
-    items.forEach((item, i) => {
-        const destination = plan[i];
-        if (destination) landed = afterPlacing(landed, item.itemId, item.qty, destination);
-        else homeless.push(item);
-    });
+    const { splits, landed } = planSplits(space, items);
+    const homeless = items
+        .map((item, i) => ({ itemId: item.itemId, qty: splits[i].owed }))
+        .filter(item => item.qty > 0);
     let wanted = landed.storage;
     for (const item of homeless) wanted = withQty(wanted, item.itemId, item.qty);
     const short = perPool(0);

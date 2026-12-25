@@ -6086,6 +6086,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             // No copy of our own: the floor is as short as the party's all the same.
             if (payload.floorTaken) this.run.setFloorTaken(payload.floor ?? 1, payload.floorTaken);
         }
+        // Its mini boss is down for whoever comes in, a parked copy of our own or none
+        if (payload.miniBossDown && payload.floor) this.run.noteBossTaken(payload.floor);
         // The starter-negotiated union is authoritative. The old missions
         // field remains a mixed-build bridge for a starter predating plans.
         this.run.setMissionPlan(payload.missionPlan ?? null);

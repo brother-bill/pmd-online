@@ -83,7 +83,7 @@ function render(
     } = {},
 ) {
     const pad = new Subject<{ type: string; action: string }>();
-    const dialogs = { hasOpenDialogs: () => false, open: vi.fn() };
+    const dialogs = { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() };
     const session = {
         isActive: signal((opts.peers?.length ?? 0) > 0),
         peers: signal(opts.peers ?? []),

@@ -3,7 +3,7 @@ import { WATERING_CAN_ID } from '../../config/item-registry';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { ItemCategory, itemConfigOf } from '../../types/dungeon-item-types';
-import { slotsForQty, stackCapFor } from './item-stacking';
+import { stackCapFor } from './item-stacking';
 
 /**
  * The three storage limits (doc 57) — the ONE place that knows which limit an
@@ -14,10 +14,11 @@ import { slotsForQty, stackCapFor } from './item-stacking';
  * Every limit is read off the SAME `pmdStorage` rows. Which one a row
  * counts toward is worked out from its item id every time and never stored,
  * so a re-categorised item moves limits with no migration. Every limit
- * counts the way the bag does (`slotsForQty`, doc 30 §1.4): a stack of a
+ * counts in full stacks (`storageCost`, doc 30 §1.4): a stack of a
  * stackable item, up to 99, is one, and each copy of an item that does not
  * stack is one (owner 2026-12-06: 18 Apples were one bag slot and eighteen
- * of Kangaskhan's).
+ * of Kangaskhan's). The bag's limits (doc 103) are the bag's alone, so
+ * nothing here reads its slot rules.
  *
  * - `materials` — the materials shelf (doc 57 §7): crafting materials
  *   (category `material`) and nothing else. Its limit is flat and high
@@ -149,11 +150,11 @@ export function storageFirst(itemId: string): boolean {
 }
 
 /**
- * What `qty` copies of an item cost in its pool: its stacks, as in the bag.
+ * What `qty` copies of an item cost in its pool: its stacks of up to 99.
  * 120 Oran Berries are two, three Power Bands are three.
  */
 export function storageCost(itemId: string, qty: number): number {
-    return slotsForQty(itemId, qty);
+    return qty <= 0 ? 0 : Math.ceil(qty / stackCapFor(itemId));
 }
 
 /**

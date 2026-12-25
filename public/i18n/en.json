@@ -361,7 +361,8 @@
                 "segments": "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon.",
                 "items": "Items are real: your bag goes in and comes out like any other run.",
                 "picked": "If you chose Pit moves for a team member, its copy enters with those moves instead.",
-                "rest": "Every {{min}} to {{max}} floors there is a rest floor with no wild Pokémon, where Electivire teaches a move for {{cost}} Poké. Moves you can buy in one run: {{moves}}. The wild Pokémon it would have held wait on the next floor."
+                "rest": "Every {{min}} to {{max}} floors there is a rest floor with no wild Pokémon, where Electivire teaches a move for {{cost}} Poké. Moves you can buy in one run: {{moves}}. The wild Pokémon it would have held wait on the next floor.",
+                "mini_boss": "Every {{interval}} floors a mini boss guards the stairs, on a floor of its own. Each player gets {{poke}} Poké and an item for beating it."
             },
             "first_clear": {
                 "rule": "First clear: party capped to Lv {{level}}",
@@ -9411,7 +9412,8 @@
                     "title": "{{species}} wants to join your team!",
                     "body": "{{species}} was moved by your strength and is asking to join. Welcome them into the guild?",
                     "added": "{{species}} was added to the roster!"
-                }
+                },
+                "pit-shout": "YOU SHALL NOT PASS!"
             },
             "request-leave": {
                 "title": "Leave the dungeon?",
@@ -10717,6 +10719,8 @@
                     "any-category": "Any category",
                     "learned-by": "Learned by",
                     "any-pokemon": "Any Pokémon",
+                    "my-team": "My team",
+                    "team-member": "My team: {{name}}, level {{level}}",
                     "how": "How it learns it",
                     "any-way": "Any way"
                 },
@@ -10729,6 +10733,7 @@
                     "all": "{{count}} moves.",
                     "some": "Moves that match: {{count}} of {{total}}.",
                     "shown": "Showing the first {{shown}}.",
+                    "team": "Moves already known are left out.",
                     "none": "No moves match."
                 },
                 "clear": "Clear the filters",
@@ -10750,7 +10755,16 @@
                     "at-level": "Level {{level}}",
                     "on-evolving": "On evolving"
                 },
+                "team": {
+                    "relearn": "Electivire gives it back",
+                    "egg": "Egg move, from Electivire",
+                    "none": "Nobody on your team can learn it."
+                },
                 "link": "Link to this move"
+            },
+            "readMore": {
+                "button": "Read more in the Wiki",
+                "about": "Wiki: read more about {{move}}"
             }
         },
         "restaurant": {
@@ -11235,7 +11249,23 @@
                 "glance": "See the whole room",
                 "showOrder": "Table {{table}}'s order",
                 "ordersShort": "Orders",
-                "headChef": "Head chef"
+                "headChef": "Head chef",
+                "slips": {
+                    "move": "Move the order slips",
+                    "moveHint": "Move the order slips: drag this, or press it, then use the arrow keys or the d-pad",
+                    "resize": "Resize the order slips",
+                    "resizeHint": "Resize the order slips: drag up or right to grow them, or press it, then use the arrow keys or the d-pad",
+                    "fold": "Fold the order slips",
+                    "unfold": "Unfold the order slips",
+                    "moved": "Order slips moved.",
+                    "resized": "Order slips resized.",
+                    "restored": "The order slips are back where they were.",
+                    "reset": {
+                        "label": "Reset the café's order slips",
+                        "hint": "Puts the order slips in the café back in their usual place at their usual size, unfolded. Remembered on this device.",
+                        "done": "The order slips are back in their usual place."
+                    }
+                }
             },
             "results": {
                 "title": "Service over: {{layout}}",
@@ -13338,11 +13368,10 @@
                 "empty": "No kit pieces yet. You win one after each bout you win (Spoils), and Kecleon's stall sells them.",
                 "lede": "Kit pieces add to your whole army, every bout of this run. Up to {{slots}} pieces.",
                 "piece": "Piece {{n}}",
-                "applies": "On {{side}}: {{n}} of {{total}} fighters ({{groups}}).",
-                "noEffect": "On {{side}}: no effect this bout.",
-                "pickSide": "Pick a side to see which fighters each piece reaches.",
+                "applies": "On your army: {{n}} of {{total}} fighters ({{groups}}).",
+                "noEffect": "On your army: no effect this bout.",
                 "total": "Total",
-                "totalOn": "Total on {{side}}",
+                "totalOn": "Total on your army",
                 "swarmResolved": "With {{count}} fighters: +{{value}}% Attack and Sp. Atk each.",
                 "cap": "Each stat's kit total stops at +{{cap}}%, and healing at {{regenCap}}% a turn. Anything past that is wasted.",
                 "onArmy": "Your kit on your army:",
@@ -13395,7 +13424,7 @@
                 "resumeButton": "Resume"
             },
             "standing": "{{n}}/{{total}} standing",
-            "hp": "{{side}} side at {{pct}}% HP",
+            "hp": "{{side}}: {{pct}}% HP",
             "turn": "Turn {{n}}/{{limit}}",
             "result": {
                 "label": "Bout result",
@@ -13459,10 +13488,12 @@
                 "regen": "{{who}} healed {{n}} HP from your kit.",
                 "faint": "{{who}} fainted.",
                 "ko": "{{who}} was knocked out by {{by}}.",
-                "kit": "Your kit is on {{side}}: {{n}} pieces.",
+                "kit": "Kit pieces on your army: {{n}}.",
                 "hopClaim": "You took control of {{who}}.",
                 "hopRelease": "You handed {{who}} back to the AI.",
                 "endWin": "{{side}} wins the bout.",
+                "endWinArmy": "Your army wins the bout.",
+                "endWinOpponent": "The opponent wins the bout.",
                 "endDraw": "The bout ends in a draw.",
                 "endLimit": "The turn limit is reached: a draw.",
                 "tag": {
@@ -13472,21 +13503,17 @@
                 },
                 "newLines": "{{n}} new below: jump to the newest",
                 "more": "Also {{n}} more in the log.",
-                "item": "{{side}} used the {{item}}.",
+                "item": "Your army used the {{item}}.",
                 "itemHit": "{{who}} took {{dmg}} damage."
             },
             "strength": {
                 "standing": "{{n}} of {{total}} standing",
                 "hp": "{{pct}}% HP",
                 "kos": "KOs {{n}}",
-                "momentum": "Momentum",
-                "momentumSide": "{{side}} pressing",
-                "momentumEven": "Even",
-                "tug": "Red {{red}}% against Blue {{blue}}%",
-                "backed": "Your army"
+                "tug": "Share of the HP left: {{first}} {{firstPct}}%, {{second}} {{secondPct}}%"
             },
             "hop": {
-                "pickTitle": "Take control of a fighter on {{side}}.",
+                "pickTitle": "Take control of a fighter in your army.",
                 "decline": "Back, keep watching",
                 "title": "Your move: {{name}}",
                 "turn": "Turn {{n}} · {{hp}}/{{max}} HP",
@@ -19228,7 +19255,9 @@
             }
         },
         "guild-corner": {
-            "stand-in": "{{player}}'s {{species}}"
+            "stand-in": "{{player}}'s {{species}}",
+            "week-home": "Home of the week: {{player}}",
+            "week-home-own": "Home of the week: yours"
         },
         "guild_roll": {
             "title": "Guild Roll",
@@ -19455,7 +19484,16 @@
                 "account-banned": "This account is banned from online play, so it can't make changes on the Guild Roll.",
                 "account-frozen": "This account is under review. It can't make changes on the Guild Roll until that is settled."
             },
-            "lampkeepers-emblem": "The Lampkeepers' Guild"
+            "lampkeepers-emblem": "The Lampkeepers' Guild",
+            "homes": {
+                "heading": "Home of the week",
+                "week": "{{player}}'s home",
+                "week-own": "This week it's your home!",
+                "week-none": "No home is open to everyone right now.",
+                "note": "Homes open to everyone take turns, one a week. The road sign by your home is where you open your door.",
+                "list": "Guildmates' open homes",
+                "changed": "Changed since your last visit"
+            }
         },
         "playerStories": {
             "editor": {
@@ -21196,6 +21234,7 @@
                 "tm-shop-here": "There is a Kecleon TM shop on this floor!",
                 "reinforcement-april-fools": "your taking too long",
                 "rest-floor": "A rest floor. No wild Pokémon come here, and no wind blows.",
+                "mini-boss": "{{name}} is guarding the stairs!",
                 "tutor-refused": "Electivire could not teach that move. Nothing was charged."
             },
             "stairs": {
@@ -21207,6 +21246,7 @@
                 "key-turned": "The Key turned, and the seal broke with a crack!",
                 "sealed-somewhere": "A staircase on this floor is sealed shut…",
                 "mission-stayed": "You stayed on this floor to finish the job.",
+                "shut": "The stairs are shut until {{name}} is beaten.",
                 "stayed": "You stayed on this floor."
             },
             "recruit": {
@@ -21294,7 +21334,6 @@
                 "stuck": "It is stuck fast to your bag.",
                 "sold": "Swalot took the {{item}} for {{amount}} Poké.",
                 "no-swap": "Swalot turns his head away.",
-                "swap-no-room": "Swalot swallowed the {{item}}… and your bag has no room for what came back.",
                 "swap-in": "Swalot swallowed the {{item}}…",
                 "swap-out": "…and brought up {{item}}!"
             },
@@ -21358,7 +21397,8 @@
                         "3": "{{name}}: Kekeke! Write that one down, it was beautiful.",
                         "4": "{{name}}: Fair fights are for teams with nothing to steal!"
                     }
-                }
+                },
+                "shout": "{{name}}: {{line}}"
             },
             "buffer": {
                 "dropped-item": "{{action}} was dropped: no {{item}} left in the bag.",

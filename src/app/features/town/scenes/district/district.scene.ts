@@ -883,6 +883,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         markDistrictStage(this.scene.key, 'create');
         try {
             if (!(await this.recoverTutorialSkipAtEntry(currentVisit))) return;
+            await this.finishBagReturnsAtEntry();
+            if (!currentVisit()) return;
             // Scene instances are reused across transitions (remove: false) —
             // reset per-visit state or a second visit arrives pre-departed.
             this.departing = false;
@@ -1225,6 +1227,21 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             return failed();
         } finally {
             events.off('shutdown', retire); events.off('destroy', retire);
+        }
+    }
+
+    /**
+     * A finished run's bag that was still on its way home when the page
+     * closed is brought home before this map reads the bag, offers a parked
+     * run or follows a party into one. A failure is reported and tried again
+     * at the next entry: that run cannot be resumed meanwhile
+     * (`DungeonScene.guardSavedRun`).
+     */
+    private async finishBagReturnsAtEntry(): Promise<void> {
+        try {
+            await this.save.finishBagReturns();
+        } catch (error) {
+            this.crashReports.reportRejection('district/finish-bag-return')(error);
         }
     }
 

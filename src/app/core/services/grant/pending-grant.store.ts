@@ -117,6 +117,12 @@ export class PendingGrantStore {
             .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
     }
 
+    /** Every row, the settled ones too. */
+    async all(): Promise<PmdPendingGrant[]> {
+        const collections = await this.db.collections();
+        return (await localRows(collections.pmdLocal, 'grant').find()).map(doc => doc.toJSON());
+    }
+
     async get(id: string): Promise<PmdPendingGrant | null> {
         const collections = await this.db.collections();
         const doc = await localRows(collections.pmdLocal, 'grant').findOne(id);
@@ -169,6 +175,16 @@ export class PendingGrantStore {
         }
         await doc.incrementalPatch({ status: 'delivering', outcome: destination, expectQty });
         return true;
+    }
+
+    /**
+     * Part of a grant has landed (doc 104 §7): `qty` copies are still owed,
+     * and the row stays queued for them. The caller holds the save queue.
+     */
+    async leaveOwed(id: string, qty: number): Promise<void> {
+        const collections = await this.db.collections();
+        const doc = await localRows(collections.pmdLocal, 'grant').findOne(id);
+        if (doc?.status === 'queued') await doc.incrementalPatch({ qty });
     }
 
     /** Hand a claimed-but-unlanded row back for a fresh attempt. */

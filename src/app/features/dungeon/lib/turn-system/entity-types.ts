@@ -637,6 +637,20 @@ export interface DungeonEntity {
      */
     hearsPerishSong?: boolean;
     /**
+     * A boss fighting with the attacks its registry row names
+     * (`BossDef.attackKit`): the AI may pick them whatever their power. Set
+     * by the boss floor on every client from the same dungeon data; absent
+     * on every other body, which the enemy and boss power caps bind.
+     */
+    ignoresPowerCap?: boolean;
+    /**
+     * A boss body's own factor on `BALANCE.bossDamageScalar`
+     * (`bossAttackKitDamageScale`: Deoxys's Attack Forme is eased). Set by
+     * the boss floor on every client from the same dungeon data; absent or 1
+     * on every other body.
+     */
+    bossDamageScale?: number;
+    /**
      * Entity ids this body never attacks (doc 68 §2.4: Nib never targets
      * the Partner). The AI's target search walks past them and refuses any
      * move that would catch one (`EnemyAI.findTarget`, `wouldHitOwnSide`).
@@ -751,6 +765,12 @@ export interface DungeonEntity {
      * host's roster, where the nearest ring tile stands in.
      */
     shopPost?: GridPosition;
+    /**
+     * It guards the tile it stands on (a Pit mini boss by the stairs, doc 103
+     * §2.1): with nobody in sight and nobody to remember it waits, where any
+     * other wild Pokémon wanders. It still fights and chases as they do.
+     */
+    holdsPost?: boolean;
     /**
      * Decoy (Substitute / PMD's Decoy Maker, doc 30 §1.1): a bait body on
      * the caster's side that foes aggro onto instead of the real target.
@@ -1080,6 +1100,14 @@ export interface TurnEngineContext {
      * (`EnemyAI.trailLeader`).
      */
     leaderVacatedTile?(): GridPosition | null;
+    /**
+     * Has the leader taken a step since the partners last had their turn?
+     * Unlike `leaderVacatedTile` it answers on a co-op floor too, where a
+     * null tile says nothing about whether he walked. A partner shoots at a
+     * foe outside its engagement set only while this is false
+     * (`EnemyAI.standingShot`); a context without it never says he stood.
+     */
+    leaderWalked?(): boolean;
     /**
      * The tiles the leader walked off on this floor, oldest first, the last
      * one the tile he most recently left: the route a partner that lost him

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type Phaser from 'phaser';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import { dtefAtlasFrames, fakeTileScene, tilesFromRows } from '../../../../../testing/dungeon-tile-scene.fake';
 import type { FakeTileContainer } from '../../../../../testing/dungeon-tile-scene.fake';
@@ -140,5 +141,21 @@ describe('SimpleDungeonRenderer.retileAround', () => {
         breakWall(tiles, { x: 4, y: 3 });
         live.renderer.retileAround({ x: 4, y: 3 }, tiles);
         expect(live.renderer.getDataManager().getTileAt(4, 3)!.breakable).toBe(false);
+    });
+});
+
+describe('SimpleDungeonRenderer.drawnCells and layOver', () => {
+    it('lists every drawn cell with its frame and whether it is open floor, and lays a picture over them all', () => {
+        const tiles = tilesFromRows(CORRIDOR);
+        const { renderer: r, container } = renderer(tiles);
+        const listed = r.drawnCells();
+        expect(listed).toHaveLength(tiles.length * tiles[0].length);
+        expect(listed.filter(cell => cell.floor).map(({ x, y }) => `${x},${y}`)).toEqual(
+            [1, 2, 3, 4, 5, 6, 7].map(x => `${x},2`),
+        );
+        expect(listed.find(cell => cell.x === 2 && cell.y === 2)!.frame).toBe(drawnAt(container, 'image', 2, 2)!.frame);
+        const picture = { kind: 'image' } as unknown as Phaser.GameObjects.Image;
+        r.layOver(picture);
+        expect(container.list[container.list.length - 1]).toBe(picture);
     });
 });

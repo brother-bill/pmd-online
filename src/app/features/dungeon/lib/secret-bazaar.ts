@@ -373,20 +373,15 @@ export function applyBazaarOffer(
         // The swap. The return is decided BEFORE the item leaves, so a trade
         // that has nothing to give back is refused with the bag untouched.
         const back = bazaarTradeReturn(floorSeed, slot.itemKey, 1);
-        if (!back) return { ok: false, messages: [logLine('dungeon.log.bazaar.no-swap')] };
+        // So is one whose return would not fit once the item has left: one off
+        // a stack frees no slot, and the return may be at its bag limit (doc 103).
+        if (!back || !store.hasRoomForSwap(slot.itemKey, back, index)) {
+            return { ok: false, messages: [logLine('dungeon.log.bazaar.no-swap')] };
+        }
         if (store.removeInventorySlot(index, 1) === null) {
             return { ok: false, messages: [GONE] };
         }
-        if (!store.addToInventory(back, 1)) {
-            // The slot we just freed was the only one, so this cannot
-            // normally fail — but if it does, the item is on the floor of
-            // Swalot's stomach and saying so is better than losing it
-            // silently.
-            return {
-                ok: false,
-                messages: [logLine('dungeon.log.bazaar.swap-no-room', { item: name })],
-            };
-        }
+        store.addToInventory(back, 1);
         return {
             ok: true,
             messages: [

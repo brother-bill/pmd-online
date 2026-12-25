@@ -96,17 +96,9 @@ import { aprilFoolsTranslate } from '../../../../shared/lib/april-fools/april-fo
 import { dungeonLogView, type DungeonLogView } from './dungeon-log-view';
 import { DungeonLogLineComponent } from './dungeon-log-line.component';
 import { ComposerHeightSizer, type ComposerState } from './chat-composer-height';
-import {
-    clampPanelRect,
-    collapsedDragRects,
-    movedRect,
-    rectToLayout,
-    resizedRect,
-    type ResizeInput,
-    solveFloatingRect,
-    type PanelFrame,
-} from './chat-panel-geometry';
-import { HUD_OBSTACLE_ATTR, readHudObstacles } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
+import { clampPanelRect, rectToLayout, type PanelFrame } from '../../../../shared/lib/floating-panel/panel-geometry';
+import { PanelDrag, type PanelDragKind } from '../../../../shared/lib/floating-panel/panel-drag';
+import { FloatingPanelPlacement, type PlacedRect } from '../../../../shared/lib/floating-panel/panel-placement';
 import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
@@ -127,44 +119,14 @@ const HELP_POSITIONS: ConnectedPosition[] = [
     { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 6 },
 ];
 
-/** Which handle a drag came from (#6128): the Move handle or the Resize grip. */
-type LayoutDragKind = 'move' | 'resize';
-
-/** A drag in progress: where the panel stood, and where it would stand now. */
+/** A drag in progress (`PanelDrag`), and the panel it previews on. */
 interface LayoutDrag {
-    readonly kind: LayoutDragKind;
-    readonly start: NoticeRect;
-    readonly frame: PanelFrame;
+    readonly session: PanelDrag;
     /** It began on the docked panel, which is previewed in place (see `previewDocked`). */
     readonly docked: boolean;
     readonly panel: HTMLElement;
     /** The inline styles the docked preview writes, as they were before it. */
     readonly saved: Readonly<Record<'transform' | 'width' | 'height', string>>;
-    /**
-     * Set when it began on the collapsed panel (folded, or faded): the
-     * expanded panel's height, px, which is what a drop saves. The panel is
-     * drawn at its own height meanwhile (`collapsedDragRects`, #6941 bug 1).
-     */
-    readonly expandedHeight: number | null;
-    /** What a drop saves: the expanded box, for a collapsed panel too. */
-    rect: NoticeRect | null;
-    /**
-     * A resize of the collapsed panel that a drop now ends expanded, at
-     * `rect` (`collapsedDragRects`, owner 2026-12-17).
-     */
-    expands: boolean;
-    /**
-     * Steps (keys, the d-pad, the stick) only: how far up the drag stood
-     * after the step that first took it up, px, which was the expand
-     * (`ResizeInput`). Null until a step goes up.
-     */
-    firstUp: number | null;
-}
-
-/** A floating panel's box and the viewport height it was solved in (its foot is a `bottom`). */
-interface PlacedRect {
-    readonly rect: NoticeRect;
-    readonly viewportHeight: number;
 }
 
 /** The floating panel's drag preview: sized, or (collapsed) as tall as its content. */
@@ -1971,7 +1933,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
              * the HUD dock for screen space: 'position: fixed' (the base
              * rule), its left edge, foot, width and resting height written
              * inline by the widget (floatStyle), which solves them against
-             * the marked HUD pieces (chat-panel-geometry.ts). It wears the
+             * the marked HUD pieces (floating-panel/panel-geometry.ts). It wears the
              * desktop dock's look: the name tab and the control strip ride
              * its top edge, the transcript and the footer at the HUD body's
              * 0.72em. The base caps are the dock's business, not a floating
@@ -2760,7 +2722,7 @@ export class ChatWidgetComponent {
             this.uiSettings.scale();
             this.chat.panelOpen();
             this.logFolded();
-            untracked(() => this.solvePlacement());
+            untracked(() => this.placement.solve());
         });
 
         // The picker and the log changing places, a friend going offline
@@ -2896,8 +2858,7 @@ export class ChatWidgetComponent {
 
         this.destroyRef.onDestroy(() => {
             this.composerSizer.destroy();
-            this.unwatchPlacement();
-            if (this.placementFrame !== null) cancelAnimationFrame(this.placementFrame);
+            this.placement.destroy();
             clearTimeout(this.announceTimer);
             document.removeEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
             clearTimeout(this.idleTimer);
@@ -3596,7 +3557,13 @@ export class ChatWidgetComponent {
     private readonly resizeHandle = viewChild<ElementRef<HTMLButtonElement>>('resizeHandle');
 
     /** Where the floating panel is drawn: `solveFloatingRect` over the saved layout. Never saved back. */
-    private readonly placed = signal<PlacedRect | null>(null);
+    private readonly placement = new FloatingPanelPlacement({
+        document: this.host.ownerDocument,
+        margin: BALANCE.chatFloat.marginPx,
+        panel: () => this.panelBox()?.nativeElement ?? null,
+        layout: () => this.floatLayout(),
+        frame: panel => this.panelFrame(panel),
+    });
     /** The floating panel's preview while a handle drags it. */
     private readonly livePlaced = signal<LivePlacedRect | null>(null);
     /** A resize is growing the collapsed panel: its fold is lifted for the preview (`collapsedDragRects`). */
@@ -3616,11 +3583,7 @@ export class ChatWidgetComponent {
     }
     private drag: LayoutDrag | null = null;
     protected readonly layoutDragging = signal(false);
-    private placementFrame: number | null = null;
-    private placementObserver: ResizeObserver | null = null;
-    private observedPieces: Element[] = [];
     private announceTimer: ReturnType<typeof setTimeout> | undefined;
-    private readonly onPlacementResize = () => this.schedulePlacement();
 
     /**
      * The floating panel's inline box: its left edge, its foot (a 'bottom',
@@ -3633,7 +3596,7 @@ export class ChatWidgetComponent {
     protected readonly floatStyle = computed((): Record<string, string> | null => {
         if (!this.floating()) return null;
         const live = this.livePlaced();
-        const at = live ?? this.placed();
+        const at = live ?? this.placement.placed();
         if (!at) return null;
         const { rect, viewportHeight } = at;
         const style: Record<string, string> = {
@@ -3679,70 +3642,6 @@ export class ChatWidgetComponent {
         };
     }
 
-    /** Solve the floating panel's box now, and watch what moves it while it floats. */
-    private solvePlacement(): void {
-        const layout = this.floatLayout();
-        if (!layout) {
-            this.unwatchPlacement();
-            if (this.placed()) this.placed.set(null);
-            return;
-        }
-        const panel = this.panelBox()?.nativeElement ?? null;
-        const frame = this.panelFrame(panel);
-        const doc = this.host.ownerDocument;
-        const rect = solveFloatingRect(layout, {
-            ...frame,
-            margin: BALANCE.chatFloat.marginPx,
-            obstacles: readHudObstacles(doc, panel),
-        });
-        const had = this.placed();
-        const viewportHeight = frame.viewport.height;
-        if (
-            !had ||
-            had.viewportHeight !== viewportHeight ||
-            had.rect.left !== rect.left ||
-            had.rect.top !== rect.top ||
-            had.rect.right !== rect.right ||
-            had.rect.bottom !== rect.bottom
-        ) {
-            this.placed.set({ rect, viewportHeight });
-        }
-        this.watchPlacement();
-    }
-
-    private schedulePlacement(): void {
-        if (this.placementFrame !== null || typeof requestAnimationFrame === 'undefined') return;
-        this.placementFrame = requestAnimationFrame(() => {
-            this.placementFrame = null;
-            if (!this.destroyRef.destroyed) this.solvePlacement();
-        });
-    }
-
-    /** The window's size and every marked HUD piece's box, while the panel floats. */
-    private watchPlacement(): void {
-        const view = this.host.ownerDocument.defaultView;
-        if (!this.placementObserver) {
-            view?.addEventListener('resize', this.onPlacementResize);
-            if (typeof ResizeObserver === 'undefined') return;
-            this.placementObserver = new ResizeObserver(() => this.schedulePlacement());
-        }
-        // A piece whose box is its children's (display: contents) reports
-        // nothing itself, so its children are observed beside it.
-        const marked = Array.from(this.host.ownerDocument.querySelectorAll(`[${HUD_OBSTACLE_ATTR}]`));
-        const pieces = marked.flatMap(element => [element, ...Array.from(element.children)]);
-        if (pieces.length === this.observedPieces.length && pieces.every((piece, i) => piece === this.observedPieces[i])) return;
-        for (const piece of this.observedPieces) this.placementObserver.unobserve(piece);
-        for (const piece of pieces) this.placementObserver.observe(piece);
-        this.observedPieces = pieces;
-    }
-
-    private unwatchPlacement(): void {
-        this.host.ownerDocument.defaultView?.removeEventListener('resize', this.onPlacementResize);
-        this.placementObserver?.disconnect();
-        this.placementObserver = null;
-        this.observedPieces = [];
-    }
-
     /**
      * A handle began a drag: remember where the panel stands. A collapsed
      * panel (#6941 bug 1) is dragged at its own height, and what it would
@@ -3758,7 +3657,7 @@ export class ChatWidgetComponent {
      * that focus would wake it mid-drag and change the box under the
      * preview. Woken, it holds still until the drop (`armIdleFade`).
      */
-    protected onLayoutDragStart(kind: LayoutDragKind): void {
+    protected onLayoutDragStart(kind: PanelDragKind): void {
         const panel = this.panelBox()?.nativeElement;
         if (!panel || this.drag) return;
         const collapsed = !this.cornerExpanded();
@@ -3767,16 +3666,15 @@ export class ChatWidgetComponent {
         const docked = !this.floating();
         const frame = this.panelFrame(panel);
         this.drag = {
-            kind,
-            start: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
-            frame,
+            session: new PanelDrag(
+                kind,
+                { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+                frame,
+                collapsed ? this.expandedHeight(panel, frame) : null,
+            ),
             docked,
             panel,
             saved: { transform: panel.style.transform, width: panel.style.width, height: panel.style.height },
-            expandedHeight: collapsed ? this.expandedHeight(panel, frame) : null,
-            rect: null,
-            expands: false,
-            firstUp: null,
         };
         this.layoutDragging.set(true);
     }
@@ -3815,30 +3713,20 @@ export class ChatWidgetComponent {
     protected onLayoutDragMove({ dx, dy }: LibGameDragDelta): void {
         const drag = this.drag;
         if (!drag) return;
-        let drawn: NoticeRect;
-        if (drag.expandedHeight === null) {
-            drawn = drag.kind === 'move' ? movedRect(drag.start, dx, dy, drag.frame) : resizedRect(drag.start, dx, dy, drag.frame);
-            drag.rect = drawn;
-        } else {
-            // A pointer's growth follows the grip and expands only past the
-            // minimum; a key's or a pad's first step up expands it.
-            if (!this.handlePointer && drag.firstUp === null && dy < 0) drag.firstUp = -dy;
-            const input: ResizeInput = this.handlePointer ? { by: 'pointer' } : { by: 'step', firstUp: drag.firstUp ?? 0 };
-            const rects = collapsedDragRects(drag.kind, drag.start, drag.expandedHeight, dx, dy, drag.frame, input);
-            drawn = rects.drawn;
-            drag.rect = rects.expanded;
-            drag.expands = rects.expands;
+        const { session } = drag;
+        const { drawn, unfolded } = session.move(dx, dy, this.handlePointer);
+        if (session.expandedHeight !== null) {
             // Made taller, the fold is lifted for the preview: the whole log
             // in the grown box, its newest line at the foot. Its box grows
             // from the collapsed height, so lifting it moves nothing.
-            this.resizeUnfolded.set(rects.unfolded);
+            this.resizeUnfolded.set(unfolded);
             // The docked preview's height is written now, not at the next
             // render, so its fold goes with it (the class the render writes).
-            if (drag.docked) drag.panel.classList.toggle('log-folded', !rects.unfolded && this.logFolded());
+            if (drag.docked) drag.panel.classList.toggle('log-folded', !unfolded && this.logFolded());
         }
-        const sized = drag.expandedHeight === null || this.resizeUnfolded();
+        const sized = session.expandedHeight === null || unfolded;
         if (drag.docked) this.previewDocked(drag, drawn, sized);
-        else this.livePlaced.set({ rect: drawn, viewportHeight: drag.frame.viewport.height, sized });
+        else this.livePlaced.set({ rect: drawn, viewportHeight: session.frame.viewport.height, sized });
     }
 
     /**
@@ -3851,6 +3739,7 @@ export class ChatWidgetComponent {
         const drag = this.drag;
         if (!drag) return;
         this.drag = null;
+        const { kind, rect, frame, expands } = drag.session;
         if (drag.docked) {
             drag.panel.style.transform = drag.saved.transform;
             drag.panel.style.width = drag.saved.width;
@@ -3864,14 +3753,14 @@ export class ChatWidgetComponent {
         this.layoutDragging.set(false);
         // The fade held off for the drag; its clock starts again now.
         this.armIdleFade();
-        if (!committed || !drag.rect) {
+        if (!committed || !rect) {
             this.announceLayout('story.chat.layout.restored');
             return;
         }
-        const handle = drag.kind === 'move' ? this.moveHandle() : this.resizeHandle();
+        const handle = kind === 'move' ? this.moveHandle() : this.resizeHandle();
         const hadFocus = !!handle && this.host.ownerDocument.activeElement === handle.nativeElement;
-        this.uiSettings.setChatLayout(rectToLayout(clampPanelRect(drag.rect, drag.frame), drag.frame));
-        if (drag.expands && this.logFolded()) {
+        this.uiSettings.setChatLayout(rectToLayout(clampPanelRect(rect, frame), frame));
+        if (expands && this.logFolded()) {
             // The collapsed panel grown by its grip ends expanded at the
             // size it was let go at (owner 2026-12-17), showing what the
             // preview showed: the newest line at the foot. A pointer let go
@@ -3880,11 +3769,11 @@ export class ChatWidgetComponent {
             this.followLatest = true;
             this.toggleLogFold();
         }
-        this.announceLayout(drag.kind === 'move' ? 'story.chat.layout.moved' : 'story.chat.layout.resized');
+        this.announceLayout(kind === 'move' ? 'story.chat.layout.moved' : 'story.chat.layout.resized');
         if (drag.docked && hadFocus) {
             setTimeout(() => {
                 if (this.destroyRef.destroyed) return;
-                const next = drag.kind === 'move' ? this.moveHandle() : this.resizeHandle();
+                const next = kind === 'move' ? this.moveHandle() : this.resizeHandle();
                 next?.nativeElement.focus();
             });
         }

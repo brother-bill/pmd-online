@@ -23,7 +23,7 @@ import {
 import { raw } from './html.ts';
 import { createSiteContext, renderPage } from './layout.ts';
 import type { SitePage } from './page.ts';
-import { FOOTER_NOTICE, isStaticSitePath } from './site.ts';
+import { API_LINK_PREFIX, discussHref, FOOTER_NOTICE, isStaticSitePath } from './site.ts';
 import { renderSitemap, sitemapUrls } from './sitemap.ts';
 import { FIXTURE_NAVIGATION_URLS, FIXTURE_SPA, fixtureBuild, fixturePage } from './spec-fixtures.ts';
 
@@ -72,6 +72,7 @@ function check(pages: SitePage[], options: SiteOptions = {}): { problems: string
         pages: options.sources ?? pages.map(page => ({ path: page.path, source: 'pages/x/page.ts' })),
         written: options.written ?? written,
         spaTargets: FIXTURE_SPA,
+        apiLinkPrefix: API_LINK_PREFIX,
         footerNotice: FOOTER_NOTICE,
         isStaticPath: isStaticSitePath,
         log: line => logs.push(line),
@@ -183,6 +184,24 @@ test('internal links and fragments resolve; links are https', () => {
     has(body('<a href="mailto:a@example.org">x</a>'), /is not https/);
     has(body('<a href="javascript:void(0)">x</a>'), /is not https/);
     has(body('<img src="/missing.png" alt="" width="1" height="1">'), /"\/missing.png": is not a generated page/);
+});
+
+test('a link under the API prefix passes only as an <a rel="nofollow"> to a plain path below it', () => {
+    const body = (markup: string) => check([fixturePage({ body: raw(markup) })]).problems;
+    const href = discussHref('move', 'tackle');
+    assert.deepEqual(body(`<a href="${href}" rel="nofollow">Discuss</a> <a href="${ORIGIN}${href}" rel="noopener nofollow">Discuss</a>`), []);
+
+    has(body(`<a href="${href}">x</a>`), /links under \/api\/pmd\/wiki\/discuss\/ without rel="nofollow"/);
+    has(body(`<a href="${href}" rel="noopener">x</a>`), /without rel="nofollow"/);
+    has(body(`<a href="${API_LINK_PREFIX}" rel="nofollow">x</a>`), /is not a plain path under/);
+    has(body(`<a href="${href}?a=1" rel="nofollow">x</a>`), /is not a plain path under/);
+    has(body(`<a href="${href}#a" rel="nofollow">x</a>`), /is not a plain path under/);
+    // nofollow opens that prefix and nothing else, and only to an <a>.
+    for (const other of ['/api/pmd/save', '/api/pmd/wiki/discuss', `${API_LINK_PREFIX}../../save`, '/wiki/nowhere/']) {
+        has(body(`<a href="${other}" rel="nofollow">x</a>`), /is not a generated page/);
+    }
+    has(body(`<img src="${href}" alt="" width="1" height="1">`), /is not a generated page/);
+    has(check([fixturePage()], { sitemap: urls => [...urls, ORIGIN + href] }).problems, /sitemap.xml: .*discuss\/move\/tackle is not a generated page/);
 });
 
 test('no script but ld+json, and no on*= handler', () => {
@@ -371,13 +390,14 @@ test('check.ts imports nothing from the game (it is meant to move to libs/kit)',
 test('a page parsed and released is not kept by the shared jsdom window', () => {
     // jsdom 27.4 kept every page reachable from the parser's window: its
     // selector engine's listeners held each page's query results, and the
-    // `window.<id>` table held every element with an id. ~1 MB a page ran the
+    // `window.<id>` table held every element with an id, and each open
+    // <details> has a timer that holds its page. ~1 MB a page ran the
     // generator out of Node's default heap at ~1,100 pages. 300 such pages
     // would grow the heap by ~300 MB; released, they grow it by a few.
     setFlagsFromString('--expose-gc');
     const gc = runInNewContext('gc') as () => void;
     const rows = Array.from({ length: 400 }, (_, i) => `<tr id="r${i}"><th scope="row">${i}</th><td><a href="/x/#r${i}">x</a></td></tr>`).join('');
-    const page = `<!DOCTYPE html><html lang="en"><head><title>t</title><meta name="description" content="d"></head><body><main id="main"><table>${rows}</table></main></body></html>`;
+    const page = `<!DOCTYPE html><html lang="en"><head><title>t</title><meta name="description" content="d"></head><body><main id="main"><table>${rows}</table><details open><summary>s</summary><table>${rows.replace(/ id="[^"]*"/g, '')}</table></details></main></body></html>`;
     const read = () => {
         const doc = parseHtml(page);
         doc.querySelectorAll('*');

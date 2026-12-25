@@ -2794,6 +2794,7 @@ export class CombatResolver {
                       // The floor's reach: a dashing Grassy Glide is not melee.
                       range: move ? liveMoveReach(moveName, move, attacker, context).range : 'front-1',
                       isBoss: attacker.isBoss,
+                      bossDamageScale: attacker.bossDamageScale,
                       isRaidBoss: attacker.isRaidBoss,
                       attackerLevel: attacker.stats.level,
                       attackerHpFraction:

@@ -11,13 +11,16 @@
  * the engine's own recruit rules (`recruitment.ts` over `PMD_RECRUIT_DATA`),
  * called the way the turn engine calls them. "Moves it learns" is its
  * level-up list (`learnedMoves` in `features/wiki/lib/move-facts.ts`: `levelUpLearnset`, the
- * list of the newest main-series game the species appears in, #6785),
- * each move linked to its row on its type's move page. Its "Friend Area" is
- * where it lives once recruited and what that home costs
- * (`features/wiki/lib/friend-area-home.ts`, the finder's own words, #6139).
+ * list of the newest main-series game the species appears in, #6785), then
+ * the moves a TM teaches it and its egg moves, each by type (`speciesMoves`,
+ * the answer the move pages are built from, doc 101 §8 ticket 10). Every move
+ * opens its own page (`moveLink`), and nothing is folded, so each is one
+ * click away. Its "Friend Area" is where it lives once recruited and what
+ * that home costs (`features/wiki/lib/friend-area-home.ts`, the finder's own
+ * words, #6139).
  */
 import { itemListNode } from '../../core/head.ts';
-import { html, type Html } from '../../core/html.ts';
+import { html, join, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage } from '../../core/page.ts';
 import {
     BOSS_RECRUIT,
@@ -37,7 +40,8 @@ import {
     type SpeciesFacts,
     type WildRecruit,
 } from '../dungeons/wiki-data.ts';
-import { moveHref } from '../moves/page.ts';
+import { categoryPath } from '../items/page.ts';
+import { moveLink } from '../moves/page.ts';
 import { WHERE_POKEMON_LIVE_PATH, howCommon } from '../dungeons/page.ts';
 
 /** The wiki's "Shiny Pokémon" section page. */
@@ -45,7 +49,7 @@ export const SHINY_PATH = '/wiki/shiny/';
 /** The wiki's "Evolution & evolution items" section page. */
 export const EVOLUTION_PATH = '/wiki/evolution/';
 import { evolutionLine, type EvolutionLine } from '../../../../src/app/features/wiki/lib/evolution-line.ts';
-import { learnedMoves, type Learnset } from '../../../../src/app/features/wiki/lib/move-facts.ts';
+import { learnedMoves, MOVE_TYPES, speciesMoves, type Learnset, type MoveFacts, type SpeciesMove } from '../../../../src/app/features/wiki/lib/move-facts.ts';
 import { friendAreaHome } from '../../../../src/app/features/wiki/lib/friend-area-home.ts';
 import {
     FRIEND_AREAS_PAGE_PATH,
@@ -235,7 +239,46 @@ function learnsetSource(species: SpeciesFacts): Html {
 `;
 }
 
-function movesSection(species: SpeciesFacts, learnset: Learnset, site: SiteContext): Html {
+/** Moves by type, in the types' usual order: a TM list runs to 265 moves, and a row a move would bury the page. */
+function movesByType(caption: string, moves: readonly MoveFacts[], site: SiteContext): Html {
+    const rows = MOVE_TYPES.map(type => ({ type, ofType: moves.filter(move => move.type === type) })).filter(({ ofType }) => ofType.length > 0);
+    return html`<table>
+<caption>${caption}</caption>
+<thead>
+<tr><th scope="col">Type</th><th scope="col">Moves</th></tr>
+</thead>
+<tbody>
+${rows.map(({ type, ofType }) => html`<tr><th scope="row">${type}</th><td>${join(ofType.map(move => moveLink(move, site)), ', ')}</td></tr>
+`)}</tbody>
+</table>
+`;
+}
+
+function tmMovesPart(species: SpeciesFacts, moves: readonly SpeciesMove[], site: SiteContext): Html {
+    const taught = byName(moves.filter(entry => entry.tm));
+    return html`<h3 id="tm-moves">Moves from a TM</h3>
+${taught.length === 0
+        ? html`<p>No TM works on ${species.name}.</p>
+`
+        : html`<p>${species.name} can learn ${taught.length === 1 ? '1 move' : `${taught.length} moves`} from a TM. The ${site.link(categoryPath('tm'), 'TMs')} page lists every TM.</p>
+${movesByType(`Moves a TM teaches ${species.name}, by type`, taught, site)}`}`;
+}
+
+function eggMovesPart(species: SpeciesFacts, moves: readonly SpeciesMove[], site: SiteContext): Html {
+    const bred = byName(moves.filter(entry => entry.egg));
+    return html`<h3 id="egg-moves">Egg moves</h3>
+${bred.length === 0
+        ? html`<p>${species.name} has no egg moves.</p>
+`
+        : html`<p>${species.name} has ${bred.length === 1 ? '1 egg move' : `${bred.length} egg moves`}. Only the first Pokémon of a line can hatch knowing one. Electivire, on the Guild Grounds, can teach them to the whole line.</p>
+${movesByType(`Egg moves of ${species.name}, by type`, bred, site)}`}`;
+}
+
+function byName(entries: readonly SpeciesMove[]): MoveFacts[] {
+    return entries.map(entry => entry.move).sort((a, b) => a.name.localeCompare(b.name, 'en'));
+}
+
+function movesSection(species: SpeciesFacts, learnset: Learnset, moves: readonly SpeciesMove[], site: SiteContext): Html {
     const rows = learnset.moves;
     const evolving = rows.some(entry => entry.level === 0);
     const body =
@@ -249,7 +292,7 @@ function movesSection(species: SpeciesFacts, learnset: Learnset, site: SiteConte
 </thead>
 <tbody>
 ${rows.map(
-                  ({ level, move }) => html`<tr><td>${learnLevelText(level)}</td><td>${site.link(moveHref(move), move.name)}</td><td>${move.type}</td><td>${move.category}</td><td>${move.implemented ? LEARNED : SKIPPED}</td></tr>
+                  ({ level, move }) => html`<tr><td>${learnLevelText(level)}</td><td>${moveLink(move, site)}</td><td>${move.type}</td><td>${move.category}</td><td>${move.implemented ? LEARNED : SKIPPED}</td></tr>
 `,
               )}</tbody>
 </table>
@@ -257,7 +300,7 @@ ${evolving && html`<p>${EVOLVING_NOTE}</p>
 `}`;
     return html`<section aria-labelledby="moves">
 <h2 id="moves">Moves it learns</h2>
-${body}</section>
+${body}${tmMovesPart(species, moves, site)}${eggMovesPart(species, moves, site)}</section>
 `;
 }
 
@@ -286,7 +329,7 @@ export function friendAreaCell(species: SpeciesFacts, site: SiteContext): Html {
     return html`${site.link(FRIEND_AREAS_PAGE_PATH, home.name)}, ${friendAreaPriceText(home)}.${species.partner ? ` ${STARTER_HOUSED_NOTE}` : ''}`;
 }
 
-function speciesBody(species: SpeciesFacts, learnset: Learnset, line: EvolutionLine | null) {
+function speciesBody(species: SpeciesFacts, learnset: Learnset, moves: readonly SpeciesMove[], line: EvolutionLine | null) {
     return (site: SiteContext): Html => html`<p class="site-lede">${species.name} in PMD Online, a free Pokémon Mystery Dungeon fan game you play in the browser.</p>
 ${portrait(species)}<table>
 <caption>${species.name} at a glance</caption>
@@ -299,7 +342,7 @@ ${portrait(species)}<table>
 <tr><th scope="row">Friend Area</th><td>${friendAreaCell(species, site)}</td></tr>
 </tbody>
 </table>
-${whereSection(species, site)}${recruitSection(species, site)}${evolutionSection(species, line, site)}${movesSection(species, learnset, site)}<p>${site.link(POKEMON_PATH, 'Every Pokémon in the wiki')}</p>
+${whereSection(species, site)}${recruitSection(species, site)}${evolutionSection(species, line, site)}${movesSection(species, learnset, moves, site)}<p>${site.link(POKEMON_PATH, 'Every Pokémon in the wiki')}</p>
 `;
 }
 
@@ -333,6 +376,7 @@ ${species.map(
 export async function pages(): Promise<SitePage[]> {
     const { species } = wikiData();
     const learnsets = await Promise.all(species.map(entry => learnedMoves(entry.name)));
+    const moves = await Promise.all(species.map(entry => speciesMoves(entry.name)));
     const lines = species.map(entry => evolutionLine(entry.name));
     const hub: SitePage = {
         path: POKEMON_PATH,
@@ -340,8 +384,7 @@ export async function pages(): Promise<SitePage[]> {
         description: `All ${species.length} Pokémon of PMD Online by National Dex number: where each is found, which dungeon it guards as boss and how it joins your team.`,
         h1: 'Pokémon',
         parent: WIKI_CONTENTS_PATH,
-        hub: { label: 'Pokémon', order: 2 },
-        nav: { label: 'Pokémon', order: 2 },
+        hub: { label: 'Pokémon' },
         body: hubBody(species),
         jsonLd: site => [
             itemListNode(
@@ -359,7 +402,7 @@ export async function pages(): Promise<SitePage[]> {
                 description: speciesDescription(entry),
                 h1: entry.name,
                 parent: POKEMON_PATH,
-                body: speciesBody(entry, learnsets[i], lines[i]),
+                body: speciesBody(entry, learnsets[i], moves[i], lines[i]),
             }),
         ),
     ];

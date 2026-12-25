@@ -69,6 +69,7 @@ import {
 import {
     drawsAttacks,
     countsAsAsleep,
+    sleepsUntilRoused,
     hasAfflictingStatus,
     hasStatus,
     isBlinded,
@@ -681,6 +682,15 @@ function capPower(move: { id: string; basePower: number }): number {
     return moveDamageRule(move.id) === 'ohko' ? Infinity : move.basePower || 0;
 }
 
+/**
+ * May this enemy pick `move` at this dungeon level? The mob or boss cap
+ * (`isMoveBpAllowedForEnemy`), except for a boss whose registry row names
+ * its attacks (`DungeonEntity.ignoresPowerCap`: Deoxys at Meteor Cave).
+ */
+function withinPowerCap(entity: DungeonEntity, move: { id: string; basePower: number }, dungeonLevel: number): boolean {
+    return !!entity.ignoresPowerCap || isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss);
+}
+
 // ─── Partner status gate (#5608) ───
 
 /**
@@ -1258,11 +1268,18 @@ export class EnemyAI {
 
             // "Let's go together": a foe outside the engagement set is seen
             // (memory above) and left alone. The ally walks with the leader
-            // instead — no chase, no Dedicated Traveler gap-closing, no
-            // setup-state turn and no shot at range against it (owner report
-            // 2026-12-04: the partner left a retreating leader to fight a foe
-            // a tile or two off).
+            // instead — no chase, no Dedicated Traveler gap-closing and no
+            // setup-state turn against it (owner report 2026-12-04: the
+            // partner left a retreating leader to fight a foe a tile or two
+            // off), and no shot at range but the one below.
             if (orders && engages && !engages(player)) {
+                // While the leader stands, a move that reaches a foe from
+                // here is used (owner 2026-12-24: partners stood and were
+                // sniped from afar).
+                if (!movementOnly) {
+                    const shot = this.standingShot(entity, leader, context);
+                    if (shot) return shot;
+                }
                 // The one turn it may spend on that foe without leaving the
                 // leader: a self stat boost, cast standing beside a leader
                 // who did not step away this round (#5608). Casting moves
@@ -1548,6 +1565,9 @@ export class EnemyAI {
                 lastResortWalkable,
             );
         }
+
+        // A guard stays by what it guards
+        if (entity.holdsPost) return { type: 'wait' };
 
         // No target — wander (corridor-aware)
         return this.wander(entity, context, moveWalkable);
@@ -2621,6 +2641,41 @@ export class EnemyAI {
     }
 
     /**
+     * "Let's go together" with nothing to fight beside the ally or the
+     * leader (owner 2026-12-24, docs/audit/partner-physical-special.md
+     * §5.2): on a round the leader did not step, the shot at range its
+     * scorer likes best from the tile it stands on, or null when nothing
+     * reaches. It never takes a step for one, and a leader on the move is
+     * followed, never shot behind. Null as well for an escort following a
+     * teammate, whose steps nobody reports here (`isRouteLeader`).
+     *
+     * Weighed against the status moves that reach, as any shot at range is
+     * (`pickPartnerMove`). A foe asleep since the floor began is left to
+     * sleep: the team may walk past it, and a shot would wake it.
+     */
+    private static standingShot(
+        entity: DungeonEntity,
+        leader: DungeonEntity | undefined,
+        context: TurnEngineContext,
+    ): EntityAction | null {
+        if (!isScoredPartner(entity, context) || !leader || leader.stats.hp <= 0) return null;
+        if (!this.isRouteLeader(leader, context) || context.leaderWalked?.() !== false) return null;
+        const shot = bestAllyDamageOption(
+            entity,
+            context,
+            (moveName, dir) => this.wouldHitOwnSide(entity, moveName, dir, context),
+            foe => !sleepsUntilRoused(foe) && entity.spares?.has(foe.id) !== true,
+        );
+        if (!shot) return null;
+        const choice = this.pickPartnerMove(entity, shot.targets, context, shot.direction, shot, true);
+        return {
+            type: 'attack',
+            direction: choice.direction,
+            moveName: this.allyMoveChoice(entity, choice.moveName, context),
+        };
+    }
+
+    /**
      * The category of the damaging move `pickBestMove` would score highest
      * against `foe` (base power by type effectiveness, the baseline
      * weighting), or null with no damaging move to cast. Reads moves the
@@ -2688,11 +2743,7 @@ export class EnemyAI {
             // Player-side allies are exempt — the cap tunes enemies only.
             if (
                 !entity.isAlly &&
-                !isMoveBpAllowedForEnemy(
-                    capPower(move),
-                    context.getDungeonLevel?.() ?? 1,
-                    entity.isBoss,
-                )
+                !withinPowerCap(entity, move, context.getDungeonLevel?.() ?? 1)
             ) {
                 continue;
             }
@@ -2799,7 +2850,7 @@ export class EnemyAI {
             if (move.category === 'Status' || move.range === 'self') continue;
             if (
                 !entity.isAlly &&
-                !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
+                !withinPowerCap(entity, move, dungeonLevel)
             ) {
                 continue;
             }
@@ -3068,7 +3119,7 @@ export class EnemyAI {
             if (this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context)) continue;
             if (
                 !entity.isAlly &&
-                !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
+                !withinPowerCap(entity, move, dungeonLevel)
             ) {
                 continue;
             }

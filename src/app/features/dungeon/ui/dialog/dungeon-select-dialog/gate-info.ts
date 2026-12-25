@@ -312,6 +312,12 @@ export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
                       moves: BALANCE.pitRest.movesPerRun,
                   })]
                 : []),
+            ...(BALANCE.pitMiniBoss.enabled
+                ? [t('dungeon_select.info.pit_rule.mini_boss', {
+                      interval: BALANCE.pitMiniBoss.intervalFloors,
+                      poke: BALANCE.pitMiniBoss.poke,
+                  })]
+                : []),
             t('dungeon_select.info.pit_rule.items'),
         ],
         storyQuests: [],
