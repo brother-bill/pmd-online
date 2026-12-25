@@ -1212,7 +1212,7 @@ export class DialogService {
      * dialog, so one Escape out of the wiki also closed the dialog it was
      * opened from. The keyboard's half of `handledPadPress`.
      */
-    escapeWasForAnother(ref: DialogRef<unknown>): boolean {
+    escapeWasForAnother(ref: object): boolean {
         return this.escapeTop !== undefined && this.escapeTop !== ref;
     }
 
