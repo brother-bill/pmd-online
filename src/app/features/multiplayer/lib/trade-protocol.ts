@@ -205,3 +205,8 @@ export function tradeGrantId(tradeId: string, itemId: string): string {
 export function tradeRefundGrantId(tradeId: string, itemId: string): string {
     return `trade:${tradeId}:refund:${itemId}`;
 }
+
+/** `trade:<id>:back:<itemId>`: my own row put back when a later row of the same trade was refused. */
+export function tradePutBackId(tradeId: string, itemId: string): string {
+    return `trade:${tradeId}:back:${itemId}`;
+}
