@@ -71,7 +71,6 @@ function fixture(opts: {
         interiorOpen: false,
         yardRoom: () => yard,
         viewRoom: () => undefined,
-        lotView: () => null,
         refreshInterior: vi.fn(),
         refreshYard: vi.fn(async () => undefined),
         playWateringVfx: vi.fn(async () => undefined),

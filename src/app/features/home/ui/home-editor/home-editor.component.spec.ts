@@ -2,8 +2,6 @@ import { InputDeviceService, padGlyph } from '../../../../core/services/input/in
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Provider } from '@angular/core';
-import type { HttpRequest } from '@angular/common/http';
-import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { LibGamepadService, LibGamepadButton, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -34,16 +32,10 @@ import {
     HomeEditorControlsHintService,
 } from '../../services/home-editor-controls-hint.service';
 import { enText } from '../../../../../testing/en-pack';
-import { startPmdApiServer, type PmdApiAnswer } from '../../../../../testing/pmd-api-testing';
 import { Component, signal } from '@angular/core';
 import { View3dPhoneService } from '../../services/view-3d-phone.service';
 import { NgSwitch, NgSwitchCase } from '@angular/common';
-import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
-import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
-import { HomeVisitStore } from '../../services/home-visit.store';
-import { home3dTap } from '../../view-3d/home/home-3d-input';
 import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
-import { FRIEND_PLOT_LOT } from '../../config/friend-plots';
 import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 
 /**
@@ -807,20 +799,6 @@ describe('HomeEditorComponent — the Decorate entry', () => {
         ui.fixture.detectChanges();
         dock.sync();
         expect(decorateButton(dock)).not.toBeNull();
-    });
-
-    it('on my frozen lot: the reason names the host', async () => {
-        const ui = await setup([], { open: false });
-        const dock = mountDock();
-        ui.store.setPlotTarget({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: false });
-        ui.store.setHouseDoor({ place: 'room', access: 'frozen' }, {});
-        ui.fixture.detectChanges();
-        dock.sync();
-        ui.pad.press(LibGamepadButton.Y);
-        ui.fixture.detectChanges();
-        dock.sync();
-        expect(ui.store.doorNotice()).toMatchObject({ key: 'story.home.plots.editor.frozen', params: { team: 'Team 328' } });
-        expect(dock.root.querySelector('.dock-notice')).not.toBeNull();
     });
 
     it('on somebody else\'s ground: nothing in the dock, and F does nothing', async () => {
@@ -2582,234 +2560,6 @@ describe('reconciliation notice', () => {
         expect(copies.filter(copy => copy.getAttribute('role') === 'status')).toHaveLength(1);
         docked.destroy();
         await home3d.close();
-    });
-});
-
-describe('HomeEditorComponent — my friend plot by keyboard alone (doc 22 §6.4, WCAG 2.1.1)', () => {
-    let stopServer: (() => void) | null = null;
-    afterEach(() => {
-        stopServer?.();
-        stopServer = null;
-        TestBed.inject(HttpTestingController).verify();
-    });
-
-    it('opens on my deed with the editor key, names whose plot it is, and places with Enter', async () => {
-        const puts: unknown[] = [];
-        let version = 3;
-        let placed: unknown[] = [];
-        const row = () => ({
-            slot: 1, mayDecorate: true, placed, version, updatedAt: '2026-10-16T00:00:00Z',
-            owner: { userId: 5, teamName: 'Team 5', alias: 'Calm Eevee #5', aliasAvatar: 'Eevee', leaderSpecies: null, rankTier: 2 },
-        });
-        const respond = (request: HttpRequest<unknown>): PmdApiAnswer => {
-            if (request.method === 'PUT') {
-                const body = JSON.parse(String(request.serializeBody())) as { placed: unknown[] };
-                puts.push(body);
-                placed = body.placed;
-                version++;
-                return { status: 204 };
-            }
-            if (request.url.endsWith('/plots/mine')) {
-                return { body: { deeds: [{ ...row(), host: { ...row().owner, userId: 328 } }], refunds: [] } };
-            }
-            const empty = (slot: number) => ({ slot, owner: null, mayDecorate: false, placed: [], version: 0, updatedAt: '' });
-            return { body: { plots: [empty(0), row(), empty(2)], viewer: { isFriend: true, canBuy: false, ownedSlot: 1 } } };
-        };
-        const ui = await setup([{ itemId: 'crate', qty: 1 }], {
-            open: false,
-            providers: [
-                { provide: PmdAuthService, useValue: {
-                    user: signal({ id: 5 }), isSignedIn: signal(true), accountVersion: 1, renewSession: async () => false,
-                } },
-                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn(), captureDegradation: vi.fn() } },
-            ],
-        });
-        stopServer = startPmdApiServer(TestBed.inject(HttpTestingController), respond).stop;
-        const root: HTMLElement = ui.fixture.nativeElement;
-        const hudDock = mountDock();
-        await ui.store.loadForView();
-        // The slot view hands over my deed and opens the door.
-        ui.store.setPlotTarget({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: true });
-        ui.store.setInsideHouse(true);
-        ui.fixture.detectChanges();
-        hudDock.sync();
-        const dock = Array.from(hudDock.root.querySelectorAll('.dock-button')).map(button => button.textContent?.trim());
-        // Nobody lives on a lot: Decorate is the house's one dock item.
-        expect(dock).toEqual(['[F] story.home.editor.action.decorate']);
-        expect(hudDock.root.querySelectorAll('.hud-dock-item')).toHaveLength(1);
-
-        ui.press(ui.bindings.keysFor(INPUT_ACTIONS.HOME_EDITOR)[0]);
-        await vi.waitFor(() => expect(ui.store.open()).toBe(true));
-        ui.fixture.detectChanges();
-        expect(ui.store.plotMode()).toBe(true);
-        expect(root.querySelector('h2.title')?.textContent).toContain('story.home.plots.editor.title');
-        const tabs = Array.from(root.querySelectorAll('[role="tab"]')).map(tab => tab.textContent ?? '');
-        expect(tabs.some(text => text.includes('story.home.editor.tab.swatches'))).toBe(false);
-
-        // The same loop as at home: Down to the row, Enter to take it, arrows, Enter.
-        ui.press('ArrowDown');
-        ui.press('Enter');
-        expect(ui.store.heldFurnitureId()).toBe('crate');
-        const start = ui.store.cursor();
-        ui.press('ArrowDown');
-        ui.press('ArrowRight');
-        expect(ui.store.cursor()).toEqual({ x: start.x + 1, y: start.y + 1 });
-        ui.press('Enter');
-        await vi.waitFor(() => expect(puts).toHaveLength(1));
-        expect(puts[0]).toMatchObject({ baseVersion: 3, placed: [{ furnitureId: 'crate', x: start.x + 1, y: start.y + 1 }] });
-        await vi.waitFor(() => expect(ui.store.room()!.placed).toHaveLength(1));
-        // Nothing left the storeroom: placing on a deed transfers nothing.
-        expect(await ui.save.getStorage()).toEqual([{ itemId: 'crate', qty: 1, lockedQty: 0 }]);
-    });
-});
-
-/**
- * Friend-plot decorating in the docked 3D editor (doc 77 §4, C1; reverses
- * doc 58 §1.6). The toggle is offered on my deed's lot under the same switch
- * and device checks as at home, when the lot has its camp under it: the
- * docked view is the camp view in editor mode over the lot the store is
- * editing (doc 77 §2.1, A5; `camp-3d-editor-mode.spec.ts` shows it drawn).
- * A lot with no camp has no 3D editor surface, so no toggle, and the lot is
- * edited in 2D. A tap on the 3D yard is `home3dTap` over the same store, so
- * it is the plot's layout PUT, never a save write. MP-1 stays the store's: a
- * visitor with no deed of their own on screen has no editor, so no toggle
- * and no view.
- */
-describe('HomeEditorComponent — my friend plot in the docked 3D view (doc 77 §4, C1)', () => {
-    const SHIPPED_HOME_3D = BALANCE.home3dEnabled;
-    let stopServer: (() => void) | null = null;
-    afterEach(() => {
-        stopServer?.();
-        stopServer = null;
-        TestBed.inject(HttpTestingController).verify();
-        localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
-        (BALANCE as { home3dEnabled: boolean }).home3dEnabled = SHIPPED_HOME_3D;
-    });
-
-    async function standInLot(opts: { block?: Home3dDeviceBlock | null; visiting?: boolean; deed?: boolean; camp?: boolean } = {}) {
-        (BALANCE as { home3dEnabled: boolean }).home3dEnabled = true;
-        const puts: { placed: unknown[]; baseVersion: number }[] = [];
-        let version = 3;
-        let placed: unknown[] = [];
-        const row = () => ({
-            slot: 1, mayDecorate: true, placed, version, updatedAt: '2026-10-16T00:00:00Z',
-            owner: { userId: 5, teamName: 'Team 5', alias: 'Calm Eevee #5', aliasAvatar: 'Eevee', leaderSpecies: null, rankTier: 2 },
-        });
-        const respond = (request: HttpRequest<unknown>): PmdApiAnswer => {
-            if (request.method === 'PUT') {
-                const body = JSON.parse(String(request.serializeBody())) as { placed: unknown[]; baseVersion: number };
-                puts.push(body);
-                placed = body.placed;
-                version++;
-                return { status: 204 };
-            }
-            const empty = (slot: number) => ({ slot, owner: null, mayDecorate: false, placed: [], version: 0, updatedAt: '' });
-            return { body: { plots: [empty(0), row(), empty(2)], viewer: { isFriend: true, canBuy: false, ownedSlot: 1 } } };
-        };
-        const ui = await setup([{ itemId: 'crate', qty: 1 }], {
-            open: false,
-            providers: [
-                { provide: HOME_3D_DEVICE, useValue: vi.fn(() => opts.block ?? null) },
-                { provide: PmdAuthService, useValue: {
-                    user: signal({ id: 5 }), isSignedIn: signal(true), accountVersion: 1, renewSession: async () => false,
-                } },
-                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn(), captureDegradation: vi.fn() } },
-                ...(opts.visiting ? [{ provide: HomeVisitStore, useValue: {
-                    readOnly: () => true, notifyHomeChanged: vi.fn(), notifyPlotSaved: vi.fn(),
-                } }] : []),
-            ],
-        });
-        stopServer = startPmdApiServer(TestBed.inject(HttpTestingController), respond).stop;
-        const home3d = TestBed.inject(Home3dOverlayService);
-        home3d.setForced(true);
-        // The room scene's camp under the lot (`PlotScene.yardCampSource`), on a camp the 3D view draws.
-        if (opts.camp !== false) {
-            home3d.attachYardCamp({
-                facts: () => ({}) as PlotFacts,
-                frame: () => null,
-                garden: () => ({ yard: ui.store.room() ?? null, day: null }),
-            });
-        }
-        await ui.store.loadForView();
-        // What the slot view hands over: my deed, or (somebody else's slot) nothing.
-        ui.store.setPlotTarget(opts.deed === false ? null : { host: 328, hostName: 'Team 328', slot: 1, mayDecorate: true });
-        ui.store.setInsideHouse(true);
-        ui.fixture.detectChanges();
-        const root: HTMLElement = ui.fixture.nativeElement;
-        return { ...ui, home3d, root, puts, button: () => root.querySelector<HTMLButtonElement>('.view-3d') };
-    }
-
-    it('offers the toggle on my lot and opens the docked view on it, the lot as the room', async () => {
-        const ui = await standInLot();
-        await ui.store.openEditor();
-        ui.fixture.detectChanges();
-        expect(ui.store.plotMode()).toBe(true);
-        // A player who never chose gets 3D, as at home: the docked view is up.
-        expect(ui.home3d.isOpen()).toBe(true);
-        expect(ui.button()).not.toBeNull();
-        expect(ui.button()!.disabled).toBe(false);
-        // The docked copy is the editor on the same lot: what the 3D view draws.
-        const docked = TestBed.createComponent(HomeEditorComponent);
-        docked.componentRef.setInput('docked', true);
-        docked.detectChanges();
-        const dockedRoot: HTMLElement = docked.nativeElement;
-        expect(dockedRoot.querySelector('h2.title')?.textContent).toContain('story.home.plots.editor.title');
-        expect(ui.store.room()).toMatchObject({ id: EXTERIOR_ID, ...FRIEND_PLOT_LOT });
-        // No way to the 2D editor, by button or by key (the key's route, `dispatch`).
-        expect(dockedRoot.querySelector('.view-3d')).toBeNull();
-        expect(docked.componentInstance['show3d']()).toBe(false);
-        expect(ui.home3d.isOpen()).toBe(true);
-        expect(ui.store.plotMode()).toBe(true);
-        docked.destroy();
-    });
-
-    it('a lot with no camp under it offers no 3D: no toggle, and the lot is edited in 2D (doc 77 A5)', async () => {
-        const ui = await standInLot({ camp: false });
-        await ui.store.openEditor();
-        ui.fixture.detectChanges();
-        expect(ui.store.plotMode()).toBe(true);
-        expect(ui.home3d.dockedView()).toBe('none');
-        expect(ui.home3d.isOpen()).toBe(false);
-        expect(ui.button()).toBeNull();
-        expect(legendOf(ui.root).some(entry => entry.includes('story.home.editor.action.view-3d'))).toBe(false);
-        // The next room that has a view still opens in 3D.
-        expect(TestBed.inject(HomeRendererPreferenceService).renderer()).toBe('3d');
-    });
-
-    it('a tap on the 3D lot places through the plot write, never the save', async () => {
-        const ui = await standInLot();
-        await ui.store.openEditor();
-        ui.store.select('crate');
-        const placeHomeItem = vi.spyOn(ui.save, 'placeHomeItem');
-        const updateHome = vi.spyOn(ui.save, 'updateHome');
-        // The view's tap (`Home3dViewComponent.tap`): the pick under the pointer, then the store.
-        home3dTap(ui.store, () => ({ cell: { x: 2, y: 3 }, instanceId: null }), error => { throw error; });
-        await vi.waitFor(() => expect(ui.puts).toHaveLength(1));
-        expect(ui.puts[0]).toMatchObject({ baseVersion: 3, placed: [{ furnitureId: 'crate', x: 2, y: 3 }] });
-        await vi.waitFor(() => expect(ui.store.room()!.placed).toHaveLength(1));
-        expect(placeHomeItem).not.toHaveBeenCalled();
-        expect(updateHome).not.toHaveBeenCalled();
-        expect(await ui.save.getStorage()).toEqual([{ itemId: 'crate', qty: 1, lockedQty: 0 }]);
-    });
-
-    it('is disabled with its reason on a device that cannot draw 3D, on a lot as at home', async () => {
-        const ui = await standInLot({ block: 'no-webgl' });
-        await ui.store.openEditor();
-        ui.fixture.detectChanges();
-        expect(ui.home3d.isOpen()).toBe(false);
-        expect(ui.button()!.disabled).toBe(true);
-        expect(ui.root.querySelector('.view-reason')?.textContent?.trim()).toBe('story.home.editor.view-3d-off.no-webgl');
-    });
-
-    it('a visitor without the deed still gets no editor: no toggle, no 3D view (MP-1)', async () => {
-        const ui = await standInLot({ visiting: true, deed: false });
-        expect(await ui.store.openEditor()).toBe(false);
-        ui.fixture.detectChanges();
-        expect(ui.store.announcement()?.key).toBe('story.home.visit.read-only');
-        expect(ui.store.open()).toBe(false);
-        expect(ui.button()).toBeNull();
-        expect(ui.home3d.isOpen()).toBe(false);
-        expect(ui.puts).toEqual([]);
     });
 });
 

@@ -95,11 +95,6 @@ export interface Home3dYardArt {
     readonly houseModels?: readonly string[];
     /** How far behind the door line each of `houseModels` stands its origin, world units (`Home3dYardHouse.modelSetbacks`). */
     readonly houseSetbacks?: Readonly<Record<string, number>>;
-    /**
-     * A friend-plot slot's sign (doc 22 §6.4, `home3dLotSignArt`), standing
-     * where `shell.sign` puts it. Absent everywhere but a slot's view.
-     */
-    readonly sign?: Home3dImageArt | null;
 }
 
 /**
@@ -205,7 +200,7 @@ function freeHouseModel(model: THREE.Object3D): void {
     });
 }
 
-/** The sign's wood, where its picture has not arrived (or never will). */
+/** The camp's road sign's wood, where its picture has not arrived (or never will). */
 export const LOT_SIGN_TINT = 0x8a6a3e;
 
 /** What the room drew, by kind — the e2e probe's furniture count. */
@@ -530,8 +525,8 @@ export function home3dTurnKey(piece: Home3dPiece): string {
  *   (`crispCardEdges`), so its cut edge holds still as it turns.
  * - Every contact shadow is one soft instance of ONE mesh
  *   (`ContactShadows`), shown at every tier: every standing piece's
- *   (model, card or box, a floor piece never), the yard's house and a
- *   slot's sign, each over its drawn footprint (`contactBlobOver`, #4819).
+ *   (model, card or box, a floor piece never), the yard's house,
+ *   each over its drawn footprint (`contactBlobOver`, #4819).
  *
  * Pictures arrive asynchronously; a piece waits invisible for its own and
  * falls back to its tint if it never comes, as the 2D placeholder does.
@@ -558,7 +553,7 @@ export class Home3dRoom {
     private decalGround: Home3dDecalGround = { shadowed: false };
     /** What a wall panel hangs on: the back wall's occlusion (`buildWalls`); nothing in the yard, which has no wall. */
     private panelWall: Home3dPanelWall = { build: home3dPanelGeometry };
-    /** The town's tint in the yard (`setLightTint`), on the slot's unlit sign: white indoors. */
+    /** The town's tint in the yard (`setLightTint`): white indoors. */
     private readonly lightTint = new THREE.Color(0xffffff);
     /** The town's tint as given and its dusk, for the authored house (`setDuskMix`). */
     private lightHex = 0xffffff;
@@ -617,8 +612,6 @@ export class Home3dRoom {
     private houseSlot: HouseSlot | null = null;
     /** Is the house drawn see-through (`setHouseSeeThrough`)? */
     private houseFaded = false;
-    /** A friend-plot slot's sign: an unlit card facing the view plane, like a piece. */
-    private sign: { readonly mesh: THREE.Mesh; readonly material: THREE.MeshBasicMaterial; readonly w: number; readonly h: number; base: number } | null = null;
     /** The yard's veil bands over the grass (`buildYard`): see-through, drawn after the post chain's output (`afterOutput`). */
     private readonly veils: THREE.Mesh[] = [];
     private disposed = false;
@@ -674,8 +667,8 @@ export class Home3dRoom {
 
     /**
      * What the post chain's AO pass must not see (`stage-post.ts`, the
-     * camp's rule): the cut-out cards (pieces drawn as their picture, the
-     * slot's sign, a pictured house), the decals on the floor and the walls
+     * camp's rule): the cut-out cards (pieces drawn as their picture, a
+     * pictured house), the decals on the floor and the walls
      * (floor and wall pieces) and the window's glass and caster. A card
      * would read as a solid quad and leave a dark halo; a decal on a face
      * would lift it off that face.
@@ -683,7 +676,6 @@ export class Home3dRoom {
     hiddenFromAo(): THREE.Object3D[] {
         const hidden: THREE.Object3D[] = [];
         for (const { piece, mesh } of this.pieces.values()) if (piece.kind !== 'box') hidden.push(mesh);
-        if (this.sign) hidden.push(this.sign.mesh);
         // The yard's house while it stands as its picture (the facade or a pictured house); a model that came is solid.
         const house = this.houseSlot?.placeholder;
         if (house) hidden.push(house);
@@ -774,12 +766,6 @@ export class Home3dRoom {
         return !this.disposed && standing?.parent && standing.visible ? standing : null;
     }
 
-    /** A friend-plot slot's sign, where this view stands one; null elsewhere. */
-    signObject(): THREE.Object3D | null {
-        const mesh = this.sign?.mesh;
-        return !this.disposed && mesh?.parent && mesh.visible ? mesh : null;
-    }
-
     /** The highlighted piece's id, if it is drawn — for a spec and the probe. */
     highlightedPiece(): string | null {
         const id = this.highlighted;
@@ -852,8 +838,8 @@ export class Home3dRoom {
      * (`home3dModelBlob`), under the middle of its visible base at its
      * holder's height, so a model centered on a deep footprint or set back
      * against a wall never stands behind its shadow (owner 2026-11-23: "some
-     * plants / pot floats in the air it seems"). The yard's house and a
-     * slot's sign stand on theirs too. Run whenever a piece, a model or the
+     * plants / pot floats in the air it seems"). The yard's house
+     * stands on its own too. Run whenever a piece, a model or the
      * house comes or goes.
      */
     private layShadows(): void {
@@ -869,8 +855,6 @@ export class Home3dRoom {
         });
         const house = this.houseFootprint();
         if (house) footprints.push(house);
-        const sign = this.sign;
-        if (sign) footprints.push(contactFootprintFlat(sign.mesh.position.x, 0, sign.mesh.position.z, sign.w));
         this.shadows.set(footprints.map(footprint => contactBlobOver({ ...footprint, y: footprint.y + HOME_3D.floorLift.shadow })));
     }
 
@@ -1201,7 +1185,6 @@ export class Home3dRoom {
      */
     faceView(yaw: number): void {
         for (const { mesh } of this.cards) mesh.rotation.y = yaw;
-        if (this.sign) this.sign.mesh.rotation.y = yaw;
     }
 
     /**
@@ -1233,8 +1216,7 @@ export class Home3dRoom {
 
     /**
      * The colour of the town's light, for what is still drawn unlit: the
-     * slot's sign (a multiply, the way the 2D plot grades its actors) and
-     * the authored house's paired facade. The pieces are lit, so the yard's
+     * authored house's paired facade. The pieces are lit, so the yard's
      * night reaches them through the scene's lights, which carry this tint,
      * and never a second time here. White leaves them be.
      */
@@ -1242,7 +1224,6 @@ export class Home3dRoom {
         this.lightTint.set(colour);
         this.lightHex = colour;
         for (const visual of this.pieces.values()) this.tintPiece(visual);
-        this.tintSign();
         this.house?.setLight(colour, this.duskMix);
     }
 
@@ -1365,17 +1346,6 @@ export class Home3dRoom {
         this.layShadows();
     }
 
-    /**
-     * The top of a friend-plot slot's sign, world units, where the view
-     * stands its words; null without one, and until its picture is drawn.
-     */
-    lotSignTop(): { readonly x: number; readonly y: number; readonly z: number } | null {
-        const sign = this.shell.outdoors ? this.sign : null;
-        if (!sign?.mesh.visible) return null;
-        const { x, z } = sign.mesh.position;
-        return { x, y: sign.h, z };
-    }
-
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
@@ -1416,7 +1386,6 @@ export class Home3dRoom {
         this.pieces.clear();
         this.standing = null;
         this.house = null;
-        this.sign = null;
     }
 
     /**
@@ -1507,7 +1476,6 @@ export class Home3dRoom {
             this.veils.push(veilMesh);
             this.group.add(veilMesh);
         }
-        this.buildLotSign(shell, yard?.sign ?? null);
         const house = yard?.house ?? null;
         const models = yard?.houseModels ?? [];
         if (!shell.house || (!house && !models.length)) return;
@@ -1539,45 +1507,6 @@ export class Home3dRoom {
                 () => undefined,
             );
         }
-    }
-
-    /**
-     * A slot's sign: one card, its bottom edge on its point, turned to the
-     * view plane with the pieces and graded by the town's light as they are.
-     * Invisible until its picture is in; the wood's colour if it never comes.
-     */
-    private buildLotSign(shell: Home3dYardShell, art: Home3dImageArt | null): void {
-        if (!shell.sign || !art) return;
-        const { x, z, w, h } = shell.sign;
-        const material = new THREE.MeshBasicMaterial({ color: 0xffffff, alphaTest: PIECE_ALPHA_TEST, side: THREE.DoubleSide });
-        const geometry = new THREE.PlaneGeometry(w, h);
-        geometry.translate(0, h / 2, 0);
-        const mesh = new THREE.Mesh(geometry, material);
-        mesh.name = 'home-3d-lot-sign';
-        mesh.position.set(x, 0, z);
-        mesh.visible = false;
-        this.group.add(mesh);
-        const sign = { mesh, material, w, h, base: 0xffffff };
-        this.sign = sign;
-        this.tintSign();
-        void this.textures.load(art).then(
-            texture => {
-                if (this.disposed) return;
-                material.map = texture;
-                material.needsUpdate = true;
-                mesh.visible = true;
-            },
-            () => {
-                if (this.disposed) return;
-                sign.base = LOT_SIGN_TINT;
-                this.tintSign();
-                mesh.visible = true;
-            },
-        );
-    }
-
-    private tintSign(): void {
-        if (this.sign) this.sign.material.color.set(this.sign.base).multiply(this.lightTint);
     }
 
     private groundPlane(name: string, rect: Home3dGroundRect, lift: number, material: THREE.Material): THREE.Mesh {

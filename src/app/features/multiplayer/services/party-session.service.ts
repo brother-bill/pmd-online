@@ -281,7 +281,6 @@ import type {
     PartyInviteReply,
     PartyInviteReplyPayload,
     PartyWhereabouts,
-    PlotDirtyPayload,
     GardenWaterPayload,
     RunStartPayload,
     ExclusiveSetPayload,
@@ -301,7 +300,6 @@ import {
     parseMissionPlanResponse,
     parsePartyInvite,
     parsePartyInviteReply,
-    parsePlotDirty,
     parseGardenWater,
     parseExclusiveSetMessage,
     parsePresence,
@@ -1603,11 +1601,6 @@ export class PartySessionService {
      */
     onHomeSnap?: (payload: unknown, fromPeerId: string) => void;
     /**
-     * A visitor saved their friend plot beside my home (doc 22 §6.4). Parsed
-     * before it gets here; it is a cue to re-read, never anything to draw.
-     */
-    onPlotDirty?: (payload: PlotDirtyPayload, fromPeerId: string) => void;
-    /**
      * A visitor watered a flower on my plot (v2, doc 31 §2.4). Parsed before
      * it gets here; it is a request the owner may grant, never a write.
      */
@@ -1741,7 +1734,6 @@ export class PartySessionService {
     private sendTableSnapAction?: (payload: TableSnapshot, to: string) => void;
     private sendKitchenAction?: (message: KitchenMessage, to?: string) => void;
     private sendHomeSnapAction?: (payload: HomeSnapshot, to: string) => void;
-    private sendPlotDirtyAction?: (payload: PlotDirtyPayload, to: string) => void;
     private sendGardenWaterAction?: (payload: GardenWaterPayload, to: string) => void;
     private sendRoomSyncAction?: (payload: RoomSyncWire, to?: string) => void;
     private sendExclusiveSetAction?: (payload: ExclusiveSetPayload, to?: string) => void;
@@ -2380,18 +2372,10 @@ export class PartySessionService {
         homeSnap.onMessage = (payload, context) => {
             if (isCurrentRoom()) this.onHomeSnap?.(payload, context.peerId);
         };
-        // Friend plots (doc 22 §6.4): a deed holder's "I saved" to the ONE
-        // host they are visiting. Party room only — the world room never
-        // makes this action, and `WORLD_ACTIONS` does not list it.
-        const plotDirty = makeAction<PlotDirtyPayload>(PLOT_DIRTY_ACTION);
-        this.sendPlotDirtyAction = (payload, to) => void plotDirty.send(payload, { target: to });
-        plotDirty.onMessage = (payload, context) => {
-            if (!isCurrentRoom()) return;
-            const hint = parsePlotDirty(payload);
-            if (hint) this.onPlotDirty?.(hint, context.peerId);
-        };
+        // An older client's friend plot (`PLOT_DIRTY_ACTION`): dropped unread.
+        makeAction<never>(PLOT_DIRTY_ACTION).onMessage = () => undefined;
         // A friend's water (v2): a visitor's request to the ONE owner whose
-        // plot they stand on. Party room only, like `plotDirty`.
+        // plot they stand on. Party room only.
         const gardenWater = makeAction<GardenWaterPayload>(GARDEN_WATER_ACTION);
         this.sendGardenWaterAction = (payload, to) => void gardenWater.send(payload, { target: to });
         gardenWater.onMessage = (payload, context) => {
@@ -2412,8 +2396,8 @@ export class PartySessionService {
             if (message) this.onRoomSync?.(message, context.peerId);
         };
         // The exclusive set (EX-1e, doc 88 §3 Co-op): broadcast on change,
-        // targeted to a peer as it joins (`onPeerJoin`). Party room only, like
-        // `plotDirty`: the world room never makes this action.
+        // targeted to a peer as it joins (`onPeerJoin`). Party room only:
+        // the world room never makes this action.
         const exclusiveSet = makeAction<ExclusiveSetPayload>(EXCLUSIVE_SET_ACTION);
         this.sendExclusiveSetAction = (payload, to) =>
             void (to === undefined ? exclusiveSet.send(payload) : exclusiveSet.send(payload, { target: to }));
@@ -2671,7 +2655,6 @@ export class PartySessionService {
         this.sendStoryPackAction = undefined;
         if (room) this.onStorySessionLeave?.();
         this.sendHomeSnapAction = undefined;
-        this.sendPlotDirtyAction = undefined;
         this.sendGardenWaterAction = undefined;
         this.sendRoomSyncAction = undefined;
         this.sendExclusiveSetAction = undefined;
@@ -3934,11 +3917,6 @@ export class PartySessionService {
      */
     sendHomeSnap(snapshot: HomeSnapshot, toPeerId: string): void {
         this.sendHomeSnapAction?.(snapshot, toPeerId);
-    }
-
-    /** Deed holder → the live host: my plot changed, re-read it (doc 22 §6.4). */
-    sendPlotDirty(payload: PlotDirtyPayload, toPeerId: string): void {
-        this.sendPlotDirtyAction?.(payload, toPeerId);
     }
 
     /**

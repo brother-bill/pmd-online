@@ -135,11 +135,9 @@ describe('home-visit dialog accessible name', () => {
 });
 
 /**
- * The Friends tab (doc 19 §4) against the REAL FriendsService and the REAL
- * FriendPlotsService (My deeds), both over the app's HttpClient: a small
- * api-time answers `/pmd/friends*` (the canonical lists, the canonical
- * routes, real 204s), `/pmd/plots` and `/pmd/homes/…/plots`
- * (`startPmdApiServer`). A test that holds a request stops it and answers
+ * The Friends tab (doc 19 §4) against the REAL FriendsService over the app's
+ * HttpClient: a small api-time answers `/pmd/friends*` (the canonical lists,
+ * the canonical routes, real 204s) (`startPmdApiServer`). A test that holds a request stops it and answers
  * that one by hand (`sentPmdApi`).
  */
 describe('home-visit dialog Friends tab', () => {
@@ -164,7 +162,6 @@ describe('home-visit dialog Friends tab', () => {
     let peers: ReturnType<typeof signal<unknown[]>>;
     let visit: ReturnType<typeof signal<unknown>>;
     let closed: unknown[];
-    let deeds: unknown[];
     let http: HttpTestingController;
     /** Every request api-time answered, in order (HttpClient's, as it went over the wire). */
     let requests: HttpRequest<unknown>[];
@@ -182,11 +179,8 @@ describe('home-visit dialog Friends tab', () => {
             ? { body: { incoming: lists.incoming, outgoing: lists.outgoing } }
             : { body: { friends: lists.friends } };
     };
-    /** …and for the plot routes: real 204s for a write, my deed list for a read. */
     const api: PmdApiResponder = request => {
         if (request.url.startsWith(base)) return friendsApi(request);
-        if (request.method !== 'GET') return { status: 204 };
-        if (request.url.endsWith('/pmd/plots/mine')) return { body: { deeds, refunds: [] } };
         throw new Error(`unexpected ${request.method} ${request.url}`);
     };
     const serveApi = () => { stopApi = startPmdApiServer(http, api, requests).stop; };
@@ -212,7 +206,6 @@ describe('home-visit dialog Friends tab', () => {
     const isFriends = (request: HttpRequest<unknown>) => request.url.startsWith(base);
     /** The friends DELETEs sent, by URL. */
     const deletes = () => requests.filter(request => isFriends(request) && request.method === 'DELETE').map(request => request.urlWithParams);
-    const plotDeletes = () => requests.filter(request => !isFriends(request) && request.method === 'DELETE');
     /** The friends mutation sent as `method url`, if one was. */
     const sentTo = (method: string, url: string) =>
         requests.find(request => request.method === method && request.urlWithParams === url);
@@ -243,7 +236,6 @@ describe('home-visit dialog Friends tab', () => {
         directory = [];
         peers = signal([]);
         visit = signal(null);
-        deeds = [];
         requests = [];
         friendReads = 'lists';
         mutationAnswers = [];
@@ -300,7 +292,7 @@ describe('home-visit dialog Friends tab', () => {
         TestBed.resetTestingModule();
     });
 
-    it('is a real tab with requests to me, friends, then requests from me — and My deeds under it', async () => {
+    it('is a real tab with requests to me, friends and then requests from me', async () => {
         open();
         await settle();
         expect(tab('friends')).toBeTruthy();
@@ -315,11 +307,6 @@ describe('home-visit dialog Friends tab', () => {
         ]);
         // Waiting on someone else: focusable in the list, but not an action.
         expect(cards()[2].getAttribute('aria-disabled')).toBe('true');
-        const slot = q('[data-slot="my-deeds"]')!;
-        expect(slot.getAttribute('aria-labelledby')).toBe('pmd-visit-deeds-title');
-        expect(q('#pmd-visit-deeds-title')!.textContent!.trim()).toBe('story.home.plots.deeds.title');
-        // A verified empty list says how to get a deed, not nothing.
-        expect(slot.querySelector('.deed-list')!.textContent!.trim()).toBe('story.home.plots.deeds.none');
     });
 
     /**
@@ -360,108 +347,6 @@ describe('home-visit dialog Friends tab', () => {
         expect(cards()[2].querySelector('.card-detail')!.textContent!.trim()).toBe('Glaceon · story.home.visit.friends.friend');
         expect(cards()[0].textContent!.trim()).toMatch(/^Team 2\b/);
         expect(qa('.rows .card-portrait [tabindex], .rows .card-portrait button')).toHaveLength(0);
-    });
-
-    describe('My deeds', () => {
-        /** The home routes' base in a spec: `apiBase()`, the environment's `/api`. */
-        const plotsBase = '/api/pmd';
-        let answer: { resolve: (value: boolean) => void };
-        let confirm: ReturnType<typeof vi.spyOn>;
-        const deedButtons = (index: number) => [...qa('.deed')[index].querySelectorAll<HTMLElement>('button')];
-
-        beforeEach(() => {
-            deeds = [
-                { host: card(328), slot: 1, mayDecorate: true, placed: [], version: 0 },
-                { host: card(7), slot: 0, mayDecorate: false, placed: [{ instanceId: 'a', furnitureId: 'crate', x: 1, y: 1, rot: 0, layer: 'object' }], version: 4 },
-            ];
-            confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockImplementation(
-                () => new Promise<boolean>(resolve => { answer = { resolve }; }),
-            );
-        });
-
-        it('lists each deed by host, slot and permission, with three named actions', async () => {
-            open();
-            await settle();
-            await friendsTab();
-            const rows = qa('.deed');
-            expect(rows.map(row => row.querySelector('.deed-name')!.textContent!.trim())).toEqual([
-                'story.home.plots.deeds.row|Team 328|2',
-                'story.home.plots.deeds.row|Team 7|1',
-            ]);
-            expect(rows.map(row => row.querySelector('.deed-detail')!.textContent!.trim())).toEqual([
-                'story.home.plots.deeds.decorate-on',
-                'story.home.plots.deeds.decorate-off',
-            ]);
-            expect(rows[0].querySelector('[role="group"]')!.getAttribute('aria-label')).toBe('story.home.plots.deeds.row|Team 328|2');
-            expect(deedButtons(0).map(button => button.getAttribute('aria-label'))).toEqual([
-                'story.home.plots.visit.name|Team 328|2',
-                'story.home.plots.pack-up.name|Team 328|2',
-                'story.home.plots.give-up.name|Team 328|2',
-            ]);
-        });
-
-        it('Visit walks into the host\'s home, arriving at my own sign', async () => {
-            open();
-            await settle();
-            await friendsTab();
-            deedButtons(0)[0].click();
-            await settle();
-            expect(closed).toEqual([{ kind: 'async', userId: '328', teamName: 'Team 328', plotSlot: 1 }]);
-        });
-
-        it('Pack up asks first, then writes an empty layout at the deed\'s version', async () => {
-            open();
-            await settle();
-            await friendsTab();
-            deedButtons(1)[1].click();
-            await settle();
-            expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
-                title: 'story.home.plots.pack-up.title', defaultTo: 'cancel',
-            }));
-            answer.resolve(true);
-            await settle();
-            expect(requests.map(request => ({
-                url: request.urlWithParams, method: request.method, body: request.serializeBody(),
-            }))).toContainEqual({
-                url: `${plotsBase}/homes/7/plots/0/layout`, method: 'PUT', body: JSON.stringify({ placed: [], baseVersion: 4 }),
-            });
-            expect(notice()).toBe('story.home.plots.done.packed');
-        });
-
-        it('Pack up on an empty plot says so and sends nothing', async () => {
-            open();
-            await settle();
-            await friendsTab();
-            deedButtons(0)[1].click();
-            await settle();
-            expect(confirm).not.toHaveBeenCalled();
-            expect(notice()).toBe('story.home.plots.pack-up.empty|Team 328|2');
-        });
-
-        it('Give up warns there is no refund; Cancel sends nothing, confirm DELETEs the deed', async () => {
-            open();
-            await settle();
-            await friendsTab();
-            deedButtons(0)[2].click();
-            await settle();
-            expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
-                title: 'story.home.plots.give-up.title',
-                body: 'story.home.plots.give-up.body|Team 328|2',
-                defaultTo: 'cancel',
-            }));
-            answer.resolve(false);
-            await settle();
-            expect(plotDeletes()).toEqual([]);
-            expect(deletes()).toEqual([]);
-            deeds = [deeds[1]];
-            deedButtons(0)[2].click();
-            await settle();
-            answer.resolve(true);
-            await settle();
-            expect(plotDeletes().map(request => request.urlWithParams)).toEqual([`${plotsBase}/homes/328/plots/1/deed`]);
-            expect(notice()).toBe('story.home.plots.done.given-up');
-            expect(qa('.deed')).toHaveLength(1);
-        });
     });
 
     it('walks into a friend\'s home by account id, through the async visit target', async () => {
@@ -853,7 +738,7 @@ describe('home-visit dialog Friends tab', () => {
         signedIn.set(true);
         user.set({ id: 1 });
         version.update(value => value + 1);
-        // Every pending read fails together: the friend lists AND the deeds.
+        // Every pending read fails together.
         // Nothing answers them until they fail.
         stopApi?.();
         open();
@@ -862,16 +747,12 @@ describe('home-visit dialog Friends tab', () => {
         const held = [
             await sentPmdApi(http, 'GET', base),
             await sentPmdApi(http, 'GET', `${base}/requests`),
-            await sentPmdApi(http, 'GET', '/api/pmd/plots/mine'),
         ];
         expect(q('.row.empty')!.textContent!.trim()).toBe('story.home.visit.friends.loading');
-        expect(q('.deeds .quiet')!.textContent!.trim()).toBe('story.home.plots.deeds.loading');
         held.forEach(failPmdRequestOffline);
         serveApi();
         await settle();
         expect(q('.row.empty')!.textContent!.trim()).toBe('story.friends.outcome.offline');
-        expect(q('.deeds .quiet')!.textContent!.trim()).toBe('story.home.plots.outcome.offline');
-        expect(q('.deeds-retry')).toBeTruthy();
 
         lists = { friends: [], incoming: [], outgoing: [] };
         q('.retry')!.click();
@@ -1049,9 +930,8 @@ describe('home-visit dialog Friends tab', () => {
             expect(q('.tab-panel')!.hasAttribute('role')).toBe(false);
             expect(q('.tab-panel')!.hasAttribute('aria-labelledby')).toBe(false);
             expect(q('fieldset.visibility')).toBeNull();
-            // The same list, in the same order, with My deeds under it.
+            // The same list, in the same order.
             expect(cards().map(node => node.querySelector('.card-name')!.textContent!.trim())).toEqual(['Team 2', 'Team 328', 'Team 3']);
-            expect(q('[data-slot="my-deeds"]')).not.toBeNull();
             expect(qa('[role="status"]')).toHaveLength(1);
         });
 

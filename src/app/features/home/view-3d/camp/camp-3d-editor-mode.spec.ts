@@ -415,15 +415,6 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             expect(canvas.getAttribute('aria-label')).toBe(empty);
         });
 
-        it("a deed's lot is named by its sign, as the room editor view names it", async () => {
-            const source = editorYardSource();
-            rig = await renderCamp3dView({ translation: enTranslation(), editorSource: source });
-            rig.editor.plotMode.set(true);
-            rig.sceneLot.set({ slot: 1, sold: true, holder: 'Team Spark' });
-            await rig.settle();
-            expect(rig.el.querySelector('canvas')!.getAttribute('aria-label')).toMatch(/^Plot 2 in three dimensions, 6 by 5 squares\. Its sign reads “.*Team Spark.*”\./);
-        });
-
         it("describes the editor's keys and the turns, and lists them in aria-keyshortcuts, from the bindings", async () => {
             const r = await editing(enTranslation());
             const canvas = r.el.querySelector('canvas')!;

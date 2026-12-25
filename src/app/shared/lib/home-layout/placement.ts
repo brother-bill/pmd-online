@@ -601,9 +601,8 @@ export interface PlacementContext {
     /** Editing an existing instance: it does not block or count against itself. */
     movingInstanceId?: string;
     /**
-     * The bucket's cap when it is not the tier's: a friend plot holds
-     * `FRIEND_PLOT_CONFIG.maxPlacedPerPlot` whatever the host's tier is
-     * (doc 22 §6.4). Absent means the room's own (`roomSlotCap`): the
+     * The bucket's cap when it is not the tier's: given by the
+     * caller. Absent means the room's own (`roomSlotCap`): the
      * tier's indoors, `exteriorSlotCap` over the yard's size outdoors.
      */
     cap?: number;

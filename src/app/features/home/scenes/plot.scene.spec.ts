@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlotScene, padStandsUp } from './plot.scene';
-import { ROOM_ORIGIN } from './room-map';
 import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 import { GROUND_TIMBER } from '../../../core/scenes/district-kit/district-ground-surfaces';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
@@ -174,7 +173,7 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
             watchYardPieces: vi.fn(),
             watchYardDoor: vi.fn(),
             createCampScenery: vi.fn(async () => undefined),
-            loadFriendPlots: vi.fn(async () => undefined),
+            plotRefunds: { refresh: vi.fn(async () => undefined) },
             saySettledLine: vi.fn(async () => undefined),
             // The Escape menu's Friends list: no visit owed here.
             visitRequests: { setDoor: () => () => undefined, takeOwed: () => null },
@@ -333,23 +332,6 @@ describe('the outdoor plot and the camp 3D view', () => {
             expect(f.player.inputYaw).toBe(0.4);
         });
 
-        it("passes it for a slot's lot camp too (attachLotCamp3d), and 0 again once that view closes", () => {
-            const open = { now: true };
-            const f = yawFixture(true, { roomScene: true });
-            Object.assign(f.camp3dWalk, { isOpen: () => open.now });
-            const camp = { terrainId: 'forest', painting: { key: 'below-forest', image: null, w: 640, h: 480 }, door: { x: 312, y: 200 } };
-            Object.assign(f.scene, {
-                lotView: () => ({ slot: 1, room: { id: 'exterior', w: 9, h: 9, placed: [] }, sold: true, operation: 0, camp }),
-                sceneLoading: { holdReveal: vi.fn() },
-            });
-            expect(Reflect.get(PlotScene.prototype, 'attachLotCamp3d').call(f.scene)).toBe(true);
-            f.sync();
-            expect(f.player.inputYaw).toBe(0.4);
-            open.now = false;
-            f.sync();
-            expect(f.player.inputYaw).toBe(0);
-        });
-
         it('does nothing with no walker yet', () => {
             const f = yawFixture(true);
             Object.assign(f.scene, { player: undefined });
@@ -393,7 +375,6 @@ describe('the outdoor plot and the camp 3D view', () => {
                 interiorOpen: opts.houseOpen ?? false,
                 houseSet: opts.houseOpen ? {} : undefined,
                 viewRoom: () => opts.shown ?? room,
-                lotView: () => null,
                 houseOrigin: { x: 0, y: 0 },
                 yardOrigin: YARD_ORIGIN,
                 yardSet: {},
@@ -521,24 +502,6 @@ describe('the outdoor plot and the camp 3D view', () => {
             f.arriveAt({ x: YARD_ORIGIN.x + 2.5 * CELL, y: YARD_ORIGIN.y + 2.5 * CELL });
             expect(f.walk().active).toBe(false);
             expect(f.dispatch).not.toHaveBeenCalled();
-        });
-
-        it("a slot's lot camp walks the room's walker: the camp's point shifted back into the room's world (attachLotCamp3d)", () => {
-            const f = tapFixture({ roomScene: true });
-            const camp = { terrainId: 'forest', painting: { key: 'below-forest', image: null, w: 640, h: 480 }, door: { x: 312, y: 200 } };
-            const lotRoom = { id: 'exterior', w: 9, h: 9, placed: [] };
-            Object.assign(f.scene, {
-                lotView: () => ({ slot: 1, room: lotRoom, sold: true, operation: 0, camp }),
-                lotRoom: () => lotRoom,
-                sceneLoading: { holdReveal: vi.fn() },
-            });
-            expect(Reflect.get(PlotScene.prototype, 'attachLotCamp3d').call(f.scene)).toBe(true);
-            const [source] = f.camp3dWalk.attachSource.mock.calls[0] as unknown as [CampSource];
-            source.tap?.({ point: { x: 312, y: 200 }, piece: null });
-            // The base's door is the lot's centre cell: (4, 4) of a 9 x 9 lot, its centre in the room's world.
-            const destination = f.walk().destination!;
-            expect(Math.floor((destination.x - ROOM_ORIGIN.x) / CELL)).toBe(4);
-            expect(Math.floor((destination.y - ROOM_ORIGIN.y) / CELL)).toBe(4);
         });
 
         it("in a room, a tap on the floor walks to the point under it, an owner's or a visitor's, and aims no cursor", () => {
@@ -752,14 +715,13 @@ describe('the outdoor plot and the camp 3D view', () => {
             const detachYard = vi.fn();
             const home3d = { attachYardCamp: vi.fn((_source: unknown) => detachYard), isOpen: () => false };
             const yard = { id: 'yard', w: 5, h: 5, placed: [] };
-            const state = { open: true, room: yard as { id: string; w: number; h: number; placed: unknown[] } | undefined, plotMode: false };
+            const state = { open: true, room: yard as { id: string; w: number; h: number; placed: unknown[] } | undefined };
             const facts = 'facts' in opts ? opts.facts : { terrainId: 'forest', yard };
             Object.assign(f.scene, {
                 home3d,
-                editor: { open: () => state.open, room: () => state.room, plotMode: () => state.plotMode, tier: () => 1, forgetWhenClosed: vi.fn() },
+                editor: { open: () => state.open, room: () => state.room, tier: () => 1, forgetWhenClosed: vi.fn() },
                 visits: { readOnly: () => false },
                 viewTerrain: () => terrainFor('forest'),
-                lotView: () => null,
                 yardCampFacts: vi.fn(() => facts),
                 gardenDay: '2026-11-20',
                 departing: false,
@@ -844,42 +806,6 @@ describe('the outdoor plot and the camp 3D view', () => {
             expect(f.home3d.attachYardCamp).not.toHaveBeenCalled();
         });
 
-        it("on a deed holder's lot, hands the lot's camp over the store's working copy", () => {
-            const f = yardCampFixture();
-            const camp = { terrainId: 'forest', painting: { key: 'below-forest', image: null, w: 640, h: 480 }, door: { x: 312, y: 200 } };
-            const lotRoom = { id: 'yard', w: 9, h: 9, placed: [] };
-            const working = { id: 'yard', w: 9, h: 9, placed: [{ instanceId: 'a', furnitureId: 'campfire', x: 1, y: 1, rot: 0, layer: 'object' }] };
-            Object.assign(f.scene, {
-                lotView: () => ({ slot: 1, room: lotRoom, sold: true, operation: 0, camp }),
-                lotRoom: () => lotRoom,
-                lotCampHouse: () => null,
-            });
-            f.state.plotMode = true;
-            f.state.room = working;
-            f.sync();
-            const source = f.attached();
-            const facts = source.facts() as { yard: unknown; terrainId: string; house: unknown };
-            expect(facts).toMatchObject({ terrainId: 'forest', house: null });
-            expect(facts.yard).toBe(working);
-            expect(source.frame()).toBeNull();
-            expect(source.garden()).toEqual({ yard: working, day: null });
-            // The owner's yard facts are never read on a lot.
-            expect(Reflect.get(f.scene, 'yardCampFacts')).not.toHaveBeenCalled();
-            // Before the store holds the lot, the lot as read.
-            f.state.plotMode = false;
-            expect((source.facts() as { yard: unknown }).yard).toBe(lotRoom);
-        });
-
-        it("a lot entered without a camp, or from a camp the 3D view does not draw, hands nothing", () => {
-            const f = yardCampFixture({ pilot: [] });
-            const camp = { terrainId: 'forest', painting: { key: 'k', image: null, w: 1, h: 1 }, door: { x: 0, y: 0 } };
-            Object.assign(f.scene, { lotView: () => ({ slot: 1, sold: true, operation: 0, camp }) });
-            f.sync();
-            Object.assign(f.scene, { lotView: () => ({ slot: 1, sold: true, operation: 0 }) });
-            f.sync();
-            expect(f.home3d.attachYardCamp).not.toHaveBeenCalled();
-        });
-
         it('goes with the interior (teardownInterior: shutdown, a failed mount)', () => {
             const f = yardCampFixture();
             f.sync();
@@ -908,9 +834,7 @@ describe('the outdoor plot and the camp 3D view', () => {
                 walkRoom: () => undefined,
                 // The Decorate door's rules are decorate-entry.spec's.
                 roomDoor: () => ({ place: 'room', access: 'open' }),
-                attachLotCamp3d: () => false,
                 coverBefore3dLeaves: vi.fn(async () => {}),
-                leaveLotCamp3d: vi.fn(async () => {}),
                 fadeOut: vi.fn(async () => { throw failure; }),
                 suspendOutdoorLighting: vi.fn(),
             });
@@ -957,7 +881,6 @@ describe('the outdoor plot and the camp 3D view', () => {
             // The yard is held to its camp's limit (#6142), read off the ground on screen.
             terrains: { def: () => terrainFor('forest') },
             gardenDay: '2026-11-04',
-            friendPlots: { lot: () => null },
             cameras: { main: { scrollX: 160, scrollY: 120, width: 640, height: 360, _follow: sprite } },
         });
         // `chatBubbles` is the district's getter over its chat layer.
@@ -1029,7 +952,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             watchYardPieces: vi.fn(),
             watchYardDoor: vi.fn(),
             createCampScenery: vi.fn(async () => undefined),
-            loadFriendPlots: vi.fn(async () => undefined),
+            plotRefunds: { refresh: vi.fn(async () => undefined) },
             saySettledLine: vi.fn(async () => undefined),
             // The Escape menu's Friends list: no visit owed here.
             visitRequests: { setDoor: () => () => undefined, takeOwed: () => null },
@@ -1664,9 +1587,7 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
             atInnerDoor: () => null,
             atDoor: () => true,
             walkRoom: () => ({ id: 'main', w: 6, h: 6, placed: [] }),
-            lotView: () => null,
             roomDoor: () => door,
-            attachLotCamp3d: () => false,
             leaveYardCamp: vi.fn(),
             fadeOut: vi.fn(async () => undefined),
             suspendOutdoorLighting: vi.fn(),
@@ -1717,24 +1638,6 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
         expect(f.sceneLoading.begin).toHaveBeenCalledWith(Scenes.Plot, { cover: true });
         expect(f.home3dWalk.leaveRoom).not.toHaveBeenCalled();
         await expectGivenBackThenLeaves(f, failure);
-    });
-
-    it("a slot's camp view that never goes is waited for only HOME_3D_WALK.leaveViewMs", async () => {
-        vi.useFakeTimers();
-        const f = doorFixture();
-        Object.assign(f.scene, { detachCamp3d: vi.fn() });
-        f.camp3dWalk.leavePlot.mockImplementationOnce(() => new Promise<undefined>(() => undefined));
-        f.press();
-        await vi.advanceTimersByTimeAsync(HOME_3D_WALK.leaveViewMs - 1);
-        expect(f.reported).toEqual([]);
-        expect(f.scene.departing).toBe(true);
-        expect(f.scene.player.inputLocked).toBe(true);
-        await vi.advanceTimersByTimeAsync(1);
-        expect(f.reported).toHaveLength(1);
-        expect(f.reported[0]).toBeInstanceOf(DoorStepTimeout);
-        expect(f.reported[0]).toMatchObject({ step: 'Camp3dWalkService.leavePlot', ms: HOME_3D_WALK.leaveViewMs });
-        Object.assign(f.scene, { detachCamp3d: vi.fn() });
-        await expectGivenBackThenLeaves(f, f.reported[0]);
     });
 
     it('a handoff the scene manager refused gives the walker back too', async () => {

@@ -1,4 +1,4 @@
-import { addCounts, availableFurniture, loanHosts, loanedCounts, placedCounts } from './plot-loans';
+import { availableFurniture, loanHosts, loanedCounts } from './plot-loans';
 import type { LoanDeed } from './plot-loans';
 
 /**
@@ -43,14 +43,6 @@ describe('the furniture loan (doc 22 §6.4)', () => {
     it('never goes negative, and drops a row that reaches nothing', () => {
         // A piece sold while it stood on a friend's plot: the plot keeps it, the palette offers none.
         expect(availableFurniture(counts({ chair: 1 }), counts({ chair: 3 }))).toEqual(counts({}));
-    });
-
-    it('an editor counts its own deed from the working copy, every other deed from the list', () => {
-        const deeds = [deed(7, 0, 'chair'), deed(9, 1, 'chair', 'chair')];
-        const others = loanedCounts(deeds, { host: 9, slot: 1 });
-        expect(others).toEqual(counts({ chair: 1 }));
-        const working = placedCounts([{ furnitureId: 'chair' }, { furnitureId: 'lamp' }]);
-        expect(addCounts(others, working)).toEqual(counts({ chair: 2, lamp: 1 }));
     });
 
     it('says where a piece is, host by host, for the inventory line', () => {

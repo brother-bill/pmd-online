@@ -138,12 +138,10 @@ export class Home3dWalkService extends FullViewHost {
     private standing(): boolean {
         // The room the scene is drawing, not the editor's: for a visitor
         // that is the host's room, never their own (doc 58 §1.6). The yard
-        // stays 2D; a friend-plot slot's view is yard-shaped, and is the one
-        // outdoor room walk mode draws (read-only, doc 22 §6.4). A tent is a
+        // stays 2D. A tent is a
         // room (tier 0, `tentRoom()`): it walks in 3D like a cabin.
         const room = this.overlay.sceneRoom();
-        const indoorsOrLot = !!room && (!isOutdoorRoom(room) || this.overlay.sceneLot() !== null);
-        return indoorsOrLot && this.inside() && this.capable() && this.overlay.enabled()
+        return !!room && !isOutdoorRoom(room) && this.inside() && this.capable() && this.overlay.enabled()
             && !this.editor.open() && !this.overlay.isOpen() && !this.editorFirst();
     }
 
@@ -164,7 +162,7 @@ export class Home3dWalkService extends FullViewHost {
         return () => this.editorFirst.set(false);
     }
 
-    /** Called after the room has published its frame; never for the yard (a slot's view is not the yard). */
+    /** Called after the room has published its frame; never for the yard. */
     enterRoom(): void {
         if (this.pendingCarry !== null) {
             this.visitRenderer.set(this.pendingCarry);

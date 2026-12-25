@@ -1,6 +1,7 @@
 /**
- * The furniture loan (design doc 22 §6.4): what a deed holder's pieces on a
- * friend's plot do to their own inventory.
+ * The furniture loan (design doc 22 §6.4): what a player's pieces on the deed of
+ * a friend plot do to their own inventory. Nobody can buy or decorate a plot any
+ * more, but the server may still list a deed from before, with pieces on it.
  *
  * Nothing moves. Placing a piece on a deed transfers no item — the storeroom
  * and the bag keep it — and the server's deed list says where it stands. So
@@ -11,9 +12,8 @@
  * Placing at home IS a transfer (`SaveService.placeHomeItem` debits the
  * storeroom or the bag), so "owned − placed at home" is simply what the
  * storeroom and the bag hold; that is the `held` count every function here
- * takes. Pack up, evict and give up therefore need no credit at all: the
- * deed (or its pieces) leaves the server's list and the count comes back by
- * itself, which is what makes an eviction safe to run from the host's side.
+ * takes. So the end of a deed needs no credit at all: it
+ * leaves the server's list and the count comes back by itself.
  *
  * A PURE module: the deed list arrives from `GET /pmd/plots/mine` (or the
  * offline copy of it), and nothing here touches a save.
@@ -26,32 +26,13 @@ export interface LoanDeed {
     placed: readonly { furnitureId: string }[];
 }
 
-/** Which deed to leave out — the one an editor is holding a newer copy of. */
-export interface DeedRef {
-    host: number;
-    slot: number;
-}
-
-/** Pieces standing on deeds, by furniture id. `except` skips one deed. */
-export function loanedCounts(deeds: readonly LoanDeed[], except?: DeedRef): Map<string, number> {
+/** Pieces standing on deeds, by furniture id. */
+export function loanedCounts(deeds: readonly LoanDeed[]): Map<string, number> {
     const counts = new Map<string, number>();
     for (const deed of deeds) {
-        if (except && deed.host.userId === except.host && deed.slot === except.slot) continue;
         for (const item of deed.placed) counts.set(item.furnitureId, (counts.get(item.furnitureId) ?? 0) + 1);
     }
     return counts;
-}
-
-/** The same count for one placed list — an editor's working copy of its own deed. */
-export function placedCounts(placed: readonly { furnitureId: string }[]): Map<string, number> {
-    return loanedCounts([{ host: { userId: 0, name: '' }, slot: 0, placed }]);
-}
-
-/** Two count maps added together. */
-export function addCounts(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): Map<string, number> {
-    const sum = new Map(a);
-    for (const [id, n] of b) sum.set(id, (sum.get(id) ?? 0) + n);
-    return sum;
 }
 
 /**

@@ -42,7 +42,7 @@ import { houseModelGroundRect, type HouseModelFootprint } from '../lib/house-mod
  * the owner may put a crate on the porch. `plotPropColliders` is therefore
  * also the guard: it floods the camp from the arrival spawn and skips any
  * piece whose box would cut a route the bare camp has: the door, the sign,
- * a friend plot's sign, the road home. The piece is still drawn and still
+ * the road home. The piece is still drawn and still
  * the owner's; it just is not solid.
  */
 
@@ -141,8 +141,8 @@ export interface PlotPropColliderInput {
     /** Where the road from the square puts the walker down: the flood's start. */
     spawn: MapPoint;
     /**
-     * Walk-up points that must stay walk-up-able: the sign, a friend plot's
-     * signs, the pond. The door is always one. Each also keeps the spot one
+     * Walk-up points that must stay walk-up-able: the sign, the
+     * pond. The door is always one. Each also keeps the spot one
      * cell below it standable, which is where the game puts a walker that
      * arrives there (out of the house, back from a friend's plot).
      */

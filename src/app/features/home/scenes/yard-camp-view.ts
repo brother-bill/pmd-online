@@ -24,9 +24,6 @@ import { plotPropColliders } from './plot-prop-colliders';
  * its ground from (`PlotScene.yardOnCamp`), through `yardCampFacts`. Both
  * end in `campPlotFacts`, so the two cannot drift: what differs is only
  * where the map's numbers came from.
- *
- * A friend-plot slot's view has its own builder (`lotCampFacts`): a slot
- * is not the owner's yard and carries none of the camp's own pieces.
  */
 
 import { waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';

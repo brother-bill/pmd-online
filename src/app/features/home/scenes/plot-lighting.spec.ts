@@ -329,7 +329,7 @@ describe('plot lighting lifecycle', () => {
             yardOrigin: { x: 0, y: 0 }, yardSet: { destroy },
             refreshYardGeometry: () => { subject.yardOrigin = { x: 24, y: 48 }; subject.structure = subject.viewStructure(); },
             createStructure: vi.fn().mockResolvedValue(undefined), refreshYard: redraw,
-            refreshPropColliders: vi.fn(), followLivePlots: vi.fn(),
+            refreshPropColliders: vi.fn(),
             syncPickups: vi.fn(),
             yardSize: () => ({ w: 8, h: 4 }),
             crashReports: { reportRejection: () => vi.fn() },
@@ -433,7 +433,7 @@ describe('plot lighting lifecycle', () => {
             suspendOutdoorLighting: suspend, resumeOutdoorLighting: resume,
             scene: { isActive: () => true }, roomScene: false, player: { inputLocked: true },
             cameras: { main: { fadeIn: vi.fn() } }, editor: { setHouseDoor: vi.fn() },
-            visits: { readOnly: () => false }, houseOpen: true, interiorOpen: true, lotView: () => null,
+            visits: { readOnly: () => false }, houseOpen: true, interiorOpen: true,
             viewRoom: () => undefined, home3dWalk: { enterRoom: vi.fn(), willShow: () => false, whenDrawn: async () => undefined },
             attachCamp3d: vi.fn(),
         };

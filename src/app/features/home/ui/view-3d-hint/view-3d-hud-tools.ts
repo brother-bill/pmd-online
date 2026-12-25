@@ -8,12 +8,10 @@ export const PANEL_DECORATE = 'decorate';
 
 /** What the walking view knows of the house's HUD buttons, for its phone row. */
 export interface View3dHudToolsInput {
-    /** Residents is offered: inside the player's own house, never on a friend's lot. */
+    /** Residents is offered: inside the player's own house. */
     readonly residents: boolean;
     /** The house editor's entry (`HomeEditorStore.entry`): hidden draws no Decorate, blocked a refused one. */
     readonly decorate: DecorateEntry;
-    /** Whose lot it is, for a refusal that names them (`HomeEditorStore.plotTarget`). */
-    readonly team: string;
     /** A translation key's words. */
     readonly name: (key: string, params?: Record<string, string>) => string;
     /** The `aria-keyshortcuts` token for an action's first key, or null. */
@@ -42,7 +40,7 @@ export function view3dHudTools(input: View3dHudToolsInput): View3dCameraTool[] {
             name: input.name('story.home.editor.action.decorate'),
             shortcut: input.shortcut(INPUT_ACTIONS.HOME_EDITOR),
             refused: entry.kind === 'blocked',
-            reason: entry.kind === 'blocked' ? input.name(DECORATE_BLOCK_KEYS[entry.block], { team: input.team }) : null,
+            reason: entry.kind === 'blocked' ? input.name(DECORATE_BLOCK_KEYS[entry.block]) : null,
         });
     }
     return tools;

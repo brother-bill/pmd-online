@@ -1198,9 +1198,7 @@ export class Camp3dScene {
         const object = target.kind === 'house' ? this.props.houseObject()
             : target.kind === 'sign' ? this.props.signObject()
                 : target.kind === 'wares' ? this.props.wares
-                    // A slot's sign stands only in its own lot view (`Home3dScene`), never on the camp.
-                    : target.kind === 'lot' ? null
-                        : this.props.pickupObject(target.id);
+                    : this.props.pickupObject(target.id);
         return object ? [object] : [];
     }
 

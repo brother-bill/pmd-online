@@ -2,7 +2,7 @@ import { Injector } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
 import { HomeVisitStore } from '../services/home-visit.store';
-import { FriendPlotsService } from '../services/friend-plots.service';
+import { PlotRefundsService } from '../services/plot-refunds.service';
 import type { VisitTarget } from '../services/home-visit.store';
 import { HomeService } from '../services/home.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
@@ -59,7 +59,7 @@ function visitStore() {
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: HomeService, useValue: { buildMine: async () => null, fetchHome: async () => null } },
-            { provide: FriendPlotsService, useValue: { mineChanged: () => 0, viewerId: () => null, plots: async () => ({ ok: false }) } },
+            { provide: PlotRefundsService, useValue: { refresh: async () => undefined } },
             { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
         ],
     });
@@ -133,6 +133,7 @@ function plot() {
         watchYardPieces: vi.fn(),
         watchYardDoor: vi.fn(),
         createCampScenery: vi.fn(async () => undefined),
+        plotRefunds: { refresh: async () => undefined },
         crashReports: { reportRejection: () => () => undefined },
         // The camp's 3D view (ticket #3303): the pilot is dark, so the stage attaches nothing.
         camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), to3d: vi.fn() },

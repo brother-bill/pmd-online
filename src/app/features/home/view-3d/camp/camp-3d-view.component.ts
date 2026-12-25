@@ -170,8 +170,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  * chat log already reads the lines, and the canvas's name says the prompt.
  * The prompt is `app-view-3d-label`, the room's too: a HUD panel with the
  * key drawn for the player's device. The camp has one signpost, the road
- * sign, whose menu lists the friend-plot slots (owner 2026-11-24), so no
- * sign words float over the camp.
+ * sign, and no sign words float over the camp.
  *
  * A story plays here as it does in 2D (B3D-12): the plot's `CutsceneStage`
  * cast is in the frame and the scene draws it, and while the director's
@@ -235,7 +234,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  * - **Focus.** The canvas is ngx-ui's stage (`libGameStage`): in the tab
  *   order, its ring the library's, and focused once the camp is up.
  * - **Names.** The canvas is named for the yard as it stands (the room
- *   view's description, a deed's lot by its sign), described by the
+ *   view's description), described by the
  *   editor's keys and the turns, and `aria-keyshortcuts` lists them, all
  *   from the bindings.
  * - **Framing.** The camera frames the yard in what the docked palette
@@ -266,11 +265,6 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      *
      * - The framed area: the canvas less the docked palette's inset, which the
      *   overlay publishes. Measured, never seen.
-     *
-     * - A friend-plot slot's sign, its words over it as the 2D road paints them
-     *   (doc 76 P4), only while the leader is near and the prompt is not already
-     *   saying them. The canvas's name reads the prompt; this is the painted
-     *   words' visual twin, aria-hidden, never read a second time.
      *
      * - The yard piece the editor's cursor is on, over its top. The docked
      *   editor already says it (its "On:" line); this is that line's visual
@@ -361,8 +355,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      *   scrolls sideways instead of wrapping. Its px are real px through
      *   --view3d-px (the zoom's inverse, editing).
      *
-     * - The prompt and the slot signs are app-view-3d-label, which sizes and
-     *   draws itself.
+     * - The prompt is app-view-3d-label, which sizes and draws itself.
      *
      * - A speech bubble: the 2D camp's own (`app-pmd-speech-bubble`, light:
      *   navy on cream, well over 4.5:1, box and tail one outline).
@@ -584,7 +577,6 @@ export class Camp3dViewComponent implements OnInit {
         return view3dHudTools({
             residents: false,
             decorate: this.editor.entry(),
-            team: this.editor.plotTarget()?.hostName ?? '',
             name: (key, params) => this.t(key, params),
             shortcut: action => {
                 const key = this.bindings.keysFor(action)[0];
@@ -641,21 +633,13 @@ export class Camp3dViewComponent implements OnInit {
     /**
      * Editing, the canvas's name: the yard as it stands (the room editor
      * view's words, which change as the yard does and never with the
-     * camera), or a deed's lot by its sign. Nobody is home on the camp's
+     * camera). Nobody is home on the camp's
      * yard, so its residents are "none".
      */
     private readonly yardDescription = computed(() => {
         const room = this.editor.room();
         if (!room) return this.t('story.home.view3d.no-room');
         const pieces = home3dPieceList(room, (key, params) => this.t(key, params));
-        const lot = this.editor.plotMode() ? this.overlay.sceneLot() : null;
-        if (lot) {
-            const sign = !lot.sold
-                ? this.t('story.home.plots.sign.for-sale', { slot: lot.slot + 1 })
-                : lot.holder ? this.t('story.home.plots.sign.owned', { team: lot.holder }) : this.t('story.home.view3d.lot-sold');
-            const said = this.t('story.home.view3d.lot-description', { slot: lot.slot + 1, w: room.w, h: room.h, sign, pieces });
-            return lot.sold ? said : `${said} ${this.t('story.home.plots.sign.show-home')}`;
-        }
         return this.t('story.home.view3d.description', {
             room: this.roomName(room),
             w: room.w,

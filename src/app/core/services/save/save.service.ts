@@ -5085,8 +5085,7 @@ export class SaveService {
     }
 
     /**
-     * Credit a friend-plot refund (doc 22 §6.4: the host evicted us, or
-     * unfriended us) into carried Poké, once per server refund id.
+     * Credit a friend-plot refund (doc 22 §6.4: a deed of before ended) into carried Poké, once per server refund id.
      *
      * The claim and the credit run under one save-ownership barrier, claim
      * first, exactly like a Vault hand-off: a crash between the two loses

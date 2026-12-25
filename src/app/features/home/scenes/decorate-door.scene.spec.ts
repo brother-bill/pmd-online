@@ -25,7 +25,7 @@ const scene = PlotScene.prototype as unknown as {
     onDistrictCreate(): Promise<void>;
     shutDoorAfterReveal(stage: unknown): void;
     settleReturnSpot(): void;
-    roomDoor(edit?: { mayDecorate: boolean } | null): unknown;
+    roomDoor(): unknown;
 };
 
 /** An outdoor plot as `publishYardDoor` reads it: my own camp at tier 1 by default. */
@@ -80,20 +80,18 @@ describe('the yard\'s Decorate walks in through the house\'s door', () => {
             visitBusy: false,
             isUiCaptured: () => false,
             player: { sprite: { x: 412, y: 268 }, inputLocked: false, direction: 'up-left', heading: 140 },
-            friendPlots: { lot: { set: vi.fn() } },
             camp3dWalk: { framing: () => ({ stop: 2, dist: 9.5 }) },
             enterInterior: vi.fn(async function (this: { departing: boolean }) {
                 this.departing = true;
             }),
             ...over,
         });
-        return subject as typeof subject & { enterInterior: ReturnType<typeof vi.fn>; friendPlots: { lot: { set: ReturnType<typeof vi.fn> } } };
+        return subject as typeof subject & { enterInterior: ReturnType<typeof vi.fn> };
     }
 
-    it('the door, not a slot\'s sign: no slot view rides along, and the room is told to open on the Yard', async () => {
+    it('the room is told to open on the Yard', async () => {
         const subject = pressable();
         await scene.decorateFromYard.call(subject);
-        expect(subject.friendPlots.lot.set).toHaveBeenCalledWith(null);
         // …with the spot it was pressed on, so the editor's close walks back to it.
         expect(subject.enterInterior).toHaveBeenCalledExactlyOnceWith({
             decorate: { x: 412, y: 268, facing: 'up-left', heading: 140, camera: { stop: 2, dist: 9.5 } },
@@ -273,7 +271,6 @@ describe('the walk back out goes under the curtain, onto the spot it was pressed
             editor: { setHouseDoor: vi.fn() },
             coverBefore3dLeaves: vi.fn(async () => undefined),
             leaveYardCamp: vi.fn(),
-            leaveLotCamp3d: vi.fn(async () => undefined),
             transitionTo,
             handoffInterior: vi.fn(async (_fade: unknown, preserve: () => void, transition: () => Promise<void>) => {
                 preserve();
@@ -314,14 +311,12 @@ describe('the camp stands the walker back on the spot', () => {
             resumeOutdoorLighting: vi.fn(),
             editor: { loadForView: vi.fn(async () => undefined), room: () => ({ id: 'yard' }), open: () => false, selectRoom: vi.fn() },
             refreshYardGeometry: vi.fn(),
-            friendPlots: { lot: Object.assign(() => null, { set: vi.fn() }) },
             anchors: { door: { x: 400, y: 200 } },
             houseVisuals: { stage: vi.fn() },
             placeLeader: vi.fn((x: number, y: number) => Object.assign(sprite, { x, y })),
             player: { face: vi.fn(), sprite },
             camp3dWalk: { resumeFraming: vi.fn() },
             createSignpost: vi.fn(),
-            arriveAtPlotSign: vi.fn(),
             refreshPropColliders: vi.fn(),
             createStructure: vi.fn(async () => undefined),
             physics: { overlap: vi.fn(() => false) },
@@ -408,7 +403,6 @@ describe('the room publishes its Decorate door', () => {
             interiorOpen: true,
             visits: { readOnly: () => false },
             mapPreview: { active: () => false },
-            lotView: () => null,
             viewRoom: () => ({ id: 'main', w: 8, h: 6, placed: [] }),
             ...over,
         });
@@ -419,14 +413,5 @@ describe('the room publishes its Decorate door', () => {
         expect(scene.roomDoor.call(inside({ viewRoom: () => undefined }))).toEqual({ place: 'room', access: 'tent' });
         expect(scene.roomDoor.call(inside({ visits: { readOnly: () => true } }))).toBeNull();
         expect(scene.roomDoor.call(inside({ interiorOpen: false }))).toBeNull();
-    });
-
-    it('a lot: my deed opens or is frozen, a live re-read wins over the gate it was entered with, and anybody else\'s has none', () => {
-        const lot = (edit: { mayDecorate: boolean } | null) => inside({ lotView: () => ({ slot: 1, edit }) });
-        expect(scene.roomDoor.call(lot({ mayDecorate: true }))).toEqual({ place: 'room', access: 'open' });
-        expect(scene.roomDoor.call(lot({ mayDecorate: false }))).toEqual({ place: 'room', access: 'frozen' });
-        expect(scene.roomDoor.call(lot(null))).toBeNull();
-        expect(scene.roomDoor.call(lot({ mayDecorate: true }), { mayDecorate: false })).toEqual({ place: 'room', access: 'frozen' });
-        expect(scene.roomDoor.call(lot({ mayDecorate: true }), null)).toBeNull();
     });
 });

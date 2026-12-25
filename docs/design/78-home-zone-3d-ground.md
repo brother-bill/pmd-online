@@ -86,8 +86,7 @@ Read from `public/maps/zone-<slug>.json` and the row batches in
   (`author:zone-collision`'s seed, reviewed by hand), frozen per zone in
   `src/testing/fixtures/zone-<slug>-obstacles.json`.
 - **Stations and exits.** `spawn`, `house`, `sign`, `pond` (only where the row
-  says `water`), and the `hub`/`square` road. Friend-plot signs have zone rows
-  already (`FRIEND_PLOT_SIGNS`).
+  says `water`), and the `hub`/`square` road.
 - **Water** is not marked as data except Rub-a-Dub River's `Ground Surfaces`
   timber decks. Water is always solid. The lake and shore witnesses already
   read painted water by color (`isWaterPixel` with a per-zone `WaterMaskSpec`,

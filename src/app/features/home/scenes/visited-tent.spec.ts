@@ -2,7 +2,7 @@ import { Injector, signal } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
 import { HomeVisitStore } from '../services/home-visit.store';
-import { FriendPlotsService } from '../services/friend-plots.service';
+import { PlotRefundsService } from '../services/plot-refunds.service';
 import { HomeService } from '../services/home.service';
 import { HttpClient } from '@angular/common/http';
 import { HomeResidentsService } from '../services/home-residents.service';
@@ -75,7 +75,7 @@ async function visitWith(payload: unknown) {
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: HomeService, useValue: { buildMine: vi.fn(async () => null), fetchVisitHome: vi.fn(async () => null) } },
-            { provide: FriendPlotsService, useValue: { mineChanged: () => 0, viewerId: () => null, plots: async () => ({ ok: false }) } },
+            { provide: PlotRefundsService, useValue: { refresh: async () => undefined } },
             { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
         ],
     });
@@ -125,7 +125,6 @@ function visitorScene(store: HomeVisitStore, opts: { roomScene: boolean; live?: 
         visitedRoomId: signal('main'),
         visits: store,
         // No friend-plot lot is open: this is the host's own campsite.
-        friendPlots: { lot: () => null },
         editor,
         terrains,
         scene: { isActive: () => true },

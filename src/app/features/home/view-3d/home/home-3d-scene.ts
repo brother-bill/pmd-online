@@ -1007,14 +1007,6 @@ export class Home3dScene {
         return this.disposed ? null : this.room.houseLook();
     }
 
-    /**
-     * The top of a friend-plot slot's sign (doc 22 §6.4), world units, where
-     * the view stands its words over it; null without one, or until drawn.
-     */
-    lotSignTop(): { readonly x: number; readonly y: number; readonly z: number } | null {
-        return this.disposed ? null : this.room.lotSignTop();
-    }
-
     /** `width`/`height` in device pixels; the pixel ratio is the preset's under the cap (`graphicsPixelRatio`). */
     resize(width: number, height: number, dpr: number): void {
         const size = this.disposed ? null : this.stage.resize(width, height, dpr);
@@ -1641,13 +1633,13 @@ export class Home3dScene {
         );
     }
 
-    /** What this draw outlines (`home3dOutlineTarget`), as the room draws it: a piece, the yard's house, a slot's sign. */
+    /** What this draw outlines (`home3dOutlineTarget`), as the room draws it: a piece or the yard's house. */
     private outlineObjects(roomFrame: Home3dRoomFrame | null): THREE.Object3D[] {
         const target = home3dOutlineTarget(this.cursorState !== null, this.highlight, roomFrame?.prompt);
         if (this.dressing) return [...this.dressing.outlined()];
         if (!target) return [];
         if (target.kind === 'piece') return this.room.pieceObjects(target.instanceId);
-        const object = target.kind === 'house' ? this.room.houseObject() : target.kind === 'lot' ? this.room.signObject() : null;
+        const object = target.kind === 'house' ? this.room.houseObject() : null;
         return object ? [object] : [];
     }
 

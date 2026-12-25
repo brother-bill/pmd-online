@@ -30,7 +30,7 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  * spawn, with the house's foot box in (`campSolidBoxes`): the stall's box is
  * clear of the map's colliders, the house, the road home and the spawn, at
  * least one walk-up radius from every other walk-up (the door, the road
- * sign, the pond, the friend-plot signs, the ground pickups), the ground in
+ * sign, the pond, the ground pickups), the ground in
  * front of the counter is standable and offers the Wares (never the road
  * home's prompt, which names the nearest way out), every other
  * walk-up is still reachable and offered for the roster's largest and
@@ -55,8 +55,7 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  *   7×7, the 9×9 and the 13×9 strip, and the yard's cells under it are
  *   refused to the editor at the sizes that reach it
  *   (`PlotScene.refreshYardGeometry`), as the camp's own campfire's are.
- * - **Garden**: its arrival clearing holds the road sign and three
- *   friend-plot signs, and the one spot there that keeps the walk-ups
+ * - **Garden**: its arrival clearing holds the road sign, and the one spot there that keeps the walk-ups
  *   offered stands its corner on the road sign; below the yard the lawn's
  *   path is too narrow for a stall past the 15×15. So it stands on the path
  *   at the foot of the lawn, its top edge in the 15×15 yard's last row of
