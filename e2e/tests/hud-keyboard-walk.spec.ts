@@ -248,6 +248,13 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
         // Escape on the log hands the game its keys back: chat rests,
         // nothing in the panel keeps focus, and the same press does not
         // also open the town menu.
+        // A notice on screen hears Escape first, wherever focus is, and the
+        // fixture's save can raise one here: it is closed before the press.
+        const notice = page.locator('app-screen-notice .dismiss');
+        await expect(async () => {
+            if (await notice.isVisible()) await notice.click({ timeout: 1000 });
+            await expect(notice).toHaveCount(0, { timeout: 500 });
+        }).toPass({ timeout: 15_000 });
         let guard = 0;
         while ((await focused(page)).name !== 'chat.log' && guard++ < 40) await page.keyboard.press('Tab');
         await page.keyboard.press('Escape');
