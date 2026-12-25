@@ -32,6 +32,9 @@ export interface StageSetCameraOptions {
     readonly config?: StageSetCameraConfig;
 }
 
+/** A whole turn, radians. */
+const TURN = Math.PI * 2;
+
 /** How close (world units) the pivot must come back before a release is over. */
 const RELEASE_SETTLE = 1e-3;
 
@@ -88,8 +91,9 @@ export class StageSetCamera {
     private startDistance: number;
     private readonly startStop: number;
 
-    /** The player's own framing: the stop index and the distance. */
+    /** The player's own framing: the stop index (or, turning freely, the azimuth) and the distance. */
     private playerStop: number;
+    private playerAz: number;
     private playerDist: number;
 
     /** The turn in progress: from and to azimuth, seconds in. Null when settled. */
@@ -109,6 +113,7 @@ export class StageSetCamera {
         this.reducedMotion = options.reducedMotion;
         this.startStop = this.config.stops.indexOf(this.config.startAzimuth);
         this.playerStop = this.startStop;
+        this.playerAz = this.config.startAzimuth;
         this.startDistance = clamp(options.startDistance ?? this.config.startDistance, this.config.minDistance, this.config.maxDistance);
         this.playerDist = this.startDistance;
         this.aimedAzimuth = this.config.startAzimuth;
@@ -124,7 +129,7 @@ export class StageSetCamera {
 
     /** The player's framing, which the pose eases to outside a cinematic. */
     get goal(): Readonly<OrbitPose> {
-        return { az: this.config.stops[this.playerStop], polar: this.config.pitch, dist: this.playerDist };
+        return { az: this.playerAzimuth(), polar: this.config.pitch, dist: this.playerDist };
     }
 
     /**
@@ -147,7 +152,7 @@ export class StageSetCamera {
 
     /** Is a turn between stops still easing? */
     get isTurning(): boolean {
-        return this.turning !== null;
+        return this.turning !== null || (!!this.config.free && Math.abs(this.aimedAzimuth - this.pose.az) > 1e-3);
     }
 
     /** Is a cinematic holding the camera? */
@@ -162,8 +167,36 @@ export class StageSetCamera {
 
     // ─── the stops ───
 
-    /** Step to the neighbouring stop, `-1` or `+1`; the ends hold. */
+    /** Does the player turn it all the way round (`StageSetCameraConfig.free`)? */
+    get turnsFreely(): boolean {
+        return this.config.free !== undefined;
+    }
+
+    /** Turn by `radians` (positive as `turn(1)`): a drag, a held key. Nothing on a camera of stops. */
+    swing(radians: number): void {
+        if (!this.config.free || !Number.isFinite(radians)) return;
+        this.playerAz += radians;
+        this.aim();
+    }
+
+    /** Turn to `azimuth`, the short way round. Nothing on a camera of stops. */
+    turnTo(azimuth: number): void {
+        if (!this.config.free || !Number.isFinite(azimuth)) return;
+        this.playerAz = this.nearPose(azimuth);
+        this.aim();
+    }
+
+    /**
+     * Step to the neighbouring stop, `-1` or `+1`; the ends hold. Turning
+     * freely, on to the next whole `free.step`.
+     */
     turn(direction: -1 | 1): void {
+        const step = this.config.free?.step;
+        if (step) {
+            const at = this.playerAz / step;
+            this.swing((direction > 0 ? Math.floor(at + 1.001) : Math.ceil(at - 1.001)) * step - this.playerAz);
+            return;
+        }
         this.playerStop = this.clampStop(this.playerStop + Math.sign(direction));
         this.aim();
     }
@@ -171,6 +204,7 @@ export class StageSetCamera {
     /** Back to the start stop and the start distance. */
     recentre(): void {
         this.playerStop = this.startStop;
+        this.playerAz = this.nearPose(this.config.startAzimuth);
         this.playerDist = this.startDistance;
         this.aim();
     }
@@ -239,6 +273,7 @@ export class StageSetCamera {
         if (!this.scripted) return;
         this.scripted = null;
         this.releasing = true;
+        this.playerAz = this.nearPose(this.playerAz);
         this.aim();
     }
 
@@ -254,7 +289,7 @@ export class StageSetCamera {
         this.ground.x = at.x;
         this.ground.z = at.z;
         this.turning = null;
-        this.aimedAzimuth = this.config.stops[this.playerStop];
+        this.aimedAzimuth = this.playerAzimuth();
         this.pose.az = this.aimedAzimuth;
         this.pose.dist = this.playerDist;
         this.releasing = false;
@@ -313,6 +348,11 @@ export class StageSetCamera {
 
     /** Start a turn towards the azimuth now in charge, if it changed. */
     private aim(): void {
+        if (this.config.free) {
+            const stop = this.scripted?.stop;
+            this.aimedAzimuth = stop === undefined ? this.playerAz : this.nearPose(this.config.stops[stop]);
+            return;
+        }
         const az = this.config.stops[this.scripted?.stop ?? this.playerStop];
         if (az === this.aimedAzimuth) return;
         this.aimedAzimuth = az;
@@ -324,7 +364,24 @@ export class StageSetCamera {
         this.turning = { from: this.pose.az, to: az, t: 0 };
     }
 
+    /** The same heading counted in the turns nearest the pose, so no ease goes the long way round. */
+    private nearPose(azimuth: number): number {
+        return azimuth + TURN * Math.round((this.pose.az - azimuth) / TURN);
+    }
+
+    /** The azimuth the player asked for. */
+    private playerAzimuth(): number {
+        return this.config.free ? this.playerAz : this.config.stops[this.playerStop];
+    }
+
     private stepTurn(dt: number): void {
+        if (this.config.free) {
+            const k = this.reducedMotion ? 1 : 1 - Math.exp(-(this.scripted ? this.config.damping : this.config.free.damping) * dt);
+            this.pose.az += (this.aimedAzimuth - this.pose.az) * k;
+            // It lands: the walker's keys turn by this, and square on is square on.
+            if (Math.abs(this.aimedAzimuth - this.pose.az) < 1e-4) this.pose.az = this.aimedAzimuth;
+            return;
+        }
         if (!this.turning) return;
         this.turning.t += dt;
         if (this.reducedMotion || this.turning.t >= this.config.turnSec) {

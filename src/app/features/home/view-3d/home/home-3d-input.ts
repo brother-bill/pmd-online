@@ -177,8 +177,13 @@ export interface Home3dGesturePointer {
 
 /** What a gesture does to a camera: the room slides and zooms, the camp only zooms. */
 export interface Home3dGestureCamera {
-    /** A right drag's, or two fingers' midpoint's, travel along x in CSS px (right = the stage moves right). */
-    slide(dxPx: number): void;
+    /**
+     * A right drag's, or two fingers' midpoint's (`touch`), travel along x in
+     * CSS px (right = the stage moves right).
+     */
+    slide(dxPx: number, touch: boolean): void;
+    /** Given, a lone unarmed pointer dragged past the slop with the primary button turns the camera: its travel along x, CSS px. */
+    turn?(dxPx: number): void;
     /** Two fingers' span went from `before` to `after` CSS px, both above 0. */
     pinch(before: number, after: number): void;
 }
@@ -275,9 +280,13 @@ export class Home3dPointerGestures {
             this.intents.drag?.(event.clientX, event.clientY);
             return;
         }
+        if (tracked.strayed && tracked.button === 0 && !this.gestured && this.camera.turn) {
+            this.camera.turn(dx);
+            return;
+        }
         if (tracked.type !== 'touch') {
             if (tracked.button === 2) {
-                this.camera.slide(dx);
+                this.camera.slide(dx, false);
                 this.intents.face?.(event.clientX, event.clientY);
             } else {
                 this.intents.hover(event.clientX, event.clientY);
@@ -291,7 +300,7 @@ export class Home3dPointerGestures {
         const prevMidX = this.midX;
         const prevSpan = this.span;
         this.measure();
-        this.camera.slide(this.midX - prevMidX);
+        this.camera.slide(this.midX - prevMidX, true);
         if (prevSpan > 0 && this.span > 0) this.camera.pinch(prevSpan, this.span);
     }
 

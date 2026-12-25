@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
 
@@ -9,6 +9,8 @@ import { graphicsPreset } from '../app/shared/lib/graphics/graphics-settings';
 import { EXTERIOR_ID, exteriorSize } from '../app/shared/lib/home-layout/placement';
 import { CAMP_3D } from '../app/features/home/config/camp-3d.config';
 import { campBiome } from '../app/features/home/config/camp-biome.config';
+import { layoutBiome, type CampLayout } from '../app/features/home/config/camp-layout';
+import { layoutLook } from '../app/features/home/config/camp-layout-look.config';
 import { campSceneryFor, SCENERY_FOOTPRINT } from '../app/features/home/config/camp-scenery.config';
 import { CAMP_WALK, campPieceSolid } from '../app/features/home/config/camp-walk.config';
 import { LEADER_WORLD } from '../app/features/home/config/model-scale.config';
@@ -62,13 +64,13 @@ export interface CampWalkGround {
 }
 
 /** A camp's world as its view builds it, a bare yard of `tier`'s size on it. */
-function campStage(camp: CampId, tier: number) {
+function campStage(camp: CampId, tier: number, biome = campBiome(camp)) {
     const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, `public/maps/heightmaps/${camp}.png`)));
     const ground = campGround(terrainFor(camp), readDistrictMap(terrainMapJson(camp)));
     if (!ground) throw new Error(`${camp}.json has no house point`);
     const size = exteriorSize(tier);
     const facts = campPlotFacts(ground, { origin: yardOrigin(ground.door, 0, size), size, room: { id: EXTERIOR_ID, ...size, placed: [] }, dressing: [] }, null);
-    return { facts, world: campWorld(field, facts, campBiome(camp).world) };
+    return { facts, world: campWorld(field, facts, biome.world) };
 }
 
 /** A trunk or a boulder of the forest inside the camp: its middle and its foot's radius, painting px. */
@@ -83,10 +85,10 @@ export interface CampTrunk {
  * a camp, at its full setting: seeded, so the same on every client. A plant
  * is not here: it is walked through.
  */
-export function campTrunks(camp: CampId, tier = 0): CampTrunk[] {
-    const { facts, world } = campStage(camp, tier);
+export function campTrunks(camp: CampId, tier = 0, biome = campBiome(camp)): CampTrunk[] {
+    const { facts, world } = campStage(camp, tier, biome);
     const px = (v: number) => v / world.field.worldPerPx;
-    const foliage = new CampFoliage(world, foliageUniforms(), FULL_FOLIAGE, campBiome(camp), [], { seed: camp, keepOut: campCoverKeepOut(facts, world), crowns: CAMP_CROWNS });
+    const foliage = new CampFoliage(world, foliageUniforms(), FULL_FOLIAGE, biome, [], { seed: camp, keepOut: campCoverKeepOut(facts, world), crowns: CAMP_CROWNS });
     foliage.applyGraphics(graphicsPreset('ultra'));
     const m = new THREE.Matrix4();
     const at = new THREE.Vector3();
@@ -141,7 +143,15 @@ function within(a: MapRect, b: MapRect): MapRect {
 
 const sameBox = (a: MapRect, b: MapRect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
+/** Each camp's answer, worked out once: a second or so of flooding, which several specs read. */
+const grounds = new Map<CampId, CampWalkGround>();
 export function campWalkGround(camp: CampId): CampWalkGround {
+    const known = grounds.get(camp) ?? workOutGround(camp);
+    grounds.set(camp, known);
+    return known;
+}
+
+function workOutGround(camp: CampId): CampWalkGround {
     const fixture = terrainObstacles(camp);
     const { mapWidth: width, mapHeight: height } = fixture;
     const walls = fixture.colliders.map(c => {
@@ -242,6 +252,98 @@ export function campWalkGround(camp: CampId): CampWalkGround {
     return { solids: boxes(swept, cols, rows), world, placements, spawn, stepped, standing };
 }
 
+/** The camps laid out by hand (`camp-layouts/`), which the game draws wherever it has the packs. */
+export const LAID_CAMPS = ['forest', 'cavestop', 'cliff'] as const satisfies readonly CampId[];
+
+export function campLayout(camp: (typeof LAID_CAMPS)[number]): CampLayout {
+    return JSON.parse(readFileSync(join(APP_ROOT, `src/app/features/home/config/camp-layouts/${camp}.json`), 'utf8')) as CampLayout;
+}
+
+/** A laid-out camp's biome and its world, as its view builds them; the ground is the same in every season. */
+export function laidStage(camp: (typeof LAID_CAMPS)[number]) {
+    const layout = campLayout(camp);
+    const biome = layoutBiome(layoutLook(camp, 'summer', campBiome(camp)), layout);
+    return { layout, biome, ...campStage(camp, 0, biome) };
+}
+
+/** Is (x, y) inside a polygon of flat px pairs? */
+export function insideOutline(outline: readonly number[], x: number, y: number): boolean {
+    let inside = false;
+    for (let i = 0, j = outline.length - 2; i < outline.length; j = i, i += 2) {
+        const [ax, ay, bx, by] = [outline[i], outline[i + 1], outline[j], outline[j + 1]];
+        if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    }
+    return inside;
+}
+
+/** The share of a bridge's width that is planks; the rest is its two rails. */
+const DECK_SHARE = 0.72;
+
+/**
+ * The walked ground of a camp laid out by hand: open where the map left it
+ * open or the layout draws level, dry ground, never through a laid piece a
+ * walker bumps into, a trunk of the wood behind, water or a steep bank; and
+ * over a bridge between its rails.
+ */
+export function laidWalkGround(camp: (typeof LAID_CAMPS)[number]): MapRect[] {
+    const known = laidGrounds.get(camp) ?? workOutLaid(camp);
+    laidGrounds.set(camp, known);
+    return known;
+}
+const laidGrounds = new Map<CampId, MapRect[]>();
+
+function workOutLaid(camp: (typeof LAID_CAMPS)[number]): MapRect[] {
+    const { layout, biome, world } = laidStage(camp);
+    const { worldPerPx } = world.field;
+    const fixture = terrainObstacles(camp);
+    const { mapWidth: width, mapHeight: height } = fixture;
+    const walls = fixture.colliders.flatMap(c => (c.kind === 'rect' ? [{ x: c.x, y: c.y, w: c.w, h: c.h }] : []));
+    const spawn = readDistrictMap(terrainMapJson(camp)).anchors.get('spawn')!;
+    // The old props' own boxes go with them; the layout's outlines stand instead.
+    const props = campSceneryPlacements(campSceneryFor(camp), campStage(camp, 0).world).flatMap(p => (p.solid ? [p.solid] : []));
+    const inWall = walls.filter(w => !props.some(box => sameBox(box, w)));
+    const border = walls.filter(w => w.w >= width || w.h >= height);
+    const solids = (layout.solids ?? []).map(outline => {
+        const xs = outline.filter((_, i) => i % 2 === 0);
+        const ys = outline.filter((_, i) => i % 2 === 1);
+        return { outline, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    });
+    const trunks = campTrunks(camp, 0, biome);
+    const decks = (layout.decks ?? []).map(d => {
+        const rail = ((1 - DECK_SHARE) / 2) * (d.along === 'x' ? d.h : d.w);
+        return { ...d, on: d.along === 'x' ? { x: d.x, y: d.y + rail, w: d.w, h: d.h - rail * 2 } : { x: d.x + rail, y: d.y, w: d.w - rail * 2, h: d.h } };
+    });
+    const on = (r: MapRect, x: number, y: number) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
+    const { edgePx, shorePx } = CAMP_WALK;
+    const wet = (x: number, y: number) => {
+        const [wx, wz] = [x * worldPerPx, y * worldPerPx];
+        return world.pondField(wx, wz) < 1 || world.riverCutAt(wx, wz) > 0.06 || world.fallAt(wx, wz) > 0;
+    };
+    const high = (x: number, y: number) => world.heightAt(x * worldPerPx, y * worldPerPx);
+    const slope = (x: number, y: number) => Math.hypot(high(x + 4, y) - high(x - 4, y), high(x, y + 4) - high(x, y - 4)) / (8 * worldPerPx);
+    const steepest = CAMP_WALK.bank.px[camp] === undefined ? CAMP_3D.maxWalkSlope : CAMP_WALK.bank.slope;
+    const cols = Math.ceil(width / STEP);
+    const rows = Math.ceil(height / STEP);
+    const shut = new Uint8Array(cols * rows);
+    for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+            const x = gx * STEP + STEP / 2;
+            const y = gy * STEP + STEP / 2;
+            const deck = decks.find(d => on(d, x, y));
+            const open = deck ? on(deck.on, x, y)
+                : !border.some(r => on(r, x, y))
+                    && !solids.some(s => x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1 && insideOutline(s.outline, x, y))
+                    && !trunks.some(t => Math.hypot(t.x - x, t.y - y) < t.r)
+                    && !wet(x, y)
+                    && (!inWall.some(r => on(r, x, y)) || (x > edgePx && y > edgePx && x < width - edgePx && y < height - edgePx
+                        && ![[shorePx, 0], [-shorePx, 0], [0, shorePx], [0, -shorePx]].some(([dx, dy]) => wet(x + dx, y + dy))
+                        && slope(x, y) <= steepest));
+            if (!open) shut[gy * cols + gx] = 1;
+        }
+    }
+    return boxes(sweep(shut, cols, rows, spawn), cols, rows);
+}
+
 /** A bridge's two rail bands: its footprint outside its deck, end to end. */
 function railBoxes(p: SceneryPlacement, worldPerPx: number): MapRect[] {
     const deck = p.hz * SCENERY_FOOTPRINT[p.kind].walkOver!.deck!;
@@ -320,25 +422,32 @@ export function reachedPx(grid: ReachGrid): number {
 
 
 /** `camp-walk-ground.generated.ts`'s text. */
-export function walkGroundFile(camps: readonly (readonly [CampId, readonly MapRect[]])[]): string {
-    const lines = camps.map(([camp, solids]) => {
+export function walkGroundFile(camps: readonly (readonly [CampId, readonly MapRect[]])[], laid: readonly (readonly [CampId, readonly MapRect[]])[]): string {
+    const table = (rows: typeof camps) => rows.map(([camp, solids]) => {
         const quads = solids.map(({ x, y, w, h }) => `[${x}, ${y}, ${w}, ${h}]`);
-        const rows: string[] = [];
-        for (let i = 0; i < quads.length; i += 6) rows.push(`        ${quads.slice(i, i + 6).join(', ')},`);
-        return `    ${camp}: [\n${rows.join('\n')}\n    ],`;
-    });
-    return `// AUTO-GENERATED from the maps, the heightmaps, the forest and the scenery rows (src/testing/camp-walk-ground.ts).
+        const lines: string[] = [];
+        for (let i = 0; i < quads.length; i += 6) lines.push(`        ${quads.slice(i, i + 6).join(', ')},`);
+        return `    ${camp}: [\n${lines.join('\n')}\n    ],`;
+    }).join('\n');
+    return `// AUTO-GENERATED from the maps, the heightmaps, the forest, the scenery rows and the camps' layouts (src/testing/camp-walk-ground.ts).
 // Do not edit: run \`pnpm run emit:camp-walk-ground\`.
 
 import type { CampId } from '../../../shared/config/camp-id';
 
+/** Solid boxes, painting px: x, y, w, h. */
+type Solids = readonly (readonly [number, number, number, number])[];
+
 /**
- * Every solid box a walker meets on each base camp in 3D, painting px
- * (x, y, w, h): \`CAMP_WALK\`'s rule on what the camp draws, in place of the
- * map's own walls (doc 67 §5.4).
+ * Every solid box a walker meets on each base camp in 3D: \`CAMP_WALK\`'s
+ * rule on what the camp draws, in place of the map's own walls (doc 67 §5.4).
  */
-export const CAMP_WALK_SOLIDS: Readonly<Record<CampId, readonly (readonly [number, number, number, number])[]>> = {
-${lines.join('\n')}
+export const CAMP_WALK_SOLIDS: Readonly<Record<CampId, Solids>> = {
+${table(camps)}
+};
+
+/** The same on a camp laid out by hand (\`camp-layouts/\`), which is drawn wherever the game has the packs. */
+export const CAMP_LAID_SOLIDS: Readonly<Partial<Record<CampId, Solids>>> = {
+${table(laid)}
 };
 `;
 }

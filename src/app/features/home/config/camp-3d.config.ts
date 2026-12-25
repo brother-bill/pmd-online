@@ -107,7 +107,7 @@ export const CAMP_3D = {
      * softer and its dead zone smaller, so the frame drifts after the
      * walker instead of snapping. Zoom is clamped so the tent never fills
      * the screen and the far side of the camp is never the whole picture.
-     * The stops are the stage set's, and so are J/L3 and the turn keys.
+     * The camera turns all the way round (`free`); the stops are a cutscene's.
      * `fitMaxDistance` is the yard editor's alone (`editor` below): its fit
      * may stand past the walk's 15 to hold a 19×19 yard (#6142), and the
      * walk's zoom, and the fades tuned to it, keep their 15.
@@ -125,6 +125,8 @@ export const CAMP_3D = {
         damping: 5,
         followDeadZone: 0.35,
         turnSec: 0.45,
+        // All the way round (owner 2026-12-25), an eighth of a turn to a button's press.
+        free: { step: Math.PI / 4, damping: 12 },
     },
     /**
      * A story's framing on the camp (B3D-12; player report 2026-12-07, the
@@ -1106,6 +1108,9 @@ export const CAMP_3D = {
         triggerDeadzone: 0.15,
         stickFlick: 0.6,
         stickRest: 0.3,
+        // The room's own turning speeds (`PackRoomStage`).
+        turnPerSec: 1.6,
+        dragRadPerPx: 0.006,
     },
     /**
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,

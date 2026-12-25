@@ -87,11 +87,12 @@ export function installCampProbe(view: CampProbeView): () => void {
             /** How much of each row the light is: the town clock's blend, or a pin's row whole. */
             timeBlend: view['scene']?.timeBlend ?? null,
             camera: view['scene']?.cameraState() ?? null,
-            stop: view['scene']?.stageCamera.stop ?? null,
+            /** The heading the player asked for, radians. */
+            heading: view['scene']?.stageCamera.goal.az ?? null,
             /**
              * What the plot turns its walker's keys by (`Camp3dWalkService.inputYaw`,
              * doc 77 §6, W1): the azimuth the last drawn frame reported, so a walk
-             * that wants grid-aligned keys waits for 0 here, not for `stop`.
+             * that wants grid-aligned keys waits for 0 here, not for `heading`.
              */
             inputYaw: view['walk'].inputYaw(),
             dist: view['scene']?.stageCamera.goal.dist ?? null,

@@ -553,6 +553,8 @@ export class Camp3dProps {
     private standingCache: Map<string, THREE.Object3D> | null = null;
     /** The house as drawn see-through now (`setHouseSeeThrough`), or null. */
     private fadedHouse: THREE.Object3D | null = null;
+    /** What leaves it one pane deep while it is (`nearestFaceMasks`). */
+    private readonly houseMasks: THREE.Mesh[] = [];
     /**
      * A model's own copies of the library's materials (the house's, a yard
      * piece's), made the first time it fades and freed with it: a fade
@@ -1213,7 +1215,11 @@ export class Camp3dProps {
         if (fade === this.fadedHouse) return;
         // A house its model replaced went with its materials; the one standing is opaque.
         if (this.fadedHouse && this.fadedHouse === house) this.fadeModel(house, false);
-        if (fade) this.fadeModel(fade, true);
+        for (const mask of this.houseMasks.splice(0)) freeMask(mask);
+        if (fade) {
+            this.fadeModel(fade, true);
+            this.houseMasks.push(...nearestFaceMasks(fade));
+        }
         this.fadedHouse = fade;
     }
 
@@ -1648,6 +1654,7 @@ export class Camp3dProps {
         // A faded model's material copies are the props' own too.
         for (const copies of this.modelCopies.values()) for (const material of copies) material.dispose();
         this.modelCopies.clear();
+        for (const mask of this.houseMasks.splice(0)) freeMask(mask);
         this.signStanding = null;
         this.fadedHouse = null;
         this.standingCache = null;
@@ -1996,6 +2003,44 @@ function seeThroughMaterial(material: THREE.Material, faded: boolean, release = 
     if (uniform && walk.uOpacity !== null) uniform.value = walk.uOpacity * share;
     material.needsUpdate = true;
     if (release) delete material.userData[WALK_LOOK];
+}
+
+/** The house's draw order while it is see-through: its masks, then itself, after all the rest it may stand before. */
+const MASK_ORDER = 20;
+
+/**
+ * Only a see-through house's nearest faces may show: its walls, beams and
+ * roof one behind the other added up to a solid house again. Each mesh gets
+ * a twin that writes depth and no color, drawn just before it.
+ */
+function nearestFaceMasks(house: THREE.Object3D): THREE.Mesh[] {
+    const meshes: THREE.Mesh[] = [];
+    house.traverse(node => {
+        if ((node as THREE.Mesh).isMesh && !isOutlineMesh(node)) meshes.push(node as THREE.Mesh);
+    });
+    return meshes.map(mesh => {
+        const only = (material: THREE.Material) => {
+            const mask = material.clone();
+            mask.colorWrite = false;
+            mask.depthWrite = true;
+            return mask;
+        };
+        const mask = new THREE.Mesh(mesh.geometry, Array.isArray(mesh.material) ? mesh.material.map(only) : only(mesh.material));
+        mask.raycast = () => {};
+        mask.renderOrder = MASK_ORDER;
+        mesh.userData['walkOrder'] = mesh.renderOrder;
+        mesh.renderOrder = MASK_ORDER + 1;
+        mesh.add(mask);
+        return mask;
+    });
+}
+
+function freeMask(mask: THREE.Mesh): void {
+    const mesh = mask.parent!;
+    mesh.renderOrder = mesh.userData['walkOrder'] as number;
+    delete mesh.userData['walkOrder'];
+    mask.removeFromParent();
+    for (const material of [mask.material].flat()) material.dispose();
 }
 
 /** A yard piece's picture faded or not, over its walk look. */

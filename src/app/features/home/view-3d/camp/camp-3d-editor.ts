@@ -492,7 +492,7 @@ function drawn(mesh: THREE.Mesh, root: THREE.Object3D): boolean {
 /**
  * The camera's distance while the yard editor is up (`CAMP_3D.editor`): the
  * nearest that holds the yard's four ground corners about its centre, the
- * margin clear, at every camera stop, in a framed area of `aspect` (the
+ * margin clear, whichever way the camera is turned, in a framed area of `aspect` (the
  * canvas less the docked palette), held to the editor's clamps. Where even
  * the farthest cannot hold the yard's width (a phone held upright), the
  * camera follows the cursor along it.
@@ -508,12 +508,13 @@ function drawn(mesh: THREE.Mesh, root: THREE.Object3D): boolean {
  */
 export function camp3dEditorDistance(yard: { readonly w: number; readonly h: number }, aspect: number): number {
     const { minDistance, maxDistance } = CAMP_3D.editor;
-    const { pitch, stops } = CAMP_3D.camera;
+    const { pitch } = CAMP_3D.camera;
     const { cameraFovDeg, pivotRise } = CAMP_3D.view;
     const reach = Math.tan((cameraFovDeg * Math.PI) / 360) * (1 - HOME_3D.frameMargin);
     const half = HOME_3D.cellWorld / 2;
     let fit = 0;
-    for (const az of stops) {
+    // Turned any way round: a heading every 2.5 degrees of one quarter, which the other three mirror.
+    for (let az = 0; az < Math.PI / 2; az += Math.PI / 72) {
         for (const x of [yard.w * half, -yard.w * half]) {
             for (const z of [yard.h * half, -yard.h * half]) {
                 const along = x * Math.sin(az) + z * Math.cos(az);

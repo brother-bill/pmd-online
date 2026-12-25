@@ -1,4 +1,4 @@
-import type { CampAtmosphere } from './camp-3d-atmosphere.config';
+import type { CampAtmosphere, CampBiomeTimeOfDay } from './camp-3d-atmosphere.config';
 import type { GroundCoverLook } from './camp-ground-cover.config';
 import { CAMP_3D } from './camp-3d.config';
 import type { FlowerColour, FlowerSpecies } from '../../../shared/config/flower-genetics';
@@ -44,7 +44,7 @@ export type Widen<T> = T extends number
                     : T;
 
 export type CampBiomeTime = Widen<(typeof CAMP_3D.look.times)['day']>;
-export type CampBiomeTimeOfDay = keyof typeof CAMP_3D.look.times;
+export type { CampBiomeTimeOfDay } from './camp-3d-atmosphere.config';
 
 /** A palette for a foliage kind: dark, mid and light, sRGB hex. */
 export type CampBiomePalette = readonly [number, number, number];

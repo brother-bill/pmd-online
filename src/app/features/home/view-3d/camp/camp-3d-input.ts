@@ -172,11 +172,12 @@ const WHEEL_LINE_PX = 16;
 const INPUT = CAMP_3D.input;
 
 /** The stage-set camera, as far as the controls drive it. */
-export type Camp3dCameraTarget = Pick<StageSetCamera, 'turn' | 'zoom' | 'zoomStep' | 'wheel' | 'recentre' | 'goal'>;
+export type Camp3dCameraTarget = Pick<StageSetCamera, 'turn' | 'zoom' | 'zoomStep' | 'wheel' | 'recentre' | 'goal'> & Partial<Pick<StageSetCamera, 'swing' | 'turnsFreely'>>;
 
 /** The commands a press acts on once (a turn, a recentre); zoom is held instead. */
 const PRESS_COMMANDS = ['turnLeft', 'turnRight', 'recentre'] as const satisfies readonly Camp3dCameraCommand[];
 type PressCommand = (typeof PRESS_COMMANDS)[number];
+type HeldCommand = Exclude<Camp3dCameraCommand, 'recentre'>;
 
 /** The parts of a `PointerEvent` the controls read. */
 export interface Camp3dPointer {
@@ -197,8 +198,11 @@ export interface Camp3dPointer {
  *
  * The camp is WALKED: the 2D plot scene keeps every movement and verb, and
  * hears its own keys and pad, so nothing here moves the leader. The camera
- * is `StageSetCamera` (doc 56 §4): a fixed pitch, a few azimuth stops that
- * only ever look at the set's front, a clamped zoom and a follow.
+ * is `StageSetCamera` (doc 56 §4): a fixed pitch, a clamped zoom, a follow,
+ * and a turn all the way round (`turnsFreely`, owner 2026-12-25) by a held
+ * turn key or stick, a drag with the primary button or one finger, two
+ * fingers, and in the editor a right drag. The lake's camera keeps to its
+ * stops, and only a press or a flick turns that one.
  *
  * - **Keys and pad** (`CAMP_3D_CAMERA_COMMANDS`, the player's bindings): a
  *   press turns one stop (the ends hold) or recentres; zoom is held. Which
@@ -236,8 +240,8 @@ export interface Camp3dPointer {
  *   no tap even let go where it began, as the walk's tap has always been.
  */
 export class Camp3dControls {
-    /** Held zoom keys, by the physical key that holds them (`heldKey`), so a modifier cannot strand one. */
-    private readonly held = new Map<string, 'zoomIn' | 'zoomOut'>();
+    /** Held zoom keys, and turn keys where the camera turns freely, by the physical key that holds them (`heldKey`), so a modifier cannot strand one. */
+    private readonly held = new Map<string, HeldCommand>();
     /**
      * Each press command's pad routes were in last frame. True at first:
      * the press that opened the view may still be down.
@@ -269,8 +273,11 @@ export class Camp3dControls {
         this.gestures = new Home3dPointerGestures(
             intents ?? { hover: () => undefined, tap: (x, y) => onTap(x, y), face: (x, y) => onFace(x, y) },
             {
-                // No slide: the camp turns by stops, never by a drag.
-                slide: () => undefined,
+                // Two fingers turn it; so does the right button in the editor, where a held press places (walking, it faces the leader).
+                slide: (dx, touch) => {
+                    if (touch || this.editing) this.drag(dx);
+                },
+                ...(camera.turnsFreely && !intents ? { turn: (dx: number) => this.drag(dx) } : {}),
                 pinch: (before, after) => this.pinch(before, after),
             },
             { tapSlopPx: INPUT.tapSlopPx, strayEndsTap: true },
@@ -288,7 +295,7 @@ export class Camp3dControls {
     keyDown(event: KeyboardEvent): boolean {
         const command = this.routes.commandFor(event);
         if (!command) return false;
-        if (command === 'zoomIn' || command === 'zoomOut') this.held.set(heldKey(event), command);
+        if (command === 'zoomIn' || command === 'zoomOut' || (this.camera.turnsFreely && command !== 'recentre')) this.held.set(heldKey(event), command);
         else if (!event.repeat) this.press(command);
         return true;
     }
@@ -304,7 +311,7 @@ export class Camp3dControls {
         this.gestures.release();
     }
 
-    private holding(command: 'zoomIn' | 'zoomOut'): boolean {
+    private holding(command: HeldCommand): boolean {
         for (const held of this.held.values()) if (held === command) return true;
         return false;
     }
@@ -345,7 +352,14 @@ export class Camp3dControls {
         if (triggersFree) zoom += travel(pad, this.routes.buttonsFor('zoomOut'), dz) - travel(pad, this.routes.buttonsFor('zoomIn'), dz);
         if (zoom !== 0 && dtSec > 0) this.camera.zoom(zoom * INPUT.zoomPerSec * dtSec);
 
+        const free = this.camera.turnsFreely ?? false;
+        if (free && dtSec > 0) {
+            const turn = this.turning('turnRight', pad) - this.turning('turnLeft', pad);
+            if (turn !== 0) this.camera.swing?.(turn * INPUT.turnPerSec * dtSec);
+        }
+
         for (const command of PRESS_COMMANDS) {
+            if (free && command !== 'recentre') continue;
             const was = this.padWas.get(command) ?? false;
             // Hysteresis: a flick past `stickFlick` is in, and stays in until
             // it falls under `stickRest`, so a stick hovering at the line
@@ -354,6 +368,16 @@ export class Camp3dControls {
             if (down && !was) this.press(command);
             this.padWas.set(command, down);
         }
+    }
+
+    /** How hard a turn is held, 0..1, by its keys or its pad routes. */
+    private turning(command: 'turnLeft' | 'turnRight', pad: Gamepad | null): number {
+        return this.holding(command) ? 1 : travel(pad, this.routes.buttonsFor(command), INPUT.stickRest);
+    }
+
+    /** A drag along x: the camp follows the pointer, as the room does. */
+    private drag(dxPx: number): void {
+        this.camera.swing?.(-dxPx * INPUT.dragRadPerPx);
     }
 
     // ─── pointers ───

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import type { CampSeason } from '../../../../shared/config/week-season';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { hiddenIn, layoutKind, type CampLayout, type CampLayoutPiece, type CampLayoutStream, type LayoutKind } from '../../config/camp-layout';
+import { hiddenIn, layoutFoot, layoutKind, type CampLayout, type CampLayoutPiece, type CampLayoutStream, type LayoutKind } from '../../config/camp-layout';
 import { stylize, type FoliageUniforms } from './camp-3d-materials';
 import type { CampWorld } from './camp-world';
 
@@ -135,9 +135,7 @@ export class CampLayoutLayer {
         const k = this.world.field.worldPerPx;
         const x = piece.x * k;
         const z = piece.y * k;
-        const reach = half * piece.s * 0.5;
-        // Never floating on a slope: the lowest ground under its foot.
-        const ground = Math.min(...[[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]].map(([dx, dz]) => this.world.heightAt(x + dx, z + dz)));
+        const ground = layoutFoot(piece, half, this.world.heightAt);
         const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(((piece.lean ?? 0) * Math.PI) / 180, ((piece.r ?? 0) * Math.PI) / 180, 0, 'XYZ'));
         return out.compose(new THREE.Vector3(x, ground + (piece.up ?? 0), z), turn, new THREE.Vector3(piece.s, piece.s * (piece.tall ?? 1), piece.s));
     }

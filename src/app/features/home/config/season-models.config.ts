@@ -33,6 +33,9 @@ function seasonRow(folder: string, id: string, row: ModelRow | undefined): Model
 export const decorModelId = (id: string): string => `decor_${id}`;
 const DECOR = Object.fromEntries(Object.keys(DECOR_SIZE).map(id => [decorModelId(id), seasonRow('decor', id, undefined)]));
 
+/** A laid-out camp's pieces, every model in the one file (`camp-layouts/`). */
+export const campLayoutRow = (terrain: string): ModelRow => seasonRow('camp', `${terrain}_layout`, undefined);
+
 /** The rows with the pack's own house, sign, stall and landmarks: all a camp with no season changes. */
 export function campRegistry(base: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY): Readonly<Record<string, ModelRow>> {
     return {

@@ -349,18 +349,18 @@ export class Camp3dWalkService extends FullViewHost {
      */
     private resumeOn(camera: WalkCamera, framing: CampCameraFraming): void {
         camera.setReducedMotion(true);
-        for (let turns = 0; camera.stop !== framing.stop && turns < 16; turns++) camera.turn(framing.stop > camera.stop ? 1 : -1);
+        camera.turnTo(framing.az);
         camera.zoomTo(framing.dist);
         camera.step(0, null);
         camera.setReducedMotion(this.ui.reduceMotion());
     }
 
-    /** The open view's camera framing now (its stop and its goal's distance), or null while the camp is not drawn in 3D. */
+    /** The open view's camera framing now (its goal's azimuth and distance), or null while the camp is not drawn in 3D. */
     framing(): CampCameraFraming | null {
         const camera = this.camera;
         if (!camera || !untracked(this.isOpen)) return null;
-        const framing = { stop: camera.stop, dist: camera.goal.dist };
-        return Number.isFinite(framing.stop) && Number.isFinite(framing.dist) ? framing : null;
+        const framing = { az: camera.goal.az, dist: camera.goal.dist };
+        return Number.isFinite(framing.az) && Number.isFinite(framing.dist) ? framing : null;
     }
 
     /**
@@ -457,9 +457,8 @@ export class Camp3dWalkService extends FullViewHost {
  */
 export interface WalkCamera {
     readonly azimuth: number;
-    readonly stop: number;
-    readonly goal: { readonly dist: number };
-    turn(direction: -1 | 1): void;
+    readonly goal: { readonly az: number; readonly dist: number };
+    turnTo(azimuth: number): void;
     zoomTo(dist: number): void;
     step(dtSec: number, follow: null): unknown;
     setReducedMotion(on: boolean): void;

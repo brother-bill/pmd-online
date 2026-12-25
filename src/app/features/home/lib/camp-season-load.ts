@@ -10,7 +10,8 @@ export async function loadCampSeason(terrain: string, day: string, report: (erro
     if (!campWearsPack(terrain)) return null;
     const season = campSeasonFor(terrain, day);
     try {
-        return (await import('../view-3d/camp/camp-3d-season')).campSeasonSet(terrain, season);
+        const [{ campSeasonSet }, { laidOut }] = await Promise.all([import('../view-3d/camp/camp-3d-season'), import('../view-3d/camp/camp-3d-layout-set')]);
+        return await laidOut(campSeasonSet(terrain, season), terrain, season);
     } catch (error) {
         report(error);
         return null;

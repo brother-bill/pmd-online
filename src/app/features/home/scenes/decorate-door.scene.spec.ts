@@ -81,7 +81,7 @@ describe('the yard\'s Decorate walks in through the house\'s door', () => {
             isUiCaptured: () => false,
             player: { sprite: { x: 412, y: 268 }, inputLocked: false, direction: 'up-left', heading: 140 },
             friendPlots: { lot: { set: vi.fn() } },
-            camp3dWalk: { framing: () => ({ stop: 2, dist: 9.5 }) },
+            camp3dWalk: { framing: () => ({ az: 2.4, dist: 9.5 }) },
             enterInterior: vi.fn(async function (this: { departing: boolean }) {
                 this.departing = true;
             }),
@@ -96,7 +96,7 @@ describe('the yard\'s Decorate walks in through the house\'s door', () => {
         expect(subject.friendPlots.lot.set).toHaveBeenCalledWith(null);
         // …with the spot it was pressed on, so the editor's close walks back to it.
         expect(subject.enterInterior).toHaveBeenCalledExactlyOnceWith({
-            decorate: { x: 412, y: 268, facing: 'up-left', heading: 140, camera: { stop: 2, dist: 9.5 } },
+            decorate: { x: 412, y: 268, facing: 'up-left', heading: 140, camera: { az: 2.4, dist: 9.5 } },
         });
         // Walked in: the yard's door is not put back up behind the player.
         expect(subject.editor.setHouseDoor).not.toHaveBeenCalled();
@@ -170,7 +170,7 @@ describe('the room opens on the Yard once, after a walk-in', () => {
         scene.onInit.call(subject, data);
         return subject;
     }
-    const back: YardSpot = { x: 412, y: 268, facing: 'up', heading: 180, camera: { stop: 1, dist: 8 } };
+    const back: YardSpot = { x: 412, y: 268, facing: 'up', heading: 180, camera: { az: 0, dist: 8 } };
 
     it('the room walked into by the yard\'s Decorate opens the editor on the Yard, once', () => {
         const subject = arrived({ decorate: 'yard' });
@@ -340,7 +340,7 @@ describe('the camp stands the walker back on the spot', () => {
             createStructure: ReturnType<typeof vi.fn>;
         };
     }
-    const back: YardSpot = { x: 412, y: 268, facing: 'up-left', heading: 140, camera: { stop: 2, dist: 9.5 } };
+    const back: YardSpot = { x: 412, y: 268, facing: 'up-left', heading: 140, camera: { az: 2.4, dist: 9.5 } };
 
     it('where they stood, facing as they were, the camera\'s framing handed on, the house shut and its own room next', async () => {
         const subject = camp({ from: 'room', back });
@@ -348,7 +348,7 @@ describe('the camp stands the walker back on the spot', () => {
         await scene.onDistrictCreate.call(subject);
         expect(subject.placeLeader).toHaveBeenCalledExactlyOnceWith(412, 268);
         expect(subject.player.face).toHaveBeenCalledExactlyOnceWith('up-left', 140);
-        expect(subject.camp3dWalk.resumeFraming).toHaveBeenCalledExactlyOnceWith({ stop: 2, dist: 9.5 });
+        expect(subject.camp3dWalk.resumeFraming).toHaveBeenCalledExactlyOnceWith({ az: 2.4, dist: 9.5 });
         expect(subject.houseVisuals.stage).not.toHaveBeenCalled();
         expect(subject.editor.selectRoom).toHaveBeenCalledWith(0);
         // …and the door never shuts after the reveal: it never opened.

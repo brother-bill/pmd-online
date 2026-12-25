@@ -58,6 +58,23 @@ export interface CampLayout {
     readonly river?: CampBiomeRiver;
     /** Discs of foam where a fall lands: px, and the water's height. */
     readonly foam?: readonly { readonly x: number; readonly y: number; readonly h: number; readonly r: number }[];
+    /** The outline of every piece a walker bumps into, px (x, y, x, y, …): worked out from the models by `tools/bake-camps.mjs`. */
+    readonly solids?: readonly (readonly number[])[];
+    readonly decks?: readonly CampLayoutDeck[];
+}
+
+/** A bridge's deck: its box, px, and how high its planks stand over the bridge's own foot, evenly along the way over. */
+export interface CampLayoutDeck {
+    /** The bridge, an index into `pieces`. */
+    readonly piece: number;
+    readonly along: 'x' | 'y';
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+    /** Half the model's narrow side, its own units. */
+    readonly half: number;
+    readonly tops: readonly number[];
 }
 
 /** What a piece is, by the pack's own name: how it moves, and what a season does to it. */
@@ -104,4 +121,26 @@ export function layoutShape(hills: readonly CampLayoutHill[]): ((x: number, z: n
 export function layoutBiome(biome: CampBiome, layout: CampLayout): CampBiome {
     if (layout.keep) return biome;
     return { ...biome, world: { ...biome.world, hasPond: false, pools: layout.pools ?? [], river: layout.river, shape: layoutShape(layout.hills ?? []) } };
+}
+
+/** The ground under a piece's foot, world units: the lowest under it, so it never floats on a slope. */
+export function layoutFoot(piece: CampLayoutPiece, half: number, heightAt: (x: number, z: number) => number): number {
+    const x = piece.x * CAMP_3D.worldPerPx;
+    const z = piece.y * CAMP_3D.worldPerPx;
+    const reach = half * piece.s * 0.5;
+    return Math.min(...[[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]].map(([dx, dz]) => heightAt(x + dx, z + dz)));
+}
+
+/** The planks' height at a painting point, world units; null off every bridge. */
+export function deckAt(layout: CampLayout, heightAt: (x: number, z: number) => number): (px: number, py: number) => number | null {
+    const decks = (layout.decks ?? []).map(deck => ({ ...deck, foot: layoutFoot(layout.pieces[deck.piece], deck.half, heightAt) + (layout.pieces[deck.piece].up ?? 0) }));
+    return (px, py) => {
+        for (const { along, x, y, w, h, tops, foot } of decks) {
+            if (px < x || px > x + w || py < y || py > y + h) continue;
+            const at = (along === 'x' ? (px - x) / w : (py - y) / h) * (tops.length - 1);
+            const from = Math.min(tops.length - 2, Math.floor(at));
+            return foot + tops[from] + (tops[from + 1] - tops[from]) * (at - from);
+        }
+        return null;
+    };
 }

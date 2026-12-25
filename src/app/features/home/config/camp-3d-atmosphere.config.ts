@@ -1,5 +1,8 @@
 import type { CampId } from '../../../shared/config/terrain-registry';
-import type { CampBiomeTimeOfDay } from './camp-biome.config';
+import type { CAMP_3D } from './camp-3d.config';
+
+/** The times of day a camp's look is written for. */
+export type CampBiomeTimeOfDay = keyof typeof CAMP_3D.look.times;
 
 /**
  * The camp's air by time of day (2026-11-24, the owner: a warm haze at

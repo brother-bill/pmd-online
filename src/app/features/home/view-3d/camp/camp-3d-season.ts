@@ -9,6 +9,8 @@ import { seasonBiome } from '../../config/camp-season.config';
 import { campRegistry, seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
 import { shapeOf, treeShapes, type CampFoliage, type FoliageDraws, type FoliagePart } from './camp-3d-foliage';
 import { stylize, type FoliageUniforms } from './camp-3d-materials';
+import type { CampHeightfield } from './camp-heightfield';
+import type { CampWorld } from './camp-world';
 import { standDecor, type SeasonModels } from './camp-3d-season-decor';
 
 /**
@@ -20,6 +22,8 @@ import { standDecor, type SeasonModels } from './camp-3d-season-decor';
 export interface CampSeasonSet {
     readonly biome: CampBiome;
     readonly registry: Readonly<Record<string, ModelRow>>;
+    /** The ground the walkers' feet meet, where a layout reshaped it: its hills and its bridges' planks. */
+    readonly stepField?: (world: CampWorld) => CampHeightfield;
     /**
      * Dress the forest, hidden until it wears the season or its file turns
      * out missing, which leaves it its own look; `worn` before it shows.

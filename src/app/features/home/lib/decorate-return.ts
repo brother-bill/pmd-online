@@ -13,17 +13,17 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * the player's: the spot rides in the room's scene data, and the room hands
  * it back to the camp the moment the editor closes, by any way out (Done,
  * the last Back, a door shut under it). The camp stands the walker there,
- * facing the way they faced, with the 3D camera on the stop and at the
+ * facing the way they faced, with the 3D camera turned and at the
  * distance it had. Decorate pressed inside the house carries no spot, so
  * the player stays inside.
  *
  * Pure: the scene writes and reads it, `decorate-return.spec.ts` pins it.
  */
 
-/** The 3D camp camera's own framing (`StageSetCamera.stop` and its goal's distance). */
+/** The 3D camp camera's own framing (its goal's azimuth and distance). */
 export interface CampCameraFraming {
-    /** An index into the camera's azimuth stops. */
-    readonly stop: number;
+    /** The goal's azimuth, radians. */
+    readonly az: number;
     /** The goal's distance, world units. */
     readonly dist: number;
 }
@@ -47,9 +47,9 @@ function finite(value: unknown): value is number {
 
 function parseFraming(value: unknown): CampCameraFraming | null {
     if (!isRecord(value)) return null;
-    const { stop, dist } = value;
-    if (!finite(stop) || !Number.isInteger(stop) || stop < 0 || !finite(dist) || dist <= 0) return null;
-    return { stop, dist };
+    const { az, dist } = value;
+    if (!finite(az) || !finite(dist) || dist <= 0) return null;
+    return { az, dist };
 }
 
 /** A spot read back from scene data, or null for anything that is not one. */

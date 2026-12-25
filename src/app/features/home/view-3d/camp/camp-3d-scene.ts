@@ -303,6 +303,8 @@ export class Camp3dScene {
     private lensBounds: readonly FoliageBound[] = [];
     /** Scratch for `keepLensClear`. */
     private readonly lensAt = new THREE.Vector3();
+    private readonly houseBox = new THREE.Box3();
+    private readonly sight = new THREE.Ray();
     /** The actors' rim, aimed at the sun or moon every draw (`aimBillboardRim`). */
     private readonly rim: BillboardRim = { color: new THREE.Color(0, 0, 0), step: new THREE.Vector2(0, 1) };
     /** The standing cards' rim, the same light at `CAMP_3D.look.cardRim` (`rimCard`). */
@@ -561,7 +563,7 @@ export class Camp3dScene {
             // solid prop has the forest stand a rock on its box until it ships.
             const sceneryPlacements = campSceneryPlacements(campSceneryFor(this.facts.terrainId), this.world);
             this.ledges = sceneryPlacements.filter(p => p.kind === CAMP_FALLS_KIND);
-            this.stepField = options.crowns.stepField(sceneryPlacements, this.world);
+            this.stepField = options.season?.stepField?.(this.world) ?? options.crowns.stepField(sceneryPlacements, this.world);
             // The yard's grid, the ways off and Sudowoodo's stall: no shrub or tuft grows there. Nor at a
             // ledge's foot (it stands square: yaw 0), where its falls come down the bank: blades stood over them.
             const keepOut = [
@@ -1975,6 +1977,15 @@ export class Camp3dScene {
             this.camera.updateMatrixWorld();
         }
         this.uniforms.uFocus.value.copy(this.pivot);
+        // Turned round behind it, the house stands before the leader: see-through while it does, unless the leader is in it.
+        if (!this.editor?.active) {
+            this.props.setHouseSeeThrough(house => {
+                const box = this.houseBox.setFromObject(house);
+                this.sight.set(this.pivot, this.lensAt.copy(this.camera.position).sub(this.pivot).normalize());
+                const hit = box.containsPoint(this.pivot) ? null : this.sight.intersectBox(box, this.lensAt);
+                return hit !== null && hit.distanceTo(this.pivot) < this.camera.position.distanceTo(this.pivot);
+            });
+        }
         const { uFadeOn } = this.uniforms;
         const inside = insideAnyBound(this.camera.position, this.foliage.solidBounds, fade.beside) ? 2 : 1;
         uFadeOn.value = this.reducedMotion || !uFadeOn.value ? inside : uFadeOn.value + (inside - uFadeOn.value) * (1 - Math.exp(-2 * arm.easeOut * dt));

@@ -8,7 +8,6 @@ import { controlsUnderDock } from '../helpers/hud-dock';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
 import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry';
-import { CAMP_3D } from '../../src/app/features/home/config/camp-3d.config';
 import { BALANCE } from '../../src/app/shared/config/balance.config';
 import { ROOM_ORIGIN } from '../../src/app/features/home/scenes/room-map';
 import { cellToWorld } from '../../src/app/shared/lib/home-draw/furniture-draw';
@@ -720,7 +719,7 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
     expect((await camp3dState())?.terrain).toBe('forest');
     await expect(dialog.locator('app-camp-3d-view')).toHaveCount(1);
     await expect(dialog.locator('app-home-3d-view')).toHaveCount(0);
-    // The camp's stop turns are its camera's, beside the zoom.
+    // The camp's turns are its camera's, beside the zoom.
     await expect(dialog.getByRole('button', { name: 'Turn camera left', exact: true })).toBeVisible();
     const frames = async () => (await camp3dState())?.frames ?? 0;
     for (const viewport of YARD_VIEWPORTS) {
@@ -1049,46 +1048,42 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
 
     // ── Drawing is proven: from here the camp is paced (`CAMP_PACE_FPS`),
     // so the walk's frames and round trips are not the rasteriser's.
-    // ── The camera's stop turn, on its real keys, and the walker's keys
-    // turning with it (doc 77 §6, W1): the turn lands on the next stop's
-    // azimuth, which the plot hands the walker as its input yaw.
-    const { turnRight, turnLeft, stop, yaw, paced } = await page.evaluate(fps => {
+    // ── The camera's turn, on its real key held down, and the walker's keys
+    // turning with it (doc 77 §6, W1): the plot hands the walker the
+    // camera's own heading as its input yaw.
+    const { turnRight, recenter, yaw, paced } = await page.evaluate(fps => {
         const api = (window as any).__pmdTestApi;
         const bindings = api.inputBindings();
         const state = api.camp3d.state();
         return {
             turnRight: bindings['camp3d.camera-turn-right'].keys[0] as string,
-            turnLeft: bindings['camp3d.camera-turn-left'].keys[0] as string,
-            stop: state.stop as number,
+            recenter: bindings['home3d.camera-recentre'].keys[0] as string,
             yaw: state.inputYaw as number,
             paced: api.camp3d.pace(fps) as boolean,
         };
     }, CAMP_PACE_FPS);
     expect(paced, 'the camp takes the pace').toBe(true);
-    expect(yaw, 'the camp opens on its middle stop, keys grid-aligned').toBe(0);
-    /**
-     * One in-page wait for the camera on stop `want` with its turn landed:
-     * the yaw the plot hands the walker is that stop's azimuth exactly
-     * (the turn ends on it, never short of it).
-     */
-    const cameraAt = async (want: number, label: string): Promise<void> => {
-        const az = CAMP_3D.camera.stops[want];
-        await page.waitForFunction(({ want, az }) => {
-            const state = (window as any).__pmdTestApi.camp3d.state();
-            return state.stop === want && state.inputYaw === az;
-        }, { want, az }, { polling: 'raf', timeout: 15_000 }).catch(async error => {
-            throw new Error(`${label}: wanted stop ${want} at yaw ${az}, ${JSON.stringify(await camp3dState())}\n${String(error)}`);
+    expect(yaw, 'the camp opens square on, keys grid-aligned').toBe(0);
+    /** One in-page wait for the camera's turn: past `past` radians, or landed square on (0). */
+    const cameraAt = async (past: number, label: string): Promise<void> => {
+        await page.waitForFunction(past => {
+            const { inputYaw } = (window as any).__pmdTestApi.camp3d.state();
+            return past === 0 ? inputYaw === 0 : inputYaw > past;
+        }, past, { polling: 'raf', timeout: 15_000 }).catch(async error => {
+            throw new Error(`${label}: ${JSON.stringify(await camp3dState())}\n${String(error)}`);
         });
     };
-    await page.keyboard.press(turnRight);
-    await cameraAt(stop + 1, 'the camera turned right');
+    // Farther than the old stops went: the camp turns all the way round (owner 2026-12-25).
+    await page.keyboard.down(turnRight);
+    await cameraAt(1, 'the camera turned right');
+    await page.keyboard.up(turnRight);
     // ── …and back. Up walks away from the lens since #1539, so with the
     // camera turned Up heads north-west and slides off the house's wall
     // round its corner (nightly 44584593750: stopped at y 104, the door's
     // line at 204). The collider is what this walk is about, so it walks
     // with the camera square on, where Up is straight at the house.
-    await page.keyboard.press(turnLeft);
-    await cameraAt(stop, 'the camera turned back');
+    await page.keyboard.press(recenter);
+    await cameraAt(0, 'the camera turned back');
 
     // ── Real arrow keys into the house's foot: beside the doorway gap, Up
     // stops on the house, and stays stopped. The 2D walker is the one

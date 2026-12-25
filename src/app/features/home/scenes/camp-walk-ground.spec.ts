@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
-import { campTrunks, campWalkGround, pieceTop, reachedPx, WALK_CAMPS, walkFixture, walkGroundFile } from '../../../../testing/camp-walk-ground';
+import { campTrunks, campWalkGround, insideOutline, LAID_CAMPS, laidStage, laidWalkGround, pieceTop, reachedPx, WALK_CAMPS, walkFixture, walkGroundFile } from '../../../../testing/camp-walk-ground';
 import { terrainMapJson, terrainObstacles } from '../../../../testing/home-zone-maps';
 import { rosterBodies, type SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { campSolidBoxes, mapReach, reachGrid } from '../../../../testing/station-reach';
@@ -10,8 +10,9 @@ import { campPickupsFor } from '../../../shared/config/camp/camp-pickups.config'
 import { terrainFor } from '../../../shared/config/terrain-registry';
 import { CAMP_3D } from '../config/camp-3d.config';
 import { SCENERY_FOOTPRINT } from '../config/camp-scenery.config';
+import { deckAt } from '../config/camp-layout';
 import { CAMP_WALK, campPieceSolid } from '../config/camp-walk.config';
-import { CAMP_WALK_SOLIDS } from '../config/camp-walk-ground.generated';
+import { CAMP_LAID_SOLIDS, CAMP_WALK_SOLIDS } from '../config/camp-walk-ground.generated';
 import { LEADER_WORLD } from '../config/model-scale.config';
 import { waresStallFor } from '../config/wares-stall';
 import { footprintPoints } from '../view-3d/camp/camp-3d-scenery';
@@ -40,7 +41,7 @@ const GROWN: Record<(typeof WALK_CAMPS)[number], { readonly before: number; read
 
 describe('CAMP_WALK\'s rule', () => {
     it('answers the frozen file (`pnpm run emit:camp-walk-ground` writes it)', async () => {
-        await expect(walkGroundFile(WALK_CAMPS.map(camp => [camp, campWalkGround(camp).solids] as const)))
+        await expect(walkGroundFile(WALK_CAMPS.map(camp => [camp, campWalkGround(camp).solids] as const), LAID_CAMPS.map(camp => [camp, laidWalkGround(camp)] as const)))
             .toMatchFileSnapshot('../config/camp-walk-ground.generated.ts');
     });
 
@@ -171,4 +172,55 @@ describe.each(WALK_CAMPS)('%s: the walked ground', camp => {
         const inTall = trunks.filter(({ x, y, r }) => treads(x, y, r)).map(({ x, y }) => `(${x.toFixed(0)},${y.toFixed(0)})`);
         expect(inTall).toEqual([]);
     });
+});
+
+describe.each(LAID_CAMPS)('%s laid out by hand: the walked ground', camp => {
+    const { layout, world } = laidStage(camp);
+    laidWalkGround(camp);
+    const { worldPerPx } = world.field;
+    const map = readDistrictMap(terrainMapJson(camp));
+    const spawn = map.anchors.get('spawn')!;
+    const door = map.anchors.get('house')!;
+    const extra = campSolidBoxes(camp, door);
+    const fixture = walkFixture(camp, CAMP_LAID_SOLIDS[camp]!.map(([x, y, w, h]) => ({ x, y, w, h })));
+    const grid = reachGrid(fixture, spawn, undefined, extra);
+    const stood: { x: number; y: number }[] = [];
+    grid.open.forEach((cell, i) => {
+        if (cell) stood.push({ x: (i % grid.cols + 0.5) * grid.step, y: (Math.floor(i / grid.cols) + 0.5) * grid.step });
+    });
+
+    it('keeps the door, the sign, the stall, the pickups and the road home in reach, for every size of walker', () => {
+        const spots = [door, map.anchors.get('sign')!, waresStallFor(camp)!, ...campPickupsFor(camp)];
+        const hub = map.exits.get('hub')!;
+        for (const body of [undefined, ...rosterBodies(FRAMES as SpriteFrameSizes).map(b => b.box)]) {
+            const reach = mapReach(fixture, spawn, body, extra);
+            for (const spot of spots) expect(reach.approach(spot).octants.length, `(${spot.x},${spot.y})`).toBeGreaterThan(0);
+            expect(reach.standable(door)).toBe(true);
+        }
+        expect(stood.some(({ x, y }) => x + 8 > hub.x && x - 8 < hub.x + hub.w && y + 8 > hub.y && y - 8 < hub.y + hub.h)).toBe(true);
+    });
+
+    it('stands nobody in a laid piece, nor in water off a bridge', () => {
+        const wrong = stood.filter(({ x, y }) => {
+            if (layout.solids!.some(outline => insideOutline(outline, x, y))) return true;
+            const onDeck = (layout.decks ?? []).some(d => x > d.x && x < d.x + d.w && y > d.y && y < d.y + d.h);
+            return !onDeck && (world.pondField(x * worldPerPx, y * worldPerPx) < 1 || world.riverCutAt(x * worldPerPx, y * worldPerPx) > 0.06);
+        });
+        expect(wrong).toEqual([]);
+    });
+});
+
+it('the Cliff\'s bridge carries a walker over its river, on its planks', () => {
+    const { layout, world } = laidStage('cliff');
+    const { x, y, w, h } = layout.decks![0];
+    const map = readDistrictMap(terrainMapJson('cliff'));
+    const fixture = walkFixture('cliff', CAMP_LAID_SOLIDS.cliff!.map(([sx, sy, sw, sh]) => ({ x: sx, y: sy, w: sw, h: sh })));
+    const reach = mapReach(fixture, map.anchors.get('spawn')!, undefined, []);
+    const deck = deckAt(layout, world.heightAt);
+    for (let px = x; px <= x + w; px += 8) {
+        // A body's box hangs from its sprite's middle.
+        expect(reach.standable({ x: px, y: y + h / 2 - 8 }), `${px}`).toBe(true);
+        expect(deck(px, y + h / 2)!).toBeGreaterThan(world.heightAt(px * world.field.worldPerPx, (y + h / 2) * world.field.worldPerPx) - 0.12);
+    }
+    expect(deck(x - 4, y)).toBeNull();
 });

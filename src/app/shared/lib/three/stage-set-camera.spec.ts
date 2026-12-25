@@ -476,3 +476,73 @@ describe('StageSetCamera — reduced motion snaps every ease', () => {
         expect(cam.isTurning).toBe(false);
     });
 });
+
+describe('StageSetCamera — turned all the way round (owner 2026-12-25)', () => {
+    const TURN = Math.PI * 2;
+    const free = (reducedMotion = true) => new StageSetCamera({ reducedMotion, config: CAMP_3D.camera });
+    const { step } = CAMP_3D.camera.free;
+
+    it('a press goes on to the next eighth, past every stop and right round', () => {
+        const cam = free();
+        for (let i = 1; i <= 9; i++) {
+            cam.turn(1);
+            expect(cam.step(FRAME, null).az).toBeCloseTo(i * step, 9);
+        }
+        cam.turn(-1);
+        expect(cam.goal.az).toBeCloseTo(8 * step, 9);
+    });
+
+    it('a press off an eighth goes to the next one that way', () => {
+        const cam = free();
+        cam.swing(0.3);
+        cam.turn(-1);
+        expect(cam.goal.az).toBeCloseTo(0, 9);
+        cam.swing(-0.3);
+        cam.turn(-1);
+        expect(cam.goal.az).toBeCloseTo(-step, 9);
+    });
+
+    it('a swing eases there, and a long one keeps the way it was swung', () => {
+        const cam = free(false);
+        cam.swing(5);
+        const first = cam.step(FRAME, null).az;
+        expect(first).toBeGreaterThan(0);
+        expect(cam.isTurning).toBe(true);
+        let last = first;
+        for (let i = 0; i < 200; i++) {
+            const { az } = cam.step(FRAME, null);
+            expect(az).toBeGreaterThanOrEqual(last);
+            last = az;
+        }
+        expect(last).toBeCloseTo(5, 3);
+        expect(cam.isTurning).toBe(false);
+    });
+
+    it('a recenter, a heading and a cinematic all go the short way round', () => {
+        const cam = free();
+        cam.swing(TURN - 0.2);
+        cam.step(FRAME, null);
+        cam.recentre();
+        expect(cam.goal.az).toBeCloseTo(TURN, 9);
+        cam.step(FRAME, null);
+        cam.turnTo(-0.5);
+        expect(cam.goal.az).toBeCloseTo(TURN - 0.5, 9);
+        cam.step(FRAME, null);
+        cam.cinematic({ x: 1, z: 1, stop: 1 });
+        expect(cam.step(FRAME, null).az).toBeCloseTo(TURN, 9);
+        cam.release();
+        expect(cam.step(FRAME, null).az).toBeCloseTo(TURN - 0.5, 9);
+    });
+
+    it('a camera of stops neither swings nor takes a heading, and no number that is not finite moves this one', () => {
+        const stopped = camera({ reducedMotion: true });
+        stopped.swing(1);
+        stopped.turnTo(1);
+        expect(stopped.turnsFreely).toBe(false);
+        expect(stopped.step(FRAME, null).az).toBe(0);
+        const cam = free();
+        cam.swing(Number.NaN);
+        cam.turnTo(Number.POSITIVE_INFINITY);
+        expect(cam.goal.az).toBe(0);
+    });
+});

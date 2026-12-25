@@ -151,7 +151,7 @@ describe('camp3dCinematic (B3D-12)', () => {
         stage.cinematic(goal);
         expect(stage.step(1 / 60, null)).toEqual({ az: CAMP_3D.camera.startAzimuth, polar: CAMP_3D.cinematic.pitch, dist: CAMP_3D.cinematic.dist });
         stage.release();
-        expect(stage.step(1 / 60, null)).toEqual({ az: CAMP_3D.camera.stops[2], polar: CAMP_3D.camera.pitch, dist: CAMP_3D.camera.minDistance });
+        expect(stage.step(1 / 60, null)).toEqual({ az: CAMP_3D.camera.free.step, polar: CAMP_3D.camera.pitch, dist: CAMP_3D.camera.minDistance });
     });
 
     it('is nothing while the camera follows, with no frame, or off any point', () => {
