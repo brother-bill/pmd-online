@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
-import { closeDialog } from '../helpers/close-dialog';
 import EN from '../../public/i18n/en.json';
 import { BALANCE } from '../../src/app/shared/config/balance.config';
 
@@ -11,15 +10,15 @@ import { BALANCE } from '../../src/app/shared/config/balance.config';
  * Until then a base could stand on any home-zone map, and the plot grant
  * put new saves on the partner's friend area, so saves out there still say
  * a zone. Such a save must not be stranded and must not lose its yard: it
- * arrives on the camp nearest the zone, and that first arrival offers ONE
- * free Change of Ground. Leaving the picker keeps the camp it stood on, and
- * the next arrival offers nothing.
+ * arrives on the camp nearest the zone, and that first arrival opens the
+ * camp window every save meets once (owner 2026-12-25), free. Keeping the
+ * camp it stands on is a pick, and the next arrival asks nothing.
  *
  * Unit specs pin the rule per zone (`home-terrain.service.spec.ts`: nearest
- * camp, stale, settled once, layout untouched) and the plot's ask
+ * camp, stale, asked once, layout untouched) and the plot's ask
  * (`plot-ground-offer.spec.ts`). Only a browser shows the seam: the real
  * save in IndexedDB, the plot loading the camp's map rather than the zone's,
- * the picker opening by itself after the arrival on the real fade, and the
+ * the window opening by itself on the real fade, and the
  * save as it is after it closes.
  */
 
@@ -164,15 +163,16 @@ test('an old save on a home zone lands on the nearest camp with its yard, and is
     await expect(picker.getByRole('note')).toHaveText(
         EN.story.home.terrain.intro.moved.replace('{{camp}}', EN.story.home.terrain.cliff.name),
     );
-    const focused = picker.locator('ul.rows li:has(button.card:focus)');
-    await expect(focused).toHaveAttribute('aria-setsize', '7');
-    await expect(focused.locator('button.card')).toHaveAttribute('aria-current', 'true');
+    await expect(picker.locator('ul.camps button.card')).toHaveCount(4);
+    const focused = picker.locator('button.card:focus');
+    await expect(focused).toHaveAttribute('aria-current', 'true');
     expect(await focused.innerText()).toContain(EN.story.home.terrain.cliff.name);
     // The move kept the layout: nothing in the yard was moved or lost.
     expectLayoutKept(await readSave(page), before);
 
-    // Leave it where it is: the camp it stood on is written in the zone's place.
-    await closeDialog(picker);
+    // Keep it where it is: the camp it stood on is written in the zone's place.
+    await page.keyboard.press('Enter');
+    await expect(picker).toBeHidden();
     await expect.poll(async () => (await readSave(page))?.terrain).toBe('cliff');
     const after = (await readSave(page))!;
     expectLayoutKept(after, before);

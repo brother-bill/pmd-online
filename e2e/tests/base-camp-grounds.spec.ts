@@ -12,7 +12,7 @@ import { routeWaresStock } from '../helpers/wares-stock';
  * `native-home-pond-ambience.spec.ts` walks two of them in the zone scene.
  *
  * ONE camp takes the whole journey: Wares' Ground tab, the terrain picker by
- * keyboard (one list, exactly four rows), the choice in the saved
+ * keyboard (one list, exactly four cards), the choice in the saved
  * IndexedDB, arrival on the plot, the painting by day and by night on the
  * real canvas, and the east road home. Luminous Spring, because it is one
  * of the two wet camps and the furthest row a press at a time. Each move is
@@ -28,7 +28,7 @@ import { routeWaresStock } from '../helpers/wares-stock';
  *
  *   - picker rows, names and keys: `terrain-picker-dialog.component.spec.ts`
  *     (exactly the four, translated in en/es/ja and selectable; open on the
- *     current ground, arrows, Home/End and Enter);
+ *     current ground);
  *   - the choice persists: `home-terrain.service.spec.ts`, per camp;
  *   - a hub exit reachable from the spawn: `terrain-station-reach.spec.ts`;
  *   - the night grade: `plot-lighting.spec.ts`, per terrain.
@@ -71,22 +71,19 @@ test(`${JOURNEY}: the Ground picker offers the four camps and saves one, which l
     const picker = page.locator('app-terrain-picker-dialog');
     await expect(picker).toBeVisible();
     // Opens with the current ground (the default camp) focused.
-    await expect(picker.locator('ul.rows button.card:focus')).toHaveAttribute('aria-current', 'true');
+    const focused = picker.locator('button.card:focus');
+    await expect(focused).toHaveAttribute('aria-current', 'true');
+    await expect(focused).toContainText(EN.story.home.terrain.forest.name);
     const terrain = EN.story.home.terrain[zone];
-    // One list, and exactly the four camps on it.
+    // One list, and exactly the four camps on it, all in view.
     await expect(picker.locator('ul')).toHaveCount(1);
-    const focused = picker.locator('ul.rows li:has(button.card:focus)');
-    await expect(focused).toHaveCount(1);
-    await expect(focused).toHaveAttribute('aria-setsize', '7');
-    await expect(focused).toHaveAttribute('aria-posinset', '1');
-    expect(await focused.innerText()).toContain(EN.story.home.terrain.forest.name);
-    // Down the list until the focused row reads the camp. Each press waits
-    // for the focus to arrive one row on, so a press never races the render.
-    let at = 1;
-    while (!(await focused.innerText()).includes(terrain.name)) {
-        expect(at, `${terrain.name} in the camps`).toBeLessThan(7);
-        await page.keyboard.press('ArrowDown');
-        await expect(focused).toHaveAttribute('aria-posinset', String(++at));
+    const cards = picker.locator('ul.camps button.card');
+    await expect(cards).toHaveCount(4);
+    // Along the cards until the focused one is the camp. Each press waits
+    // for the focus to arrive one card on, so a press never races the render.
+    for (let at = 1; !(await focused.innerText()).includes(terrain.name); at++) {
+        await page.keyboard.press('ArrowRight');
+        await expect(cards.nth(at)).toBeFocused();
     }
     await page.keyboard.press('Enter');
     await expect(picker).toBeHidden();

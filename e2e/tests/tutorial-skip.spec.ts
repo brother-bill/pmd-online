@@ -10,6 +10,14 @@ import { collapseStacks } from '../../src/app/shared/lib/items/item-stacking';
 import { bankedLevel } from '../../src/app/features/dungeon/lib/progression/first-clear-cap';
 import { TUTORIAL_REWARD } from '../../src/app/features/story/config/tutorial.config';
 
+/** A fresh save's first arrival asks where it wants to live (owner 2026-12-25); Enter keeps the camp it stands on. */
+async function keepFirstCamp(page: Page): Promise<void> {
+    const camps = page.locator('app-terrain-picker-dialog');
+    await expect(camps.locator('button.card:focus')).toHaveAttribute('aria-current', 'true');
+    await page.keyboard.press('Enter');
+    await expect(camps).toBeHidden();
+}
+
 test.describe.configure({ mode: 'serial' });
 
 /**
@@ -62,6 +70,7 @@ test('Beach cancel preserves its story; phone confirmation earns no completion r
         await expect(warning).toBeVisible();
         await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));
         await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+        await keepFirstCamp(page);
         // The welcome plays: its box is up with a line once the camp is built.
         await waitInPage(page, 'waiting for the welcome', () =>
             !!document.querySelector('app-story-text-dialog .story-line-sizer')?.getAttribute('data-text'));
@@ -143,6 +152,7 @@ test('a beach skip\'s first walk out of camp reaches the square (owner prod 2026
         const warning = page.getByRole('alertdialog');
         await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));
         await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+        await keepFirstCamp(page);
         await readUntilBeat(page, 'home.arrival');
         await waitForPlayerControl(page);
         await expect(story).toBeHidden();
