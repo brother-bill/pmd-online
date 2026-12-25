@@ -120,7 +120,9 @@ guild feel dead.
   shop. A player with no guild misses company and decoration, never strength.
 - **No contest.** No idea ranks guilds, or members inside one.
 - **No blame.** The game never says who did not take part, or how long
-  somebody has been away.
+  somebody has been away. One exception (owner, 2026-12-24, asked for by a
+  player): the member list on a Guild's own card says when each member was
+  last online, to its members only.
 - **Small guilds count.** Every goal fits the guild's own size.
 
 ### 1. Your Guild's corner in the hall
@@ -343,4 +345,4 @@ The owner approved all of these on 2026-12-24.
 - #7811 (idea 8): the Guild's book.
 - #7802 (§3): the server's half of the repairs. Until api-time answers `PATCH /pmd/guilds/mine/settings`, saving the Edit page says the Guild Roll is not available right now.
 - #7812 done (§3): the line in the square, Rename and Edit. When `libs/pmd-shared` is next pinned forward, `guild-settings.route.ts` goes and the contract's own route takes its place.
-- #7816, #7817 (owner, from a player, 2026-12-24): when each guildmate was last online.
+- #7816, #7817 done (owner, from a player, 2026-12-24): when each guildmate was last online, beside the team name on the Guild's own card. It shows nothing until api-time sends the times.

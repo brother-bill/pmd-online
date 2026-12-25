@@ -7,6 +7,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { Friend, GuildCard, GuildRequest, GuildRollPage, GuildSummary, MyGuildResponse } from '@singularity/pmd-contracts';
 import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
@@ -16,6 +17,7 @@ import { RANK_TIERS } from '../../../../../shared/config/rank.config';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
 import { RaidScheduleService } from '../../../../dungeon/services/raid-schedule.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
+import type { LastOnlineGuildResponse } from '../../../lib/guild-last-online/guild-last-online.contract';
 import { GuildHomesService, type GuildHomesView } from '../../../services/guild-roll/guild-homes.service';
 import { GuildNewsService } from '../../../services/guild-roll/guild-news.service';
 import { GuildRollService, type GuildRead } from '../../../services/guild-roll/guild-roll.service';
@@ -548,6 +550,28 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
             expect(actions('Ada')).toEqual([]);
             expect(actions('Bo')).toEqual([text('story.guild_roll.card.make-leader'), text('story.guild_roll.card.make-member'), text('story.guild_roll.card.remove')]);
             expect(actions('Cy')).toEqual([text('story.guild_roll.card.make-officer'), text('story.guild_roll.card.remove')]);
+        });
+
+        /** Each row's words about when its member was last online, on the card opened from the roll. */
+        async function seenIn(mine: LastOnlineGuildResponse) {
+            const { el, press } = await render({ me: 11, mine });
+            await press(text('story.guild_roll.open-yours'));
+            return [...el.querySelectorAll('.member')].map(row => row.querySelector('.member-seen')?.textContent!.trim() ?? null);
+        }
+
+        it('says beside each team name when the member was last online', async () => {
+            vi.spyOn(ServerClock.prototype, 'now').mockReturnValue(new Date('2026-12-24T12:30:00Z'));
+            const [ada, bo, cy] = guildCard(LAMPS).members;
+            const members = [{ ...ada!, lastOnlineAt: '2026-12-24T11:00:00.000Z' }, { ...bo!, lastOnlineAt: '2026-12-24T09:00:00.000Z' }, cy!];
+            const mine = { ...asLeader, membership: { ...asLeader.membership!, guild: { ...guildCard(LAMPS), members } } };
+            expect(await seenIn(mine)).toEqual(['Online now', 'Last online 3 hours ago', 'Last online a while ago']);
+            vi.mocked(ServerClock.prototype.now).mockReturnValue(new Date('2027-03-04T12:30:00Z'));
+            expect((await seenIn(mine))[2]).toBe('Last online over 90 days ago');
+            vi.restoreAllMocks();
+        });
+
+        it('says nothing about it when api-time sends no member\'s time', async () => {
+            expect(await seenIn(asLeader)).toEqual([null, null, null]);
         });
 
         it('lets an officer remove members only', async () => {

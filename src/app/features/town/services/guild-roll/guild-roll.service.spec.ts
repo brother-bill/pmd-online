@@ -99,6 +99,15 @@ describe('GuildRollService (doc 87 §6)', () => {
         await expect(shown).resolves.toEqual({ ok: true, data: { ...CARD, pennants } });
     });
 
+    it('keeps when each member was last online, and reads an api-time that does not say', async () => {
+        const [ada, bo] = CARD.members;
+        const guild = { ...CARD, members: [{ ...ada, lastOnlineAt: '2026-12-24T09:00:00.000Z' }, bo] };
+        const body = { ...MINE, membership: { ...MINE.membership, guild } };
+        const read = service.loadMine();
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body });
+        await expect(read).resolves.toEqual({ ok: true, data: body });
+    });
+
     it('reads a page of the roll with the page size and the cursor', async () => {
         const first = service.loadRoll(null);
         answerPmdRequest(await sentPmdApi(http, 'GET', `/api/pmd/guilds?limit=${BALANCE.guildRoll.pageSize}`), {
