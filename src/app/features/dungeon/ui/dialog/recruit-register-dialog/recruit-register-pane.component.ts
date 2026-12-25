@@ -342,10 +342,10 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
             }
 
             /* Two lines kept, so a line that changes with the cursor never
-               moves the list above it. */
+               moves the list above it. In em: the text has a floor on a phone. */
             .info {
                 flex: 1 1 calc(200px * var(--ui-font-scale, 1));
-                height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
+                height: calc(2 * 1.35em);
                 overflow: hidden;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
