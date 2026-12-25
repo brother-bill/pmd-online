@@ -1,7 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
-    GuildCardSchema,
     GuildRollPageSchema,
     MyGuildResponseSchema,
     pmdGuilds,
@@ -24,7 +23,7 @@ import {
     type GuildOutcome,
     type GuildReportOutcome,
 } from './guild-roll.model';
-import { pmdUpdateGuildSettings, type UpdateGuildSettingsRequest } from './guild-settings.route';
+import { GuildRollCardSchema, pmdUpdateGuildSettings, type GuildRollCard, type UpdateGuildSettingsRequest } from './guild-settings.route';
 
 /**
  * The Guild Roll (doc 87 §6; owner, 2026-12-09: there is no separate guild
@@ -92,8 +91,8 @@ export class GuildRollService {
     }
 
     /** `GET /pmd/guilds/{id}`: a guild's card. */
-    loadGuild(id: number): Promise<GuildRead<GuildCard>> {
-        return this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetGuild, { params: { id: String(id) } }), GuildCardSchema);
+    loadGuild(id: number): Promise<GuildRead<GuildRollCard>> {
+        return this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetGuild, { params: { id: String(id) } }), GuildRollCardSchema);
     }
 
     /** `GET /pmd/guilds/mine/homes`: the homes in the caller's guild that are open to them. */

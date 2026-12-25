@@ -104,6 +104,11 @@ describe('GuildRollService (doc 87 §6)', () => {
         answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/7'), { body: CARD });
         await expect(read).resolves.toEqual({ ok: true, data: CARD });
 
+        // Whether anyone joins without asking is kept when api-time sends it, and absent when it does not (above).
+        const open = service.loadGuild(7);
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/7'), { body: { ...CARD, joinWithoutAsking: true } });
+        await expect(open).resolves.toEqual({ ok: true, data: { ...CARD, joinWithoutAsking: true } });
+
         const gone = service.loadGuild(8);
         answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/8'), { status: 404, body: { message: 'guild-gone' } });
         await expect(gone).resolves.toEqual({ ok: false, outcome: 'guild-gone' });
@@ -128,6 +133,12 @@ describe('GuildRollService (doc 87 §6)', () => {
         expect(UpdateGuildSettingsRequestSchema.parse(sent.request.body)).toEqual({ openToNewPlayers: false });
         answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body: MINE });
         await expect(saved).resolves.toBe('ok');
+
+        const joins = service.updateSettings({ joinWithoutAsking: true });
+        const alone = answerPmdRequest(await sentPmdApi(http, 'PATCH', '/api/pmd/guilds/mine/settings'), { body: CARD });
+        expect(alone.request.body).toEqual({ joinWithoutAsking: true });
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body: MINE });
+        await expect(joins).resolves.toBe('ok');
 
         const old = service.updateSettings({ tag: 'LITE' });
         answerPmdRequest(await sentPmdApi(http, 'PATCH', '/api/pmd/guilds/mine/settings'), { status: 404, body: { message: 'Cannot PATCH /pmd/guilds/mine/settings' } });

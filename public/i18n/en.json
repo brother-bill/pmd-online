@@ -19414,7 +19414,9 @@
                 "apply": "Ask to join",
                 "applied": "You asked to join. The Guild's leader or an officer will answer.",
                 "applied-now": "You asked to join {{guild}}.",
-                "rescues-note": "Rescues: every SOS from the board a member was paid for, even from before they joined. Rescue codes are not counted."
+                "rescues-note": "Rescues: every SOS from the board a member was paid for, even from before they joined. Rescue codes are not counted.",
+                "join-freely": "You can join without asking",
+                "join": "Join"
             },
             "applications": {
                 "heading": "Asking to join",
@@ -19559,7 +19561,9 @@
                 "open": "Edit",
                 "heading": "Edit the Guild",
                 "intro": "Change your Guild's tag, its emblem, and whether it is open to new players.",
-                "done": "Your changes are saved."
+                "done": "Your changes are saved.",
+                "join-freely": "Anyone can join without asking",
+                "join-freely-hint": "Players join at once while there is room. Someone your Guild declined or removed still has to ask."
             },
             "save": "Save",
             "saving": "Saving…",
