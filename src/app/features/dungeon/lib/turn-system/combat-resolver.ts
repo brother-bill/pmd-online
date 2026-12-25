@@ -42,6 +42,7 @@ import {
     pmdGenerations,
     REACTIVE_STATE_RULES,
     REACTIVE_STATES,
+    GUARD_HOLDING_STATES,
     SCREEN_STATES,
     weatherSkipsCharge,
     type ReactiveState,
@@ -1308,6 +1309,12 @@ export class CombatResolver {
                 messages.push(recovered(target, hit.heal));
             }
         }
+        // Knock Off hurt our own leader and left it standing: the item is ours
+        // to let go of, on this board, and the drop tells the party
+        // (`knockOffItem`).
+        if (real && hit.damage > 0 && target.stats.hp > 0 && getMoveMechanics(moveName).heldItem === 'knock') {
+            context.moveHeldItem?.('knock', attacker, target);
+        }
         // The forme the hit left our own body's ability in (a busted
         // Disguise, a spat catch): ours to take. A copy is only told.
         if (hit.formeAfter !== undefined) {
@@ -2472,6 +2479,8 @@ export class CombatResolver {
             distance: chebyshev(attacker.position, target.position),
         });
         if (!guarding) return undefined;
+        // Feint and Shadow Force (EoS): no guard stops them (`breaksGuard`).
+        if (move && getMoveMechanics(move.name).breaksGuard) return undefined;
         const contact = !move || !!pmdGenerations.get(9).moves.get(move.name)?.flags.contact;
         return abilityPassesGuard(attacker, contact, guarding.data?.moveName) ? undefined : guarding;
     }
@@ -3968,6 +3977,14 @@ export class CombatResolver {
             this.enrageUnreported(attacker, context);
         }
 
+        // Rapid Spin (EoS): a hit that dealt damage, a knockout included, frees
+        // its user of what holds it (`freesUser`). Before the target answers,
+        // so a hold the target's ability lays now is a new one. No draw.
+        if (mechanics.freesUser && !typeless && hpLost > 0 && attacker.stats.hp > 0) {
+            for (const hold of mechanics.freesUser) context.cureStatusOnEntity?.(attacker, hold);
+        }
+
+        const guardsBroken: StatusType[] = [];
         const secondaries: { statusApplied: string[]; boostDeltas: Record<string, number> } = {
             statusApplied: [],
             boostDeltas: {},
@@ -3977,6 +3994,14 @@ export class CombatResolver {
         let typeShift: ExclusiveType | undefined;
         let lifted: readonly StatusType[] = [];
         if (!targetDefeated) {
+            // Feint and Shadow Force (EoS's `EndProtectStatus`): the guard
+            // they went through comes off a target left standing. The hit's
+            // `cured` carries it to every copy, as a broken screen's does.
+            if (mechanics.breaksGuard && !typeless && hpLost > 0) {
+                for (const guard of GUARD_HOLDING_STATES) {
+                    if (hasStatus(target, guard) && context.cureStatusOnEntity?.(target, guard)) guardsBroken.push(guard);
+                }
+            }
             // Anger Point: being crit slams the survivor's offenses to the top
             // of the 0–20 scale. Before the secondaries, so a stat DROP the
             // same hit carries still bites into the new maximum rather than
@@ -4087,6 +4112,13 @@ export class CombatResolver {
             );
             // Poison Puppeteer: a target this strike poisoned is confused too.
             this.puppeteerConfuses(attacker, target, secondaries.statusApplied, context, line => context.addMessage(line));
+            // Thief, Covet, Knock Off, Bug Bite, Pluck: the hit dealt its
+            // damage and the target still stands, so its item is taken or
+            // knocked loose, or its food eaten, through the turn engine's one
+            // door. Before Magician, which finds full hands after a theft.
+            if (mechanics.heldItem && !typeless && hpLost > 0 && attacker.id !== target.id) {
+                context.moveHeldItem?.(mechanics.heldItem, attacker, target);
+            }
             // Magician (#6486, part 13): an empty-handed holder takes the
             // item of the foe its hit left standing, after the move's own
             // effects. The turn engine's door refuses the rest. No draw.
@@ -4243,7 +4275,9 @@ export class CombatResolver {
             ...(spatForme ? { abilityForme: spatForme } : {}),
             ...(warpedBy ? { warpedBy } : {}),
             ...(typeShift ? { typeShift } : {}),
-            ...(screensBroken.length + lifted.length > 0 ? { cured: [...screensBroken, ...lifted] } : {}),
+            ...(screensBroken.length + lifted.length + guardsBroken.length > 0
+                ? { cured: [...screensBroken, ...lifted, ...guardsBroken] }
+                : {}),
         };
     }
 
@@ -5880,7 +5914,8 @@ export class CombatResolver {
             return [{ ...base, messages: [line] }];
         };
         const thrown = this.frontEntity(attacker, action, context);
-        if (!thrown || thrown.isBoss || thrown.isDecoy || thrown.isPassive) return fail();
+        // A teammate player's body is placed by its owner, as `blowRefusal` says.
+        if (!thrown || thrown.isBoss || thrown.isDecoy || thrown.isPassive || thrown.isRemotePeer) return fail();
         if (this.guardOn(thrown, attacker, moveData, context)) return fail('dungeon.log.combat.protected', { name: who(thrown) });
         if (abilityResistsWarp(thrown)) {
             return fail('dungeon.log.ability.suction-cups', {

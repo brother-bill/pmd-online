@@ -5399,7 +5399,8 @@ export class DungeonScene extends BaseScene {
                     this.session.peers().find(p => p.peerId === byPeerId)?.name ?? A_TEAMMATE;
                 if (targetPeerId === this.session.selfId) {
                     return this.turnEngine?.applyPeerThrownItem(itemKey).then(applied => {
-                        if (applied) {
+                        // Our own Bug Bite's meal names itself (`HostStrikeOutcome.fed`).
+                        if (applied && byPeerId !== targetPeerId) {
                             this.dungeonTurnStore.addMessage('dungeon.log.party.peer-item-hit', {
                                 name: by,
                                 item: itemName,
@@ -12340,6 +12341,11 @@ export class DungeonScene extends BaseScene {
                     body: enemyId => engine.findEnemyBody(enemyId),
                     rollPile: () => this.dungeonState.rollMoneyPile(gameplayRng),
                     lay: (itemKey, at, count) => engine.layHostedItem(itemKey, at, count),
+                },
+                // What it took off a wild, knocked loose, or let fall.
+                heldItems: {
+                    moved: () => engine.takeHostedItems(),
+                    fallen: enemyId => engine.dropCarriedForPeer(enemyId),
                 },
             },
             fromPeerId,

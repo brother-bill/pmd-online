@@ -40,7 +40,7 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 Three of them change this design: fights start at 1× (§2.4, built
 2026-12-24), control is open from turn 1 in every bout (§2.2, built
 2026-12-23), and `opponentLevelGap` is tuned again (done 2026-12-23, §9.7, and
-2026-12-24 and 2026-12-25, §9.8 to §9.11).
+2026-12-24 and 2026-12-25, §9.8 to §9.12).
 Each ticket updates the section it changes.
 
 ### The starter pick (2026-10-30)
@@ -264,14 +264,14 @@ What follows from them, decided by this run (each is in its section):
 | Bout | Ladder row (today) | Title | Army | Opponent (cap) | Army level | Opponent level (army + gap) | Pit (tiles) | Prize (Poké) |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 1 | Opening Bell | 1 | 1 | 12 | 13 (+1) | 12 × 8 | 100 |
-| 2 | 3 | — | 2 | 2 | 16 | 16 (+0) | 12 × 8 | 200 |
+| 2 | 3 | — | 2 | 2 | 16 | 17 (+1) | 12 × 8 | 200 |
 | 3 | 4 | — | 3 | 3 | 20 | 23 (+3) | 14 × 8 | 350 |
 | 4 | 6 | Main Card | 4 | 4 | 25 | 30 (+5) | 14 × 10 | 550 |
 | 5 | 7 | Co-Main | 5 | 5 | 30 | 44 (+14) | 16 × 10 | 800 |
-| F | 9 | **The Final** | **6** | **6** | 36 | 42 (+6) | **16 × 10** | **1,500** (the bonus) |
+| F | 9 | **The Final** | **6** | **6** | 36 | 41 (+5) | **16 × 10** | **1,500** (the bonus) |
 
 (Army levels as re-tuned on 2026-10-30, §9.5; gaps as re-tuned on
-2026-12-25, §9.11, where §9.10 had +1 at bout 2. #3137 had the army
+2026-12-25, §9.12, where §9.11 had 0 at bout 2 and +6 in the Final. #3137 had the army
 at 16, 19, 22, 27, 31, 36 against the bank's own levels moved by a shift,
 which put a Lv 16 starter against a Lv 9 opener, §9.4; the draft had the
 army at the band's midpoint, 11, 16, 20, 26, 30, 36, and no shift.)
@@ -3403,6 +3403,10 @@ and nets 685; `ownerMax` 98.9%, 79.8% and 3,545. A minute, playing on earns
 +6): every target passes. `owner` reaches the Final in 36.1% of runs, wins it
 in 14.0% and nets 687; `ownerMax` 98.8%, 77.8% and 3,442. A minute, playing on
 earns `owner` 245.4 and `ownerMax` 976.5, against 48.7 and 106.3.
+**And on bank `27c74958`** (2026-12-25) with §9.12's gaps (+1, +1, +3, +5, +14,
++5): every target passes. `owner` reaches the Final in 34.5% of runs, wins it
+in 13.6% and nets 655; `ownerMax` 99.0%, 80.2% and 3,518. A minute, playing on
+earns `owner` 236.6 and `ownerMax` 994.4, against 41.6 and 106.6.
 The table above and the notes below are the first measurement's.
 
 - **The farm check passes, by about six times for `owner` and nine for

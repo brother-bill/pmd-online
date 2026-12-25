@@ -52,7 +52,8 @@ combat starts on the same turn engine.
   every story boss and Pit trial to an attack its AI uses.
 - **Deoxys fights with its two strong attacks** (owner 2026-12-24: "Let it
   use its two strong attacks"). At Meteor Cave all three formes fight with
-  `DEOXYS_BOSS_KIT`: Knock Off (65) and Psyshock (80). A boss at that depth
+  `DEOXYS_BOSS_KIT`: Knock Off (65) and Psyshock (80). Since 2026-12-25 Knock
+  Off also knocks the target's held item loose (doc 83 §3.19). A boss at that depth
   may pick nothing above 60, so it only swung the Tackle fallback. A boss
   whose row names an `attackKit` is exempt from the cap
   (`DungeonEntity.ignoresPowerCap`, set by the boss floor); the cap stands

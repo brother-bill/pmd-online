@@ -1175,6 +1175,8 @@ export class ColosseumSim {
             // to (owner, 2026-10-26). The ability stays a dungeon rule.
             applyStatusToEntity: (target, status: StatusType, source, data, options) =>
                 this.applyStatus(this.status, target, status, source, data, options),
+            // A broken screen or guard, a Rapid Spin's freed holds.
+            cureStatusOnEntity: (target, status) => this.status.cure(target, status),
             notifyEntityDamaged: (target, moveType) => this.status.onDamaged(target, NO_MESSAGE, moveType),
             spendExtraPp: (entity, moveName, amount) => {
                 for (let i = 0; i < amount; i++) if (!this.pp.deductPP(entity.id, moveName)) break;

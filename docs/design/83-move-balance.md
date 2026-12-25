@@ -884,7 +884,8 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     binder squeezes it and walking off frees the victim, as before.
   - Wrap (`DoMoveWrap`) always wraps, for `WRAP_TURN_RANGE`, **2 to 4**.
     EoS's Wrap deals no damage of its own and holds the user too; this game
-    keeps the dex's power and holds only the target.
+    keeps the dex's power and holds only the target (owner, 2026-12-25: keep
+    it so).
   - Mean Look and Spider Web (`DoMoveShadowHold`) and Block (`DoMoveBlock`)
     always lay a Shadow Hold, `'hold'` (no author), for the range
     `TryInflictShadowHoldStatus` reads, **2 to 4**.
@@ -918,6 +919,9 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   ticket this branch kept its own one-turn grace beside it; one rule now
   has one guard.)
   `trapping-moves.spec.ts` pins all of it through the real resolver.
+- **Rapid Spin, as built (#7910, 2026-12-25).** `freesUser` in the same
+  file: a hit that dealt damage, a knockout included, takes Leech Seed, a
+  hold or squeeze and Ingrain off its user (EoS's `DoMoveRapidSpin`).
 
 ### 3.10 Stat moves (path for status moves, rider for damaging ones)
 
@@ -1373,6 +1377,14 @@ resolver dispatches on the field, never on a name
   Reflect, Psychic Fangs and Raging Bull, nothing on a miss, through a
   Protect or against Wonder Guard, and a Ghost that loses its screens.
 
+**As built (the guard breakers, #7910, 2026-12-25).** Feint and Shadow Force
+go straight through a guard and take it off (`breaksGuard`, EoS's
+`DoMoveFeint` and `DoMoveShadowForce`, which call `EndProtectStatus` after
+the damage). `guardOn` lets them by, so a shield punishes neither. The guard
+comes off a target the hit leaves standing, and rides the hit's `cured`, as a
+broken screen does. No draw. **Behavior (decided):** they pass the team
+guards too, which EoS does not have, as the main series lets them.
+
 ### 3.15 Counters (path)
 
 - **Members:** Counter, Mirror Coat, Metal Burst and Shell Trap (reactive
@@ -1742,6 +1754,55 @@ ROM's own handlers (pret/pmd-sky, pmdsky-debug's names).
 - **Tests.** `sky-conditions.spec.ts`, one group a move, through the real
   resolver, and a real `TurnEngine` for Snore.
 
+### 3.19 Items moved by a move (rider)
+
+Built 2026-12-25 (#7910, owner 2026-12-24: each move does what Explorers of
+Sky does; owner 2026-12-25: Knock Off keeps the main games' hit as well). The
+facts are pret's decompilation of the move handlers, under
+pmdsky-debug's names.
+
+- **What each does** is the profile's `heldItem` (`move-rules/held-item.ts`):
+
+  | Move | EoS handler | Here |
+  |---|---|---|
+  | Thief, Covet | `DoMoveDamageStealItem` | damage, then the target's item moves into the user's empty hands |
+  | Knock Off | `DoMoveKnockOff` | damage, then the item lands past the target; with nothing held, only the hit |
+  | Bug Bite, Pluck | `DoMoveDamageEatItem` | damage, then the user eats the helpful food the target carries |
+
+- **One door.** `TurnEngine.moveHeldItem` moves every one of them, on the
+  rules in `held-item-take.ts` that Magician and Pickpocket use. Sticky Hold
+  and a Sticky Trap keep the item. Shield Dust keeps it from a theft. Nothing
+  is taken from the user's own side. The item is in exactly one place before
+  and after, and a refusal leaves it where it was.
+- **The leader carries the bag** (EoS's `TryEatItem` reads it), so Bug Bite
+  and Pluck eat one food out of it when the leader's own hand holds none.
+  `isHelpfulFood` says which: the foods that do their eater good. Reviver
+  Seeds, Joy Seeds and Golden Seeds are never eaten.
+- **A wild that took something drops it where it leaves the board**, whatever
+  took it off (`removeEntity`). On a boss floor, which ends as its last foe
+  falls, what a foe took from the team or knocked out of its hands comes back
+  to the bag instead.
+- **On a party floor** the host resolves the strike, and no item moves on two
+  games at once:
+  - What a teammate player's strike takes off a wild is laid on the host's
+    board and ordered behind the strike (`HostStrikeOutcome.drops`, Pay Day's
+    path). A theft names its catcher, as a thrown item does, so it goes into
+    that player's bag, or lies at its feet when the bag is full. A food it
+    eats is applied by its own game (`fed`).
+  - A foe's Knock Off on a teammate player is let go by that player's own
+    game, as the hit reaches it, through the drop the leader's bag uses.
+  - A foe's Thief, Covet, Bug Bite and Pluck deal their damage to a teammate
+    player and take nothing.
+- **Knock Off is not EoS's.** `DoMoveKnockOff` deals no damage and fails on
+  empty hands. The owner kept the hit, so it works like Thief: the item comes
+  loose from a target the hit hurt and left standing. A wild the hit knocks
+  out drops its item where it falls.
+- **Strength is not EoS's either.** There it is Fling (both run
+  `DoMoveHurl`). The owner kept the main games' hit (2026-12-25), so only
+  Fling throws.
+- **Tests.** `eos-item-and-hold-moves.spec.ts` drives all ten moves through
+  the real resolver and turn engine, the party hand-offs included.
+
 ## 4. The balance system for moves EoS never had
 
 These rules apply only when §2 reaches step 3 for that field. An EoS row
@@ -2060,3 +2121,7 @@ check found.
   High Jump Kick hurts the user by half the damage the strike would have
   dealt, at least 1, as EoS's `DoMoveJumpKick` and `DoMoveHiJumpKick` do;
   Axe Kick and Supercell Slam take the same half (§4.8).
+- #7910 done **Moves that ignored items, holds and positions** (§3.9, §3.14,
+  §3.19): Knock Off, Thief, Covet, Bug Bite, Pluck, Rapid Spin, Feint and
+  Shadow Force. Wrap and Strength keep the main games' hit by the owner's
+  call.
