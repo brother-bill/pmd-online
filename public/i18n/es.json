@@ -18181,6 +18181,34 @@
                 "note": "Las casas abiertas a todos se turnan, una por semana. Tu puerta se abre en el poste del camino, junto a tu casa.",
                 "list": "Casas abiertas del Gremio",
                 "changed": "Ha cambiado desde tu última visita"
+            },
+            "lamps": {
+                "heading": "Los faroles de la semana",
+                "count": "{{lit}} de {{size}} encendidos. El lunes se cuelga una fila nueva.",
+                "unlit": "Sin encender",
+                "you": "Tú",
+                "past-member": "Antiguo miembro",
+                "deed": {
+                    "board": "un trabajo del tablón",
+                    "rescue": "un rescate",
+                    "raid": "la incursión"
+                },
+                "full": "¡Esta semana están todos encendidos!",
+                "yours-lit": "Tu farol está encendido. ¡Gracias!",
+                "lit-elsewhere": "Esta semana ya encendiste un farol, en otro Gremio.",
+                "pennant-next": "Cuando se encienda el último, el banderín de {{boss}} se colgará bajo vuestro estandarte, para siempre.",
+                "pennant-up": "El banderín de {{boss}} ya cuelga bajo vuestro estandarte.",
+                "pennant-had": "El banderín de {{boss}} ya colgaba bajo vuestro estandarte.",
+                "how": {
+                    "heading": "Enciende uno",
+                    "board": "Entrega un trabajo del tablón diario",
+                    "rescue": "Responde a un SOS del tablón de rescates",
+                    "raid": "Supera la incursión de esta semana",
+                    "note": "Con una sola de estas cosas se enciende tu farol. Cada miembro enciende uno por semana."
+                },
+                "none-alone": "Para una fila de faroles hacen falta al menos dos. Invita a un amigo y la vuestra se colgará el lunes siguiente.",
+                "none-yet": "Los faroles de tu Gremio se cuelgan el lunes.",
+                "pennants": "Banderines"
             }
         },
         "playerStories": {
