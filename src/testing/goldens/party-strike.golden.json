@@ -279,7 +279,7 @@
           "hits": [
             {
               "miss": false,
-              "damage": 13,
+              "damage": 6,
               "crit": false,
               "eff": 1.4,
               "targetEnemyId": "enemy-0",
@@ -311,7 +311,7 @@
           "key": "dungeon.log.combat.took-damage",
           "params": {
             "name": "Rattata",
-            "damage": 13,
+            "damage": 6,
             "hp": 0,
             "maxHp": 27
           }

@@ -16,6 +16,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
+import { useBagLimits } from '../../../../../testing/bag-limits-switch';
 import { switchablePack } from '../../../../../testing/switchable-pack';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import { enNode } from '../../../../../testing/en-pack';
@@ -122,6 +123,25 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
         expect(rows).toHaveLength(2);
         expect(rows[0].querySelector('app-bag-row .count')?.textContent?.trim()).toBe('×99');
         expect(rows[1].querySelector('app-bag-row .count')?.textContent?.trim()).toBe('×21');
+    });
+
+    describe('with bag limits on (doc 104 §8)', () => {
+        useBagLimits(true);
+
+        it("each stack and the item's box say how many go to one, and a lookalike its original's number", () => {
+            const view = render(store => {
+                store.addToInventory('reviver_seed', 13);
+                store.addToInventory('reviser_seed', 2);
+                store.addToInventory('power_band', 1);
+            });
+            view.openBag();
+
+            expect(view.rowsNamed(/^Reviver Seed, 10, 10 a stack$/)).toHaveLength(1);
+            expect(view.rowsNamed(/^Reviver Seed, 3, 10 a stack$/)).toHaveLength(1);
+            expect(view.rowsNamed(/^Reviser Seed, 2, 10 a stack$/)).toHaveLength(1);
+            expect(view.rowsNamed(/^Power Band, 1$/)).toHaveLength(1);
+            expect(view.fixture.nativeElement.querySelector('app-item-box .limit')?.textContent).toBe('10 a stack');
+        });
     });
 
     it("draws each row's item sprite beside its name in a 16px box, the stuck row too (doc 85 BM-4)", () => {

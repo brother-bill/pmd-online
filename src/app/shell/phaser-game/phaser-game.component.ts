@@ -205,7 +205,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly hubMenu = inject(HubMenuService);
     private readonly homeEditor = inject(HomeEditorStore);
     private readonly rhythm = inject(RhythmService);
-    private readonly dungeon = inject(DungeonTurnStore);
+    protected readonly dungeon = inject(DungeonTurnStore);
     private readonly bootWatch = inject(BootWatchService);
     private readonly sceneLoading = inject(SceneLoadingService);
     private readonly figureSnapshots = inject(FigureSnapshotHost);

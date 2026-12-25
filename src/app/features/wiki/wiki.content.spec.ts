@@ -1,3 +1,4 @@
+import { useBagLimits } from '../../../testing/bag-limits-switch';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
@@ -11,6 +12,7 @@ import {
     COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE, CRAFT_WEARABLE_NAMES,
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
+    bagSlotSentence, itemTable, lookalikeTable, setOutStackBullets, storageStackSentence,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
@@ -793,6 +795,52 @@ describe('player wiki derived tables', () => {
         expect(lineOf('Iron')).toContain('Does not stack.');
         expect(lineOf('Calcium')).toContain('Does not stack.');
         expect(lineOf('Apple')).not.toContain('Does not stack.');
+    });
+
+    describe('with bag limits on (doc 104 §8)', () => {
+        useBagLimits(true);
+
+        it('the item tables show how many one slot holds, 1 for what does not stack', () => {
+            const table = itemTable('Seeds and orbs', i => i.category === 'seed' || i.category === 'orb');
+            expect(table.headings).toEqual(['Item', 'What it does', 'Per bag slot']);
+            const limits = new Map(table.rows.map(row => [row[0], row[2]]));
+            expect([limits.get('Reviver Seed'), limits.get('Escape Orb'), limits.get('Cleanse Orb')]).toEqual(['10', '3', '1']);
+            // Rows and columns of the table before stay where they were
+            expect(table.rows.map(row => row.slice(0, 2))).toEqual(SEED_ORB_TABLE.rows);
+            expect(itemTable('Held items', i => i.category === 'held').headings).toEqual(['Item', 'What it does']);
+        });
+
+        it("a lookalike's limit is its original's", () => {
+            const { headings, rows } = lookalikeTable();
+            const limit = headings.indexOf('Per bag slot');
+            expect(rows.find(row => row[0] === 'Reviser Seed')![limit]).toBe('10');
+            expect(rows.find(row => row[0] === 'Oren Berry')![limit]).toBe('20');
+            expect(rows.find(row => row[0] === 'Gaggle Specs')![limit]).toBe('1');
+        });
+
+        it('says a slot fills to the item\'s own limit, and no longer to 99', () => {
+            expect(bagSlotSentence()).toBe('A stackable item fills a slot up to its own limit, and the next copy opens a new slot. The item tables show each limit.');
+        });
+
+        it('says one stack of each item goes in, and that all of it stays in the bag coming home', () => {
+            expect(setOutStackBullets()).toEqual([
+                'Setting out, you take at most one stack of each stackable item. The rest goes to storage, and a message lists it. Items you find can fill more stacks while a slot is free, and all of them stay in your bag when you come home.',
+            ]);
+        });
+
+        it('no longer says storage counts the way the bag does', () => {
+            expect(storageStackSentence()).toBe('In storage a stack of up to 99 takes one space');
+        });
+    });
+
+    it('says a slot takes 99 while bag limits are off, and shows no limits', () => {
+        expect(BALANCE.bagLimits.enabled).toBe(false);
+        expect(bagSlotSentence()).toBe(`A stackable item fills a slot up to ${BALANCE.itemStackCap}.`);
+        expect(prose('items')).toContain(bagSlotSentence());
+        expect(setOutStackBullets()).toEqual([]);
+        expect(storageStackSentence()).toBe('She counts the way the bag does: a stack of up to 99 takes one space');
+        expect(prose('items')).toContain(`${storageStackSentence()}, and an item that does not stack takes one per copy.`);
+        expect(SEED_ORB_TABLE.headings).toEqual(['Item', 'What it does']);
     });
 
     it('finds the Specs by the flags the engine gates on, not by id', () => {

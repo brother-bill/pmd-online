@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { TranslationService } from '@singularity/ngx-utils';
 import { moveCategoryKey } from '../move-details/move-details.component';
 import { moveRowPower } from '../move-row/move-row-label';
+import { bagLimitNote } from '../../lib/items/bag-limit-note';
 import { itemNameLang } from '../../lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
@@ -36,7 +37,7 @@ const NOTICE_LINES = 2;
 /**
  * The item under the cursor, in detail (doc 85 §4), display only: the
  * sprite at `ITEM_BOX_ART_PX`, then, in order, the name, the category as a
- * word (`ITEM_CATEGORY_WORD_KEYS`), who an exclusive item helps (doc 88
+ * word (`ITEM_CATEGORY_WORD_KEYS`) and how many go to a stack in the bag, who an exclusive item helps (doc 88
  * §6), who can use it as one sentence (`exclusiveWhoLine`, owner
  * 2026-12-22), what the item does (`describeItem`'s
  * registry English, `lang="en"`; an exclusive item's effect alone, since
@@ -78,6 +79,9 @@ const NOTICE_LINES = 2;
                 ><span class="name" [attr.lang]="nameLang()">{{ name() }}</span>
                 @if (categoryKey(); as key) {
                 <span class="category">{{ t(key) }}</span>
+                }
+                @if (limit(); as limit) {
+                <span class="limit">{{ t(limit.key, limit.params) }}</span>
                 }</span
             >
             @if (helps()) {
@@ -167,6 +171,11 @@ const NOTICE_LINES = 2;
                 color: var(--pmd-gold);
             }
 
+            /* How many go to a stack in the bag (doc 104 §8). */
+            .limit {
+                margin-left: 0.5em;
+            }
+
             /* Whole lines of what the other lines leave (descLines), with
                an ellipsis on the last: never half a line. A host whose
                box scrolls (the dungeon menu's sheet) shows it whole, through
@@ -222,6 +231,8 @@ export class ItemBoxComponent {
      * it out of the box.
      */
     readonly helps = input('');
+    /** A bag's box: how many go to a stack is on the name's line (doc 104 §8). */
+    readonly inBag = input(false);
     /** A TM's "who can learn it" line, translated, or '' for none. */
     readonly learners = input('');
     /** The town cue, translated, or '' outside town and for an item town cannot use. */
@@ -238,6 +249,7 @@ export class ItemBoxComponent {
     protected readonly nameLang = computed(() => itemNameLang(this.itemId(), this.language()));
     protected readonly artSize = `${ITEM_BOX_ART_PX}px`;
     protected readonly categoryKey = computed(() => itemCategoryWordKey(this.itemId()));
+    protected readonly limit = computed(() => (this.inBag() ? bagLimitNote(this.itemId()) : null));
     protected readonly tm = computed(() => bagTmFacts(this.itemId()));
     /** The power, or null for a Status move or one with no power of its own. */
     protected readonly tmPower = computed(() => {
@@ -272,7 +284,7 @@ export class ItemBoxComponent {
     });
 
     /** The game's one translator, as every menu around the box reads it. */
-    protected t(key: string, params?: Record<string, string>): string {
+    protected t(key: string, params?: Record<string, string | number>): string {
         this.language();
         return String(this.trans.instant(key, params));
     }

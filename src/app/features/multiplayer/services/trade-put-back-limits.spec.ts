@@ -5,16 +5,19 @@ import { fakeDatabaseService, type FakeCollection } from '../../../core/services
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { useBagLimits } from '../../../../testing/bag-limits-switch';
+import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { PAGE_DIED, stopAtWrite } from '../../../../testing/stop-at-write';
 import { TradeLedgerService } from './trade-ledger.service';
 
 /**
- * A trade refused part way puts back what it had taken (doc 54 §4.2). Past the
- * item's bag limit that goes to storage (doc 104 §7), where the bag's stack,
- * which the ledger reads after a reload, says nothing about it.
+ * A trade refused part way puts back what it had taken (doc 54 §4.2). With no
+ * slot for it that goes to storage (doc 104 §7), where the bag's stack, which
+ * the ledger reads after a reload, says nothing about it.
  */
 interface Row { itemId: string; qty: number; lockedQty?: number }
 const SEEDS = 30;
+/** Over the bag's slots with the rest, so with bag limits on nothing that comes back fits. */
+const BANDS = rankForRp(0).bagSlots;
 
 function setup() {
     const trade: PmdTrade = {
@@ -26,7 +29,7 @@ function setup() {
     };
     const { collections, service } = fakeDatabaseService({
         profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
-        bag: [{ itemId: 'reviver_seed', qty: SEEDS }, { itemId: 'oran_berry', qty: 4 }, { itemId: 'escape_orb', qty: 1 }],
+        bag: [{ itemId: 'reviver_seed', qty: SEEDS }, { itemId: 'oran_berry', qty: 4 }, { itemId: 'escape_orb', qty: 1 }, { itemId: 'power_band', qty: BANDS }],
         trades: [trade as unknown as Record<string, unknown>],
     });
     const page = stopAtWrite([collections.pmdBag, collections.pmdStorage, collections.pmdPendingGrants, collections.pmdTrades] as unknown as FakeCollection<Record<string, unknown>>[]);

@@ -2,17 +2,17 @@ import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { bagLimitFor } from '../../../shared/config/bag-limits.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EGG_ITEM_ID } from '../../../shared/config/item-registry';
-import { bagTakesDelivery } from '../../../shared/lib/items/item-stacking';
 import { afterSplit, grantDestination, landedAt, planGrants, splitGrant, storageShortfall, type GrantSpace } from './grant-space';
 
-/** How a delivery divides at an item's bag limit (doc 104 §7). */
+/** How a delivery divides when the bag has no slot left for all of it (doc 104 §7). */
 const SEED = 'reviver_seed';
 const LIMIT = bagLimitFor(SEED)!;
 const STACK = BALANCE.itemStackCap;
 
+/** A bag with one slot for Reviver Seeds. */
 const space = (held: number, over: Partial<GrantSpace> = {}): GrantSpace => ({
     bag: held > 0 ? [{ itemId: SEED, qty: held }] : [],
-    bagCap: 16,
+    bagCap: 1,
     storage: [],
     storageCaps: { kangaskhan: 5, home: 5, materials: 5 },
     ...over,
@@ -26,13 +26,18 @@ describe('splitGrant with bag limits on', () => {
     useBagLimits(true);
 
     it.each([
-        { name: 'under the limit', held: 0, qty: LIMIT - 1, split: { toBag: LIMIT - 1, toStorage: 0, owed: 0 } },
-        { name: 'exactly to the limit', held: 4, qty: LIMIT - 4, split: { toBag: LIMIT - 4, toStorage: 0, owed: 0 } },
-        { name: 'past the limit', held: 0, qty: LIMIT + 5, split: { toBag: LIMIT, toStorage: 5, owed: 0 } },
-        { name: 'at the limit already', held: LIMIT, qty: 3, split: { toBag: 0, toStorage: 3, owed: 0 } },
-        { name: 'over the limit already', held: LIMIT + 20, qty: 3, split: { toBag: 0, toStorage: 3, owed: 0 } },
+        { name: 'under a stack', held: 0, qty: LIMIT - 1, split: { toBag: LIMIT - 1, toStorage: 0, owed: 0 } },
+        { name: 'exactly a stack', held: 4, qty: LIMIT - 4, split: { toBag: LIMIT - 4, toStorage: 0, owed: 0 } },
+        { name: 'past the last slot', held: 0, qty: LIMIT + 5, split: { toBag: LIMIT, toStorage: 5, owed: 0 } },
+        { name: 'onto a full stack', held: LIMIT, qty: 3, split: { toBag: 0, toStorage: 3, owed: 0 } },
+        { name: 'onto a bag over its slots', held: LIMIT + 20, qty: 3, split: { toBag: 0, toStorage: 3, owed: 0 } },
     ])('$name', ({ held, qty, split }) => {
         expect(splitGrant(space(held), SEED, qty)).toEqual(split);
+    });
+
+    it('opens another stack while a slot is free', () => {
+        expect(splitGrant(space(LIMIT, { bagCap: 3 }), SEED, 2 * LIMIT)).toEqual({ toBag: 2 * LIMIT, toStorage: 0, owed: 0 });
+        expect(splitGrant(space(LIMIT, { bagCap: 3 }), SEED, 25)).toEqual({ toBag: 2 * LIMIT, toStorage: 5, owed: 0 });
     });
 
     it('owes only what storage has no room for', () => {
@@ -44,7 +49,7 @@ describe('splitGrant with bag limits on', () => {
     });
 
     it('fills the free slots with copies that do not stack, and stores the rest', () => {
-        const oneSlot = space(0, { bag: [{ itemId: 'tm_dig', qty: 15 }] });
+        const oneSlot = space(0);
         expect(splitGrant(oneSlot, 'power_band', 3)).toEqual({ toBag: 1, toStorage: 2, owed: 0 });
     });
 
@@ -71,13 +76,6 @@ describe('splitGrant with bag limits on', () => {
         expect(after.bag).toEqual([{ itemId: SEED, qty: LIMIT }]);
         expect(after.storage).toEqual([{ itemId: SEED, qty: 3 }]);
     });
-
-    it('a full bag still refuses a delivery its limit would admit, and takes one at the limit', () => {
-        const noSlot = [{ itemId: 'tm_dig', qty: 16 }];
-        expect(bagTakesDelivery(noSlot, SEED, 1, 16)).toBe(false);
-        expect(bagTakesDelivery([{ itemId: SEED, qty: LIMIT }], SEED, 1, 16)).toBe(true);
-        expect(bagTakesDelivery([], SEED, LIMIT + 5, 16)).toBe(true);
-    });
 });
 
 describe('splitGrant with bag limits off', () => {
@@ -85,10 +83,9 @@ describe('splitGrant with bag limits off', () => {
 
     it('goes whole to one place or nowhere', () => {
         expect(splitGrant(space(0), SEED, LIMIT + 5)).toEqual({ toBag: LIMIT + 5, toStorage: 0, owed: 0 });
-        const noSlot = space(0, { bag: [{ itemId: 'tm_dig', qty: 16 }] });
+        const noSlot = space(0, { bag: [{ itemId: 'tm_dig', qty: 1 }] });
         expect(splitGrant(noSlot, SEED, 120)).toEqual({ toBag: 0, toStorage: 120, owed: 0 });
-        const nowhere = space(0, { bag: [{ itemId: 'tm_dig', qty: 16 }], ...nearlyFull(2) });
+        const nowhere = space(0, { bag: [{ itemId: 'tm_dig', qty: 1 }], ...nearlyFull(2) });
         expect(splitGrant(nowhere, SEED, 3)).toEqual({ toBag: 0, toStorage: 0, owed: 3 });
-        expect(bagTakesDelivery([{ itemId: SEED, qty: LIMIT }], SEED, 1, 16)).toBe(true);
     });
 });

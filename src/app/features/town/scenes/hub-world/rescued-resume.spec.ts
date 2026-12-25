@@ -43,6 +43,7 @@ describe('resuming a run another team rescued', () => {
         const hub = {
             run,
             session: { isActive: () => false },
+            packForRun: vi.fn(async () => undefined),
             settleFloorBoosts,
             signalCarriedRescues: vi.fn(),
             storyDirector: { bossBeatAt: async () => null },
