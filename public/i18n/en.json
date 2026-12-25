@@ -10393,6 +10393,8 @@
                 "slip": "Walks on water. Lava and chasms stay closed.",
                 "charged": "Its next Electric-type move deals x{{scalar}} damage.",
                 "shellTrap": "Until its next turn, a physical hit from a foe next to it sets off its Shell Trap at every foe around it.",
+                "vitalThrow": "A foe next to it that hits it with a physical attack is thrown into another foe.",
+                "enraged": "Each time it takes damage, its Attack rises one stage.",
                 "throatChop": "Can't use sound-based moves.",
                 "wideOpen": "Until its next turn, every move against it hits and deals x{{scalar}} damage.",
                 "grounded": "Held on the ground: Ground-type moves hit it.",
@@ -21051,6 +21053,15 @@
                     "expired": "{{name}}'s shell trap was never set off.",
                     "sprung": "{{name}}'s shell trap went off!"
                 },
+                "vitalThrow": {
+                    "applied": "{{name}} is ready to throw its attacker!",
+                    "expired": "{{name}}'s Vital Throw wore off.",
+                    "thrown": "{{source}} threw {{name}} clear!"
+                },
+                "enraged": {
+                    "applied": "{{name}} is seething with rage!",
+                    "expired": "{{name}}'s rage cooled off."
+                },
                 "throatChop": {
                     "applied": "{{name}} can't use sound-based moves!",
                     "expired": "{{name}}'s throat is free again."
@@ -21879,6 +21890,8 @@
                 "slip": "Slip",
                 "charged": "Charged",
                 "shellTrap": "Shell Trap",
+                "vitalThrow": "Vital Throw",
+                "enraged": "Enraged",
                 "throatChop": "Throat Chop",
                 "wideOpen": "Wide Open",
                 "grounded": "Grounded",

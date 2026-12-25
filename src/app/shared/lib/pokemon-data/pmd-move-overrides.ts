@@ -98,6 +98,15 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // Assurance doubles on a target at half HP or less (EoS), on the dex's
     // 60. The main series' "hit already this turn" has no dungeon meaning.
     assurance: { damageRule: 'target-half-hp' },
+    // The conditions Explorers of Sky checks (doc 83 §3.18; what each fails
+    // on or takes off its target is `move-rules/conditional.ts`). Each keeps
+    // the dex's power at EoS's ×1. The calc has a doubling of its own for
+    // three of them, off a status it is never told, so it never fired.
+    facade: { damageRule: 'statused-user' }, // ×2 while the user is burned, poisoned or paralyzed
+    wakeupslap: { damageRule: 'sleeping-target', particleKey: 'Wake_Up_Slap' }, // ×2 on a sleeper; its own art, hyphen aside
+    smellingsalts: { damageRule: 'paralyzed-target' }, // ×2 on a paralyzed target
+    dreameater: { damageRule: 'sleepers-only', particleKey: 'Absorb' }, // full power on a sleeper, nothing on any other; a drain, psychic or not
+    lastresort: { damageRule: 'empty-moves' }, // ×1, ×1.5 or ×2 by the user's other moves with no PP; fails with none
 
     // No EoS counterpart (introduced after gen 4): doc 83 §3.2's rule, the
     // nearest EoS sibling's rule shape, with each move's own main-series
@@ -183,6 +192,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     metalburst: { damageRule: 'resolver' },
     comeuppance: { damageRule: 'resolver' },
     payback: { damageRule: 'resolver' }, // the Counter status (EoS)
+    pursuit: { damageRule: 'resolver', particleKey: 'Payback_Hit' }, // the Counter status (EoS); the dark counter-hit
+    vitalthrow: { damageRule: 'resolver', particleKey: 'Superpower' }, // the Vital Throw status (EoS)
+    rage: { damageRule: 'resolver' }, // the Enraged status (EoS)
     revenge: { damageRule: 'resolver' }, // the Bide status (EoS)
     avalanche: { damageRule: 'resolver' }, // the Bide status (EoS)
 
@@ -760,12 +772,10 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     mirrorcoat: { damageRule: 'resolver', particleKey: 'Metal_Burst.None' }, // the counter-damage burst
     counter: { damageRule: 'resolver', particleKey: 'Metal_Burst.None' }, // same move, physical half
     hypnosis: { particleKey: 'Sleep_Z' }, // put to sleep
-    dreameater: { particleKey: 'Absorb' }, // a drain, psychic or not
     lusterpurge: { particleKey: 'Light_Ball_White' }, // the burst of light it is
     trickroom: { particleKey: 'Gravity' }, // the dump's one field-warp effect
 
     // ─── Fighting: 15 ───
-    wakeupslap: { particleKey: 'Wake_Up_Slap' }, // its own art, hyphen aside
     karatechop: { particleKey: 'Cross_Chop' }, // the chop
     brickbreak: { particleKey: 'Rock_Smash' }, // something shatters
     dynamicpunch: { particleKey: 'Dizzy_Punch_Hit' }, // the punch that confuses
@@ -778,7 +788,6 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     highjumpkick: { particleKey: 'Sky_Uppercut' },
     submission: { particleKey: 'Superpower' }, // the grapple
     seismictoss: { damageRule: 'fixed', particleKey: 'Superpower' }, // the throw — raw force, no element
-    vitalthrow: { particleKey: 'Superpower' },
 
     // ─── Flying: 9 ───
     peck: { particleKey: 'Pluck' }, // Pluck is a peck
@@ -844,7 +853,6 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
 
     // ─── Dark: 5 ───
     snatch: { particleKey: 'Switcheroo' }, // the grab
-    pursuit: { particleKey: 'Payback_Hit' }, // the dark counter-hit
     memento: { particleKey: 'Grudge' }, // the self-sacrifice family
     faketears: { particleKey: 'Stat_Green_Ring' }, // SpD down — green
 
@@ -950,6 +958,19 @@ export const PMD_VARIABLE_DAMAGE = {
      * below" (Bulbapedia, the Explorers row), read off the real body.
      */
     targetHalfHpScalar: 2,
+    /**
+     * Facade, Wake-Up Slap and Smelling Salts (EoS): twice the damage while
+     * the condition holds (`FACADE_DAMAGE_MULTIPLIER`, and the 0x200 that
+     * `DoMoveWakeUpSlap` and `DoMoveSmellingSalt` pass).
+     */
+    facadeScalar: 2,
+    wakeUpSlapScalar: 2,
+    smellingSaltsScalar: 2,
+    /**
+     * Last Resort (EoS, `LAST_RESORT_DAMAGE_MULT_TABLE`): the damage by how
+     * many of the user's other moves are out of PP, one first.
+     */
+    lastResortScalars: [1, 1.5, 2, 2],
     /**
      * Lash Out, which no Mystery Dungeon game has: Gyro Ball's ×2 on a slowed
      * user, read off the stages instead. Any of the user's stages below

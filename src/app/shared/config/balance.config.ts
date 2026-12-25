@@ -4371,6 +4371,11 @@ export const BALANCE = {
      */
     flingRangeTiles: 10,
     flingDamage: 10,
+    /**
+     * Vital Throw with nobody to throw its attacker at: how far from a holder
+     * in a corridor the attacker may land. In a room it is `flingRangeTiles`.
+     */
+    vitalThrowCorridorTiles: 2,
 
     // ─── Utility states (status-engine, doc 30 §1.1 G4b) ───
     /**
@@ -7161,7 +7166,9 @@ export const BALANCE = {
          * army's win share falls at every bout from the opener to the Final:
          * 70, 66, 65, 60, 55 and 44% of the bouts `steady` plays, over 8,000
          * runs (doc 64 v2 §9.10, re-tuned 2026-12-24 on the `ff55c1c2` bank;
-         * §9.9 had +1, +1, +4, +5, +13, +5 on the bank before). Uneven
+         * §9.9 had +1, +1, +4, +5, +13, +5 on the bank before). Checked
+         * again 2026-12-25 on the bank rebuilt for the moves with a
+         * condition (§9.11): 71, 67, 65, 58, 45 and 42% over 2,000. Uneven
          * because the bank's rows are:
          * bout 5's are hordes of basic forms against an army with its giants.
          */
@@ -7173,7 +7180,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '9a3665d9' },
+        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'e6f1c488' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).

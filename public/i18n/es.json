@@ -8533,6 +8533,8 @@
                 "slip": "Camina sobre el agua. La lava y los abismos siguen cerrados.",
                 "charged": "Su próximo movimiento de tipo Eléctrico causa x{{scalar}} de daño.",
                 "shellTrap": "Hasta su próximo turno, un golpe físico de un rival adyacente activa su Trampa Coraza contra todos los rivales a su alrededor.",
+                "vitalThrow": "Un rival adyacente que lo golpee con un ataque físico sale lanzado contra otro rival.",
+                "enraged": "Cada vez que recibe daño, su Ataque sube un nivel.",
                 "throatChop": "No puede usar movimientos de sonido.",
                 "wideOpen": "Hasta su próximo turno, todos los movimientos contra él aciertan y causan x{{scalar}} de daño.",
                 "grounded": "Retenido en el suelo: los movimientos de tipo Tierra lo alcanzan.",
@@ -20484,6 +20486,15 @@
                     "expired": "La Trampa Coraza de {{name}} no llegó a activarse.",
                     "sprung": "¡La Trampa Coraza de {{name}} se activó!"
                 },
+                "vitalThrow": {
+                    "applied": "¡{{name}} está listo para lanzar a su atacante!",
+                    "expired": "El Tiro Vital de {{name}} se desvaneció.",
+                    "thrown": "¡{{source}} lanzó lejos a {{name}}!"
+                },
+                "enraged": {
+                    "applied": "¡{{name}} hierve de furia!",
+                    "expired": "La furia de {{name}} se calmó."
+                },
                 "throatChop": {
                     "applied": "¡{{name}} no puede usar movimientos de sonido!",
                     "expired": "{{name}} vuelve a tener la garganta libre."
@@ -21312,6 +21323,8 @@
                 "slip": "Caminaguas",
                 "charged": "Cargado",
                 "shellTrap": "Trampa Coraza",
+                "vitalThrow": "Tiro Vital",
+                "enraged": "Enfurecido",
                 "throatChop": "Golpe Mordaza",
                 "wideOpen": "Desprotegido",
                 "grounded": "Derribado",

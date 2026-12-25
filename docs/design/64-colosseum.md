@@ -1722,6 +1722,30 @@ run.
 - **The Final is at +6, not +5.** Both pass. +6 is the smaller drop from
   bout 5's +14, and makes the Final the biggest step (11.0pp).
 
+### §9.11 Checked after the moves with a condition (2026-12-25)
+
+Fourteen Explorers moves began to check their condition (doc 83 §3.18):
+Rollout strikes until it misses, Pursuit is a Counter, False Swipe leaves 1
+HP. 60 of the bank's 110 rows fielded one of them, 41 of those Rollout, so
+the bank was rebuilt (§11.6). §9.10's gaps still pass every target on it, so
+`opponentLevelGap` did not change.
+
+| Bout | Runs | 1 | 2 | 3 | 4 | 5 | F | Final reach | Champion |
+|---|---|---|---|---|---|---|---|---|---|
+| §9.10, its own bank | 2,000 | 68.9% | 64.8% | 65.0% | 60.7% | 53.3% | 42.3% | 38.1% | 16.2% |
+| **§9.10's gaps, new bank** | 2,000 | 70.7% | 67.3% | 65.4% | 58.4% | 44.9% | 41.7% | 36.2% | 15.1% |
+
+`steady` nets 715 Poké a run (781 in §9.10). The oracle was not run.
+
+- **Two targets have little room left.** `steady` reaches the Final in 36.2%
+  of runs (35% wanted) and wins it in 15.1% (15% wanted). Bout 5 is where the
+  runs went: 44.9% of it is won, 53.3% before.
+- **In the pit** Snore is the plain strike on its user's own turn, as Shell
+  Trap is (nothing there strikes out of turn), and a Vital Throw hurts the
+  two it brings together without moving them, as a Fling does. A fighter
+  with no move worth its turn (a False Swipe on a foe at 1 HP) swings the
+  regular attack.
+
 ---
 
 ## §10 Delivery: the #3120 children
@@ -2535,7 +2559,13 @@ that a bank ships for it.
   cards 98.5% repeat-free (never more than one repeat), army cards 100%.
   `bank.vc6614ebc.json` is gone; a live army run whose card no longer re-deals
   the same is called off on its next entry, as below. The opponents' levels
-  were tuned again on it (§9.10).
+  were tuned again on it (§9.10). On 2026-12-25 fourteen Explorers moves began
+  to check their condition (doc 83 §3.18). The probe fields none of them, so
+  `simVersion` did not move, but the bank was rebuilt under the same name with
+  `--shards 3`: 103 rows, 80288 sims, 333 candidates; exhibition cards 99.2%
+  repeat-free (never more than one repeat), army cards 100%, about 85 minutes.
+  A live army run whose card no longer re-deals the same is called off on its
+  next entry, as below. The levels were checked on it and kept (§9.11).
 - It was `c6614ebc` before that (2026-12-21). Two changes share it. Static, Poison
   Point and Flame Body answer a physical hit only, on every body (owner
   2026-12-21, option B on #7240): a special move never sets them off, at any
@@ -3045,8 +3075,8 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | ~~median run length~~ | ~~8–12 minutes at 3×~~ reported, not checked: the bouts' own time is measured, the menus' is an assumption (30 s a bout) |
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
-Last measured on 2026-12-24 (§9.10), on `simVersion ff55c1c2`, after
-`opponentLevelGap` was re-tuned: every target passes, so `runs --check`
+Last measured on 2026-12-25 (§9.11), on `simVersion ff55c1c2` and the bank
+rebuilt that day, `opponentLevelGap` unchanged: every target passes, so `runs --check`
 exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
 starter rules move.
 

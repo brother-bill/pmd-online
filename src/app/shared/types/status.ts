@@ -68,6 +68,10 @@
  * a Magnet Rise floater is held on the ground, so Ground-type moves reach
  * it. Nothing that already stands on the ground can take it.
  *
+ * Vital Throw and Enraged (doc 83 §3.15) are the Explorers of Sky states of
+ * the moves Vital Throw and Rage: the user wears each for some turns, and
+ * what hits it meanwhile sets it off.
+ *
  * The last six are the guards the cure berries leave on whoever ate one
  * (doc 07 §6), one per berry: what each keeps off is `BERRY_GUARDS`
  * (`shared/lib/berry-guards`).
@@ -150,6 +154,13 @@ export type StatusType =
      * adjacent foe sets off the holder's Shell Trap at every foe around it.
      */
     | 'shellTrap'
+    /**
+     * Vital Throw (EoS): an adjacent foe whose physical hit the holder
+     * survives is thrown into another foe.
+     */
+    | 'vitalThrow'
+    /** Enraged (Rage, EoS): each time the holder is hurt, its Attack rises one stage. */
+    | 'enraged'
     /** Enduring (Endure): a hit that would knock it out leaves it at 1 HP. */
     | 'enduring'
     /** Focus Energy (Focus Energy, Laser Focus): every move it lands is a critical hit. */

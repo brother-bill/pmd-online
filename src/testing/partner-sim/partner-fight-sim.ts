@@ -362,7 +362,10 @@ export const PARTNER_SCENARIOS: readonly PartnerScenario[] = [
         ],
         leader: { species: 'Mudkip', level: 10 },
         partner: { species: 'Scyther', level: 10, moves: ['Swords Dance', 'Quick Attack', 'Fury Cutter'] },
-        foes: [{ species: 'Machop', level: 10 }, { species: 'Spearow', level: 10 }],
+        // Spearow without the Pursuit it knows at this level. Pursuit is a
+        // Counter (2026-12-25), and a leader who hits into one every turn
+        // decides the fight, which is about the partner's Swords Dance.
+        foes: [{ species: 'Machop', level: 10 }, { species: 'Spearow', level: 10, moves: ['Peck', 'Growl', 'Leer'] }],
         policy: 'fight',
     },
     {

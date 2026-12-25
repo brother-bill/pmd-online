@@ -35,6 +35,17 @@ export interface MoveHitCount {
      * 83 §4.4). Absent for a flat move.
      */
     readonly rising?: true;
+    /**
+     * Each strike's damage factor, first strike first, for a move whose
+     * strikes grow by a table of their own (Rollout and Ice Ball). Absent
+     * for a flat move and for a `rising` one.
+     */
+    readonly factors?: readonly number[];
+    /**
+     * The use ends at the first strike that deals nothing (Rollout, Ice
+     * Ball). Every other multi-hit move strikes on after a miss (doc 16).
+     */
+    readonly untilMiss?: true;
 }
 
 /**

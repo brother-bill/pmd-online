@@ -193,7 +193,15 @@ export type {
     StageSteps,
 } from './move-rules/move-rule';
 export { MOVE_MECHANIC_CATEGORIES } from './move-rules/move-rule';
-export { expectedHitCount, rollHitCount, strikeDamageFactor } from './move-rules/multi-hit';
+export { expectedHitCount, rollHitCount, strikeDamageFactor, totalStrikeFactor } from './move-rules/multi-hit';
+export {
+    FACADE_STATUSES,
+    answersAsleep,
+    chargeDefenseSteps,
+    leavesOneHp,
+    liftedFromTarget,
+    needsSleepingTarget,
+} from './move-rules/conditional';
 export { EOS_CRINGE_MOVES, EOS_CRINGE_PERCENT } from './move-rules/flinch';
 export type { GuardedAttack } from './move-rules/protection';
 export {
@@ -233,6 +241,7 @@ export {
 export {
     BIDE_RELEASE_MULTIPLIER,
     COUNTER_EFFECTS,
+    ENRAGED_RULE,
     REACTIVE_STATE_RULES,
     REACTIVE_STATES,
     answersWithStrike,

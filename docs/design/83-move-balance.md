@@ -462,6 +462,23 @@ Behavior (decided):
 - **No multi-turn lock.** EoS has none: the next turn is the user's to
   choose, confused.
 
+**As built (Rollout and Ice Ball, 2026-12-25).** The dex gives each one
+strike whose power doubles over five turns, so MR-1 missed them, and here
+they were one plain 30-power hit. Explorers' handler
+(`DoMoveDamageMultihitUntilMiss`) strikes up to five times in one use and
+stops at the first strike that deals nothing. Its factors are the first five
+of `ROLLOUT_DAMAGE_MULT_TABLE`: about ×1, ×1.1, ×1.2, ×1.3 and ×1.4. Both are
+`EOS_HITS` rows now, with two fields of their own: `factors` (each strike's)
+and `untilMiss`. Every other multi-hit move still strikes on after a miss.
+The partner scorer prices the odds of getting that far
+(`expectedHitCount(hits, hitChance)`).
+
+- **How much stronger:** measured through the real resolver, a Lv 30
+  Sandshrew on a Lv 30 Meowth, a use went from 14 HP to 68, where Rock Slide
+  does 34 and Slash 38. With every strike landing it is 6 times one strike,
+  and the audit flags it `KO 93% HP`. Unlike the rampages, no owner answer
+  splits its power, so each strike keeps the dex's 30.
+
 ### 3.2 Fixed and level damage (path)
 
 - **Members:** `damageRule` `fixed`, `magnitude`, `iq`, `punishment`,
@@ -773,10 +790,15 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
 - **Not taken:** EoS doubles a two-turn move's damage at the end of the
   calc. That doubling is priced against EoS's own low powers, and this game
   reads the mainline's base power, which already pays for the charge turn
-  (Solar Beam 120, Fly 90), so nothing doubles here. Skull Bash's Defense on
-  the charge turn (EoS, the charge only) and Meteor Beam's and Electro
-  Shot's Sp. Atk (mainline) are not built yet: the stage has to cross the
-  wire with the charge.
+  (Solar Beam 120, Fly 90), so nothing doubles here. Meteor Beam's and
+  Electro Shot's Sp. Atk (mainline) are not built yet: the stage has to
+  cross the wire with the charge.
+- **Skull Bash's Defense (2026-12-25):** one more step of Defense against
+  every hit on its user while it charges, and only then, as Explorers'
+  `CalcDamage` adds it. It is read off the charge itself
+  (`chargeDefenseSteps`, `chargingStages`), never written to a stage, so it
+  ends with the charge and needs nothing new on the wire: the combat sheet
+  already carries `charging`.
 - **File:** `move-rules/deferred.ts`.
 
 ### 3.9 Trapping (rider)
@@ -1412,6 +1434,37 @@ field (`answersWithStrike`), never on the move's name (budget 42 holds).
   clock) and through a real `TurnEngine` (a foe's Tackle sprung into the
   leader's answer, Ember not, a party floor laying none).
 
+**As built (Pursuit, Vital Throw and Rage, 2026-12-25).** Three more
+Explorers states, read from the ROM (pret/pmd-sky). Pursuit and Rage did
+nothing at all here (both are used on the user, and nothing was laid), and
+Vital Throw was a plain 70-power hit.
+
+- **Pursuit** is Counter: `DoMoveCounter` is the one handler of Counter,
+  Payback and Pursuit.
+- **Vital Throw** (`vitalThrow`) stands for 15 to 19 turns
+  (`VITAL_THROW_TURN_RANGE`). A physical hit from a foe next to the holder,
+  the regular attack included, that the holder survives is answered by
+  throwing that foe, by Fling's own rule (`TryHurl` is both moves'): into the
+  nearest other foe, `BALANCE.flingDamage` to each. With nobody to throw it
+  at, the attacker lands on a random free tile of the room, unhurt. The state
+  is not spent. It answers before Counter, and a thrown attacker is not
+  countered as well, nor does it finish a multi-hit move.
+- **Behavior (decided):** what a Fling refuses is not thrown (a boss, a calm
+  shopkeeper, a decoy, Suction Cups, Guard Dog, Ingrain), and the hit then
+  goes to the next state, a Counter if one is up. On a party floor a
+  player's own Pokémon is not thrown either: its tile is its owner's, and
+  the wire has no throw to tell that owner. A foe is thrown on every floor.
+  In the Colosseum the two are hurt and nobody moves, as with a Fling there.
+- **Rage** (`enraged`) stands for 4 to 9 turns. Any damage its holder survives
+  raises its Attack one step: a hit from any distance, a reflection, recoil,
+  a poison, the weather, a trap (`CombatResolver.enrage`). It is not an
+  answer to an attacker, so it is a `counterEffect` kind of its own.
+- **How much stronger:** Pursuit most of all. In the partner sim's
+  `buff-kit` fight the team clears 200 of 200 against a Lv 10 Spearow without
+  Pursuit and 99 of 200 against one that has it, because the sim's leader
+  keeps hitting into it.
+- **Tests.** `sky-conditions.spec.ts` drives all three.
+
 ### 3.16 Self-KO and HP cost (rider after the use)
 
 - **Members:** dex `selfdestruct: 'always'` (Explosion, Self-Destruct,
@@ -1542,8 +1595,8 @@ mechanically.
   179 EoS moves it did not name fell to the classifier (Psychic and Thunder
   as lines, Leer and Tail Whip room-wide). Each was read off its Bulbapedia
   Explorers row on 2026-12-05: 177 are the default (`EOS_FRONT_DEFAULT`),
-  Dream Eater cuts corners, and Vital Throw (a stance the engine does not
-  model) stays the classifier's.
+  Dream Eater cuts corners, and Vital Throw is used on the user (its row
+  since 2026-12-25, §3.15).
 - **Behavior (decided, owner 2026-12-24):** 40 moves EoS never had do not
   take the rules' range. `CHOSEN_MOVE_RANGES`
   (`pokemon-data/pmd-chosen-ranges.ts`) holds each one with its reason, and
@@ -1570,6 +1623,51 @@ mechanically.
   them in front, against the table's own precedence. That is a gameplay
   change of its own (Surf would stop being a room move) and is left for its
   own ticket.
+
+### 3.18 Conditions on the user or the target (rider)
+
+Built 2026-12-25. Eight Explorers moves whose condition was never checked, so
+each was a plain hit whatever its description said. The damage half of each
+is a `damageRule`, the rest is `move-rules/conditional.ts`, and the turn
+system asks both through `turn-system/move-conditions.ts`. The facts are the
+ROM's own handlers (pret/pmd-sky, pmdsky-debug's names).
+
+| Move | Rule (EoS) | Source |
+|---|---|---|
+| Dream Eater | full power on a sleeping target, half of it healed; no effect on one that is awake | `DoMoveDreamEater` |
+| Facade | ×2 while the user is burned, poisoned, badly poisoned or paralyzed | `DoMoveFacade` |
+| Wake-Up Slap | ×2 on a sleeping target, then wakes it | `DoMoveWakeUpSlap` |
+| Smelling Salts | ×2 on a paralyzed target, then cures it | `DoMoveSmellingSalt` |
+| False Swipe | leaves the target at 1 HP | `ApplyDamage`'s flag |
+| Last Resort | fails unless another move is out of PP; ×1, ×1.5, ×2 for one, two, three | `DoMoveLastResort` |
+| Snore | used by a sleeper, by itself, on the foe that strikes it; fails awake | `DoMoveSnore` |
+| Skull Bash | one Defense step on the charge turn | §3.8 |
+
+- **Asleep** is any of the three sleeps, and Comatose, which this game treats
+  as a sleeper wherever something is done to one.
+- **Facade and a burn:** the burn still cuts the hit (×204/256), as in EoS, so
+  a burned Facade is about ×1.6 the plain one.
+- **Behavior (decided): Facade counts paralysis**, because EoS doubles for
+  its whole burn class. The move's description names only the burn and the
+  two poisons, and it stays as it is until the owner rewords it.
+- **Behavior (decided): a refusal comes before the accuracy roll**, like a
+  one-hit KO's, so it draws nothing. Explorers asks after the roll.
+- **The cure rides the hit** (`ReplicatedHit.cured`), so a teammate's own
+  game wakes it too. A nap ended by a Wake-Up Slap pays no heal.
+- **Snore strikes out of turn**, on Shell Trap's path
+  (`TurnEngine.answerTraps`): once the strike that hurt the sleeper has
+  resolved, if it is still asleep and the foe is beside it, for one PP.
+  **Behavior (decided):** where nothing can strike out of turn (a party
+  floor, the Colosseum: `trapsSpring`), Snore stays the plain strike on its
+  user's own turn, as Shell Trap does there (§3.15).
+- **The AIs ask the same questions.** No enemy or partner chooses a move that
+  would fail (`castFails`) or do nothing to its target (`wastedOn`), and
+  False Swipe is never scored as a knockout.
+- **Growth is unchanged.** Explorers raises Sp. Atk alone; the owner chose +1
+  Attack and Sp. Atk, doubled in sun, on 2026-12-10, and the description
+  says that.
+- **Tests.** `sky-conditions.spec.ts`, one group a move, through the real
+  resolver, and a real `TurnEngine` for Snore.
 
 ## 4. The balance system for moves EoS never had
 
@@ -1856,6 +1954,10 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
   restart a count.
 
 ## Open items
+
+- #7910: fourteen of its 24 moves are built (§3.1, §3.8, §3.15, §3.18).
+  Rollout and Ice Ball came out about five times as strong and Pursuit is a
+  Counter; whether to soften any of them is the owner's.
 
 Checked against the code on 2026-12-12. The combat work §3.7 records as
 unbuilt is listed here, and (2026-12-13) the two EoS gaps the unchecked-moves

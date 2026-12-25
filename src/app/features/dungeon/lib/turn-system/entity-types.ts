@@ -245,6 +245,12 @@ export interface EntityAction {
      */
     sprungTrap?: boolean;
     /**
+     * A sleeper's Snore (doc 83 §3.18): used out of its turn on the foe that
+     * struck it (`TurnEngine.answerTraps`). Never sent, for `sprungTrap`'s
+     * reason.
+     */
+    asleep?: boolean;
+    /**
      * The swing was committed without its animation (`SwingGate` 'defer'):
      * the floor host rolls where it goes, and the leader plays it when the
      * outcome arrives (doc 55 §4.4).
@@ -871,7 +877,9 @@ export interface TurnEngineContext {
      * down by it (0 or below when the share felled it). The strike may never
      * have hit that body, so no `CombatResult` names it: a host resolving a
      * teammate's strike sends it on as a hit of its own
-     * (`resolvePartyStrike`). Nobody else sets it.
+     * (`resolvePartyStrike`), and the Colosseum logs it (`ColosseumSim`).
+     * Nobody else sets it. The foe a Vital Throw's attacker is thrown into
+     * comes through here too, for the same reason.
      */
     noteBondShare?(body: DungeonEntity, damage: number): void;
     /**
@@ -1007,6 +1015,13 @@ export interface TurnEngineContext {
      * strike that sprang it has resolved (`TurnEngine.answerTraps`).
      */
     springTrap?(holder: DungeonEntity, state: StatusType): void;
+    /**
+     * `attacker` just hurt `sleeper`, which may use a move of its own on it
+     * once the strike has resolved, if it is still asleep then (Snore, doc 83
+     * §3.18, `TurnEngine.answerTraps`). Absent where nothing can strike out
+     * of its turn.
+     */
+    answerAsleep?(sleeper: DungeonEntity, attacker: DungeonEntity): void;
     /**
      * A mission objective staged on THIS floor is still unfinished, so its
      * exit staircase asks before leaving (owner 2026-10-05).

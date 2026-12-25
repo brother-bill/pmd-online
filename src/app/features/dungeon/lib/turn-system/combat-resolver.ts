@@ -18,11 +18,14 @@ import {
     answersWithStrike,
     calculatePMDDamage,
     counterEffect,
+    ENRAGED_RULE,
     explosionDamage,
     formeAfterMove,
     getMoveMechanics,
     hpCostAmount,
     isLittleEffect,
+    leavesOneHp,
+    liftedFromTarget,
     isStoringMove,
     getPMDMove,
     moveDamageRule,
@@ -223,6 +226,7 @@ import {
     TOPSY_TURVY_MOVE,
     TRICK_ROOM_MOVE,
     TYPE_GATED_BOOSTS,
+    VITAL_THROW_MOVE,
     WEATHER_SETTING_MOVES,
     strikesOnCast,
     type StageKey,
@@ -232,7 +236,8 @@ import { who, whoAsItIs } from './log-ref';
 import { smashFacedWall } from './wall-dig';
 import { blastFloor, blastShieldLine, explosionStopped } from './explosion-blast';
 import { noteStageRaises } from './stats-rose';
-import { hasLiveType, lacksTypeCost, liveTypes, typeStateChangesNothing } from './live-types';
+import { hasLiveType, liveTypes, typeStateChangesNothing } from './live-types';
+import { castFails, targetSparedBy } from './move-conditions';
 
 
 /**
@@ -321,6 +326,9 @@ const NEUTRAL_STAGE = 10;
 
 /** The top of the PMD 0–20 stage scale. */
 const MAX_STAGE = 20;
+
+/** `getRoomIndex` of a tile in no room (a corridor). */
+const NO_ROOM = 0xff;
 
 /** A wild body, whose own stage changes the floor host reports to its party (`reportEnemyBoosts`). */
 function isFoeBody(body: DungeonEntity): boolean {
@@ -489,7 +497,7 @@ function noteDamageTaken(
 }
 
 /** The line each reactive state prints when it answers a hit (`reflectDamage`). */
-const ANSWERED_KEYS: Readonly<Record<ReactiveState, string>> = {
+const ANSWERED_KEYS: Readonly<Record<Exclude<ReactiveState, 'vitalThrow'>, string>> = {
     counter: 'dungeon.log.status.counter.reflected',
     mirrorCoat: 'dungeon.log.status.mirrorCoat.reflected',
     metalBurst: 'dungeon.log.status.metalBurst.reflected',
@@ -612,17 +620,25 @@ export class CombatResolver {
                 (at.x === target.position.x && at.y === target.position.y)
             );
         };
-        for (let strike = 0; strike < count; strike++) {
+        // A user thrown off its tile by a Vital Throw strikes no more.
+        const from = { ...attacker.position };
+        const thrown = () => attacker.position.x !== from.x || attacker.position.y !== from.y;
+        // Rollout and Ice Ball (`untilMiss`) end at a strike that deals nothing.
+        let ended = false;
+        for (let strike = 0; strike < count && !ended; strike++) {
             const living = targets.filter(target => target.stats.hp > 0 && stillThere(target));
-            if (attacker.stats.hp <= 0 || living.length === 0) break;
+            if (attacker.stats.hp <= 0 || living.length === 0 || thrown()) break;
             // A rising move's nth strike deals n times its damage (Triple
-            // Kick in EoS, Triple Axel by doc 83 §4.4), on the same factor
+            // Kick in EoS, Triple Axel by doc 83 §4.4), and Rollout's its own
+            // factor (`strikeDamageFactor`), on the same factor
             // Me First's boost rides: no draw, so the stream keeps its shape.
             const factor = strikeDamageFactor(hits, strike);
             const strikeAction = factor === 1 ? action : { ...action, damageScale: (action.damageScale ?? 1) * factor };
             yield () => {
                 const results = this.resolveStrike(attacker, strikeAction, context, living);
-                landed += results.filter(result => result.hit && result.damage > 0).length;
+                const hurt = results.filter(result => result.hit && result.damage > 0).length;
+                landed += hurt;
+                ended = hits.untilMiss === true && hurt === 0;
                 worked ||= !moveUseFailed(results);
                 recordMoveOutcome(attacker, action, !worked);
                 return results;
@@ -894,9 +910,11 @@ export class CombatResolver {
             ];
         }
 
-        // A move paid for with the user's type (Double Shock's Electric) fails
-        // outright on a user without it, before it aims (doc 98).
-        if (lacksTypeCost(attacker, moveName)) {
+        // A move whose user does not meet its condition fails outright, before
+        // it aims (`castFails`): Double Shock with no Electric to pay with
+        // (doc 98), Last Resort with every other move still in PP, a Snore
+        // from a user that is awake (doc 83 §3.18).
+        if (!isRegularAttack && castFails(attacker, moveName, context)) {
             context.addMessage(usedMove(attacker, moveName));
             return [this.failedOnUser(attacker, moveData, context)];
         }
@@ -2407,6 +2425,7 @@ export class CombatResolver {
                 visualDelayMs: 0,
             });
             context.noteBondShare?.(body, damage);
+            this.enrageUnreported(body, context);
             if (body.stats.hp > 0) continue;
             if ((body.isPlayer || body.isAlly) && context.tryReviverIntercept?.(body)) continue;
             body.stats.hp = 0;
@@ -2503,6 +2522,7 @@ export class CombatResolver {
             if (attacker.stats.hp <= 0) {
                 emitCombat(context, AppEvents.ENTITY_DEFEATED, { entityId: attacker.id, defeatedBy: holder.id });
             }
+            this.enrageUnreported(attacker, context);
         }
     }
 
@@ -2885,6 +2905,7 @@ export class CombatResolver {
                 defeatedBy: attacker.id,
             });
         }
+        this.enrageUnreported(attacker, context);
     }
 
     private static resolveSingleTarget(
@@ -2968,6 +2989,7 @@ export class CombatResolver {
                 defeatedBy: holder.id,
             });
         }
+        this.enrageUnreported(attacker, context);
     }
 
     /**
@@ -3294,12 +3316,15 @@ export class CombatResolver {
         }
 
         // A one-hit KO has no effect on a boss or on a higher level (doc 83
-        // §4.5): said before the accuracy roll, so the refusal draws nothing
-        // and reads as what it is, not as a miss.
+        // §4.5), nor a Dream Eater on a target that is awake (§3.18): said
+        // before the accuracy roll, so the refusal draws nothing and reads as
+        // what it is, not as a miss.
         const weather = context.getWeather?.();
         const ownAccuracy = typeless
             ? (move?.accuracy ?? 100)
-            : strikeMoveAccuracy(move, attacker, target, weather, use);
+            : targetSparedBy(moveName, target)
+              ? null
+              : strikeMoveAccuracy(move, attacker, target, weather, use);
         if (ownAccuracy === null) {
             const refused = noEffect(target);
             context.addMessage(refused);
@@ -3693,9 +3718,13 @@ export class CombatResolver {
             abilitySurvivesOHKO(target) &&
             target.stats.hp === target.stats.maxHp &&
             finalDamage >= target.stats.hp;
+        // False Swipe (EoS): the hit itself stops at 1 HP, so nothing below
+        // is asked to hold it, and the bird Veils draw nothing for it.
+        const swipeStops = !sturdyGuard && !typeless && leavesOneHp(moveName) && finalDamage >= target.stats.hp;
         // Enduring (Endure, EoS): the same 1 HP, at any HP, while it lasts.
         const endureGuard =
             !sturdyGuard &&
+            !swipeStops &&
             isEnduring(target) &&
             target.stats.hp > 1 &&
             finalDamage >= target.stats.hp;
@@ -3703,11 +3732,11 @@ export class CombatResolver {
         // time, the same again, from 1 HP too, as in EoS. Drawn only for a
         // hit that would knock a holder out.
         const endureItem =
-            !sturdyGuard && !endureGuard && target.stats.hp > 0 && finalDamage >= target.stats.hp
+            !sturdyGuard && !swipeStops && !endureGuard && target.stats.hp > 0 && finalDamage >= target.stats.hp
                 ? exclusiveItemOfKind(target.stats, 'endureChance')
                 : undefined;
         const itemGuard = endureItem !== undefined && chance(BALANCE.exclusiveItems.endureChance);
-        if (sturdyGuard || endureGuard || itemGuard) finalDamage = target.stats.hp - 1;
+        if (sturdyGuard || swipeStops || endureGuard || itemGuard) finalDamage = Math.max(0, target.stats.hp - 1);
 
         // Mercy rule (doc 01): with BALANCE.minPlayerHpAfterFullHit >= 1 the
         // leader endures the first otherwise-lethal hit each floor at that
@@ -3715,6 +3744,7 @@ export class CombatResolver {
         const mercyHp = BALANCE.minPlayerHpAfterFullHit;
         const mercyGuard =
             !sturdyGuard &&
+            !swipeStops &&
             !endureGuard &&
             !itemGuard &&
             mercyHp >= 1 &&
@@ -3814,10 +3844,30 @@ export class CombatResolver {
         // The bag's PP from damage (doc 88 §8 EX-6f), for a hit that took HP.
         if (hpLost > 0) context.restorePpFromDamage?.(target);
 
-        // Counter / Mirror Coat / Metal Burst (EoS reactive states): a hit
-        // the holder SURVIVES goes back at whoever dealt it.
+        // Rage (doc 83 §3.15): the hit raises an Enraged survivor's Attack.
+        // The rise rides this result to the body's other copies.
+        const enraged = hpLost > 0 && !targetDefeated ? this.enrage(target, context) : {};
+
+        // Where the attacker struck from: a Vital Throw moves it, and the hit
+        // is still drawn from here.
+        const struckFrom = { ...attacker.position };
+        // Counter / Mirror Coat / Metal Burst / Vital Throw (EoS reactive
+        // states): a hit the holder SURVIVES is answered at whoever dealt it.
         if (!targetDefeated) {
             this.reflectDamage(target, attacker, move?.category, finalDamage, context);
+        }
+
+        // Snore (doc 83 §3.18): a sleeper that knows it answers the foe beside
+        // it once this strike is over, if the hit has not woken it by then.
+        if (
+            !targetDefeated &&
+            hpLost > 0 &&
+            attacker.id !== target.id &&
+            attacker.stats.hp > 0 &&
+            areHostile(attacker, target) &&
+            chebyshev(attacker.position, target.position) <= 1
+        ) {
+            context.answerAsleep?.(target, attacker);
         }
 
         // Drain / recoil from the move's mechanics (no-mislabel rule: Absorb
@@ -3859,6 +3909,7 @@ export class CombatResolver {
                         defeatedBy: target.id,
                     });
                 }
+                this.enrageUnreported(attacker, context);
             } else if (isHealBlocked(attacker)) {
                 context.addMessage('dungeon.log.status.healBlock.blocked', { name: who(attacker) });
             } else {
@@ -3912,6 +3963,7 @@ export class CombatResolver {
                     defeatedBy: attacker.id,
                 });
             }
+            this.enrageUnreported(attacker, context);
         }
 
         const secondaries: { statusApplied: string[]; boostDeltas: Record<string, number> } = {
@@ -3921,6 +3973,7 @@ export class CombatResolver {
         let spatForme: string | undefined;
         let warpedBy: string | undefined;
         let typeShift: ExclusiveType | undefined;
+        let lifted: readonly StatusType[] = [];
         if (!targetDefeated) {
             // Anger Point: being crit slams the survivor's offenses to the top
             // of the 0–20 scale. Before the secondaries, so a stat DROP the
@@ -3950,8 +4003,13 @@ export class CombatResolver {
             if (extraPp > 0 && !typeless && attacker.id !== target.id) {
                 context.spendExtraPp?.(attacker, moveName, extraPp);
             }
+            // Wake-Up Slap and Smelling Salts (doc 83 §3.18): what the hit
+            // takes off its target, read before the wake roll below, which may
+            // take the sleep off first on this copy alone.
+            lifted = typeless ? [] : liftedFromTarget(moveName).filter(state => hasStatus(target, state));
             // Wake/thaw/petrify-break rolls for the hit target
             context.notifyEntityDamaged?.(target, effectType);
+            for (const state of lifted) this.liftStatus(target, state, context);
             // Before the move's own effects, which EoS lays after its
             // reactions: a hit that makes the holder cringe is still answered.
             const freeToReact = this.freeToReact(target);
@@ -4082,6 +4140,7 @@ export class CombatResolver {
                             defeatedBy: target.id,
                         });
                     }
+                    this.enrageUnreported(e, context);
                 },
                 addMessage: ((key, params) =>
                     context.addMessage(key, params)) as AddMessage,
@@ -4165,6 +4224,7 @@ export class CombatResolver {
             if (rider?.kind === 'knockout-boost') this.knockoutRise(attacker, rider.selfBoosts, context);
         }
 
+        addDeltas(secondaries.boostDeltas, enraged);
         return {
             hit: true,
             damage: finalDamage,
@@ -4172,7 +4232,7 @@ export class CombatResolver {
             targetDefeated,
             targetId: target.id,
             ...moveVfx(move),
-            attackerPosition: { ...attacker.position },
+            attackerPosition: struckFrom,
             targetPosition: { ...target.position },
             isCritical: damageResult.isCritical,
             typeEffectiveness: damageResult.typeEffectiveness,
@@ -4181,8 +4241,49 @@ export class CombatResolver {
             ...(spatForme ? { abilityForme: spatForme } : {}),
             ...(warpedBy ? { warpedBy } : {}),
             ...(typeShift ? { typeShift } : {}),
-            ...brokeScreens,
+            ...(screensBroken.length + lifted.length > 0 ? { cured: [...screensBroken, ...lifted] } : {}),
         };
+    }
+
+    /**
+     * Take `state` off `target` as part of the hit that lifts it (Wake-Up
+     * Slap, Smelling Salts), when it is still up. A nap ended this way pays
+     * nothing, as one ended by any hit. A context with no cure of its own (the
+     * Colosseum's pit) has the state taken off the body, as a spent charge is
+     * (`spendCharge`). No draw.
+     */
+    private static liftStatus(target: DungeonEntity, state: StatusType, context: TurnEngineContext): void {
+        if (!hasStatus(target, state)) return;
+        if (!context.cureStatusOnEntity?.(target, state)) {
+            target.statuses = (target.statuses ?? []).filter(status => status.type !== state);
+        }
+        if (state === 'napping') context.addMessage('dungeon.log.status.napping.disturbed', { name: who(target) });
+    }
+
+    /**
+     * Rage (EoS, `ENRAGED_RULE`, doc 83 §3.15): `body` was just hurt, so if it
+     * is Enraged and still stands its Attack rises, through the move stage
+     * path with itself as the source. Whatever hurt it: Explorers raises it
+     * for any damage, a poison's and the weather's too. Returns the deltas
+     * that landed, and says nothing at the top stage. No draw.
+     */
+    private static enrage(body: DungeonEntity, context: TurnEngineContext): Record<string, number> {
+        if (body.stats.hp <= 0 || !hasStatus(body, 'enraged')) return {};
+        const lines: LogLine[] = [];
+        const landed = this.applyStageSteps(context, body, { atk: ENRAGED_RULE.attackSteps }, lines, body);
+        if (Object.keys(landed).length > 0) for (const line of lines) context.addMessage(line);
+        return landed;
+    }
+
+    /**
+     * `enrage` for a hurt that no hit on `body` reports: what a reflection or
+     * recoil did to the attacker, a poison, the weather, a trap. A foe's rise
+     * goes out to the party as any other change on it does; a teammate's
+     * mirror carries its own home in the strike's `self`.
+     */
+    static enrageUnreported(body: DungeonEntity, context: TurnEngineContext): void {
+        const landed = this.enrage(body, context);
+        if (Object.keys(landed).length > 0 && isFoeBody(body)) context.reportEnemyBoosts?.(body.id, landed);
     }
 
     /**
@@ -5509,6 +5610,7 @@ export class CombatResolver {
         this.shareDestinyBond(target, damage, context, shared, attacker);
         for (const line of shared) context.addMessage(line);
         if (damage > 0) context.restorePpFromDamage?.(target);
+        const boostDeltas = damage > 0 ? this.enrage(target, context) : {};
         let targetDefeated = false;
         if (
             target.stats.hp <= 0 &&
@@ -5534,6 +5636,7 @@ export class CombatResolver {
             ...moveVfx(moveData),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
+            ...(Object.keys(boostDeltas).length > 0 ? { boostDeltas } : {}),
         };
     }
 
@@ -5788,19 +5891,7 @@ export class CombatResolver {
         if (anchor) return fail('dungeon.log.ability.suction-cups', { name: who(thrown), ability: anchor });
         if (isRooted(thrown)) return fail('dungeon.log.status.ingrain.anchored', { name: who(thrown) });
 
-        const struck = (context.getAllCombatants?.() ?? [])
-            .filter(other =>
-                other.id !== thrown.id &&
-                other.id !== attacker.id &&
-                other.stats.hp > 0 &&
-                !other.isDecoy &&
-                areHostile(attacker, other) &&
-                chebyshev(attacker.position, other.position) <= BALANCE.flingRangeTiles,
-            )
-            .sort((a, b) =>
-                chebyshev(attacker.position, a.position) - chebyshev(attacker.position, b.position) ||
-                (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-            )[0];
+        const struck = this.throwTarget(attacker, thrown, context);
         if (!struck) return fail();
 
         const flung = logLine('dungeon.log.combat.flung', {
@@ -5818,6 +5909,99 @@ export class CombatResolver {
         ];
         results[0].messages.unshift(flung);
         return results;
+    }
+
+    /**
+     * Who `user` throws `thrown` at (Fling, Vital Throw): the nearest other
+     * Pokémon hostile to `user` within `BALANCE.flingRangeTiles`, or undefined.
+     */
+    private static throwTarget(
+        user: DungeonEntity,
+        thrown: DungeonEntity,
+        context: TurnEngineContext,
+    ): DungeonEntity | undefined {
+        return (context.getAllCombatants?.() ?? [])
+            .filter(other =>
+                other.id !== thrown.id &&
+                other.id !== user.id &&
+                other.stats.hp > 0 &&
+                !other.isDecoy &&
+                areHostile(user, other) &&
+                chebyshev(user.position, other.position) <= BALANCE.flingRangeTiles,
+            )
+            .sort((a, b) =>
+                chebyshev(user.position, a.position) - chebyshev(user.position, b.position) ||
+                (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+            )[0];
+    }
+
+    /**
+     * May a Vital Throw send `attacker` flying? Not what a Fling refuses (a
+     * boss, a calm shopkeeper, a decoy, an anchored body). Nor a player's own
+     * Pokémon on a party floor, whoever's it is: its tile is its owner's, and
+     * the wire has no throw to tell that owner. A foe is thrown on every
+     * floor.
+     */
+    private static canBeThrown(attacker: DungeonEntity, context: TurnEngineContext): boolean {
+        if (attacker.isBoss || attacker.isDecoy || attacker.isPassive || attacker.isRemotePeer) return false;
+        if (attacker.isPlayer && context.partyFloor?.() === true) return false;
+        return !abilityResistsWarp(attacker) && !abilityHoldsAgainstMoves(attacker) && !isRooted(attacker);
+    }
+
+    /**
+     * Vital Throw (EoS, `TryHurl`, doc 83 §3.15): `holder` throws the foe that
+     * just hit it, by Fling's own throw. With another foe in reach the two
+     * collide, `BALANCE.flingDamage` each. With none the attacker is only
+     * thrown clear, onto a free tile of the holder's room (one draw), unhurt.
+     */
+    private static hurlAttacker(holder: DungeonEntity, attacker: DungeonEntity, context: TurnEngineContext): void {
+        const struck = this.throwTarget(holder, attacker, context);
+        if (!struck) {
+            const tiles = this.clearTilesAround(holder, attacker, context);
+            const landing = tiles.length > 0 && context.placeEntity ? pick(tiles) : null;
+            if (landing && context.placeEntity?.(attacker, landing, { quiet: true })) {
+                context.addMessage('dungeon.log.status.vitalThrow.thrown', { name: who(attacker), source: who(holder) });
+            }
+            return;
+        }
+        context.addMessage('dungeon.log.combat.flung', {
+            name: who(holder),
+            target: who(attacker),
+            other: who(struck),
+        });
+        const landing = this.freeTileAround(struck.position, attacker, context, holder.position);
+        if (landing) context.placeEntity?.(attacker, landing, { quiet: true });
+        const move = getPMDMove(VITAL_THROW_MOVE);
+        for (const body of [attacker, struck]) {
+            const { boostDeltas } = this.landFlatHit(holder, body, VITAL_THROW_MOVE, BALANCE.flingDamage, move, context);
+            if (boostDeltas && isFoeBody(body)) context.reportEnemyBoosts?.(body.id, boostDeltas);
+        }
+        // No result of this strike names the one it was thrown at.
+        context.noteBondShare?.(struck, BALANCE.flingDamage);
+    }
+
+    /**
+     * The free tiles a thrown `body` may land on when it hits nobody: the
+     * holder's room within `BALANCE.flingRangeTiles`, or within
+     * `BALANCE.vitalThrowCorridorTiles` of a holder in a corridor.
+     */
+    private static clearTilesAround(
+        holder: DungeonEntity,
+        body: DungeonEntity,
+        context: TurnEngineContext,
+    ): { x: number; y: number }[] {
+        const room = context.getRoomIndex?.(holder.position) ?? NO_ROOM;
+        const reach = room === NO_ROOM ? BALANCE.vitalThrowCorridorTiles : BALANCE.flingRangeTiles;
+        const tiles: { x: number; y: number }[] = [];
+        for (let y = holder.position.y - reach; y <= holder.position.y + reach; y++) {
+            for (let x = holder.position.x - reach; x <= holder.position.x + reach; x++) {
+                const pos = { x, y };
+                if (!context.isWalkable(pos) || context.getEntityAt(pos)) continue;
+                if ((context.getRoomIndex?.(pos) ?? NO_ROOM) !== room) continue;
+                if (context.isWalkableFor?.(body, pos) ?? true) tiles.push(pos);
+            }
+        }
+        return tiles;
     }
 
     /**
@@ -5868,7 +6052,9 @@ export class CombatResolver {
      *  - Shell Trap's trap answers a physical move or the regular attack
      *    with no damage sent back here: the hit springs it, and the engine
      *    has the holder use Shell Trap once the hit has resolved
-     *    (`springTrap`, doc 83 §3.15).
+     *    (`springTrap`, doc 83 §3.15);
+     *  - Vital Throw answers a physical move or the regular attack by
+     *    throwing the attacker (`hurlAttacker`), when it can be thrown.
      * Each answers only an attacker next to the holder (EoS: "back to any
      * adjacent opponents"), so a hit from range goes unanswered. One state
      * answers one hit, in that order. Only a hostile attacker is answered:
@@ -5892,16 +6078,21 @@ export class CombatResolver {
         if (chebyshev(attacker.position, holder.position) > 1) return;
         if (category !== 'Physical' && category !== 'Special') return;
         const state = REACTIVE_STATES.find(reactive => {
-            const { answers } = REACTIVE_STATE_RULES[reactive];
-            return hasStatus(holder, reactive) && (answers === 'any' || answers === category);
+            const { answers, reply } = REACTIVE_STATE_RULES[reactive];
+            if (!hasStatus(holder, reactive) || (answers !== 'any' && answers !== category)) return false;
+            return reply !== 'throw' || this.canBeThrown(attacker, context);
         });
         if (!state) {
             const counter = category === 'Physical' ? exclusiveCounter(holder.stats) : null;
             if (counter) this.reflectForItem(holder, attacker, counter, damage, context);
             return;
         }
+        if (state === 'vitalThrow') {
+            this.hurlAttacker(holder, attacker, context);
+            return;
+        }
         const rule = REACTIVE_STATE_RULES[state];
-        if (rule.reply === 'strike') {
+        if (rule.reply !== 'reflect') {
             if (!context.springTrap) return;
             context.addMessage(ANSWERED_KEYS[state], { name: who(holder) });
             context.springTrap(holder, state);
@@ -5932,6 +6123,7 @@ export class CombatResolver {
                 defeatedBy: holder.id,
             });
         }
+        this.enrageUnreported(attacker, context);
     }
 
     /**
@@ -5972,6 +6164,7 @@ export class CombatResolver {
                 defeatedBy: holder.id,
             });
         }
+        this.enrageUnreported(attacker, context);
     }
 
     /**

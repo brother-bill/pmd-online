@@ -158,6 +158,14 @@ export interface PMDDamageContext {
     attackerLastMoveFailed?: boolean;
     /** The hits the user has taken on this floor (`EntityStats.hitsTaken`): Rage Fist's rule. Absent is none. */
     attackerHitsTaken?: number;
+    /** The user has one of `FACADE_STATUSES` (burn, a poison, paralysis): Facade's rule. */
+    attackerFacadeStatus?: boolean;
+    /** The defender sleeps, by any of the three sleeps or Comatose: Wake-Up Slap's rule. */
+    defenderAsleep?: boolean;
+    /** The defender is paralyzed: Smelling Salts' rule. */
+    defenderParalyzed?: boolean;
+    /** How many of the user's OTHER moves have no PP left: Last Resort's rule. Absent reads as one. */
+    attackerEmptyMoves?: number;
     /** PP fraction at use time, supplied by the turn resolver. */
     movePpFraction?: number;
     /** Caller consumes these stocks after resolving the move. */

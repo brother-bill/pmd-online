@@ -14,6 +14,7 @@ export type MoveDamageRule =
     | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-half-hp' | 'target-weight' | 'weight-ratio'
     | 'half-speed' | 'faster-user' | 'moves-first' | 'last-move-failed' | 'empty-hand' | 'poisoned-target' | 'lowered-user'
     | 'raised-user' | 'hits-taken' | 'user-type' | 'pp'
+    | 'statused-user' | 'sleeping-target' | 'sleepers-only' | 'paralyzed-target' | 'empty-moves'
     | 'stockpile' | 'magnitude' | 'iq' | 'punishment'
     | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift' | 'weather-ball'
     | 'resolver';
@@ -410,6 +411,26 @@ export function resolveMovePower(
             const stages = context.attackerStatStages;
             const lowered = !!stages && LOWERED_USER_STAGES.some(stat => stages[stat] < config.neutralStatStage);
             scalar = lowered ? config.loweredUserScalar : 1;
+            break;
+        }
+        case 'statused-user':
+            scalar = context.attackerFacadeStatus ? config.facadeScalar : 1;
+            break;
+        case 'sleeping-target':
+            scalar = context.defenderAsleep ? config.wakeUpSlapScalar : 1;
+            break;
+        case 'paralyzed-target':
+            scalar = context.defenderParalyzed ? config.smellingSaltsScalar : 1;
+            break;
+        case 'sleepers-only':
+            // Dream Eater at its own power. The resolver turns it away from
+            // a target that is awake (`needsSleepingTarget`), and the calc,
+            // which never hears of a dungeon sleep, dealt 0 without a rule.
+            break;
+        case 'empty-moves': {
+            // The resolver fails a use with none empty before it aims.
+            const empty = Math.min(Math.max(1, context.attackerEmptyMoves ?? 1), config.lastResortScalars.length);
+            scalar = config.lastResortScalars[empty - 1];
             break;
         }
         case 'pp':
