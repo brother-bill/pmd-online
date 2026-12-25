@@ -22,6 +22,14 @@ const NEEDS_SLEEPING_TARGET: ReadonlySet<string> = new Set(['dreameater']);
  */
 const ANSWERS_ASLEEP: ReadonlySet<string> = new Set(['snore']);
 
+/**
+ * Fails until its user has cast each of its other moves on this floor (Last
+ * Resort). The main series' rule, not Explorers', by the owner's choice of
+ * 2026-12-25: Explorers asks for a move at 0 PP and grows with each
+ * (`DoMoveLastResort`), which on this game's PP is almost never.
+ */
+const NEEDS_OTHERS_USED: ReadonlySet<string> = new Set(['lastresort']);
+
 /** Always leaves the target at 1 HP or more (the False Swipe flag of `ApplyDamage`). */
 const LEAVES_ONE_HP: ReadonlySet<string> = new Set(['falseswipe']);
 
@@ -56,6 +64,11 @@ export function needsSleepingTarget(moveIdOrName: string): boolean {
 /** Is the move used by a sleeper, on whoever strikes it (Snore)? */
 export function answersAsleep(moveIdOrName: string): boolean {
     return ANSWERS_ASLEEP.has(toMoveId(moveIdOrName));
+}
+
+/** Does the move wait until its user has used all its others (Last Resort)? */
+export function needsOthersUsed(moveIdOrName: string): boolean {
+    return NEEDS_OTHERS_USED.has(toMoveId(moveIdOrName));
 }
 
 /** Can the move never knock its target out (False Swipe)? */

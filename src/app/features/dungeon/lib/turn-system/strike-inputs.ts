@@ -557,8 +557,8 @@ export function strikeDamageContext(
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
         attackerIq: attacker.stats.iq ?? 0,
         movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,
-        // Facade, Wake-Up Slap, Smelling Salts, Last Resort (doc 83 §3.18).
-        ...(typeless ? {} : conditionContext(rule, attacker, target, moveName, context)),
+        // Facade, Wake-Up Slap, Smelling Salts (doc 83 §3.18).
+        ...(typeless ? {} : conditionContext(rule, attacker, target)),
         hitsOverride: hits ? 1 : undefined,
         attackerLevel: attacker.stats.level,
         defenderLevel: target.stats.level,

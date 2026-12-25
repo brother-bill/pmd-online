@@ -375,7 +375,7 @@ None today.
 | Hyperspace Fury |  | stat-stages | self stages rule, range eos | L2 | boss: Hoopa |   |   | same |
 | Hyperspace Hole |  |   | range eos | L2 |   |   |   |   |
 | Hypnosis | ✓ | status-chance | accuracy eos, range eos | L56 E31 | Bronzong, Bronzor, Darkrai +11 |   | chain sleep | same |
-| Ice Ball | ✓ | multi-hit | hits eos, range eos | E8 |   |   | KO 93% HP | same |
+| Ice Ball | ✓ | multi-hit | hits eos, range eos | E8 |   |   | KO 67% HP | same |
 | Ice Beam | ✓ | status-chance | range eos, freeze chance eos | L27 TM | Amaura, Arctibax, Baxcalibur +13; boss: Articuno, Kyogre +1 |   |   | same |
 | Ice Burn |  | status-chance, range, deferred | range eos | L1 |   |   | KO 60% HP, wall room | same |
 | Ice Fang | ✓ | flinch, status-chance | range eos, freeze chance eos, cringe chance eos | L60 E24 TM | Arctibax, Croconaw, Sharpedo +1 | Totodile | chain cringe | same |
@@ -410,7 +410,7 @@ None today.
 | Land's Wrath |  | range | range eos | L3 | boss: Zygarde |   | wall room | same |
 | Laser Focus |  | status-chance |   | L4 | Bunnelby |   |   | same |
 | Lash Out |  | fixed-damage | damage rule override | TM |   |   |   |   |
-| Last Resort | ✓ | fixed-damage | range eos, damage rule override | L46 E29 | Aipom, Ambipom, Audino +35 |   | KO 60% HP | same |
+| Last Resort | ✓ |   | range eos | L46 E29 | Aipom, Ambipom, Audino +35 |   | KO 60% HP | same |
 | Last Respects |  |   |   | L1 |   |   |   |   |
 | Lava Plume | ✓ | status-chance | range eos, burn chance eos | L23 | Camerupt, Charcadet, Flareon +8; boss: Groudon, Heatran |   |   | same |
 | Leaf Blade | ✓ |   | range eos | L30 E1 | Dartrix, Decidueye, Farfetch’d +14; boss: Kartana, Virizion |   |   | same |
@@ -596,7 +596,7 @@ None today.
 | Rock Tomb | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L23 E3 TM | Aron, Baltoy, Bonsly; boss: Landorus |   |   | same |
 | Rock Wrecker | ✓ | deferred | range eos | L3 | Dwebble, Rhyperior |   | KO 67% HP | same |
 | Rolling Kick | ✓ | flinch | range eos, cringe chance eos | E6 |   |   | chain cringe | same |
-| Rollout | ✓ | multi-hit | hits eos, range eos | L64 E40 | Cufant, Cyndaquil, Dunsparce +14; boss: Pecharunt; dojo: Bidoof | Chespin, Phanpy | KO 93% HP | same |
+| Rollout | ✓ | multi-hit | hits eos, range eos | L64 E40 | Cufant, Cyndaquil, Dunsparce +14; boss: Pecharunt; dojo: Bidoof | Chespin, Phanpy | KO 67% HP | same |
 | Roost | ✓ | status-chance | accuracy eos, range eos | L50 E9 TM | Chatot, Dudunsparce, Dunsparce +19 |   |   | same |
 | Rototiller |  | range | range eos | L2 E2 |   |   |   |   |
 | Round |  |   | range override | L25 TM | Amaura, Chatot, Froakie +7; boss: Mesprit, Uxie |   |   | same |

@@ -66,6 +66,7 @@ import {
     swapsPastShopkeeper,
 } from './entity-queries';
 import { onPlayerTeam } from './strike-inputs';
+import { noteMoveUsed } from './move-conditions';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStats, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
@@ -5071,6 +5072,12 @@ export class TurnEngine implements TurnEngineContext {
             deferred,
             ...(struggle ? { struggle } : {}),
         });
+        // Last Resort's record, ours as `lastMoveUsed` is, every link of the
+        // chain we paid for. After the sheet, which tells the host what was
+        // used BEFORE this strike: the host adds each link as it casts it.
+        if (moveName && !struggle) {
+            for (const link of new Set([moveName, ...this.linkedChainFor(playerAction)])) noteMoveUsed(adapter, link);
+        }
         if (!ticket) {
             this.addMessage('dungeon.log.party.strike-lost', { name: who(adapter) });
             await this.awaitAnimation(animDone, 'player-attack');
@@ -10043,6 +10050,8 @@ export class TurnEngine implements TurnEngineContext {
         // No move named is the regular attack: the host's wild draw swings it
         // (`EnemyAI.eosMoveDraw`), and it is never the enemy's first move.
         const resolvedMove = moveName ?? REGULAR_ATTACK_MOVE;
+        // Kept here too, so a teammate promoted to host knows what it has cast.
+        if (moveName) noteMoveUsed(enemy, moveName);
         let results: CombatResult[];
         let landed: Promise<void> | undefined;
         if (hits !== undefined) {
@@ -10864,6 +10873,7 @@ export class TurnEngine implements TurnEngineContext {
         stats.charging = undefined;
         stats.lastDamageTaken = undefined;
         stats.hitsTaken = undefined;
+        stats.movesUsed = undefined;
         stats.practiceSwinger = undefined;
         stats.waryRetreat = undefined;
         stats.sealedMoves = undefined;

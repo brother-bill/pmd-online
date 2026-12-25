@@ -473,11 +473,17 @@ and `untilMiss`. Every other multi-hit move still strikes on after a miss.
 The partner scorer prices the odds of getting that far
 (`expectedHitCount(hits, hitChance)`).
 
-- **How much stronger:** measured through the real resolver, a Lv 30
-  Sandshrew on a Lv 30 Meowth, a use went from 14 HP to 68, where Rock Slide
-  does 34 and Slash 38. With every strike landing it is 6 times one strike,
-  and the audit flags it `KO 93% HP`. Unlike the rampages, no owner answer
-  splits its power, so each strike keeps the dex's 30.
+- **20 power a strike** (`pmdPower`, owner 2026-12-25), not the dex's 30.
+  Measured through the real resolver, a Lv 30 Sandshrew on a Lv 30 Meowth
+  (68 HP), a use averages 47 HP, where it was 14 as one hit, Rock Slide does
+  34 and Slash 38. At 30 it was 68. [The multi-hit
+  audit](https://github.com/brother-bill/pmd-online/pull/3631) has the rule
+  behind the number: 0.5 to 1.3 times a plain hit of the same PP.
+- **Against the main series:** there a Rollout is five turns, 30 power
+  doubling to 480, over at a miss. In the same setup its five hits deal about
+  16, 31, 60, 119 and 238. Misses counted, that is 14 on the first turn
+  against 47 here, and about 300 over the 4.1 turns a lock lasts on average
+  against 193 for as many uses here.
 
 ### 3.2 Fixed and level damage (path)
 
@@ -1626,7 +1632,7 @@ mechanically.
 
 ### 3.18 Conditions on the user or the target (rider)
 
-Built 2026-12-25. Eight Explorers moves whose condition was never checked, so
+Built 2026-12-25. Eight moves whose condition was never checked, so
 each was a plain hit whatever its description said. The damage half of each
 is a `damageRule`, the rest is `move-rules/conditional.ts`, and the turn
 system asks both through `turn-system/move-conditions.ts`. The facts are the
@@ -1639,7 +1645,7 @@ ROM's own handlers (pret/pmd-sky, pmdsky-debug's names).
 | Wake-Up Slap | ×2 on a sleeping target, then wakes it | `DoMoveWakeUpSlap` |
 | Smelling Salts | ×2 on a paralyzed target, then cures it | `DoMoveSmellingSalt` |
 | False Swipe | leaves the target at 1 HP | `ApplyDamage`'s flag |
-| Last Resort | fails unless another move is out of PP; ×1, ×1.5, ×2 for one, two, three | `DoMoveLastResort` |
+| Last Resort | the main series': fails until each other move has been used on this floor; its own 140 power | owner 2026-12-25 |
 | Snore | used by a sleeper, by itself, on the foe that strikes it; fails awake | `DoMoveSnore` |
 | Skull Bash | one Defense step on the charge turn | §3.8 |
 
@@ -1650,6 +1656,20 @@ ROM's own handlers (pret/pmd-sky, pmdsky-debug's names).
 - **Behavior (decided): Facade counts paralysis**, because EoS doubles for
   its whole burn class. The move's description names only the burn and the
   two poisons, and it stays as it is until the owner rewords it.
+- **Last Resort follows the main series** (owner 2026-12-25). Explorers'
+  (`DoMoveLastResort`) asks for another move at 0 PP and grows with each, so
+  most kits would never use it.
+  - **The record** is `EntityStats.movesUsed`, the names of the moves the body
+    has cast, written by `noteMoveUsed` as each cast starts. A miss, a
+    failure and a charge turn count. The regular attack, a move another one
+    called and Last Resort itself do not. One learned on the floor has to be
+    used too, and a user that knows no other move always fails.
+  - **It lasts the floor**, §2's reading of "during the battle", as Rage
+    Fist's hits do. The stairs clear it (`statsAfterRebuild`), and so does a
+    new spar game. A leader switch keeps it. A Colosseum bout starts empty. A
+    parked run that is taken up again starts its floor's record again.
+  - **On a party floor** the owner keeps it, and the strike's combat sheet
+    tells the host what was used before that strike (`CombatSheet.movesUsed`).
 - **Behavior (decided): a refusal comes before the accuracy roll**, like a
   one-hit KO's, so it draws nothing. Explorers asks after the roll.
 - **The cure rides the hit** (`ReplicatedHit.cured`), so a teammate's own
@@ -1956,9 +1976,8 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 ## Open items
 
 - #7910: thirteen of its 24 moves are built (§3.1, §3.8, §3.15, §3.18), and
-  Growth was checked and kept (§3.18).
-  Rollout and Ice Ball came out about five times as strong and Pursuit is a
-  Counter; whether to soften any of them is the owner's.
+  Growth was checked and kept (§3.18). The owner settled Rollout, Ice Ball
+  and Last Resort on 2026-12-25.
 
 Checked against the code on 2026-12-12. The combat work §3.7 records as
 unbuilt is listed here, and (2026-12-13) the two EoS gaps the unchecked-moves

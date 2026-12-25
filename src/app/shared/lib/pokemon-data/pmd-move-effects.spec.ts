@@ -58,7 +58,6 @@ const EFFECTS: readonly EffectRow[] = [
     ['Assurance', 'melee', 'Assurance'],
     ['Facade', 'melee', 'Facade'],
     ['Smelling Salts', 'melee', 'Smelling_Salts'],
-    ['Last Resort', 'melee', 'Last_Resort'],
     ['Rage', 'projectile', 'Rage'],
     ['Electro Ball', 'projectile', 'Electro_Ball', { beamFallback: 'Lightning' }],
     ['Heavy Slam', 'melee', 'Heavy_Slam'],

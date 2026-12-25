@@ -80,6 +80,9 @@ export function combatSheetOf(entity: DungeonEntity, extras: CombatSheetExtras =
     if (stats.stockpile) sheet.stockpile = stats.stockpile;
     if (stats.lastMoveFailed) sheet.lastMoveFailed = true;
     if (stats.hitsTaken) sheet.hitsTaken = stats.hitsTaken;
+    // Only the moves it still knows: those are all Last Resort asks about.
+    const movesUsed = entity.moves.filter(move => stats.movesUsed?.includes(move));
+    if (movesUsed.length > 0) sheet.movesUsed = movesUsed;
     if (extras.statsRose) sheet.statsRose = true;
     if (extras.belly !== undefined) sheet.belly = Math.max(0, Math.round(extras.belly));
     if (extras.movePp) sheet.pp = extras.movePp.map(slot => ({ current: slot.currentPp, max: slot.maxPp }));

@@ -1014,7 +1014,7 @@ function sureDamage(
             defenderLevel: foe.stats.level,
             attackerStatStages: attacker.stats.statStages,
             defenderStatStages: chargingStages(foe),
-            ...conditionContext(moveDamageRule(getPMDMove(moveName).id), attacker, foe, moveName, context),
+            ...conditionContext(moveDamageRule(getPMDMove(moveName).id), attacker, foe),
             attackerAbility: activeAbility(attacker),
             defenderAbility: activeAbility(foe),
             attackerAbilities: activeAbilities(attacker),

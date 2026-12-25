@@ -14,7 +14,7 @@ export type MoveDamageRule =
     | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-half-hp' | 'target-weight' | 'weight-ratio'
     | 'half-speed' | 'faster-user' | 'moves-first' | 'last-move-failed' | 'empty-hand' | 'poisoned-target' | 'lowered-user'
     | 'raised-user' | 'hits-taken' | 'user-type' | 'pp'
-    | 'statused-user' | 'sleeping-target' | 'sleepers-only' | 'paralyzed-target' | 'empty-moves'
+    | 'statused-user' | 'sleeping-target' | 'sleepers-only' | 'paralyzed-target'
     | 'stockpile' | 'magnitude' | 'iq' | 'punishment'
     | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift' | 'weather-ball'
     | 'resolver';
@@ -427,12 +427,6 @@ export function resolveMovePower(
             // a target that is awake (`needsSleepingTarget`), and the calc,
             // which never hears of a dungeon sleep, dealt 0 without a rule.
             break;
-        case 'empty-moves': {
-            // The resolver fails a use with none empty before it aims.
-            const empty = Math.min(Math.max(1, context.attackerEmptyMoves ?? 1), config.lastResortScalars.length);
-            scalar = config.lastResortScalars[empty - 1];
-            break;
-        }
         case 'pp':
             scalar = tier(required(context.movePpFraction, move.name, 'movePpFraction'), config.ppScalars);
             break;

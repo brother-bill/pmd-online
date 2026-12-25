@@ -251,7 +251,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     kinesis: "Lowers the target's accuracy by one stage.",
     knockoff: "Knocks the target's held item onto the ground.",
     lastresort:
-        "Hits the target, but only works once one of the user's moves is out of PP. The more moves at 0 PP, the harder it hits.",
+        'Hits the target, but only works once the user has used each of its other moves on this floor.',
     lavaplume:
         'Hits every foe next to the user and may burn them. A frozen Pokémon it hits is thawed.',
     leafblade: 'Hits the target. Critical hits are more likely.',

@@ -164,8 +164,6 @@ export interface PMDDamageContext {
     defenderAsleep?: boolean;
     /** The defender is paralyzed: Smelling Salts' rule. */
     defenderParalyzed?: boolean;
-    /** How many of the user's OTHER moves have no PP left: Last Resort's rule. Absent reads as one. */
-    attackerEmptyMoves?: number;
     /** PP fraction at use time, supplied by the turn resolver. */
     movePpFraction?: number;
     /** Caller consumes these stocks after resolving the move. */

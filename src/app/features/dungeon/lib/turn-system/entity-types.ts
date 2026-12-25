@@ -553,6 +553,15 @@ export interface EntityStats {
      */
     lastMoveUsed?: string;
     /**
+     * The moves this body has cast on this floor, by name, each once
+     * (`noteMoveUsed`, the one writer): what Last Resort asks for (doc 83
+     * §3.18, the main series' "each other move has been used"). Kept as
+     * `hitsTaken` is: the stairs clear it (`statsAfterRebuild`), as does a new
+     * spar game, a leader switch keeps it, and the combat sheet carries it to
+     * the floor host. Absent before the first cast.
+     */
+    movesUsed?: string[];
+    /**
      * The last move this entity cast FAILED: it missed every target, or did
      * nothing (`move-outcome.ts` says exactly what counts). Stomping Tantrum
      * hits harder while it is set (`BALANCE.stompingTantrumFailedScalar`).

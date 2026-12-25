@@ -101,12 +101,12 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // The conditions Explorers of Sky checks (doc 83 §3.18; what each fails
     // on or takes off its target is `move-rules/conditional.ts`). Each keeps
     // the dex's power at EoS's ×1. The calc has a doubling of its own for
-    // three of them, off a status it is never told, so it never fired.
+    // three of them, off a status it is never told, so it never fired. (Last
+    // Resort has no row: its condition is a cast's, its power the dex's.)
     facade: { damageRule: 'statused-user' }, // ×2 while the user is burned, poisoned or paralyzed
     wakeupslap: { damageRule: 'sleeping-target', particleKey: 'Wake_Up_Slap' }, // ×2 on a sleeper; its own art, hyphen aside
     smellingsalts: { damageRule: 'paralyzed-target' }, // ×2 on a paralyzed target
     dreameater: { damageRule: 'sleepers-only', particleKey: 'Absorb' }, // full power on a sleeper, nothing on any other; a drain, psychic or not
-    lastresort: { damageRule: 'empty-moves' }, // ×1, ×1.5 or ×2 by the user's other moves with no PP; fails with none
 
     // No EoS counterpart (introduced after gen 4): doc 83 §3.2's rule, the
     // nearest EoS sibling's rule shape, with each move's own main-series
@@ -208,6 +208,13 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // power bars put it there too, below Double Kick's and Twineedle's
     // strikes (Fury Cutter 2 a strike, Double Kick and Twineedle 6).
     furycutter: { pmdPower: 20 },
+
+    // Rollout and Ice Ball strike up to five times in one use, harder each
+    // time (`EOS_HITS`), at 20 power a strike and not the dex's 30 (owner
+    // 2026-12-25, docs/audit/multi-hit-moves.md): a use averages about 1.3
+    // times a plain hit of the same PP, where 30 made it 1.9.
+    rollout: { pmdPower: 20, particleKey: 'Rock_Smash' }, // the collision
+    iceball: { pmdPower: 20 },
 
     // ─── Particles for common melee (ranges come from canon/classifier) ───
     tackle: { particleKey: 'Hit_Neutral' },
@@ -865,7 +872,6 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     haze: { particleKey: 'Smoke_White' }, // the haze
     irontail: { particleKey: 'Iron_Head' }, // the steel impact
     rockthrow: { particleKey: 'Stone_Edge_Rock' }, // the rock, as Rock Blast
-    rollout: { particleKey: 'Rock_Smash' }, // the collision
 
     // ═══ The last 33 (2026-10-04) ═══
     //
@@ -966,11 +972,6 @@ export const PMD_VARIABLE_DAMAGE = {
     facadeScalar: 2,
     wakeUpSlapScalar: 2,
     smellingSaltsScalar: 2,
-    /**
-     * Last Resort (EoS, `LAST_RESORT_DAMAGE_MULT_TABLE`): the damage by how
-     * many of the user's other moves are out of PP, one first.
-     */
-    lastResortScalars: [1, 1.5, 2, 2],
     /**
      * Lash Out, which no Mystery Dungeon game has: Gyro Ball's ×2 on a slowed
      * user, read off the stages instead. Any of the user's stages below

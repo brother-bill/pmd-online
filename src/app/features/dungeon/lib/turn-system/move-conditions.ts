@@ -3,14 +3,14 @@
  * (doc 83 §3.18; which move asks what is `move-rules/conditional.ts`). The
  * resolver refuses a use with these, and the AIs ask the same questions
  * before they choose one, so nobody spends a turn on a move that would fail.
- * Pure reads: no draw, nothing written.
+ * No draws; only `noteMoveUsed` writes.
  */
 import {
     FACADE_STATUSES,
     answersAsleep,
     chargeDefenseSteps,
     leavesOneHp,
-    moveDamageRule,
+    needsOthersUsed,
     needsSleepingTarget,
 } from '../../../../shared/lib/pokemon-data';
 import type { MoveDamageRule, PMDDamageContext, PMDStatStages } from '../../../../shared/lib/pokemon-data';
@@ -18,34 +18,40 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { lacksTypeCost } from './live-types';
 import { countsAsAsleep, hasStatus, isAsleep } from './status-engine';
 
-/** `@pkmn/data`'s id rule: the damage rules are keyed by dex id. */
-function toMoveId(moveName: string): string {
-    return moveName.toLowerCase().replace(/[^a-z0-9]/g, '');
+/**
+ * Note that `body` cast `moveName` on this floor (`EntityStats.movesUsed`,
+ * Last Resort's record). A cast counts whatever came of it: a miss, a
+ * failure, a charge turn. The regular attack is not a move, and a move
+ * another one called (Metronome, a Dancer's copy) is not a cast of its own.
+ */
+export function noteMoveUsed(body: DungeonEntity, moveName: string): void {
+    const used = body.stats.movesUsed ?? [];
+    if (!used.includes(moveName)) body.stats.movesUsed = [...used, moveName];
 }
 
 /**
- * How many of `user`'s moves other than `moveName` have no PP left (Last
- * Resort, EoS's `CountMovesOutOfPp` less the move itself). A teammate's
- * mirror answers with the PP its strike's sheet carried. A slot whose PP
- * nobody knows is not counted.
+ * Has `user` cast each of its other moves on this floor (the main series'
+ * Last Resort)? It must know `moveName` and at least one other, so a called
+ * Last Resort fails on a user without it.
  */
-export function emptyOtherMoves(user: DungeonEntity, moveName: string, context: TurnEngineContext): number {
-    return user.moves.filter(name => name !== moveName && context.movePpFraction?.(user, name) === 0).length;
+function othersUsed(user: DungeonEntity, moveName: string): boolean {
+    const others = user.moves.filter(name => name !== moveName);
+    if (others.length === 0 || others.length === user.moves.length) return false;
+    return others.every(name => user.stats.movesUsed?.includes(name) === true);
 }
 
 /**
  * Does `moveName` fail on its user before it aims, whoever stands in front?
- * Double Shock with no Electric type to spend, Last Resort with none of the
- * other moves out of PP, and Snore on a user that is awake. Snore strikes
+ * Double Shock with no Electric type to spend, Last Resort before each of the
+ * other moves has been used on this floor, and Snore on a user that is awake. Snore strikes
  * out of turn (`TurnEngine.answerTraps`), so where nothing can (a party
  * floor, the Colosseum: `trapsSpring`) it stays the plain strike on its own
  * turn, as Shell Trap does there (doc 83 §3.15).
  */
 export function castFails(user: DungeonEntity, moveName: string, context: TurnEngineContext | undefined): boolean {
     if (lacksTypeCost(user, moveName)) return true;
-    if (!context) return false;
-    if (moveDamageRule(toMoveId(moveName)) === 'empty-moves') return emptyOtherMoves(user, moveName, context) === 0;
-    return answersAsleep(moveName) && context.trapsSpring?.() === true && !isAsleep(user);
+    if (needsOthersUsed(moveName)) return !othersUsed(user, moveName);
+    return answersAsleep(moveName) && context?.trapsSpring?.() === true && !isAsleep(user);
 }
 
 /** Does `moveName` do nothing at all to `target`: Dream Eater on one that is awake? */
@@ -63,7 +69,7 @@ export function wastedOn(moveName: string, target: DungeonEntity): boolean {
 
 type ConditionContext = Pick<
     PMDDamageContext,
-    'attackerFacadeStatus' | 'defenderAsleep' | 'defenderParalyzed' | 'attackerEmptyMoves'
+    'attackerFacadeStatus' | 'defenderAsleep' | 'defenderParalyzed'
 >;
 
 /**
@@ -74,8 +80,6 @@ export function conditionContext(
     rule: MoveDamageRule | undefined,
     attacker: DungeonEntity,
     target: DungeonEntity,
-    moveName: string,
-    context: TurnEngineContext,
 ): Partial<ConditionContext> {
     switch (rule) {
         case 'statused-user':
@@ -84,8 +88,6 @@ export function conditionContext(
             return { defenderAsleep: countsAsAsleep(target) };
         case 'paralyzed-target':
             return { defenderParalyzed: hasStatus(target, 'paralysis') };
-        case 'empty-moves':
-            return { attackerEmptyMoves: emptyOtherMoves(attacker, moveName, context) };
         default:
             return {};
     }

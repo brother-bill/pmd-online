@@ -383,7 +383,7 @@ function damagingCandidate(entity: DungeonEntity, moveName: string, context: Tur
     if (answersWithStrike(moveName) && context.trapsSpring?.() === true) return false;
     if (isSelfKoMove(moveName)) return false;
     // A move whose own condition is not met fails (`castFails`): Double Shock
-    // with no Electric left, Last Resort with no other move out of PP.
+    // with no Electric left, Last Resort before the others are used.
     if (castFails(entity, moveName, context)) return false;
     return true;
 }

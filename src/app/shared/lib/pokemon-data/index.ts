@@ -200,6 +200,7 @@ export {
     chargeDefenseSteps,
     leavesOneHp,
     liftedFromTarget,
+    needsOthersUsed,
     needsSleepingTarget,
 } from './move-rules/conditional';
 export { EOS_CRINGE_MOVES, EOS_CRINGE_PERCENT } from './move-rules/flinch';

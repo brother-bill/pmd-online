@@ -14,13 +14,17 @@ import { StatusEngine, hasStatus } from './status-engine';
 import { createEntityStats } from './entity-stats-factory';
 import { estimateStrike } from './ally-move-scoring';
 import { castFails } from './move-conditions';
+import { combatSheetOf } from './combat-sheet';
+import { statsAfterRebuild, type PartyCarry } from './leader-switch';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
 import { pushLogKeys } from '../../../../../testing/log-text';
 import type { CombatSheet } from '../../../multiplayer/lib/protocol';
+import { parseCombatSheet } from '../../../multiplayer/lib/parse';
 import { resolvePartyStrike } from './party-strike-resolver';
 import { FLOOR_SEED, makeEnemy, partyStrikeWorld } from '../../../../../testing/party-strike.harness';
 
@@ -203,6 +207,10 @@ describe.each(['Rollout', 'Ice Ball'])('%s: until a miss, five at most, harder e
         expect(hits[4] / hits[0]).toBeLessThan(1.5);
     });
 
+    it('strikes at 20 power, two thirds of the dex’s', () => {
+        expect(getPMDMove(name).basePower).toBe(20);
+    });
+
     it('ends at the first miss', () => {
         const d = duel();
         let strikes = 0;
@@ -354,28 +362,61 @@ describe('Wake-Up Slap and Smelling Salts: double, then the cure', () => {
     });
 });
 
-describe('Last Resort: other moves out of PP', () => {
+describe('Last Resort: once each other move has been used', () => {
     const MOVES = ['Last Resort', 'Tackle', 'Growl', 'Pound'];
-    const withEmpty = (n: number) => (d: ReturnType<typeof duel>) => {
-        d.user.moves = MOVES;
-        for (const move of MOVES.slice(1, 1 + n)) d.pp[move] = 0;
-    };
-
-    it('fails while every other move has PP', () => {
+    /** A duel whose user has cast `used` through the resolver, then its Last Resort. */
+    function after(used: (string | undefined)[], more: Partial<EntityAction> = {}) {
         const d = duel();
-        withEmpty(0)(d);
-        const [failed] = use(d.user, 'Last Resort', d.context);
-        expect(failed).toMatchObject({ hit: false, damage: 0 });
-        expect(d.keys).toContain('dungeon.log.combat.failed');
-        expect(d.foe.stats.hp).toBe(900);
+        d.user.moves = [...MOVES];
+        for (const move of used) use(d.user, move, d.context, more);
+        d.foe.stats.hp = 900;
+        d.foe.stats.statStages = createEntityStats('Chansey', 30).statStages;
+        const [hit] = use(d.user, 'Last Resort', d.context);
+        return { ...d, hit };
+    }
+
+    it('fails while one other move is unused, and works once all are', () => {
+        const early = after(['Tackle', 'Growl']);
+        expect(early.hit).toMatchObject({ hit: false, damage: 0 });
+        expect(early.keys).toContain('dungeon.log.combat.failed');
+        expect(castFails(early.user, 'Last Resort', early.context)).toBe(true);
+        expect(after(['Tackle', 'Growl', 'Pound']).hit.damage).toBeGreaterThan(0);
+    });
+
+    it('PP has no say: every other move at 0 PP but unused still fails, and nothing raises its power', () => {
+        const d = duel();
+        d.user.moves = [...MOVES];
+        for (const move of MOVES.slice(1)) d.pp[move] = 0;
+        expect(use(d.user, 'Last Resort', d.context)[0].damage).toBe(0);
+        d.user.stats.movesUsed = MOVES.slice(1);
+        expect(use(d.user, 'Last Resort', d.context)[0].damage).toBe(after(['Tackle', 'Growl', 'Pound']).hit.damage);
+    });
+
+    it('a miss counts as a use; the regular attack, a called move and Last Resort itself do not', () => {
+        const d = duel();
+        d.user.moves = [...MOVES];
+        d.user.stats.statStages.accuracy = 0;
+        setGameplayRng(() => 0.9999);
+        expect(use(d.user, 'Tackle', d.context)[0].hit).toBe(false);
+        expect(d.user.stats.movesUsed).toEqual(['Tackle']);
+        use(d.user, undefined, d.context);
+        use(d.user, 'Pound', d.context, { calledMove: true });
+        expect(d.user.stats.movesUsed).toEqual(['Tackle']);
+        d.user.moves = ['Last Resort'];
         expect(castFails(d.user, 'Last Resort', d.context)).toBe(true);
     });
 
-    it('hits at 1, 1.5 and 2 times its power with one, two and three empty', () => {
-        const [one, two, three] = [1, 2, 3].map(n => damageOf('Last Resort', withEmpty(n)));
-        expect(one).toBeGreaterThan(0);
-        expect(ratio(two, one)).toBeCloseTo(1.5, 1);
-        expect(ratio(three, one)).toBeCloseTo(2, 1);
+    it('a move learned on the floor has to be used too', () => {
+        const d = after(['Tackle', 'Growl', 'Pound']);
+        d.user.moves = ['Last Resort', 'Tackle', 'Growl', 'Scratch'];
+        expect(castFails(d.user, 'Last Resort', d.context)).toBe(true);
+    });
+
+    it('starts again on a new floor, and a leader switch (the same floor) keeps it', () => {
+        const { user } = after(['Tackle', 'Growl', 'Pound']);
+        expect(statsAfterRebuild({ stats: user.stats } as PartyCarry).movesUsed).toBeUndefined();
+        const switched = statsAfterRebuild({ stats: user.stats, board: { position: { x: 1, y: 1 } } } as PartyCarry);
+        expect(switched.movesUsed).toEqual(user.stats.movesUsed);
     });
 });
 
@@ -485,11 +526,16 @@ describe('on a shared floor the host resolves a teammate’s conditions', () => 
         const outcome = resolvePartyStrike(world.ctx, world.mirror, { moveName, direction: 'right' }, { floorSeed: FLOOR_SEED, seq: 1 });
         return { foe, hits: outcome.strikes.flatMap(strike => strike.hits), damage: 10_000 - foe.stats.hp };
     }
-    const pp = (...current: number[]) => current.map(n => ({ current: n, max: 10 }));
+    it('Last Resort reads the moves the strike’s sheet says were used, through the parser', () => {
+        expect(hosted({ movesUsed: ['Tackle'] }, 'Last Resort').damage).toBe(0);
+        expect(hosted({ movesUsed: ['Tackle', 'Wake-Up Slap'] }, 'Last Resort').damage).toBeGreaterThan(0);
 
-    it('Last Resort reads the PP the strike’s sheet carried', () => {
-        expect(hosted({ pp: pp(5, 5, 5) }, 'Last Resort').damage).toBe(0);
-        expect(hosted({ pp: pp(5, 0, 5) }, 'Last Resort').damage).toBeGreaterThan(0);
+        const owner = makeEntity({ id: 'p', speciesName: 'Donphan', moves: ['Last Resort', 'Tackle'] });
+        expect(combatSheetOf(owner).movesUsed).toBeUndefined();
+        // One it has since forgotten stays home.
+        owner.stats.movesUsed = ['Pound', 'Tackle'];
+        expect(parseCombatSheet(combatSheetOf(owner))?.movesUsed).toEqual(['Tackle']);
+        expect(parseCombatSheet({ ...SHEET, movesUsed: 'Tackle' })).toBeNull();
     });
 
     it('a woken target and an Enraged one’s rise ride the hit to every copy', () => {
@@ -513,11 +559,11 @@ describe('the enemy AI leaves a move that would fail alone', () => {
         return chosen;
     };
 
-    it('Dream Eater waits for a sleeper, Last Resort for an empty move, Snore for its own sleep', () => {
+    it('Dream Eater waits for a sleeper, Last Resort for its other moves, Snore for its own sleep', () => {
         expect(decide(['Dream Eater'])).not.toContain('Dream Eater');
         expect(decide(['Dream Eater'], d => lay(d, d.user, 'sleep'))).toContain('Dream Eater');
         expect(decide(['Last Resort', 'Growl'])).not.toContain('Last Resort');
-        expect(decide(['Last Resort', 'Growl'], d => void (d.pp['Growl'] = 0))).toContain('Last Resort');
+        expect(decide(['Last Resort', 'Growl'], d => void (d.foe.stats.movesUsed = ['Growl']))).toContain('Last Resort');
         expect(decide(['Snore'], undefined, { trapsSpring: () => true })).not.toContain('Snore');
         expect(decide(['Snore'])).toContain('Snore');
     });

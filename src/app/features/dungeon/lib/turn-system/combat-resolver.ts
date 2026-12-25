@@ -237,7 +237,7 @@ import { smashFacedWall } from './wall-dig';
 import { blastFloor, blastShieldLine, explosionStopped } from './explosion-blast';
 import { noteStageRaises } from './stats-rose';
 import { hasLiveType, liveTypes, typeStateChangesNothing } from './live-types';
-import { castFails, targetSparedBy } from './move-conditions';
+import { castFails, noteMoveUsed, targetSparedBy } from './move-conditions';
 
 
 /**
@@ -732,6 +732,8 @@ export class CombatResolver {
         // §3.14), so it is read before this cast overwrites it.
         const previousMove = attacker.stats.lastMoveUsed;
         if (!isRegularAttack) attacker.stats.lastMoveUsed = moveName;
+        // Last Resort's record of what the body has cast on this floor.
+        if (!isRegularAttack && !action.calledMove) noteMoveUsed(attacker, moveName);
         // Core Enforcer's "already moved this turn" (doc 83 §3.11): this body
         // has used a move or the regular attack in this round, whatever came
         // of it. The turn engine keeps the record until the world phase.
@@ -912,7 +914,7 @@ export class CombatResolver {
 
         // A move whose user does not meet its condition fails outright, before
         // it aims (`castFails`): Double Shock with no Electric to pay with
-        // (doc 98), Last Resort with every other move still in PP, a Snore
+        // (doc 98), Last Resort with another move still unused, a Snore
         // from a user that is awake (doc 83 §3.18).
         if (!isRegularAttack && castFails(attacker, moveName, context)) {
             context.addMessage(usedMove(attacker, moveName));
