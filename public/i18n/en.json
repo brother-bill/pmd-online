@@ -19583,6 +19583,31 @@
                 "list": "Guildmates' open homes",
                 "changed": "Changed since your last visit"
             },
+            "rename": {
+                "open": "Rename",
+                "heading": "Rename the Guild",
+                "intro": "A Guild can be renamed once a week.",
+                "done": "The Guild is called {{guild}} now.",
+                "wait": "You can rename the Guild again on {{date}}."
+            },
+            "edit": {
+                "open": "Edit",
+                "heading": "Edit the Guild",
+                "intro": "Change your Guild's tag, its emblem, and whether it is open to new players.",
+                "done": "Your changes are saved."
+            },
+            "save": "Save",
+            "saving": "Saving…",
+            "unchanged": "Nothing was changed.",
+            "news": {
+                "invite": "{{guild}} invited you to join. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "invites": "{{count}} Guilds invited you to join. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "request": "{{player}} wants to join your Guild. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "requests": "{{count}} players want to join your Guild. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "accepted": "{{guild}} said yes. You're a member now!",
+                "declined": "Your request to join {{guild}} wasn't accepted.",
+                "dismiss": "OK"
+            },
             "lamps": {
                 "heading": "This week's lamps",
                 "count": "{{lit}} of {{size}} lit. A new row goes up on Monday.",

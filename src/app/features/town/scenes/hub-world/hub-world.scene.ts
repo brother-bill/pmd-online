@@ -50,6 +50,7 @@ import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { EggHatchService } from '../../services/egg-hatch.service';
 import { BagExtrasService } from '../../services/bag-extras.service';
+import { GuildNewsService } from '../../services/guild-roll/guild-news.service';
 import { RosterCapNoticeService } from '../../services/roster-cap-notice.service';
 import { TaughtRecipesNoticeService } from '../../services/taught-recipes-notice.service';
 import { GatheringLineService } from '../../services/gathering-line.service';
@@ -540,6 +541,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly bagExtras = inject(BagExtrasService);
     private readonly eggHatch = inject(EggHatchService);
     private readonly rosterCapNotice = inject(RosterCapNoticeService);
+    private readonly guildNews = inject(GuildNewsService);
     private readonly taughtRecipesNotice = inject(TaughtRecipesNoticeService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
@@ -3541,6 +3543,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         await this.taughtRecipesNotice.noticeIfTaught().catch(this.crashReports.reportRejection('hub/taught-recipes'));
     }
 
+    /** The Guild Roll's one line (`GuildNewsService`), once the stairs down to the Roll are lit: before that there is nowhere to answer. */
+    private async noticeGuildNews(alive: () => boolean): Promise<void> {
+        if (!this.guildStairsLit) return;
+        await this.guildNews.noticeIfNews(alive).catch(this.crashReports.reportRejection('hub/guild-news'));
+    }
+
     private async performHubEntryFlow(): Promise<void> {
         // A developer map preview (Dev tools → Maps → Map browser) shows
         // the square as a place: no follow, no repairs, no gifts, no grants,
@@ -3758,6 +3766,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (alive()) void this.refreshSquareWeather();
         // The recipes again, for one the beat just played teaches.
         if (alive()) await this.noticeTaughtRecipes();
+        // A Guild invite, a request to join, or the answer to one (doc 102
+        // §3), after every notice above, so it keeps when one of them is up.
+        // Not awaited: it is a server round trip, and nothing here waits on it.
+        if (alive()) void this.trackDebugLifecycle(this.noticeGuildNews(alive), false, 'guild news');
         // The team is named on the first entry with no beat of its own: on a
         // new save that is the first quiet visit after the tutorial rescue
         // is settled (the beach owns the cold open and the plea, and the

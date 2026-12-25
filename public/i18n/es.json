@@ -18219,6 +18219,31 @@
                 "list": "Casas abiertas del Gremio",
                 "changed": "Ha cambiado desde tu última visita"
             },
+            "rename": {
+                "open": "Cambiar nombre",
+                "heading": "Cambiar el nombre del Gremio",
+                "intro": "Un Gremio solo puede cambiar de nombre una vez por semana.",
+                "done": "El Gremio ahora se llama {{guild}}.",
+                "wait": "Podrás volver a cambiar el nombre del Gremio el {{date}}."
+            },
+            "edit": {
+                "open": "Editar",
+                "heading": "Editar el Gremio",
+                "intro": "Cambia la sigla y el emblema de tu Gremio, y si está abierto a jugadores nuevos.",
+                "done": "Tus cambios se guardaron."
+            },
+            "save": "Guardar",
+            "saving": "Guardando…",
+            "unchanged": "No cambiaste nada.",
+            "news": {
+                "invite": "{{guild}} te invitó a unirte. Responde en el Registro de Gremios, en la sala del Gremio de los Fareros.",
+                "invites": "{{count}} Gremios te invitaron a unirte. Responde en el Registro de Gremios, en la sala del Gremio de los Fareros.",
+                "request": "{{player}} quiere unirse a tu Gremio. Responde en el Registro de Gremios, en la sala del Gremio de los Fareros.",
+                "requests": "{{count}} jugadores quieren unirse a tu Gremio. Responde en el Registro de Gremios, en la sala del Gremio de los Fareros.",
+                "accepted": "{{guild}} dijo que sí. ¡Ya eres miembro!",
+                "declined": "Tu solicitud para entrar en {{guild}} no fue aceptada.",
+                "dismiss": "OK"
+            },
             "lamps": {
                 "heading": "Los faroles de la semana",
                 "count": "{{lit}} de {{size}} encendidos. El lunes se cuelga una fila nueva.",
