@@ -86,6 +86,7 @@ describe('SyncService over the cookie session — a reconcile before every first
                         getStorage: async () => local.storage ?? [],
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
+                        finishBagReturns: async () => false,
                         isFreshInstall: async () => false,
                         importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             local = structuredClone(next);

@@ -944,6 +944,10 @@ export class SyncService {
      * has none.
      */
     async buildSaveBlob(): Promise<PmdSaveBlob> {
+        // A finished run's bag is all in its run or all home: a save read
+        // half way through its return would carry some of it in both, without
+        // the receipts that tell. One that cannot be finished holds up no save.
+        await this.save.finishBagReturns().catch((error: unknown) => this.crashReports.reportRejection('sync/finish-bag-return')(error));
         // Read before AND after the profile, for the wallets on the move (`sosWalletAway`).
         const parkedBefore = await this.parkedRunsForBlob();
         const [wallet, roster, bag, storage, missions, progress, home, townRecords] =

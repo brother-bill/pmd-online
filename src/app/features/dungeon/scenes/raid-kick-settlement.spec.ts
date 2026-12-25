@@ -77,7 +77,7 @@ describe('a raid the wind kicked the team out of (dec7: the Kyogre raid wiped th
     function sceneDouble(extra: Record<string, unknown> = {}) {
         const open = vi.fn(() => ({ closed: of(undefined) }));
         const handlers = new Map<string, () => Promise<void>>();
-        const clearRunState = vi.fn();
+        const clearRunState = vi.spyOn(TestBed.inject(DatabaseService), 'clearRunState');
         const maybePostRescue = vi.fn(async () => false);
         const scene = {
             run,
@@ -91,7 +91,7 @@ describe('a raid the wind kicked the team out of (dec7: the Kyogre raid wiped th
             collectPartySummary: () => [],
             activeMissions: [],
             missionClientSprites: new Map(),
-            db: { clearRunState },
+            db: TestBed.inject(DatabaseService),
             syncService: { pushSnapshot: async () => {}, pushSuspendedRun: async () => true },
             cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(),
             dialogService: { open },

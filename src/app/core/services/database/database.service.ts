@@ -2084,6 +2084,22 @@ export class DatabaseService {
         this.runStateEvents?.emit(state.dungeonId);
     }
 
+    /**
+     * A finished run's row, over whatever its activity had parked: the bag as
+     * it comes home, under the `updatedAt` its return was announced with
+     * (`SaveService.settleRunBag`). The caller holds the save queue. A wallet
+     * the row still holds stays in it, as in `writeRunState`.
+     */
+    async writeSettlingRun(row: PmdRunState): Promise<void> {
+        const { pmdRunState } = await this.collections();
+        for (const doc of await pmdRunState.find().exec()) {
+            if (doc.dungeonId === row.dungeonId && doc.id !== row.id) await doc.remove();
+        }
+        await pmdRunState.upsert(row);
+        // (`?.`: the specs' constructor-less doubles of this service have no field.)
+        this.runStateEvents?.emit(row.dungeonId);
+    }
+
     /** Raw local recovery read, deliberately separate from parked-run queries. */
     async getTutorialSkipSettlement(): Promise<TutorialSkipSettlement | null> {
         const collections = await this.collections();
