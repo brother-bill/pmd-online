@@ -1489,6 +1489,12 @@ export class TurnEngine implements TurnEngineContext {
         source: FullBagSource = 'step',
     ): Promise<void> {
         const itemName = getItemDef(itemKey)?.name ?? itemKey;
+        // A bag from before the bag limits may need more slots than it has
+        // (doc 104 §7). One stack out makes no room there, so nothing is asked.
+        if (BALANCE.bagLimits.enabled && this.store.inventorySlots() > this.store.bagCap()) {
+            this.sayLeftForFullBag(itemName, source);
+            return;
+        }
         const asked = this.onFullBagPrompt;
         const index = (await asked?.(itemKey, source)) ?? null;
         if (asked) this.onPlayerInput?.({ kind: 'choice', prompt: 'full-bag', drop: index });

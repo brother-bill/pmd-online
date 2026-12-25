@@ -17,7 +17,7 @@ import { stackCapFor } from './item-stacking';
  * counts in full stacks (`storageCost`, doc 30 §1.4): a stack of a
  * stackable item, up to 99, is one, and each copy of an item that does not
  * stack is one (owner 2026-12-06: 18 Apples were one bag slot and eighteen
- * of Kangaskhan's). The bag's limits (doc 103) are the bag's alone, so
+ * of Kangaskhan's). The bag's limits (doc 104) are the bag's alone, so
  * nothing here reads its slot rules.
  *
  * - `materials` — the materials shelf (doc 57 §7): crafting materials

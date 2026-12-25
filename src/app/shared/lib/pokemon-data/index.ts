@@ -193,7 +193,7 @@ export type {
     StageSteps,
 } from './move-rules/move-rule';
 export { MOVE_MECHANIC_CATEGORIES } from './move-rules/move-rule';
-export { expectedHitCount, rollHitCount, strikeDamageFactor } from './move-rules/multi-hit';
+export { expectedHitCount, fewestHitCount, rollHitCount, strikeDamageFactor } from './move-rules/multi-hit';
 export { EOS_CRINGE_MOVES, EOS_CRINGE_PERCENT } from './move-rules/flinch';
 export type { GuardedAttack } from './move-rules/protection';
 export {

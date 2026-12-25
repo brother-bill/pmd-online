@@ -1,0 +1,222 @@
+/*
+ * The measurement behind docs/audit/multi-hit-moves.md (2026-12-25).
+ * Not a test and not part of any suite: it lives here as text so the suite
+ * never runs it (about four minutes on one core).
+ *
+ *   cp docs/audit/multi-hit-measure.spec.ts.txt src/testing/zz-multi-hit-measure.spec.ts
+ *   MHM_USES=2000 MHM_FIGHTS=400 NODE_OPTIONS=--max-old-space-size=4096 \
+ *     pnpm run test:dir src/testing/zz-multi-hit-measure.spec.ts
+ *   rm src/testing/zz-multi-hit-measure.spec.ts
+ *
+ * It writes JSON to $MHM_OUT (default /tmp/multi-hit/run.json). Every use is
+ * seeded, so a re-run on the same code gives the same numbers. MHM_LEVELS is
+ * a comma list (default 30), MHM_ONLY a comma list of moves, MHM_POOL=0
+ * skips the plain moves and the real bodies, and MHM_POWERS (JSON, by move
+ * id) tries another strike power.
+ */
+import { vi } from 'vitest';
+
+vi.mock('phaser', async () => (await import('./phaser.mock')).phaserModuleMock());
+
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { pmdGenerations } from '../app/shared/lib/pokemon-data/pmd-generations';
+import { getPMDMove } from '../app/shared/lib/pokemon-data/pmd-move-adapter';
+import { PMD_MOVE_OVERRIDES } from '../app/shared/lib/pokemon-data/pmd-move-overrides';
+import { PMD_MOVE_DATA } from '../app/shared/lib/pokemon-data/pmd-move-data.generated';
+import { getMoveMechanics } from '../app/shared/lib/pokemon-data/pmd-move-mechanics';
+import { moveBaseCritRate } from '../app/shared/lib/pokemon-data/pmd-move-crit';
+import { ITEM_REGISTRY } from '../app/shared/config/item-registry';
+import { CombatResolver } from '../app/features/dungeon/lib/turn-system/combat-resolver';
+import { rollConfusedDirection } from '../app/features/dungeon/lib/turn-system/confusion-roll';
+import { createEntityStats } from '../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import { StatusEngine } from '../app/features/dungeon/lib/turn-system/status-engine';
+import { isMoveImplemented } from '../app/features/dungeon/lib/turn-system/move-support';
+import { eggMovesFor, relearnableMoves } from '../app/features/dungeon/lib/progression/move-learn';
+import type { DungeonEntity, TurnEngineContext } from '../app/features/dungeon/lib/turn-system/entity-types';
+import { gameplayRng, resetGameplayRng, seedGameplayRng } from '../app/shared/lib/util/rng';
+
+const env = process.env;
+const N = Number(env['MHM_USES'] ?? 4000);
+const FIGHTS = Number(env['MHM_FIGHTS'] ?? 1000);
+const TURNS = 10;
+const OUT = env['MHM_OUT'] ?? '/tmp/multi-hit/run.json';
+const POWERS: Record<string, number> = JSON.parse(env['MHM_POWERS'] ?? '{}');
+/** A foe that never faints mid-use, so a use is counted whole. */
+const DEEP_HP = 100_000;
+
+function body(id: string, speciesName: string, level: number, x: number, mirror: boolean): DungeonEntity {
+    const stats = createEntityStats(speciesName, level);
+    if (mirror) {
+        // One pair of numbers for both damage classes, and no type on either
+        // side: no same-type bonus, and every move neutral.
+        stats.spAtk = stats.atk;
+        stats.spDef = stats.def;
+        stats.types = [];
+        stats.typeShift = {} as never;
+        stats.ability = undefined;
+        stats.secondAbility = undefined;
+    }
+    return {
+        id, speciesName, pokemonId: '0000', position: { x, y: 1 },
+        direction: id === 'p' ? 'right' : 'left', stats, moves: ['Tackle'],
+        isPlayer: id === 'p', isAlly: false, statuses: [],
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+        executeAction: () => Promise.resolve(), destroy: () => undefined,
+    };
+}
+
+function board(user: string, foe: string, level: number, mirror: boolean) {
+    const p = body('p', user, level, 1, mirror);
+    const e = body('e', foe, level, 2, mirror);
+    const realHp = e.stats.maxHp;
+    e.stats.hp = e.stats.maxHp = DEEP_HP;
+    const status = new StatusEngine(() => gameplayRng());
+    const context: TurnEngineContext = {
+        getEntityAt: pos => [p, e].find(b => b.position.x === pos.x && b.position.y === pos.y),
+        canMoveTo: () => true, isWalkable: () => true, getTurnNumber: () => 1, getPhase: () => 'player',
+        addMessage: () => undefined, removeEntity: () => undefined, addDamageTrace: () => undefined,
+        getAllCombatants: () => [p, e],
+        // Only the user's own confusion is kept: nothing a strike does to the
+        // foe (a poison, a stage) may change the next one's number.
+        applyStatusToEntity: (t, type, source, data, opts) => t === p && status.apply(t, type, () => undefined, source, data, opts),
+    };
+    return { p, e, realHp, context, status };
+}
+type Board = ReturnType<typeof board>;
+const fresh = (b: Board) => {
+    for (const x of [b.p, b.e]) {
+        x.statuses = [];
+        for (const k of Object.keys(x.stats.statStages) as (keyof typeof x.stats.statStages)[]) x.stats.statStages[k] = 10;
+        x.stats.statusRecovery = undefined;
+    }
+    b.e.stats.hp = DEEP_HP;
+    b.p.stats.hp = b.p.stats.maxHp;
+    b.e.position = { x: 2, y: 1 };
+    b.p.position = { x: 1, y: 1 };
+};
+const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+const quantile = (v: number[], q: number) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.ceil(q * v.length) - 1)]!;
+
+function measure(b: Board, moveName: string, uses = N) {
+    const hp: number[] = [], strikes: number[] = [], landed: number[] = [];
+    let confused = 0;
+    for (let i = 0; i < uses; i++) {
+        fresh(b);
+        seedGameplayRng(1_000_003 * (i + 1));
+        const results = CombatResolver.resolve(b.p, { type: 'attack', moveName, direction: 'right' }, b.context);
+        hp.push(DEEP_HP - b.e.stats.hp);
+        strikes.push(results.length);
+        landed.push(results.filter(r => r.hit && r.damage > 0).length);
+        if (b.p.statuses?.some(s => s.type === 'confusion')) confused++;
+    }
+    const avg = mean(hp);
+    return {
+        avg, median: quantile(hp, 0.5), p95: quantile(hp, 0.95), max: Math.max(...hp), strikes: mean(strikes), landed: mean(landed),
+        zero: hp.filter(h => h === 0).length / uses, ko: hp.filter(h => h >= b.realHp).length / uses, confused: confused / uses,
+        se: Math.sqrt(mean(hp.map(h => (h - avg) ** 2)) / uses),
+    };
+}
+
+/** TURNS turns of the same move at the same foe, the user's own confusion played: HP a turn. */
+function fight(b: Board, moveName: string): number {
+    if (FIGHTS === 0) return 0;
+    const totals: number[] = [];
+    for (let i = 0; i < FIGHTS; i++) {
+        fresh(b);
+        seedGameplayRng(7_919 * (i + 1));
+        for (let turn = 0; turn < TURNS; turn++) {
+            const swing = rollConfusedDirection(b.p, 'attack', {
+                confusionRoll: x => b.status.confusionRoll(x),
+                getEntityAt: pos => b.context.getEntityAt(pos) ?? undefined,
+                addMessage: () => undefined,
+            });
+            const direction = swing && swing !== 'hold' ? swing : 'right';
+            b.p.direction = direction;
+            if (swing !== 'hold') CombatResolver.resolve(b.p, { type: 'attack', moveName, direction, confused: swing !== null }, b.context);
+            for (const k of Object.keys(b.e.stats.statStages) as (keyof typeof b.e.stats.statStages)[]) {
+                b.e.stats.statStages[k] = 10;
+                b.p.stats.statStages[k] = 10;
+            }
+            b.p.stats.hp = b.p.stats.maxHp;
+            b.status.tick(b.p, () => undefined);
+        }
+        b.p.direction = 'right';
+        totals.push((DEEP_HP - b.e.stats.hp) / TURNS);
+    }
+    return mean(totals);
+}
+
+const EXTRA = ['Rollout', 'Ice Ball', 'Uproar'];
+const PLAIN = ['Tackle', 'Scratch', 'Slash', 'Rock Slide', 'Rock Tomb', 'Dragon Claw', 'Take Down', 'Double-Edge', 'Mega Punch', 'Mega Kick', 'Body Slam', 'Strength', 'Hyper Voice', 'Petal Blizzard', 'Close Combat', 'Power Whip'];
+const REAL: readonly (readonly [string, string, string])[] = [
+    ['Dragonite', 'Outrage', 'Snorlax'], ['Garchomp', 'Outrage', 'Snorlax'], ['Tauros', 'Thrash', 'Snorlax'], ['Vileplume', 'Petal Dance', 'Snorlax'], ['Arcanine-Hisui', 'Raging Fury', 'Snorlax'],
+    ['Golem', 'Rollout', 'Snorlax'], ['Miltank', 'Rollout', 'Snorlax'], ['Sandslash', 'Rollout', 'Snorlax'], ['Walrein', 'Ice Ball', 'Snorlax'],
+    ['Golem', 'Rock Blast', 'Snorlax'], ['Dragonite', 'Dragon Claw', 'Snorlax'], ['Tauros', 'Slash', 'Snorlax'], ['Golem', 'Rock Slide', 'Snorlax'], ['Maushold', 'Population Bomb', 'Snorlax'],
+    ['Weavile', 'Triple Axel', 'Snorlax'], ['Urshifu-Rapid-Strike', 'Surging Strikes', 'Snorlax'],
+];
+
+describe('multi-hit scale', () => {
+    afterAll(() => resetGameplayRng());
+    it('measures', { timeout: 3_600_000 }, async () => {
+        vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        for (const [id, power] of Object.entries(POWERS)) PMD_MOVE_OVERRIDES[id] = { ...PMD_MOVE_OVERRIDES[id], pmdPower: power };
+        // Every move of the dex this game's record strikes more than once with.
+        const names = new Map<string, string>();
+        for (let g = 9; g >= 3; g--) for (const m of pmdGenerations.get(g).moves) if (!names.has(m.id)) names.set(m.id, m.name);
+        const family = [...names.values()].filter(n => {
+            const k = getMoveMechanics(n);
+            return (k.hits !== null || k.confusesUser || EXTRA.includes(n)) && !getMoveMechanics(n).id.startsWith('gmax');
+        });
+        const species = [...pmdGenerations.get(9).species];
+        const learners = new Map<string, Set<string>>(), eggs = new Map<string, Set<string>>();
+        for (const s of species) {
+            const base = s.baseSpecies ?? s.name;
+            for (const m of await relearnableMoves(s.name, 100)) (learners.get(m) ?? learners.set(m, new Set()).get(m)!).add(base);
+            for (const m of eggMovesFor(s.name)) (eggs.get(m) ?? eggs.set(m, new Set()).get(m)!).add(base);
+        }
+        const tms = new Set(Object.values(ITEM_REGISTRY).flatMap(i => (i.effect?.kind === 'teach-move' ? [i.effect.move] : [])));
+        const facts = (n: string) => {
+            const m = getPMDMove(n), k = getMoveMechanics(n);
+            return {
+                id: m.id, name: n, type: m.type, category: m.category, power: m.basePower, accuracy: m.accuracy, pp: m.pp, range: m.range, target: m.target,
+                hits: k.hits, hitsSource: k.sources.hits, confuses: k.confusesUser, crit: moveBaseCritRate(n), eos: m.id in PMD_MOVE_DATA, implemented: isMoveImplemented(n),
+                learners: learners.get(n)?.size ?? 0, eggs: eggs.get(n)?.size ?? 0, tm: tms.has(n), effects: k.effects.length,
+            };
+        };
+        const levels = (env['MHM_LEVELS'] ?? '30').split(',').map(Number);
+        const rows: unknown[] = [];
+        const only = env['MHM_ONLY']?.split(',');
+        for (const n of [...family, ...PLAIN]) {
+            if (only && !only.includes(n)) continue;
+            const at: Record<number, unknown> = {};
+            for (const lv of levels) {
+                const b = board('Sandshrew', 'Meowth', lv, true);
+                at[lv] = { ...measure(b, n), targetHp: b.realHp, fight: fight(b, n) };
+            }
+            rows.push({ ...facts(n), plain: PLAIN.includes(n), at });
+        }
+        // The owner-facing pair as PR #3623 measured it: real bodies.
+        const pair = ['Slash', 'Rock Slide', 'Rollout', 'Ice Ball', 'Outrage', 'Thrash'].map(n => {
+            const b = board('Sandshrew', 'Meowth', 30, false);
+            return { name: n, targetHp: b.realHp, ...measure(b, n) };
+        });
+        const real = (env['MHM_POOL'] === '0' ? [] : REAL).map(([user, n, foe]) => {
+            const b = board(user, foe, 30, false);
+            return { user, foe, name: n, targetHp: b.realHp, ...measure(b, n), fight: fight(b, n) };
+        });
+        // Every plain single strike, for what a PP buys.
+        const plainPool = [...names.values()].map(facts).filter(f => {
+            const k = getMoveMechanics(f.name), d = pmdGenerations.get(9).moves.get(f.name);
+            return d && f.implemented && f.category !== 'Status' && f.hits === null && !k.confusesUser && !k.damageRule && !k.charge && !k.recharge && !k.selfKo && f.power > 0 && !EXTRA.includes(f.name) && (f.learners > 0 || f.eggs > 0 || f.tm);
+        });
+        // What the pool's adjacent moves really do, at the first level asked for.
+        const plainHp = env['MHM_POOL'] === '0' ? [] : plainPool.filter(f => f.range === 'front-1').map(f => {
+            const b = board('Sandshrew', 'Meowth', levels[0]!, true);
+            const { avg, p95 } = measure(b, f.name, 500);
+            return { name: f.name, pp: f.pp, power: f.power, accuracy: f.accuracy, avg, p95 };
+        });
+        mkdirSync(dirname(OUT), { recursive: true });
+        writeFileSync(OUT, JSON.stringify({ N, FIGHTS, TURNS, rows, pair, real, plainPool, plainHp }, null, 1));
+    });
+});
