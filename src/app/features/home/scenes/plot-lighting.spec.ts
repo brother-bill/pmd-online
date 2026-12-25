@@ -262,7 +262,7 @@ describe('plot lighting lifecycle', () => {
             ...WALK_HELPERS,
             structureLoad: 0, structureSprite: undefined as LightingSpriteFixture | undefined,
             anchors: { door: { x: 200, y: 300 } }, viewStructure: () => selected,
-            scene: { isActive: () => true }, yardSize: () => ({ w: 8, h: 4 }),
+            scene: { isActive: () => true }, yardSize: () => ({ w: 8, h: 4 }), structureDepth: () => 0,
             time: { now: 0 }, loadHouseVisual: vi.fn().mockResolvedValue(null),
             sheetLoader: {
                 exists: () => true, textureKey: (_category: string, sheet: string) => sheet,
@@ -329,7 +329,7 @@ describe('plot lighting lifecycle', () => {
             createStructure: vi.fn().mockResolvedValue(undefined), refreshYard: redraw,
             refreshPropColliders: vi.fn(),
             syncPickups: vi.fn(),
-            yardSize: () => ({ w: 8, h: 4 }),
+            yardSize: () => ({ w: 8, h: 4 }), structureDepth: () => 0,
             crashReports: { reportRejection: () => vi.fn() },
         };
         methods.watchYard.call(subject); refresh();
@@ -579,7 +579,7 @@ describe('the authored V2 house on the plot', () => {
                 structureLoad: 0, structureSprite: undefined as LightingSpriteFixture | undefined,
                 houseVisuals,
                 anchors: { door: { x: 200, y: 300 } }, viewStructure: () => V2,
-                scene: { isActive: () => true }, yardSize: () => ({ w: 8, h: 4 }), time: { now: 0 },
+                scene: { isActive: () => true }, yardSize: () => ({ w: 8, h: 4 }), structureDepth: () => 0, time: { now: 0 },
                 loadHouseVisual: vi.fn().mockResolvedValue(visual),
                 sheetLoader: {
                     exists: () => true, textureKey: (_category: string, sheet: string) => `sheet:objects:${sheet}`,

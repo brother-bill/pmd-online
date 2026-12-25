@@ -310,6 +310,7 @@ describe('the camp stands the walker back on the spot', () => {
             stillStaging: () => true,
             resumeOutdoorLighting: vi.fn(),
             editor: { loadForView: vi.fn(async () => undefined), room: () => ({ id: 'yard' }), open: () => false, selectRoom: vi.fn() },
+            standSpots: vi.fn(async () => undefined),
             refreshYardGeometry: vi.fn(),
             anchors: { door: { x: 400, y: 200 } },
             houseVisuals: { stage: vi.fn() },

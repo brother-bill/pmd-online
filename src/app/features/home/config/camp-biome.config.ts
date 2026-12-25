@@ -731,7 +731,7 @@ const SPRING: CampBiome = {
 /**
  * What a camp wears in winter (`camp-season.config.ts`), once the Snow camp's
  * own (removed 2026-12-25; doc 67 §14.5): white
- * ground with icy blue rock on the steep, frosted conifers well off the
+ * ground with cold gray rock on the steep, frosted conifers well off the
  * field (the painting has none on it), snow-capped rocks on the drifts, no
  * grass, ferns or flowers, a higher mountain rim kept low toward the lens,
  * a cold bright light with a bluer moon at night, and falling snow.
@@ -749,7 +749,7 @@ export const WINTER_BIOME: CampBiome = {
         // slice's tone curve would burn out.
         colours: {
             grassA: 0xd6e2ee, grassB: 0xe6eef6, grassDry: 0xc4d4e6,
-            dirtA: 0xbac8da, dirtB: 0xaebcd0, rock: 0x7e9cc4, mud: 0x8a9ab0, sand: 0xd0dae6,
+            dirtA: 0xbac8da, dirtB: 0xaebcd0, rock: 0x99a0a8, mud: 0x8a9ab0, sand: 0xd0dae6,
         },
         rockSlope: 0.3,
         brightness: 0.04,

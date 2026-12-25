@@ -236,7 +236,7 @@ describe('CampLook — the night\'s floor (2026-11-20)', () => {
     const presets = Object.entries(GRAPHICS.presets);
 
     it('holds every camp\'s lit surfaces at deep night at or above the floor, on every preset', () => {
-        expect(biomes.length).toBeGreaterThanOrEqual(7);
+        expect(biomes.map(({ id }) => id).sort()).toEqual(['cavestop', 'cliff', 'forest', 'spring']);
         expect(presets.map(([name]) => name)).toEqual(expect.arrayContaining(['software', 'low', 'high', 'ultra']));
         for (const { id, look: rows } of biomes) {
             const look = new CampLook(new THREE.Scene(), foliageUniforms(), rows);

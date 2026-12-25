@@ -590,7 +590,7 @@ describe('coming back out: open, revealed, then shut', () => {
                 stagingGeneration: 1, stagingOwner: 0, visits: { operation: () => 0, visit: () => undefined },
                 scene: { isActive: () => true },
                 resumeOutdoorLighting: vi.fn(), editor: { loadForView: vi.fn(async () => undefined) },
-                refreshYardGeometry: vi.fn(), anchors: { door: { x: 100, y: 100 } },
+                standSpots: vi.fn(async () => undefined), refreshYardGeometry: vi.fn(), anchors: { door: { x: 100, y: 100 } },
                 placeLeader: vi.fn(), player: { face: vi.fn() }, createSignpost: vi.fn(), createWaresStall: vi.fn(async () => undefined),
                 refreshPropColliders: vi.fn(),
                 createStructure: vi.fn(async () => { poses.push(visuals.pose()); }),

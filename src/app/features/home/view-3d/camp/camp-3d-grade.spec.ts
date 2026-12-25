@@ -33,7 +33,7 @@ describe('the camp\'s time-of-day grade', () => {
     const biomes = Object.entries(CAMP_BIOMES).map(([id, biome]) => ({ id, times: biome!.look.times }));
 
     it('gives every biome row its grade: day near neutral, golden hour warm and richer, the night gray and never warm', () => {
-        expect(biomes.length).toBeGreaterThanOrEqual(7);
+        expect(biomes.map(({ id }) => id).sort()).toEqual(['cavestop', 'cliff', 'forest', 'spring']);
         const gray = new THREE.Color(0.4, 0.4, 0.4);
         for (const { id, times } of biomes) {
             for (const time of CAMP_TIMES) expect(times[time].grade, `${id} ${time}`).toBeDefined();

@@ -131,6 +131,9 @@ function plot() {
         loadAnimatedProps: vi.fn(() => yard.promise),
         watchYard: vi.fn(),
         watchYardPieces: vi.fn(),
+        // Where the house and the shop stand (`plot-moved-house.spec.ts`).
+        standSpots: vi.fn(async () => undefined),
+        watchSpots: vi.fn(),
         watchYardDoor: vi.fn(),
         createCampScenery: vi.fn(async () => undefined),
         plotRefunds: { refresh: async () => undefined },

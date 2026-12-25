@@ -52,9 +52,6 @@ export const DECOR_SIZE = {
     stump_snowy: [0.4, 0.39, 0.38],
     pole_sign: [0.3, 0.24, 1.44],
     snow_pile: [0.59, 0.43, 0.19],
-    pot: [0.56, 0.51, 0.94],
-    dummy: [0.28, 0.28, 1.21],
-    seat: [0.31, 0.32, 0.31],
 } as const satisfies Readonly<Record<string, readonly [number, number, number]>>;
 export type DecorId = keyof typeof DECOR_SIZE;
 
