@@ -20,6 +20,7 @@ import { pages as itemPages } from '../items/page.ts';
 import { movePath, PARENT_PATH, pages as typePages, rangeLabel, typePath } from '../moves/page.ts';
 import { pages as pokemonPages } from '../pokemon/page.ts';
 import { pages as sectionPages } from '../wiki-sections/page.ts';
+import { mysteryDungeonText } from './mystery-dungeon.ts';
 import { learnedMovePages, levelRows, pages, SHOWN_LEARNERS, splitRows } from './page.ts';
 
 const list = await pages();
@@ -89,6 +90,7 @@ test('each page says what the move’s row says, with its range in words, and na
         const main = [...doc.querySelectorAll('main a')].map(a => a.getAttribute('href')!);
         assert.equal(main.includes(`/wiki#damage-calculator?m=${move.id}`), calculable.has(move.name), move.name);
         assert.ok(main.includes(typePath(move.type)) && main.includes(PARENT_PATH), move.name);
+        assert.equal(text(doc.querySelector('#mystery-dungeon + p')), mysteryDungeonText(move), move.name);
 
         // Folding hides nothing: every name is on the page, once in each list it belongs to.
         const named = [...doc.querySelectorAll('section td, section details > p')].flatMap(node => text(node).split(', '));
@@ -139,7 +141,7 @@ test('a move only another form learns names that form and says so', () => {
     const only = facts.filter(page => page.formsOnly).map(page => page.move.name);
     assert.ok(only.includes('Freeze Shock') && only.length < 20, only.join(', '));
     const doc = docOfMove('Freeze Shock');
-    assert.ok(text(doc.querySelector('section')).includes('No Pokémon listed in Where Pokémon live learns this move. Only the forms named here do.'));
+    assert.ok(text(doc.querySelector('[aria-labelledby="how-to-get-it"]')).includes('No Pokémon listed in Where Pokémon live learns this move. Only the forms named here do.'));
     assert.equal(text(doc.querySelector('section td')), 'Kyurem-Black');
 });
 

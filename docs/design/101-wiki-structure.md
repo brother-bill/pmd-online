@@ -342,6 +342,22 @@ English only today, and this plan does not change that.
   fixed now, because players share them. Who learns what is a file of 52 KB,
   fetched when that filter is first used. "How it learns it" with no Pokémon
   lists the moves any Pokémon learns that way)
-- none (tickets 9, 10, 12 and 13: the owner said yes to Q2, Q3, Q4 and Q5)
+- none (ticket 9 is built: `scripts/site-pages/pages/move/mystery-dungeon.ts`
+  has the hand-written list, and each of the 757 pages says one of four things
+  under "Compared with Mystery Dungeon". 330 moves: Explorers of Sky has it and
+  we know of no difference. 104: it has it, and here is the difference. 140:
+  it never had it, and the range follows a later game, which is named. 183: no
+  Mystery Dungeon game we know of has it. The 434 moves Explorers has were
+  checked against its rows on Bulbapedia on 2026-12-25, and each difference by
+  using the move in the game's own combat code)
+- none (found while building ticket 9, proposed as a ticket in its pull
+  request: 24 Explorers moves lack an effect their own description promises.
+  Rage and Pursuit do nothing; Dream Eater deals 1 damage; Rollout and Ice Ball
+  strike once; Wrap does not hold its user; Skull Bash does not raise Defense;
+  Growth is no stronger in sunshine. Vital Throw, Strength, Knock Off, Thief,
+  Covet, Bug Bite, Pluck, Rapid Spin, False Swipe, Facade, Feint, Shadow Force,
+  Wake-Up Slap, Smelling Salts, Snore and Last Resort are plain hits. All but
+  Growth's page say so today; whoever fixes one takes its sentence out)
+- none (tickets 10, 12 and 13: the owner said yes to Q4 and Q5)
 - #7321 the Discuss links, which had not landed when ticket 8 was built, so
   #7321 adds one to each move page (`body` in `pages/move/page.ts`)
