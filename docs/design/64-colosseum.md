@@ -1722,24 +1722,40 @@ run.
 - **The Final is at +6, not +5.** Both pass. +6 is the smaller drop from
   bout 5's +14, and makes the Final the biggest step (11.0pp).
 
-### §9.11 Checked after the moves with a condition (2026-12-25)
+### §9.11 Re-tuned after the moves with a condition (2026-12-25)
 
-Thirteen Explorers moves began to check their condition (doc 83 §3.18):
-Rollout strikes until it misses, Pursuit is a Counter, False Swipe leaves 1
-HP. 60 of the bank's 110 rows fielded one of them, 41 of those Rollout, so
-the bank was rebuilt (§11.6). §9.10's gaps still pass every target on it, so
-`opponentLevelGap` did not change.
+Thirteen moves began to check their condition (doc 83 §3.18): Rollout strikes
+until it misses, at 20 power a strike, Pursuit is a Counter, False Swipe
+leaves 1 HP. 60 of the bank's 110 rows fielded one of them, 41 of those
+Rollout, so the bank was rebuilt (§11.6). On it, §9.10's gaps missed one
+target: `steady` won 13.2% of its runs (15% at least wanted).
 
-| Bout | Runs | 1 | 2 | 3 | 4 | 5 | F | Final reach | Champion |
+| Knob | Was | Now |
+|---|---|---|
+| `opponentLevelGap` | +1, +1, +3, +5, +14, +6 | **+1, +1, +3, +5, +12, +5** |
+
+The card now reads Lv 30 against 42 in bout 5 and 36 against 41 in the Final.
+
+**Runs**: `steady`'s win share of the bouts it played.
+
+| Gaps | Runs | 1 | 2 | 3 | 4 | 5 | F | Final reach | Champion |
 |---|---|---|---|---|---|---|---|---|---|
 | §9.10, its own bank | 2,000 | 68.9% | 64.8% | 65.0% | 60.7% | 53.3% | 42.3% | 38.1% | 16.2% |
-| **§9.10's gaps, new bank** | 2,000 | 70.7% | 67.3% | 65.4% | 58.4% | 44.9% | 41.7% | 36.2% | 15.1% |
+| §9.10's gaps, new bank | 2,000 | 70.0% | 63.2% | 62.6% | 60.8% | 44.5% | 37.3% | 35.3% | **13.2%** |
+| +10 and +5 | 2,000 | 70.0% | 63.2% | 62.6% | 60.8% | **62.1%** | 40.9% | 39.9% | 16.3% |
+| **+12 and +5** | 2,000 | 70.0% | 63.2% | 62.6% | 60.8% | 54.0% | 40.9% | 37.6% | 15.4% |
+| **+12 and +5** | 8,000 | 70.2% | 66.2% | 62.9% | 59.5% | 53.1% | 41.8% | 38.0% | 15.9% |
 
-`steady` nets 715 Poké a run (781 in §9.10). The oracle was not run.
+`COLOSSEUM_ORACLE_RUNS=0 pnpm sim:colosseum runs --check` passes every target
+on it. `steady` nets 735 Poké a run (781 in §9.10). The oracle was not run.
 
-- **Two targets have little room left.** `steady` reaches the Final in 36.2%
-  of runs (35% wanted) and wins it in 15.1% (15% wanted). Bout 5 is where the
-  runs went: 44.9% of it is won, 53.3% before.
+- **Eleven sets of gaps for bout 5 and the Final were tried.** This one was
+  picked because every bout is harder than the one before and the Final is the
+  biggest step (11.3pp).
+- **+10 at bout 5 passes the check and is still wrong.** Over 8,000 runs bout
+  5 comes out 2.3pp easier than bout 4.
+- **The champion target has little room left:** 15.4% in the check, 15.9%
+  over 8,000 runs, 15% wanted.
 - **In the pit** Snore is the plain strike on its user's own turn, as Shell
   Trap is (nothing there strikes out of turn), and a Vital Throw hurts the
   two it brings together without moving them, as a Fling does. A fighter
@@ -2559,13 +2575,13 @@ that a bank ships for it.
   cards 98.5% repeat-free (never more than one repeat), army cards 100%.
   `bank.vc6614ebc.json` is gone; a live army run whose card no longer re-deals
   the same is called off on its next entry, as below. The opponents' levels
-  were tuned again on it (§9.10). On 2026-12-25 thirteen Explorers moves began
+  were tuned again on it (§9.10). On 2026-12-25 thirteen moves began
   to check their condition (doc 83 §3.18). The probe fields none of them, so
   `simVersion` did not move, but the bank was rebuilt under the same name with
-  `--shards 3`: 103 rows, 80288 sims, 333 candidates; exhibition cards 99.2%
-  repeat-free (never more than one repeat), army cards 100%, about 85 minutes.
+  `--shards 4`: 103 rows, 77968 sims, 334 candidates; exhibition cards 99.2%
+  repeat-free (never more than one repeat), army cards 100%, about 50 minutes.
   A live army run whose card no longer re-deals the same is called off on its
-  next entry, as below. The levels were checked on it and kept (§9.11).
+  next entry, as below. The levels were tuned again on it (§9.11).
 - It was `c6614ebc` before that (2026-12-21). Two changes share it. Static, Poison
   Point and Flame Body answer a physical hit only, on every body (owner
   2026-12-21, option B on #7240): a special move never sets them off, at any
@@ -2975,7 +2991,7 @@ teamCap: 6,                            // v2.1: 6v6 at most
 armyCap: [1, 2, 3, 4, 5, 6],           // was [3, 6, 9, 13, 17, 21, 25, 30]
 opponentCap: [1, 2, 3, 4, 5, 6],       // v2.1: N v N
 armyLevel: [12, 16, 20, 25, 30, 36],   // 2026-10-30 (§9.5); #3137 had 16–36, the draft the band midpoints 11–36
-opponentLevelGap: [1, 1, 3, 5, 14, 6],      // 2026-12-24 on the ff55c1c2 bank (§9.10); earlier that day [1, 1, 4, 5, 13, 5] on the bank rebuilt for room moves (§9.9) and [1, 0, 2, 6, 10, 4] (§9.8); 2026-12-23 had [1, 1, 3, 6, 11, 6] (§9.7); 2026-10-31 had [-2, 2, 5, 2, 9, 2] (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
+opponentLevelGap: [1, 1, 3, 5, 12, 5],      // 2026-12-25 on the bank rebuilt for the moves with a condition (§9.11); 2026-12-24 had [1, 1, 3, 5, 14, 6] (§9.10); earlier that day [1, 1, 4, 5, 13, 5] on the bank rebuilt for room moves (§9.9) and [1, 0, 2, 6, 10, 4] (§9.8); 2026-12-23 had [1, 1, 3, 6, 11, 6] (§9.7); 2026-10-31 had [-2, 2, 5, 2, 9, 2] (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
 pits: [[12, 8], [12, 8], [14, 8], [14, 10], [16, 10], [16, 10]],
 armyStallBefore: [2, 4],               // before bouts 3 and 5
 // draftOffers, draftPicks, draftMinTypes: deleted (v2.1, one random starter)
@@ -2987,9 +3003,9 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
-opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '9a3665d9' }, // the opponents the gaps were last checked on (§13.2)
+opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '0fd92601' }, // the opponents the gaps were last checked on (§13.2)
 ownPokemonOpen: true, ownPerRun: 1, ownSizeBelow: { small: 340, mid: 470 }, // 2026-12-24, your own Pokémon (§15); switched on the same day (§15.10)
-// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.10)
+// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.11)
 ```
 
 **Removed** by recalibration (#3137), with the v1 code that read them (the
@@ -3076,8 +3092,8 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
 Last measured on 2026-12-25 (§9.11), on `simVersion ff55c1c2` and the bank
-rebuilt that day, `opponentLevelGap` unchanged: every target passes, so `runs --check`
-exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
+rebuilt that day, with `opponentLevelGap` tuned on it: every target passes,
+so `runs --check` exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
 starter rules move.
 
 **After rebuilding the bank** (2026-12-24, finding 5 of the
