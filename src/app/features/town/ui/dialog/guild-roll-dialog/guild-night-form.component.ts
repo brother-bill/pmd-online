@@ -41,7 +41,7 @@ const weekdayDate = (weekday: number) => new Date(2024, 0, 7 + weekday);
         <form class="form" novalidate (submit)="submit($event)">
             <p class="note">{{ t('story.guild_roll.night.form.hint') }}</p>
             <fieldset class="part">
-                <legend class="label">{{ t('story.guild_roll.night.form.day') }}</legend>
+                <legend class="part-name">{{ t('story.guild_roll.night.form.day') }}</legend>
                 <div class="tiles days">
                     @for (day of days(); track day.weekday) {
                     <label libGameChoice class="tile">
@@ -51,14 +51,16 @@ const weekdayDate = (weekday: number) => new Date(2024, 0, 7 + weekday);
                     }
                 </div>
             </fieldset>
-            <label class="label" [for]="ids.time">{{ t('story.guild_roll.night.form.time') }}</label>
-            <select class="time" [id]="ids.time" (change)="onTime($event)">
-                @for (time of times(); track time.minutes) {
-                <option [value]="time.minutes" [selected]="minutes() === time.minutes">{{ time.name }}</option>
-                }
-            </select>
+            <div class="part">
+                <label class="part-name" [for]="ids.time">{{ t('story.guild_roll.night.form.time') }}</label>
+                <select class="time" [id]="ids.time" (change)="onTime($event)">
+                    @for (time of times(); track time.minutes) {
+                    <option [value]="time.minutes" [selected]="minutes() === time.minutes">{{ time.name }}</option>
+                    }
+                </select>
+            </div>
             <fieldset class="part">
-                <legend class="label">{{ t('story.guild_roll.night.form.activity') }}</legend>
+                <legend class="part-name">{{ t('story.guild_roll.night.form.activity') }}</legend>
                 <div class="tiles">
                     @for (option of activities; track option) {
                     <label libGameChoice class="tile">
@@ -87,24 +89,35 @@ const weekdayDate = (weekday: number) => new Date(2024, 0, 7 + weekday);
                 gap: 8px;
             }
 
-            .label {
-                padding: 0;
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1.3;
-            }
-
+            /* A panel as the card's sections are, its name on the strip across the top. */
             .part {
                 min-width: 0;
                 margin: 0;
-                padding: 0;
-                border: 0;
+                padding: 0 8px 8px;
+                overflow: hidden;
+                border: 1px solid var(--pmd-panel-frame);
+                border-radius: 8px;
+                background: rgba(6, 10, 22, 0.35);
+            }
+
+            .part-name {
+                float: left;
+                box-sizing: border-box;
+                width: calc(100% + 16px);
+                margin: 0 -8px 6px;
+                padding: 6px 10px;
+                border-bottom: 1px solid var(--pmd-panel-frame);
+                background: var(--guild-strip, var(--pmd-panel-header-bg));
+                color: var(--pmd-panel-header-text);
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1.3;
             }
 
             .tiles {
                 display: grid;
+                clear: both;
                 grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
                 gap: 4px;
-                margin-top: 4px;
             }
 
             .days {
@@ -118,7 +131,8 @@ const weekdayDate = (weekday: number) => new Date(2024, 0, 7 + weekday);
             }
 
             .time {
-                align-self: flex-start;
+                display: block;
+                clear: both;
                 min-width: 8em;
                 padding: 6px 8px;
                 border: 1px solid rgba(255, 255, 255, 0.5);
