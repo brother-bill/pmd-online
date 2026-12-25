@@ -13,7 +13,8 @@
  * URL, JSON-LD that parses with `@context`, an allowed `@type` and its required
  * fields, breadcrumbs in order over real pages, every internal link and
  * fragment resolving (a generated page or one of its ids, a file in the
- * output, or one of the game's allowed URLs), https links only, no script but
+ * output, or one of the game's allowed URLs), except an `<a rel="nofollow">`
+ * under the caller's one API prefix (`apiLinkPrefix`), https links only, no script but
  * ld+json and a page's own module file (`PAGE_SCRIPT`, empty, from a file in
  * the output), no `on*=` handler, every `<img>` with alt, width and height,
  * every `<th>` with scope, and the footer notice. Site-wide: every page in the
@@ -79,6 +80,8 @@ export interface SiteCheckInput {
     written: readonly string[];
     /** The app's own URLs a page may link to, each with the fragments it takes. */
     spaTargets: Readonly<Record<string, readonly string[]>>;
+    /** The one API path prefix (`/api/x/`) an `<a rel="nofollow">` may link under. See {@link apiLinkProblem}. */
+    apiLinkPrefix: string;
     /** The text every page's `<footer>` must carry. */
     footerNotice: string;
     /**
@@ -378,10 +381,24 @@ function nodeProblems(type: string, node: Record<string, unknown>, pageUrl: stri
     return problems;
 }
 
+/**
+ * The rule for a page's link under the API prefix, which no file answers: it
+ * names something below the prefix, with no query or fragment, and carries
+ * `rel="nofollow"`, since following it can write (a crawler must not). Null
+ * when it is fine. Only an `<a>` is held to this; anything else that points
+ * there is asked of the resolver, which refuses it.
+ */
+export function apiLinkProblem(url: URL, rel: string, apiLinkPrefix: string): string | null {
+    if (url.pathname.length === apiLinkPrefix.length || url.search || url.hash) {
+        return `is not a plain path under ${apiLinkPrefix}`;
+    }
+    return rel.toLowerCase().split(/\s+/).includes('nofollow') ? null : `links under ${apiLinkPrefix} without rel="nofollow"`;
+}
+
 /** Problems with one parsed page, apart from the site-wide ones. */
 export function pageProblems(
     doc: Document,
-    options: { pageUrl: string; origin: string; footerNotice: string; resolver: LinkResolver },
+    options: { pageUrl: string; origin: string; apiLinkPrefix: string; footerNotice: string; resolver: LinkResolver },
 ): string[] {
     const { pageUrl, origin } = options;
     const problems: string[] = [];
@@ -433,10 +450,10 @@ export function pageProblems(
         if (!clean(th.getAttribute('scope'))) problems.push(`<th>${clean(th.textContent).slice(0, 40)}</th> has no scope`);
     }
 
-    const urls: { raw: string; what: string; checkTarget: boolean }[] = [];
+    const urls: { raw: string; what: string; checkTarget: boolean; anchorRel?: string }[] = [];
     for (const element of doc.querySelectorAll('a[href], area[href], link[href]')) {
         const rel = clean(element.getAttribute('rel'));
-        urls.push({ raw: element.getAttribute('href')!, what: `<${element.localName}${rel ? ` rel="${rel}"` : ''}> href`, checkTarget: rel !== 'canonical' });
+        urls.push({ raw: element.getAttribute('href')!, what: `<${element.localName}${rel ? ` rel="${rel}"` : ''}> href`, checkTarget: rel !== 'canonical', ...(element.localName === 'a' ? { anchorRel: rel } : {}) });
     }
     for (const src of scriptSources) urls.push({ raw: src, what: '<script> src', checkTarget: true });
     for (const element of doc.querySelectorAll('img[src], source[src], iframe[src]')) {
@@ -445,7 +462,7 @@ export function pageProblems(
     for (const meta of doc.querySelectorAll('meta[property="og:image"], meta[property="og:url"], meta[name="twitter:image"]')) {
         urls.push({ raw: meta.getAttribute('content') ?? '', what: `<meta ${meta.getAttribute('property') ?? meta.getAttribute('name')}>`, checkTarget: true });
     }
-    for (const { raw, what, checkTarget } of urls) {
+    for (const { raw, what, checkTarget, anchorRel } of urls) {
         let url: URL;
         try {
             url = new URL(raw, pageUrl);
@@ -463,7 +480,10 @@ export function pageProblems(
             if (!ids.has(fragment)) problems.push(`${what} "${raw}": no id "${fragment}" on this page`);
             continue;
         }
-        const problem = options.resolver.internal(url);
+        const problem =
+            anchorRel !== undefined && url.pathname.startsWith(options.apiLinkPrefix)
+                ? apiLinkProblem(url, anchorRel, options.apiLinkPrefix)
+                : options.resolver.internal(url);
         if (problem) problems.push(`${what} "${raw}": ${problem}`);
     }
 
@@ -577,7 +597,7 @@ export function checkSite(input: SiteCheckInput): string[] {
             title: clean(doc.title),
             description: clean(doc.querySelector('meta[name="description"]')?.getAttribute('content')),
         });
-        problems.push(...pageProblems(doc, { pageUrl, origin, footerNotice: input.footerNotice, resolver }).map(p => `${path}: ${p}`));
+        problems.push(...pageProblems(doc, { pageUrl, origin, apiLinkPrefix: input.apiLinkPrefix, footerNotice: input.footerNotice, resolver }).map(p => `${path}: ${p}`));
         releaseHtml(doc);
     }
     problems.push(...textProblems(texts));
