@@ -8,6 +8,7 @@ import {
     pitFoeScale,
     pitMiniBossLevel,
     pitSegmentSlot,
+    pitShinyJoinLevel,
     type PitMiniBossRule,
     type PitRestRule,
     pitSegmentFloor,
@@ -18,7 +19,7 @@ import {
     PIT_SEGMENT_FLOORS,
     pitName,
 } from './pit-config';
-import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel } from './dungeon-registry';
 import { BALANCE } from './balance.config';
 import { MAX_LEVEL } from '../types/pokemon';
 import { enInstant } from '../../../testing/en-pack';
@@ -42,6 +43,17 @@ describe('pit config (endless mode)', () => {
         // A full lap of all trials wraps back to the first dungeon
         const lap = DUNGEON_REGISTRY.length * PIT_SEGMENT_FLOORS;
         expect(pitSegmentDef(lap + 1)).toBe(DUNGEON_REGISTRY[0]);
+    });
+
+    it('a wild shiny joins at its dungeon\'s level, never over the level it was met at', () => {
+        for (let floor = 1; floor <= DUNGEON_REGISTRY.length * PIT_SEGMENT_FLOORS + 10; floor++) {
+            const met = pitEnemyLevel(floor);
+            expect(pitShinyJoinLevel(floor, met), `floor ${floor}`).toBe(Math.min(met, dungeonLevel(pitSegmentDef(floor).index)));
+        }
+        // Floor 1's wilds stand under Tiny Woods' own level.
+        expect(pitShinyJoinLevel(1, 2)).toBe(2);
+        expect(pitEnemyLevel(98)).toBe(80);
+        expect(pitShinyJoinLevel(98, 80)).toBe(dungeonLevel(20));
     });
 
     it('places boss arenas exactly on interval multiples', () => {

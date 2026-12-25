@@ -2,7 +2,7 @@ import { PIT_BOSS_INTERVAL, mulberry32 } from '@singularity/pmd-contracts';
 import { mixSeed } from '../lib/util/rng';
 import { MAX_LEVEL } from '../types/pokemon';
 import { BALANCE } from './balance.config';
-import { DUNGEON_REGISTRY, dungeonName, rescaleFloorBand } from './dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel, dungeonName, rescaleFloorBand } from './dungeon-registry';
 import type { DungeonDef, DungeonNameTranslate } from './dungeon-registry';
 
 /**
@@ -14,7 +14,8 @@ import type { DungeonDef, DungeonNameTranslate } from './dungeon-registry';
  *
  * Everyone enters as a level-5 copy of their pokemon: in-run leveling
  * works normally but NOTHING about the party persists (see the pit gates
- * in dungeon.scene.ts — persistLeader/recruits/rescue are off).
+ * in dungeon.scene.ts — persistLeader/rescue are off, and so is wild
+ * recruiting but for a shiny, which goes to storage: `pitShinyJoinLevel`).
  * Items are real: the bag goes in and comes out like any other run.
  * The RUN does persist: every floor's quicksave keeps the copies as they
  * stand (`pitParty`) with the bag, so a reload mid-Pit resumes the same
@@ -109,6 +110,17 @@ export function pitBossLevel(floor: number): number {
 /** Pit "dungeon level" (map size growth, AI budget, penalty scaling). */
 export function pitDungeonLevel(floor: number): number {
     return Math.min(MAX_LEVEL, 3 + Math.floor(floor * 0.75));
+}
+
+/**
+ * The level a wild shiny met on `floor` joins at (owner, 2026-12-25; doc 03
+ * §3): that of the dungeon the floor wears, never over the level it was met
+ * at. The Pit's ramp climbs far faster than the dungeons it borrows (floor
+ * 98's wilds are level 80, in a dungeon of about level 21), so joining as met
+ * would make the Pit a shortcut to strong recruits.
+ */
+export function pitShinyJoinLevel(floor: number, metLevel: number): number {
+    return Math.min(metLevel, dungeonLevel(pitSegmentDef(floor).index));
 }
 
 /** Boss arenas land exactly on interval multiples (50, 100, …). */
