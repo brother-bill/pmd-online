@@ -1479,6 +1479,9 @@ export const BALANCE = {
      * - `maxMovePower`: the strongest attack he sells, every strike of a use
      *   added up (`tutorMovePower`); a status move is always for sale.
      * - `roomWidth` / `roomHeight`: the room's footprint, walls included.
+     * - `restockEveryFloors`: the first rest floor after each multiple of this
+     *   lets a player take items out of their own storage, once (doc 104 §6,
+     *   `isPitRestockFloor`). Only while `bagLimits` is on.
      *
      * The Pit is meant to be hard (owner 2026-12-22). `pnpm sim:pit` plays the
      * same teams and seeds with and without these floors: run it again before
@@ -1496,6 +1499,7 @@ export const BALANCE = {
         maxMovePower: 50,
         roomWidth: 11,
         roomHeight: 7,
+        restockEveryFloors: 100,
     },
     /**
      * The Pit's mini bosses (doc 103 §2 and §3; `isPitMiniBossFloor`): an

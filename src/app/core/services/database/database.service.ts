@@ -35,6 +35,7 @@ import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump'
 import { environment } from '../../../../environments/environment';
 import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
 import { clearVerifiedBase } from '../sync/verified-base';
+import { closeRestocksOf, runHoldsRestock } from '../save/pit-restock';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import type { PmdPickupsRecord } from '../../../shared/types/records/pickups';
@@ -462,6 +463,13 @@ export interface PmdPitPartyMember {
      * who faints leaves the snapshot. Absent = none.
      */
     tutorMoves?: number;
+    /**
+     * The floor of this run's last refill from storage (doc 104 §6), on the
+     * leader's row for the same reason. It says two things: that restock is
+     * used, and its items are in this row's bag (`save/pit-restock.ts`).
+     * Absent = none.
+     */
+    restockFloor?: number;
 }
 
 /**
@@ -2020,7 +2028,7 @@ export class DatabaseService {
     async adoptRunStates(rows: readonly PmdRunState[]): Promise<number> {
         if (rows.length === 0) return 0;
         const written = await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
-            const { pmdRunState } = await this.collections();
+            const { pmdRunState, pmdStorage } = await this.collections();
             let count = 0;
             for (const row of rows) {
                 if (!owned()) break;
@@ -2034,6 +2042,7 @@ export class DatabaseService {
                     // save's, never the cloud run's to replace: a cloud save
                     // counts it at home (`save/sos-wallet.ts`).
                     const own = docs.find(doc => doc.id === row.dungeonId);
+                    if (own) await closeRestocksOf(pmdStorage, own);
                     const holds = own?.walletAtCollapse
                         ? { walletAtCollapse: own.walletAtCollapse, collapseSettlementId: own.collapseSettlementId } : {};
                     await pmdRunState.upsert({ ...row, ...holds, id: row.dungeonId });
@@ -2050,7 +2059,7 @@ export class DatabaseService {
     private async writeRunState(written: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
         let state = written;
         if (state.dungeonId === TUTORIAL_SKIP_ACTIVITY || state.tutorialSkipSettlement) throw new Error('Reserved tutorial recovery row');
-        const { pmdRunState, pmdProfile } = await this.collections();
+        const { pmdRunState, pmdProfile, pmdStorage } = await this.collections();
         const frozen = state.status === 'awaiting-rescue';
         // A wallet still in this row is never written over by a save that says
         // nothing of it (the same SOS saved again): it stays, under its own
@@ -2064,6 +2073,9 @@ export class DatabaseService {
             ? (state.walletAtCollapse ?? (await pmdProfile?.findOne('main').exec())?.money)
             // Rescued by a code and not yet resumed: still holding it.
             : (state.walletAtCollapse || undefined);
+        if (own && !runHoldsRestock([state], { runSeed: own.runSeed, floor: own.pitParty?.[0]?.restockFloor ?? 0 })) {
+            await closeRestocksOf(pmdStorage, own);
+        }
         // One parked run per activity: drop docs for the same dungeon under
         // OTHER primary keys (the pre-multi-run singleton used id 'active')
         const stale = await pmdRunState.find().exec();
@@ -2210,6 +2222,7 @@ export class DatabaseService {
         for (const doc of docs) {
             if (!includeTutorialSkip && (doc.id === TUTORIAL_SKIP_ACTIVITY || doc.tutorialSkipSettlement)) continue;
             if (dungeonId === undefined || doc.dungeonId === dungeonId) {
+                await closeRestocksOf(collections.pmdStorage, doc);
                 await doc.remove();
                 // One run ended or was handed back. A clear of every row is a
                 // wipe of the save (a restore, a reset), which ends no run.

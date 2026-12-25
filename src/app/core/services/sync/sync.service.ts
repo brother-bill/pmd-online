@@ -106,6 +106,7 @@ import {
     suspendedRunsToKeep,
     type SuspendedRunNote,
 } from '../save/suspended-runs';
+import { storageWithRestocksBack } from '../save/pit-restock';
 import { sosWalletAway, sosWalletHeldFlag, sosWalletIsAway } from '../save/sos-wallet';
 import { RunStateEvents } from '../database/run-state-events';
 import {
@@ -951,7 +952,7 @@ export class SyncService {
                 this.save.getProfile(),
                 this.save.getRoster(),
                 this.save.getBag(),
-                this.save.getStorage(),
+                this.save.getStorage({ restocks: true }),
                 this.save.getMissions(),
                 this.db.getProgress(),
                 this.save.getSyncExtra('home'),
@@ -978,7 +979,7 @@ export class SyncService {
             profile,
             roster,
             bag,
-            storage,
+            storage: storageWithRestocksBack(storage, parked ?? []),
             progress,
             missions,
             ...(home === undefined ? {} : { home }),

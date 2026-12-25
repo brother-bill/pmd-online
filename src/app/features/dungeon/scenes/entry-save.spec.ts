@@ -12,6 +12,7 @@ import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxd
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import type { RunResume } from '../services/dungeon-run.service';
@@ -425,4 +426,52 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
             },
         ]);
     });
+});
+
+describe('resuming with something in the town bag, bag limits on (doc 104 §6)', () => {
+    useBagLimits(true);
+    /** Parked before the limits: 120 Oran Berries, over their limit of 20. */
+    const parked = [{ itemKey: 'oran_berry', count: 99 }, { itemKey: 'oran_berry', count: 21 }, { itemKey: 'heal_seed', count: 1 }];
+    const resume = (): RunResume => ({ floor: 107, belly: 60, inventory: parked });
+    const counts = (rows: { itemKey: string; count: number }[]) =>
+        rows.reduce<Record<string, number>>((sum, row) => ({ ...sum, [row.itemKey]: (sum[row.itemKey] ?? 0) + row.count }), {});
+
+    it('the Pit leaves the town bag in town, and the parked bag comes back whole, over its limits or not', async () => {
+        const h = await harness({ pit: true, resume: resume() });
+        await h.save.addToBag('reviver_seed', 3);
+        await h.save.addToBag('oran_berry', 5);
+        const town = await h.homeBag();
+        await h.enter();
+        expect(await h.homeBag()).toEqual(town);
+        expect(counts(h.runBag())).toEqual({ oran_berry: 120, heal_seed: 1 });
+        h.shutDown();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(await h.homeBag()).toEqual(town);
+    });
+
+    it('every other dungeon brings the town bag in, up to the limits, and keeps what was parked', async () => {
+        const h = await harness({ resume: resume() });
+        await h.save.addToBag('reviver_seed', 3);
+        await h.save.addToBag('oran_berry', 5);
+        await h.enter();
+        expect(counts(h.runBag())).toEqual({ oran_berry: 120, heal_seed: 1, reviver_seed: 3 });
+        expect(await h.homeBag()).toEqual([{ itemId: 'oran_berry', qty: 5, stickyQty: 0 }]);
+    });
+
+    it('a first entry to the Pit carries the town bag', async () => {
+        const h = await harness({ pit: true });
+        await h.save.addToBag('reviver_seed', 3);
+        await h.enter();
+        expect(counts(h.runBag())).toEqual({ reviver_seed: 3 });
+        expect(await h.homeBag()).toEqual([]);
+        expect((await h.parked())?.inventory).toEqual([{ itemKey: 'reviver_seed', count: 3, sticky: false }]);
+    });
+});
+
+it('with bag limits off, a resumed Pit run brings the town bag in as it does today', async () => {
+    const h = await harness({ pit: true, resume: { floor: 3, belly: 60, inventory: [] } });
+    await h.save.addToBag('reviver_seed', 3);
+    await h.enter();
+    expect(h.runBag()).toEqual([{ itemKey: 'reviver_seed', count: 3 }]);
+    expect(await h.homeBag()).toEqual([]);
 });

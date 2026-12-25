@@ -579,6 +579,8 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
         const moveLinks = Array.isArray(links) && links.every(link => typeof link === 'boolean') ? (links as boolean[]) : undefined;
         const held = copy['heldItem'];
         const tutorMoves = wholeIn(copy['tutorMoves'], 1, 999);
+        // Left out, a restored run would refill from storage a second time
+        const restockFloor = wholeIn(copy['restockFloor'], 1, PARKED_FLOOR_MAX);
         copies.push({
             rosterId: copy['rosterId'],
             species: copy['species'],
@@ -589,6 +591,7 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
             ...(moveLinks ? { moveLinks } : {}),
             ...(typeof held === 'string' || held === null ? { heldItem: held } : {}),
             ...(tutorMoves ? { tutorMoves } : {}),
+            ...(restockFloor ? { restockFloor } : {}),
         });
     }
     return copies;
