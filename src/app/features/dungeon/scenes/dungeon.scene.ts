@@ -1718,7 +1718,7 @@ export class DungeonScene extends BaseScene {
             noteBossTaken: (taken, member) => scene.noteBossTaken(taken, member),
             joinBossOnce: (recruit, member) => scene.joinBossOnce(recruit, member),
             bossTaken: slot => scene.bossTaken(slot),
-            sayNoAccount: () => scene.registerList.sayNoAccount(),
+            sayNoAccount: async () => { if (BALANCE.recruitReceipts) await scene.registerList.sayNoAccount(); },
             sayPrizeRegisters: species => scene.sayPrizeRegisters(species),
             refreshLeaderSwitchLock: () => scene.refreshLeaderSwitchLock(),
             resyncPlayerGrid: from => scene.resyncPlayerGrid(from),

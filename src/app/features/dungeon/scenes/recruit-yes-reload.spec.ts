@@ -71,6 +71,7 @@ interface PageOptions {
     boxStaysUp?: boolean;
     /** The Pit trial's floor. */
     trial?: number;
+    inParty?: boolean;
 }
 
 /** The services of one page: gone with it, over the save that stays. */
@@ -98,7 +99,7 @@ function services() {
     };
 }
 
-async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysUp = false, trial = PIT_BOSS_INTERVAL }: PageOptions = {}) {
+async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysUp = false, trial = PIT_BOSS_INTERVAL, inParty = false }: PageOptions = {}) {
     const { save, registry, receipts, kept } = services();
     const run = TestBed.runInInjectionContext(() => new DungeonRunService());
     const id = where === 'wild' ? WILD : where === 'boss' ? BOSS.id : PIT_ID;
@@ -120,12 +121,13 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysU
     const placed: PmdRosterEntry[] = [];
     const log: string[] = [];
     const reported: string[] = [];
+    const sayNoAccount = vi.fn(async () => undefined);
     const leader = { id: 'player', position: { x: 4, y: 3 } };
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         run, db, saveService: save, guildRegistry: registry, recruitReceipts: receipts,
-        registerList: { sayNoAccount: async () => undefined },
+        registerList: { sayNoAccount },
         entityGrid: new EntityGrid(), playerAdapter: leader,
-        session: { selfId: 'me', isActive: () => false, peers: () => [] },
+        session: { selfId: 'me', isActive: () => inParty, peers: () => [] },
         trans: { instant: (key: string) => key },
         dungeonTurnStore: {
             addMessage: (key: string, params?: { name?: string; floor?: number }) => log.push(params?.floor ? `${key}:${params.floor}` : key), floorNumber: () => floor, inventory: () => [], resumeDungeon: vi.fn(),
@@ -151,7 +153,7 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysU
     call(scene, 'openAcquisitionRun');
     receipts.nudge();
     return {
-        scene, run, save, registry, receipts, kept, boss, questions, placed, log, reported,
+        scene, run, save, registry, receipts, kept, boss, questions, placed, log, reported, sayNoAccount,
         /** The next question on the screen, answered. */
         answer: async (yes: boolean) => {
             await vi.waitFor(() => expect(questions).toHaveLength(1));
@@ -482,6 +484,23 @@ describe('a boss and a Pit prize have a receipt too', () => {
         expect(await roster()).toHaveLength(1);
         expect(register.asked('receipts')).toEqual([]);
         expect(one.log).toEqual(['dungeon.log.recruit.trial-prize', `dungeon.log.recruit.trial-unregistered:${next}`]);
+    });
+
+    it('with no account nothing is asked, and what that means is said, though never while a party goes on without this player', async () => {
+        account = null;
+        const boss = await page({ where: 'boss' });
+        const asked = boss.boss.maybeRecruitBoss(BOSS);
+        await boss.answer(true);
+        await asked;
+        expect(boss.sayNoAccount).toHaveBeenCalledOnce();
+        for (const inParty of [false, true]) {
+            const pit = await page({ where: 'pit', trial: inParty ? 200 : 100, inParty });
+            await pit.boss.handlePitBossVictory();
+            expect(pit.sayNoAccount).toHaveBeenCalledTimes(inParty ? 0 : 1);
+            expect(pit.log).toEqual(['dungeon.log.recruit.trial-prize']);
+        }
+        expect(await roster()).toHaveLength(3);
+        expect(await waiting()).toEqual([]);
     });
 
     it('a Pit run with no number pays the same prize, and says nothing more about registering it', async () => {
