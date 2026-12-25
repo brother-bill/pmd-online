@@ -45,8 +45,8 @@ describe('CAMP_WALK\'s rule', () => {
     it('is the drawn height, with plants walked through and fences kept', () => {
         const limit = CAMP_WALK.solidAboveL * LEADER_WORLD;
         expect(limit).toBeCloseTo(0.375);
-        expect(campPieceSolid('snow_rock', limit)).toBe(false);
-        expect(campPieceSolid('snow_rock', limit + 0.01)).toBe(true);
+        expect(campPieceSolid('boulder', limit)).toBe(false);
+        expect(campPieceSolid('boulder', limit + 0.01)).toBe(true);
         expect(campPieceSolid('bush_round', 1)).toBe(false);
         expect(campPieceSolid('rail_fence', 0.2)).toBe(true);
     });
