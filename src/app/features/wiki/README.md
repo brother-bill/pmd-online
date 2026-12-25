@@ -4,9 +4,10 @@
 shows the same page inside the game. The page renders typed plain content
 from `wiki.content.ts` (shapes in `wiki.models.ts`), with no Markdown parser
 and no trusted HTML. Add a `WikiSection` to `WIKI_SECTIONS` to get a section
-and a nav link, and give it a place in `wiki-groups.ts`, the table of groups the
-public wiki's start page and header are drawn from (doc 101 §4); a section in
-no group fails `wiki-groups.spec.ts`. Keep section ids stable: `/wiki#id` links, the Journal and
+and a nav link, and give it a place in `wiki-groups.ts`, the table of groups
+(doc 101 §4). The list and the order of this page are drawn from it, and so
+are the public wiki's start page and header, so the order of `WIKI_SECTIONS`
+itself does not matter here. A section in no group fails `wiki-groups.spec.ts`. Keep section ids stable: `/wiki#id` links, the Journal and
 the Colosseum HUD open them.
 
 ## What the page says
@@ -16,8 +17,8 @@ controls (the game shows its own prompts), no per-dungeon or per-floor
 numbers in the text, and no notes about how a feature used to work. The
 places facts by dungeon live are the finder, the floor generation table
 below and the crafting page's recipe scrolls table, which read them from the
-game's own tables. The first section,
-`features`, lists everything the game offers, one linked line each. A topic
+game's own tables. The `features`
+section lists everything the game offers, one linked line each. A topic
 can carry a `difference` (works, but not as in the main series or Explorers
 of Sky) and a `note` (not built, or only in part); the page labels each box
 where it appears. The `gaps` section is the short list of what is missing.
