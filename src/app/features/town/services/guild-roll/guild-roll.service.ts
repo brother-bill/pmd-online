@@ -15,7 +15,7 @@ import { pmdCall, type PmdCallSend } from '../../../../shared/lib/http/pmd-call'
 import type { PmdRequestResult, PmdResponseSchema } from '../../../../shared/lib/http/pmd-request';
 import { pmdRoute, pmdRouteSend } from '../../../../shared/lib/http/pmd-route';
 import { GuildHomesResponseSchema, pmdListGuildHomes, type GuildHomesResponse } from '../../lib/guild-corner/guild-homes.route';
-import { LastOnlineGuildResponseSchema, type LastOnlineGuildResponse } from '../../lib/guild-last-online/guild-last-online.contract';
+import { MarkedGuildResponseSchema, pmdSetGuildMark, type MarkedGuildResponse } from '../../lib/guild-mark/guild-mark.route';
 import {
     guildOutcomeOf,
     guildReportOutcomeOf,
@@ -53,7 +53,7 @@ export class GuildRollService {
     private readonly auth = inject(PmdAuthService);
     private readonly http = inject(HttpClient);
 
-    private readonly state = signal<{ owner: Owner; mine: LastOnlineGuildResponse | null }>({ owner: this.readOwner(), mine: null });
+    private readonly state = signal<{ owner: Owner; mine: MarkedGuildResponse | null }>({ owner: this.readOwner(), mine: null });
 
     /**
      * The caller's standing, as api-time last said it, for THIS account; null
@@ -73,9 +73,9 @@ export class GuildRollService {
     }
 
     /** `GET /pmd/guilds/mine`: the caller's guild (its lamps this week, when each member was last online), invites and applications. Kept for `mine`. */
-    async loadMine(): Promise<GuildRead<LastOnlineGuildResponse>> {
+    async loadMine(): Promise<GuildRead<MarkedGuildResponse>> {
         const owner = this.syncOwner();
-        const read = await this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetMyGuild, {}), LastOnlineGuildResponseSchema);
+        const read = await this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetMyGuild, {}), MarkedGuildResponseSchema);
         if (read.ok && this.current(owner)) this.state.set({ owner, mine: read.data });
         return read;
     }
@@ -152,6 +152,11 @@ export class GuildRollService {
     /** `PATCH /pmd/guilds/mine/settings`: the leader; a setting left out stays as it is. */
     updateSettings(change: UpdateGuildSettingsRequest): Promise<GuildOutcome> {
         return this.write(pmdRouteSend(this.http, pmdUpdateGuildSettings, { body: change }));
+    }
+
+    /** `PUT /pmd/guilds/mine/mark`: whether other players see the caller's guild on them. */
+    setMarkShown(shown: boolean): Promise<GuildOutcome> {
+        return this.write(pmdRouteSend(this.http, pmdSetGuildMark, { body: { shown } }));
     }
 
     /**

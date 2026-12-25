@@ -394,7 +394,9 @@ import {
     type GiftsDialogData,
 } from '../../ui/dialog/gifts-dialog/gifts-dialog.component';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { townPeerLabelMark } from '../district/town-peers';
+import { sameEmblem } from '../../ui/guild-emblem/guild-emblem-canvas';
+import type { GhostNameplate } from '../district/ghost-nameplate';
+import { ghostGuildWords, townPeerLabelMark } from '../district/town-peers';
 import type { GhostLabelView } from '../district/town-peers';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
@@ -509,9 +511,9 @@ interface HubGhost {
     identity: string;
     sprite: Phaser.GameObjects.Sprite;
     shadow: Phaser.GameObjects.Sprite;
-    label: Phaser.GameObjects.Text;
-    /** The label's colour now — a party tag's, or `PMD_INFO` (set only on a change). */
-    labelColour: string;
+    label: GhostNameplate;
+    /** What the label shows now, reworded only on a change (a re-raster). */
+    labelView: GhostLabelView;
     driver: PMDAnimationDriver;
     /** Timestamped position+facing reports, drawn an adaptive delay in the past (`GhostTrack`). */
     track: GhostTrack;
@@ -3151,17 +3153,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** Reword and recolor a ghost's label from its peer's row (set only on a change). */
     private refreshHubGhostLabel(
-        ghost: { label: Phaser.GameObjects.Text; labelColour: string; labelAt: number },
+        ghost: Pick<HubGhost, 'label' | 'labelView' | 'labelAt'>,
         peer: PeerPresence,
         now: number,
     ): void {
         ghost.labelAt = now;
-        const label = this.hubGhostLabel(peer);
-        if (label.text !== ghost.label.text) ghost.label.setText(label.text);
-        if (label.colour !== ghost.labelColour) {
-            ghost.labelColour = label.colour;
-            ghost.label.setColor(label.colour);
-        }
+        const view = this.hubGhostLabel(peer);
+        if (view.text !== ghost.label.text) ghost.label.setText(view.text);
+        if (view.colour !== ghost.labelView.colour) ghost.label.setColor(view.colour);
+        if (!sameEmblem(view.emblem, ghost.labelView.emblem)) ghost.label.setEmblem(view.emblem ?? null);
+        ghost.labelView = view;
     }
 
     /**
@@ -3204,7 +3205,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /**
      * A hub ghost's floating label: the name (a team name for a party-mate, a
      * pseudonym for a stranger), the cutscene marker, the guild seal (doc 28
-     * §2) and the party tag (doc 50 §7a.3), in the tag's colour.
+     * §2), the party tag (doc 50 §7a.3), in the tag's colour, and their
+     * Guild's tag and emblem (doc 102 §4 idea 5).
      *
      * Canvas text can't host the SVG seal the Angular surfaces draw, so this
      * is the emoji glyph AND the keyed word — the same "never colour or icon
@@ -3221,9 +3223,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 : '';
         // Fishing pose (doc 27, presence fs): the ghost shows the rod.
         const pose = peer.inCutscene ? ` ${this.storyText('story.party.in-scene')}…` : (peer.fs ?? 0) > 0 ? ' 🎣' : '';
+        const guild = this.guildMarks.of(peer);
+        const { tag, note } = ghostGuildWords(guild);
         return {
-            text: `${mark.prefix}${peer.name}${pose}${seal}${mark.suffix}`,
+            text: `${mark.prefix}${peer.name}${tag}${pose}${seal}${mark.suffix}${note}`,
             colour: mark.colour,
+            ...(guild ? { emblem: guild.emblem } : {}),
         };
     }
 
@@ -3273,18 +3278,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             sortMonByFeet(sprites.sprite, sprites.shadow);
             sprites.shadow.setAlpha(0.4);
             const labelView = this.hubGhostLabel(latest);
-            const label = makeWorldTextReadable(
-                this.addDistrictText(latest.x, latest.y - GHOST_LABEL_DY_PX, labelView.text, 8, { color: labelView.colour }),
-            )
-                .setOrigin(0.5, 1)
-                .setDepth(DISTRICT_DEPTHS.ghostLabel);
+            const label = this.addGhostNameplate(latest.x, latest.y - GHOST_LABEL_DY_PX, labelView);
             const ghost = {
                 species,
                 identity,
                 sprite: sprites.sprite,
                 shadow: sprites.shadow,
                 label,
-                labelColour: labelView.colour,
+                labelView,
                 driver,
                 track: new GhostTrack({ t: latest.lastSeen || Date.now(), x: latest.x, y: latest.y, dir, mv: latest.mv }),
                 lastSeen: latest.lastSeen,

@@ -1,4 +1,5 @@
 import type { ExclusiveSetPayload, ZonePresenceFields } from './protocol';
+import { decodeTownGuildMark, type TownGuildMark } from './guild-mark.contract';
 import { MAX_VOTE_OPTIONS } from './party-vote';
 import type { MeshMember } from './party-mesh';
 import type { PartyVoteMessage } from './party-vote';
@@ -2980,7 +2981,7 @@ export function parsePartyEscape(raw: unknown): PartyEscapePayload | null {
 // ─── presence ───
 
 /** What a peer says about itself; the transport supplies `peerId` and we `lastSeen`. */
-export type PresenceBody = Omit<PeerPresence, 'peerId' | 'lastSeen'> & ZonePresenceFields;
+export type PresenceBody = Omit<PeerPresence, 'peerId' | 'lastSeen' | 'guildMark'> & ZonePresenceFields;
 
 type OptionalPresenceKey = {
     [K in keyof PresenceBody]-?: undefined extends PresenceBody[K] ? K : never;
@@ -3163,6 +3164,25 @@ const PRESENCE_OPTIONAL: {
 export function presenceName(name: string): string {
     const bounded = filterChatText(name).slice(0, TEAM_NAME_MAX_LENGTH);
     return /[\uD800-\uDBFF]$/.test(bounded) ? bounded.slice(0, -1) : bounded;
+}
+
+/** The last answers of `parseWorldGuildMark`: one string a Guild, asked for again on every tick. */
+const guildMarks = new Map<string, TownGuildMark | null>();
+const MAX_GUILD_MARKS_KEPT = 256;
+
+/**
+ * The Guild mark on a WORLD presence record, which the relay stamps
+ * (`WORLD_GUILD_MARK_KEY`). Read apart from `parsePresence`, which party-mates'
+ * own records go through too: what a peer says of itself is never a mark.
+ */
+export function parseWorldGuildMark(raw: unknown): TownGuildMark | null {
+    if (typeof raw !== 'string' || raw === '' || raw.length > MAX_PRESENCE_TEXT) return null;
+    const known = guildMarks.get(raw);
+    if (known !== undefined) return known;
+    if (guildMarks.size >= MAX_GUILD_MARKS_KEPT) guildMarks.clear();
+    const mark = decodeTownGuildMark(raw);
+    guildMarks.set(raw, mark);
+    return mark;
 }
 
 /**

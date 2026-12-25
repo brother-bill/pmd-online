@@ -108,6 +108,16 @@ describe('GuildRollService (doc 87 §6)', () => {
         await expect(read).resolves.toEqual({ ok: true, data: body });
     });
 
+    it('keeps whether others see the caller\'s Guild on them, and changes it (doc 102 §4 idea 5)', async () => {
+        const write = service.setMarkShown(false);
+        const sent = answerPmdRequest(await sentPmdApi(http, 'PUT', '/api/pmd/guilds/mine/mark'), { status: 204 });
+        expect(sent.request.body).toEqual({ shown: false });
+        const body = { ...MINE, membership: { ...MINE.membership, markShown: false } };
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body });
+        await expect(write).resolves.toBe('ok');
+        expect(service.mine()?.membership?.markShown).toBe(false);
+    });
+
     it('reads a page of the roll with the page size and the cursor', async () => {
         const first = service.loadRoll(null);
         answerPmdRequest(await sentPmdApi(http, 'GET', `/api/pmd/guilds?limit=${BALANCE.guildRoll.pageSize}`), {

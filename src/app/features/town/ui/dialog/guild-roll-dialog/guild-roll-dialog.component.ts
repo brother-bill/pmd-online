@@ -27,6 +27,7 @@ import {
     type GuildRollPage,
     type GuildSummary,
 } from '@singularity/pmd-contracts';
+import { GUILD_ROLL_DIALOG, type GuildRollDialogData } from '../../../../../core/dialogs/guild-roll.dialog';
 import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
@@ -86,11 +87,6 @@ export type GuildRollView =
     | { readonly kind: 'invite' }
     | { readonly kind: 'rename' }
     | { readonly kind: 'edit' };
-
-/** What the dialog opens on: a guild's card, or with none the roll. */
-export interface GuildRollDialogData {
-    readonly guildId?: number;
-}
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -633,6 +629,8 @@ type LoadState = 'loading' | 'ready' | 'error';
     ],
 })
 export class GuildRollDialogComponent {
+    static readonly dialogKey = GUILD_ROLL_DIALOG;
+
     private readonly trans = inject(TranslationService);
     private readonly guilds = inject(GuildRollService);
     private readonly news = inject(GuildNewsService);

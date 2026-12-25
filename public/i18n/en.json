@@ -18804,6 +18804,8 @@
                 }
             },
             "guild": "Guild: {{guild}}",
+            "guildmate": "Guildmate",
+            "guild-mark": "Show my Guild to other players",
             "visit-home": {
                 "label": "Visit home",
                 "name": "Visit {{name}}'s home"

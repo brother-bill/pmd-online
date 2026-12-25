@@ -14,7 +14,8 @@ import type { DistrictStationDef } from '../../../../core/scenes/district-kit/di
 import { cycleLineIndex } from '../../../../core/scenes/district-kit/district-interactables';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
-import { GuildRollDialogComponent, type GuildRollDialogData } from '../../ui/dialog/guild-roll-dialog/guild-roll-dialog.component';
+import type { GuildRollDialogData } from '../../../../core/dialogs/guild-roll.dialog';
+import { GuildRollDialogComponent } from '../../ui/dialog/guild-roll-dialog/guild-roll-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { FeatureGateService } from '../../services/feature-gate.service';

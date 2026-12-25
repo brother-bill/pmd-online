@@ -17840,6 +17840,8 @@
                 }
             },
             "guild": "ギルド：{{guild}}",
+            "guildmate": "おなじ ギルド",
+            "guild-mark": "ほかの プレイヤーに じぶんの ギルドを みせる",
             "visit-home": {
                 "label": "いえを たずねる",
                 "name": "{{name}}の いえを たずねる"

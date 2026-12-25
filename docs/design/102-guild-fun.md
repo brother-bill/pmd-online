@@ -250,6 +250,26 @@ names.
 **Size:** M. **Server:** yes: the player card, and a stamped mark in the
 town ticket. **Migration:** no.
 
+**As built (game half, 2026-12-25):**
+
+- By a name in town: the emblem, then "Noor [WMCW]", and "Guildmate" at the
+  end for one of your own Guild. In the square, the districts, the regions,
+  the café and the Stadium.
+- On another player's card the Guild is a button: it opens that Guild's own
+  card on the Guild Roll, where one asks to join. In town, a click on the
+  player opens their card, as before. The emblem over a head is too small to
+  be a target of its own.
+- The switch is on your own player card, "Show my Guild to other players". It
+  is on until a member turns it off, and it covers the card and the name
+  together. Your own card names your Guild either way.
+- Only the server puts a mark on anybody. The game never sends its own, and it
+  reads none off what a party-mate's game says: a party-mate shows theirs
+  while both are in Zosma.
+- In Zosma a changed mark needs a new town session, as a new display name
+  does. The game takes one by itself at the next safe spot.
+- Hiding the mark and being in no Guild look the same to everybody else.
+- Until the server sends the mark, nothing shows and there is no switch.
+
 ### 6. The home of the week
 
 **What a member sees and does.** Each week one member's home is the guild's
@@ -339,7 +359,7 @@ The owner approved all of these on 2026-12-24.
 - #7806, #7807 (idea 2; one migration): five lamps a week. The game half is built. It shows nothing until api-time sends `lamps` and `pennants`. `guild-lamps.contract.ts` goes when this app's `libs/pmd-shared` pin reaches `37c743e`.
 - #7813, #7808 (idea 3; after Friends chat, #7144): a Guild channel, and who is around.
 - #7804, #7805 (idea 4): guildmates' calls for help first.
-- #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town.
+- #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town. The game half is built. It shows nothing until the player card carries `guild`, the relay stamps presence `gm` from the town ticket, and `GET /pmd/guilds/mine` says `markShown`. `guild-mark.contract.ts` and `guild-mark.route.ts` go when the library has them.
 - #7814 (idea 6): the home of the week. The game half is built. It shows nothing until api-time answers `GET /pmd/guilds/mine/homes`, and the banner at the home's gate waits for the 3D homes work.
 - #7810 (idea 7; one migration): Guild night.
 - #7811 (idea 8): the Guild's book.

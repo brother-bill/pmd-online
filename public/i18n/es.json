@@ -17840,6 +17840,8 @@
                 }
             },
             "guild": "Gremio: {{guild}}",
+            "guildmate": "De tu Gremio",
+            "guild-mark": "Mostrar mi Gremio a los demás jugadores",
             "visit-home": {
                 "label": "Visitar su casa",
                 "name": "Visitar la casa de {{name}}"
