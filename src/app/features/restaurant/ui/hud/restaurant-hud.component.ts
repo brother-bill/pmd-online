@@ -305,7 +305,7 @@ const TOOLS_ROW = 44;
                     <p class="sr-only" role="status" aria-live="polite">{{ said() }}</p>
 
                     <!-- Notices dock over the room's front wall, above the chef chips (R20). -->
-                    <div class="notices">
+                    <div class="notices" data-hud-obstacle>
                         @if (clock().phase === 'lastOrders') {
                             <div class="banner">{{ t({ key: 'story.restaurant.hud.lastOrders' }) }}</div>
                         }
@@ -373,6 +373,7 @@ const TOOLS_ROW = 44;
                No vh or vw in here. One art pixel is 4 design px (the room's
                x4), so every frame width below is a multiple of 4. */
             .hud {
+                container: cafe-hud / inline-size;
                 --cafe-ink: #282018;
                 --cafe-ink-2: #483830;
                 --cafe-cream: #f8f0c8;
@@ -551,6 +552,34 @@ const TOOLS_ROW = 44;
                 width: 132px;
                 height: 132px;
                 display: block;
+            }
+
+            /* The largest text sizes draw everything in half the room: the
+               café's name goes (it is on the title card), and the money, the
+               tips and the combo take two rows rather than leave the screen. */
+            @container cafe-hud (max-width: 1400px) {
+                .brand {
+                    display: none;
+                }
+                .side {
+                    flex: 0 0 auto;
+                }
+                .side:last-child {
+                    flex: 1 1 0;
+                }
+                .clock {
+                    min-width: 0;
+                }
+                .score {
+                    flex-wrap: wrap;
+                    align-content: center;
+                    gap: 0 12px;
+                    font-size: calc(16px * var(--ui-font-scale, 1));
+                }
+                .score .icon {
+                    width: 28px;
+                    height: 28px;
+                }
             }
 
             /* ── the order rail: cream slips (hud_ticket_frame, slice 7 3 4 3) ──
@@ -813,6 +842,8 @@ const TOOLS_ROW = 44;
                 left: 50%;
                 bottom: 96px;
                 transform: translateX(-50%);
+                width: max-content;
+                max-width: calc(100% - 400px);
                 display: flex;
                 flex-direction: column;
                 align-items: center;
@@ -853,9 +884,9 @@ const TOOLS_ROW = 44;
                composer owns the bottom-left corner. */
             .chips {
                 position: absolute;
-                right: calc(50% - 760px);
+                right: max(12px, calc(50% - 760px));
                 bottom: 4px;
-                max-width: 1000px;
+                max-width: min(1000px, calc(100% - 220px));
                 display: flex;
                 justify-content: flex-end;
                 gap: 24px;

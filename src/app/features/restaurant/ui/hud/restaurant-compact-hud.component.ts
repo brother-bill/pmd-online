@@ -222,7 +222,7 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
                                         <span>{{ ticket.seconds }}s<span [class.sr-only]="slips.folded()"> · {{ t({ key: patience[ticket.stage].word }) }}</span></span>
                                     </span>
                                 </button>
-                                <app-orders-panel-handles variant="ghost" [panel]="slips" />
+                                <app-orders-panel-handles variant="ghost" [panel]="slips" [resizable]="!slips.folded()" />
                             </div>
                             @if (!slips.folded()) {
                                 <ul class="steps">

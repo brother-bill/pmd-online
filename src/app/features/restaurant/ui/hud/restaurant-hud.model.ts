@@ -442,6 +442,9 @@ export const RAIL_SIZES: RailSizes = { rail: 772, whole: 346, short: 102 };
 /** The gap between two slips on the rail, design px. */
 export const RAIL_GAP = 8;
 
+/** The "+N" at the rail's foot with its gap, at the largest text, design px. */
+const RAIL_MORE = 44;
+
 /** What the rail draws: which orders get their whole slip, and how many of the rest have a line. */
 export interface RailPlan {
     readonly whole: ReadonlySet<number>;
@@ -454,12 +457,12 @@ export interface RailPlan {
  * unseen (2026-12-25), so past what fits, the later ones are one line each.
  * The critic's slip is whole first, then the oldest. Folded, all of them are
  * one line. Where even the lines do not all fit (a small column, the largest
- * text), the last line counts the ones it stands for.
+ * text), "+N" at its foot counts the rest.
  */
 export function railPlan(tickets: readonly HudTicket[], sizes: RailSizes, folded = false): RailPlan {
     const n = tickets.length;
     const lines = Math.max(1, Math.floor((sizes.rail + RAIL_GAP) / sizes.short));
-    if (n > lines) return { whole: new Set(), shown: Math.max(1, lines - 1) };
+    if (n > lines) return { whole: new Set(), shown: Math.max(1, Math.floor((sizes.rail + RAIL_GAP - RAIL_MORE) / sizes.short)) };
     if (folded) return { whole: new Set(), shown: n };
     const room = Math.floor((sizes.rail + RAIL_GAP - n * sizes.short) / Math.max(1, sizes.whole - sizes.short));
     const first = [...tickets.filter(ticket => ticket.critic), ...tickets.filter(ticket => !ticket.critic)];

@@ -262,6 +262,7 @@ async function foldAndMove(page, name) {
     await slips.locator(phone ? '.ticket-fold' : '.slip-fold').click();
     await page.mouse.move(0, 0);
     await shot(page, name('busy-folded'));
+    if (process.env.DBG) console.log(await page.evaluate(() => [...document.querySelectorAll('.ticket-fold, .ticket-fold *, .ticket-fold ~ *')].map(e => { const b = e.getBoundingClientRect(); return `${e.localName}.${e.className} ${b.left.toFixed(1)} ${b.width.toFixed(1)} sw${e.scrollWidth}`; }).join('\n')));
 }
 
 async function capture(browser, size) {

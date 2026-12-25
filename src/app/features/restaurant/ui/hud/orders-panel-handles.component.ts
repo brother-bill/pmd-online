@@ -35,23 +35,25 @@ import type { OrdersPanel } from './orders-panel';
             (dragEnd)="panel().dragEnd($event)">
             <app-hud-icon name="move" />
         </button>
-        <button
-            type="button"
-            libGameBtn [variant]="variant()" class="handle resize"
-            libGameDragHandle mode="resize"
-            [step]="step"
-            [largeStep]="largeStep"
-            [aria-label]="t('story.restaurant.hud.slips.resize')"
-            [libTooltip]="t('story.restaurant.hud.slips.resizeHint')" libTooltipPassEscape
-            (mousedown)="$event.preventDefault()"
-            (pointerdown)="onPointer($event, true)"
-            (pointerup)="onPointer($event, false)"
-            (pointercancel)="onPointer($event, false)"
-            (dragStart)="panel().dragStart('resize')"
-            (dragMove)="panel().dragMove($event, pointer)"
-            (dragEnd)="panel().dragEnd($event)">
-            <app-hud-icon name="resize" />
-        </button>
+        @if (resizable()) {
+            <button
+                type="button"
+                libGameBtn [variant]="variant()" class="handle resize"
+                libGameDragHandle mode="resize"
+                [step]="step"
+                [largeStep]="largeStep"
+                [aria-label]="t('story.restaurant.hud.slips.resize')"
+                [libTooltip]="t('story.restaurant.hud.slips.resizeHint')" libTooltipPassEscape
+                (mousedown)="$event.preventDefault()"
+                (pointerdown)="onPointer($event, true)"
+                (pointerup)="onPointer($event, false)"
+                (pointercancel)="onPointer($event, false)"
+                (dragStart)="panel().dragStart('resize')"
+                (dragMove)="panel().dragMove($event, pointer)"
+                (dragEnd)="panel().dragEnd($event)">
+                <app-hud-icon name="resize" />
+            </button>
+        }
     `,
     styles: [
         `
@@ -79,6 +81,8 @@ export class OrdersPanelHandlesComponent {
     readonly panel = input.required<OrdersPanel>();
     /** `ghost` on a phone's slip, whose paper they are drawn on; the everyday button over the room. */
     readonly variant = input<'secondary' | 'ghost'>('secondary');
+    /** Whether there is a size to change now: a slip folded to its head has none. */
+    readonly resizable = input(true);
     protected readonly step = BALANCE.chatFloat.stepPx;
     protected readonly largeStep = BALANCE.chatFloat.largeStepPx;
     /** A pointer is pressed on a handle, so the drag is a pointer's and not a step's (as the chat tells them apart). */

@@ -188,14 +188,15 @@ describe('railPlan: every open order is on the rail', () => {
         for (const sizes of [RAIL_SIZES, { rail: 320, whole: 346, short: 102 }, { rail: 772, whole: 640, short: 190 }]) {
             for (let n = 1; n <= 12; n++) {
                 const plan = railPlan(orders(n), sizes);
-                const lines = plan.shown - plan.whole.size + (plan.shown < n ? 1 : 0);
-                expect(plan.whole.size * sizes.whole + lines * sizes.short - RAIL_GAP, `${n} orders on ${sizes.rail}`).toBeLessThanOrEqual(sizes.rail);
+                const lines = plan.shown - plan.whole.size;
+                const more = plan.shown < n ? 44 : 0;
+                expect(plan.whole.size * sizes.whole + lines * sizes.short + more - RAIL_GAP, `${n} orders on ${sizes.rail}`).toBeLessThanOrEqual(sizes.rail);
             }
         }
     });
 
-    it('past the last line that fits, that line counts the rest', () => {
-        expect(railPlan(orders(12), RAIL_SIZES)).toEqual({ whole: new Set(), shown: 6 });
+    it('past the last line that fits, a count of the rest', () => {
+        expect(railPlan(orders(12), RAIL_SIZES)).toEqual({ whole: new Set(), shown: 7 });
         expect(railPlan(orders(3), { rail: 90, whole: 346, short: 102 }).shown, 'never nothing').toBe(1);
     });
 
