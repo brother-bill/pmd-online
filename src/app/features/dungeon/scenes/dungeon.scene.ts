@@ -9837,8 +9837,8 @@ export class DungeonScene extends BaseScene {
      * Build a Pit rest floor (doc 97 §2, `rest-floor-builder.ts`): a detour's
      * room on a floor number of its own, with nothing lying in it and
      * Electivire at his counter, a bazaar keeper in all but his sheet
-     * (`openPitTutor`). Once in every hundred floors Kangaskhan stands
-     * beside him (`openPitRestock`).
+     * (`openPitTutor`). On a restock floor (`isRestockFloor`) Kangaskhan
+     * stands beside him (`openPitRestock`).
      */
     private async buildRestFloor(mapName: string, floorNumber: number): Promise<void> {
         const room = buildRestFloor(this.run.floorSeed(floorNumber), this.run.isRestockFloor?.(floorNumber) === true);

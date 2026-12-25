@@ -39,7 +39,7 @@ export class PitRestockCounter {
         await this.during(visit => this.serve(visit));
     }
 
-    /** This hundred's restock is used: she says so. */
+    /** This stretch's restock is used: she says so. */
     async sayUsed(): Promise<void> {
         await this.during(async visit => {
             const ref = this.host.dialogs.open<PitRestockUsedDialogComponent, never, void>(PitRestockUsedDialogComponent);

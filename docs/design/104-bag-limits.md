@@ -449,8 +449,15 @@ Built behind the switch (`restock-room`, §10). The rule of §6 is
   so a step up to one never opens the other.
 - **Her dialog** (`PitRestockDialogComponent`) is town storage's shelf and
   details, without the bag side. Each item says how many are in storage and
-  in the bag, its limit, and why none of it fits. The foot counts the free
-  slots and the picks as they change. One button takes everything picked.
+  in the bag, and how deep a stack is. The foot counts the free slots and the
+  picks as they change. One button takes everything picked.
+- **The limit is a stack's** (owner, 2026-12-25), not the whole bag's as §1
+  and §6 say. A full stack opens another while the bag has a free slot, so
+  the only refusal is "No free slot". `item-stacking.ts` says how deep a stack
+  is, and the room follows it.
+- **How often she comes** is `BALANCE.pitRest.restockEveryFloors` and nothing
+  else. The numbers in the lines are read from it, so another interval changes
+  no text.
 - **Closing** it with the X, Escape or B takes nothing and does not use the
   restock up. A visit after it is used says so, and holds nobody.
 - **The party waits** through the flag of doc 97 §5.3. An optional `restock`
@@ -458,8 +465,8 @@ Built behind the switch (`restock-room`, §10). The rule of §6 is
   field, waits all the same and says "to choose a move".
 - **A player who is away** for two minutes while the party waits has the
   dialog closed for them. Nothing is taken and the restock is not used.
-- **The panel and the wiki** say "past floor 100", because the first hundred
-  floors have no restock. They never say which floor.
+- **The panel and the wiki** say "past floor 100", because the first stretch
+  has no restock. They never say which floor.
 
 | Where | English | Spanish | Japanese |
 |---|---|---|---|
@@ -470,8 +477,7 @@ Built behind the switch (`restock-room`, §10). The rule of §6 is
 | An item: how many are in storage | {{count}} in storage | {{count}} en el almacén | 倉庫に {{count}}こ |
 | An item: how many the bag holds | {{count}} in your bag | {{count}} en tu bolsa | どうぐばこに {{count}}こ |
 | An item: how many are picked | Taking {{count}} | Te llevas {{count}} | {{count}}こ もっていく |
-| An item none of which fits: the limit | Your bag is at its limit | Tu bolsa está al límite | もう じょうげんまで もっている |
-| An item none of which fits: the slots | No free slot | Sin huecos libres | どうぐばこに あきが ない |
+| An item none of which fits | No free slot | Sin huecos libres | どうぐばこに あきが ない |
 | Button in the item's details | Take as many as fit: {{count}} | Llevar todos los que quepan: {{count}} | はいるだけ もっていく：{{count}}こ |
 | The same, once they are picked | Take none | No llevar ninguno | もっていかない |
 | Foot of the dialog | Free bag slots: {{free}} of {{cap}} | Huecos libres en la bolsa: {{free}} de {{cap}} | どうぐばこの あき：{{cap}}の うち {{free}} |
@@ -488,19 +494,19 @@ Built behind the switch (`restock-room`, §10). The rule of §6 is
 | The others, once it closed by itself | {{name}} was away too long, so their restock closed by itself. Nothing was taken. | {{name}} estuvo ausente demasiado tiempo y su reabastecimiento se cerró solo. No se sacó nada. | {{name}}は ながく はなれていたので ほきゅうが ひとりでに とじた。なにも とりだされていない。 |
 | That player | You were away too long, so your restock closed by itself. Nothing was taken. | Estuviste ausente demasiado tiempo y tu reabastecimiento se cerró solo. No se sacó nada. | ながく はなれていたので ほきゅうが ひとりでに とじた。なにも とりだされていない。 |
 
-Lines town already has are used again for the filter tabs, "How many", "10 at
-most", "Does not stack" and an empty storage.
+Lines town already has are used again for the filter tabs, "How many", "Stacks
+up to 10", "Does not stack" and an empty storage.
 
 **The wiki** is English only, two new lines in the Pit's topic:
 
 - "Past floor 100 there is one restock in every 100 floors. On one of the rest
   floors there, Kangaskhan stands beside Electivire and lets each player take
-  items out of their own storage, up to each item’s limit and the bag’s free
-  slots. You pick everything first and confirm once. She takes nothing in."
+  items out of their own storage while the bag has free slots. You pick
+  everything first and confirm once. She takes nothing in."
 - "If you rest and leave a Pit run, it keeps the bag it had. A resumed Pit run
   does not bring in what is in your town bag."
 
-**Pictures**, from a test build with the switch on:
+**Pictures**, from a test build with the switch on and a limit for each stack:
 [the room](previews/104-bag-limits/4-pit-restock-room.jpg),
 [her dialog](previews/104-bag-limits/5-pit-restock-dialog-desktop.jpg) and
 [her dialog on an upright phone](previews/104-bag-limits/6-pit-restock-dialog-phone.jpg).

@@ -8,6 +8,8 @@ import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { ownNoteLine } from '../../../../multiplayer/lib/party-wait-lines';
 import { MoveWaitNoticeService } from '../../../../multiplayer/services/move-wait-notice.service';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { bagSlotDepth } from '../../../../../shared/lib/items/item-stacking';
 import type { PitRestockSheet } from '../../../lib/pit-restock';
 import { PitRestockDialogComponent } from './pit-restock-dialog.component';
 import { PitRestockUsedDialogComponent } from './pit-restock-used-dialog.component';
@@ -25,7 +27,7 @@ const SHEET: PitRestockSheet = {
     ],
     slotCap: 5,
     stored: [
-        { itemId: 'reviver_seed', qty: 40 },
+        { itemId: 'reviver_seed', qty: 6 },
         { itemId: 'escape_orb', qty: 9 },
         { itemId: 'power_band', qty: 3 },
         { itemId: 'max_elixir', qty: 7 },
@@ -35,6 +37,12 @@ const SHEET: PitRestockSheet = {
 
 const text = (key: string, params: Record<string, unknown> = {}) =>
     enText(key).replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params[name]));
+
+/** What fits with `free` slots: the rest of the open stack, and a stack a slot. */
+function fits(itemId: string, held: number, free: number, stored: number): number {
+    const depth = bagSlotDepth(itemId);
+    return Number.isFinite(depth) ? Math.min(stored, ((depth - (held % depth)) % depth) + free * depth) : stored;
+}
 
 describe('PitRestockDialogComponent', () => {
     useBagLimits(true);
@@ -81,14 +89,15 @@ describe('PitRestockDialogComponent', () => {
         await settle();
     }
 
-    it('says of each item what storage and the bag hold, its limit, and why none of it fits', async () => {
+    it('says of each item what storage and the bag hold and how deep its stack is, and refuses no pile that is full (owner 2026-12-25)', async () => {
         await open();
         expect(tiles()).toHaveLength(SHEET.stored.length);
-        expect(label('Reviver Seed')).toBe('Reviver Seed, 40 in storage, 4 in your bag, 10 at most');
-        expect(label('Escape Orb')).toBe('Escape Orb, 9 in storage, 3 in your bag, 3 at most, Your bag is at its limit');
+        expect(label('Reviver Seed')).toBe('Reviver Seed, 6 in storage, 4 in your bag, Stacks up to 10');
+        expect(label('Escape Orb')).toBe('Escape Orb, 9 in storage, 3 in your bag, Stacks up to 3');
         expect(label('Power Band')).toBe('Power Band, 3 in storage, Does not stack');
         await press(tile('Escape Orb'));
-        expect(fill().disabled).toBe(true);
+        expect(fill().textContent!.trim()).toBe(`Take as many as fit: ${fits('escape_orb', 3, 2, 9)}`);
+        expect(el().textContent).not.toContain('at most');
         expect(foot()).toBe('Free bag slots: 2 of 5 Items picked: 0');
     });
 
@@ -118,9 +127,24 @@ describe('PitRestockDialogComponent', () => {
         expect(fill().textContent!.trim()).toBe('Take as many as fit: 2');
         await press(fill());
         expect(foot()).toBe('Free bag slots: 0 of 5 Items picked: 2');
+        // The one refusal: the bag is full
         expect(label('Max Elixir')).toContain('No free slot');
-        // What has a slot already still tops up
+        await press(tile('Max Elixir'));
+        expect(fill().disabled).toBe(true);
+        // What has a stack open still tops up
         expect(label('Reviver Seed')).not.toContain('No free slot');
+    });
+
+    it('opens another stack while a slot is free, and counts the slot', async () => {
+        // Off, a stack is 99 deep: the same rule with a depth that is there whatever the limits do
+        (BALANCE.bagLimits as { enabled: boolean }).enabled = false;
+        await open({ bag: [{ itemKey: 'oran_berry', count: 90 }], slotCap: 3, stored: [{ itemId: 'oran_berry', qty: 500 }] });
+        expect(fill().textContent!.trim()).toBe('Take as many as fit: 207');
+        await press(tile('Oran Berry'));
+        await key(spin()!, 'PageUp');
+        expect(foot()).toBe('Free bag slots: 1 of 3 Items picked: 10');
+        await press(fill());
+        expect(foot()).toBe('Free bag slots: 0 of 3 Items picked: 207');
     });
 
     it('works by keys alone: tile, number, back to the tile, and Escape leaves the pane, not the dialog', async () => {
@@ -200,7 +224,7 @@ describe('PitRestockDialogComponent', () => {
 
     it('a used restock is one line and one way out', async () => {
         await open({}, PitRestockUsedDialogComponent);
-        expect(el().textContent).toContain('You already restocked here. There is one restock in every 100 floors.');
+        expect(el().textContent).toContain('You already restocked here. There is one restock in every ' + BALANCE.pitRest.restockEveryFloors + ' floors.');
         expect(tiles()).toEqual([]);
         await press([...el().querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent!.includes('Continue'))!);
         expect(close).toHaveBeenCalledOnce();

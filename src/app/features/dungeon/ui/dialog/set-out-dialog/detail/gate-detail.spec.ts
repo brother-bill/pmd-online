@@ -275,7 +275,7 @@ describe('gateDetail', () => {
             miniSwitch.enabled = shippedMini;
         }
         // The restock and the town bag's rule wait for the bag limits (doc 104 §6): how often, never which floor.
-        const restock = 'one restock in every 100 floors';
+        const restock = `one restock in every ${BALANCE.pitRest.restockEveryFloors} floors`;
         const resume = enInstant('dungeon_select.info.pit_rule.resume');
         const bagLimits: { enabled: boolean } = BALANCE.bagLimits;
         const shippedLimits = bagLimits.enabled;

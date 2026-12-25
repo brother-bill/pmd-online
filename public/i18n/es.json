@@ -18880,7 +18880,6 @@
             "stored": "{{count}} en el almacén",
             "held": "{{count}} en tu bolsa",
             "taking": "Te llevas {{count}}",
-            "at-limit": "Tu bolsa está al límite",
             "no-slot": "Sin huecos libres",
             "fill": "Llevar todos los que quepan: {{count}}",
             "none": "No llevar ninguno",

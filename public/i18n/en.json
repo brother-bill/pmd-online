@@ -20244,7 +20244,6 @@
             "stored": "{{count}} in storage",
             "held": "{{count}} in your bag",
             "taking": "Taking {{count}}",
-            "at-limit": "Your bag is at its limit",
             "no-slot": "No free slot",
             "fill": "Take as many as fit: {{count}}",
             "none": "Take none",

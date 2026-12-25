@@ -7,7 +7,8 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { BALANCE } from '../../../../../shared/config/balance.config';
 
 /**
- * Kangaskhan on a second visit (doc 104 §6): this hundred's restock is used.
+ * Kangaskhan on a second visit (doc 104 §6): this stretch's restock is used
+ * (`BALANCE.pitRest.restockEveryFloors`).
  * It asks nothing, so Continue, Escape, the pad's B and the frame's X all
  * close it.
  */

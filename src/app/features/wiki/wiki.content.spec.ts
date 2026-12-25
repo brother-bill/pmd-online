@@ -813,8 +813,9 @@ describe('player wiki derived tables', () => {
 
         it("says how often the Pit restocks, never which floor, and that a resumed run leaves the town bag (doc 104 §6)", () => {
             const [restock, resume] = pitRestockBullets();
-            expect(restock).toContain('one restock in every 100 floors');
-            expect(restock.match(/\d+/g)).toEqual(['100', '100']);
+            const every = String(BALANCE.pitRest.restockEveryFloors);
+            expect(restock).toContain(`one restock in every ${every} floors`);
+            expect(restock.match(/\d+/g)).toEqual([every, every]);
             expect(resume).toContain('does not bring in what is in your town bag');
         });
 

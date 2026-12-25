@@ -28,12 +28,12 @@ import { PmdItemShelfComponent, type ItemShelfDetail } from '../../../../../shar
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { ITEM_TILE_HEIGHT, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
+import { bagLimitFor } from '../../../../../shared/config/bag-limits.config';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../shared/config/item-registry';
-import { bagLimitNote } from '../../../../../shared/lib/items/bag-limit-note';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
-import { isStackable, limitRoomBeside, slotsUsed } from '../../../../../shared/lib/items/item-stacking';
+import { isStackable, slotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { matchesStorageKind, type StorageKind } from '../../../../../shared/lib/items/storage-pools';
 import { MoveWaitLineComponent } from '../../../../multiplayer/ui/move-wait-line.component';
 import { packRestock, restockRoom, type PitRestockSheet } from '../../../lib/pit-restock';
@@ -475,9 +475,9 @@ export class PitRestockDialogComponent {
         this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
-    /** "Taking 6 · 10 at most": the line under a tile's name, which has room for no more. */
+    /** "Taking 6 · Stacks up to 10": the line under a tile's name, which has room for no more. */
     protected tileNote(row: RestockRow): string {
-        return [this.taking(row), this.refusal(row) || this.limit(row)].filter(Boolean).join(' · ');
+        return [this.taking(row), this.refusal(row) || this.stack(row)].filter(Boolean).join(' · ');
     }
 
     protected cellLabel(row: RestockRow): string {
@@ -495,7 +495,7 @@ export class PitRestockDialogComponent {
             this.t('story.pit-restock.stored', { count: row.stored }),
             row.held > 0 ? this.t('story.pit-restock.held', { count: row.held }) : '',
             this.taking(row),
-            this.limit(row) || (isStackable(row.itemId) ? '' : this.t('story.storage.no-stack')),
+            this.stack(row) || this.t('story.storage.no-stack'),
             this.refusal(row),
         ].filter(Boolean);
     }
@@ -504,18 +504,15 @@ export class PitRestockDialogComponent {
         return row.picked > 0 ? this.t('story.pit-restock.taking', { count: row.picked }) : '';
     }
 
-    /** "10 at most", or that the bag's own pile is over it already. */
-    private limit(row: RestockRow): string {
-        const note = bagLimitNote(row.itemId, row.held);
-        return note ? this.t(note.key, note.params) : '';
+    /** How deep one stack of it is, for the bag's limit counts for each stack; '' for an item that has none. */
+    private stack({ itemId }: RestockRow): string {
+        const max = bagLimitFor(itemId) ?? (isStackable(itemId) ? BALANCE.itemStackCap : 0);
+        return max > 0 ? this.t('story.storage.stacks', { max }) : '';
     }
 
-    /** Why none of it fits; '' when some does. */
+    /** Why none of it fits, and there is one reason only: no slot is free. '' when some does. */
     private refusal(row: RestockRow): string {
-        if (row.room > 0) return '';
-        return limitRoomBeside(row.itemId, row.held) === 0
-            ? this.t('story.pit-restock.at-limit')
-            : this.t('story.pit-restock.no-slot');
+        return row.room > 0 ? '' : this.t('story.pit-restock.no-slot');
     }
 
     protected showKind(kind: StorageKind): void {

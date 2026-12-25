@@ -158,7 +158,7 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
 
     describe('with a restock (doc 104 §6)', () => {
         useBagLimits(true);
-        const [restock] = Array.from({ length: 30 }, (_, i) => 101 + i).filter(floor => isPitRestockFloor(RUN_SEED, floor));
+        const [restock] = Array.from({ length: 30 }, (_, i) => BALANCE.pitRest.restockEveryFloors + 1 + i).filter(floor => isPitRestockFloor(RUN_SEED, floor));
         const [plain] = Array.from({ length: 30 }, (_, i) => 1 + i).filter(floor => isPitRestFloor(RUN_SEED, floor));
         const keepers = (scene: Record<string, unknown>) => (scene['bazaarStalls'] as BazaarStallPlacement[]).map(({ species }) => species);
 

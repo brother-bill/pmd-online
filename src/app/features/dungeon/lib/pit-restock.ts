@@ -9,8 +9,13 @@ export interface PackedRestock {
 
 /**
  * Lay picked items into the run bag (doc 104 §6), in the order picked: of each
- * as many as were asked for, as `stored` holds, as the item's limit admits and
- * as the slots have room for. The rest is simply not taken.
+ * as many as were asked for, as `stored` holds and as the slots have room for.
+ * The rest is simply not taken.
+ *
+ * A limit is a stack's, not the bag's (owner 2026-12-25): a full stack opens
+ * another while a slot is free. How deep a stack is and what it costs is
+ * `item-stacking.ts`'s to say (`bagSlotDepth`, `slotsForQty`); `pastLimit`
+ * says only that no count for the whole bag stops a copy here.
  */
 export function packRestock(
     bag: readonly ItemStack[],
@@ -26,7 +31,7 @@ export function packRestock(
     const items: RestockItem[] = [];
     for (const [itemId, qty] of wanted) {
         const held = stored.find(row => row.itemId === itemId)?.qty ?? 0;
-        const landed = addStacked(stacks, itemId, Math.min(qty, held), slotCap);
+        const landed = addStacked(stacks, itemId, Math.min(qty, held), slotCap, { pastLimit: true });
         stacks = landed.stacks;
         if (landed.added > 0) items.push({ itemId, qty: landed.added });
     }
@@ -40,9 +45,8 @@ export interface PitRestockSheet {
     readonly stored: readonly RestockItem[];
 }
 
-/** The most of `itemId` that fits beside the other `picks`: what storage has, its limit and the slots left. */
+/** The most of `itemId` that fits beside the other `picks`: what storage has and the slots left. */
 export function restockRoom({ bag, slotCap, stored }: PitRestockSheet, picks: readonly RestockItem[], itemId: string): number {
     const others = packRestock(bag, slotCap, stored, picks.filter(pick => pick.itemId !== itemId));
-    const held = stored.find(row => row.itemId === itemId)?.qty ?? 0;
-    return addStacked(others.stacks, itemId, held, slotCap).added;
+    return packRestock(others.stacks, slotCap, stored, [{ itemId, qty: Infinity }]).items[0]?.qty ?? 0;
 }

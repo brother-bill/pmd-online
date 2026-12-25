@@ -15,7 +15,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { blobSuspendedRuns, suspendedRunsForBlob } from '../../../core/services/save/suspended-runs';
 import { bagLimitFor } from '../../../shared/config/bag-limits.config';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { isPitRestFloor, isPitRestockFloor, PIT_ID } from '../../../shared/config/pit-config';
+import { isPitRestFloor, isPitRestockFloor, pitRestockStretch, PIT_ID } from '../../../shared/config/pit-config';
 import { restoredRunBag } from './carry-bag';
 import { DungeonScene } from './dungeon.scene';
 import { restockPitRun, type PitRestockHost } from './pit-restock';
@@ -37,13 +37,13 @@ const PLAIN_REST = floorsWhere(floor => isPitRestFloor(RUN_SEED, floor) && floor
 
 const STORED = { reviver_seed: 40, oran_berry: 200, power_band: 3, escape_orb: 2 };
 const PICKS: RestockItem[] = [
-    { itemId: 'reviver_seed', qty: 99 },
+    { itemId: 'reviver_seed', qty: 6 },
     { itemId: 'oran_berry', qty: 5 },
     { itemId: 'power_band', qty: 2 },
     { itemId: 'escape_orb', qty: 9 },
     { itemId: 'golden_apple', qty: 1 },
 ];
-/** With 4 Reviver Seeds in the bag: to the limit of 10, the 5 asked for, both bands, the 2 Orbs there are, and no Apple. */
+/** The 6 Seeds asked for (one full stack with the 4 in the bag), the 5 Berries, both bands, the 2 Orbs there are, and no Apple. */
 const MOVED: RestockItem[] = [
     { itemId: 'reviver_seed', qty: 6 },
     { itemId: 'oran_berry', qty: 5 },
@@ -137,9 +137,9 @@ async function atEveryWrite(body: (s: ReturnType<typeof setup>, write: number) =
 
 describe('the Pit restock', () => {
     useBagLimits(true);
-    beforeEach(() => expect([FIRST, SECOND].map(floor => Math.floor(floor / 100))).toEqual([1, 2]));
+    beforeEach(() => expect([FIRST, SECOND].map(floor => pitRestockStretch(floor))).toEqual([1, 2]));
 
-    it('fills the run bag from storage to each limit, and the saved run holds it at once', async () => {
+    it('moves what was picked from storage to the run bag, and the saved run holds it at once', async () => {
         const s = setup();
         expect(await s.restock()).toEqual(MOVED);
         expect(s.liveBag()).toEqual({ reviver_seed: bagLimitFor('reviver_seed'), oran_berry: 5, power_band: 2, escape_orb: 2 });
@@ -157,22 +157,22 @@ describe('the Pit restock', () => {
         expect(s.together(s.stored(), s.liveBag())).toEqual(TOTALS);
     });
 
-    it('leaves a pile over its limit whole and adds nothing to it', async () => {
+    it('takes past one stack while slots are free, however many the bag has (owner 2026-12-25)', async () => {
         const s = setup();
         await s.now().quicksave();
         s.stand(FIRST, { ...s.parked()!, inventory: [{ itemKey: 'reviver_seed', count: 99 }, { itemKey: 'reviver_seed', count: 21 }] });
-        expect(await s.restock()).toEqual(MOVED.slice(1));
-        expect(s.liveBag()['reviver_seed']).toBe(120);
+        expect(await s.restock([{ itemId: 'reviver_seed', qty: 40 }])).toEqual([{ itemId: 'reviver_seed', qty: 40 }]);
+        expect(s.liveBag()['reviver_seed']).toBe(160);
         expect(s.parkedBag()).toEqual(s.liveBag());
     });
 
-    it('is had once a hundred, and again after the next', async () => {
+    it('is had once a stretch, and again in the next', async () => {
         const s = setup();
         await s.restock();
         s.now().store.removeFromInventory('oran_berry', 5);
         expect(await s.restock()).toBeNull();
         expect(s.now().run.restockOpen(FIRST)).toBe(false);
-        // The next rest floors moved by a floor: still this hundred's
+        // The next rest floors moved by a floor: still this stretch's
         s.now().run.noteRestock(FIRST - 1);
         expect(s.now().run.restockOpen(FIRST)).toBe(false);
         s.now().run.pitAdvanceTo(SECOND);
