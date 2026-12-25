@@ -18764,6 +18764,22 @@
                 "raid-veteran": {
                     "name": "Raid Veteran",
                     "about": "Cleared the weekly raid in ten different weeks."
+                },
+                "trial-explorer": {
+                    "name": "Trial Explorer",
+                    "about": "Reached B25F in a rewarded Weekly Trial attempt."
+                },
+                "trial-expert": {
+                    "name": "Trial Expert",
+                    "about": "Reached B50F in a rewarded Weekly Trial attempt."
+                },
+                "trial-master": {
+                    "name": "Trial Master",
+                    "about": "Cleared all 99 floors in a rewarded Weekly Trial attempt."
+                },
+                "trial-veteran": {
+                    "name": "Trial Veteran",
+                    "about": "Reached B25F in the rewarded Weekly Trial attempt in ten different weeks."
                 }
             },
             "guild": "Guild: {{guild}}",
@@ -22627,7 +22643,8 @@
             "failed": "Something went wrong and nothing moved. Try again.",
             "accountBanned": "This account is banned from online play, so {{name}} can't be sent to Minecraft. Nothing moved.",
             "accountFrozen": "This account is under review, so {{name}} can't be sent to Minecraft until that is settled. Nothing moved.",
-            "dailyLimit": "{{count}} Pokémon a day is the most you can send to Minecraft. {{name}} stays with you, and you can send it tomorrow."
+            "dailyLimit": "{{count}} Pokémon a day is the most you can send to Minecraft. {{name}} stays with you, and you can send it tomorrow.",
+            "dailyLegendaryLimit": "No more legendary Pokémon can travel to Minecraft today. {{name}} stays with you, and you can send it tomorrow."
         }
     },
     "capacity": {

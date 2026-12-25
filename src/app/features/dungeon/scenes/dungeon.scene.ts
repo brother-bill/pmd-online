@@ -1311,8 +1311,9 @@ export class DungeonScene extends BaseScene {
      * background on the run's fresh entry and tagged with the run instance
      * it was asked for. `grant` stays null until a grant lands, and for good
      * after a miss (kept in `missed`): a recruit offered before then is
-     * local, as one offered offline is. Lives on the scene, not the save — a resume asks again
-     * (§3.1.5 call 1, "a parked run that has no `runKey`").
+     * local, as one offered offline is. Lives on the scene, not the save: a
+     * resume opens a run of its own (§3.1.4), under the number the parked
+     * run keeps (`DungeonRunService.numberKey`).
      */
     private acquisitionRun: {
         runId: string;
@@ -11418,6 +11419,7 @@ export class DungeonScene extends BaseScene {
             runInstanceId: this.run.runInstanceId(),
             partyRun: !this.mayFieldLocalAllies(),
             bag,
+            numberKey: this.run.numberKey?.() ?? null,
             requestKey: newIdempotencyKey(),
         });
         if ('skip' in planned) return;

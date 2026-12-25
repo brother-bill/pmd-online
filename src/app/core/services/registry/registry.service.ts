@@ -18,14 +18,17 @@ import {
     type AttestationPayload,
     MintResponseSchema,
     ReleaseResponseSchema,
+    RunNumberSchema,
     pmdRegister,
     type PostCredit,
     type PrizeSource,
     type RegisteredPokemon,
     type RunEntryKind,
     type RunLoadout,
+    type RunNumber,
 } from '@singularity/pmd-contracts';
 import { BALANCE, REGISTRY } from '../../../shared/config/balance.config';
+import { PIT_ID } from '../../../shared/config/pit-config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { GAME_CLOCK } from '../clock/game-clock';
@@ -224,6 +227,19 @@ export interface RegistrySyncStatus {
 }
 
 const delay = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
+
+/** `answer`, or `late` once `waitMs` is up; an answer that lands after that is dropped. */
+async function within<T>(answer: Promise<T>, waitMs: number, late: T): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<T>(resolve => {
+        timer = setTimeout(() => resolve(late), waitMs);
+    });
+    try {
+        return await Promise.race([answer, timedOut]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
 /** Every queued write the Register notice counts. */
 function pendingCount(records: PmdTownRecords): number {
@@ -940,6 +956,9 @@ export class RegistryService {
      * only. Neither is in the request's idempotency hash, so a retry is the
      * same entry whatever it carries.
      *
+     * `numberKey` is the run's number (§3.1.4), when it has one: its own, its
+     * party's, or the one it was parked with.
+     *
      * `entryKind` (job 9023) is which way in; absent is an expedition, the
      * only kind that takes wild recruits. Any other kind (a story descent, the
      * Pit, a raid, a dojo bout) opens a LOADOUT-ONLY run, asked only to carry
@@ -953,6 +972,7 @@ export class RegistryService {
         partyRunId?: string;
         loadout?: RunLoadout;
         entryKind?: RunEntryKind;
+        numberKey?: string;
         requestKey: string;
     }): Promise<AcquisitionAnswer<AcquisitionRunGrant>> {
         const expedition = (ask.entryKind ?? 'expedition') === 'expedition';
@@ -969,6 +989,7 @@ export class RegistryService {
             ...(ask.loadout ? { loadout: ask.loadout } : {}),
             ...(slot === DEFAULT_SAVE_SLOT ? {} : { saveSlot: slot }),
             ...(expedition ? {} : { entryKind: ask.entryKind }),
+            ...(ask.numberKey ? { numberKey: ask.numberKey } : {}),
         };
         const res = await this.acquisitionWrite(`${ACQUISITION_PATH}/runs`, pmdRouteSend(
             this.http,
@@ -996,6 +1017,40 @@ export class RegistryService {
             return { ok: false, reason: 'invalid', code: null };
         }
         return { ok: true, grant: parsed.data };
+    }
+
+    /**
+     * Ask for a fresh run's number (§3.1.4), before its first floor: the key
+     * its members open their runs with, and the coat number the run's coats
+     * roll from. Waits at most `waitMs`, and an answer that lands later is
+     * dropped: a run that starts without a number has none to its end. Null
+     * for any answer but a number, signed out included. Never throws.
+     *
+     * `layoutSeed` is the run's (`DungeonRunService.runSeed`), signed or not:
+     * the floors read the same 32 bits either way. A dungeon the register
+     * takes no recruits from asks nothing, as `requestRunGrant` does not.
+     */
+    async requestRunNumber(
+        ask: { dungeonId: string; layoutSeed: number },
+        waitMs: number = BALANCE.runNumberWaitMs,
+    ): Promise<RunNumber | null> {
+        if (ask.dungeonId !== PIT_ID && !acquisitionDungeon(ask.dungeonId)) return null;
+        const answer = this.acquisitionWrite(`${ACQUISITION_PATH}/numbers`, pmdRouteSend(
+            this.http,
+            pmdRegister.pmdCreateRunNumber,
+            {
+                body: {
+                    protocolVersion: ACQUISITION_PROTOCOL_VERSION,
+                    dungeonId: ask.dungeonId,
+                    layoutSeed: ask.layoutSeed >>> 0,
+                },
+            },
+            { headers: { 'Idempotency-Key': newIdempotencyKey() } },
+        )).then(res => {
+            const parsed = 'miss' in res ? null : RunNumberSchema.safeParse(res.data);
+            return parsed?.success && parsed.data.dungeonId === ask.dungeonId ? parsed.data : null;
+        });
+        return within(answer, waitMs, null);
     }
 
     /**
@@ -1050,15 +1105,7 @@ export class RegistryService {
                 ? { ok: true, grant: parsed.data }
                 : { ok: false, reason: 'invalid', code: null };
         });
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const timedOut = new Promise<AcquisitionAnswer<AcquisitionSlotGrant>>(resolve => {
-            timer = setTimeout(() => resolve({ ok: false, reason: 'timeout', code: null }), waitMs);
-        });
-        try {
-            return await Promise.race([answer, timedOut]);
-        } finally {
-            clearTimeout(timer);
-        }
+        return within(answer, waitMs, { ok: false, reason: 'timeout', code: null });
     }
 
     /**

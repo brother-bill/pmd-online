@@ -5,6 +5,7 @@ import {
     type AcquisitionRunGrant,
     type AcquisitionSlotGrant,
     type RegisteredPokemon,
+    type RunNumber,
 } from '@singularity/pmd-contracts';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -23,6 +24,7 @@ import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../database/dat
 import type { QueuedAcquisition } from '../../../shared/lib/registry/registry-types';
 import { SAVE_SLOT_POINTER_KEY } from '../save-slots/save-slot-pointer';
 import { AcquisitionCatalogMismatchService } from './acquisition-catalog-mismatch';
+import { PIT_ID } from '../../../shared/config/pit-config';
 import { isSpotSeed } from '../../../shared/lib/sprites/spot-seed';
 
 /**
@@ -73,6 +75,10 @@ function fakeServer() {
         rewriteRow: (r: RegisteredPokemon): RegisteredPokemon => r,
         /** Hold slot answers this long. */
         slotDelayMs: 0,
+        /** Hold run numbers this long. */
+        numberDelayMs: 0,
+        /** Rewrite each run number before it is sent. */
+        rewriteNumber: (n: RunNumber): unknown => n,
         shiny: false,
         gender: 'F' as 'M' | 'F' | null,
     };
@@ -99,6 +105,16 @@ function fakeServer() {
             };
             if (idempotencyKey) runsByKey.set(idempotencyKey, run);
             return reply(201, run);
+        }
+        if (path === '/pmd/registry/acquisition/numbers') {
+            if (state.numberDelayMs > 0) await new Promise(r => setTimeout(r, state.numberDelayMs));
+            return reply(201, state.rewriteNumber({
+                protocolVersion: 1,
+                numberKey: crypto.randomUUID(),
+                dungeonId: String(body['dungeonId']),
+                coatNumber: 987654321,
+                issuedAt: now(),
+            }));
         }
         const slot = /^\/pmd\/registry\/acquisition\/runs\/([^/]+)\/slots$/.exec(path);
         if (slot) {
@@ -247,6 +263,65 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
     afterEach(() => {
         server = null;
         TestBed.resetTestingModule();
+    });
+
+    describe('run numbers (§3.1.4)', () => {
+        const ask = { dungeonId: DUNGEON, layoutSeed: 4242 };
+
+        it('names the dungeon and the floors\' seed, unsigned, and answers with the number', async () => {
+            const server = fakeServer();
+            const { registry } = setup();
+            const number = await registry.requestRunNumber({ dungeonId: DUNGEON, layoutSeed: -1 });
+            expect(number).toMatchObject({ dungeonId: DUNGEON, coatNumber: 987654321 });
+            expect(server.calls).toEqual([{
+                path: '/pmd/registry/acquisition/numbers',
+                idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
+                body: { protocolVersion: 1, dungeonId: DUNGEON, layoutSeed: 0xffffffff },
+            }]);
+            // The Pit is no dungeon of the catalog, and has one all the same
+            expect(await registry.requestRunNumber({ dungeonId: PIT_ID, layoutSeed: 7 })).toMatchObject({ dungeonId: PIT_ID });
+        });
+
+        it('asks nothing when signed out, or for a dungeon the register takes no recruits from', async () => {
+            const server = fakeServer();
+            const { registry, signOut } = setup();
+            expect(await registry.requestRunNumber({ dungeonId: 'secret-room', layoutSeed: 1 })).toBeNull();
+            signOut();
+            expect(await registry.requestRunNumber(ask)).toBeNull();
+            expect(server.calls).toEqual([]);
+        });
+
+        it('is null offline, for an answer it cannot read, and for another dungeon\'s number, with no sync failure', async () => {
+            const server = fakeServer();
+            const { registry } = setup();
+            for (const rewrite of [
+                (n: RunNumber) => ({ ...n, coatNumber: 0 }),
+                (n: RunNumber) => ({ ...n, numberKey: 'number-1' }),
+                (n: RunNumber) => ({ ...n, dungeonId: 'mt-steel' }),
+            ]) {
+                server.state.rewriteNumber = rewrite;
+                expect(await registry.requestRunNumber(ask)).toBeNull();
+            }
+            server.state.online = false;
+            expect(await registry.requestRunNumber(ask)).toBeNull();
+            expect(registry.failure()).toBeNull();
+        });
+
+        it('waits no longer than it is told, and drops the late answer', async () => {
+            const server = fakeServer();
+            server.state.numberDelayMs = 50;
+            const { registry } = setup();
+            expect(await registry.requestRunNumber(ask, 5)).toBeNull();
+            expect(await registry.requestRunNumber(ask, 5_000)).not.toBeNull();
+        });
+
+        it('a run opened with a number names it', async () => {
+            const server = fakeServer();
+            const { registry } = setup();
+            const numberKey = crypto.randomUUID();
+            await registry.requestRunGrant({ dungeonId: DUNGEON, numberKey, requestKey: 'k' });
+            expect(server.calls[0].body).toMatchObject({ dungeonId: DUNGEON, numberKey });
+        });
     });
 
     describe('run grants', () => {

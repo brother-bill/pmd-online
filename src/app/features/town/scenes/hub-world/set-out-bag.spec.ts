@@ -54,6 +54,8 @@ function square(states: PmdRunState[] = []) {
         crashReports: { reportRejection },
         session: { isActive: () => true, hasCompany: () => true, broadcastRunStart: () => { order.push('party told'); } },
         startPartyRun: log('party told'),
+        guildRegistry: { requestRunNumber: async () => null },
+        gatheringLine: { during: (work: Promise<unknown>) => work },
         settleFloorBoosts: vi.fn(async () => undefined),
         floorExtras: () => ({}),
         pitPartyReady: async () => true,

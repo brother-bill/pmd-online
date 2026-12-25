@@ -229,6 +229,21 @@ describe('a suspended run on the wire', () => {
             expect(parkedRunOf({ ...base, detail: { coatSalt: 9, coatsTaken: [1] } })).not.toHaveProperty('coatsTaken');
         });
 
+        it('the run\'s number rides both copies with the salt, also when the floor\'s own parts are dropped (doc 28 §3.1.4)', () => {
+            const numberKey = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+            const row: PmdRunState = { ...SKY_TOWER, coatSalt: 0x51a7, numberKey };
+            expect(parkedRunOf(record(row))).toMatchObject({ coatSalt: 0x51a7, numberKey });
+            expect(carriedRunOf(row)).toEqual(row);
+            const crowded = suspendedRunState({ ...row, lootedTiles: Array.from({ length: 4000 }, (_, i) => `${i},${i}`) })!;
+            expect(crowded.detail).toMatchObject({ coatSalt: 0x51a7, numberKey });
+            for (const bad of ['', 'number-1', 7, null]) {
+                expect(parkedRunOf({ ...base, detail: { runSeed: 5, numberKey: bad } }), String(bad)).not.toHaveProperty('numberKey');
+                expect(carriedRunOf({ ...row, numberKey: bad }), String(bad)).not.toHaveProperty('numberKey');
+            }
+            // A record with no seed rebuilds other floors, which the number is not for
+            expect(parkedRunOf({ ...base, detail: { numberKey } })).not.toHaveProperty('numberKey');
+        });
+
         it('a cure berry\'s guard on a member or the story guest comes back at its turns, and a count that does not read is dropped (doc 07 §6)', () => {
             const member = { rosterId: 'a', hp: 9, maxHp: 30, pp: [1] };
             const guest = { id: 'story-guest-tyranitar', level: 30, hp: 9, maxHp: 90, moves: ['Crunch'], pp: [1] };

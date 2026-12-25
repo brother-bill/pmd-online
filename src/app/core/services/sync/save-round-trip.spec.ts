@@ -337,13 +337,24 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
             heldItem: null, partySlot: 0, isBossRecruit: false, recruitedAt: '2026-12-24T00:00:00.000Z',
         };
 
+        /** This device's save at level 21, as a build from before the contract carried links and IQ switches left it in the cloud. */
         async function cloudCopy() {
             await seedStoriedProfile();
             await db.store['pmdRoster'].insert(linked);
             vi.spyOn(sync, 'markDirty').mockImplementation(() => undefined);
             const blob = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
-            return { ...blob, roster: blob.roster.map(entry => ({ ...entry, level: 21 })) };
+            return { ...blob, roster: blob.roster.map(({ moveLinks: _links, iqSkillsOff: _off, ...entry }) => ({ ...entry, level: 21 })) };
         }
+
+        it('rides the cloud save where the contract carries it, and what the save says stands', async () => {
+            await cloudCopy();
+            const blob = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
+            expect(blob.roster).toEqual([expect.objectContaining({ moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] })]);
+            const elsewhere = { ...blob, roster: blob.roster.map(entry => ({ ...entry, moveLinks: [false, true], iqSkillsOff: ['Gap Prober'] })) };
+            writeSaveOwner(7);
+            await sync.restoreFromServer(elsewhere, 7);
+            expect(await save.getRoster()).toEqual([expect.objectContaining({ moveLinks: [false, true], iqSkillsOff: ['Gap Prober'] })]);
+        });
 
         it("is kept by a restore of the same account's save", async () => {
             const cloud = await cloudCopy();

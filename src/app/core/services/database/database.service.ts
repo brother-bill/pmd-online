@@ -644,6 +644,12 @@ export interface PmdRunState {
      */
     coatSalt?: number;
     /**
+     * The key of the run's number (v25, doc 28 §3.1.4), when `coatSalt` is
+     * the number the server gave the run: a resume opens its own run under
+     * it. Absent = a row parked before v25, or a run that has none.
+     */
+    numberKey?: string;
+    /**
      * Coat draws on the parked floor whose shiny was knocked out (v20), so
      * the resume brings them back plain. Absent = none.
      */
@@ -1056,6 +1062,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // before it, whose Poké is still in the wallet)
             // v24 added optional recruitAsks (a beaten shiny's question to
             // join, still unanswered: absent means none is open)
+            // v25 added optional numberKey (the run's number, doc 28 §3.1.4:
+            // absent means the run has none)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1081,6 +1089,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 22: (d: unknown) => d,
                 23: (d: unknown) => d,
                 24: (d: unknown) => d,
+                25: (d: unknown) => d,
             },
         },
     };
