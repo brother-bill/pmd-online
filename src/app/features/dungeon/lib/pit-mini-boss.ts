@@ -4,6 +4,8 @@ import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
 import { isLegendarySpecies } from '../../../shared/lib/pokemon-data/legendary';
 import { bossDropItem } from '../../../shared/lib/rank/rank-engine';
 import { mixSeed } from '../../../shared/lib/util/rng';
+import { storyBossShiny } from './boss/boss-variant';
+import { bossRecruitChance, bossRecruitRoll, type RecruitModifiers } from './progression/recruitment';
 
 /**
  * Who guards the stairs on every tenth floor of the Pit and what it gives
@@ -60,6 +62,27 @@ export function pitMiniBossHpScale(extraMembers: number): number {
     return BALANCE.pitMiniBoss.hpMultiplier + BALANCE.pitMiniBoss.hpPerExtraMember * extraMembers;
 }
 
+/** The seeds of one visit to the Pit: a resume keeps both, and a new run rolls a new `coatSalt` even on a seed played before. */
+export interface PitVisitSeeds {
+    runSeed: number;
+    coatSalt: number;
+}
+
+/** Does it wear the shiny coat? As often as any wild Pokémon, and the same on every client and every resume. */
+export function pitMiniBossShiny({ runSeed, coatSalt }: PitVisitSeeds, floor: number): boolean {
+    return storyBossShiny(mixSeed(runSeed, coatSalt), floor, 0, BALANCE.shinySpawnChance);
+}
+
+/**
+ * Does it ask to join (doc 103 §2.3)? A story boss's roll on a revisit
+ * (`bossRecruitChance`: 20%, up to 40% with rank and the leader's held item),
+ * one a floor and shared by the whole party; a shiny one always asks.
+ */
+export function pitMiniBossAsks({ runSeed, coatSalt }: PitVisitSeeds, floor: number, mods: RecruitModifiers): boolean {
+    return pitMiniBossShiny({ runSeed, coatSalt }, floor)
+        || bossRecruitRoll(mixSeed(runSeed, coatSalt), pitMiniBossId(floor)) < bossRecruitChance(mods);
+}
+
 /**
  * What each player on the floor gets for it: a revisited story boss's pool
  * (`bossDropItem`, no Reviver Seed) at the floor's dungeon level. Off the
@@ -67,7 +90,7 @@ export function pitMiniBossHpScale(extraMembers: number): number {
  * the fight ends meets the same item again.
  */
 export function pitMiniBossItem(
-    run: { runSeed: number; coatSalt: number },
+    run: PitVisitSeeds,
     floor: number,
     dungeonLevel: number,
 ): { itemId: string; qty: number } {

@@ -7,7 +7,15 @@ import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { bossHpMultiplier } from '../../multiplayer/lib/run-entrants';
 import { DUNGEON_SPAWN_TABLES } from '../config/dungeon-spawn-tables.generated';
 import { isReplicatedEnemyId } from './turn-system/entity-types';
-import { isPitMiniBossId, pitMiniBossHpScale, pitMiniBossId, pitMiniBossItem, pitMiniBossSpecies } from './pit-mini-boss';
+import {
+    isPitMiniBossId,
+    pitMiniBossAsks,
+    pitMiniBossHpScale,
+    pitMiniBossId,
+    pitMiniBossItem,
+    pitMiniBossShiny,
+    pitMiniBossSpecies,
+} from './pit-mini-boss';
 
 /** Who guards the Pit's stairs, how tough it is and what it gives (doc 103 §2, §3). */
 
@@ -92,5 +100,31 @@ describe('what it gives', () => {
         const item = (coatSalt: number) => pitMiniBossItem({ runSeed: 11, coatSalt }, 40, pitDungeonLevel(40)).itemId;
         expect(item(5)).toBe(item(5));
         expect(new Set(Array.from({ length: 30 }, (_, salt) => item(salt + 1))).size).toBeGreaterThan(1);
+    });
+});
+
+describe('whether it asks to join, and its coat (doc 103 §2.3)', () => {
+    const visits = Array.from({ length: 20_000 }, (_, i) => ({ runSeed: Math.imul(i + 1, 0x9e3779b1) >>> 0, coatSalt: i * 7919 }));
+    const share = (holds: (visit: (typeof visits)[number]) => boolean) => visits.filter(holds).length / visits.length;
+
+    it('asks one time in five, and up to 40% with rank and a held item', () => {
+        expect(share(visit => pitMiniBossAsks(visit, 10, {}))).toBeCloseTo(0.2, 1);
+        expect(share(visit => pitMiniBossAsks(visit, 10, { rankBonus: 0.05, itemBonus: 0.1 }))).toBeCloseTo(0.35, 1);
+        expect(share(visit => pitMiniBossAsks(visit, 10, { rankBonus: 1, itemBonus: 1 }))).toBeCloseTo(0.4, 1);
+    });
+
+    it('is shiny as often as a wild Pokémon, and a shiny one always asks', () => {
+        const floors = WHOLE_CYCLE.slice(0, 16);
+        const shinies = floors.flatMap(floor => visits.filter(visit => pitMiniBossShiny(visit, floor)).map(visit => ({ visit, floor })));
+        const odds = shinies.length / (floors.length * visits.length) / BALANCE.shinySpawnChance;
+        expect(odds).toBeGreaterThan(0.75);
+        expect(odds).toBeLessThan(1.25);
+        expect(shinies.every(({ visit, floor }) => pitMiniBossAsks(visit, floor, {}))).toBe(true);
+    });
+
+    it('rolls each floor on its own, and again on another run of a seed played before', () => {
+        const answers = (at: (i: number) => boolean) => new Set(Array.from({ length: 60 }, (_, i) => at(i))).size;
+        expect(answers(i => pitMiniBossAsks({ runSeed: 11, coatSalt: 5 }, WHOLE_CYCLE[i], {}))).toBe(2);
+        expect(answers(coatSalt => pitMiniBossAsks({ runSeed: 11, coatSalt }, 10, {}))).toBe(2);
     });
 });

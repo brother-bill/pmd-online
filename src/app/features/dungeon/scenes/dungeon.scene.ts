@@ -257,6 +257,7 @@ import { FloorFishing, type FloorFishingHost } from './dungeon-fishing';
 import { leaveMissionPrompt } from './leave-mission-prompt';
 import { confirmStairs } from './stairs-prompt';
 import { PitMiniBoss, type PitMiniBossHost } from './pit-mini-boss';
+import { askPitMiniBoss } from './pit-mini-boss-ask';
 import {
     tutorialSettlement,
     applyCollapseItemLoss,
@@ -332,7 +333,7 @@ import {
 } from '../../multiplayer/lib/mp-spawn';
 import { isGroundAt, spawnRingWalkable, standableNear } from '../lib/party-tiles';
 import { heldBackCopy, heldBackVitals, waitingCarry, type HeldBackAlly } from '../lib/held-back';
-import { bossCrowd, spawnRankIds } from '../../multiplayer/lib/run-entrants';
+import { bossCrowd, entrantPeers, spawnRankIds } from '../../multiplayer/lib/run-entrants';
 import type { EscortLiveState, FloorSimState, ShopDebtEntry } from '../../multiplayer/lib/floor-state';
 import { ownDefeat, participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
 import { isEmptyRepair, planEnemyRosterRepair } from '../../multiplayer/lib/enemy-roster';
@@ -570,7 +571,7 @@ import type { AcquisitionAnswer } from '../../../core/services/registry/registry
 import { askRunGrant } from '../lib/run-grant-retry';
 import { runGrantAsk } from '../lib/run-grant-entry';
 import { runItemRows } from '../../../shared/lib/items/run-item-rows';
-import { RECRUIT_ASK_MOVES_MAX, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
+import { PIT_MINI_BOSS_DRAW, RECRUIT_ASK_MOVES_MAX, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { entryOverParked, returnParkedGoods } from '../lib/run-resume/parked-run-guard';
 import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
@@ -1557,8 +1558,15 @@ export class DungeonScene extends BaseScene {
                 scene.grants.grant({ id, itemId, qty, source: 'boss' })
                     .catch(scene.crashReports.reportRejection('dungeon/pit-mini-boss-item'));
             },
+            recruitMods: () => {
+                const { rankBonus, itemBonus } = scene.turnEngine?.leaderRecruitMods() ?? {};
+                return { rankBonus, itemBonus };
+            },
+            openAsk: ask => scene.run.openRecruitAsk(ask, true),
+            raiseAsk: () => scene.askCaughtUpRecruits(),
             park: () => {
-                // The row first, whole: the item and the mark in one write.
+                // The row first, whole: the item, the mark and an open
+                // question to join in one write.
                 // Then the mark that outlives it, of the floor it fell on: a
                 // party can be a floor further by the time the row is down.
                 const boss = scene.bossMet();
@@ -8434,13 +8442,14 @@ export class DungeonScene extends BaseScene {
      * sparkle. A shiny that walks into view on the enemies' turn is announced
      * the moment the prompt comes back. A boss is held until its intro is
      * over (`bossIntroDone`), so a shiny guardian is announced as the fight
-     * opens, not under its own cutscene or the plain intro's story box.
+     * opens, not under its own cutscene or the plain intro's story box. A mini
+     * boss of the Pit has no intro.
      */
     private watchShinySightings(): void {
         if (!this.player || !this.turnEngine || this.enemies.length === 0) return;
         if (!this.shinySightings.anyUnseen(this.enemies)) return;
         if (!this.turnEngine.playerAcceptsActions()) return;
-        const revealed = this.visibleEnemies().filter(foe => foe.isBoss !== true || this.bossIntroDone);
+        const revealed = this.visibleEnemies().filter(foe => foe.isBoss !== true || this.bossIntroDone || isPitMiniBossId(foe.id));
         for (const shiny of this.shinySightings.sight(revealed)) {
             this.announceShinySighting(shiny);
         }
@@ -10988,7 +10997,8 @@ export class DungeonScene extends BaseScene {
     /**
      * Ask for every beaten shiny whose question this visit has not put yet:
      * one the run was parked with unanswered, or one of our own knockouts
-     * that only a catch-up told us of (`adoptSharedFloor`). The same Pokémon,
+     * that only a catch-up told us of (`adoptSharedFloor`). And for a mini
+     * boss of the Pit, whose question only ever comes this way. The same Pokémon,
      * on the tile it fell on when that is this floor and still free,
      * otherwise beside the leader. One that did join before the page closed
      * is settled without a word.
@@ -11003,6 +11013,10 @@ export class DungeonScene extends BaseScene {
                     continue;
                 }
                 if (!this.turnEngine || !this.run.isActive()) return;
+                if (draw === PIT_MINI_BOSS_DRAW) {
+                    if (met) await this.askMiniBoss(met, ask);
+                    continue;
+                }
                 await this.turnEngine.offerRecruit({
                     species,
                     level,
@@ -11016,6 +11030,21 @@ export class DungeonScene extends BaseScene {
         } catch (error) {
             this.crashReports.reportRejection('dungeon/open-recruit')(error);
         }
+    }
+
+    /** A mini boss of the Pit asks to join: a boss's question, not a wild's (`pit-mini-boss-ask.ts`). */
+    private askMiniBoss(met: ShinyMet, ask: PmdRecruitAsk): Promise<void> {
+        const visit = this.run.runInstanceId();
+        return askPitMiniBoss({
+            saveService: this.saveService,
+            dialogService: this.dialogService,
+            dungeonTurnStore: this.dungeonTurnStore,
+            trans: this.trans,
+            inParty: () => this.session.isActive() && entrantPeers(this.session.peers()).length > 0,
+            sameVisit: () => this.run.isActive() && this.run.runInstanceId() === visit,
+            close: () => this.closeRecruitAsk(met),
+            settle: () => this.settleJoinedShiny(met),
+        }, met, ask);
     }
 
     private openAskTile({ floor, x, y }: PmdRecruitAsk): GridPosition {
