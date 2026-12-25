@@ -52,6 +52,34 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         });
     }
 
+    describe('a Pit restock a closed tab left half done (doc 104 §6)', () => {
+        const REF = { runSeed: 7, floor: 107 };
+        const run = (restockFloor?: number) => ({
+            id: 'the-pit', dungeonId: 'the-pit', runSeed: 7, floorNumber: 107, belly: 80, status: 'active', rescueJobId: null, mode: 'pit',
+            updatedAt: '2026-12-25T00:00:00.000Z', inventory: restockFloor ? [{ itemKey: 'oran_berry', count: 6 }] : [],
+            pitParty: [{ rosterId: 'a', species: 'Eevee', dexNo: 133, level: 60, xp: 1, moves: ['Tackle'], ...(restockFloor ? { restockFloor } : {}) }],
+        });
+
+        it.each([
+            ['the run was never saved with the items: they are in the cloud storage', undefined, 6, 0],
+            ['the run was: they are in the cloud run alone', REF.floor, 0, 6],
+        ])('%s', async (_, restockFloor, inStorage, inRun) => {
+            await seedStoriedProfile();
+            await db.store['pmdStorage'].insert({ itemId: 'oran_berry', qty: 6 });
+            await db.store['pmdRunState'].insert(run());
+            expect(await save.takeForPitRestock(REF, [{ itemId: 'oran_berry', qty: 6 }])).toEqual([{ itemId: 'oran_berry', qty: 6 }]);
+            await db.store['pmdRunState'].upsert(run(restockFloor));
+
+            const wire = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
+            expect(JSON.stringify(wire)).not.toContain('pit.restock');
+            await save.importBlob(wire);
+
+            const stored = (await save.getStorage()).reduce((sum, row) => sum + row.qty, 0);
+            const parked = (await db.store['pmdRunState'].findOne('the-pit').exec())?.toJSON() as { inventory: { count: number }[] };
+            expect([stored, parked.inventory.reduce((sum, stack) => sum + stack.count, 0)]).toEqual([inStorage, inRun]);
+        });
+    });
+
     it('round-trips positive collapse credits and monetary flags while keeping zero recovery rows and skip receipts local', async () => {
         await seedStoriedProfile();
         await save.setStoryFlag('collapse.penalty.frozen-a', true);

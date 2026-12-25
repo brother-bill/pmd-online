@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { MoveRelearnerDialogComponent } from './move-relearner-dialog.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { ItemSpendStep } from '../../../../../core/services/save/save.service';
+import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -440,6 +441,38 @@ describe('what a move does, before it is paid for (Discord pass dec7)', () => {
         expect(field('pp')).toMatch(/\d/);
         expect(field('range')).toContain(enText('story.moveDetails.label.range'));
         expect(field('description').length).toBeGreaterThan(0);
+    });
+
+    // Doc 101 §8, ticket 13.
+    it('opens the wiki on the move being read, on the stock, the confirm and the keep-4 page, and stays put', async () => {
+        const ui = await open(makeSave({ money: 10_000, roster: [member({ moves: ['Scratch', 'Growl', 'Tackle', 'Leer'] })] }));
+        const openMove = vi.spyOn(TestBed.inject(HANDBOOK), 'openMove');
+        const button = () => {
+            ui.fixture.detectChanges();
+            return (ui.fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('app-wiki-move-button button');
+        };
+        expect(button()).toBeNull();
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        ui.component.activeIndex.set(ui.component.options().findIndex(option => option.value === 'Ember'));
+        expect(button()!.textContent!.trim()).toBe('Read more in the Wiki');
+        // Not in the live region, which reads the details as the cursor moves.
+        expect(button()!.closest('[aria-live]')).toBeNull();
+        button()!.click();
+        expect(openMove).toHaveBeenLastCalledWith('Ember');
+        expect(ui.component.step()).toBe('move');
+        expect(ui.shownMove()).toBe('Ember');
+
+        await ui.pick('Ember');
+        button()!.click();
+        expect(openMove).toHaveBeenLastCalledWith('Ember');
+        expect(ui.component.step()).toBe('confirm');
+
+        await ui.pick('teach');
+        ui.component.activeIndex.set(1);
+        button()!.click();
+        expect(openMove).toHaveBeenLastCalledWith('Growl');
+        expect(ui.component.step()).toBe('forget');
     });
 
     it('a known move can still be read', async () => {

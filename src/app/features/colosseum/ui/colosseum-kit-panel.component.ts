@@ -37,9 +37,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 @if (kit().length === 0) {
                     <p class="empty">{{ t('story.colosseum.kit.empty') }}</p>
                 } @else {
-                    @if (!side()) {
-                        <p class="note">{{ t('story.colosseum.kit.pickSide') }}</p>
-                    }
                     <ol class="pieces">
                         @for (piece of kit(); track piece.id; let i = $index) {
                             <li class="piece" [attr.data-testid]="'colosseum-kit-piece-' + i">
@@ -54,7 +51,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     @if (totals().length > 0) {
                     <section class="total" data-testid="colosseum-kit-total">
                         <h3 class="total-title">
-                            {{ side() ? t('story.colosseum.kit.totalOn', { side: sideLabel() }) : t('story.colosseum.kit.total') }}
+                            {{ t(side() ? 'story.colosseum.kit.totalOn' : 'story.colosseum.kit.total') }}
                         </h3>
                         <ul class="total-lines">
                             @for (line of totals(); track $index) {
@@ -180,10 +177,6 @@ export class ColosseumKitPanelComponent {
     private readonly trans = inject(TranslationService);
     protected readonly t = colosseumT(this.trans);
 
-    protected sideLabel(): string {
-        const side = this.side();
-        return side ? this.t(`story.colosseum.side.${side}`) : '';
-    }
     protected readonly slots = BALANCE.colosseum.kitSlots;
 
     protected readonly kit = computed(() => this.run.receipt()?.run.kit ?? []);

@@ -1,4 +1,5 @@
 import type { BagRow } from '../../../core/services/save/save.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { bagLimitRoom, gatherPiles, splitIntoStacks, type ItemStack } from '../../../shared/lib/items/item-stacking';
 import { mintId } from '../../../shared/lib/util/mint-id';
 
@@ -137,12 +138,17 @@ export async function stockRunBag(
     moveOut: boolean,
     moved: CarriedRow[] = [],
 ): Promise<CarriedRow[]> {
+    await setRankCap(save, runBag);
+    return carryBagIntoRun(save, runBag, moveOut, moved);
+}
+
+/** The rank's slot cap on the run bag; a profile that cannot be read leaves the cap as it is. */
+async function setRankCap(save: RunBagSave, runBag: RunBagStore): Promise<void> {
     try {
         runBag.setBagCap(await save.getBagCap());
     } catch {
         /* fresh profile: the store's cap stands */
     }
-    return carryBagIntoRun(save, runBag, moveOut, moved);
 }
 
 /**
@@ -158,20 +164,26 @@ export async function stockRunBag(
  *   record (`tutorialSkipSettlement`). The bag moves as it always has.
  * - `'copy'`: no live run to hand the bag back, so it is copied in and
  *   nothing leaves home (`carryBagIntoRun`'s `moveOut: false`).
+ * - `'stays'`: a RESUMED Pit run with bag limits on (doc 104 §6). The town bag
+ *   is not read: Save & leave, a full bag in town and Resume would be a free
+ *   restock on any floor. The Pit has no jobs, which is what a resume carries
+ *   the bag in for elsewhere. A first entry carries it as every run does.
  *
  * A dojo bout never carries (`stockDojoBag`), so it is not asked.
  */
-export type CarryCustody = 'save' | 'untracked' | 'copy';
+export type CarryCustody = 'save' | 'untracked' | 'copy' | 'stays';
 
 /** The run, as the custody rule reads it — `DungeonRunService` satisfies it. */
 export interface CarryRun {
     isActive(): boolean;
     isTutorial?(): boolean;
+    isPit?(): boolean;
 }
 
-export function carryCustodyFor(run: CarryRun): CarryCustody {
+export function carryCustodyFor(run: CarryRun, resumed = false): CarryCustody {
     if (!run.isActive()) return 'copy';
     if (run.isTutorial?.()) return 'untracked';
+    if (resumed && BALANCE.bagLimits.enabled && run.isPit?.()) return 'stays';
     return 'save';
 }
 
@@ -196,7 +208,7 @@ export interface CarriedBagHooks {
 /**
  * How a carry ended: `'saved'` (a saved run holds it), `'returned'` (the save
  * failed and the carry went home), `'held'` (a save that wrote nothing), `'untracked'` (custody `'untracked'`) or `'nothing'` (no
- * row left home, custody `'copy'` included).
+ * row left home, custody `'copy'` and `'stays'` included).
  */
 export type CarryOutcome = 'saved' | 'returned' | 'held' | 'untracked' | 'nothing';
 
@@ -247,6 +259,10 @@ export class CarriedBag {
         // A carry nobody settled (a fresh entry over a run that never did)
         // goes home first: the run bag it was in is about to be replaced.
         await this.returnUnsaved();
+        if (custody === 'stays') {
+            await setRankCap(save, runBag);
+            return 'nothing';
+        }
         const before = runBag.inventory().map(stack => ({ ...stack }));
         const moved: CarriedRow[] = [];
         try {

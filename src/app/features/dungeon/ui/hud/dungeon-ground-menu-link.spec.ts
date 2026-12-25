@@ -87,7 +87,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number, extra: Pro
             } },
             { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             // Keys come back as themselves, so an assertion names the key the
             // UI asked for rather than a sentence en.json could reword.

@@ -51,7 +51,7 @@ function render(opts: RestOpts = {}) {
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(false), shopHostile: signal(false),
             } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false, confirm } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, confirm } },
             { provide: DungeonRunService, useValue: {
                 isActive: () => true,
                 isTutorial: () => opts.tutorial ?? false,

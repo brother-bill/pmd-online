@@ -72,7 +72,7 @@ import { RestaurantTutorialCoachStore } from './restaurant-tutorial-coach.store'
                 color: #fff;
             }
             .hint {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(12px, calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: #dfe4f2;
             }

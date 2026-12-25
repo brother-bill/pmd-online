@@ -333,7 +333,7 @@ rule holds: the spec counts Sacred Shrine as two fixed scenes (a story-score
 row and the guardian table's `pass` slot, one encounter file) and Night
 Town as one, every one under three.
 
-**Loops.** Neither file loops cleanly on its own: Night Town plays to its
+**Loops.** Neither original loops cleanly on its own: Night Town plays to its
 last sample and steps straight to its first (a click), and Sacred Shrine
 fades out over its last four seconds into 0.6 s of silence. `loopSeam`
 names both, and `MusicService` warms a second element and starts it just
@@ -341,6 +341,28 @@ before the seam while the ending pass fades out (`BALANCE.musicLoop`:
 Night Town a 250 ms crossfade, Sacred Shrine a full-level start 2.5 s before
 the end, under a tail already at -38 dB). The element's native loop stays
 the fallback when a timer comes late. The files are not edited.
+
+The rest of the library has the same trouble for another reason (player
+report, 2026-12-24): its files are soundtrack rips. Blue Rescue Team's and
+Explorers of Sky's play the loop twice and then fade out, and Rescue Team
+DX's play it once and stop just into the next pass, so a whole-file loop died
+away and began again from the intro, or jumped back into it mid-phrase. Each
+file therefore holds the same music in two places, one loop apart.
+`loopPoint` names a pair of such places for every track that has one, and
+`LoopJoin` (`core/services/music/loop-join.ts`) goes round between them: a
+second element plays from the top of the file, muted, so that it reaches the
+earlier place just as the playing one reaches the later, and the two
+crossfade over 120 ms. It is never sought there, because these MP3s have no
+seek table. Pieces that end instead start over under their own quiet tail,
+through `loopSeam`. The title theme alone still loops whole: the title film
+is cut to its length.
+
+The places are measured, not picked by ear: `pnpm run measure:music-loops`
+finds them and writes `music-loops.generated.ts` and
+[the report](../audit/music-loops.md), and `-- --clips` cuts a before and an
+after clip of every seam. Run it after a track is added or its file is
+replaced; `music-catalog.spec.ts` fails a track with neither a point nor a
+seam.
 
 **Adding another.** Its row goes in the listening pass with
 `source: "original"`, its file in `ORIGINAL_TRACK_FILES`

@@ -389,7 +389,7 @@ export function patchNotesPage(data: PatchNotesData, log: Log = () => undefined)
     return {
         path: PATCH_NOTES_PATH,
         parent: CONTENTS_PATH,
-        hub: { label: 'Patch notes', order: 90 },
+        hub: { label: 'Patch notes' },
         title: 'PMD Online patch notes: every update so far',
         description:
             'Every PMD Online patch note, newest first: what each update of the free Pokémon Mystery Dungeon fan game added, changed and fixed.',

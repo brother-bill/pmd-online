@@ -10,6 +10,7 @@ import {
     guessGraphicsPreset,
     isGraphicsMode,
     isGraphicsPreset,
+    isIphoneHidingMemory,
     isSoftwareGraphicsDevice,
     parseGraphicsLimits,
     parseGraphicsSettings,
@@ -56,6 +57,8 @@ interface StoredGraphics {
     readonly auto?: { readonly preset: GraphicsPreset; readonly probed: boolean };
     /** The watchdog's step down has been told to the player (once per device). */
     readonly stepDownTold?: boolean;
+    /** Auto's stored Medium was moved to Low on this iPhone (once per device, `moveIphoneToLow`). */
+    readonly iphoneMovedToLow?: boolean;
 }
 
 /** What `autoStepDown` did: the preset Auto moved to, and whether the player is to be told. */
@@ -92,6 +95,10 @@ export interface GraphicsStepDown {
  * Ultra are reached only by choosing them (or Custom), and a chosen preset
  * is never capped. The watch still steps down from Medium to Low.
  *
+ * **An iPhone whose browser hides its memory** starts at Low (owner,
+ * 2026-12-24). One whose Medium verdict Auto stored before that is moved to
+ * Low once, as the store is read (`moveIphoneToLow`).
+ *
  * **On a software rasteriser** Auto's verdict is the `software` row, below
  * Low (doc 67 §9.2): guessed from the GPU string before the camp is built,
  * never moved by the probe or the watch, and put in place of any verdict an
@@ -119,6 +126,7 @@ export class GraphicsSettingsService {
     private readonly _limits = signal<GraphicsLimits>(DEFAULT_GRAPHICS_LIMITS);
     private readonly _auto = signal<{ readonly preset: GraphicsPreset; readonly probed: boolean } | null>(null);
     private stepDownTold = false;
+    private iphoneMovedToLow = false;
     /**
      * The device the last 3D view's context told (`device(gpu)`), or null
      * before one has. Auto's stand-in reads it, so "Reset to Auto" with the
@@ -205,8 +213,7 @@ export class GraphicsSettingsService {
 
     /** What Auto reads off this device, given the GPU string a 3D view's context tells. */
     device(gpu: string): GraphicsDevice {
-        const nav = typeof navigator === 'undefined' ? undefined : (navigator as GraphicsNavigator);
-        const device = detectGraphicsDevice(gpu, nav, this.phoneScreen());
+        const device = detectGraphicsDevice(gpu, this.navigator(), this.phoneScreen());
         if (gpu) this.toldDevice = device;
         return device;
     }
@@ -265,6 +272,10 @@ export class GraphicsSettingsService {
         return guessGraphicsPreset(this.toldDevice ?? this.device(''));
     }
 
+    private navigator(): GraphicsNavigator | undefined {
+        return typeof navigator === 'undefined' ? undefined : (navigator as GraphicsNavigator);
+    }
+
     private phoneScreen(): boolean {
         try {
             return this.media.matchMedia(UI_PHONE_LAYOUT_QUERY).matches;
@@ -305,6 +316,24 @@ export class GraphicsSettingsService {
             this._auto.set({ preset: capAutoGraphicsPreset(auto['preset']), probed: auto['probed'] === true });
         }
         this.stepDownTold = stored['stepDownTold'] === true;
+        this.iphoneMovedToLow = stored['iphoneMovedToLow'] === true;
+        this.moveIphoneToLow(stored['mode']);
+    }
+
+    /**
+     * An iPhone that hides its memory, whose Medium Auto stored before such a
+     * phone started at Low, goes to Low, once per device (owner, 2026-12-24).
+     * `storedMode` is the record's own: a Medium the player picked is stored
+     * as the mode `medium`, and a record whose mode cannot be read does not
+     * say who picked, so only a stored `auto` moves.
+     */
+    private moveIphoneToLow(storedMode: unknown): void {
+        const verdict = this._auto();
+        if (this.iphoneMovedToLow || storedMode !== 'auto' || verdict?.preset !== 'medium') return;
+        if (!isIphoneHidingMemory(this.navigator())) return;
+        this._auto.set({ ...verdict, preset: 'low' });
+        this.iphoneMovedToLow = true;
+        this.save();
     }
 
     private save(): void {
@@ -316,6 +345,7 @@ export class GraphicsSettingsService {
             limits: this._limits(),
             ...(auto ? { auto } : {}),
             ...(this.stepDownTold ? { stepDownTold: true } : {}),
+            ...(this.iphoneMovedToLow ? { iphoneMovedToLow: true } : {}),
         };
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));

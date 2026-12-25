@@ -25,6 +25,7 @@ import { builtSite } from '../../core/built-site.ts';
 import { parseHtml, releaseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { spaLinkTargets } from '../../core/site.ts';
+import { discussLinks } from '../../core/spec-fixtures.ts';
 import { pages as aboutPages } from '../about/page.ts';
 import { pages as contentsPages } from '../contents/page.ts';
 import { pages as dungeonPages } from '../dungeons/page.ts';
@@ -135,7 +136,7 @@ test('PP and a sure hit are the generated Explorers of Sky data where no hand ov
 test('the description is this game’s own line where it has one', () => {
     let own = 0;
     for (const dex of dexMoves) {
-        const cell = text(rowOf(dex.name).children[6]);
+        const cell = text(rowOf(dex.name).children[6]).replace(/ ?Discuss$/, '');
         assert.equal(cell, (moveDetails(dex.name).description ?? '').replace(/\s+/g, ' ').trim(), dex.name);
         const line = PMD_MOVE_OVERRIDES[dex.id]?.pmdDescription ?? PMD_MOVE_DESCRIPTIONS[dex.id];
         if (line) {
@@ -170,6 +171,16 @@ test('the implemented and withheld split is the engine’s, with the wiki’s re
         BLOCKED_MOVES.rows.map(row => [...row]).sort(),
     );
     assert.equal(inGameText({ implemented: true, withheldReason: undefined }), 'Works');
+});
+
+test('every row has the Discuss link to its own move, under what the move does and in no column of its own', () => {
+    for (const [path, doc] of docs) {
+        const shown = [...doc.querySelectorAll('main tbody tr')];
+        assert.deepEqual(discussLinks(doc), shown.map(row => ({ key: `move:${row.id}`, row: text(row.children[0]) })), path);
+        for (const row of shown) assert.equal(text(row.children[6].lastElementChild), 'Discuss', row.id);
+        // A ninth column makes the page scroll sideways at 1024px (page.ts).
+        assert.equal(doc.querySelectorAll('main thead th').length, 8, path);
+    }
 });
 
 test('a row’s name opens the move’s own page when it has one, and is plain text when it has none', () => {
@@ -301,8 +312,7 @@ test('the list is one generation’s, not the earliest level any generation teac
     assert.equal(venusaur.moves[0].move.name, 'Petal Blizzard');
 });
 
-test('every species page lists its moves, and every learnset link resolves to a move row', () => {
-    const typeIds = new Map([...docs].map(([path, doc]) => [path, new Set([...doc.querySelectorAll('[id]')].map(node => node.id))]));
+test('every species page lists its level-up moves, each opening its own page, or its row when the game withholds it', () => {
     let links = 0;
     let evolving = 0;
     for (const species of wikiData().species) {
@@ -311,17 +321,16 @@ test('every species page lists its moves, and every learnset link resolves to a 
         const section = doc.querySelector('section[aria-labelledby="moves"]');
         assert.ok(section, species.name);
         assert.equal(text(section.querySelector('h2')), 'Moves it learns');
-        const learnRows = [...section.querySelectorAll('tbody tr')];
+        const learnRows = [...section.querySelector('table')!.querySelectorAll('tbody tr')];
         assert.ok(learnRows.length > 0, `${species.name} learns something`);
         for (const learnRow of learnRows) {
             const link = learnRow.querySelector('a');
             assert.ok(link, `${species.name}: ${text(learnRow)}`);
             const href = link.getAttribute('href')!;
+            const move = moveByName(text(link))!;
+            assert.equal(href, move.implemented ? movePath(move) : moveHref(move), `${species.name}: ${move.name}`);
             const [path, id] = href.split('#');
-            assert.ok(typeIds.get(path)?.has(id), `${species.name} links ${href}`);
-            const move = moveFacts().find(entry => entry.id === id)!;
-            assert.equal(href, moveHref(move));
-            assert.equal(text(link), move.name);
+            assert.ok(id ? docs.get(path)?.getElementById(id) : site.page(path), `${species.name} links ${href}`);
             assert.equal(text(learnRow.children[4]), move.implemented ? LEARNED : SKIPPED, `${species.name}: ${move.name}`);
             if (text(learnRow.children[0]) === EVOLVING_LEVEL) evolving++;
             links++;
@@ -349,5 +358,5 @@ test('the build writes every type page, lists each in sitemap.xml, and its check
     const contents = parseHtml(readFileSync(join(outDir, 'wiki/contents/index.html'), 'utf8'));
     for (const type of MOVE_TYPES) assert.ok(contents.querySelector(`main a[href="${typePath(type)}"]`), `contents lists ${type}`);
     const bulbasaur = parseHtml(readFileSync(join(outDir, 'wiki/pokemon/bulbasaur/index.html'), 'utf8'));
-    assert.ok(bulbasaur.querySelector('section[aria-labelledby="moves"] a[href="/wiki/moves/grass/#vinewhip"]'), 'a species links its moves in the built output');
+    assert.ok(bulbasaur.querySelector('section[aria-labelledby="moves"] a[href="/wiki/move/vine-whip/"]'), 'a species links its moves in the built output');
 });

@@ -95,6 +95,7 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
                         getStorage: async () => state.storage ?? [],
                         getMissions: async () => state.missions ?? [],
                         getSyncExtra: async () => undefined,
+                        finishBagReturns: async () => false,
                         isFreshInstall: async () => false,
                         dropAwayElsewhere,
                     },

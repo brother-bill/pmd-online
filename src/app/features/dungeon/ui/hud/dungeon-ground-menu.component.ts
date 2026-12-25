@@ -74,6 +74,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { PokePurseComponent } from '../../../../shared/components/poke-purse/poke-purse.component';
+import { HANDBOOK } from '../../../../core/services/handbook/handbook';
 import { SETTINGS_DIALOG } from '../../../../core/dialogs/settings.dialog';
 import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
@@ -344,6 +345,7 @@ const ITEM_ACTION_KEYS: Readonly<Record<ItemAction, string>> = {
     Place: 'dungeon.hud.menu.place',
     Sell: 'dungeon.hud.menu.sell',
     Quick: 'dungeon.hud.menu.quick',
+    Wiki: 'story.wiki.readMore.button',
 };
 
 /** A dry move: no PP, and nothing else (a seal, a status) refusing it. */
@@ -823,6 +825,7 @@ export class DungeonGroundMenuComponent {
     private readonly uiSfx = inject(UiSfxService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly dialogService = inject(DialogService);
+    private readonly handbook = inject(HANDBOOK);
     /** Whether this build has api-time; offline, Report a bug is not listed. */
     private readonly online = inject(ONLINE_FEATURES);
     private readonly friendlyFire = inject(FriendlyFireGuardService);
@@ -1645,6 +1648,8 @@ export class DungeonGroundMenuComponent {
      *
      * Owner, 2026-12-22: Chat follows Team for a player alone on a touch
      * screen, whose chat panel is the log only (`FLOOR_CHAT`).
+     *
+     * Wiki stands before Options, as in the town menu (doc 101 §8, ticket 13).
      */
     private readonly mainRows = computed((): GroundOption[] => {
         const bagEmpty = this.itemsEmpty();
@@ -1653,6 +1658,7 @@ export class DungeonGroundMenuComponent {
             groundRow(this.t('dungeon.hud.menu.items'), () => this.openItems(), { disabled: bagEmpty }),
             groundRow(this.t('story.party.menu.title'), () => this.openParty()),
             ...(this.chatRow() ? [this.chatOption()] : []),
+            groundRow(this.t('story.hub_menu.wiki'), () => this.openWiki()),
             groundRow(this.t('dungeon.hud.menu.options'), () => this.openAudioSettings()),
         ];
         // Report a bug (#6342): the floor and the run are what a report
@@ -1927,6 +1933,9 @@ export class DungeonGroundMenuComponent {
                 if (event.type !== 'down') return;
                 // Dialog on top: the pad drives the dialog, not this menu
                 if (this.dialogService.hasOpenDialogs()) return;
+                // …and so was the press that has just closed one: B out of the
+                // wiki must not also step back in the menu under it
+                if (this.dialogService.handledPadPress(event)) return;
                 // Move wheel is held: X/START cast a spoke, not toggle us
                 if (this.store.moveWheelOpen()) return;
                 // HUD focus mode: the pad walks the HUD (A, B, the d-pad)
@@ -2443,6 +2452,9 @@ export class DungeonGroundMenuComponent {
         // underneath it (and the menu's own keys are irrelevant while
         // covered by a dialog)
         if (this.dialogService.hasOpenDialogs()) return;
+        // The Escape that has just closed one is answered: it must not also
+        // step back in the menu the wiki was opened from
+        if (event.key === 'Escape' && event.defaultPrevented) return;
         // HUD focus mode (doc 69 §6.2) owns the keyboard: Tab walks the
         // HUD's controls there and Escape leaves the mode, neither opens us
         if (this.store.hudFocusActive()) return;
@@ -3401,6 +3413,21 @@ export class DungeonGroundMenuComponent {
         this.closeMenu();
     }
 
+    protected openWiki(): void {
+        this.readWiki(this.handbook.openJournal());
+    }
+
+    /**
+     * The wiki opens over the menu, which keeps its page and its cursor, so
+     * closing it comes back to the row it was opened from. It takes no turn
+     * and holds none up: in a party the turn clock runs on while it is read
+     * (owner, doc 101 §1 Q5).
+     */
+    private readWiki(reading: Promise<void>): void {
+        this.playSound('menuConfirm');
+        reading.catch(this.crashReports.reportRejection('dungeon-ground-menu: wiki'));
+    }
+
     protected openAudioSettings(): void {
         this.closeMenu();
         this.dialogService.openDialog(SETTINGS_DIALOG);
@@ -3649,7 +3676,14 @@ export class DungeonGroundMenuComponent {
             case 'Place': this.placePending(); break;
             case 'Sell': this.sellSelectedItem(); break;
             case 'Quick': this.openQuickSlotPicker(); break;
+            case 'Wiki': this.openMoveWiki(); break;
         }
+    }
+
+    /** What a TM teaches, in the wiki. The disc's own page stays under it. */
+    private openMoveWiki(): void {
+        const move = bagTmFacts(this.pendingItemKey())?.move;
+        if (move) this.readWiki(this.handbook.openMove(move));
     }
 
     // ─── Quick slots (#6105, doc 69 D13) ───

@@ -136,6 +136,8 @@ export class FakeDatabaseService {
     readonly noteRunBossTaken = DatabaseService.prototype.noteRunBossTaken;
     /** Private on the service, which `saveRunState` calls. */
     readonly writeRunState = (DatabaseService.prototype as unknown as { writeRunState: (state: object) => Promise<void> }).writeRunState;
+    /** A finished run's row, as its bag sets out for home (`SaveService.settleRunBag`). */
+    readonly writeSettlingRun = DatabaseService.prototype.writeSettlingRun;
     readonly clearTutorialSkipGrants = DatabaseService.prototype.clearTutorialSkipGrants;
     /** The sync prompt's write of the cloud copy's parked runs (`SyncService.adoptCloudRuns`). */
     readonly adoptRunStates = DatabaseService.prototype.adoptRunStates;

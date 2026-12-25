@@ -108,6 +108,7 @@ function fixture(opts: FixtureOptions = {}) {
         terrainData: () => null,
         allyTactic: () => 'normal' as const,
         addMessage: vi.fn((key: string) => void order.push(`log:${key}`)),
+        showFloorBanner: vi.fn(),
         addToInventory: vi.fn((itemKey: string, count: number) => {
             if (bagFull) return false;
             bag = [...bag, { itemKey, count }];
@@ -578,6 +579,8 @@ describe('shut stairs (a Pit mini boss, doc 103 §2.1)', () => {
             if (guard) {
                 expect(asked).toBe(0);
                 expect(f.store.addMessage).toHaveBeenCalledWith('dungeon.log.stairs.shut', { name: GUARD });
+                // The banner too: a phone on its side rests the log as an icon
+                expect(f.store.showFloorBanner).toHaveBeenCalledExactlyOnceWith('dungeon.log.stairs.shut', { name: 'Dwebble' });
                 expect(f.order).not.toContain(left);
                 // The step was still a step, and no Key was spent
                 expect(f.leader.position).toEqual(target);
@@ -585,6 +588,7 @@ describe('shut stairs (a Pit mini boss, doc 103 §2.1)', () => {
                 expect(f.store.looseCount(SEALED_KEY_ITEM_ID)).toBe(1);
             } else {
                 expect(asked).toBe(1);
+                expect(f.store.showFloorBanner).not.toHaveBeenCalled();
                 expect(f.order).toContain(left);
             }
         }

@@ -1,4 +1,5 @@
 import { BALANCE } from './balance.config';
+import { MUSIC_LOOP_ROWS, MUSIC_SEAM_ROWS } from './music-loops.generated';
 import type { DungeonDef, ThemeTag } from './dungeon-registry';
 
 /**
@@ -63,8 +64,10 @@ export interface LoopSeam {
 }
 
 /**
- * The loop seam of a track that cannot loop on its own (`BALANCE.musicLoop`),
- * or null for one the element's native loop carries. Both originals need one,
+ * The loop seam of a track that starts over from its top but cannot do it on
+ * its own (`BALANCE.musicLoop`), or null for one that loops inside its file
+ * (`loopPoint`) or that the element's native loop carries. A piece with an
+ * ending starts over under its own quiet tail. Both originals need one,
  * measured on the uploaded files (2026-11-29): Night Town ends mid-note on a
  * hard step into its first sample, a click on a native loop; Sacred Shrine
  * fades out over its last four seconds and ends in 0.6 s of silence, a
@@ -73,7 +76,31 @@ export interface LoopSeam {
 export function loopSeam(track: string): LoopSeam | null {
     if (track === NIGHT_TOWN_BGM) return BALANCE.musicLoop.nightTown;
     if (track === SACRED_SHRINE_BGM) return BALANCE.musicLoop.sacredShrine;
-    return null;
+    const row = MUSIC_SEAM_ROWS[track];
+    return row ? { leadMs: row[0], fadeInMs: row[1] } : null;
+}
+
+/** Where a track loops inside its own file, in seconds from the file's start (`MusicService`). */
+export interface LoopPoint {
+    /** The next pass is joined here. */
+    readonly startS: number;
+    /** The playing pass is left here: the same music as at `startS`, one loop later. */
+    readonly endS: number;
+}
+
+/**
+ * Where a track loops, or null for one that has no loop inside its file.
+ *
+ * The library's files are soundtrack rips, never cut to loop: Blue Rescue
+ * Team's and Explorers of Sky's hold the loop twice and then fade out, and
+ * Rescue Team DX's hold it once and run a little into the next pass. Looped
+ * whole, the first kind dies away and starts over from its intro, and the
+ * second jumps back into its intro mid-phrase (player report, 2026-12-24).
+ * The points are measured from the files: `docs/audit/music-loops.md`.
+ */
+export function loopPoint(track: string): LoopPoint | null {
+    const row = MUSIC_LOOP_ROWS[track];
+    return row ? { startS: row[0], endS: row[1] } : null;
 }
 
 export const HUB_BGM = 'rescue_team_dx/1-13-pokemon-square';
@@ -346,9 +373,8 @@ export const MENU_BGM = 'rescue_team_dx/1-3-file-select';
  * The quiz theme was an Ogg until 2026-12-02, which Safari on iOS before
  * 18.4 cannot decode, so the quiz played in silence on an iPhone
  * (PMD-ONLINE-11). It is now an MP3 like the library, encoded from that Ogg.
- * Its native loop is the file's own: a fade-out to silence and 1.18 s of
- * quiet across the seam (0.665 s at the tail, 0.515 s of exact zeros at the
- * head), the same in both encodings to the sample (`cdn-upload/README.md`).
+ * The file fades out into 1.18 s of quiet across its two ends (`cdn-upload/
+ * README.md`), so since 2026-12-24 it loops before the fade (`loopPoint`).
  */
 export const QUIZ_BGM = 'feature/personality-quiz/quiz-music.mp3';
 

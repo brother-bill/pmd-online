@@ -1,6 +1,6 @@
 import { MediaMatcher } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../../shared/lib/graphics/graphics-settings';
 import { GraphicsAutoRun } from './graphics-auto-run';
@@ -356,6 +356,95 @@ describe('GraphicsSettingsService', () => {
 
                 localStorage.setItem(KEY, JSON.stringify({ v: 1, mode: 'software', limits: DEFAULT_GRAPHICS_LIMITS }));
                 expect(reopen().mode()).toBe('auto');
+            });
+        });
+
+        describe('an iPhone whose Medium Auto stored before it started at Low (owner, 2026-12-24)', () => {
+            const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+            const IPAD = 'Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+            const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15';
+            const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36';
+            const FIREFOX_WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:139.0) Gecko/20100101 Firefox/139.0';
+            const LIMITS = { devicePixelRatioCap: 1, fpsCap: 30 };
+
+            /** A visit on `userAgent`, over what an earlier build stored there. */
+            function visit(userAgent: string, record?: Record<string, unknown>, deviceMemory?: number, phone = true): GraphicsSettingsService {
+                vi.stubGlobal('navigator', { userAgent, deviceMemory });
+                if (record) localStorage.setItem(KEY, JSON.stringify({ v: 1, limits: LIMITS, ...record }));
+                return reopen(phone);
+            }
+
+            afterEach(() => vi.unstubAllGlobals());
+
+            it.each([true, false])('goes to Low, keeps its caps, and stays there on the next visit (probed: %s)', probed => {
+                const service = visit(SAFARI, { mode: 'auto', auto: { preset: 'medium', probed } });
+                expect(service.mode()).toBe('auto');
+                expect(service.settings()).toEqual(graphicsPreset('low'));
+                expect(service.limits()).toEqual(LIMITS);
+                // Written as the store is read, before any 3D view opens.
+                expect(stored()).toMatchObject({ mode: 'auto', auto: { preset: 'low', probed }, limits: LIMITS });
+
+                const next = visit(SAFARI);
+                const run = new GraphicsAutoRun(next, () => undefined);
+                run.begin('Apple GPU');
+                for (let frame = 0; frame <= 200; frame++) run.frame(frame * (1000 / 60));
+                run.stop();
+                expect(next.autoVerdict()).toEqual({ preset: 'low', probed: true });
+            });
+
+            it('moves a High or Ultra verdict too, which Auto already read as Medium', () => {
+                for (const preset of ['high', 'ultra'] as const) {
+                    localStorage.clear();
+                    expect(visit(SAFARI, { mode: 'auto', auto: { preset, probed: true } }).preset(), preset).toBe('low');
+                }
+            });
+
+            it('is moved once: a player who goes back to Medium is not moved again, nor is a later verdict of Auto\'s', () => {
+                visit(SAFARI, { mode: 'auto', auto: { preset: 'medium', probed: true } }).setMode('medium');
+                const picked = visit(SAFARI);
+                expect(picked.preset()).toBe('medium');
+                picked.resetToAuto();
+                // Should Auto ever settle at Medium here again, that verdict stands.
+                localStorage.setItem(KEY, JSON.stringify({ ...stored(), auto: { preset: 'medium', probed: true } }));
+                expect(visit(SAFARI).preset()).toBe('medium');
+            });
+
+            it('keeps a quality the player picked, even over a Medium verdict of Auto\'s', () => {
+                const auto = { preset: 'medium', probed: true };
+                for (const mode of ['low', 'medium', 'high', 'ultra'] as const) {
+                    const before = { v: 1, limits: LIMITS, mode, auto };
+                    expect(visit(SAFARI, before).preset(), mode).toBe(mode);
+                    expect(stored(), mode).toEqual(before);
+                }
+            });
+
+            it('keeps a Custom row, even over a Medium verdict of Auto\'s', () => {
+                const custom = { ...graphicsPreset('medium'), foliageDensity: 0.5 };
+                const before = { v: 1, limits: LIMITS, mode: 'custom', custom, auto: { preset: 'medium', probed: true } };
+                const service = visit(SAFARI, before);
+                expect(service.mode()).toBe('custom');
+                expect(service.settings()).toEqual(custom);
+                expect(stored()).toEqual(before);
+            });
+
+            it('leaves a record that does not say who picked', () => {
+                for (const mode of [undefined, 'extreme']) {
+                    expect(visit(SAFARI, { mode, auto: { preset: 'medium', probed: true } }).preset(), mode).toBe('medium');
+                    expect(stored(), mode).not.toHaveProperty('iphoneMovedToLow');
+                }
+            });
+
+            it.each([
+                ['an iPad', IPAD, undefined, false],
+                ['an iPad asking for the desktop site, or a Mac', MAC, undefined, false],
+                ['an Android phone that hides its memory', ANDROID, undefined, true],
+                ['an Android phone that tells 4 GB', ANDROID, 4, true],
+                ['a computer', FIREFOX_WINDOWS, undefined, false],
+                ['an iPhone that tells its memory', SAFARI, 8, true],
+            ])('leaves %s at the Medium Auto stored', (_, userAgent, memory, phone) => {
+                const before = { v: 1, limits: LIMITS, mode: 'auto', auto: { preset: 'medium', probed: true } };
+                expect(visit(userAgent, before, memory, phone).preset()).toBe('medium');
+                expect(stored()).toEqual(before);
             });
         });
 

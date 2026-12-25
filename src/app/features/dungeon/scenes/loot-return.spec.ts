@@ -73,7 +73,6 @@ describe('expedition loot comes home to the bag', () => {
     async function exitRun(extra: Record<string, unknown> = {}) {
         const open = vi.fn(() => ({ closed: of(undefined) }));
         const changeScene = vi.fn();
-        const clearRunState = vi.fn();
         const handlers = new Map<string, () => Promise<void>>();
         const scene = {
             run,
@@ -87,7 +86,7 @@ describe('expedition loot comes home to the bag', () => {
             collectPartySummary: () => [],
             activeMissions: [],
             missionClientSprites: new Map(),
-            db: { clearRunState },
+            db: TestBed.inject(DatabaseService),
             syncService: { pushSnapshot: async () => {} },
             cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(),
             dialogService: { open },
@@ -98,7 +97,7 @@ describe('expedition loot comes home to the bag', () => {
         await handlers.get(AppEvents.RETURN_TO_HUB)!();
         const results = (open.mock.calls[0] as unknown as [unknown, { data: ExpeditionResultsData }])[1]
             .data;
-        return { results, changeScene, clearRunState };
+        return { results, changeScene };
     }
 
     it("titles a clear with the story scene's own heading when one asked for it (the Act 4 farewell), and only a clear", async () => {
@@ -164,8 +163,8 @@ describe('expedition loot comes home to the bag', () => {
         await carryIn();
         store.setEndReason('escape');
         const order: string[] = [];
-        const returnLoot = save.returnLootToBag.bind(save);
-        vi.spyOn(save, 'returnLootToBag').mockImplementation(async (...args) => {
+        const returnLoot = save.settleRunBag.bind(save);
+        vi.spyOn(save, 'settleRunBag').mockImplementation(async (...args) => {
             order.push('bag home');
             return returnLoot(...args);
         });
@@ -207,7 +206,7 @@ describe('expedition loot comes home to the bag', () => {
         // Walk out alive: an Escape Orb ends the run with endReason 'escape'
         // (the orb → reason step is `item-registry-effects.spec.ts`)
         store.setEndReason('escape');
-        const { results, changeScene, clearRunState } = await exitRun();
+        const { results, changeScene } = await exitRun();
 
         // The supplies are in the BAG, not swallowed by storage
         const byId = Object.fromEntries((await save.getBag()).map(e => [e.itemId, e.qty]));
@@ -228,7 +227,7 @@ describe('expedition loot comes home to the bag', () => {
         expect(results.lootStored).toEqual([]);
         expect(results.lootOwed).toEqual([]);
         // …the parked run is dropped, and closing it goes back to town
-        expect(clearRunState).toHaveBeenCalledWith(dungeon.id);
+        expect(await TestBed.inject(DatabaseService).getRunState(dungeon.id)).toBeNull();
         expect(changeScene).toHaveBeenCalledOnce();
     });
     function tutorialScene() {

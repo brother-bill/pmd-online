@@ -66,6 +66,7 @@ describe('SyncService: Pokémon registered to another account', () => {
                         getStorage: async () => [],
                         getMissions: async () => [],
                         getSyncExtra: async () => undefined,
+                        finishBagReturns: async () => false,
                         isFreshInstall: async () => false,
                         dropAwayElsewhere,
                     },

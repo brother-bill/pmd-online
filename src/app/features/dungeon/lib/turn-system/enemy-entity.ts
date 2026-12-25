@@ -585,6 +585,11 @@ export class EnemyEntity implements DungeonEntity {
      * Cutscene: the body as a scene points at it (an emote over its head, a
      * pan onto it), read live; null once it is gone.
      */
+    /** The body's own sprite while it is drawn, for what is glued over its head. */
+    drawnSprite(): Phaser.GameObjects.Sprite | null {
+        return this.sprite?.scene ? this.sprite : null;
+    }
+
     cinematicTarget(): { readonly x: number; readonly y: number; readonly displayHeight: number } | null {
         return this.sprite?.scene ? this.sprite : null;
     }

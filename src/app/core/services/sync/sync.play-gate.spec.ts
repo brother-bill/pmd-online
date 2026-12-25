@@ -97,6 +97,7 @@ describe('SyncService: the save Play routes from', () => {
                         getStorage: () => Promise.resolve(state.storage),
                         getMissions: () => Promise.resolve(state.missions),
                         getSyncExtra: () => Promise.resolve(undefined),
+                        finishBagReturns: async () => false,
                         isFreshInstall: () => Promise.resolve(!state.profile.quizCompletedAt && state.roster.length === 0),
                         mergeTownPlaytime: () => Promise.resolve(),
                         importBlob: (next: PmdSaveBlob): Promise<ImportBlobResult> => {

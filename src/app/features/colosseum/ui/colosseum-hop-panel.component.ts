@@ -106,7 +106,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                 @if (hop.phase === 'pick') {
                     <div class="head">
                         <h2 id="colosseum-hop-title" class="title">
-                            {{ hop.current ? t('story.colosseum.hop.switchTitle') : t('story.colosseum.hop.pickTitle', { side: backedName() }) }}
+                            {{ hop.current ? t('story.colosseum.hop.switchTitle') : t('story.colosseum.hop.pickTitle') }}
                         </h2>
                         <span class="lede">{{ t('story.colosseum.hop.pickLede', { n: hop.turn }) }}</span>
                     </div>
@@ -518,11 +518,6 @@ export class ColosseumHopPanelComponent {
         const hop = this.store.hop();
         const i = this.moveIndex();
         return hop?.phase === 'order' && i !== null ? (hop.moves[i] ?? null) : null;
-    });
-
-    protected readonly backedName = computed(() => {
-        const side = this.store.watch()?.backed;
-        return side ? this.t(`story.colosseum.side.${side}`) : '';
     });
 
     protected readonly targetsLabel = computed(() => {

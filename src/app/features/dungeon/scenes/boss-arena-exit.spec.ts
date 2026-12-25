@@ -66,7 +66,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
             isRaid: () => false, isPit: () => false, endRun: vi.fn(),
         },
         progress: { isCleared: () => true },
-        progression: { recordClear: vi.fn() },
+        progression: { recordClear: vi.fn(async () => undefined) },
         townRecords: { recordFoodRestock: vi.fn(async () => undefined) },
         storyDirector: { recordFullClear: vi.fn(async () => undefined) }, auth: { accountVersion: 0 },
         persistLeader: vi.fn(async () => undefined),
@@ -75,7 +75,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
         applyCollapsePenalty: vi.fn(async () => 0),
         collectPartySummary: () => [],
         crashReports: { reportRejection: () => () => undefined },
-        dungeonTurnStore: {
+        dungeonTurnStore: { belly: () => 100,
             endReason: () => endReason, endCause: () => null, inventory: () => [], floorNumber: () => 99,
             shopTheftValue: () => 0, runMoney: () => 0, unpaidItems: () => [], endDungeon: vi.fn(), cleanseStickyItems: () => 0,
             floorArrivalItems: () => null,
@@ -84,8 +84,8 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
         crafting: { load: vi.fn(async () => new Set<string>()), learn: vi.fn(async () => []) },
         activeMissions: [], foundMissionItems: new Set(), missionClientSprites: new Map(),
         saveService: {
-            earnMoney: vi.fn(), awardRp: vi.fn(), getMissions: vi.fn(async () => []),
-            returnLootToBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [] })),
+            claimStoryReward: vi.fn(async () => ({ claimed: true, crossed: [] })), getMissions: vi.fn(async () => []),
+            settleRunBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [], moneyLost: 0, rpLost: 0 })),
             bankToStorage: vi.fn(async () => undefined),
             unstickAll: vi.fn(async () => 0),
         },

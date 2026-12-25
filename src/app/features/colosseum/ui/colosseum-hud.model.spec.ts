@@ -5,7 +5,7 @@ import { makePiece } from '../lib/colosseum-kit';
 import type { ColosseumMatchup } from '../lib/colosseum-types';
 import type { DailyResult } from '../lib/colosseum-daily';
 import { enInstant } from '../../../../testing/en-pack';
-import { dailyLetters, dailyShareLine, dailyWords, kitLineParams, momentum, pct, reinforceNote, scoutSide, tugShare, type SideStrength, type StrengthSample } from './colosseum-hud.model';
+import { dailyLetters, dailyShareLine, dailyWords, kitLineParams, pct, reinforceNote, scoutSide, sideName, tugShare, type SideStrength } from './colosseum-hud.model';
 
 const side = (standing: number, total: number, hp: number, maxHp: number): SideStrength => ({ standing, total, hp, maxHp });
 
@@ -42,31 +42,24 @@ describe('the Daily Card\'s line to copy (doc 64 §16.3)', () => {
     });
 });
 
+describe('what a side is called (doc 64 polish, finding 12)', () => {
+    const t = (key: string, params?: Record<string, string | number>) => enInstant(key, params);
+
+    it('is Your army and Opponent in a run, whichever side the army is on', () => {
+        expect([sideName(t, 'red', 'red'), sideName(t, 'blue', 'red')]).toEqual(['Your army', 'Opponent']);
+        expect([sideName(t, 'red', 'blue'), sideName(t, 'blue', 'blue')]).toEqual(['Opponent', 'Your army']);
+    });
+
+    it('is the color in an exhibition, where neither side is the player\'s', () => {
+        expect([sideName(t, 'red', null), sideName(t, 'blue', null)]).toEqual(['Red', 'Blue']);
+    });
+});
+
 describe('the strength readout', () => {
     it('is even at the bell whatever the head counts', () => {
         expect(tugShare(side(30, 30, 900, 900), side(3, 3, 300, 300))).toBe(0.5);
         expect(tugShare(side(0, 1, 0, 0), side(0, 1, 0, 0))).toBe(0.5);
         expect(tugShare(side(1, 1, 50, 100), side(1, 1, 100, 100))).toBeCloseTo(1 / 3);
-    });
-
-    it('gives momentum to the side that lost the smaller share of its own HP', () => {
-        const samples: StrengthSample[] = [
-            { turn: 1, red: side(30, 30, 900, 900), blue: side(3, 3, 300, 300) },
-            { turn: 2, red: side(29, 30, 800, 900), blue: side(3, 3, 200, 300) },
-            { turn: 3, red: side(28, 30, 700, 900), blue: side(2, 3, 100, 300) },
-        ];
-        const m = momentum(samples)!;
-        expect(m.leader).toBe('red');
-        expect(m).toMatchObject({ redLost: 200, blueLost: 200, redKos: 2, blueKos: 1, turns: 2 });
-    });
-
-    it('calls it even inside 1% and waits for two samples', () => {
-        expect(momentum([])).toBeNull();
-        const even = momentum([
-            { turn: 1, red: side(1, 1, 100, 100), blue: side(1, 1, 100, 100) },
-            { turn: 2, red: side(1, 1, 100, 100), blue: side(1, 1, 100, 100) },
-        ]);
-        expect(even?.leader).toBeNull();
     });
 });
 

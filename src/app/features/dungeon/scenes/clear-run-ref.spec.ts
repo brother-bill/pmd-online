@@ -44,15 +44,15 @@ async function clearedRunRef(run: DungeonRunService): Promise<UnlockRunRef> {
         collectPartySummary: () => [],
         crashReports: { reportRejection: () => () => undefined },
         dungeonTurnStore: {
-            endReason: () => 'clear', endCause: () => null, inventory: () => [], floorNumber: () => FLOOR,
+            endReason: () => 'clear', endCause: () => null, inventory: () => [], floorNumber: () => FLOOR, belly: () => 100,
             shopTheftValue: () => 0, runMoney: () => 0, unpaidItems: () => [],
         },
         grants: { grant: vi.fn(async () => undefined) },
         crafting: { load: vi.fn(async () => new Set<string>()), learn: vi.fn(async () => []) },
         activeMissions: [], foundMissionItems: new Set(), missionClientSprites: new Map(),
         saveService: {
-            earnMoney: vi.fn(), awardRp: vi.fn(), getMissions: vi.fn(async () => []),
-            returnLootToBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [] })),
+            claimStoryReward: vi.fn(async () => ({ claimed: true, crossed: [] })), getMissions: vi.fn(async () => []),
+            settleRunBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [], moneyLost: 0, rpLost: 0 })),
             unstickAll: vi.fn(async () => 0),
         },
         syncService: { pushSnapshot: vi.fn() },

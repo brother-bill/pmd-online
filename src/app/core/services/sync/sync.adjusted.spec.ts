@@ -95,6 +95,7 @@ describe('SyncService — a push stored clamped (adjusted)', () => {
                         getStorage: async () => state.storage ?? [],
                         getMissions: async () => state.missions ?? [],
                         getSyncExtra: async () => undefined,
+                        finishBagReturns: async () => false,
                         isFreshInstall: async () => false,
                         dropAwayElsewhere: async () => [],
                         importBlob,

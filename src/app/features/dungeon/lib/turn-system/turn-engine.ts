@@ -2732,6 +2732,7 @@ export class TurnEngine implements TurnEngineContext {
                 }));
             }
             this.swappedAllies.clear();
+            this.leaderWalkedSinceAllies = false;
 
             this.atStage('movement-batch');
             if (movementPromises.length > 0) {
@@ -3395,6 +3396,7 @@ export class TurnEngine implements TurnEngineContext {
         // here its strikes are aimed at where we really are.
         this.leaderWarped = false;
         this.leaderVacated = { ...oldPos };
+        this.leaderWalkedSinceAllies = true;
         extendLeaderRoute(this.leaderRouteTiles, oldPos);
         this.breakWallUnder(this.playerAdapter, target);
         // Allies deliberately don't block the leader (we swap with them), so
@@ -11021,6 +11023,20 @@ export class TurnEngine implements TurnEngineContext {
         return this.leaderVacated;
     }
 
+    /** A step of the leader's the partners have not had their turn on yet (`leaderWalked`). */
+    private leaderWalkedSinceAllies = false;
+
+    /**
+     * Did the leader walk, as far as the partner now deciding is concerned?
+     * On a co-op floor his step and the shared round the partners move on
+     * are two passes of the loop, so the flag carries it from one to the
+     * other; on a solo floor the tile he left also covers a fast partner's
+     * extra turns, which come before his next step.
+     */
+    leaderWalked(): boolean {
+        return this.leaderWalkedSinceAllies || this.leaderVacatedTile() !== null;
+    }
+
     /** The leader's walked route on this floor (`leaderRoute`), oldest first. */
     private readonly leaderRouteTiles: GridPosition[] = [];
 
@@ -11407,12 +11423,14 @@ export class TurnEngine implements TurnEngineContext {
      * after the handler has returned.
      *
      * Shut stairs (`stairsGuard`) ask nothing: the log says who has to fall
-     * first, and the step is spent.
+     * first, and the step is spent. The floor banner says it too, because on
+     * a phone on its side the resting log is folded to an icon.
      */
     private async resolveStairsStep(offer: StairsOffer): Promise<boolean> {
         const guard = this.stairsGuard?.();
         if (guard) {
             this.addMessage('dungeon.log.stairs.shut', { name: guard });
+            this.store.showFloorBanner('dungeon.log.stairs.shut', { name: guard.name });
             return false;
         }
         switch (offer.kind) {
@@ -11763,6 +11781,7 @@ export class TurnEngine implements TurnEngineContext {
     private withClaimedPositions(claimed: Set<string>): TurnEngineContext {
         return {
             leaderVacatedTile: () => this.leaderVacatedTile(),
+            leaderWalked: () => this.leaderWalked(),
             leaderRoute: () => this.leaderRoute(),
             followTargetFor: entity => this.followTargetFor(entity),
             getEntityAt: pos => this.getEntityAt(pos),

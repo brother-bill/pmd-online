@@ -210,9 +210,9 @@ export class KitchenClickControl {
 
     /**
      * After a station's walk stopped: once the machine's chef stands still,
-     * use the station if it is in reach, or walk the rest of the way from
-     * where the machine has the chef (twice at most). Nothing new to send
-     * meanwhile: the stop is out.
+     * use the station if it is in reach, or, once the prediction agrees with
+     * it, walk the rest of the way from where the machine has the chef (twice
+     * at most). Nothing new to send meanwhile: the stop is out.
      */
     private settle(kitchen: KitchenLink, nowMs: number): null {
         const settling = this.settling!;
@@ -224,9 +224,15 @@ export class KitchenClickControl {
             return null;
         }
         if (chef.move !== 0) return null;
-        this.settling = null;
         const grid = gridOf(state);
-        if (cellChebyshev(grid, chefCell(grid, chef), settling.target.cell) <= BALANCE.restaurant.reachCells) {
+        const inReach = cellChebyshev(grid, chefCell(grid, chef), settling.target.cell) <= BALANCE.restaurant.reachCells;
+        // Short of it, the walk would steer off a prediction that still counts
+        // the steps from before the stop: it "arrives" at once, unwalked, and a
+        // slow device spent every retry on that in three frames (e2e 2026-12-24).
+        const at = kitchen.ownChef();
+        if (!inReach && at && (at.x !== chef.x || at.y !== chef.y)) return null;
+        this.settling = null;
+        if (inReach) {
             this.note(`use station ${settling.target.cell} from (${chef.x},${chef.y})`);
             this.use(kitchen, settling.target);
         } else if (settling.tries < RETRIES && this.walk.start(grid, chef, settling.target)) {

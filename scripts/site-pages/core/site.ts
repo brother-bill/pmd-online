@@ -38,6 +38,25 @@ export const DEFAULT_SHARE_IMAGE = Object.freeze({
  */
 export const SEARCH_PATH = '/wiki/search/';
 
+/**
+ * The one API prefix a static page may link to: api-time's Discuss route,
+ * `<prefix><kind>/<id>`. A plain GET redirects to the topic's Discord post
+ * and creates the post on the first press, so `check.ts` accepts such a link
+ * only with `rel="nofollow"`, and `public/robots.txt` disallows the prefix.
+ */
+export const API_LINK_PREFIX = '/api/pmd/wiki/discuss/';
+
+/** What a Discuss link can be about. */
+export type DiscussKind = 'move' | 'ability';
+
+/** The Discuss link of a move (`moveAnchor(name)`) or an ability (its id). Draw it with `discussLink` (`discuss-link.ts`). */
+export function discussHref(kind: DiscussKind, id: string): string {
+    return `${API_LINK_PREFIX}${kind}/${id}`;
+}
+
+/** The About page (`pages/about/`), linked from every page's footer. */
+export const ABOUT_PATH = '/about/';
+
 /** The app root (`apps/pmd-online/`). */
 export const APP_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 

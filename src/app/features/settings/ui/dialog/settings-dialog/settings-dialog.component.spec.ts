@@ -593,6 +593,25 @@ describe('Settings Reset chat position and size', () => {
         expect(status()?.textContent?.trim()).toBe('');
     });
 
+    it('the café’s order slips have their own way back beside it, off until they are moved, sized or folded', async () => {
+        await open();
+        const slips = () => document.querySelector<HTMLButtonElement>('button.cafe-slips-reset')!;
+        const said = () => document.querySelector('.cafe-slips-reset-status')?.textContent?.trim();
+        expect(slips().disabled).toBe(true);
+        expect(document.getElementById(slips().getAttribute('aria-describedby')!)?.textContent?.trim()).toBe('story.restaurant.hud.slips.reset.hint');
+        settings.setPanelLayout('cafe-upright', { x: 0.25, y: 0.5, widthEm: 20, heightEm: 8 });
+        settings.setPanelFolded('cafe-rail', true);
+        settings.setChatLayout({ x: 0.25, y: 0.5, widthEm: 34, heightEm: 20 });
+        await stable();
+        slips().click();
+        await stable();
+        expect(settings.panel('cafe-upright')).toEqual({});
+        expect(settings.panel('cafe-rail')).toEqual({});
+        expect(settings.chatLayout(), 'the chat keeps its own').toBeDefined();
+        expect([slips().disabled, said()]).toEqual([true, 'story.restaurant.hud.slips.reset.done']);
+        expect(document.activeElement).toBe(document.querySelector('input[name="pmd-chat-ui"]:checked'));
+    });
+
     it('is not offered while the chat is hidden: there is no panel to put back', async () => {
         await open();
         settings.setChatUi('hide');

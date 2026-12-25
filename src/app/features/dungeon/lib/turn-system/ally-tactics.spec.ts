@@ -13,6 +13,7 @@ import { TurnEngine } from './turn-engine';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
+import { layWildSleep } from './status-engine';
 import { seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { ALLY_TACTICS, DEFAULT_ALLY_TACTIC, allyTacticRules, isAllyTactic } from './ally-tactics';
 import type { AllyTactic } from './ally-tactics';
@@ -129,6 +130,7 @@ function makeBoard(opts: {
         },
         getAllyTactic: (entityId: string) => (entityId === ally.id ? opts.tactic : undefined),
         leaderVacatedTile: () => vacated,
+        leaderWalked: () => vacated !== null,
     } as unknown as TurnEngineContext;
 
     const run = (turns: number): EntityAction => {
@@ -277,6 +279,81 @@ describe('ally tactics — where the ally ends up after four turns', () => {
         });
         const last = board.run(1);
         expect(last.type).toBe('attack');
+    });
+});
+
+/**
+ * The one shot "Let's go together" takes at a foe outside its engagement set
+ * (owner 2026-12-24, docs/audit/partner-physical-special.md §5.2): while the
+ * leader stands, at a foe a move already reaches from the partner's own tile.
+ */
+describe("ally tactics — 'Let's go together' shoots while the leader stands", () => {
+    /** The partner beside the leader with a ten-tile line, the foe seven tiles down it. */
+    const lineBoard = (over: Partial<Parameters<typeof makeBoard>[0]> = {}) => {
+        const board = makeBoard({ tactic: 'together', allyAt: { x: 3, y: 2 }, foeAt: { x: FAR_FOE_X, y: 2 }, ...over });
+        board.ally.moves = ['Tackle', 'Water Pulse'];
+        return board;
+    };
+    const SHOT = { type: 'attack', moveName: 'Water Pulse', direction: 'right' };
+
+    it('uses a move that reaches from its own tile, and does not leave it', () => {
+        const board = lineBoard();
+        expect(board.run(3)).toMatchObject(SHOT);
+        expect(board.ally.position).toEqual({ x: 3, y: 2 });
+    });
+
+    it('follows a leader who walks, and shoots again once he stands', () => {
+        const board = lineBoard({ leaderAt: { x: 4, y: 2 }, allyAt: { x: 5, y: 2 }, minX: -3 });
+        for (let turn = 0; turn < 2; turn++) {
+            const action = board.walkWest();
+            expect(action.type).toBe('move');
+            expect(chebyshev(board.ally.position, board.leader.position)).toBe(1);
+        }
+        expect(board.run(1)).toMatchObject(SHOT);
+    });
+
+    it('takes no step to line a shot up', () => {
+        const board = lineBoard({ foeAt: { x: FAR_FOE_X, y: 3 } });
+        expect(board.run(3).type).toBe('wait');
+        expect(board.ally.position).toEqual({ x: 3, y: 2 });
+    });
+
+    it('fights what is beside it first', () => {
+        const board = lineBoard({ foeAt: { x: 3, y: 3 }, moreFoesAt: [{ x: FAR_FOE_X, y: 2 }] });
+        expect(board.run(1)).toMatchObject({ type: 'attack', direction: 'down' });
+    });
+
+    it('does not shoot through the leader without Gap Prober, and does with it', () => {
+        const at = { leaderAt: { x: 4, y: 2 } };
+        expect(lineBoard(at).run(1).type).toBe('wait');
+        const prober = lineBoard(at);
+        prober.ally.stats.iqSkills = ['Gap Prober'];
+        expect(prober.run(1)).toMatchObject(SHOT);
+    });
+
+    it('leaves a wild Pokémon asleep since the floor began to sleep, and shoots one a move put to sleep', () => {
+        const board = lineBoard();
+        expect(layWildSleep(board.foe)).toBe(true);
+        expect(board.run(1).type).toBe('wait');
+        board.foe.statuses = [{ type: 'sleep', turnsLeft: 3 }];
+        expect(board.run(1)).toMatchObject(SHOT);
+    });
+
+    it('holds where the board cannot say whether he walked', () => {
+        const board = lineBoard();
+        delete (board.context as { leaderWalked?: unknown }).leaderWalked;
+        expect(board.run(1).type).toBe('wait');
+    });
+
+    it('an escort following a teammate, whose steps nobody reports here, holds too', () => {
+        const board = lineBoard();
+        const mate = makeEntity('peer', { x: 2, y: 3 }, { isAlly: true });
+        (board.context as { followTargetFor?: unknown }).followTargetFor = () => mate;
+        expect(board.run(1).type).not.toBe('attack');
+    });
+
+    it('no other order changes: "Avoid trouble" still never attacks', () => {
+        expect(lineBoard({ tactic: 'avoid-trouble' }).run(1).type).toBe('wait');
     });
 });
 

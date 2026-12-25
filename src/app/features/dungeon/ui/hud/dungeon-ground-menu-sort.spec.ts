@@ -47,7 +47,7 @@ function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void) {
         providers: [
             { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: { instant: (key: string) => lookup(key) } },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },

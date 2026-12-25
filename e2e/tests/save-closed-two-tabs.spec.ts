@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { consoleArgs, stopConsoleArgs } from '../helpers/console-args';
 import { test, expect } from '../helpers/fixtures';
 import { openApp } from '../helpers/boot';
 
@@ -37,16 +38,9 @@ function closedPrompt(page: Page) {
     return page.getByRole('alertdialog', { name: 'Your save was closed' });
 }
 
-/** Every console line's arguments, as values, so a tags object can be read. */
-function consoleArgs(page: Page): unknown[][] {
-    const lines: unknown[][] = [];
-    page.on('console', message => {
-        void Promise.all(message.args().map(arg => arg.jsonValue().catch(() => null))).then(args => lines.push(args));
-    });
-    return lines;
-}
-
 test.describe('the save with a second tab open', () => {
+    test.afterEach(stopConsoleArgs);
+
     test('a second tab opening the game leaves the first tab its save', async ({ game }) => {
         await game.skipWithoutAssets();
         const a = game.page;

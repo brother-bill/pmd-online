@@ -9,8 +9,9 @@ import { bossRecruitChance, bossRecruitRoll, type RecruitModifiers } from './pro
 
 /**
  * Who guards the stairs on every tenth floor of the Pit and what it gives
- * (doc 103 §2). Which floors those are is `isPitMiniBossFloor`; standing it up,
- * its fall and the shut stairs are `scenes/pit-mini-boss.ts`.
+ * (doc 103 §2). Which floors those are is `isPitMiniBossFloor`, the arena is
+ * `buildPitMiniArena`, and standing it up, its fall and the shut stairs are
+ * `scenes/pit-mini-boss.ts`.
  *
  * Every answer is a pure function of the run's seeds and the floor number, off
  * streams of their own, so a whole party meets the same one, a reload meets it
@@ -84,16 +85,23 @@ export function pitMiniBossAsks({ runSeed, coatSalt }: PitVisitSeeds, floor: num
 }
 
 /**
- * What each player on the floor gets for it: a revisited story boss's pool
- * (`bossDropItem`, no Reviver Seed) at the floor's dungeon level. Off the
- * visit's coat salt, which a resume keeps and a new run rolls: a reload before
- * the fight ends meets the same item again.
+ * What each player on the floor gets for it: `rolls` draws from a revisited
+ * story boss's pool (`bossDropItem`, no Reviver Seed) at the floor's dungeon
+ * level, two of one item as one stack. Off the visit's coat salt, which a
+ * resume keeps and a new run rolls: a reload before the fight ends meets the
+ * same items again.
  */
-export function pitMiniBossItem(
+export function pitMiniBossItems(
     run: PitVisitSeeds,
     floor: number,
     dungeonLevel: number,
-): { itemId: string; qty: number } {
+    rolls: number = BALANCE.pitMiniBoss.items,
+): { itemId: string; qty: number }[] {
     const draw = mulberry32(mixSeed(mixSeed(mixSeed(run.runSeed, run.coatSalt), ITEM_SALT), floor));
-    return bossDropItem(dungeonLevel, draw(), false);
+    const items = new Map<string, number>();
+    for (let i = 0; i < rolls; i++) {
+        const { itemId, qty } = bossDropItem(dungeonLevel, draw(), false);
+        items.set(itemId, (items.get(itemId) ?? 0) + qty);
+    }
+    return [...items].map(([itemId, qty]) => ({ itemId, qty }));
 }

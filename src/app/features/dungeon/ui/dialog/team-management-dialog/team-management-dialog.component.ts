@@ -112,6 +112,7 @@ import { MoveRankMeterComponent } from '../../../../../shared/components/move-ra
 import { MoveRowComponent } from '../../../../../shared/components/move-row/move-row.component';
 import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
 import type { MoveRowFacts, MoveRowPp } from '../../../../../shared/components/move-row/move-row-label';
+import { WikiMoveButtonComponent } from '../../../../../shared/components/wiki-move-button/wiki-move-button.component';
 import { MoveInfoTipComponent } from '../../../../../shared/components/move-details/move-info-tip.component';
 import { TypeIconComponent } from '../../../../../shared/components/type-icon/type-icon.component';
 import type { TypeName } from '@pkmn/data';
@@ -369,6 +370,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         MoveRankMeterComponent,
         MoveRowComponent,
         MoveInfoTipComponent,
+        WikiMoveButtonComponent,
         TypeIconComponent,
         ItemIconComponent,
     ],
@@ -619,6 +621,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                             }
                         </app-move-row>
                         <app-move-info-tip [move]="mv.name" [points]="mv.points" />
+                        <!-- The wiki, open on this move (doc 101 §8, ticket 13). -->
+                        <app-wiki-move-button [move]="mv.name" [compact]="true" />
                     </li>
                     } @empty {
                     <li>{{ t('story.register.detail.no-moves') }}</li>

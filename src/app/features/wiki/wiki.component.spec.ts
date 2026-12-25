@@ -13,6 +13,7 @@ import { WIKI_MEDIA } from './wiki-media';
 import { WikiVotesService } from './wiki-votes/wiki-votes.service';
 import { searchWiki } from './lib/wiki-search';
 import { WikiMoveLearnersService } from './move-list/move-learners.service';
+import { WikiTeamMovesService } from './move-list/team-moves.service';
 import { PatchNotesService } from './wiki-patch-notes/patch-notes.service';
 import { keyEchoTranslation } from '../../../testing/fakes/translation';
 import { PlantingGuideService } from '../home/services/planting-guide.service';
@@ -479,6 +480,7 @@ describe('WikiComponent', () => {
                     ...stubs,
                     { provide: TranslateService, useValue: { onLangChange: NEVER } },
                     { provide: WikiMoveLearnersService, useValue: { species: async () => [], load: async () => new Map() } },
+                    { provide: WikiTeamMovesService, useValue: { load: async () => null } },
                 ],
             }).compileComponents();
             history.replaceState(null, '', embedded ? '/' : '/wiki#moves?move=flamethrower');

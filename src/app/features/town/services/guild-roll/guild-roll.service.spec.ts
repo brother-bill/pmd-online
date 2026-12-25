@@ -107,6 +107,17 @@ describe('GuildRollService (doc 87 §6)', () => {
         await expect(gone).resolves.toEqual({ ok: false, outcome: 'guild-gone' });
     });
 
+    it('reads the Guild\'s open homes, and an api-time without the route is unavailable', async () => {
+        const home = { owner: card(12, 'Bo'), tier: 1, updatedAt: '2026-12-20T00:00:00.000Z', visibility: 'friends' };
+        const read = service.loadHomes();
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine/homes'), { body: { homes: [home] } });
+        await expect(read).resolves.toEqual({ ok: true, data: { homes: [home] } });
+
+        const missing = service.loadHomes();
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine/homes'), { status: 404, body: { message: 'Cannot GET /pmd/guilds/mine/homes' } });
+        await expect(missing).resolves.toEqual({ ok: false, outcome: 'unavailable' });
+    });
+
     it('an answer this build cannot read is invalid-response, never a guess', async () => {
         const read = service.loadGuild(7);
         answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/7'), { body: { id: 7 } });

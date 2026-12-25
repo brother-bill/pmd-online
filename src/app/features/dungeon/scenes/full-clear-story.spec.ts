@@ -35,7 +35,7 @@ function settlingScene({ endReason = 'clear' as EndReason, raid = false, pit = f
             isStoryRun: () => false, isRaid: () => raid, isPit: () => pit, endRun: vi.fn(),
         },
         progress: { isCleared: () => true },
-        progression: { recordClear: vi.fn() },
+        progression: { recordClear: vi.fn(async () => undefined) },
         townRecords: { recordFoodRestock: vi.fn(async () => undefined) },
         storyDirector: {
             recordFullClear: vi.fn(async (_owned?: () => boolean) => { order.push('full-clear'); }),
@@ -47,7 +47,7 @@ function settlingScene({ endReason = 'clear' as EndReason, raid = false, pit = f
         applyCollapsePenalty: vi.fn(async () => 0),
         collectPartySummary: () => [],
         crashReports: { reportRejection: () => () => undefined },
-        dungeonTurnStore: {
+        dungeonTurnStore: { belly: () => 100,
             endReason: () => endReason, endCause: () => null, inventory: () => [], floorNumber: () => 3,
             shopTheftValue: () => 0, runMoney: () => 0, unpaidItems: () => [],
         },
@@ -55,8 +55,8 @@ function settlingScene({ endReason = 'clear' as EndReason, raid = false, pit = f
         crafting: { load: vi.fn(async () => new Set<string>()), learn: vi.fn(async () => []) },
         activeMissions: [], foundMissionItems: new Set(), missionClientSprites: new Map(),
         saveService: {
-            earnMoney: vi.fn(), awardRp: vi.fn(), getMissions: vi.fn(async () => []),
-            returnLootToBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [] })),
+            claimStoryReward: vi.fn(async () => ({ claimed: true, crossed: [] })), getMissions: vi.fn(async () => []),
+            settleRunBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [], moneyLost: 0, rpLost: 0 })),
             bankToStorage: vi.fn(async () => undefined),
             unstickAll: vi.fn(async () => 0),
         },

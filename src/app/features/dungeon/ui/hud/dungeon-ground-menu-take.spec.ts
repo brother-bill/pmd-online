@@ -74,7 +74,7 @@ function render(arrange: Arrange = {}) {
         providers: [
             { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             // Solo: the Team page lists no online teammates.
             { provide: PARTY_ROSTER, useValue: { isActive: () => false, peers: () => [] } },

@@ -60,7 +60,7 @@ function render(leader: MoveSlotSnapshot[], partner: MoveSlotSnapshot[] = []) {
         providers: [
             { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn(), claimInput: () => () => undefined } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn(), claimInput: () => () => undefined } },
             { provide: PARTY_ROSTER, useValue: { isActive: signal(false), peers: signal([]) } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: translations },

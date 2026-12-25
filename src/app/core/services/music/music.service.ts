@@ -1,5 +1,5 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
-import { loopSeam, musicTrackPath } from '../../../shared/config/music-registry';
+import { loopPoint, loopSeam, musicTrackPath } from '../../../shared/config/music-registry';
 import type { LoopSeam } from '../../../shared/config/music-registry';
 import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
@@ -7,6 +7,7 @@ import type { MediaVolume } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { isAutoplayBlocked, settleWithin } from '../../boot/boot-sequence';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { LoopJoin } from './loop-join';
 
 /**
  * Streaming background-music player for the R2 CDN soundtrack
@@ -34,12 +35,16 @@ import { BALANCE } from '../../../shared/config/balance.config';
  * something newer replaces it, or it fails for a reason a gesture cannot
  * fix (a load or decode error). Only an autoplay refusal ever parks.
  *
- * Loop seams: a track whose file cannot loop on its own (`loopSeam`, the
- * owner's two originals) still loops natively, and on top of that a second
- * element is warmed and started just before the seam while the ending pass
- * fades out (`BALANCE.musicLoop`). The native loop stays the fallback: a seam
- * timer that fires late (a throttled background tab) finds the pass already
- * wrapped and leaves it alone, so a seam is never worse than a plain loop.
+ * Loops: the library's files are soundtrack rips, not loops. Nearly every one
+ * goes round inside its file (`loopPoint`, `LoopJoin`): the next pass runs
+ * muted on a second element until it is on the same music as the playing one,
+ * and the two trade places. A track with nowhere to do that starts over from
+ * its top under its own ending (`loopSeam`, the owner's two originals among
+ * them): a second element is warmed and started just before the seam while the
+ * ending pass fades out. Both sit on top of the native loop, which stays the
+ * fallback: a timer that fires late (a throttled background tab) finds the
+ * pass already wrapped and leaves it alone, so neither is ever worse than a
+ * plain loop. Numbers: `BALANCE.musicLoop`.
  */
 /**
  * Every BGM's level before the player's master × music gain. Exported because
@@ -90,6 +95,8 @@ export class MusicService {
     private syncedTrack: string | null = null;
     /** The loop seam being watched on the playing element, if its track has one. */
     private seam: SeamWatch | null = null;
+    /** The next pass of a track that loops inside its file, lining up muted behind the playing one. */
+    private join: LoopJoin | null = null;
 
     /** Baseline BGM level before the user's master/music gains apply. */
     private static readonly BASE_VOLUME = MUSIC_BASE_VOLUME;
@@ -490,13 +497,30 @@ export class MusicService {
         this.play(track, { fadeInMs: fadeMs });
     }
 
-    // ─── loop seams (`loopSeam`, `BALANCE.musicLoop`) ───
+    // ─── loop seams (`loopPoint`, `loopSeam`, `BALANCE.musicLoop`) ───
 
-    /** Watch `el`'s position for its track's seam, when the track has one and loops. */
+    /** Watch `el`'s position for its track's loop point or seam, when the track has one and loops. */
     private armSeam(el: HTMLAudioElement, track: string): void {
         this.disarmSeam();
+        if (!el.loop || this.audio !== el) return;
+        const point = loopPoint(track);
+        if (point) {
+            this.join = new LoopJoin(el, point, {
+                element: () => this.element(track),
+                mute: next => {
+                    const level = this.levelOf(next);
+                    level.set(0);
+                    // A routed level is the graph's to keep, and its `heard` lags a
+                    // write by a render quantum; off the graph, iOS ignores the write.
+                    return level.routed || level.heard === 0;
+                },
+                joined: next => this.tradePasses(el, next, track),
+                drop: next => this.silence(next),
+            });
+            return;
+        }
         const seam = loopSeam(track);
-        if (!seam || !el.loop || this.audio !== el) return;
+        if (!seam) return;
         const watch: SeamWatch = { el, track, seam, next: null, timer: null, stop: () => undefined };
         const onTime = () => this.nearSeam(watch);
         el.addEventListener('timeupdate', onTime);
@@ -504,8 +528,22 @@ export class MusicService {
         this.seam = watch;
     }
 
+    /** At a loop point: the lined-up pass comes up as the playing one goes down, both on the same music. */
+    private tradePasses(old: HTMLAudioElement, next: HTMLAudioElement, track: string): void {
+        const { crossfadeMs } = BALANCE.musicLoop.points;
+        this.join = null;
+        old.loop = false;
+        this.levelOf(old).cancel();
+        void this.fadeOutAndStop(old, crossfadeMs);
+        this.audio = next;
+        this.fadeIn(next, crossfadeMs);
+        this.armSeam(next, track);
+    }
+
     /** Stop watching, and let go of a warmed next pass nobody started. */
     private disarmSeam(): void {
+        this.join?.stop();
+        this.join = null;
         const watch = this.seam;
         if (!watch) return;
         this.seam = null;

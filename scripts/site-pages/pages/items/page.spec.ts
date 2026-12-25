@@ -16,7 +16,8 @@ import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { spaLinkTargets } from '../../core/site.ts';
 import { pages as aboutPages } from '../about/page.ts';
 import { pages as contentsPages } from '../contents/page.ts';
-import { pages as movePages } from '../moves/page.ts';
+import { pages as ownMovePages } from '../move/page.ts';
+import { movePath, pages as movePages } from '../moves/page.ts';
 import { pages as sectionPages, sectionPath } from '../wiki-sections/page.ts';
 import {
     ASSET_BASE,
@@ -33,7 +34,7 @@ import {
 } from './page.ts';
 
 const spa = await spaLinkTargets();
-const all = [...aboutPages(), ...contentsPages(), ...sectionPages(), ...movePages(), ...pages()];
+const all = [...aboutPages(), ...contentsPages(), ...sectionPages(), ...movePages(), ...(await ownMovePages()), ...pages()];
 const site = createSiteContext(all, spa);
 const docs = new Map(pages().map(page => [page.path, parseHtml(renderPage(page, site, { stylesheet: '/s.css' }))]));
 const text = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -122,11 +123,10 @@ test('each row is anchored by the item id and shows its name and describeItem, w
     }
 });
 
-test('each TM links its move, once, to the row of that move on its type’s page; no other item has a move link', () => {
-    const typeDocs = new Map(movePages().map(page => [page.path, parseHtml(renderPage(page, site, { stylesheet: '/s.css' }))]));
+test('each TM links its move, once, to that move’s own page; no other item has a move link', () => {
     let tms = 0;
     for (const item of nonFurniture) {
-        const links = [...rowOf(item.id).querySelectorAll('a[href^="/wiki/moves/"]')];
+        const links = [...rowOf(item.id).querySelectorAll('a[href^="/wiki/move"]')];
         if (item.effect.kind !== 'teach-move') {
             assert.equal(links.length, 0, item.id);
             continue;
@@ -134,8 +134,9 @@ test('each TM links its move, once, to the row of that move on its type’s page
         tms++;
         assert.equal(links.length, 1, item.id);
         assert.equal(text(links[0]), item.effect.move);
-        const [path, id] = links[0].getAttribute('href')!.split('#');
-        assert.equal(text(typeDocs.get(path)?.getElementById(id)?.querySelector('th')), item.effect.move, item.id);
+        const href = links[0].getAttribute('href')!;
+        assert.equal(href, movePath({ name: item.effect.move }), item.id);
+        assert.equal(site.page(href)?.h1, item.effect.move, item.id);
     }
     assert.equal(tms, items.filter(item => item.category === 'tm').length);
     assert.ok(tms > 100, `${tms} TMs`);

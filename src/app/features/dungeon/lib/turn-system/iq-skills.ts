@@ -42,7 +42,8 @@ import { exclusivePpSaver } from '../exclusive/exclusive-mechanics';
  * (Efficiency Expert, Exp. Go-Getter, Weak-Type Picker, Dedicated Traveler,
  * Trap Avoider + Lava Evader — movement-only hazard-avoid overlay, Escapist —
  * low-HP retreat); throwing in item-use-handler (Power Pitcher, Pierce Hurler,
- * Gap Prober, Item Catcher — catches any throw it is the first body for);
+ * Gap Prober, which RangeResolver reads for a line move too, Item Catcher —
+ * catches any throw it is the first body for);
  * items (Nature Gifter — the leader's eaten berry or seed reaches the allies
  * who need it, Item Master — an ally uses its own held item, a held Reviver
  * Seed included; Collector — a KO may leave a tier-1 deposit box, in
@@ -585,7 +586,7 @@ export function iqPierceHurler(entity: DungeonEntity): boolean {
     return active(entity, 'Pierce Hurler');
 }
 
-/** Gap Prober — the holder's thrown items pass over allies to reach foes. */
+/** Gap Prober — the holder's thrown items and line moves pass over allies to reach foes. */
 export function iqGapProber(entity: DungeonEntity): boolean {
     return active(entity, 'Gap Prober');
 }

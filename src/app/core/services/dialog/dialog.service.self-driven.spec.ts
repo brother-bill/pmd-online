@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadInputDevice, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -129,6 +129,10 @@ describe('DialogService — a self-driven claim', () => {
         buttons.next({ action: PAD.CANCEL, type: 'down' });
         expect(cancel).toHaveBeenCalledOnce();
     });
+
+    const padEvent = (action: string, button: number) =>
+        ({ action, type: 'down' as const, button, device: LibGamepadInputDevice.GAMEPAD, timestamp: 0 });
+
     /**
      * `handledPadPress`: the dialog layer subscribes to the pad first and
      * CDK closes synchronously, so the B that closes a dialog reaches an
@@ -136,22 +140,24 @@ describe('DialogService — a self-driven claim', () => {
      * tell "B closed the dialog" from "B, for me" (the home editor's
      * Controls, owner 2026-10-07).
      */
-    it('names the pad press it acted on, and only that one', () => {
+    it('names the pad press it acted on, by its button: each action on the button gets an event of its own', async () => {
         const { cancel } = claim(false);
-        const press = { action: PAD.CANCEL, type: 'down' as const };
-        buttons.next(press);
+        buttons.next(padEvent(PAD.CANCEL, LibGamepadButton.B));
         expect(cancel).toHaveBeenCalledOnce();
-        expect(service.handledPadPress(press)).toBe(true);
-        expect(service.handledPadPress({ action: PAD.CANCEL, type: 'down' })).toBe(false);
+        expect(service.handledPadPress(padEvent('overlayBack', LibGamepadButton.B))).toBe(true);
+        expect(service.handledPadPress(padEvent('overlayConfirm', LibGamepadButton.A))).toBe(false);
+        // The next press of the same button is nobody's yet.
+        await Promise.resolve();
+        expect(service.handledPadPress(padEvent('overlayBack', LibGamepadButton.B))).toBe(false);
     });
 
     it('does not claim a press it stood down for (a self-driven surface, or nothing up)', () => {
         const { release } = claim(true);
-        const forSurface = { action: PAD.CANCEL, type: 'down' as const };
+        const forSurface = padEvent(PAD.CANCEL, LibGamepadButton.B);
         buttons.next(forSurface);
         expect(service.handledPadPress(forSurface)).toBe(false);
         release();
-        const forNobody = { action: PAD.CANCEL, type: 'down' as const };
+        const forNobody = padEvent(PAD.CANCEL, LibGamepadButton.B);
         buttons.next(forNobody);
         expect(service.handledPadPress(forNobody)).toBe(false);
     });

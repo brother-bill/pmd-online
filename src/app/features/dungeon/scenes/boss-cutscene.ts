@@ -73,6 +73,8 @@ export interface BossCutsceneContext {
     say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
     /** Spawn the lone (non-combat) boss at a grid tile, facing down. */
     spawnLoneBoss(pos: GridPosition): Promise<CutsceneActor | null>;
+    /** The guardian has just come into view (a trial of the Pit shouts here). Nobody waits for it. */
+    bossRevealed?(lone: CutsceneActor | null): void;
     /** Place the golden treasure chest sprite at a grid tile. */
     placeGoldenChest(pos: GridPosition): Promise<{ destroy(): void } | null>;
     /**
@@ -328,6 +330,7 @@ export async function playBossIntro(
     await director.fadeFromWhite(500);
     // The reveal beat (`boss-reveal.ts`): the "!" over the guardian itself.
     await playRevealBeat(ctx, lone, TEMPLATE_REVEAL_CUE);
+    ctx.bossRevealed?.(lone);
 
     await ctx.say([
         boss(line('intro.1'), undefined, bossName),

@@ -123,8 +123,8 @@ export interface PitMiniBossRule {
 }
 
 /**
- * Whether a mini boss guards the stairs of Pit floor `floor` (doc 103 §2.1):
- * every multiple of `intervalFloors` that is not a trial, however deep.
+ * Whether Pit floor `floor` is a mini boss's arena (doc 103 §2.1): every
+ * multiple of `intervalFloors` that is not a trial, however deep.
  */
 export function isPitMiniBossFloor(floor: number, rule: PitMiniBossRule = BALANCE.pitMiniBoss): boolean {
     return rule.enabled && floor > 0 && floor % rule.intervalFloors === 0 && !isPitBossFloor(floor);
@@ -135,7 +135,7 @@ export function pitMiniBossLevel(floor: number): number {
     return Math.min(MAX_LEVEL, pitEnemyLevel(floor) + BALANCE.pitMiniBoss.levelBonus);
 }
 
-/** A floor with a boss of its own, a trial or a mini boss: never a rest floor, and never stocked twice over. */
+/** A floor with a boss of its own, a trial or a mini boss: never a rest floor, and no wild Pokémon on it. */
 function hasPitBoss(floor: number, mini: PitMiniBossRule): boolean {
     return isPitBossFloor(floor) || isPitMiniBossFloor(floor, mini);
 }
@@ -174,6 +174,34 @@ export function isPitRestFloor(
     return pitRestFloorsTo(runSeed, floor, rule, mini).at(-1) === floor;
 }
 
+/**
+ * Which stretch of `every` floors `floor` is in: 0 for 1 to 100, 1 for 101 to
+ * 200, without end. Each stretch but the first has one restock floor, so two
+ * floors of one stretch are one restock.
+ */
+export function pitRestockStretch(floor: number, every: number = BALANCE.pitRest.restockEveryFloors): number {
+    return Math.floor((floor - 1) / every);
+}
+
+/**
+ * Whether Pit floor `floor` is where a player refills from storage (doc 104
+ * §6): the first rest floor after every `every`th floor, however deep. With
+ * the shipped gaps that is 1 to 24 floors after the hundred. Pure in the seed
+ * and the floor, like `isPitRestFloor`, so everybody agrees with nothing sent.
+ */
+export function isPitRestockFloor(
+    runSeed: number,
+    floor: number,
+    every: number = BALANCE.pitRest.restockEveryFloors,
+    rule: PitRestRule = BALANCE.pitRest,
+    mini: PitMiniBossRule = BALANCE.pitMiniBoss,
+): boolean {
+    const stretch = pitRestockStretch(floor, every);
+    if (stretch < 1) return false;
+    const rests = pitRestFloorsTo(runSeed, floor, rule, mini);
+    return rests.at(-1) === floor && pitRestockStretch(rests.at(-2) ?? 0, every) < stretch;
+}
+
 /** Every rest floor of a run from the top down to `floor`, `floor` included. */
 function pitRestFloorsTo(runSeed: number, floor: number, rule: PitRestRule, mini: PitMiniBossRule): number[] {
     const rests: number[] = [];
@@ -203,9 +231,8 @@ function pitRestFloorsTo(runSeed: number, floor: number, rule: PitRestRule, mini
  * other. A rest floor is a floor of depth with no fight on it, so its foes
  * wait on the next one; without them the same teams got 3 to 5 floors deeper
  * (`pnpm sim:pit`, 2026-12-22), and the owner's rule is that rest floors must
- * not make the Pit easier. A trial between the two has only its boss, and a
- * mini boss's floor has it on top of its own foes, so the floor below takes
- * them.
+ * not make the Pit easier. A trial or a mini boss between the two has only
+ * its boss on it, so the floor below takes them.
  */
 export function pitFoeScale(
     runSeed: number,
@@ -226,10 +253,10 @@ export interface PitSegmentSlot {
 
 /**
  * The slot `pitFloorInBand` reads a Pit floor's spawn bands at. A segment with
- * no rest floor is its PIT_SEGMENT_FLOORS floors, as ever. One with a rest
- * floor lays its bands onto the floors that have wild Pokémon on them, so
- * every band still lands on one; a trial or rest floor itself reads the
- * nearest fighting floor above it.
+ * neither a rest floor nor a mini boss's is its PIT_SEGMENT_FLOORS floors, as
+ * ever. One with either lays its bands onto the floors that have wild Pokémon
+ * on them, so every band still lands on one; a floor without any reads the
+ * nearest fighting floor above it, which is where a mini boss comes from.
  */
 export function pitSegmentSlot(
     runSeed: number,
@@ -240,9 +267,9 @@ export function pitSegmentSlot(
     const at = pitSegmentFloor(floor);
     const start = Math.max(1, Math.floor(floor)) - at + 1;
     const floors = Array.from({ length: PIT_SEGMENT_FLOORS }, (_, i) => start + i);
-    const resting = floors.filter(f => isPitRestFloor(runSeed, f, rule, mini));
-    if (resting.length === 0) return { at, of: PIT_SEGMENT_FLOORS };
-    const fighting = floors.filter(f => !resting.includes(f) && !isPitBossFloor(f));
+    const quiet = floors.filter(f => isPitRestFloor(runSeed, f, rule, mini) || isPitMiniBossFloor(f, mini));
+    if (quiet.length === 0) return { at, of: PIT_SEGMENT_FLOORS };
+    const fighting = floors.filter(f => !quiet.includes(f) && !isPitBossFloor(f));
     if (fighting.length === 0) return { at, of: PIT_SEGMENT_FLOORS };
     return { at: Math.max(1, fighting.filter(f => f <= floor).length), of: fighting.length };
 }

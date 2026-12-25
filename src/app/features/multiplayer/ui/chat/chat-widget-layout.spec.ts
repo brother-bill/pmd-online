@@ -21,7 +21,7 @@ import { HUD_OBSTACLE_ATTR } from '../../../../shared/lib/hud-obstacle/hud-obsta
 import { NO_INSETS, type NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
 import { ChatWidgetComponent } from './chat-widget.component';
-import { layoutToRect, movedRect, resizedRect, type PanelFrame } from './chat-panel-geometry';
+import { layoutToRect, movedRect, resizedRect, type PanelFrame } from '../../../../shared/lib/floating-panel/panel-geometry';
 // Loaded while the file is collected, as chat-widget.component.spec does:
 // the widget imports this dialog lazily.
 import '../dialog/party-dialog/party-dialog.component';

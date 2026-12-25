@@ -231,6 +231,21 @@ emblem.
 **Size:** M. **Server:** yes, one route: the open homes of my guild.
 **Migration:** no, since the week's number picks the turn.
 
+**As built (game half, 2026-12-25; [pictures](previews/guild-homes/README.md)):**
+
+- The hall's banner says "Home of the week: Kit" and opens the Guild's own
+  card, where Visit home stands beside Kit's name with the other open homes
+  below. Until the homes are known the banner says the Guild's name.
+- Only homes open to **everyone** take a turn, so every member is shown the
+  same home. A friends-only home is in the list for its owner's friends and
+  never has the week. A closed home is not mentioned.
+- The homes keep one fixed order and the week's number picks from it. With
+  two or more open it is another home each week. A door opened or shut in the
+  middle of a week can move the turn, because nothing is stored.
+- In your own week it says so, with nothing to visit.
+- "Changed since your last visit" is remembered on the device, from visits
+  that set out from a guildmate's card or this list.
+
 ### 7. Guild night
 
 **What a member sees and does.** The leader or an officer picks one evening
@@ -288,7 +303,7 @@ The owner approved all of these on 2026-12-24.
 - #7813, #7808 (idea 3; after Friends chat, #7144): a Guild channel, and who is around.
 - #7804, #7805 (idea 4): guildmates' calls for help first.
 - #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town.
-- #7814 (idea 6): the home of the week.
+- #7814 (idea 6): the home of the week. The game half is built. It shows nothing until api-time answers `GET /pmd/guilds/mine/homes`, and the banner at the home's gate waits for the 3D homes work.
 - #7810 (idea 7; one migration): Guild night.
 - #7811 (idea 8): the Guild's book.
 - #7802, #7812 (§3): the four small repairs.

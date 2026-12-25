@@ -227,6 +227,7 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
                         getStorage: () => Promise.resolve(state.storage),
                         getMissions: () => Promise.resolve(state.missions),
                         getSyncExtra: () => Promise.resolve(undefined),
+                        finishBagReturns: async () => false,
                         isFreshInstall: () => Promise.resolve(!state.profile.quizCompletedAt && state.roster.length === 0),
                         mergeTownPlaytime: () => Promise.resolve(),
                         importBlob: (next: PmdSaveBlob): Promise<ImportBlobResult> => {

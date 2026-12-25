@@ -65,7 +65,7 @@ function render(
         providers: [
             { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => dialogUp } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => dialogUp, handledPadPress: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: PARTY_ROSTER, useValue: { isActive: () => false, peers: () => [] } },
             {

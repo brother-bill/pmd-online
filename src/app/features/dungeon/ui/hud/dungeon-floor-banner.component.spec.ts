@@ -74,6 +74,14 @@ describe('the floor banner (doc 30 §1.3)', () => {
         expect(banner()!.textContent?.trim()).toBe('The wind blew you out of the dungeon!');
     });
 
+    it('says who keeps the stairs shut, in the log\'s own words (doc 103 §7)', () => {
+        const { store, fixture, banner } = render();
+        store.showFloorBanner('dungeon.log.stairs.shut', { name: 'Dwebble' });
+        fixture.detectChanges();
+        expect(banner()!.textContent?.trim()).toBe('The stairs are shut until Dwebble is beaten.');
+        expect(banner()!.getAttribute('aria-label')).toBeNull();
+    });
+
     it('lets the line go again once its hold is up', () => {
         vi.useFakeTimers();
         const { store, fixture, banner } = render();

@@ -46,7 +46,7 @@ function render({ items = ['oran_berry', 'escape_orb'] }: { items?: string[] } =
         providers: [
             { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => dialogOpen.value } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => dialogOpen.value, handledPadPress: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: { instant: (key: string) => lookup(key) } },
             { provide: LibGamepadService, useValue: gamepad },

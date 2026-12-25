@@ -1713,23 +1713,20 @@ export class ColosseumScene extends BaseScene {
             const turnLimit = colosseumTurnLimit(bodies);
             // The run's kit goes on the army (Red), and the log says so at the bell.
             const kitN = exhibition ? 0 : (this.runService.receipt()?.run.kit.length ?? 0);
-            if (kitN > 0) this.hud.appendLog([this.logWriter!.line(0, 'kit', { n: kitN, side: ARMY }, ARMY)]);
+            if (kitN > 0) this.hud.appendLog([this.logWriter!.line(0, 'kit', { n: kitN }, ARMY)]);
             const publish = (turn: number) => {
-                const summary = this.presenter!.sideSummary();
                 const watch: ColosseumWatch = {
                     title,
                     turn,
                     turnLimit,
                     backed: staging.backed ?? null,
-                    ...summary,
+                    ...this.presenter!.sideSummary(),
                     speed: this.speed,
                     exhibition,
                 };
                 this.hud.setWatch(watch);
-                return summary;
             };
-            const first = publish(0);
-            this.hud.pushSample({ turn: 0, red: first.red, blue: first.blue });
+            publish(0);
             this.cheer(staging.matchup.bout >= FINAL_ROW ? 1 : 0.6);
             // The Final opens to the whole house on its feet.
             if (staging.matchup.bout >= FINAL_ROW) this.crowd?.emote(CROWD_EMOTES.comeback, this.cameras.main.midPoint.x);
@@ -1757,8 +1754,7 @@ export class ColosseumScene extends BaseScene {
                 },
                 onMoment: m => this.onMoment(m),
                 onTurnPlayed: () => {
-                    const s = publish(lastTurn);
-                    this.hud.pushSample({ turn: lastTurn, red: s.red, blue: s.blue });
+                    publish(lastTurn);
                     pacer.end();
                 },
             });

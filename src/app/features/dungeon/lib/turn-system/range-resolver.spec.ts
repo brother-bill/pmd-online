@@ -400,6 +400,40 @@ describe('RangeResolver targeting', () => {
             ]);
         });
 
+        describe('Gap Prober: a line passes teammates (owner 2026-12-24)', () => {
+            const ids = (found: DungeonEntity[]) => found.map(t => t.id);
+            const shot = (move: string, over: Partial<DungeonEntity['stats']>, kind: 'player' | 'ally' = 'player') => {
+                const user = makeEntity('user', 5, 5, kind);
+                user.stats = { ...user.stats, ...over };
+                const mate = makeEntity('mate', 6, 5, kind === 'player' ? 'ally' : 'player');
+                const context = makeContext([user, mate, makeEntity('second', 7, 5, 'ally'), makeEntity('foe', 8, 5, 'enemy'), makeEntity('behind', 9, 5, 'enemy')]);
+                return {
+                    strike: ids(RangeResolver.findTargetsInRange(user, move, context)),
+                    confused: ids(RangeResolver.findTargetsInRange(user, move, context, true)),
+                    ai: ids(RangeResolver.findAiTargetsInRange(user, move, context)),
+                };
+            };
+
+            it.each(['player', 'ally'] as const)('the %s\'s Flamethrower hits the first foe behind them, confused or not', kind => {
+                expect(shot('Flamethrower', { iq: 170, iqGroup: 'B' }, kind)).toEqual({ strike: ['foe'], confused: ['foe'], ai: ['foe'] });
+            });
+
+            it('needs the skill: too little IQ, the wrong group or the skill switched off stops at the first teammate', () => {
+                for (const stats of [{ iq: 169, iqGroup: 'B' }, { iq: 999, iqGroup: 'A' }, { iq: 999, iqGroup: 'B', iqSkillsOff: ['Gap Prober'] }]) {
+                    expect(shot('Flamethrower', stats)).toEqual({ strike: [], confused: ['mate'], ai: [] });
+                }
+            });
+
+            it('reads a teammate player\'s mirror by the skills on its combat sheet', () => {
+                expect(shot('Flamethrower', { iqSkills: ['Gap Prober'] }).strike).toEqual(['foe']);
+            });
+
+            it('is for lines only: a move for the tile in front and an area are as they were', () => {
+                expect(shot('Tackle', { iq: 999, iqGroup: 'B' }).strike).toEqual([]);
+                expect(shot('Earthquake', { iq: 999, iqGroup: 'B' }).strike).toEqual(shot('Earthquake', {}).strike);
+            });
+        });
+
         describe('a 2-tile move passes its user\'s own side (owner 2026-12-24)', () => {
             const DASHES = ['Quick Attack', 'Vine Whip', 'Thunderclap'];
             const ids = (found: DungeonEntity[]) => found.map(t => t.id);

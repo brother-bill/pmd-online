@@ -12,6 +12,7 @@ import {
     setVirtualPadEnabled,
     setVirtualStick as setPadStick,
 } from '../../../../shared/lib/input/virtual-pad';
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -46,8 +47,10 @@ import {
  *
  * On a dungeon floor the stick is NOTCHED (owner, dec7 review 2026-12-06):
  * its base shows the eight tile directions, and what gameplay reads snaps to
- * the nearest one (`snapStickToNotch`), the knob riding that notch. In town
- * it stays a plain analog stick.
+ * the nearest one (`snapStickToNotch`), the knob riding that notch. A café
+ * chef on a shift walks in the same eight, so it is notched there too
+ * (`TouchDeckService.eightDirections`, owner 2026-12-25). In town it stays a
+ * plain analog stick, because the walker does go any way it points.
  *
  * Settings, Controls can put a D-PAD in the stick's place (player request
  * #7600, `UiSettingsService.touchPad`): the same box, fixed, that a plain tap
@@ -880,8 +883,8 @@ export class TouchControlsComponent {
         return this.trans.instant('touch_controls.y_hold_turn');
     }
 
-    /** On a dungeon floor the stick is notched to the eight tile directions. */
-    protected readonly notched = computed(() => this.dungeon.dungeonActive());
+    /** Where the player walks in eight directions, the stick is notched to them: a dungeon floor, a café shift. */
+    protected readonly notched = computed(() => this.dungeon.dungeonActive() || this.deckState.eightDirections());
     /** The notches, 0 = up, clockwise. */
     protected readonly notches = [0, 1, 2, 3, 4, 5, 6, 7] as const;
     /** The notch the stick sits on, or null at rest or in town. */
@@ -901,6 +904,7 @@ export class TouchControlsComponent {
 
     private readonly documentRef = inject(DOCUMENT);
     private readonly hudDock = inject(HudDockService);
+    private readonly deckState = inject(TouchDeckService);
     /** The controls as last measured; null before the first layout. */
     private readonly controls = signal<TouchDeckControls | null>(null);
     /**

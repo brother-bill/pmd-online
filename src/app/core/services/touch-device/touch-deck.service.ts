@@ -51,6 +51,18 @@ export class TouchDeckService {
     readonly shown = computed(() => this.asked() && !this.held());
     readonly corners = computed(() => this.shown() && !this.touch.isPortraitTouch());
 
+    private readonly eightWay = signal(false);
+    /**
+     * What the player moves off a dungeon floor walks in eight directions
+     * only: a café chef on a shift (`KitchenDir`), so the stick shows its
+     * eight notches as it does on a floor (owner 2026-12-25). The square, the
+     * camps and the café between shifts walk freely and never set it.
+     */
+    readonly eightDirections = this.eightWay.asReadonly();
+    setEightDirections(on: boolean): void {
+        this.eightWay.set(on);
+    }
+
     constructor() {
         effect(() => {
             this.drawn = this.shown();

@@ -150,6 +150,7 @@ function fakeSave() {
             return Promise.resolve(this.state.missions ?? []);
         },
         getSyncExtra: () => Promise.resolve(undefined),
+        finishBagReturns: async () => false,
         isFreshInstall(): Promise<boolean> {
             return Promise.resolve(this.fresh);
         },

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { parseHtml } from './check.ts';
-import { APP_ROOT, DEFAULT_SHARE_IMAGE, FOOTER_NOTICE, SITE_ORIGIN, spaLinkTargets } from './site.ts';
+import { API_LINK_PREFIX, APP_ROOT, DEFAULT_SHARE_IMAGE, discussHref, FOOTER_NOTICE, SITE_ORIGIN, spaLinkTargets } from './site.ts';
 
 test("the default share image is the one src/index.html (#5122) names, at its real size and at least 1200px wide", () => {
     const doc = parseHtml(readFileSync(join(APP_ROOT, 'src/index.html'), 'utf8'));
@@ -34,4 +34,11 @@ test("the game's linkable URLs are the root and the wiki's sections", async () =
     assert.deepEqual(Object.keys(targets), ['/', '/wiki']);
     assert.deepEqual(targets['/'], []);
     assert.ok(targets['/wiki'].includes('items') && targets['/wiki'].includes('features'));
+});
+
+test('a Discuss link is api-time’s route, under the one API prefix, which robots.txt closes to crawlers', () => {
+    assert.equal(discussHref('move', 'flamethrower'), '/api/pmd/wiki/discuss/move/flamethrower');
+    assert.equal(discussHref('ability', 'colorchange'), '/api/pmd/wiki/discuss/ability/colorchange');
+    assert.ok(discussHref('move', 'x').startsWith(API_LINK_PREFIX));
+    assert.ok(readFileSync(join(APP_ROOT, 'public/robots.txt'), 'utf8').split('\n').includes(`Disallow: ${API_LINK_PREFIX}`));
 });

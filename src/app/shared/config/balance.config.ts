@@ -1479,6 +1479,9 @@ export const BALANCE = {
      * - `maxMovePower`: the strongest attack he sells, every strike of a use
      *   added up (`tutorMovePower`); a status move is always for sale.
      * - `roomWidth` / `roomHeight`: the room's footprint, walls included.
+     * - `restockEveryFloors`: the first rest floor after each multiple of this
+     *   lets a player take items out of their own storage, once (doc 104 §6,
+     *   `isPitRestockFloor`). Only while `bagLimits` is on.
      *
      * The Pit is meant to be hard (owner 2026-12-22). `pnpm sim:pit` plays the
      * same teams and seeds with and without these floors: run it again before
@@ -1496,11 +1499,13 @@ export const BALANCE = {
         maxMovePower: 50,
         roomWidth: 11,
         roomHeight: 7,
+        restockEveryFloors: 100,
     },
     /**
-     * The Pit's mini bosses (doc 103 §2 and §3; `isPitMiniBossFloor`): an
-     * ordinary floor with one more Pokémon on it, by the stairs, which stay
-     * shut until it falls.
+     * The Pit's mini bosses (doc 103 §2 and §3; `isPitMiniBossFloor`): a
+     * small arena of its own (`buildPitMiniArena`), in the look of the
+     * dungeon the Pit is wearing there, with the mini boss before the stairs,
+     * which stay shut until it falls.
      *
      * - `enabled`: the launch switch, off until the operator turns it on. Off,
      *   every Pit floor is built as if there were none, and the rest floors
@@ -1515,11 +1520,13 @@ export const BALANCE = {
      *   `bossHpPerExtraMember`.
      * - `strongest`: it is one of this many of the floor's strongest wild
      *   Pokémon (`pitMiniBossSpecies`).
+     * - `items`: how many times each player on the floor draws from its item
+     *   pool (`pitMiniBossItems`), in place of what an ordinary floor has
+     *   lying on it.
+     * - `poke`: the Poké each of them gets with it, into what the run carries.
      *
-     * The HP is the strongest that left a packed team as deep as before, with
-     * an item for every one beaten (doc 103 §3). `PIT_SIM_MINI=1 pnpm sim:pit`
-     * plays the same teams and seeds with and without them: run it again
-     * before changing a number here.
+     * `PIT_SIM_MINI=1 pnpm sim:pit` plays the same teams and seeds with and
+     * without them (doc 103 §3): run it again before changing a number here.
      */
     pitMiniBoss: {
         enabled: false as boolean,
@@ -1528,6 +1535,38 @@ export const BALANCE = {
         hpMultiplier: 1.5,
         hpPerExtraMember: 0.5,
         strongest: 3,
+        items: 1,
+        poke: 500,
+    },
+    /**
+     * What every boss of the Pit shouts as the party arrives, a mini boss and
+     * a trial's alike (doc 103 §2.4, `pit-boss-shout.ts`), while
+     * `pitMiniBoss.enabled` is on.
+     *
+     * - `holdMs`: how long the bubble stays up. Nobody waits for it.
+     * - `shakeMs`: how long it shakes, easing off to still. Reduced motion
+     *   never shakes it.
+     * - `shakePx` / `shakeStepMs`: the first jolts' size in world px, and the
+     *   time between two.
+     */
+    pitBossShout: {
+        holdMs: 4500,
+        shakeMs: 2500,
+        shakePx: 2,
+        shakeStepMs: 45,
+    },
+    /**
+     * The camera in a mini boss's arena (`arenaZoom`, doc 103 §2.1). It rests
+     * at `dungeonZoom.base` wherever the leader, the mini boss, its name and
+     * the stairs fit between the HUD's top and bottom bars, and pulls back in
+     * `zoomStep`s to `minZoom` at most where they do not (an upright phone).
+     * While the shout's bubble is up it has to fit too, and `zoomEaseMs` is
+     * the ease back in after it (a cut under reduced motion).
+     */
+    pitArenaCamera: {
+        minZoom: 2.5,
+        zoomStep: 0.25,
+        zoomEaseMs: 400,
     },
     /**
      * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
@@ -3010,6 +3049,33 @@ export const BALANCE = {
          * millisecond rather than on the event's cadence.
          */
         armMs: 1_000,
+        /**
+         * A track that loops inside its file (`loopPoint`, 270-odd of them,
+         * measured by `pnpm run measure:music-loops`): the next pass plays
+         * from the top of the file, muted, until it reaches the joining point
+         * just as the playing pass reaches the leaving point, and the two
+         * trade places. Muted from the top and never sought: the library's
+         * MP3s have no seek table, so a seek lands off by up to a frame.
+         */
+        points: {
+            /** The least music played muted before a join, where the file has it: time to start and line up. */
+            leadMs: 2_000,
+            /** The two passes trade places over this long. They are the same music, so nothing dips. */
+            crossfadeMs: 120,
+            /**
+             * The muted pass is corrected when it is further off than this.
+             * Not less: recorded in Chromium (2026-12-24), a pass left alone
+             * lands 1-8 ms off, `currentTime` itself is only good to about
+             * 10 ms, and correcting smaller errors made them larger.
+             */
+            toleranceMs: 12,
+            /** One correction: the muted pass runs fast or slow for this long, then at 1 again. */
+            alignMs: 400,
+            /** Further off than this (the tab slept, the network stalled), it is sought into place instead. */
+            alignMaxMs: 300,
+            /** A piece with an ending starts over under its tail when the ending holds at least this much quiet. */
+            tailMinMs: 350,
+        },
     },
 
     /**
@@ -9018,7 +9084,7 @@ export const BALANCE = {
     chatComposerObstacleGapPx: 16,
     /**
      * The desktop chat moved or resized by its handles (#6128 items 1 and 2,
-     * `chat-panel-geometry.ts`).
+     * `floating-panel/panel-geometry.ts`).
      *
      * - `minWidthEm` / `minHeightEm`: the smallest panel, in the widget's own
      *   `em` (12px times the UI magnification), so it holds the footer (Quick

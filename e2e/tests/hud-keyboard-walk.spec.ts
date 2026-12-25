@@ -72,6 +72,9 @@ const STOP_NAMES: readonly (readonly [string, string])[] = [
     ['chat.keyboard', '.chat-panel .keyboard-toggle'],
     ['chat.send', '.chat-panel .send-btn'],
     ['chat.help', '.chat-panel .help-btn'],
+    // The fixture's save is past Lugia, so entering the square can teach that
+    // statue's recipe, and the notice's OK is a stop while it is up.
+    ['notice.ok', 'app-screen-notice .dismiss'],
     ['dock.unmute', '[data-testid="hud-dock-unmute"]'],
     ['dock.friends', '[data-testid="hub-dock-friends"]'],
     ['party.status', 'app-party-sidebar .status-btn'],
@@ -245,6 +248,13 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
         // Escape on the log hands the game its keys back: chat rests,
         // nothing in the panel keeps focus, and the same press does not
         // also open the town menu.
+        // A notice on screen hears Escape first, wherever focus is, and the
+        // fixture's save can raise one here: it is closed before the press.
+        const notice = page.locator('app-screen-notice .dismiss');
+        await expect(async () => {
+            if (await notice.isVisible()) await notice.click({ timeout: 1000 });
+            await expect(notice).toHaveCount(0, { timeout: 500 });
+        }).toPass({ timeout: 15_000 });
         let guard = 0;
         while ((await focused(page)).name !== 'chat.log' && guard++ < 40) await page.keyboard.press('Tab');
         await page.keyboard.press('Escape');

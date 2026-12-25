@@ -287,6 +287,8 @@ export interface BossFloorHost {
      * follow lands on, so the re-armed follow does not jump.
      */
     leaderFollowCenter(zoom?: number, bounds?: boolean): { x: number; y: number } | null;
+    /** The Pit bosses' line, over `body` and in the log (`pit-boss-shout.ts`). */
+    shoutPitBoss(species: string, body: CutsceneActor | null): void;
     initTurnSystem(playerSpawnX: number, playerSpawnY: number, freshEntry?: boolean): Promise<void>;
     advanceFloor(): Promise<void>;
     seedFloorSyncEnemies(): void;
@@ -1003,6 +1005,7 @@ export class BossFloor {
      * floor needs the answer — and forget the last run's encounter.
      */
     beginRun(): void {
+        this.shoutDue = false;
         this.bossVisit = this.decideBossVisit();
         this.bossRewardOwed = this.decideBossRewardOwed();
         this.storyRewardPaid = 0;
@@ -1207,6 +1210,8 @@ export class BossFloor {
         this.host.floorSync.hostCarryEscorts();
         this.host.captureCarryOver();
         this.host.run.enterBossFloor();
+        // By the stairs: somebody who rejoins a party in the arena has heard it
+        this.shoutDue = this.host.run.isPit();
         this.host.bossIntroDone = false;
         this.bossStoryBeat = null;
         this.partySceneNeed = null;
@@ -1241,6 +1246,15 @@ export class BossFloor {
         this.host.followLeader();
 
         await this.host.initTurnSystem(spawn.x, spawn.y, false);
+    }
+
+    /** The trial's guardian has yet to shout at this party (`shoutPitBoss`). */
+    private shoutDue = false;
+
+    private guardianShouts(species: string, lone: CutsceneActor | null): void {
+        if (!this.shoutDue) return;
+        this.shoutDue = false;
+        this.host.shoutPitBoss(species, lone);
     }
 
     /**
@@ -2463,6 +2477,9 @@ export class BossFloor {
                 if (lone) this.actorSpecies.set(lone, def.boss.species);
                 this.bossSceneStaged(lone);
                 return lone;
+            },
+            bossRevealed: lone => {
+                if (isActive()) this.guardianShouts(def.boss.species, lone);
             },
             placeGoldenChest: pos => this.placeGoldenChest(pos),
             // Chest money is run-locked (doc 03): profile-credited only on
