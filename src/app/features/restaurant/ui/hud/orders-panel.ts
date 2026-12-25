@@ -19,8 +19,10 @@ export interface OrdersPanelOptions {
     panel(): HTMLElement | null;
     /** What the panel is positioned in, which it never leaves: the canvas's box, or the HUD's design box. */
     room(): HTMLElement | null;
-    /** What the panel holds, when its height is its content's: the slip is never cut, and folds to its head. Absent for a box that keeps the size it is given. */
+    /** What the panel holds, while its height is its content's: the slip is never cut, and folds to its head. Null (or absent) for a box that keeps the size it is given. */
     content?(): HTMLElement | null;
+    /** The height it opens to when it is first moved folded, `em`: a box given its size by its stylesheet. */
+    fullHeightEm?(): number;
     /** Kept clear at the room's top (the café's bar), in the room's own px. */
     clearTop(): number;
     /** The smallest panel, in its own `em`. */
@@ -47,6 +49,8 @@ export class OrdersPanel {
     /** The room's corner and scale, client px: the design box is drawn scaled. */
     private readonly origin = signal({ left: 0, top: 0, scale: 1 }, { equal: (a, b) => a.left === b.left && a.top === b.top && a.scale === b.scale });
     private drag: PanelDrag | null = null;
+    /** Its corner as a fold was pressed: it stays there, rather than sliding with its new height. */
+    private corner: { readonly left: number; readonly top: number } | null = null;
     private readonly placement: FloatingPanelPlacement;
 
     constructor(private readonly options: OrdersPanelOptions) {
@@ -73,13 +77,25 @@ export class OrdersPanel {
             top: px(rect.top - top),
             width: px(rect.right - rect.left),
             // A slip grows with what it holds; the column is the box it is given.
-            ...(this.options.content ? (this.folded() ? {} : { 'min-height': height }) : { height }),
+            ...(this.folded() && this.options.content ? {} : this.options.content?.() ? { 'min-height': height } : { height }),
         };
     });
 
     /** Find its place again: the slip opened, folded, or the player's choice changed. */
     solve(): void {
-        if (this.options.panel()) this.placement.solve();
+        const panel = this.options.panel();
+        if (!panel) return;
+        const { corner } = this;
+        this.corner = null;
+        const id = this.options.id();
+        const saved = this.options.settings.panel(id).layout;
+        if (corner && saved) {
+            const frame = this.frame(panel);
+            const height = this.height(saved, frame, panel);
+            const next = rectToLayout({ ...corner, right: corner.left + saved.widthEm * frame.emPx, bottom: corner.top + height }, frame);
+            this.options.settings.setPanelLayout(id, { ...saved, x: next.x, y: next.y });
+        }
+        this.placement.solve();
     }
 
     destroy(): void {
@@ -87,6 +103,8 @@ export class OrdersPanel {
     }
 
     toggleFold(): void {
+        const at = this.options.panel()?.getBoundingClientRect();
+        this.corner = at ? { left: at.left, top: at.top } : null;
         this.options.settings.setPanelFolded(this.options.id(), !this.folded());
     }
 
@@ -101,7 +119,7 @@ export class OrdersPanel {
     dragMove({ dx, dy }: LibGameDragDelta, byPointer: boolean): void {
         if (!this.drag) return;
         // Folded, only its width can change: its height is its head's.
-        const up = this.drag.kind === 'resize' && this.options.content && this.folded() ? 0 : dy;
+        const up = this.drag.kind === 'resize' && this.folded() ? 0 : dy;
         this.live.set(this.drag.move(dx, up, byPointer).drawn);
     }
 
@@ -114,7 +132,7 @@ export class OrdersPanel {
             const next = rectToLayout(clampPanelRect(drag.rect, drag.frame), drag.frame);
             const id = this.options.id();
             // A folded slip keeps the height it opens to.
-            const height = this.options.content && this.folded() ? this.options.settings.panel(id).layout?.heightEm : undefined;
+            const height = this.folded() ? (this.options.settings.panel(id).layout?.heightEm ?? this.options.fullHeightEm?.()) : undefined;
             this.options.settings.setPanelLayout(id, { ...next, heightEm: height ?? next.heightEm });
             this.solve();
             this.options.say(drag.kind === 'move' ? 'story.restaurant.hud.slips.moved' : 'story.restaurant.hud.slips.resized');
@@ -147,6 +165,7 @@ export class OrdersPanel {
         this.origin.set({ left: room.left, top: room.top, scale });
         const fontPx = panel && view ? Number.parseFloat(view.getComputedStyle(panel).fontSize) : 0;
         const emPx = (fontPx || 16) * scale;
+        const held = this.held(panel);
         return {
             viewport,
             insets: {
@@ -156,19 +175,24 @@ export class OrdersPanel {
                 bottom: Math.max(0, viewport.height - room.bottom),
             },
             emPx,
-            minSize: { width: min.widthEm * emPx, height: Math.max(min.heightEm * emPx, this.held(panel)) },
+            minSize: { width: min.widthEm * emPx, height: this.folded() && held > 0 ? held : Math.max(min.heightEm * emPx, held) },
         };
+    }
+
+    /** How tall it is drawn at `saved`, client px. */
+    private height(saved: PanelLayout, frame: PanelFrame, panel: HTMLElement): number {
+        const held = this.held(panel);
+        return this.folded() && held > 0 ? held : Math.max(saved.heightEm * frame.emPx, held);
     }
 
     /** The player's layout, or the default place as one; null leaves the panel to its stylesheet. */
     private layout(): PanelLayout | null {
         const saved = this.options.settings.panel(this.options.id()).layout;
         const panel = this.options.panel();
-        if (saved && !this.options.content) return saved;
         if (!panel || (!saved && !this.options.place)) return null;
         const frame = this.frame(panel);
+        if (saved) return { ...saved, heightEm: this.height(saved, frame, panel) / frame.emPx };
         const held = this.held(panel);
-        if (saved) return { ...saved, heightEm: Math.max(this.folded() ? 0 : saved.heightEm, held / frame.emPx) || saved.heightEm };
         return rectToLayout(this.options.place!(safeViewport(frame.viewport, frame.insets), held, frame.emPx), frame);
     }
 }

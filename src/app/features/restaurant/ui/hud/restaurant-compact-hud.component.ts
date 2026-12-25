@@ -14,6 +14,7 @@ import { resolveIngredientParams } from '../../lib/kitchen/ingredient-text';
 import type { HudText, HudTicket } from './restaurant-hud.model';
 import { RestaurantHudStore } from './restaurant-hud.store';
 import { cafeSlipPlace, OrdersPanel } from './orders-panel';
+import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { OrdersPanelHandlesComponent } from './orders-panel-handles.component';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import type { FloatingPanelId } from '../../../../core/services/ui-settings/panel-prefs';
@@ -53,11 +54,12 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
 @Component({
     selector: 'app-restaurant-compact-hud',
     standalone: true,
-    imports: [LibToolTipDirective, LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, OrdersPanelHandlesComponent, RestaurantTutorialCoachComponent],
+    imports: [LibToolTipDirective, LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, HudIconComponent, OrdersPanelHandlesComponent, RestaurantTutorialCoachComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.up]': 'shown()',
         '[class.two-rows]': 'twoRows()',
+        '[class.deck-corners]': 'deck.corners()',
         '[style.--cafe-bar-h.px]': 'barPx()',
         '[style.--cafe-chip]': 'frameUrl("hud_chip_frame")',
         '[style.--cafe-ticket]': 'frameUrl("hud_ticket_frame")',
@@ -207,6 +209,7 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
                                     [libTooltip]="t({ key: slips.folded() ? 'story.restaurant.hud.slips.unfold' : 'story.restaurant.hud.slips.fold' })" libTooltipPassEscape
                                     (click)="slips.toggleFold()"
                                 >
+                                    <app-hud-icon class="chevron" [name]="slips.folded() ? 'chevron-up' : 'chevron-down'" />
                                     <span class="ticket-dish">
                                         <span class="ticket-table">{{ t({ key: 'story.restaurant.hud.tableShort', params: { table: ticket.table } }) }}</span>
                                         <span>{{ t(ticket.dish) }}</span>
@@ -216,10 +219,10 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
                                     </span>
                                     <span class="patience">
                                         <span class="track"><span class="fill" [class.impatient]="ticket.stage === 1" [class.cross]="ticket.stage === 2" [style.width.%]="ticket.patience"></span></span>
-                                        {{ ticket.seconds }}s · {{ t({ key: patience[ticket.stage].word }) }}
+                                        <span>{{ ticket.seconds }}s<span [class.sr-only]="slips.folded()"> · {{ t({ key: patience[ticket.stage].word }) }}</span></span>
                                     </span>
                                 </button>
-                                <app-orders-panel-handles class="tools" [panel]="slips" />
+                                <app-orders-panel-handles variant="ghost" [panel]="slips" />
                             </div>
                             @if (!slips.folded()) {
                                 <ul class="steps">
@@ -518,12 +521,12 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
                 gap: 0.3em;
             }
             .ticket-head {
-                --slip-tool-w: 40px;
+                --slip-tool-w: 44px;
                 --slip-tool-h: 44px;
                 --slip-tool-icon: 20px;
                 display: flex;
                 align-items: center;
-                gap: 4px;
+                gap: 2px;
             }
             /* The slip's one line, and the press that folds it to that. */
             .ticket-fold {
@@ -531,14 +534,35 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
                 min-width: 0;
                 min-height: 44px;
                 display: grid;
+                grid-template-columns: auto 1fr;
                 align-content: center;
-                gap: 0.2em;
+                align-items: center;
+                justify-items: stretch;
+                gap: 0.2em 0.4em;
                 padding: 0;
+                --hud-icon-size: 1em;
                 color: #282018;
                 font-size: inherit;
                 line-height: 1.1;
                 text-align: left;
                 text-shadow: none;
+            }
+            .chevron {
+                grid-row: 1 / 3;
+            }
+            /* Folded: whose it is, what it is and how long there is, on one line. */
+            .folded .ticket-fold {
+                grid-template-columns: auto minmax(0, 1fr) auto;
+            }
+            .folded .chevron {
+                grid-row: 1;
+            }
+            .folded .track {
+                flex: none;
+                width: 2.2em;
+            }
+            .folded .word {
+                display: none;
             }
             .ticket-dish {
                 display: flex;
@@ -613,6 +637,10 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
             .fill.cross {
                 background: #d85848;
             }
+            /* On its side, START and "!" stand at the foot of the screen: the notice keeps above them. */
+            :host(.deck-corners) .notices {
+                bottom: calc(62px + env(safe-area-inset-bottom));
+            }
             .notices {
                 position: absolute;
                 left: 50%;
@@ -675,7 +703,7 @@ export class RestaurantCompactHudComponent {
     private readonly slip = viewChild<ElementRef<HTMLElement>>('slip');
     private readonly slipContent = viewChild<ElementRef<HTMLElement>>('slipContent');
     private readonly settings = inject(UiSettingsService);
-    private readonly deck = inject(TouchDeckService);
+    protected readonly deck = inject(TouchDeckService);
     protected readonly said = signal('');
     private readonly slipId = computed(() => (this.upright() ? 'cafe-upright' : 'cafe-sideways') as FloatingPanelId);
     /** The open order's slip as a panel the player can move, size and fold. */
@@ -687,8 +715,8 @@ export class RestaurantCompactHudComponent {
         content: () => this.slipContent()?.nativeElement ?? null,
         room: () => this.host.nativeElement,
         // The bar, and the line under it that says what a press does.
-        clearTop: () => this.barPx() + 32,
-        min: { widthEm: 12, heightEm: 2 },
+        clearTop: () => this.barPx() + 2 * Number.parseFloat(getComputedStyle(this.host.nativeElement).fontSize || '12') + 8,
+        min: { widthEm: 16, heightEm: 2 },
         margin: 4,
         place: (bounds, height, emPx) => cafeSlipPlace(bounds, height, emPx, this.upright()),
         say: key => this.said.set(this.t({ key })),

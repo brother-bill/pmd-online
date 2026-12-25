@@ -81,6 +81,52 @@ describe('OrdersPanel', () => {
         panel.destroy();
     });
 
+    it('folds and unfolds in place once it has been moved, and a folded one keeps the height it opens to', () => {
+        const room = box({ left: 0, top: 0, width: 390, height: 780 }, { width: 390, height: 780 });
+        const at = { left: 8, top: 160, width: 184, height: 400 };
+        const column = box(at);
+        const lines = box({ left: 8, top: 160, width: 184, height: 150 });
+        const draw = (panel: OrdersPanel) => {
+            const style = panel.style()!;
+            at.left = Number.parseFloat(style['left']);
+            at.top = Number.parseFloat(style['top']);
+            column.getBoundingClientRect = () => new DOMRect(at.left, at.top, 184, style['height'] ? Number.parseFloat(style['height']) : 150);
+        };
+        const panel: OrdersPanel = new OrdersPanel({
+            settings,
+            document,
+            id: () => 'cafe-rail',
+            panel: () => column,
+            content: () => (panel.folded() ? lines : null),
+            room: () => room,
+            clearTop: () => 152,
+            fullHeightEm: () => 40,
+            min: { widthEm: 11.5, heightEm: 14 },
+            margin: 4,
+            say: key => said.push(key),
+        });
+        panel.dragStart('move');
+        panel.dragMove({ dx: 100, dy: 60 }, true);
+        panel.dragEnd({ committed: true });
+        expect(panel.style()).toEqual({ left: '108px', top: '220px', width: '184px', height: '400px' });
+        draw(panel);
+        panel.toggleFold();
+        panel.solve();
+        expect(panel.style()).toEqual({ left: '108px', top: '220px', width: '184px' });
+        draw(panel);
+        // Folded it goes where the whole column would not fit.
+        panel.dragStart('move');
+        panel.dragMove({ dx: 0, dy: 400 }, true);
+        panel.dragEnd({ committed: true });
+        expect(panel.style()).toMatchObject({ top: '620px' });
+        expect(settings.panel('cafe-rail').layout?.heightEm).toBe(40);
+        draw(panel);
+        panel.toggleFold();
+        panel.solve();
+        expect(panel.style()).toMatchObject({ height: '400px', top: '380px' });
+        panel.destroy();
+    });
+
     it('a drag taken back leaves it where it was', () => {
         const panel = slip();
         panel.solve();

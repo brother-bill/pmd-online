@@ -20,7 +20,7 @@ import type { OrdersPanel } from './orders-panel';
     template: `
         <button
             type="button"
-            libGameBtn variant="secondary" class="handle move"
+            libGameBtn [variant]="variant()" class="handle move"
             libGameDragHandle mode="move"
             [step]="step"
             [largeStep]="largeStep"
@@ -37,7 +37,7 @@ import type { OrdersPanel } from './orders-panel';
         </button>
         <button
             type="button"
-            libGameBtn variant="secondary" class="handle resize"
+            libGameBtn [variant]="variant()" class="handle resize"
             libGameDragHandle mode="resize"
             [step]="step"
             [largeStep]="largeStep"
@@ -68,12 +68,17 @@ import type { OrdersPanel } from './orders-panel';
                 padding: 0;
                 --hud-icon-size: var(--slip-tool-icon, 20px);
             }
+            .handle[data-variant='ghost'] {
+                color: #282018;
+            }
         `,
     ],
 })
 export class OrdersPanelHandlesComponent {
     private readonly trans = inject(TranslationService);
     readonly panel = input.required<OrdersPanel>();
+    /** `ghost` on a phone's slip, whose paper they are drawn on; the everyday button over the room. */
+    readonly variant = input<'secondary' | 'ghost'>('secondary');
     protected readonly step = BALANCE.chatFloat.stepPx;
     protected readonly largeStep = BALANCE.chatFloat.largeStepPx;
     /** A pointer is pressed on a handle, so the drag is a pointer's and not a step's (as the chat tells them apart). */

@@ -45,6 +45,11 @@ import { OrdersPanelHandlesComponent } from './orders-panel-handles.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 
+/** `.orders-column`'s own font size, design px: the `em` its saved size is in. */
+const COLUMN_FONT = 16;
+/** The row of fold, move and resize over the slips, with its gap, design px. */
+const TOOLS_ROW = 44;
+
 /**
  * Spinda's Café's HUD (doc 45 §4.5), in the owner-approved café art
  * (2026-11-06, `docs/design/cafe-art/hud-mockup.png`) — DOM over the
@@ -164,7 +169,8 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
                     </div>
 
                     <!-- The orders, as a panel of the player's own: moved, sized and folded like the chat (owner 2026-12-25). -->
-                    <div #column class="orders-column" [style]="slips.style()">
+                    <div #column class="orders-column" [class.folded]="slips.folded()" [style]="slips.style()">
+                    <div #columnIn class="orders-in">
                     <div class="slip-tools lib-game-focus-strong" role="group" [attr.aria-label]="t({ key: 'story.restaurant.hud.ordersShort' })">
                         <button
                             type="button"
@@ -294,6 +300,7 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
                             <li class="more" aria-hidden="true">+{{ tickets().length - plan().shown }}</li>
                         }
                     </ol>
+                    </div>
                     </div>
                     <p class="sr-only" role="status" aria-live="polite">{{ said() }}</p>
 
@@ -557,10 +564,21 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
                 box-sizing: border-box;
                 width: 184px;
                 height: calc(var(--ui-box-h, 1080px) - 256px);
+                font-size: 16px;
+            }
+            .orders-in {
+                height: 100%;
                 display: flex;
                 flex-direction: column;
                 gap: 4px;
-                font-size: 16px;
+            }
+            /* Folded, it is as tall as its lines, so it can stand anywhere. */
+            .orders-column.folded,
+            .folded > .orders-in {
+                height: auto;
+            }
+            .folded .rail {
+                flex: none;
             }
             .slip-tools {
                 /* 24 real px at least, however small the design box is drawn. */
@@ -909,16 +927,19 @@ export class RestaurantHudComponent {
     private readonly settings = inject(UiSettingsService);
     private readonly assets = inject(AssetService);
     private readonly column = viewChild<ElementRef<HTMLElement>>('column');
+    private readonly columnIn = viewChild<ElementRef<HTMLElement>>('columnIn');
     private readonly rail = viewChild<ElementRef<HTMLElement>>('rail');
     protected readonly said = signal('');
     /** The column of slips as a panel the player can move, size and fold. */
-    protected readonly slips = new OrdersPanel({
+    protected readonly slips: OrdersPanel = new OrdersPanel({
         settings: inject(UiSettingsService),
         document: inject(DOCUMENT),
         id: () => 'cafe-rail',
         panel: () => this.column()?.nativeElement ?? null,
         room: () => (this.column()?.nativeElement.offsetParent as HTMLElement | null) ?? null,
         clearTop: () => 152,
+        content: () => (this.slips.folded() ? (this.columnIn()?.nativeElement ?? null) : null),
+        fullHeightEm: () => this.columnHeight() / COLUMN_FONT,
         min: { widthEm: 11.5, heightEm: 14 },
         margin: 4,
         say: key => this.said.set(this.t({ key })),
@@ -1008,6 +1029,14 @@ export class RestaurantHudComponent {
         destroyRef.onDestroy(() => this.slips.destroy());
     }
 
+    /** How tall the column is unfolded, design px: the player's size, or its stylesheet's. */
+    private columnHeight(): number {
+        const saved = this.settings.panel('cafe-rail').layout;
+        if (saved) return saved.heightEm * COLUMN_FONT;
+        const room = this.column()?.nativeElement.offsetParent?.clientHeight ?? 0;
+        return room > 0 ? room - 256 : RAIL_SIZES.rail + TOOLS_ROW;
+    }
+
     private measure(rail: HTMLElement): void {
         if (rail.clientHeight <= 0) return; // no layout to read (a hidden HUD, jsdom)
         const font = `${getComputedStyle(rail).fontSize} ${rail.clientWidth}`;
@@ -1020,7 +1049,8 @@ export class RestaurantHudComponent {
         };
         const next = {
             font,
-            rail: rail.clientHeight,
+            // Folded, the rail is as tall as its lines: it plans over the height it opens to.
+            rail: this.slips.folded() ? this.columnHeight() - TOOLS_ROW : rail.clientHeight,
             whole: tallest('.ticket:not(.short, .empty, .sr-only)', had.whole),
             short: tallest('.ticket.short:not(.sr-only)', had.short),
         };
