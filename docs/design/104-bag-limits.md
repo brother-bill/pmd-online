@@ -167,42 +167,70 @@ and needs another slot, on a run that uses nothing.
 
 `pnpm sim:pit`'s simulator, 12 strong teams on 5 seeds each (60 runs a row),
 stopped at floor 300, with rest floors on and healed to full. Measured
-2026-12-25 with the tool itself, which reads the limits from §8's table and
-restocks on the real floor (§6). The owner decided on numbers from a one-off
-copy that restocked on the 12th floor after each hundred. They were close:
-every 100 was 94 ± 13 with 9 of 60 runs restocked, every 50 was 116 ± 17, and
-no other average moved by more than 2 floors. The copy's Oran count for the
-last two rows was not written down; 20, the limit, is used here.
+2026-12-25. A slot holds §3's limit, the bag has the last rank's 56 slots, and
+the restock is on the real floor (§6).
 
-| Bag at the start | Average floor | Runs past floor 50 | Past 100 | Past 200 | Reach floor 300 |
+**For the owner: how often should the Pit restock?** Every bag has 20 Oran
+Berries, 20 Sitrus Berries and 10 Max Elixirs, one stack of each. Only the
+Reviver Seeds and the restock change. "Restocked" is how many of the 60 runs got
+as far as one.
+
+| Reviver Seeds at the start | Restock | Average floor | Past 50 | Past 100 | Past 200 | Reach floor 300 | Restocked |
+|---|---|---|---|---|---|---|---|
+| **1 stack** (10) | none | 87 ± 7 | 85% | 33% | 0% | 0% | |
+| | **every 100** | **95 ± 12** | 85% | 33% | 3% | 2% | 11 |
+| | every 75 | 105 ± 14 | 85% | 50% | 5% | 5% | 31 |
+| | every 50 | 122 ± 17 | 85% | 60% | 10% | 7% | 48 |
+| **2 stacks** (20) | none | 104 ± 8 | 87% | 58% | 0% | 0% | |
+| | **every 100** | **131 ± 16** | 87% | 58% | 7% | 7% | 32 |
+| | every 75 | 138 ± 17 | 87% | 72% | 15% | 8% | 43 |
+| | every 50 | 188 ± 23 | 87% | 83% | 48% | 23% | 52 |
+| **3 stacks** (30) | none | 120 ± 9 | 92% | 75% | 5% | 0% | |
+| | **every 100** | **164 ± 19** | 92% | 75% | 23% | 8% | 40 |
+| | every 75 | 185 ± 22 | 92% | 80% | 45% | 18% | 48 |
+| | every 50 | 222 ± 23 | 92% | 90% | 63% | 43% | 54 |
+| **5 stacks** (50) | none | 149 ± 13 | 100% | 87% | 10% | 0% | |
+| | **every 100** | **216 ± 22** | 100% | 87% | 57% | 40% | 47 |
+| | every 75 | 231 ± 22 | 100% | 88% | 67% | 53% | 53 |
+| | every 50 | 254 ± 18 | 100% | 95% | 80% | 62% | 57 |
+
+For scale:
+
+| Bag at the start | Restock | Average floor | Past 100 | Past 200 | Reach floor 300 |
 |---|---|---|---|---|---|
-| Today, 99 each of Oran, Sitrus, Reviver Seed and Max Elixir | 265 or more | 100% | 100% | 87% | 55% |
-| **The proposed limits, no restock** | **86 ± 7** | 83% | 28% | 0% | 0% |
-| **The proposed limits, restock every 100** | **96 ± 14** | 83% | 28% | 5% | 3% |
-| The proposed limits, restock every 50 | 121 ± 17 | 83% | 62% | 8% | 8% |
-| 10 Reviver Seeds, 20 Oran, 10 Sitrus, 5 Max Elixirs, no restock | 69 ± 5 | 78% | 2% | 0% | 0% |
-| 5 Reviver Seeds, 20 Oran, 10 Sitrus, 5 Max Elixirs, no restock | 60 ± 4 | 70% | 0% | 0% | 0% |
+| Today, 99 each of Oran, Sitrus, Reviver Seed and Max Elixir (4 slots) | none | 265 or more | 100% | 87% | 55% |
+| 5 stacks of each of the four (20 slots) | none | 227 ± 14 | 100% | 65% | 10% |
+| 5 stacks of each of the four (20 slots) | every 100 | 274 ± 12 | 100% | 85% | 65% |
 
-The rows, split over four processes (run it once for each `N` from 1 to 4; the
+- **Every stack of Reviver Seeds buys depth.** Without a restock, each one adds
+  about 15 floors to the average.
+- **The restock is worth more to a bigger bag,** because it fills the bag back
+  up to what it set out with. Every 100 floors adds 8 floors to a bag with one
+  stack, 26 with two, 43 with three and 67 with five.
+- **A shorter gap adds most between 75 and 50.** With two or three stacks, going
+  from every 100 to every 75 adds 8 and 21 floors, and from 75 to 50 another 49
+  and 37.
+- **20 slots of supplies and a restock every 100 go as deep as today's 99s.** A
+  player who gives up those slots carries less of everything else home, which
+  the simulator does not count.
+- **What that suggests:** keep every 100. A bag with three stacks already gets
+  further on it (164) than a bag with one stack does on every 50 (122), and
+  every 50 would bring 43% of the runs with three stacks to floor 300. If 100
+  turns out to be too rare, 75 is the smaller step.
+- **Rows that reach floor 300 average more than they say,** since a run stops
+  there.
+- **Read the rows against each other, not as real depths.** The simulator
+  fights well, but it uses no seeds, orbs or thrown items, never retreats,
+  and does not count Belly. The storage it restocks from never runs out. A good
+  player gets deeper.
+
+The rows, split over three processes (run it once for each `N` from 1 to 3; the
 last to finish prints the table):
 
 ```bash
-PIT_SIM_SHARD=N/4 PIT_SIM_SEEDS=5 PIT_SIM_BAGS='today,limits,limits@100,limits@50,reviver_seed=10+oran_berry=20+sitrus_berry=10+max_elixir=5,reviver_seed=5+oran_berry=20+sitrus_berry=10+max_elixir=5' pnpm sim:pit
+S=reviver_seed
+PIT_SIM_SHARD=N/3 PIT_SIM_SEEDS=5 PIT_SIM_BAGS="limits,limits@100,limits@75,limits@50,limits+$S=20,limits+$S=20@100,limits+$S=20@75,limits+$S=20@50,limits+$S=30,limits+$S=30@100,limits+$S=30@75,limits+$S=30@50,limits+$S=50,limits+$S=50@100,limits+$S=50@75,limits+$S=50@50" pnpm sim:pit
 ```
-
-- **The hoard is what makes very deep runs possible.** A bag of 99s takes the
-  same teams about 180 floors further than the proposed limits do.
-- **Reviver Seeds decide it.** Going from 5 to 10 is worth about 10 floors.
-- **A restock at floor 100 only helps those who get there:** 11 of the 60 runs
-  reached it. That was the case for every 50 (Q4). The owner chose 100: the
-  Pit is supposed to be hard.
-- **Read the rows against each other, not as real depths.** The simulator
-  fights well, but it uses no seeds, orbs or thrown items, never retreats,
-  and does not count Belly. A restock fills the bag back up to what it set out
-  with, from a storage that never runs out. A good player gets deeper.
-
-A smaller packed bag (5 Reviver Seeds, 5 Sitrus, 4 Max Elixirs, doc 97's)
-averages floor 51, so the limits still leave plenty to pack for.
 
 ## §6 The Pit restock
 
@@ -460,13 +488,13 @@ rest) are gone. A full bag says what it says today.
 
 **Pictures**, from a test build with the switch on:
 [the town message](previews/104-bag-limits/1-town-message-desktop.jpg),
-[the town Bag](previews/104-bag-limits/2-town-bag-desktop.jpg) and
-[the town Bag on an upright phone](previews/104-bag-limits/3-town-bag-phone.jpg).
+[a bag with two stacks of one item](previews/104-bag-limits/2-bag-two-stacks-desktop.jpg)
+and [a full bag on a floor](previews/104-bag-limits/3-full-bag-floor-desktop.jpg).
 
 **How it reads:**
 
 - The town message is one dialog with a row for each item, for example "Reviver
-  Seed ×89". It comes up before what the player is owed is placed, and only
+  Seed ×15". It comes up before what the player is owed is placed, and only
   when something moved.
 - A bag row's spoken name has the same words: "Reviver Seed, 3, 10 a stack".
 - The town Bag has one row an item, as today, with every copy counted. In a
