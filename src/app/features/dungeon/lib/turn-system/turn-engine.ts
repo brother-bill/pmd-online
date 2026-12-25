@@ -14,7 +14,7 @@ import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { placeRefusal, placeRefusalLogLine, placeSlotIndex } from './place-item';
 import { foeTickLine } from './foe-tick-lines';
 import { waterBeside } from './fishable-water';
-import { abilityTheftRefusal, heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
+import { abilityTheftRefusal, heldTakeRefusal, heldTakeRefusalLogLine, isHelpfulFood, knockOffRefusal } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName, trapIsHazard } from '../../../../shared/config/trap-table';
@@ -49,6 +49,7 @@ import {
     chebyshev,
     deltaToDir,
     dirToDelta,
+    isAdjacent,
     DIRECTION_OFFSETS,
     manhattan,
     ROW_MAJOR_OFFSETS,
@@ -65,6 +66,7 @@ import {
     swapsPastShopkeeper,
 } from './entity-queries';
 import { onPlayerTeam } from './strike-inputs';
+import { noteMoveUsed } from './move-conditions';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStats, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
@@ -78,10 +80,12 @@ import {
     hasStatus,
     countsAsAsleep,
     isAsleep,
+    SLEEP_STATUSES,
     sleepsUntilRoused,
     isBlinded,
     hasDropeye,
     isHealBlocked,
+    isMuzzled,
     isThroatChopped,
     isRooted,
     losesTurnOutright,
@@ -98,6 +102,7 @@ import {
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import type { ShinyCoat } from '../../../../shared/lib/recruit-ask/recruit-ask';
 import {
+    answersAsleep,
     battleFormeDisplayName,
     isBattleFormeOf,
     DEFAULT_PMD_STAT_STAGES,
@@ -119,6 +124,7 @@ import {
     abilityFloorEntryFind,
     abilityFetchesMissedThrow,
     abilityAnchorsItem,
+    abilityBlocksSecondaries,
     applyUnburdenOnItemLoss,
     abilityRegenIntervalScalar,
     abilityResistsWarp,
@@ -199,6 +205,9 @@ import { revealFloorMap } from './reveal-floor-map';
 import { wholeFloorTiles } from './whole-floor-tiles';
 import { addCombatBonus, reformStats } from './entity-stats-factory';
 import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
+import type { HostStrikeDrop } from '../../../multiplayer/lib/host-strike-drop';
+import { isTradeable } from '../../../../shared/lib/items/item-trade';
+import type { MoveHeldItemEffect } from '../../../../shared/lib/pokemon-data/move-rules/mechanics-types';
 import type { SecondaryTerrainKind } from './terrain-traversal';
 import type { DungeonTurnStore, InventoryItem, UnpaidItem } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
@@ -244,7 +253,8 @@ import {
     WEATHER_SETTING_MOVES,
     type FloorConditionType,
 } from './move-support';
-import { activeTerrain, floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
+import { activeTerrain, floorConditionLabel, floorRegenScale, magicRoomActive, terrainBlocksStatus } from './floor-conditions';
+import { isSupportiveEffect } from './item-throw-path';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 import { liveTypes } from './live-types';
 
@@ -552,6 +562,14 @@ interface ExclusiveSeen {
     readonly team: readonly ExclusiveSeenBody[];
 }
 
+/** One strike out of its user's own turn, waiting for the strike that set it off to resolve (`answerTraps`). */
+interface OutOfTurnAnswer {
+    readonly holder: DungeonEntity;
+    readonly moveName: string;
+    /** A sleeper's Snore: the foe that struck it. Absent for a sprung trap. */
+    readonly asleepAt?: DungeonEntity;
+}
+
 export class TurnEngine implements TurnEngineContext {
     private running = false;
     private enemies: DungeonEntity[] = [];
@@ -730,6 +748,13 @@ export class TurnEngine implements TurnEngineContext {
         /** Which shiny of the run this is, so its question is answered once and a resume can ask it again. */
         coat?: ShinyCoat;
     }) => Promise<'party' | 'storage' | null>;
+
+    /**
+     * Only a shiny asks to join (the Pit, doc 03 §3): a plain wild rolls
+     * nothing and draws nothing. It has to be one the floor rolled
+     * (`coat`), so the purple Kecleon, shiny by design, never asks.
+     */
+    onlyShiniesJoin = false;
 
     /**
      * The floor stands and the HUD shows it, and nobody has acted: asked
@@ -1169,11 +1194,12 @@ export class TurnEngine implements TurnEngineContext {
     private readonly dancedThisTurn = new Set<string>();
 
     /**
-     * Shell Trap (doc 83 §3.15): the traps the strike being played has
-     * sprung, each holder with the move that laid its trap, in the order
-     * they went off (`springTrap`, `answerTraps`).
+     * The strikes the strike being played has set off, in that order: the
+     * Shell Traps it sprang (doc 83 §3.15, `springTrap`) and the sleepers
+     * that may answer it with Snore (§3.18, `answerAsleep`). `answerTraps`
+     * plays them.
      */
-    private readonly sprungTraps: { holder: DungeonEntity; moveName: string }[] = [];
+    private readonly sprungTraps: OutOfTurnAnswer[] = [];
 
     /**
      * Core Enforcer (doc 83 §3.11): the bodies that have used a move or the
@@ -1442,6 +1468,15 @@ export class TurnEngine implements TurnEngineContext {
     /** Wild Pokémon holding an item that came out of a player's bag (`wildPickUp`). */
     private readonly carriesGoods = new WeakSet<DungeonEntity>();
 
+    /** Wild Pokémon holding an item they took out of OUR team's hands (`handOver`). */
+    private readonly tookFromTeam = new WeakSet<DungeonEntity>();
+
+    /** Our own held items a foe knocked onto this floor, and where (`gatherKnockedLoose`). */
+    private knockedLoose: { at: GridPosition; itemKey: string }[] = [];
+
+    /** What teammate players' strikes took or knocked loose, until the outcome carries it (`takeHostedItems`). */
+    private hostedItems: { drops: HostStrikeDrop[]; fed: string[] } = { drops: [], fed: [] };
+
     /**
      * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
      * onto the tile; resolves with its index, or null to leave the item.
@@ -1489,6 +1524,12 @@ export class TurnEngine implements TurnEngineContext {
         source: FullBagSource = 'step',
     ): Promise<void> {
         const itemName = getItemDef(itemKey)?.name ?? itemKey;
+        // A bag from before the bag limits may need more slots than it has
+        // (doc 104 §7). One stack out makes no room there, so nothing is asked.
+        if (BALANCE.bagLimits.enabled && this.store.inventorySlots() > this.store.bagCap()) {
+            this.sayLeftForFullBag(itemName, source);
+            return;
+        }
         const asked = this.onFullBagPrompt;
         const index = (await asked?.(itemKey, source)) ?? null;
         if (asked) this.onPlayerInput?.({ kind: 'choice', prompt: 'full-bag', drop: index });
@@ -3118,35 +3159,263 @@ export class TurnEngine implements TurnEngineContext {
         const anchored = !!loser.heldItem && abilityAnchorsItem(loser);
         const refusal = abilityTheftRefusal({ taker, loser, puppet: this.isPuppet(), anchored });
         const itemKey = loser.heldItem;
-        if (refusal === 'anchored' && itemKey) {
-            this.addMessage('dungeon.log.ability.held-on', {
-                name: who(loser),
-                ability: abilityNamed(loser, 'itemAnchor'),
-                item: getItemDef(itemKey)?.name ?? itemKey,
-            });
-        }
+        if (refusal === 'anchored') this.sayHeldOn(loser);
         if (refusal || !itemKey) return false;
-        this.applyHeldStatBonuses(loser, itemKey, -1);
-        loser.heldItem = null;
-        loser.heldItemSticky = false;
-        taker.heldItem = itemKey;
-        this.applyHeldStatBonuses(taker, itemKey, 1);
         this.addMessage('dungeon.log.ability.took-item', {
             name: who(taker),
             ability,
             target: who(loser),
             item: getItemDef(itemKey)?.name ?? itemKey,
         });
-        if (!isEnemy(loser)) EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: loser.id, itemKey });
-        if (!isEnemy(taker)) EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: taker.id, itemKey, returnedItemKey: null });
-        // Unburden: empty hands, quicker feet, on whichever side lost it.
-        if (applyUnburdenOnItemLoss(loser)) {
-            this.addMessage('dungeon.log.ability.unburden', {
-                name: who(loser),
-                ability: abilityNamed(loser, 'unburdenSpeed'),
-            });
-        }
+        this.handOver(loser, taker, itemKey);
         return true;
+    }
+
+    /** Sticky Hold kept the item, whatever reached for it. */
+    private sayHeldOn(holder: DungeonEntity): void {
+        if (!holder.heldItem) return;
+        this.addMessage('dungeon.log.ability.held-on', {
+            name: who(holder),
+            ability: abilityNamed(holder, 'itemAnchor'),
+            item: getItemDef(holder.heldItem)?.name ?? holder.heldItem,
+        });
+    }
+
+    /**
+     * `loser`'s held item goes into `taker`'s empty hands. A team member's
+     * hand is a roster slot, saved at both ends; whose goods a wild now
+     * carries is remembered, for when it falls (`dropCarriedItem`).
+     */
+    private handOver(loser: DungeonEntity, taker: DungeonEntity, itemKey: string): void {
+        const goods = !isEnemy(loser) || this.carriesGoods.has(loser);
+        const ours = !isEnemy(loser);
+        this.emptyHand(loser, itemKey);
+        taker.heldItem = itemKey;
+        taker.heldItemSticky = false;
+        this.applyHeldStatBonuses(taker, itemKey, 1);
+        if (isEnemy(taker)) {
+            if (goods) this.carriesGoods.add(taker);
+            if (ours) this.tookFromTeam.add(taker);
+        } else {
+            EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: taker.id, itemKey, returnedItemKey: null });
+        }
+        this.answerItemLoss(loser);
+    }
+
+    /** `holder` lets go of `itemKey`: its bonus, its roster slot, and what a wild was carrying for whom. */
+    private emptyHand(holder: DungeonEntity, itemKey: string): void {
+        this.applyHeldStatBonuses(holder, itemKey, -1);
+        holder.heldItem = null;
+        holder.heldItemSticky = false;
+        this.carriesGoods.delete(holder);
+        this.tookFromTeam.delete(holder);
+        if (!isEnemy(holder)) EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: holder.id, itemKey });
+    }
+
+    /** Unburden: empty hands, quicker feet, on whichever side lost the item. */
+    private answerItemLoss(loser: DungeonEntity): void {
+        if (!applyUnburdenOnItemLoss(loser)) return;
+        this.addMessage('dungeon.log.ability.unburden', {
+            name: who(loser),
+            ability: abilityNamed(loser, 'unburdenSpeed'),
+        });
+    }
+
+    /**
+     * TurnEngineContext: a move that reaches for its target's item
+     * (`move-rules/held-item.ts`; doc 83 §3.19). The item is in exactly one
+     * place before and after: a hand, a mouth, a floor tile or, for a
+     * teammate player, the one ordered drop the floor host hands it
+     * (`takeHostedItems`). Whatever refuses leaves it where it was. No draws,
+     * but the one that picks a food out of the leader's bag.
+     */
+    moveHeldItem(effect: MoveHeldItemEffect, user: DungeonEntity, target: DungeonEntity): boolean {
+        switch (effect) {
+            case 'steal':
+                return this.stealByMove(user, target);
+            case 'knock':
+                return this.knockOffItem(user, target);
+            case 'eat':
+                return this.eatFromTarget(user, target);
+        }
+    }
+
+    /** Thief and Covet (EoS's `DoMoveTakeaway`): Sticky Hold and Shield Dust keep the item. */
+    private stealByMove(taker: DungeonEntity, loser: DungeonEntity): boolean {
+        const anchored = !!loser.heldItem && abilityAnchorsItem(loser);
+        const refusal = abilityTheftRefusal({ taker, loser, puppet: this.isPuppet(), anchored, peerTakes: true });
+        if (refusal === 'anchored') this.sayHeldOn(loser);
+        const itemKey = loser.heldItem;
+        if (refusal || !itemKey) return false;
+        if (abilityBlocksSecondaries(loser)) {
+            this.addMessage('dungeon.log.ability.shield-dust', {
+                name: who(loser),
+                ability: abilityNamed(loser, 'secondaryImmunity'),
+            });
+            return false;
+        }
+        // A teammate player's hands are its own game's, so the item lands at
+        // its feet and it catches it: laid first, so a floor with no room
+        // for it leaves it with the wild.
+        if (taker.isRemotePeer && !this.layForPeer(loser, itemKey, taker.position, (taker as RemotePeerEntity).peerId)) {
+            return false;
+        }
+        this.addMessage('dungeon.log.combat.stole-item', {
+            name: who(taker),
+            target: who(loser),
+            item: getItemDef(itemKey)?.name ?? itemKey,
+        });
+        if (!taker.isRemotePeer) {
+            this.handOver(loser, taker, itemKey);
+            return true;
+        }
+        this.emptyHand(loser, itemKey);
+        this.answerItemLoss(loser);
+        return true;
+    }
+
+    /**
+     * Lay what a wild held on the host's board for a teammate player's
+     * strike, to be ordered behind that strike (`HostStrikeOutcome.drops`).
+     * False, with nothing moved, when no tile is free, or for goods a trade
+     * refuses, which cannot change hands on the floor either.
+     */
+    private layForPeer(loser: DungeonEntity, itemKey: string, from: GridPosition, catcher?: string): boolean {
+        const goods = this.carriesGoods.has(loser);
+        if (goods && !isTradeable(itemKey)) return false;
+        const at = this.layHostedItem(itemKey, from);
+        if (!at) return false;
+        this.hostedItems.drops.push({
+            at,
+            itemKey,
+            count: 1,
+            ...(catcher !== undefined ? { catcher } : {}),
+            ...(goods ? { goods: true as const } : {}),
+        });
+        return true;
+    }
+
+    /**
+     * Knock Off (EoS): the item flies on past its holder and lands there, or
+     * on the nearest free tile. A teammate player's item is let go on its
+     * own game, when the hit reaches it (`CombatResolver.applyReplicatedHit`).
+     */
+    private knockOffItem(user: DungeonEntity, holder: DungeonEntity): boolean {
+        const itemKey = holder.heldItem;
+        const refusal = knockOffRefusal({
+            user,
+            holder,
+            puppet: this.isPuppet(),
+            ownLeader: holder.id === this.playerAdapter.id,
+            anchored: !!itemKey && abilityAnchorsItem(holder),
+        });
+        if (refusal === 'theirs') return true;
+        if (refusal === 'anchored') this.sayHeldOn(holder);
+        if (refusal || !itemKey) return false;
+        const past = {
+            x: holder.position.x + Math.sign(holder.position.x - user.position.x),
+            y: holder.position.y + Math.sign(holder.position.y - user.position.y),
+        };
+        const from = this.isWalkable(past) ? past : holder.position;
+        const at = this.freeFloorItemTile(from);
+        if (!at) return false;
+        const ours = !isEnemy(holder);
+        const made = !ours && !this.carriesGoods.has(holder);
+        if (user.isRemotePeer && !this.layForPeer(holder, itemKey, at)) return false;
+        this.emptyHand(holder, itemKey);
+        this.addMessage('dungeon.log.combat.knocked-item', {
+            name: who(holder),
+            item: getItemDef(itemKey)?.name ?? itemKey,
+        });
+        if (!user.isRemotePeer) {
+            this.scatterItem(itemKey, at, ours, 1, made);
+            if (ours) this.knockedLoose.push({ at, itemKey });
+        }
+        this.answerItemLoss(holder);
+        return true;
+    }
+
+    /**
+     * Bug Bite and Pluck (EoS's `TryEatItem`): the food in the target's
+     * hand, or, for the leader, one out of the bag it carries. Sticky Hold
+     * guards both, and a muzzled user takes nothing.
+     */
+    private eatFromTarget(eater: DungeonEntity, target: DungeonEntity): boolean {
+        if (this.isPuppet() || target.isRemotePeer || target.isDecoy || eater.isDecoy) return false;
+        if (isEnemy(eater) === isEnemy(target) || eater.stats.hp <= 0) return false;
+        if (isMuzzled(eater) || magicRoomActive(this.getFloorConditions())) return false;
+        const held = target.heldItem;
+        const heldFood = !!held && !target.heldItemSticky && isHelpfulFood(getItemDef(held)) ? held : null;
+        const fromBag = !heldFood && target.id === this.playerAdapter.id;
+        if (!heldFood && !fromBag) return false;
+        if (abilityAnchorsItem(target)) {
+            if (heldFood) this.sayHeldOn(target);
+            return false;
+        }
+        // A teammate player eats on its own game, through the thrown-berry
+        // event, which carries only what works on whoever it hits.
+        const forPeer = eater.isRemotePeer === true;
+        if (forPeer && heldFood) {
+            const def = getItemDef(heldFood);
+            if (!def?.throwable?.applyEffectOnHit || !isSupportiveEffect(def.effect.kind)) return false;
+        }
+        const itemKey = heldFood ?? this.store.dropRandomItem(key => isHelpfulFood(getItemDef(key)));
+        const def = itemKey ? getItemDef(itemKey) : undefined;
+        if (!itemKey || !def) return false;
+        if (heldFood) this.emptyHand(target, itemKey);
+        this.addMessage('dungeon.log.combat.ate-item', { name: who(eater), target: who(target), item: def.name });
+        if (forPeer) this.hostedItems.fed.push(itemKey);
+        else this.itemHandler.eatTaken(def, eater, this);
+        if (heldFood) this.answerItemLoss(target);
+        return true;
+    }
+
+    /**
+     * FLOOR HOST: what a teammate player's strike took or knocked loose
+     * since the last ask, for the outcome that orders it (`HostStrikeOutcome`).
+     */
+    takeHostedItems(): { drops: HostStrikeDrop[]; fed: string[] } {
+        const taken = this.hostedItems;
+        this.hostedItems = { drops: [], fed: [] };
+        return taken;
+    }
+
+    /**
+     * FLOOR HOST: a wild a teammate player's strike felled drops what it
+     * held, laid on our board and ordered behind that strike. Null when it
+     * held nothing, or no tile was free (`removeEntity` then tries again).
+     */
+    dropCarriedForPeer(enemyId: string): (HostStrikeDrop & { line: LogLine }) | null {
+        const fallen = this.findEnemyBody(enemyId);
+        const itemKey = fallen?.heldItem;
+        if (!fallen || !itemKey || !this.layForPeer(fallen, itemKey, fallen.position)) return null;
+        this.emptyHand(fallen, itemKey);
+        const drop = this.hostedItems.drops.pop()!;
+        return { ...drop, line: logLine('dungeon.log.item.dropped-carried', { name: who(fallen), item: indefiniteItem(itemKey) }) };
+    }
+
+    /**
+     * A boss floor ends as its last foe falls, with no turn left to pick
+     * anything up: what a foe knocked out of our hands on it comes back to
+     * the bag. In a party it goes through the ordinary pickup, whose claim
+     * the floor host settles.
+     */
+    private gatherKnockedLoose(): void {
+        for (const { at, itemKey } of this.knockedLoose.splice(0)) {
+            const lying = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
+            if (!lying || lying.pickedUp || lying.itemKey !== itemKey) continue;
+            if (this.puppetEnemyPhase !== undefined) {
+                this.tileHandler.checkTile(this.playerAdapter, at, this);
+            } else if (this.dungeonState.pickUpItem(at.x, at.y)) {
+                this.returnToBag(itemKey);
+            }
+        }
+    }
+
+    /** One of our own items back in the bag, past its limit if need be: it was ours a moment ago. */
+    private returnToBag(itemKey: string): void {
+        this.store.addToInventory(itemKey, 1, { returned: true });
+        this.addMessage('dungeon.log.ability.pickup', { name: who(this.playerAdapter), item: indefiniteItem(itemKey) });
     }
 
     /**
@@ -3222,10 +3491,18 @@ export class TurnEngine implements TurnEngineContext {
     private dropCarriedItem(defeated: DungeonEntity, at: GridPosition): void {
         const itemKey = defeated.heldItem;
         if (!itemKey || !isEnemy(defeated) || this.isPuppet()) return;
+        const ours = this.tookFromTeam.has(defeated);
+        const made = !this.carriesGoods.has(defeated);
         defeated.heldItem = null;
+        // The last foe of a boss floor takes the floor with it, so what it
+        // took from us goes back to the bag, not to a tile nobody can reach.
+        const floorOver = this.annihilationVictory && this.enemies.every(foe => foe === defeated);
         // Off a teammate's drop it is still a player's goods; anything else a
         // foe held is what the floor made.
-        if (!this.scatterItem(itemKey, at, false, 1, !this.carriesGoods.has(defeated))) return;
+        if ((ours && floorOver) || !this.scatterItem(itemKey, at, false, 1, made)) {
+            if (ours) this.returnToBag(itemKey);
+            return;
+        }
         this.addMessage('dungeon.log.item.dropped-carried', { name: who(defeated), item: indefiniteItem(itemKey) });
     }
 
@@ -3809,6 +4086,7 @@ export class TurnEngine implements TurnEngineContext {
             this.playerAdapter.stats.hp -= damage;
             this.addMessage('dungeon.log.belly.starving', { amount: damage });
             this.restorePpFromDamage(this.playerAdapter);
+            CombatResolver.enrageUnreported(this.playerAdapter, this);
 
             if (this.playerAdapter.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
@@ -3838,6 +4116,7 @@ export class TurnEngine implements TurnEngineContext {
                 remainingHp: Math.max(0, this.playerAdapter.stats.hp),
             });
             this.restorePpFromDamage(this.playerAdapter);
+            CombatResolver.enrageUnreported(this.playerAdapter, this);
 
             if (this.playerAdapter.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
@@ -3936,6 +4215,7 @@ export class TurnEngine implements TurnEngineContext {
                 remainingHp: Math.max(0, leader.stats.hp),
             });
             this.restorePpFromDamage(leader);
+            CombatResolver.enrageUnreported(leader, this);
             if (leader.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
             }
@@ -3958,6 +4238,7 @@ export class TurnEngine implements TurnEngineContext {
                 remainingHp: Math.max(0, ally.stats.hp),
             });
             this.restorePpFromDamage(ally);
+            CombatResolver.enrageUnreported(ally, this);
             if (ally.stats.hp <= 0) {
                 ally.stats.hp = 0;
                 this.addMessage('dungeon.log.weather.fainted', { name: who(ally), weather: label });
@@ -4011,6 +4292,7 @@ export class TurnEngine implements TurnEngineContext {
                     remainingHp: Math.max(0, ally.stats.hp),
                 });
                 this.restorePpFromDamage(ally);
+                CombatResolver.enrageUnreported(ally, this);
             }
             // Cud Chew, on the same personal clock as the statuses.
             if (ally.stats.hp > 0 && this.itemHandler.chewCud(ally, this)) moved = true;
@@ -4081,6 +4363,7 @@ export class TurnEngine implements TurnEngineContext {
                 }
                 if (enemyTick.damage > 0) {
                     enemy.stats.hp -= enemyTick.damage;
+                    CombatResolver.enrageUnreported(enemy, this);
                     if (enemy.stats.hp <= 0) {
                         await this.faintOnFloorClock(
                             enemy,
@@ -4123,6 +4406,7 @@ export class TurnEngine implements TurnEngineContext {
             for (const enemy of [...this.enemies]) {
                 if (!chipImmune(enemy, weatherTick) && enemy.stats.hp > 0) {
                     enemy.stats.hp -= chip;
+                    CombatResolver.enrageUnreported(enemy, this);
                     if (enemy.stats.hp <= 0) {
                         await this.faintOnFloorClock(
                             enemy,
@@ -5052,6 +5336,12 @@ export class TurnEngine implements TurnEngineContext {
             deferred,
             ...(struggle ? { struggle } : {}),
         });
+        // Last Resort's record, ours as `lastMoveUsed` is, every link of the
+        // chain we paid for. After the sheet, which tells the host what was
+        // used BEFORE this strike: the host adds each link as it casts it.
+        if (moveName && !struggle) {
+            for (const link of new Set([moveName, ...this.linkedChainFor(playerAction)])) noteMoveUsed(adapter, link);
+        }
         if (!ticket) {
             this.addMessage('dungeon.log.party.strike-lost', { name: who(adapter) });
             await this.awaitAnimation(animDone, 'player-attack');
@@ -5582,6 +5872,7 @@ export class TurnEngine implements TurnEngineContext {
             remainingHp: Math.max(0, target.stats.hp),
         });
         this.restorePpFromDamage(target);
+        CombatResolver.enrageUnreported(target, this);
 
         // A KO here is a combat blow's KO: the leader's seed first, then the
         // faint line and report, and the caller runs the defeat pipeline
@@ -6039,6 +6330,31 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * TurnEngineContext: `attacker` just hurt `sleeper` (Snore, doc 83
+     * §3.18). Noted only: whether it answers is asked once the strike has
+     * resolved (`answerTraps`), because the hit may still wake it. Never on a
+     * party floor, for `trapsSpring`'s reason, and once a strike however many
+     * times it was hit.
+     */
+    answerAsleep(sleeper: DungeonEntity, attacker: DungeonEntity): void {
+        if (!this.trapsSpring() || !isAsleep(sleeper)) return;
+        const moveName = sleeper.moves.find(name => answersAsleep(name));
+        if (!moveName || this.sprungTraps.some(answer => answer.holder === sleeper && answer.asleepAt)) return;
+        this.sprungTraps.push({ holder: sleeper, moveName, asleepAt: attacker });
+    }
+
+    /**
+     * Can `sleeper` answer `foe` with `moveName` now? Still asleep, the foe
+     * still standing beside it, nothing but the sleep taking its turn, and the
+     * move usable (`canEntityUseMove`: its PP, its locks, and a partner's
+     * switched-off moves, which EoS asks too).
+     */
+    private answersInItsSleep(sleeper: DungeonEntity, foe: DungeonEntity, moveName: string): boolean {
+        if (!isAsleep(sleeper) || foe.stats.hp <= 0 || !isAdjacent(sleeper.position, foe.position)) return false;
+        return !losesTurnOutright(sleeper, SLEEP_STATUSES) && this.canEntityUseMove(sleeper.id, moveName);
+    }
+
+    /**
      * Shell Trap (doc 83 §3.15): each sprung trap's holder uses the move that
      * laid it, out of its own turn: a strike through the damage calc, at
      * every foe around it (the move's own `around-1`), with the same flashes,
@@ -6049,17 +6365,34 @@ export class TurnEngine implements TurnEngineContext {
      * frozen, cringing: `losesTurnOutright`, as Dancer reads it), does not,
      * nor does an ally whose blast would hit a calm shopkeeper
      * (`sparesShopkeeper`). Reads no RNG of its own.
+     *
+     * A sleeper's Snore goes the same way (doc 83 §3.18, `answerAsleep`):
+     * asleep, it turns on the foe that struck it and strikes, and stays
+     * asleep. No cast paid for that one, so it pays its own PP.
      */
     private async answerTraps(): Promise<void> {
         while (this.sprungTraps.length > 0) {
-            const { holder, moveName } = this.sprungTraps.shift()!;
+            const { holder, moveName, asleepAt } = this.sprungTraps.shift()!;
             if (!this.running || this.playerAdapter.stats.hp <= 0) {
                 this.sprungTraps.length = 0;
                 return;
             }
-            if (holder.stats.hp <= 0 || losesTurnOutright(holder)) continue;
-            const blast: EntityAction = { type: 'attack', moveName, direction: holder.direction, sprungTrap: true };
+            if (holder.stats.hp <= 0) continue;
+            if (asleepAt ? !this.answersInItsSleep(holder, asleepAt, moveName) : losesTurnOutright(holder)) continue;
+            const direction = asleepAt
+                ? deltaToDir(asleepAt.position.x - holder.position.x, asleepAt.position.y - holder.position.y)
+                : holder.direction;
+            const blast: EntityAction = {
+                type: 'attack',
+                moveName,
+                direction,
+                ...(asleepAt ? { asleep: true } : { sprungTrap: true }),
+            };
             if (this.sparesShopkeeper(holder, blast)) continue;
+            if (asleepAt) {
+                holder.direction = direction;
+                this.payEntityMovePp(holder, blast);
+            }
             const animDone = holder.executeAction(blast, this);
             const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
             if (hitDelay > 0) await this.delayMs(hitDelay);
@@ -7292,6 +7625,7 @@ export class TurnEngine implements TurnEngineContext {
             ...(hiddenTrap ? { hiddenTrap } : {}),
         });
         this.restorePpFromDamage(target);
+        CombatResolver.enrageUnreported(target, this);
         await target.playDamageFlash?.();
         if (target.stats.hp > 0) return false;
 
@@ -7630,6 +7964,9 @@ export class TurnEngine implements TurnEngineContext {
         this.regularOnlyMarks.delete(entity.id);
         const wasEnemy = this.enemies.includes(entity);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
+        // Whatever took it off the board (a strike, its own recoil, a poison
+        // tick, a teammate player's KO, a pitfall), what it held stays here.
+        if (wasEnemy) this.dropCarriedItem(entity, entity.position);
         // A Neutralizing Gas holder that left: the others' abilities are back
         // before anyone answers the faint (Receiver, Soul-Heart).
         this.announceNeutralizingGas();
@@ -7945,6 +8282,7 @@ export class TurnEngine implements TurnEngineContext {
             if (this.annihilationGate && !this.annihilationGate()) return;
             // Stop first so no phase runs (or unlocks input) under the hook
             this.stop();
+            this.gatherKnockedLoose();
             const commitClear = () => {
                 this.addMessage('dungeon.log.floor.conquered');
                 this.store.setEndReason('clear');
@@ -8389,6 +8727,7 @@ export class TurnEngine implements TurnEngineContext {
      */
     private clearFloorScopedPartyState(): void {
         if (this.continuesFloor) return;
+        this.knockedLoose = [];
         for (const body of [this.playerAdapter, ...this.entityGrid.getAllAllies()]) {
             body.stats.sealedMoves = undefined;
             body.stats.grudge = undefined;
@@ -8745,6 +9084,7 @@ export class TurnEngine implements TurnEngineContext {
                 ...(opts.hiddenTrap ? { hiddenTrap: true } : {}),
             });
             this.restorePpFromDamage(e);
+            CombatResolver.enrageUnreported(e, this);
             // An enemy the blast felled faints through `defeatEntity`'s blast
             // settle with no killer, which reports nothing: the defeat goes
             // out here, so a party removes it through the ordered
@@ -9361,6 +9701,7 @@ export class TurnEngine implements TurnEngineContext {
                     source: who(holder),
                     ability: abilityNamed(holder, 'sleepAura'),
                 });
+                CombatResolver.enrageUnreported(victim, this);
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                     entityId: victim.id,
                     damage: aura.damage,
@@ -9978,6 +10319,8 @@ export class TurnEngine implements TurnEngineContext {
         // No move named is the regular attack: the host's wild draw swings it
         // (`EnemyAI.eosMoveDraw`), and it is never the enemy's first move.
         const resolvedMove = moveName ?? REGULAR_ATTACK_MOVE;
+        // Kept here too, so a teammate promoted to host knows what it has cast.
+        if (moveName) noteMoveUsed(enemy, moveName);
         let results: CombatResult[];
         let landed: Promise<void> | undefined;
         if (hits !== undefined) {
@@ -10799,6 +11142,7 @@ export class TurnEngine implements TurnEngineContext {
         stats.charging = undefined;
         stats.lastDamageTaken = undefined;
         stats.hitsTaken = undefined;
+        stats.movesUsed = undefined;
         stats.practiceSwinger = undefined;
         stats.waryRetreat = undefined;
         stats.sealedMoves = undefined;
@@ -11542,7 +11886,7 @@ export class TurnEngine implements TurnEngineContext {
         // vote resolved, the run ended): nothing of it is synced onto the next.
         if (this.halted) return true;
         // The input log is a seeded run's, which has no rest floor (doc 97 §1).
-        if (offer !== undefined && kind !== 'tutor') this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
+        if (offer !== undefined && kind !== 'tutor' && kind !== 'restock') this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
         this.store.syncEntities(this.snapshotEntities());
         if (this.store.endReason() !== 'escape') return false;
         commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
@@ -11836,6 +12180,7 @@ export class TurnEngine implements TurnEngineContext {
             getFloorBodies: () => this.getFloorBodies(),
             layAbilityTrap: (at, trapType) => this.layAbilityTrap(at, trapType),
             takeItemByAbility: (taker, loser, ability) => this.takeItemByAbility(taker, loser, ability),
+            moveHeldItem: (effect, user, target) => this.moveHeldItem(effect, user, target),
             setFieldByAbility: (holder, field, ability) => this.setFieldByAbility(holder, field, ability),
             fetchMissedThrow: (itemKey, thrower, at) => this.fetchMissedThrow(itemKey, thrower, at),
             warpEntity: entity => this.warpEntity(entity),
@@ -12097,9 +12442,8 @@ export class TurnEngine implements TurnEngineContext {
         if (defeated.playFaint) {
             await this.tracked(`faint:${defeated.id}`, defeated.playFaint());
         }
+        // What it held comes back down where it fell (`dropCarriedItem`).
         this.removeEntity(defeated);
-        // What a thief took comes back down where it fell (#6486, part 13).
-        this.dropCarriedItem(defeated, recruitCandidate.position);
         // Pay Day's pile, before the recruit roll so a recruit that takes
         // the fallen tile leaves the pile next door, not under itself.
         if (byStrike) this.dropPayDayMoney(defeated, killer, killingMove, recruitCandidate);
@@ -12139,7 +12483,8 @@ export class TurnEngine implements TurnEngineContext {
      * Only the scene calls this, once per enemy per floor, and only for a
      * kill the host credited to us (a trap or status kill has an empty
      * roster and never gets here). The recruit is still gated by
-     * `onWildRecruit` alone, so the Pit, the dojo and seeded runs offer none.
+     * `onWildRecruit` and `onlyShiniesJoin` alone, so the dojo and seeded
+     * runs offer none, and the Pit only a shiny.
      */
     async settleOwnOrderedKill(candidate: {
         species: string;
@@ -12169,6 +12514,10 @@ export class TurnEngine implements TurnEngineContext {
     private async tryWildRecruit(candidate: RecruitCandidate): Promise<void> {
         if (!this.onWildRecruit) return;
         if (!this.running) return; // annihilation victory already ended the run
+        if (this.onlyShiniesJoin) {
+            if (candidate.shiny && candidate.coat) await this.offerRecruit(candidate);
+            return;
+        }
 
         const species = getPMDSpecies(candidate.species);
         const bst = species

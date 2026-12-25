@@ -176,21 +176,35 @@ export interface MoveReorderStep {
                 min-width: 0;
                 min-height: var(--move-reorder-target);
                 display: flex;
+                /* A narrow host lets the PP go under a name that needs the
+                   line (the dungeon menu's sheet at a large text size). */
+                flex-wrap: var(--move-reorder-wrap, nowrap);
                 align-items: center;
                 gap: 0.25em;
                 text-align: start;
             }
 
+            .move-name,
+            .move-fact {
+                line-height: var(--move-reorder-line-height, inherit);
+            }
+
             .move-name {
                 flex: 1 1 auto;
                 min-width: 0;
-                white-space: nowrap;
+                /* What the bracket leaves, so the two share a line. */
+                max-width: calc(100% - 1.25em);
+                overflow-wrap: break-word;
+                /* One line, or two where a narrow host asks (the dungeon
+                   menu's sheet at a large text size). */
+                white-space: var(--move-reorder-name-wrap, nowrap);
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
 
             .move-fact {
                 flex: none;
+                margin-inline-start: auto;
                 opacity: 0.8;
             }
 

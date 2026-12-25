@@ -1053,8 +1053,9 @@ export const BALANCE = {
      * for as long as it stays open: TURN is the fallback a pair with no
      * direct route needs, so a room is never left STUN-only for its whole
      * life over one slow answer (Sentry PMD-ONLINE-1S, 2026-12-07). Signed
-     * out or `turn_unconfigured`, nothing is retried: another answer would
-     * be the same one.
+     * out, `turn_unconfigured` or refused over the account's standing (the
+     * online-play notice, a ban), nothing is retried: another answer would be
+     * the same one.
      */
     turnCredentialsMissingRetryMs: [5_000, 15_000, 30_000] as readonly number[],
     /**
@@ -1067,6 +1068,12 @@ export const BALANCE = {
      */
     onlineStandingTimeoutMs: 8_000,
     onlineStandingFreshMs: 10 * 60_000,
+    /**
+     * A party room open without the notice accepted, or under a ban
+     * (`OpenRoomConsentService`), looks this often for a quiet moment, and
+     * shows the notice or the ban at the second one in a row, so it never lands between two of the square's own dialogs.
+     */
+    openRoomConsentCheckMs: 2_000,
     /**
      * Settings → Account → Display name (`PlayerAliasService.setName`):
      * `PUT /pmd/players/me/name` gives up after this long, renewal included.
@@ -1675,10 +1682,11 @@ export const BALANCE = {
      * Twelve tries twenty seconds apart outlast the minute with room for a
      * dropped request or two; after that the next return to town asks again.
      *
-     * A request with no answer at all (offline, a 5xx, api-time's
-     * `rescue-write` throttle) is asked again from `retryMs`, doubling up to
+     * A request with no usable answer (offline, a 5xx, a 429 from api-time's
+     * `rescue-run` throttle) is asked again from `retryMs`, doubling up to
      * `maxRetryMs` (`rescueConfirmBackoffMs`): twelve of those span about
-     * eighty minutes, past the throttle's hour.
+     * eighty minutes, to outlast an outage. The throttle clears in a minute,
+     * long before the cap is reached.
      */
     rescueConfirm: {
         retryMs: 20_000,
@@ -1937,6 +1945,19 @@ export const BALANCE = {
         maxPages: 5,
     },
 
+    /**
+     * The Daily Card's friends ranking (doc 64 §16.7,
+     * `ColosseumDailyBoardService`). `readTimeoutMs` bounds the ranking's
+     * read, `sendTimeoutMs` the day's result on its way, which is sent again
+     * after the next save push when it runs out. `pushWaitMs` is how long the
+     * ranking waits, as it opens, for a result still unsent to go up first.
+     * Give-up bounds, not balance.
+     */
+    colosseumDailyBoard: {
+        readTimeoutMs: 8_000,
+        sendTimeoutMs: 10_000,
+        pushWaitMs: 6_000,
+    },
     /**
      * The lantern wall (doc 92, `LanternWallService`). `readTimeoutMs` bounds
      * `GET /pmd/lanterns`: past it the wall is the town's and yours, as with
@@ -3489,10 +3510,11 @@ export const BALANCE = {
      */
     itemStackCap: 99,
     /**
-     * The bag's own limit for each item (doc 103 §8). Off, the bag stacks 99 to
-     * a slot. On, all loose copies of an item share one slot and the bag takes
-     * no more of it than `bagLimitFor` says (`bag-limits.config.ts`, the one
-     * table of numbers). Off until the last ticket of doc 103 §10.
+     * The bag's own stack size for each item (doc 104 §8). Off, the bag stacks
+     * 99 to a slot. On, a slot holds `bagLimitFor` copies (`bag-limits.config.ts`,
+     * the one table of numbers) and the next copy opens another slot, and a team
+     * sets out with one stack of each item (`setOutExtras`). Off until the last
+     * ticket of doc 104 §10.
      */
     bagLimits: { enabled: false as boolean },
     /**
@@ -4437,6 +4459,11 @@ export const BALANCE = {
      */
     flingRangeTiles: 10,
     flingDamage: 10,
+    /**
+     * Vital Throw with nobody to throw its attacker at: how far from a holder
+     * in a corridor the attacker may land. In a room it is `flingRangeTiles`.
+     */
+    vitalThrowCorridorTiles: 2,
 
     // ─── Utility states (status-engine, doc 30 §1.1 G4b) ───
     /**
@@ -5882,6 +5909,18 @@ export const BALANCE = {
     },
 
     /**
+     * A WebGL context the browser took and has not given back
+     * (`webgl-context-watch.ts`). It is usually back within a second or two,
+     * so by `stayedLostAfterMs`, with the player looking, it is not coming:
+     * the render-failure page says so. Tuning by feel, not measured.
+     */
+    contextLoss: {
+        stayedLostAfterMs: 10_000,
+        /** How often the watch asks. */
+        checkEveryMs: 1_000,
+    },
+
+    /**
      * The loading curtain over every scene handoff (doc 66,
      * `SceneLoadingService`).
      */
@@ -7225,13 +7264,13 @@ export const BALANCE = {
          * is much higher levels in the beginning … it feels too easy").
          * Tuned with `pnpm sim:colosseum curve` and `runs` so the reference
          * army's win share falls at every bout from the opener to the Final:
-         * 70, 66, 65, 60, 55 and 44% of the bouts `steady` plays, over 8,000
-         * runs (doc 64 v2 §9.10, re-tuned 2026-12-24 on the `ff55c1c2` bank;
-         * §9.9 had +1, +1, +4, +5, +13, +5 on the bank before). Uneven
-         * because the bank's rows are:
+         * 70, 69, 63, 58, 54 and 43% of the bouts `steady` plays, over 8,000
+         * runs (doc 64 v2 §9.12, re-tuned 2026-12-25 on the bank rebuilt for
+         * the moves with a condition; §9.11 had +14 at bout 5 and +6 at the
+         * Final). Uneven because the bank's rows are:
          * bout 5's are hordes of basic forms against an army with its giants.
          */
-        opponentLevelGap: [1, 1, 3, 5, 14, 6],
+        opponentLevelGap: [1, 0, 3, 5, 12, 5],
         /**
          * The opponents those levels were last checked on: the sim's
          * fingerprint and a hash of the bank file. Never edit it by hand:
@@ -7239,7 +7278,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '9a3665d9' },
+        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '70d3a812' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
@@ -7330,17 +7369,18 @@ export const BALANCE = {
 
         // ─── Renown (doc 64 §17): looks, never power, never Poké ───
         /**
-         * The switch, off until the launch ticket: while it is off nothing is
-         * earned, granted or written (`ColosseumRenownService`).
+         * The launch switch, on since 2026-12-25. Off again, nothing is
+         * earned, granted or written (`ColosseumRenownService`), and the two
+         * worn pieces leave the wardrobe.
          */
-        renownOpen: false as boolean,
+        renownOpen: true as boolean,
         /** Renown for winning each bout, the Final last. A perfect run is 25. */
         renownPerBout: [1, 2, 3, 4, 5, 10],
         /**
          * The Renown each look opens at. After launch a step may go down but
          * never up: raising one closes a look somebody already has.
          */
-        renownSteps: { flags: 10, sash: 40, fans: 100, laurel: 250 },
+        renownSteps: { flags: 10, medal: 40, fans: 100, laurel: 250 },
     },
 
     /**

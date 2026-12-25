@@ -2,7 +2,8 @@
  * Where every page of the wiki is listed (doc 101 §4): six things to look up,
  * then seven short groups. The public wiki's start page, its header and the
  * list on its search page are drawn from this one table
- * (`scripts/site-pages/`), so a page is moved here and nowhere else.
+ * (`scripts/site-pages/`), and so are the list and the order of the game's
+ * wiki (`wiki.component.ts`), so a page is moved here and nowhere else.
  *
  * Every section of `WIKI_SECTIONS` is in it once: `wiki-groups.spec.ts` fails
  * a section in no group, or in two. A public page that is no section is named
@@ -114,3 +115,38 @@ export function flattenWikiEntries(entries: readonly WikiGroupEntry[]): WikiGrou
 
 /** Every entry of every group, in reading order. */
 export const WIKI_ENTRIES: readonly WikiGroupEntry[] = WIKI_GROUPS.flatMap(group => flattenWikiEntries(group.entries));
+
+/** A section as the game's wiki lists it, and the sections listed under it. */
+export interface WikiSectionLink {
+    id: string;
+    label: string;
+    under: readonly WikiSectionLink[];
+}
+
+export interface WikiSectionGroup {
+    title: string;
+    links: readonly WikiSectionLink[];
+}
+
+/**
+ * The groups as the game's wiki lists them: its own sections only, because
+ * its list is of what is on that one page. A public page is left out, and
+ * whatever sits under it moves up into its place.
+ */
+export function wikiSectionGroups(sections: readonly { id: string; title: string }[]): WikiSectionGroup[] {
+    const titles = new Map(sections.map(section => [section.id, section.title]));
+    const links = (entries: readonly WikiGroupEntry[]): WikiSectionLink[] =>
+        entries.flatMap(entry => {
+            const under = links(entry.under ?? []);
+            const title = entry.section === undefined ? undefined : titles.get(entry.section);
+            return entry.section === undefined || title === undefined ? under : [{ id: entry.section, label: entry.label ?? title, under }];
+        });
+    return WIKI_GROUPS.map(group => ({ title: group.title, links: links(group.entries) })).filter(group => group.links.length > 0);
+}
+
+/** Sections in the order the groups list them. One in no group (`wiki-groups.spec.ts` fails it) comes last. */
+export function inWikiOrder<T extends { id: string }>(sections: readonly T[]): T[] {
+    const place = new Map(WIKI_ENTRIES.flatMap(entry => entry.section ?? []).map((id, i) => [id, i]));
+    const of = (section: T): number => place.get(section.id) ?? place.size;
+    return [...sections].sort((a, b) => of(a) - of(b));
+}

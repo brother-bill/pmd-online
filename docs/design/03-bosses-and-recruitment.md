@@ -52,7 +52,8 @@ combat starts on the same turn engine.
   every story boss and Pit trial to an attack its AI uses.
 - **Deoxys fights with its two strong attacks** (owner 2026-12-24: "Let it
   use its two strong attacks"). At Meteor Cave all three formes fight with
-  `DEOXYS_BOSS_KIT`: Knock Off (65) and Psyshock (80). A boss at that depth
+  `DEOXYS_BOSS_KIT`: Knock Off (65) and Psyshock (80). Since 2026-12-25 Knock
+  Off also knocks the target's held item loose (doc 83 §3.19). A boss at that depth
   may pick nothing above 60, so it only swung the Tackle fallback. A boss
   whose row names an `attackKit` is exempt from the cap
   (`DungeonEntity.ignoresPowerCap`, set by the boss floor); the cap stands
@@ -261,6 +262,14 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
 - A shiny always asks to join (owner, 2026-12-06, #5810): the roll is
   skipped, not the draw, so the gameplay stream after the KO is unchanged.
   The trigger is unchanged too: only the leader's KO asks.
+- **In the Pit only a shiny asks** (owner, 2026-12-25). A plain wild there
+  neither rolls nor draws (`TurnEngine.onlyShiniesJoin`), and the shiny has to
+  be one the floor rolled, so the purple Kecleon never asks. It goes to storage,
+  never onto the team of level-5 copies, at the level of the dungeon the floor
+  wears and never over the level it was met at (`pitShinyJoinLevel`), with that
+  level's moves. The Pit's levels climb much faster than the dungeons it
+  borrows, so joining as met would be a shortcut. The dojo and seeded runs
+  still recruit nobody.
 - The held-item bonus is read off the leader **when the roll happens**, so
   giving, taking or swapping the item mid-floor takes effect at once and is
   never counted twice. The roll is the local player's own (doc 10): their

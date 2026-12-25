@@ -49,6 +49,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { EggHatchService } from '../../services/egg-hatch.service';
+import { BagExtrasService } from '../../services/bag-extras.service';
 import { RosterCapNoticeService } from '../../services/roster-cap-notice.service';
 import { TaughtRecipesNoticeService } from '../../services/taught-recipes-notice.service';
 import { GatheringLineService } from '../../services/gathering-line.service';
@@ -536,6 +537,7 @@ interface HubGhost {
 
 export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
+    private readonly bagExtras = inject(BagExtrasService);
     private readonly eggHatch = inject(EggHatchService);
     private readonly rosterCapNotice = inject(RosterCapNoticeService);
     private readonly taughtRecipesNotice = inject(TaughtRecipesNoticeService);
@@ -3680,6 +3682,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // may play in this same visit.
         await this.turnInFinishedJobs(alive);
         if (!alive()) return;
+        // The bag keeps as many stacks as it has slots and the rest goes to
+        // storage (doc 104 §7). Every visit: a device on an older build can
+        // sync a bag of 99s again. Before the drain, so what is owed is placed against a
+        // bag that is already right.
+        try {
+            await this.bagExtras.moveOnArrival(alive);
+        } catch (error) {
+            this.crashReports.reportRejection('hub/bag-extras')(error);
+        }
+        if (!alive()) return;
         // Owed grants land HERE (2026-09-12). Everything a run-end teardown,
         // a rank-up or an interrupted reload left in `pmdPendingGrants` is
         // placed silently if it fits, and only stops to ask for room if it
@@ -4682,6 +4694,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (!this.run.startStoryRun(id, state?.runSeed)) return;
         const resumeFloor = state ? Math.min(state.floorNumber, this.run.totalFloors()) : null;
         if (state && resumeFloor !== null) this.run.setResume(parkedRunResume(state, resumeFloor));
+        await this.packForRun(state);
         if (this.session.isActive() && this.session.hasCompany()) {
             await this.startPartyRun(id, resumeFloor !== null ? { floor: resumeFloor } : undefined, { parked: state });
         } else {
@@ -5577,6 +5590,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Fresh items on the parked floors and the same coats, as any
         // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
+        await this.packForRun(state);
         await this.settleFloorBoosts({ parked: state });
         if (this.session.isActive()) {
             // The floor we resume on: a raid parked in the arena comes back above it
@@ -5629,6 +5643,25 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
+    /**
+     * At most one stack of each item goes into a dungeon (doc 104 §7): the
+     * rest moves to storage, and one message lists it. After the run started,
+     * so nothing can refuse it any more and no follow takes its place, and
+     * before the party hears of it, so nobody waits underground for this
+     * player to read. `parked` is the run being resumed. A move that fails is
+     * reported, and what it did not take out stays in the town bag: the carry
+     * takes one stack too (`carryBagIntoRun`).
+     */
+    private async packForRun(parked?: PmdRunState | null): Promise<void> {
+        if (!BALANCE.bagLimits.enabled) return;
+        const visit = this.hubVisitId;
+        try {
+            await this.bagExtras.moveOnSetOut(parked ?? null, () => visit === this.hubVisitId && this.scene.isActive());
+        } catch (error) {
+            this.crashReports.reportRejection('hub/set-out-bag')(error);
+        }
+    }
+
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
         if (state.walletAtCollapse && !(await this.sosWallet.handBack(state))) return;
@@ -5659,6 +5692,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             ...(state.cafeMeal ? { cafeMeal: state.cafeMeal } : {}),
             ...(rescued ? { rescued: true } : {}),
         });
+        await this.packForRun(state);
         // The same negotiation as a fresh start: the cap is asked again of
         // whoever is here now, never read back from the parked run. The
         // descent is not: it is the parked run's, and the starter's word
@@ -6124,6 +6158,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // on a build that does not say so is read off the number.
         if (payload.arena || (inProgress && payload.floor && this.run.isArenaFloor(payload.floor))) this.run.arriveInArena();
         await descentSettled;
+        await this.packForRun(ownRun?.parked);
         // A dungeon that fails to load treats a follower as the Rest door does
         // (`dungeon-load-recovery.ts`): its run stays saved, never merged.
         this.run.markFollowingParty();
@@ -6164,6 +6199,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (await this.offerUnfinishedRunFirst(PIT_ID)) return;
         if (!(await this.pitPartyReady())) return;
         this.run.startPitRun();
+        await this.packForRun();
         await this.settleFloorBoosts();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
@@ -6204,6 +6240,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
+        await this.packForRun();
         await this.settleFloorBoosts();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
@@ -6283,6 +6320,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (rescueSeed === null) {
             await this.run.applyStoryDescent(await this.storyDirector.bossBeatAt(def.id));
         }
+        await this.packForRun();
         // Party sessions share the seed so everyone generates the
         // exact same floors (doc 10 §2) — and the starter's missions, so
         // every client stages identical objectives in identical order

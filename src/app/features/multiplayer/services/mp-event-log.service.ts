@@ -193,7 +193,7 @@ export interface MpLogRttSummary extends MpRttStats {
 }
 
 /** How one credential fetch ended (doc 52 §4 `turn-creds`). */
-export type MpTurnFetchOutcome = `ok ttl=${number}` | `ok ttl=${number} guest` | 'unconfigured' | 'signed-out' | 'timeout' | 'error';
+export type MpTurnFetchOutcome = `ok ttl=${number}` | `ok ttl=${number} guest` | 'unconfigured' | 'signed-out' | 'consent-required' | 'banned' | 'timeout' | 'error';
 
 /**
  * The connectivity line (doc 52 §4): what the issue report says about how
@@ -1336,7 +1336,7 @@ export class MpEventLogService {
     turnCredentials(outcome: MpTurnFetchOutcome): void {
         const ok = /^ok ttl=\d+( guest)?$/.test(outcome);
         this.lastTurn = ok ? 'ok'
-            : outcome === 'unconfigured' || outcome === 'signed-out' || outcome === 'timeout' || outcome === 'error' ? outcome : null;
+            : outcome === 'unconfigured' || outcome === 'signed-out' || outcome === 'consent-required' || outcome === 'banned' || outcome === 'timeout' || outcome === 'error' ? outcome : null;
         // A guest set (`ok … guest`, owner 2026-12-06) or a server that
         // refused a guest (`signed-out`) is a signed-out fetch.
         if (this.lastTurn !== null) this.lastAccount = outcome === 'signed-out' || outcome.endsWith(' guest') ? 'signed-out' : 'signed-in';

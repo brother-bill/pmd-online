@@ -119,7 +119,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
-            "count": 22,
+            "count": 23,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/music-page/music-usage.ts": {
@@ -263,11 +263,11 @@
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
-            "count": 148,
+            "count": 150,
             "reason": "internal 150: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
-            "count": 29,
+            "count": 30,
             "reason": "data-known 20: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
         },
         "src/app/features/dungeon/lib/turn-system/strike-inputs.ts": {
@@ -305,6 +305,10 @@
         "src/app/features/dungeon/ui/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component.ts": {
             "count": 16,
             "reason": "dev-only: dungeon generator dialog"
+        },
+        "src/app/features/dungeon/ui/dialog/pit-restock-dialog/pit-restock-dialog.component.ts": {
+            "count": 1,
+            "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
         "src/app/features/dungeon/ui/gummi-qty/gummi-qty.component.ts": {
             "count": 1,
@@ -655,7 +659,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1568,
+            "count": 1593,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -835,7 +839,7 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
-            "count": 234,
+            "count": 235,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-chosen-ranges.ts": {
@@ -914,9 +918,13 @@
             "count": 3,
             "reason": "internal 3: captureDegradation report message (Sentry), never rendered"
         },
+        "src/app/shell/phaser-game/webgl-resource-guard.ts": {
+            "count": 1,
+            "reason": "internal 1: captureDegradation report message (Sentry), never rendered"
+        },
         "src/app/shell/phaser-game/webgl-support.ts": {
-            "count": 10,
-            "reason": "internal 10: Phaser/WebGL error-name matching and Sentry tag text; render-failure page does not show error"
+            "count": 11,
+            "reason": "internal 11: Phaser/WebGL error-name matching and Sentry tag text; render-failure page does not show error"
         },
         "src/app/shell/test-api/audit-dialogs.ts": {
             "count": 16,

@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../config/balance.config';
+import type { StatusType } from '../../../types/status';
 import {
     byId,
     resolveEffectChance,
@@ -159,10 +160,28 @@ export function trapEffectChance(input: MoveRuleInput, dexPercent: number): Reso
     return resolveEffectChance(input, 'immobilized', dexPercent, undefined, undefined);
 }
 
+/**
+ * What a landed Rapid Spin takes off its own user, as this game's states:
+ * Leech Seed, a squeeze or a Shadow Hold (`immobilized` is both), and
+ * Ingrain. EoS's `DoMoveRapidSpin` deals its damage and then sets
+ * `RAPID_SPIN_BINDING_REMOVAL`, which ends those states on the user.
+ */
+export const EOS_RAPID_SPIN_FREES: readonly StatusType[] = Object.freeze<StatusType[]>(['leechSeed', 'immobilized', 'ingrain']);
+
+/** The holds a landed hit takes off its user: override, then EoS. The dex keeps it in a hook, so it has no say. */
+export function resolveFreesUser(input: MoveRuleInput): Resolved<readonly StatusType[] | null> {
+    return resolveLayers<readonly StatusType[] | null>({
+        override: input.mechanics?.freesUser,
+        eos: input.id === 'rapidspin' ? EOS_RAPID_SPIN_FREES : undefined,
+        dex: null,
+    });
+}
+
 export const trappingRule: MoveCategoryRule = {
     category: 'trapping',
     matches: (input, fields) =>
         fields.trap !== null ||
+        fields.freesUser !== null ||
         fields.volatileStatus === TRAPPING_VOLATILE ||
         fields.effects.some(effect => effect.lays === 'immobilized') ||
         INFLICTED_IMMOBILIZE_MOVE_IDS.includes(input.id),

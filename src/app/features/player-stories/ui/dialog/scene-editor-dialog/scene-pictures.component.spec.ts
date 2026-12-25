@@ -96,6 +96,7 @@ async function render(opts: { pack?: ScenePack; imageBackend?: MemoryRowBackend 
     const el = fixture.nativeElement as HTMLElement;
     const session = fixture.debugElement.injector.get(SceneEditorSession);
     await settle(fixture);
+    if (opts.pack) await until(fixture, () => session.check() !== null);
     (fixture.componentInstance as unknown as { switchTab(tab: string): void }).switchTab('pictures');
     await settle(fixture);
     return { fixture, el, session, packs, images, bindings, store: TestBed.inject(PlayerImageStore) };
@@ -110,6 +111,17 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
     fixture.detectChanges();
 }
 
+/**
+ * Settle until `done` holds. A store hashes what it reads and writes off this
+ * thread, so no count of ticks covers it on a busy machine.
+ */
+async function until(fixture: ComponentFixture<unknown>, done: () => boolean): Promise<void> {
+    await vi.waitFor(async () => {
+        await settle(fixture);
+        expect(done()).toBe(true);
+    });
+}
+
 /** Pick `bytes` as a file through the tab's hidden file input, as the browser's picker would. */
 async function pick(fixture: ComponentFixture<unknown>, el: HTMLElement, field: string, bytes: Uint8Array, type = 'image/png'): Promise<void> {
     const input = el.querySelector<HTMLInputElement>('[data-testid="scene-pictures-file"]')!;
@@ -119,7 +131,7 @@ async function pick(fixture: ComponentFixture<unknown>, el: HTMLElement, field: 
     const file = new File([bytes as Uint8Array<ArrayBuffer>], 'picked.png', { type });
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     input.dispatchEvent(new Event('change'));
-    for (let i = 0; i < 4; i++) await settle(fixture);
+    await until(fixture, () => notice(el) !== '' && notice(el) !== enText('story.playerStories.editor.pictures.working'));
 }
 
 function notice(el: HTMLElement): string {
@@ -148,7 +160,7 @@ describe('SceneEditorComponent: the Pictures tab (PS-11)', () => {
         // Focus goes to the new slot's words, which the contract requires.
         expect(document.activeElement?.getAttribute('data-field')).toBe('pictureAlt0');
         expect(session.check()?.findings.map(finding => [finding.path, finding.place])).toContainEqual(['images[0].alt.text', { tab: 'pictures', slot: 0 }]);
-        expect(el.querySelector('[data-picture="picture-1"]')!.getAttribute('data-source')).toBe('own');
+        await until(fixture, () => el.querySelector('[data-picture="picture-1"]')!.getAttribute('data-source') === 'own');
 
         const alt = el.querySelector<HTMLTextAreaElement>('[data-field="pictureAlt0"]')!;
         alt.value = 'The well at dusk';
@@ -182,6 +194,7 @@ describe('SceneEditorComponent: the Pictures tab (PS-11)', () => {
         const pack = scenePack(PACK_ID_A, 'Hello.', { images: [{ id: 'well', hash: THEIRS, alt: { text: 'A well', lang: 'en' }, width: 320, height: 180 }] });
         const { fixture, el, session, bindings, store } = await render({ pack });
         const slot = () => el.querySelector('[data-picture="well"]')!;
+        await until(fixture, () => slot().getAttribute('data-source') === 'missing');
         expect(slot().getAttribute('data-source')).toBe('missing');
         expect(slot().textContent).toContain('Picture missing: pick one for this slot.');
 
@@ -189,13 +202,14 @@ describe('SceneEditorComponent: the Pictures tab (PS-11)', () => {
         expect(session.pack()).toEqual(pack);
         expect(session.unsaved()).toBe(false);
         expect(bindings.rows.size).toBe(1);
+        await until(fixture, () => slot().getAttribute('data-source') === 'bound');
         expect(slot().getAttribute('data-source')).toBe('bound');
         expect(notice(el)).toBe(enText('story.playerStories.editor.pictures.bound'));
         const read = await store.forSlot(PACK_ID_A, { id: 'well', hash: THEIRS });
         expect(read.ok && read.source).toBe('bound');
 
         el.querySelector<HTMLButtonElement>('[data-field="pictureUnbind0"]')!.click();
-        await settle(fixture);
+        await until(fixture, () => slot().getAttribute('data-source') === 'missing');
         expect(bindings.rows.size).toBe(0);
         expect(slot().getAttribute('data-source')).toBe('missing');
     });
@@ -238,9 +252,8 @@ describe('SceneEditorComponent: the Pictures tab (PS-11)', () => {
         expect(unused.querySelector('[data-testid="scene-pictures-unreadable"]')?.textContent).toContain('cannot be read by this version');
 
         el.querySelector<HTMLButtonElement>('[data-field="pictureDelete0"]')!.click();
-        for (let i = 0; i < 3; i++) await settle(fixture);
+        await until(fixture, () => notice(el) === enText('story.playerStories.editor.pictures.deleted'));
         expect(imageBackend.rows.size).toBe(0);
-        expect(notice(el)).toBe(enText('story.playerStories.editor.pictures.deleted'));
         expect(el.textContent).toContain(enText('story.playerStories.editor.pictures.unusedNone'));
     });
 

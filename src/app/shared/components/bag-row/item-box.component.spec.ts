@@ -6,6 +6,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../core/services/asset.service';
 import { describeItem, tmItemId } from '../../config/item-registry';
 import { APP_ROOT } from '../../../../testing/ui-font-metrics';
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
+import { enInstant } from '../../../../testing/en-pack';
 import { switchablePack } from '../../../../testing/switchable-pack';
 import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
 import { ITEM_BOX_ART_PX, ITEM_BOX_LINES, ItemBoxComponent } from './item-box.component';
@@ -28,9 +30,27 @@ interface BoxInputs {
     townHint?: string;
     helps?: string;
     notice?: string;
+    inBag?: boolean;
 }
 
 describe('ItemBoxComponent (doc 85 §4)', () => {
+    describe('with bag limits on (doc 104 §8)', () => {
+        useBagLimits(true);
+        const pack: Provider[] = [{ provide: TranslationService, useValue: { instant: enInstant } }];
+        const seeds = (inBag?: boolean) => render({ itemId: 'reviver_seed', name: 'Reviver Seed', inBag }, pack);
+
+        it('says how many go to a stack on the name’s line', () => {
+            const { text, lines } = seeds(true);
+            expect(text('.head .limit')).toBe('10 a stack');
+            expect(lines()).toBe(ITEM_BOX_LINES);
+        });
+
+        it('says none for an item that does not stack, nor off the bag', () => {
+            expect(render({ itemId: 'power_band', name: 'Power Band', inBag: true }, pack).text('.limit')).toBeNull();
+            expect(seeds().text('.limit')).toBeNull();
+        });
+    });
+
     function render(inputs: BoxInputs, extra: Provider[] = []) {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
@@ -49,6 +69,7 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         if (inputs.townHint !== undefined) fixture.componentRef.setInput('townHint', inputs.townHint);
         if (inputs.helps !== undefined) fixture.componentRef.setInput('helps', inputs.helps);
         if (inputs.notice !== undefined) fixture.componentRef.setInput('notice', inputs.notice);
+        if (inputs.inBag !== undefined) fixture.componentRef.setInput('inBag', inputs.inBag);
         fixture.detectChanges();
         const box = fixture.nativeElement as HTMLElement;
         const text = (selector: string) => box.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
@@ -174,6 +195,6 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         const styles = readFileSync(join(APP_ROOT, 'src/app/shared/components/bag-row/item-box.component.ts'), 'utf8');
         expect(styles).toMatch(/\n\s*\.line\s*\{[^}]*white-space:\s*nowrap/);
         expect(styles).toMatch(/\.notice\s*\{[^}]*-webkit-line-clamp:\s*2/);
-        expect(styles).toMatch(/\.desc\s*\{[^}]*-webkit-line-clamp:\s*var\(--item-box-desc-lines, 1\)/);
+        expect(styles).toMatch(/\.desc\s*\{[^}]*-webkit-line-clamp:\s*var\(--item-box-clamp, var\(--item-box-desc-lines, 1\)\)/);
     });
 });

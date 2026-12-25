@@ -7,6 +7,10 @@ import type {
     KitPiece,
 } from '../lib/colosseum-types';
 import type { DailyAttempt, DailyResult } from '../lib/colosseum-daily';
+import type { DailyStanding } from '../lib/colosseum-daily-board';
+import type { RenownLook } from '../lib/colosseum-renown';
+import type { RenownGain } from '../services/colosseum-renown.service';
+import { wardrobeKey } from '../../../shared/config/accessories.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { kitTotals, type KitTotals } from '../lib/colosseum-kit';
 import { kitReinforcements } from '../lib/colosseum-kit-effects';
@@ -148,21 +152,32 @@ export function sideName(t: ColosseumT, side: ColosseumSide, backed: ColosseumSi
 // ─── The Daily Card's result (doc 64 §16.3) ────────────────────────────────
 
 /** A day's bouts as letters: "W W L W W W". */
-export function dailyLetters(t: ColosseumT, attempt: DailyAttempt): string {
+export function dailyLetters(t: ColosseumT, attempt: Pick<DailyAttempt, 'outcomes'>): string {
     if (attempt.outcomes.length === 0) return t('story.colosseum.daily.noBouts');
     return attempt.outcomes.map(o => t(`story.colosseum.daily.letter.${o}`)).join(' ');
 }
 
 /** The same in words, for the panel and as the letters' accessible name: "won, won, lost". */
-export function dailyWords(t: ColosseumT, attempt: DailyAttempt): string {
+export function dailyWords(t: ColosseumT, attempt: Pick<DailyAttempt, 'outcomes'>): string {
     if (attempt.outcomes.length === 0) return t('story.colosseum.daily.noBouts');
     return attempt.outcomes.map(o => t(`story.colosseum.daily.outcome.${o}`)).join(', ');
 }
 
 /** How the day's run ended, in a word or two. A called-off card is never recorded, so it has none. */
-export function dailyEnd(t: ColosseumT, result: DailyResult): string {
+export function dailyEnd(t: ColosseumT, result: Pick<DailyResult, 'end'>): string {
     return t(`story.colosseum.daily.end.${result.end}`);
 }
+
+/** Where the day's result stands on the friends ranking, in words (§16.7.7). */
+export const DAILY_STANDING_KEYS: Readonly<Record<DailyStanding, string>> = {
+    counted: 'story.colosseum.daily.standing.counted',
+    other: 'story.colosseum.daily.standing.other',
+    late: 'story.colosseum.daily.standing.late',
+    waiting: 'story.colosseum.daily.standing.waiting',
+    guest: 'story.colosseum.daily.standing.guest',
+    banned: 'story.colosseum.daily.standing.banned',
+    frozen: 'story.colosseum.daily.standing.frozen',
+};
 
 /**
  * The line Copy result puts on the clipboard: `Daily Card 2026-12-22 · C661 ·
@@ -349,4 +364,29 @@ export function tugShare(red: SideStrength, blue: SideStrength): number {
     const r = red.maxHp > 0 ? red.hp / red.maxHp : 0;
     const b = blue.maxHp > 0 ? blue.hp / blue.maxHp : 0;
     return r + b > 0 ? r / (r + b) : 0.5;
+}
+
+// ─── Renown (doc 64 §17.4) ────────────────────────────────────────────────
+
+/** What each look is called. The two that are worn go by their wardrobe names. */
+export const RENOWN_LOOK_KEYS: Readonly<Record<RenownLook, string>> = {
+    flags: 'story.colosseum.renown.flags',
+    medal: wardrobeKey('arena-medal'),
+    fans: 'story.colosseum.renown.fans',
+    laurel: wardrobeKey('champion-laurel'),
+};
+
+/** What a won bout did for the player's Renown, in words. */
+export interface RenownGainWords {
+    /** "+3 Renown". */
+    gain: string;
+    /** "New: Arena Medal", when the win opened a look. */
+    opened: string | null;
+}
+
+export function renownGainWords(t: ColosseumT, { points, opened }: RenownGain): RenownGainWords {
+    return {
+        gain: t('story.colosseum.renown.gain', { points }),
+        opened: opened && t('story.colosseum.renown.opened', { look: t(RENOWN_LOOK_KEYS[opened]) }),
+    };
 }

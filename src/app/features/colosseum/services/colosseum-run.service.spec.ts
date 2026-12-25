@@ -10,7 +10,7 @@ import {
     COLOSSEUM_DISCARDED_RUN_KEYS,
     readArmyReceipt,
 } from '../lib/colosseum-army-receipt';
-import { COLOSSEUM_DAILY_KEY, dailyBoutSeed, dailyRunSeed, readDailyRecord } from '../lib/colosseum-daily';
+import { COLOSSEUM_DAILY_KEY, dailyBoutSeed, dailyRunSeed, markDailySent, readDailyRecord, writeDailyRecord, type DailyRecord } from '../lib/colosseum-daily';
 import { COLOSSEUM_RENOWN_KEY, readRenown, writeRenown } from '../lib/colosseum-renown';
 import { frontColumn } from '../lib/colosseum-sim';
 import type { ColosseumSide } from '../lib/colosseum-types';
@@ -21,6 +21,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { WardrobeOwnershipService } from '../../../core/services/wardrobe/wardrobe-ownership.service';
 import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import { ColosseumDailyBoardService } from './colosseum-daily-board.service';
 import { ColosseumRenownService } from './colosseum-renown.service';
 import { ColosseumRunService } from './colosseum-run.service';
 
@@ -43,6 +44,10 @@ describe('ColosseumRunService (doc 64 v2)', () => {
     let profile: PmdProfile;
     let writes: number;
     let dirty: number;
+    /** What each `markDirty` asked for. */
+    let dirtied: unknown[];
+    /** The friends ranking has written an answer on the day's record. */
+    let answered: (record: DailyRecord) => void;
     /** The game day, and what the CSPRNG draws. */
     const today = signal(DAY);
     let drawn: number;
@@ -65,6 +70,7 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         profile = { money: CARRIED, settings: discarded } as unknown as PmdProfile;
         writes = 0;
         dirty = 0;
+        dirtied = [];
         granted = [];
         roster = [];
         rosterReads = 0;
@@ -92,7 +98,8 @@ describe('ColosseumRunService (doc 64 v2)', () => {
                         },
                     },
                 },
-                { provide: SyncService, useValue: { markDirty: () => dirty++ } },
+                { provide: SyncService, useValue: { markDirty: (options?: unknown) => { dirty++; dirtied.push(options); } } },
+                { provide: ColosseumDailyBoardService, useValue: { onRecord: (listener: typeof answered) => (answered = listener) } },
                 { provide: ServerClock, useValue: { gameDay: today.asReadonly() } },
                 {
                     provide: WardrobeOwnershipService,
@@ -489,6 +496,39 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             expect(readDailyRecord(profile.settings).day!.outcomes).toEqual([letter]);
         });
 
+        it('sends the save up soon once the day has a result, for the friends ranking, and not before or after', async () => {
+            const service = await dailyStarted();
+            await fight(service);
+            await toPlacement(service);
+            expect(dirtied.every(options => !(options as { soon?: boolean }).soon)).toBe(true);
+            expect(await service.cashOut()).toBe(true);
+            expect(dirtied.at(-1)).toEqual({ soon: true });
+            expect(await service.start()).toBe(true);
+            expect(dirtied.at(-1)).toEqual({});
+        });
+
+        it('hears what the friends ranking answered, and keeps it through a normal run and a reload', async () => {
+            const service = await dailyStarted();
+            expect(service.dailyLatest()).toBeNull();
+            expect(await service.cashOut()).toBe(true);
+            const day = service.dailyLatest()!;
+            expect(day.sent).toBeUndefined();
+            const record = markDailySent(readDailyRecord(profile.settings), day, 'counted')!;
+            profile = { ...profile, settings: { ...profile.settings, [COLOSSEUM_DAILY_KEY]: writeDailyRecord(record) } };
+            answered(record);
+            expect(service.dailyToday()).toEqual({ ...day, sent: 'counted' });
+            expect(await service.start()).toBe(true);
+            expect(await service.cashOut()).toBe(true);
+            const again = await reloaded();
+            expect(again.dailyLatest()).toEqual({ ...day, sent: 'counted' });
+            today.set(NEXT_DAY);
+            // Yesterday's, until the next card is started.
+            expect(again.dailyToday()).toBeNull();
+            expect(again.dailyLatest()!.dayKey).toBe(DAY);
+            expect(await again.startDaily()).toBe(true);
+            expect(again.dailyLatest()).toBeNull();
+        });
+
         it('records a run open over the rollover under its own day', async () => {
             const service = await dailyStarted();
             await fight(service);
@@ -680,11 +720,11 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             const service = await started();
             expect(granted).toEqual([]);
             await fightTo(service, 'red');
-            expect(TestBed.inject(ColosseumRenownService).gain()).toEqual({ points: 1, opened: 'sash' });
+            expect(TestBed.inject(ColosseumRenownService).gain()).toEqual({ points: 1, opened: 'medal' });
             expect(readRenown(profile.settings)).toEqual({ points: 40, flags: 'teal', fans: false });
-            expect(granted).toEqual(['colosseum-sash']);
+            expect(granted).toEqual(['colosseum-medal']);
             await reloaded();
-            expect(granted).toEqual(['colosseum-sash', 'colosseum-sash']);
+            expect(granted).toEqual(['colosseum-medal', 'colosseum-medal']);
         });
 
         it('earns, grants and writes nothing with the switch off', async () => {

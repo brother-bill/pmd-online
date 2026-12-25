@@ -4,6 +4,7 @@ import {
     ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
     RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
+import { bagLimitFor } from '../../shared/config/bag-limits.config';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import {
@@ -1026,18 +1027,57 @@ function itemLine(item: ItemDef): string {
     return parts.join(' ');
 }
 
-function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTable {
+/** How many of an item one bag slot holds, as a table cell: 1 for an item that does not stack. */
+export function bagLimitCell(itemId: string): string {
+    return String(bagLimitFor(itemId) ?? 1);
+}
+
+/**
+ * A table's last column, "Per bag slot" (doc 104 §8), once the limits are on and
+ * for a table with an item that stacks. Every reader finds the other columns
+ * where they always were.
+ */
+function withBagLimits(table: WikiTable, itemIds: readonly string[]): WikiTable {
+    if (!BALANCE.bagLimits.enabled || itemIds.every(id => bagLimitFor(id) === undefined)) return table;
     return {
+        ...table,
+        headings: [...table.headings, 'Per bag slot'],
+        rows: table.rows.map((row, i) => [...row, bagLimitCell(itemIds[i])]),
+    };
+}
+
+/** What one slot of the bag holds: the sentence the limits change (doc 104 §8). */
+export function bagSlotSentence(): string {
+    return BALANCE.bagLimits.enabled
+        ? 'A stackable item fills a slot up to its own limit, and the next copy opens a new slot. The item tables show each limit.'
+        : `A stackable item fills a slot up to ${BALANCE.itemStackCap}.`;
+}
+
+/** The bullet the limits add: what goes into a dungeon, and what comes home (doc 104 §7). */
+export function setOutStackBullets(): string[] {
+    return BALANCE.bagLimits.enabled
+        ? ['Setting out, you take at most one stack of each stackable item. The rest goes to storage, and a message lists it. Items you find can fill more stacks while a slot is free, and all of them stay in your bag when you come home.']
+        : [];
+}
+
+/** How Kangaskhan counts a stack. The bag's stacks are smaller once its limits are on, so only the opening changes. */
+export function storageStackSentence(): string {
+    const counts = BALANCE.bagLimits.enabled ? 'In storage' : 'She counts the way the bag does:';
+    return `${counts} a stack of up to ${BALANCE.itemStackCap} takes one space`;
+}
+
+export function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTable {
+    // A retired item is sold and found nowhere, so no page lists it.
+    // A lookalike is in `LOOKALIKE_TABLE` instead: in a category table
+    // its row would say what its disguise says.
+    const items = Object.values(ITEM_REGISTRY)
+        .filter(item => !item.retired && !isLookalike(item) && match(item))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    return withBagLimits({
         caption,
         headings: ['Item', 'What it does'],
-        // A retired item is sold and found nowhere, so no page lists it.
-        // A lookalike is in `LOOKALIKE_TABLE` instead: in a category table
-        // its row would say what its disguise says.
-        rows: Object.values(ITEM_REGISTRY)
-            .filter(item => !item.retired && !isLookalike(item) && match(item))
-            .sort((a, b) => a.name.localeCompare(b.name))
-            .map(item => [item.name, itemLine(item)]),
-    };
+        rows: items.map(item => [item.name, itemLine(item)]),
+    }, items.map(item => item.id));
 }
 
 /**
@@ -1122,20 +1162,23 @@ export function lookalikeWhereFound(itemId: string): string {
  * text with "...?" after it, as in Explorers of Sky, which has no way to
  * identify one.
  */
-export const LOOKALIKE_TABLE: WikiTable = {
-    caption: 'Lookalike items',
-    headings: ['Item', 'Looks like', 'What it really does', 'Where found', 'Sells for'],
-    rows: Object.values(ITEM_REGISTRY)
+export function lookalikeTable(): WikiTable {
+    const items = Object.values(ITEM_REGISTRY)
         .filter(item => isLookalike(item) && !item.retired)
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map(item => [
+        .sort((a, b) => a.name.localeCompare(b.name));
+    return withBagLimits({
+        caption: 'Lookalike items',
+        headings: ['Item', 'Looks like', 'What it really does', 'Where found', 'Sells for'],
+        rows: items.map(item => [
             item.name,
             lookalikeLooksLike(item) ?? '',
             item.lookalike!.truth,
             lookalikeWhereFound(item.id),
             `${commas(item.sellPrice)} Poké`,
         ]),
-};
+    }, items.map(item => item.id));
+}
+export const LOOKALIKE_TABLE: WikiTable = lookalikeTable();
 
 /** What the Specs paragraph says each reveal family shows. */
 const SPECS_SHOW: Readonly<Record<MinimapReveal, string>> = {
@@ -1535,6 +1578,21 @@ export const PIT_KEEPER_BULLETS: readonly string[] = BALANCE.pitRest.enabled
     : [];
 
 /**
+ * The Pit's restock, and what a resumed run leaves in town (doc 104 §6): how
+ * often, never which floor. None while the bag limits are off.
+ */
+export function pitRestockBullets(): string[] {
+    if (!BALANCE.bagLimits.enabled) return [];
+    const every = BALANCE.pitRest.restockEveryFloors;
+    return [
+        ...(BALANCE.pitRest.enabled
+            ? [`Past floor ${every} there is one restock in every ${every} floors. On one of the rest floors there, Kangaskhan stands beside Electivire and lets each player fill each item back up to one stack from their own storage, the most a new run sets out with, and put in as much as storage holds. A bag that has found more than a stack keeps it all, and only gets no more. What you store frees bag slots for what you take. You pick everything first and confirm once.`]
+            : []),
+        'If you rest and leave a Pit run, it keeps the bag it had. A resumed Pit run does not bring in what is in your town bag.',
+    ];
+}
+
+/**
  * The Pit's mini bosses (doc 103 §2), opening on the panel's own line. None
  * while they are off.
  */
@@ -1768,6 +1826,18 @@ export const COLOSSEUM_END_TABLE: WikiTable = {
         ['Final lost', 'You lose the Final without the bet, with a heart left.', 'The purse.'],
         ['Out of hearts', 'You lose your last heart.', `${percent(COLOSSEUM.bustKeepShare)} of the purse, rounded down.`],
         ['Called off', 'An update changed the card during your run.', 'The purse and the entry fee.'],
+    ],
+};
+
+/** The four looks Renown opens, in the order they open. */
+export const COLOSSEUM_RENOWN_TABLE: WikiTable = {
+    caption: 'What Renown opens. Each look is yours for good.',
+    headings: ['Renown', 'Look', 'What it is'],
+    rows: [
+        [String(COLOSSEUM.renownSteps.flags), 'Flag colors', 'Pick the color of the flags around your arena.'],
+        [String(COLOSSEUM.renownSteps.medal), 'Arena Medal', 'A necklace piece for your Pokémon. Put it on in the Wardrobe.'],
+        [String(COLOSSEUM.renownSteps.fans), 'Your starter’s fans', 'A block of your starter’s species in the front seats of your arena. Turn them on or off.'],
+        [String(COLOSSEUM.renownSteps.laurel), 'Champion’s Laurel', 'A hat for your Pokémon. Put it on in the Wardrobe.'],
     ],
 };
 
@@ -2373,7 +2443,7 @@ export const SHINY_TABLE: WikiTable = {
     headings: ['Where', 'Odds', 'Can you keep it?'],
     rows: [
         ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
-            'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
+            'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. In the Pit, only a shiny one asks: it goes to your storage, at the level of the dungeon that floor copies.'],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
             'Yes. A shiny boss you beat always asks to join, and it stays shiny, even if you already have that boss. In a party, a teammate who already has it is not asked. In a group boss, only the shiny ones ask.'],
         ['A legendary or mythical Pokémon in a dungeon, wild or as its boss', oneIn(BALANCE.legendaryShinyChance),
@@ -2554,6 +2624,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...PIT_PICKER_BULLETS,
                 ...PIT_REST_BULLETS,
                 ...PIT_KEEPER_BULLETS,
+                ...pitRestockBullets(),
                 ...pitMiniBossBullets(),
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
@@ -2943,14 +3014,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             links: [section('floors', 'Inside a floor: shops on dungeon floors')] },
             { title: 'The bag', bullets: [
                 `The bag holds ${RANK_TIERS[0].bagSlots} to ${RANK_TIERS[RANK_TIERS.length - 1].bagSlots} slots, by team rank. It never changes size during a run.`,
-                `A stackable item fills a slot up to ${BALANCE.itemStackCap}. Held items, TMs, tools and furniture never stack.`,
+                `${bagSlotSentence()} Held items, TMs, tools and furniture never stack.`,
+                ...setOutStackBullets(),
                 'An item that does not fit is not lost. Town offers it back once.',
             ], more: { bullets: [
                 'A Sticky Trap can glue a bag pile or a held item shut. A stuck item cannot be used, traded or removed until a Cleanse Orb frees it. Leaving the dungeon frees everything, whichever way you leave.',
                 'Items thrown at a teammate go into the bag, unless they have a thrown effect. Straight throws stop at walls; rocks fly over them.',
             ] } },
             { title: 'Storage limits', bullets: [
-                `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces of dungeon items, by team rank. She counts the way the bag does: a stack of up to ${BALANCE.itemStackCap} takes one space, and an item that does not stack takes one per copy. The item tables on this page mark each item that does not stack.`,
+                `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces of dungeon items, by team rank. ${storageStackSentence()}, and an item that does not stack takes one per copy. The item tables on this page mark each item that does not stack.`,
                 `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
                 `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',
@@ -3081,7 +3153,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Only your leader’s held item counts. A Friend Bow on your partner does nothing for recruiting.',
                 `${listAnd([...RECRUIT_ALWAYS])} always join.`,
                 ...RECRUIT_FLAT.length > 0 ? [`${listAnd(RECRUIT_FLAT.map(row => row.species))} join at a flat ${listOr([...new Set(RECRUIT_FLAT.map(row => percent(row.rate)))])} that no bonus changes.`] : [],
-                `No Pokémon asks to join in the ${PIT_NAME}, the dojo or the tutorial, or while your roster holds ${commas(BALANCE.rosterCap)} Pokémon.`,
+                `In the ${PIT_NAME}, only a shiny wild Pokémon asks to join. It goes to your storage, at the level of the dungeon that floor copies, or the level you met it at if that is lower.`,
+                `No Pokémon asks to join in the dojo or the tutorial, or while your roster holds ${commas(BALANCE.rosterCap)} Pokémon.`,
             ], table: RECRUIT_FACTOR_TABLE, links: [RECRUIT_EOS_SOURCE] },
             { title: 'Gummis and IQ', paragraphs: [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
@@ -3594,9 +3667,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/features/colosseum/lib/colosseum-army-run.ts',
             'src/app/features/colosseum/lib/colosseum-daily.ts',
+            'src/app/features/colosseum/lib/colosseum-daily-board.ts',
             'src/app/features/colosseum/lib/colosseum-kit.ts',
             'src/app/features/colosseum/lib/colosseum-opponents.ts',
             'src/app/features/colosseum/lib/colosseum-own.ts',
+            'src/app/features/colosseum/lib/colosseum-renown.ts',
         ],
         topics: [
             // What How to play opens on (doc 64, finding 11): at most 90 words, held by the spec.
@@ -3648,6 +3723,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The most one run can pay is ${commas(COLOSSEUM_RUN_CEILING)} P.`,
                 `You may win ${commas(COLOSSEUM.dailyNetWinCap)} Poké a game day, net of fees. Then the gate closes until the next day.`,
             ], table: COLOSSEUM_END_TABLE },
+            ...(COLOSSEUM.renownOpen ? [{ title: 'Renown', paragraphs: [
+                `Every bout you win earns Renown: ${COLOSSEUM.renownPerBout.slice(0, FINAL_BOUT).map((points, bout) => `${points} for bout ${bout + 1}`).join(', ')}, and ${COLOSSEUM.renownPerBout[FINAL_BOUT]} for the Final. The Daily Card earns it too.`,
+                'Renown only goes up. You never spend it, and losing a bout or cashing out takes none away.',
+                'It opens four looks, each by itself when you reach its number. They are only for show: Renown never makes your army stronger and never pays Poké.',
+                'The Renown button on the arena’s start panel shows what you have, and is where you choose your flags and your fans.',
+            ], table: COLOSSEUM_RENOWN_TABLE }] : []),
             { title: 'The Daily Card', paragraphs: [
                 'Marowak posts one Daily Card a game day, the same for every player. The opponents, the starters, the offers and the way each bout rolls are all shared, so the same choices give the same result.',
                 `You get one attempt a day. The rest is as in a normal run: ${commas(COLOSSEUM.entryFee)} Poké to enter, the same prizes, cash out and Final bet. What you win counts toward the same ${commas(COLOSSEUM.dailyNetWinCap)} Poké daily limit, and once you reach the limit the Daily Card is closed too.`,
@@ -3656,6 +3737,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The new card comes at 2:00 AM New York time. A Daily Card still open then can be finished, and counts for the day it started.',
                 'Your save keeps your latest Daily Card and your best one: how each bout went, how the run ended and the Poké it paid. The best is the one with the most bouts won, then the most Poké.',
                 'You can copy your result as one line to share. It includes a short card code. A game update during the day can change the card, so compare results only when the date and the code both match.',
+                'Signed in, you and your friends are ranked on the same card: the most bouts won first, then the most Poké. Open it with Friends ranking on the arena’s start panel. Only your friends see your result, and you see only theirs. It shows today and yesterday.',
+                'The game sends your result by itself. The first result of the day counts, whichever save slot or device it came from. It counts if it is sent before the next game day ends.',
+                'Your place in the ranking pays nothing. Until you finish today’s card you see which friends have played, but not how they did.',
                 'If an update changes the card during your run, Marowak calls it off. You get the purse, the fee and your attempt back, and can play the new card until the day turns.',
             ] },
         ],

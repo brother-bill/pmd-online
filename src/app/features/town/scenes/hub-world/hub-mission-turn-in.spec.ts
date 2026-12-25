@@ -54,7 +54,7 @@ function call(scene: Hub, method: string): Promise<void> {
 }
 
 describe('the square entry: where the turn-in step sits', () => {
-    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean; eggNotice?: boolean; eggThrows?: boolean; capThrows?: boolean; recipesThrow?: boolean } = {}) {
+    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean; eggNotice?: boolean; eggThrows?: boolean; capThrows?: boolean; bagExtrasThrow?: boolean; recipesThrow?: boolean } = {}) {
         const order: string[] = [];
         let running = false;
         const crashReports = fakeCrashReports();
@@ -101,6 +101,12 @@ describe('the square entry: where the turn-in step sits', () => {
             rescueThanks: { recoverSends: async () => {}, receivePending: async () => { order.push('thanks'); return []; }, announceHeld: async () => {} },
             gifts: { takeArrivals: async () => { order.push('gifts'); return []; }, dismissArrivalNotice: () => {} },
             arrivalTurnIn: { turnInFinished },
+            bagExtras: {
+                moveOnArrival: async () => {
+                    order.push('bag-extras');
+                    if (options.bagExtrasThrow) throw new Error('bag extras broke');
+                },
+            },
             grants: { drain: vi.fn(async () => { order.push('drain'); }) },
             eggHatch: { deliverOwedItems: async () => { order.push('eggs'); }, noticeIfReady },
             rosterCapNotice: { noticeIfNear },
@@ -116,10 +122,17 @@ describe('the square entry: where the turn-in step sits', () => {
         return { scene, order, turnInFinished, noticeIfNear, crashReports, run: () => call(scene, 'performHubEntryFlow') };
     }
 
-    it('after the rescues, thank-yous and gifts; before the drain, the Eggs, the taught recipes, the roster cap, the Old Well and the story beat, then the recipes again', async () => {
+    it('after the rescues, thank-yous and gifts; before the extra copies, the drain, the Eggs, the taught recipes, the roster cap, the Old Well and the story beat, then the recipes again', async () => {
         const { order, run } = entry();
         await run();
-        expect(order).toEqual(['frozen-run', 'rescues', 'thanks', 'gifts', 'turn-in', 'held:true', 'drain', 'eggs', 'recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
+        expect(order).toEqual(['frozen-run', 'rescues', 'thanks', 'gifts', 'turn-in', 'held:true', 'bag-extras', 'drain', 'eggs', 'recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
+    });
+
+    it('a bag move that throws is reported, and what is owed is still placed', async () => {
+        const { crashReports, order, run } = entry({ bagExtrasThrow: true });
+        await run();
+        expect(crashReports.wheres()).toEqual(['hub/bag-extras']);
+        expect(order).toContain('drain');
     });
 
     it('the roster cap notice waits for another entry when the Egg has said its own', async () => {
@@ -168,7 +181,7 @@ describe('the square entry: where the turn-in step sits', () => {
         const { order, crashReports, run } = entry({ turnInThrows: true });
         await run();
         expect(crashReports.wheres()).toEqual(['hub/turn-in']);
-        expect(order.slice(order.indexOf('turn-in'))).toEqual(['turn-in', 'drain', 'eggs', 'recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
+        expect(order.slice(order.indexOf('turn-in'))).toEqual(['turn-in', 'bag-extras', 'drain', 'eggs', 'recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
     });
 });
 
@@ -237,7 +250,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
 
     function arrival(
         rows: PmdMissionDoc[],
-        options: { holdServer?: boolean; tables?: () => Promise<DungeonSpawnTables>; crossed?: RankTier[]; skipInScene?: number } = {},
+        options: { holdServer?: boolean; tables?: () => Promise<DungeonSpawnTables>; crossed?: RankTier[]; skipInScene?: number; recordMissedClaims?: () => Promise<void> } = {},
     ) {
         const order: string[] = [];
         const pending: Pending[] = [];
@@ -290,6 +303,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
                     provide: StoryQuestService,
                     useValue: {
                         recordClaim: async () => {},
+                        recordMissedClaims: options.recordMissedClaims ?? (async () => {}),
                         lines: (keys: readonly string[]) => [...keys],
                         lineParams: async () => ({}),
                     },
@@ -360,6 +374,14 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         expect(h.summaries).toEqual([]);
         expect(h.walker.history).toEqual([]);
         expect(h.completeBoardMission).not.toHaveBeenCalled();
+    });
+
+    it('a quest beat repair that throws is reported, and the finished job is still turned in', async () => {
+        const job = dailyDoc(TODAY, 1);
+        const h = arrival([job], { recordMissedClaims: async () => { throw new Error('repair broke'); } });
+        await h.run();
+        expect(h.crashReports.wheres()).toEqual(['hub/quest-beats']);
+        expect(h.paidIds).toEqual([job.id]);
     });
 
     it("asks the server about every job at once, saying how many; pays oldest first once the words are back", async () => {

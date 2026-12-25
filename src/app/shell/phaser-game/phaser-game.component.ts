@@ -5,6 +5,7 @@ import { PartyInviteService } from '../../features/multiplayer/services/party-in
 import { PartyStoryListener } from '../../features/player-stories/services/party-story-listener';
 import { WorldRestartNoticeService } from '../../features/multiplayer/services/world-restart-notice.service';
 import { FriendMessagesService } from '../../features/multiplayer/services/friend-messages.service';
+import { OpenRoomConsentService } from '../../features/multiplayer/services/open-room-consent.service';
 import { PartyWorldOfferService } from '../../features/multiplayer/services/party-world-offer.service';
 import { OlderPageNoticeService } from '../../features/multiplayer/services/older-page-notice.service';
 import { TradePromptService } from '../../features/multiplayer/services/trade-prompt.service';
@@ -133,6 +134,14 @@ import {
 } from './webgl-support';
 import { guardJsonFiles } from './json-file-guard';
 import { framebufferFailureReport, guardFramebuffers, type FramebufferFailure } from './webgl-framebuffer-guard';
+import {
+    guardPrograms,
+    guardTextures,
+    textureFailureReport,
+    type TextureFailure,
+} from './webgl-resource-guard';
+import { watchLostContext } from './webgl-context-watch';
+import { requestSimpleGraphics, takeSimpleGraphicsRequest } from './simple-graphics-request';
 import { loopStoppedReport, watchGameLoop } from './game-loop-watch';
 import { SceneLoadingService } from '../../core/services/scene/scene-loading.service';
 import { webglRendererName } from '../../shared/lib/rendering/software-renderer';
@@ -205,7 +214,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly hubMenu = inject(HubMenuService);
     private readonly homeEditor = inject(HomeEditorStore);
     private readonly rhythm = inject(RhythmService);
-    private readonly dungeon = inject(DungeonTurnStore);
+    protected readonly dungeon = inject(DungeonTurnStore);
     private readonly bootWatch = inject(BootWatchService);
     private readonly sceneLoading = inject(SceneLoadingService);
     private readonly figureSnapshots = inject(FigureSnapshotHost);
@@ -355,6 +364,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // And the town's "Your party is in Chertan" (doc 50 §7a.2): a party
         // split across two worlds is asked once, in town, whether to move.
         inject(PartyWorldOfferService).start();
+        // And for a party room open without the online-play notice accepted
+        // (a guest who signed in under one): it is shown at a quiet moment.
+        inject(OpenRoomConsentService).start();
         // And for a teammate whose page is on another build, which cannot
         // link to this one: whichever of the two is ours, the player hears it.
         inject(OlderPageNoticeService).start();
@@ -496,17 +508,21 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly orphansReported = new Set<string>();
     private releaseSfxGuard?: () => void;
     private releaseLoopWatch?: () => void;
+    private releaseContextWatch?: () => void;
     private releaseFigureSnapshots?: () => void;
     /** The one stopped-loop report a page sends (`loopStoppedReport`). */
     private loopStopReported = false;
     private releaseTextureGuard?: () => void;
     private releaseShaderGuard?: () => void;
     private releaseFramebufferGuard?: () => void;
+    private releaseResourceGuards?: () => void;
     private releaseJsonGuard?: () => void;
     /** Shader failures already reported this page (`shaderFailureReport`). */
     private readonly shaderFailuresReported = new Set<string>();
     /** Framebuffer failures already reported this page (`framebufferFailureReport`). */
     private readonly framebufferFailuresReported = new Set<string>();
+    /** The texture failure already reported this page (`textureFailureReport`). */
+    private readonly textureFailuresReported = new Set<string>();
     private readonly cancelDungeonWarmup: () => void;
     private readonly cancelCosmeticFit: () => void;
 
@@ -519,6 +535,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.releaseTextureGuard?.();
         this.releaseShaderGuard?.();
         this.releaseFramebufferGuard?.();
+        this.releaseResourceGuards?.();
         this.releaseJsonGuard?.();
         clearTimeout(this.resizeDebounce);
     }
@@ -539,6 +556,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             this.releaseOrphanGuard,
             this.releaseSfxGuard,
             this.releaseLoopWatch,
+            this.releaseContextWatch,
             this.releaseFigureSnapshots,
         ]) {
             release?.();
@@ -552,6 +570,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.releaseOrphanGuard = undefined;
         this.releaseSfxGuard = undefined;
         this.releaseLoopWatch = undefined;
+        this.releaseContextWatch = undefined;
         this.releaseFigureSnapshots = undefined;
     }
 
@@ -582,6 +601,11 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
 
     ngOnInit() {
         window.addEventListener('resize', this.onViewportResize);
+        // Asked for on the page before this reload (`playOnCanvas`).
+        if (takeSimpleGraphicsRequest()) {
+            this.startGame(Phaser.CANVAS);
+            return;
+        }
         // No WebGL, or a browser that will not let a picture into it: the
         // page, not a splash that never lifts (PMD-ONLINE-1M, -1D).
         const failure = probeWebGl(document);
@@ -605,8 +629,17 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
      * on plain sprites, drawn frames for NineSlices, banded gradients, and
      * a district's night as a MULTIPLY overlay. Filters, particle tints and
      * the 3D views (fishing among them, WebGL2 only) stay off.
+     *
+     * With a game still behind the page (its context lost for good), it
+     * starts from a fresh page instead: that session's stores and scenes
+     * belong to the WebGL game.
      */
     protected playOnCanvas(): void {
+        if (this.game) {
+            requestSimpleGraphics();
+            this.bootWatch.reload();
+            return;
+        }
         this.renderFailure.set(null);
         this.startGame(Phaser.CANVAS);
     }
@@ -621,6 +654,28 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         const game = this.game;
         this.game = undefined;
         game?.destroy(true);
+        this.presentRenderFailure(failure);
+    }
+
+    /**
+     * The game's WebGL context was lost and has not come back
+     * (`watchLostContext`): the same page, over a game that is paused, not
+     * destroyed, because a browser can still give the context back.
+     */
+    private onContextStayedLost(game: Phaser.Game): void {
+        if (game !== this.game) return;
+        game.pause();
+        this.presentRenderFailure({ reason: 'no-webgl', stage: 'lost' });
+    }
+
+    /** …and it did: Phaser has rebuilt everything, so the player is back where they were. */
+    private onContextRecovered(game: Phaser.Game): void {
+        if (game !== this.game) return;
+        this.renderFailure.set(null);
+        game.resume();
+    }
+
+    private presentRenderFailure(failure: RenderFailure): void {
         // The splash and the slow-boot watch belong to a boot that is over.
         retireBootSplash(document, { reducedMotion: prefersReducedMotion() });
         this.bootWatch.finish();
@@ -702,6 +757,17 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         if (report) this.crashReports.captureDegradation(report.where, report.message, report.tags);
     }
 
+    /**
+     * A texture that could not be made on a context going away
+     * (`guardTextures`, PMD-ONLINE-H1): Phaser makes it on the restore.
+     * Reported once.
+     */
+    private onTextureFailed(game: Phaser.Game, failure: TextureFailure): void {
+        if (game !== this.game) return;
+        const report = textureFailureReport(failure, this.textureFailuresReported);
+        if (report) this.crashReports.captureDegradation(report.where, report.message, report.tags);
+    }
+
     private startGame(type: number): void {
         // The front door, in the order it happens (doc 40): Boot → Preloader
         // → Intro → Title → MainMenu. Every one of them is DI-constructed so
@@ -746,6 +812,29 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
                 game.renderer,
                 failure => this.onFramebufferFailed(game, failure),
             );
+            // …nor does a texture or a program, made or rebuilt while the
+            // context goes away (PMD-ONLINE-H1, -3M): the restore finishes,
+            // and the next one builds what this one could not
+            const releaseTextures = guardTextures(
+                Phaser.Renderer?.WebGL?.Wrappers?.WebGLTextureWrapper?.prototype,
+                game.renderer,
+                failure => this.onTextureFailed(game, failure),
+            );
+            const releasePrograms = guardPrograms(
+                Phaser.Renderer?.WebGL?.Wrappers?.WebGLProgramWrapper?.prototype,
+                game.renderer,
+                failure => this.onShaderFailed(game, failure),
+            );
+            this.releaseResourceGuards = () => {
+                releaseTextures();
+                releasePrograms();
+            };
+            // …and a context that never comes back is said, not left as a
+            // frozen picture (webgl-context-watch.ts)
+            this.releaseContextWatch = watchLostContext(game, {
+                stayedLost: () => this.onContextStayedLost(game),
+                recovered: () => this.onContextRecovered(game),
+            });
         }
         // The walker's keys (SPACE, arrows, WASD) are captured window-wide
         // the moment a scene builds its player; scope the preventDefault so

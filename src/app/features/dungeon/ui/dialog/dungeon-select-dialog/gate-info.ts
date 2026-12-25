@@ -312,6 +312,15 @@ export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
                       moves: BALANCE.pitRest.movesPerRun,
                   })]
                 : []),
+            // Doc 104 §6: how often, never which floor, and what a resume leaves in town
+            ...(BALANCE.bagLimits.enabled
+                ? [
+                      ...(BALANCE.pitRest.enabled
+                          ? [t('dungeon_select.info.pit_rule.restock', { floors: BALANCE.pitRest.restockEveryFloors })]
+                          : []),
+                      t('dungeon_select.info.pit_rule.resume'),
+                  ]
+                : []),
             ...(BALANCE.pitMiniBoss.enabled
                 ? [t('dungeon_select.info.pit_rule.mini_boss', {
                       interval: BALANCE.pitMiniBoss.intervalFloors,

@@ -560,6 +560,13 @@ export interface CombatSheet {
      */
     hitsTaken?: number;
     /**
+     * Which of `moves` the body has cast on this floor before this strike
+     * (`EntityStats.movesUsed`): Last Resort works once every other one is
+     * here. Sent only when there is one. A sheet without it is a body that
+     * has used none, which is also what every build from before it sends.
+     */
+    movesUsed?: string[];
+    /**
      * One of the body's stats rose this turn on its owner's game (an item, a
      * trap, a hit it took there): the floor host notes it on the mirror, so
      * a foe's Alluring Voice or Burning Jealousy lays its status (doc 83
@@ -939,6 +946,12 @@ export type FloorIntent =
            * same message as a real stairs report, or as `leave`.
            */
           deciding?: boolean;
+          /**
+           * With `deciding: true`: what is open is Kangaskhan's restock (doc
+           * 104 §6), not a move. Only the words differ, so a build from
+           * before it drops this and waits as it does for a move.
+           */
+          restock?: boolean;
           /** With `deciding: true`, while the party waits for it. */
           note?: MoveWaitNote;
           /**
@@ -1476,6 +1489,8 @@ export type FloorEventBody =
            * either field applies it as no change and sees no gap.
            */
           deciding?: boolean;
+          /** `stairsWait.restock`, as the host heard it. */
+          restock?: boolean;
           /** What the others read about it (never kept in the floor's state). */
           note?: MoveWaitNote;
           /** The party's word on leaving this floor (`PartyLeave`). */

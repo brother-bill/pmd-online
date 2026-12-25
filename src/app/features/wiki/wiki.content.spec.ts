@@ -1,3 +1,4 @@
+import { useBagLimits } from '../../../testing/bag-limits-switch';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
@@ -7,10 +8,11 @@ import {
 } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, ABILITY_UNBUILT_EOS, abilityGapSentence, STAT_STAGES,
-    BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES, COLOSSEUM_OWN_SIZES,
+    BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES, COLOSSEUM_OWN_SIZES, COLOSSEUM_RENOWN_TABLE,
     COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE, CRAFT_WEARABLE_NAMES,
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
+    bagSlotSentence, itemTable, lookalikeTable, setOutStackBullets, storageStackSentence,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
@@ -25,7 +27,7 @@ import {
     CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
     FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
     FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
-    PIT_KEEPER_BULLETS, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS, pitMiniBossBullets,
+    PIT_KEEPER_BULLETS, pitRestockBullets, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS, pitMiniBossBullets,
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
@@ -104,6 +106,8 @@ import { hopInBell } from '../colosseum/lib/colosseum-hop-in';
 import { FINAL_BOUT, ladderRowFor } from '../colosseum/lib/colosseum-opponents';
 import { prizeFor, runCeiling } from '../colosseum/lib/colosseum-army-run';
 import { ownSizeLimit } from '../colosseum/lib/colosseum-own';
+import { RENOWN_LOOKS, renownGain, renownStep } from '../colosseum/lib/colosseum-renown';
+import { RENOWN_LOOK_KEYS } from '../colosseum/ui/colosseum-hud.model';
 import { colosseumTurnLimit } from '../colosseum/lib/colosseum-sim';
 import { EVENTS_WIKI_SECTION } from '../dungeon/ui/dialog/set-out-dialog/detail/event-panel';
 import { PLANTING_GUIDE_WIKI_SECTION } from '../home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
@@ -795,6 +799,62 @@ describe('player wiki derived tables', () => {
         expect(lineOf('Apple')).not.toContain('Does not stack.');
     });
 
+    describe('with bag limits on (doc 104 §8)', () => {
+        useBagLimits(true);
+
+        it('the item tables show how many one slot holds, 1 for what does not stack', () => {
+            const table = itemTable('Seeds and orbs', i => i.category === 'seed' || i.category === 'orb');
+            expect(table.headings).toEqual(['Item', 'What it does', 'Per bag slot']);
+            const limits = new Map(table.rows.map(row => [row[0], row[2]]));
+            expect([limits.get('Reviver Seed'), limits.get('Escape Orb'), limits.get('Cleanse Orb')]).toEqual(['10', '3', '1']);
+            // Rows and columns of the table before stay where they were
+            expect(table.rows.map(row => row.slice(0, 2))).toEqual(SEED_ORB_TABLE.rows);
+            expect(itemTable('Held items', i => i.category === 'held').headings).toEqual(['Item', 'What it does']);
+        });
+
+        it("a lookalike's limit is its original's", () => {
+            const { headings, rows } = lookalikeTable();
+            const limit = headings.indexOf('Per bag slot');
+            expect(rows.find(row => row[0] === 'Reviser Seed')![limit]).toBe('10');
+            expect(rows.find(row => row[0] === 'Oren Berry')![limit]).toBe('20');
+            expect(rows.find(row => row[0] === 'Gaggle Specs')![limit]).toBe('1');
+        });
+
+        it("says how often the Pit restocks, never which floor, and that a resumed run leaves the town bag (doc 104 §6)", () => {
+            const [restock, resume] = pitRestockBullets();
+            const every = String(BALANCE.pitRest.restockEveryFloors);
+            expect(restock).toContain(`one restock in every ${every} floors`);
+            expect(restock.match(/\d+/g)).toEqual([every, every]);
+            expect(restock).toContain('fill each item back up to one stack from their own storage');
+            expect(resume).toContain('does not bring in what is in your town bag');
+        });
+
+        it('says a slot fills to the item\'s own limit, and no longer to 99', () => {
+            expect(bagSlotSentence()).toBe('A stackable item fills a slot up to its own limit, and the next copy opens a new slot. The item tables show each limit.');
+        });
+
+        it('says one stack of each item goes in, and that all of it stays in the bag coming home', () => {
+            expect(setOutStackBullets()).toEqual([
+                'Setting out, you take at most one stack of each stackable item. The rest goes to storage, and a message lists it. Items you find can fill more stacks while a slot is free, and all of them stay in your bag when you come home.',
+            ]);
+        });
+
+        it('no longer says storage counts the way the bag does', () => {
+            expect(storageStackSentence()).toBe('In storage a stack of up to 99 takes one space');
+        });
+    });
+
+    it('says a slot takes 99 while bag limits are off, and shows no limits', () => {
+        expect(BALANCE.bagLimits.enabled).toBe(false);
+        expect(bagSlotSentence()).toBe(`A stackable item fills a slot up to ${BALANCE.itemStackCap}.`);
+        expect(prose('items')).toContain(bagSlotSentence());
+        expect(setOutStackBullets()).toEqual([]);
+        expect(storageStackSentence()).toBe('She counts the way the bag does: a stack of up to 99 takes one space');
+        expect(prose('items')).toContain(`${storageStackSentence()}, and an item that does not stack takes one per copy.`);
+        expect(SEED_ORB_TABLE.headings).toEqual(['Item', 'What it does']);
+        expect(pitRestockBullets()).toEqual([]);
+    });
+
     it('finds the Specs by the flags the engine gates on, not by id', () => {
         expect(XRAY_ITEMS.length).toBeGreaterThan(0);
         expect(ZOOM_ITEMS.length).toBeGreaterThan(0);
@@ -1465,6 +1525,33 @@ describe('Marowak’s Colosseum manual', () => {
         expect(text).toContain('2:00 AM New York time');
         expect(text).toContain('your attempt back');
         expect(section('colosseum').sources).toContain('src/app/features/colosseum/lib/colosseum-daily.ts');
+    });
+
+    it('says who sees the friends ranking, which result counts, and that rank pays nothing (doc 64 §16.7)', () => {
+        const text = section('colosseum').topics.find(t => t.title === 'The Daily Card')?.paragraphs?.join(' ') ?? '';
+        expect(text).toContain(`Open it with ${enText('story.colosseum.daily.board.title')}`);
+        expect(text).toContain('Only your friends see your result');
+        expect(text).toContain('The first result of the day counts');
+        expect(text).toContain('Your place in the ranking pays nothing');
+        expect(section('colosseum').sources).toContain('src/app/features/colosseum/lib/colosseum-daily-board.ts');
+    });
+
+    it('says what earns Renown, that it is kept, and what it opens, as the rules have it (doc 64 §17)', () => {
+        expect(C.renownOpen).toBe(true);
+        const topic = section('colosseum').topics.find(t => t.title === enText('story.colosseum.renown.title'));
+        const text = topic?.paragraphs?.join(' ') ?? '';
+        for (let bout = 0; bout < FINAL_BOUT; bout++) {
+            expect(text).toContain(`${renownGain({ bout, outcome: 'win' })} for bout ${bout + 1}`);
+        }
+        expect(text).toContain(`${renownGain({ bout: FINAL_BOUT, outcome: 'win' })} for the Final`);
+        expect(text).toContain('You never spend it, and losing a bout or cashing out takes none away');
+        expect(text).toContain('never makes your army stronger and never pays Poké');
+        expect(topic?.table).toBe(COLOSSEUM_RENOWN_TABLE);
+        // Each look at its step, by the name the game gives it.
+        expect(COLOSSEUM_RENOWN_TABLE.rows.map(row => row.slice(0, 2))).toEqual(
+            RENOWN_LOOKS.map(look => [String(renownStep(look)), enText(RENOWN_LOOK_KEYS[look]).replace("'", '’')]),
+        );
+        expect(section('colosseum').sources).toContain('src/app/features/colosseum/lib/colosseum-renown.ts');
     });
 
     it('agrees with the run core on the ceiling, the break-even and the turn limit', () => {

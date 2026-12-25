@@ -329,6 +329,16 @@ describe('the explanation', () => {
     });
 });
 
+it('shows one strike of a multi-hit move, not all of them: Gear Grind is Metal Claw, twice', () => {
+    const klinklang = (move: string) => calculateMatchup(variant(c => {
+        c.attacker = { species: 'Klinklang', level: 20, ability: 'Plus', item: '', stage: 0 };
+        c.move = move;
+    }));
+    const grind = klinklang('Gear Grind');
+    expect(grind.strikes).toEqual([2, 2]);
+    expect(grind.range).toEqual(klinklang('Metal Claw').range);
+});
+
 describe('its words', () => {
     const steps = [
         defaultInputs(),
