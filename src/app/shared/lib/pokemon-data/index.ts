@@ -57,7 +57,7 @@ export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 export { eosMoveAiWeight, PMD_MOVE_AI_WEIGHT } from './pmd-move-ai-weight';
 
 // Species adapter
-export { eosAbilities, getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
+export { drawnSpriteId, eosAbilities, getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
 export { isLegendarySpecies, LEGENDARY_TAGS } from './legendary';
 
 // Portraits: the forme's SpriteCollab variant, by dex number
@@ -129,7 +129,7 @@ export { IQ_SKILLS, IQ_SKILLS_OFF_MAX, iqGroupFor, unlockedIqSkills, hasIqSkill,
 // Level-up learnsets: the newest generation per species (#6785), and
 // Explorers of Sky's spawn rule over one
 export { rollEosMoveset } from './pmd-learnset';
-export { levelUpLearnset, movesLearnedAt, defaultMovesetFrom } from './pmd-learnset';
+export { learnsetHas, levelUpLearnset, movesLearnedAt, defaultMovesetFrom } from './pmd-learnset';
 export type { LevelUpRow } from './pmd-learnset';
 export { EGG_MOVE_POOL } from './egg-moves.generated';
 

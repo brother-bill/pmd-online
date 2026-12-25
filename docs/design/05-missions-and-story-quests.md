@@ -108,7 +108,7 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
     random change. Pay for each floor walked falls with depth (44 RP a floor
     at B5F, 19 at B98F), so a deep job is never the quicker way to rank up.
     Player rescues read the same bonus. The vault Post credit is a quarter of
-    the Poké, so it grows too: doc 100 §1.9 has what one account can claim.
+    the Poké, so it grows too.
 - Completion: client marks done → syncs `POST /api/pmd/board/complete`
   (idempotent, one completion per mission per user per day).
 - **Claim window** (api-time #549, 2026-11-10): the server accepts a
@@ -239,6 +239,10 @@ Shared SOS rules (2026-12-09, parent #6019; the wire contract is
   rescuer's caps, still succeeds with `rewardWon: false` and earns
   `RESCUE_REWARD_RP` alone. One past a cap takes the reward from nobody, so
   it stays on offer (`rewardClaimed: false`).
+- **Every way into the dungeon is setting out** (2026-12-24). A fresh run, a
+  parked run resumed, a teammate's run followed and a run on an SOS code each
+  tell the server (`pmdStartRescue`) for every live, unstarted claim carried
+  into that dungeon (`carried-rescue-start.ts`). The run never waits on it.
 - **The board's note** (owner 2026-12-22). With other rescuers on the way and
   the reward still there, a row reads "Set out before the first rescue lands
   and you get the item too".
@@ -299,6 +303,15 @@ Specs: **W** is `core/services/save/sos-wallet.spec.ts`, **P** is
 `core/services/sync/sos-wallet-cloud.spec.ts`; the test's name starts with the
 row's number.
 
+What the player reads (owner 2026-12-24) names everything the run holds, the
+wallet and the Poké found on the run together (`parkedRunPoke`): the SOS
+window, the give-up and withdrawal questions, the expired and withdrawn
+boxes, "Holding … Poké" on the expedition board, and the notice on a resume
+that banked something (`SosWalletReturnService`). An SOS that holds nothing,
+one from before v23 (S31), and one whose run is not on this device keep the
+older lines, which name no amount and do not call the purse safe
+(`sosPokeAtStake`).
+
 | # | What happens | Purse | Bank | Held | Spec |
 |---|---|---|---|---|---|
 | S01 | The SOS goes up, to the board or as a code | 0 | 700 | 200 | W |
@@ -324,7 +337,7 @@ row's number.
 | S21 | The tab closes between any two writes (the run saved, the wallet held, the purse banked, the run told): the next look finishes the step, and no write is done twice | as the finished step | | | W (4 tests) |
 | S22 | The same step twice, or the same SOS saved again | as once | | | W (2 tests) |
 | S23 | Two at once. Two tabs cannot both have the save open (`openSaveDatabase` takes a Web Lock); two calls in one tab move it once | as once | | | W |
-| S24 | The account changes under a step: nothing moves, and the run is not entered | 50 | 700 | 200 | W, P |
+| S24 | The account changes under a step: nothing moves, and the run is not entered, from the square or at the dungeon door | 50 | 700 | 200 | W, P, `saved-run-refused.spec.ts` |
 | S25 | The cloud save, before the rescue, after it, after the resume and after a give-up: a held wallet counts in its purse, never on the run | 250, 250, 200, 0 | 700, 700, 750, 750 | never named | C |
 | S26 | The cloud save built while the wallet is moving | 900 in all | | | C |
 | S27 | The cloud save restored on this device: the held Poké is in the purse, and the run holds none. An SOS still open is gone with the restore, as its bag is; a run already thawed by a code stays | 250 | 700 | 0 | C |

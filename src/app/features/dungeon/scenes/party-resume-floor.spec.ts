@@ -17,6 +17,7 @@ import type { RunStartPayload } from '../../multiplayer/lib/protocol';
 import { HubWorldScene } from '../../town/scenes/hub-world/hub-world.scene';
 import { startPartyRun, type PartyRunStartDeps } from '../../town/scenes/hub-world/party-run-start';
 import type { PmdRunState } from '../../../core/services/database/database.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_FLOORS, RAID_ID } from '../../../shared/config/raid-config';
@@ -104,6 +105,7 @@ function member(parked: PmdRunState[] = []) {
         startPartyRun: (id: string, resume?: Parameters<typeof startPartyRun>[2]) => startPartyRun(deps, id, resume),
         runDisplayName: () => 'Mt. Thunder',
         closeGateUi: () => undefined,
+        signalCarriedRescues: () => undefined,
         changeScene: async () => undefined,
     });
     const call = (name: string, ...args: unknown[]) =>
@@ -172,6 +174,39 @@ async function enter(run: DungeonRunService) {
 
 beforeEach(() => TestBed.configureTestingModule({}));
 afterEach(() => resetGameplayRng());
+
+describe('a Pit floor whose mini boss already fell (doc 103 §6)', () => {
+    const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
+    const shipped = miniSwitch.enabled;
+    beforeEach(() => { miniSwitch.enabled = true; });
+    afterEach(() => { miniSwitch.enabled = shipped; });
+    const pit = (over: Partial<PmdRunState> = {}) => row({ id: PIT_ID, dungeonId: PIT_ID, floorNumber: 10, ...over });
+
+    it('is down for everybody the resume brings, and for whoever joins later', async () => {
+        const host = member();
+        const start = await host.resume(pit({ bossTakenFloor: 10 }));
+        expect(start.miniBossDown).toBe(true);
+        // With no copy of the run, and with one from before it fell
+        for (const guest of [member(), member([pit()]), member([pit({ floorNumber: 9 })])]) {
+            await guest.follow(start);
+            expect(guest.run.miniBossDown(10)).toBe(true);
+        }
+        const late = member();
+        await late.follow(parseRunStart(JSON.parse(JSON.stringify(host.run.describeForParty(10))))!, true);
+        expect(late.run.miniBossDown(10)).toBe(true);
+        // The next one is still to be beaten
+        expect(host.run.describeForParty(20)).not.toHaveProperty('miniBossDown');
+        expect(late.run.miniBossDown(20)).toBe(false);
+    });
+
+    it('says nothing of one that stands, of a trial already paid, or with the switch off', async () => {
+        for (const over of [{}, { floorNumber: 50, bossTakenFloor: 50 }, { floorNumber: 20, bossTakenFloor: 10 }]) {
+            expect(await member().resume(pit(over))).not.toHaveProperty('miniBossDown');
+        }
+        miniSwitch.enabled = false;
+        expect(await member().resume(pit({ bossTakenFloor: 10 }))).not.toHaveProperty('miniBossDown');
+    });
+});
 
 describe('a party that resumes a parked run together', () => {
     it('builds every member\'s floor from the record of the one who resumed it', async () => {

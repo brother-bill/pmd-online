@@ -192,8 +192,16 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
      * whatever the rows already add up to, which measures nothing. The
      * dungeon gate states a definite panel height in list mode for exactly
      * this reason.
+     *
+     * `"all"` is the list that SCROLLS (the crafting window, owner
+     * 2026-12-23: "the previews and right section can't be scrolled"): every
+     * row is rendered, inside the consumer's own `appPmdDialogScroll` region,
+     * which owns the wheel, the finger's drag and the bar. The list keeps the
+     * cursor: the row under it is always brought into that region's view, and
+     * a page turn (PgUp/PgDn, LT/RT) moves it by the rows the region shows.
+     * There is one page, so no rail and no placeholders.
      */
-    readonly pageSize = input<number | 'auto'>('auto');
+    readonly pageSize = input<number | 'auto' | 'all'>('auto');
     readonly ariaLabel = input('');
     /**
      * What happens to Left/Right, which this list never uses (it is
@@ -278,6 +286,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     readonly windowSize = computed(() => {
         const declared = this.pageSize();
         if (declared === 'auto') return this.measuredSize() ?? BALANCE.cursorListWindow;
+        if (declared === 'all') return Math.max(1, this.total());
         return Math.max(1, Math.floor(declared));
     });
 
@@ -338,7 +347,13 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         // doesn't carry DOM focus is a move no screen reader hears about.
         afterRenderEffect(() => {
             if (this.focusRequest() === 0) return;
-            untracked(() => this.focusCursorRow());
+            untracked(() => {
+                // Focus already on a control in the cursor's row (the gate's
+                // favorite star) stays there: a re-measure asks for focus too,
+                // with the cursor where it was.
+                for (const row of this.rows) if (row.index() === this.cursor() && row.holdsFocus()) return;
+                this.focusCursorRow();
+            });
         });
 
         // A page owner: PgUp/PgDn and LT/RT reach this list whenever it is
@@ -392,12 +407,22 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
             });
         });
 
+        // `pageSize="all"`: the cursor's row is in the region's view after
+        // every move, and after the list becomes another list.
+        afterRenderEffect(() => {
+            if (this.pageSize() !== 'all') return;
+            this.items();
+            const cursor = this.cursor();
+            untracked(() => this.revealRow(cursor));
+        });
+
         // A sideways touch swipe turns one page, as a ▲/▼ tap does: focus
         // follows only when it was already in the list (`requestFocus`), and
         // the lift's click presses no row (doc 29 §3.4).
         const dir = inject(Directionality, { optional: true });
         const unswipe = new DragPage({
-            pageBy: step => this.pageBy(step),
+            // A list that scrolls is dragged up and down; sideways is nobody's.
+            pageBy: step => { if (this.pageSize() !== 'all') this.pageBy(step); },
             minPx: BALANCE.listDragPageMinPx,
             rightToLeft: () => dir?.value === 'rtl',
         }).attach(this.element);
@@ -451,6 +476,13 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
 
     /** One page, landing on its first row (or the same row — `pageKeepsRow`). */
     pageBy(delta: 1 | -1): void {
+        if (this.pageSize() === 'all') {
+            const target = Math.min(Math.max(0, this.cursor() + delta * this.rowsInView()), Math.max(0, this.total() - 1));
+            if (target === this.cursor()) return;
+            this.setCursor(target);
+            this.blip();
+            return;
+        }
         const size = this.windowSize();
         const page = clampPage(this.pageIndex() + delta, this.total(), size);
         if (page === this.pageIndex()) return;
@@ -664,6 +696,38 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         this.element.focus();
     }
 
+    /** The scroll region a `pageSize="all"` list stands in. */
+    private scroller(): HTMLElement | null {
+        return this.element.closest<HTMLElement>('[data-pmd-scroll-region]');
+    }
+
+    /** Whole rows the scroll region shows at once: a page of a `pageSize="all"` list. */
+    private rowsInView(): number {
+        const [first, second] = Array.from(this.element.children);
+        const stride = first && second ? second.getBoundingClientRect().top - first.getBoundingClientRect().top : 0;
+        const height = this.scroller()?.getBoundingClientRect().height ?? 0;
+        // No layout to measure (jsdom): the declared fallback.
+        return stride > 0 && height > 0 ? Math.max(1, Math.floor(height / stride)) : BALANCE.cursorListWindow;
+    }
+
+    /**
+     * Scroll the region, and only the region, until row `index` is in view.
+     * `scrollIntoView` would move every ancestor that scrolls as well: a
+     * phone's dialog is one scrolling column, and choosing a tab would push
+     * the tabs off it.
+     */
+    private revealRow(index: number): void {
+        const region = this.scroller();
+        const row = this.element.children[index];
+        if (!region || !row) return;
+        const box = region.getBoundingClientRect();
+        const at = row.getBoundingClientRect();
+        // Rects are screen px; scrollTop is the pane's own, before its zoom.
+        const zoom = region.clientHeight > 0 ? box.height / region.clientHeight : 1;
+        const over = at.top < box.top ? at.top - box.top : Math.max(0, at.bottom - box.bottom);
+        if (over !== 0) region.scrollTop += over / zoom;
+    }
+
     /** The same navigate blip the dialog walk and the game menus play. */
     private blip(): void {
         this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
@@ -676,5 +740,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
  */
 export interface PmdCursorRowLike {
     index(): number;
+    /** DOM focus is on the row or on any control in it. */
+    holdsFocus(): boolean;
     focus(): void;
 }

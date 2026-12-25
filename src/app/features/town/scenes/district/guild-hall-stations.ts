@@ -86,6 +86,24 @@ export const GUILD_HALL_STATIONS: readonly DistrictStationDef<GuildHallStationKe
 ];
 
 /**
+ * The player's Guild's corner (doc 102 §4 idea 1), world px. The banner hangs
+ * on the post left of the Guild Roll's board: `corner` is the top left of its
+ * art (`GUILD_BANNER_SIZE`), its nail in the middle of the post, and `foot` its
+ * walk-up point at the wall's foot.
+ * Under it are the four spots a guildmate's Pokémon stands on: open floor,
+ * clear of both boards' and Sentret's walk-ups, each reached from the spawn
+ * (`district-station-reach.spec.ts`). Nothing there is solid.
+ */
+export const GUILD_CORNER_BANNER = { corner: { x: 380, y: 104 }, foot: { x: 396, y: 196 }, labelLiftPx: 96 } as const;
+
+export const GUILD_CORNER_SPOTS: readonly { x: number; y: number; facing: Direction8 }[] = [
+    { x: 404, y: 238, facing: 'down' },
+    { x: 452, y: 246, facing: 'down' },
+    { x: 418, y: 276, facing: 'down-right' },
+    { x: 488, y: 268, facing: 'down-left' },
+];
+
+/**
  * A4-7a's marks in the hall (doc 71 §10, `guild-hall-names-cutscene.ts`),
  * world px, which are the painting's own: Ampharos with his list at the foot
  * of the ladder (the induction's Guildmaster mark, the hall's head of the

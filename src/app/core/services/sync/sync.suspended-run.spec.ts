@@ -240,6 +240,22 @@ describe('SyncService: a suspended run survives the cloud-save prompt (Discord r
         expect(run!.status).toBe('active');
     }
 
+    it('a save is never built with a finished run\'s bag half way home', async () => {
+        await seedLocal('Team 696', { 'cherry-berry': 1 });
+        await restOnSkyTower();
+        const row = (await parkedSkyTower())!;
+        const stopped = new Error('the page closed');
+        const land = vi.spyOn(database(), 'clearRunState').mockRejectedValueOnce(stopped);
+        await expect(save().settleRunBag(row, [{ itemId: 'oran-berry', qty: 4 }], { to: 'bag', round: 1 })).rejects.toBe(stopped);
+        land.mockRestore();
+        expect(await parkedSkyTower()).toBeDefined();
+
+        const wire = await TestBed.inject(SyncService).buildSaveBlob();
+        expect(wire.suspendedRuns).toEqual([]);
+        expect(wire.bag.find(entry => entry.itemId === 'oran-berry')?.qty).toBe(4);
+        expect(await parkedSkyTower()).toBeUndefined();
+    });
+
     describe('Rest and leave, the page closed before the upload, then "Use the cloud save"', () => {
         it('keeps the run, its floor and its bag, and the prompt says so first', async () => {
             // The report, step by step. The bag went into the run at entry,
@@ -519,6 +535,25 @@ describe('SyncService: a suspended run survives the cloud-save prompt (Discord r
             expect(await TestBed.inject(SyncService).settled()).toBe(true);
             expectSkyTowerIntact(await parkedSkyTower());
             expect((await parkedSkyTower())!.updatedAt, 'the same run, by the same stamp').toBe((pushed.suspendedRuns as PmdRunState[])[0].updatedAt);
+        });
+
+        it('a Pit run on floor 1,500 comes down with the cloud save, its bag with it', async () => {
+            const pit: Omit<PmdRunState, 'id' | 'updatedAt'> = { ...SKY_TOWER, dungeonId: 'the-pit', mode: 'pit', floorNumber: 1500 };
+            await seedLocal('Team 696');
+            writeSaveOwner(A.id);
+            const sync = boot(A);
+            expect(await sync.settled()).toBe(true);
+            await vi.waitFor(() => expect(puts()).toHaveLength(1));
+            await database().saveRunState(pit);
+            expect(await sync.pushSuspendedRun({ dungeonId: 'the-pit' }), 'the Rest lands').toBe(true);
+
+            secondDevice();
+            boot(A);
+            expect(await TestBed.inject(SyncService).settled()).toBe(true);
+            const back = (await database().listRunStates()).find(row => row.dungeonId === 'the-pit');
+            expect(back, 'the expedition board offers to rejoin it').toMatchObject({
+                status: 'active', mode: 'pit', floorNumber: 1500, inventory: SKY_TOWER.inventory, money: SKY_TOWER.money,
+            });
         });
 
         it('a prompt with the run only in the cloud: written into the device first, kept under "Use the cloud save"', async () => {

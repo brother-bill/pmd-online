@@ -580,6 +580,34 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         expect(document.activeElement).toBe(decorate());
     });
 
+    it('keeps no focus on Decorate or Residents after a mouse press, so Space is the room\'s again (in-game report 2026-12-24)', async () => {
+        const ui = await setup([], { open: false });
+        const dock = mountDock();
+        ui.store.setInsideHouse(true);
+        ui.fixture.detectChanges();
+        dock.sync();
+        const buttons = () => Array.from(dock.root.querySelectorAll<HTMLButtonElement>('.dock-button'));
+        // What a browser does for a real click: focus on the press, then a click that counts it.
+        const mouse = (button: HTMLButtonElement) => {
+            button.focus();
+            button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+        };
+        mouse(buttons()[0]);
+        await vi.waitFor(() => expect(ui.store.open()).toBe(true));
+        ui.fixture.detectChanges();
+        dock.sync();
+        ui.store.close();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        dock.sync();
+        expect(buttons()).toHaveLength(2);
+        expect(document.activeElement).toBe(document.body);
+
+        // Residents: let go before its dialog opens, or the dialog would give focus back to it.
+        mouse(buttons()[1]);
+        expect(document.activeElement).not.toBe(buttons()[1]);
+    });
+
     it('leaves focus alone after a close the Decorate button did not open', async () => {
         const ui = await setup([], { open: false });
         const dock = mountDock();
@@ -1420,9 +1448,10 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         expect(rule('.palette-frame')).toMatch(new RegExp(`bottom:\\s*${reserve.source}`));
         expect(EDITOR_SOURCE).not.toMatch(/bottom:\s*96px/);
         expect(EDITOR_SOURCE).not.toMatch(/@container pmd-editor-box \(max-height: 700px\)/);
-        // A touch landscape screen anchors the dock top-right, so the
+        // A touch landscape screen anchors the dock top-right while its
+        // touch buttons are up (TouchDeckService.corners), so the
         // reserve moves to the panel's top there.
-        const landscape = /@media \(hover: none\) and \(pointer: coarse\) and \(orientation: landscape\) \{\s*\.palette-frame \{([^}]*)\}/.exec(
+        const landscape = /@media \(hover: none\) and \(pointer: coarse\) and \(orientation: landscape\) \{\s*:host\(\.deck-corners:not\(\.docked\)\) \.palette-frame \{([^}]*)\}/.exec(
             EDITOR_SOURCE,
         );
         expect(landscape, 'no touch landscape rule').not.toBeNull();

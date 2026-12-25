@@ -312,6 +312,21 @@ orbs matter in MP).
   full. See `MAX_PEERS` in `party-session.service.ts`.
   Each player brings their own party leader only in MP (personal party allies
   remain solo-only — "party runs are leader-only" in `dungeon.scene.ts`).
+  A solo run whose player opens a party keeps its partners until a teammate
+  is present; the next floor is then leader-only, and the log says who went
+  back to town (`dungeon.log.party.went-home`). An escort client whose sprite
+  fails on one screen stays in the shared floor state
+  (`floorEscortSnapshots`), so it is never lost to the party.
+  A floor built solo has no shared state, so it could list no escort, and a
+  client on it went back to town once a teammate was there. When a party
+  forms with a client along, the scene now opens the shared state on the
+  floor as it stands (`handEscortToParty`), at the leader's own prompt or at
+  the stairs at the latest. The player who was out alone hosts it until a
+  teammate has taken it in (`startFloor`'s `alreadyPlayed`), and its partners
+  stay until the stairs, as above. A teammate who follows is told the run's
+  open jobs (`RunStartPayload.missions`) and what was taken on the floor
+  (`floorTaken`), and runs that list, not its own jobs for the dungeon, as
+  in any party.
   Mission escorts are shared floor entities: the host orders their movement,
   HP, defeat and floor-transition carry state separately from peer danger.
   Personal parties remain excluded because 8 players × 3 pokémon × enemies is
@@ -601,6 +616,19 @@ just barely out-heals the weather. Specs: `world-phase-scope.spec.ts`,
     backoff; only three empty attempts clear the code and say nobody was reached.
     It then asks the party where they are and follows them into the run. Their
     own local save still has runState for a solo resume.
+  - **A party in the boss arena is joined in the arena** (player report
+    2026-12-24: a reload in a five-player Zapdos fight put the party on
+    ordinary floors with stairs, Zapdos hunting them through the maze). The
+    whereabouts answer says `arena` beside the floor number, because the
+    number alone built an ordinary floor under the party, and its stairs vote
+    then took everybody out of the fight. The arrival builds the arena itself
+    (`BossFloor.raiseArena`) and enters where the party is
+    (`BossFloor.joinFight`): with the intro while the host is still in it,
+    straight into a fight that is on, or out with a win already won. Stairs
+    votes are ignored in the arena, a generated floor always clears the boss
+    latch, and the stairs of any floor at or past the last lead to the arena,
+    so a party that got past it finds its way back. See
+    `boss-arena-rejoin.spec.ts`.
 - Host drop: migration (§2) — shipped (#224 and the `hostChanged` re-anchor
   in `floor-sync.service.ts`). ⚠ **FLAGGED, owner decision:** "worst case the
   floor resets to last snapshot — acceptable at launch, note in UI" — **no

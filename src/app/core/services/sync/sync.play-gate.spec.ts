@@ -97,6 +97,7 @@ describe('SyncService: the save Play routes from', () => {
                         getStorage: () => Promise.resolve(state.storage),
                         getMissions: () => Promise.resolve(state.missions),
                         getSyncExtra: () => Promise.resolve(undefined),
+                        finishBagReturns: async () => false,
                         isFreshInstall: () => Promise.resolve(!state.profile.quizCompletedAt && state.roster.length === 0),
                         mergeTownPlaytime: () => Promise.resolve(),
                         importBlob: (next: PmdSaveBlob): Promise<ImportBlobResult> => {
@@ -108,7 +109,7 @@ describe('SyncService: the save Play routes from', () => {
                 },
                 {
                     provide: DatabaseService,
-                    useValue: { getProgress: () => Promise.resolve(state.progress), recreated: () => false, recreate: () => Promise.resolve(true) },
+                    useValue: { getProgress: () => Promise.resolve(state.progress), recreated: () => false, dexNoRepair: () => null, recreate: () => Promise.resolve(true) },
                 },
                 {
                     provide: PmdAuthService,

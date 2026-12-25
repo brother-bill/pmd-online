@@ -284,6 +284,31 @@ describe('Perish Song: the count', () => {
         expect(hasStatus(near, 'perishSong')).toBe(false);
     });
 
+    /**
+     * Discord, 2026-12-24: the count "instantly goes down to count 1".
+     * Self-Curer took a second turn off it every tick, as it does off a
+     * poison. In EoS neither it nor Natural Cure touches the count.
+     */
+    it.each([
+        ['Self-Curer', (e: DungeonEntity) => void (e.stats.iqSkills = ['Self-Curer'])],
+        ['Natural Cure', (e: DungeonEntity) => void (e.stats.ability = 'Natural Cure')],
+    ])('counts the full three on a holder with %s', (_name, give) => {
+        const { user, statusEngine } = floor();
+        give(user);
+        const counts: (number | undefined)[] = [];
+        const count = () => user.statuses?.find(s => s.type === 'perishSong')?.turnsLeft;
+
+        expect(statusEngine.apply(user, 'perishSong')).toBe(true);
+        counts.push(count());
+        for (let turn = 1; turn < BALANCE.perishSongTurns; turn++) {
+            expect(statusEngine.tick(user).damage, `turn ${turn}`).toBe(0);
+            counts.push(count());
+        }
+        expect(counts).toEqual([3, 2, 1]);
+        expect(statusEngine.tick(user).damage).toBeGreaterThanOrEqual(user.stats.hp);
+        expect(hasStatus(user, 'perishSong')).toBe(false);
+    });
+
     it('credits the faint to the song in the defeat report', () => {
         const { near, statusEngine } = floor();
         const fatal: DamageSource[] = [];

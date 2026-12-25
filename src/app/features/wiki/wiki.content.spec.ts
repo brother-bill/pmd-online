@@ -7,13 +7,13 @@ import {
 } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, ABILITY_UNBUILT_EOS, abilityGapSentence, STAT_STAGES,
-    BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES,
+    BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES, COLOSSEUM_OWN_SIZES,
     COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE, CRAFT_WEARABLE_NAMES,
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
-    MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
+    MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     BASIC_SCROLL_RECIPES, RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
@@ -29,7 +29,7 @@ import {
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
-import { budgetedShare, lostLimit, survivalMult } from '../restaurant/lib/kitchen/kitchen-run';
+import { budgetedShare, lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import {
     FISH_TIERS, FISHING_JUNK, FISHING_PRIZES, FISHING_RODS, contestSpeciesForDayKey, rodUnlocked,
 } from '../../shared/config/fishing/fishing.config';
@@ -96,6 +96,7 @@ import { OFFERED_KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
 import { hopInBell } from '../colosseum/lib/colosseum-hop-in';
 import { FINAL_BOUT, ladderRowFor } from '../colosseum/lib/colosseum-opponents';
 import { prizeFor, runCeiling } from '../colosseum/lib/colosseum-army-run';
+import { ownSizeLimit } from '../colosseum/lib/colosseum-own';
 import { colosseumTurnLimit } from '../colosseum/lib/colosseum-sim';
 import { EVENTS_WIKI_SECTION } from '../dungeon/ui/dialog/set-out-dialog/detail/event-panel';
 import { PLANTING_GUIDE_WIKI_SECTION } from '../home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
@@ -453,12 +454,28 @@ describe('player wiki derived tables', () => {
         for (const row of BLOCKED_MOVES.rows) expect(Number(row[1]), row[0]).toBe(row[2].split(', ').length);
     });
 
+    it('keeps every word whole in the Moves section\'s tables, so a heading never breaks letter by letter', () => {
+        const tables = section('moves').topics.flatMap(topic => topic.table ?? []);
+        expect(tables).toEqual([BLOCKED_MOVES, MOVE_RANK_TABLE]);
+        for (const table of tables) expect(table.wholeWords, table.caption).toBe(true);
+    });
+
     it('links the withheld moves and every ability to the public page of what is still open (#7235)', () => {
         const topic = (id: string, title: string) => section(id).topics.find(t => t.title === title)!;
         for (const [id, title] of [['moves', 'Withheld moves'], ['abilities', 'Every ability']]) {
             expect(topic(id, title).links, `${id} / ${title}`).toContainEqual({ label: 'Moves and abilities still open', href: OPEN_MOVES_URL });
         }
         expect(OPEN_MOVES_URL).toBe('https://pmd-online.com/wiki/open-moves/');
+    });
+
+    it('links the Moves section, and no other, to the public page of each of the 18 types (doc 101 §8, ticket 2)', () => {
+        expect(WIKI_SECTIONS.filter(s => s.keyedLinks).map(s => s.id)).toEqual(['moves']);
+        expect(section('moves').keyedLinks).toBe(MOVE_TYPE_LINKS);
+        expect(resolveWikiText(MOVE_TYPE_LINKS.title, enInstant)).toBe('Moves by type');
+        // English names the page as its address does.
+        expect(MOVE_TYPE_LINKS.links.map(link => link.href)).toEqual(MOVE_TYPE_LINKS.links.map(link =>
+            `https://pmd-online.com/wiki/moves/${resolveWikiText(link.label, enInstant).toLowerCase()}/`));
+        expect(new Set(MOVE_TYPE_LINKS.links.map(link => link.href)).size).toBe(18);
     });
 
     it('gives the move ranks table one row per rank, every cell read from BALANCE.moveRanks (doc 87 §7)', () => {
@@ -1407,6 +1424,30 @@ describe('Marowak’s Colosseum manual', () => {
         expect(text).not.toMatch(/\bodds\b|multiplier/i);
     });
 
+    it('says when one of your own can come, and what it brings, as the rules have it (doc 64 §15)', () => {
+        expect(C.ownPokemonOpen).toBe(true);
+        expect(C.ownPerRun).toBe(1);
+        const topic = section('colosseum').topics.find(t => t.title === 'Building your army');
+        const text = topic?.paragraphs?.join(' ') ?? '';
+        expect(text).toContain('Once a run, you may bring one of your own Pokémon');
+        expect(text).toContain(`press ${enText('story.colosseum.own.title')}`);
+        expect(text).toContain(COLOSSEUM_OWN_SIZES);
+        // The sentence, against the rule asked at each pick: bout 0 is the starter's.
+        const limits = Array.from({ length: C.bouts }, (_, bout) => ownSizeLimit(bout));
+        expect(limits).toEqual([C.ownSizeBelow.small, C.ownSizeBelow.mid, C.ownSizeBelow.mid, null, null, null]);
+        expect(COLOSSEUM_OWN_SIZES).toBe(
+            `under ${C.ownSizeBelow.small} as your starter, under ${C.ownSizeBelow.mid} before bouts 2 and 3, and any size from bout 4`,
+        );
+        expect(text).toContain('Legendary and Mythical Pokémon cannot come');
+        expect(text).toContain('its own moves, at your army’s level');
+        expect(text).toContain('held item stays home');
+        expect(text).toContain('gains nothing and loses nothing');
+        expect(text).toContain('The moves of Marowak’s Pokémon are set for you');
+        expect(prose('colosseum')).not.toMatch(/own team stays home|Moves are set for you/);
+        const daily = section('colosseum').topics.find(t => t.title === 'The Daily Card');
+        expect(daily?.paragraphs?.join(' ')).toContain('You cannot bring your own Pokémon to the Daily Card');
+    });
+
     it('explains the Daily Card on the normal money rule (doc 64 §16)', () => {
         const topic = section('colosseum').topics.find(t => t.title === 'The Daily Card');
         const text = topic?.paragraphs?.join(' ') ?? '';
@@ -1830,7 +1871,7 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(sides('After the rescue')[1]).toContain('up to 1,000 Poké');
         expect(BALANCE.collapseMoneyLossPct).toBe(1);
         expect(BALANCE.collapseItemLossPct).toBe(0.5);
-        expect(COLLAPSE_COST_TEXT).toBe('all the Poké you carry and 50% of every stack in the bag, rounded against you. What is left of the bag goes to storage');
+        expect(COLLAPSE_COST_TEXT).toBe('all the Poké you carried when it fell and 50% of every stack in the bag, rounded against you. What is left of the bag goes to storage');
         // "Rounded against you": a stack of 3 keeps 1.
         expect(applyCollapseItemLoss([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]).inventory[0].qty).toBe(1);
     });
@@ -1865,6 +1906,14 @@ describe('rescues spelled out (#6139 audit)', () => {
         // Which moves he sells is said once, with the other relearning.
         expect((pitTopic().links ?? []).map(l => l.href)).toContain('/wiki#party');
         expect(section('party').topics.flatMap(t => t.paragraphs ?? [])).toContain(PIT_TUTOR_PARAGRAPHS[0]);
+    });
+
+    it("prints the Pit's faint song chance as the 0.25% it is, not a rounded 0.3% or 0%", () => {
+        const song = pitTopic().bullets?.filter(line => line.includes('sing Perish Song as it goes down')) ?? [];
+        expect(song).toHaveLength(1);
+        expect(song[0]).toContain('has a 0.25% chance to sing');
+        expect([0.0025, 0.004, 0.0004, 0, 0.01, 0.034, 0.125, 1].map(percent))
+            .toEqual(['0.25%', '0.4%', '0.04%', '0%', '1%', '3.4%', '12.5%', '100%']);
     });
 
     it('explains the move picker at the gate by its button, its limits and whose pick it is (doc 97 §4)', async () => {
@@ -2034,11 +2083,7 @@ describe('Spinda’s Café', () => {
         expect(prose).toContain(`alone they are ${Math.round(cafeStarTeamShare(1) * 1000) / 10}% of a full kitchen’s`);
         for (const id of R.starGrantPool) expect(prose).toContain(getItemDef(id)!.name);
         expect(prose).toContain(`need ${R.levelStars.slice(1).slice(0, -1).join(', ')} and ${R.levelStars[R.levelStars.length - 1]} stars in all`);
-        // The run's multiplier, read back through `survivalMult`.
-        const fullDay = R.run.survivalMult.byDay.findIndex(mult => mult >= 1) + 1;
-        expect(survivalMult(fullDay, false)).toBe(1);
-        expect(survivalMult(fullDay - 1, false)).toBeLessThan(1);
-        expect(prose).toContain(`×${survivalMult(1, false)} if it ends on day 1, rising to ×1 by day ${fullDay}, and ×${survivalMult(R.run.days, true)} for surviving all ${R.run.days} days`);
+        expect(prose).toContain(`Surviving all ${R.run.days} days adds a bonus that brings the run to ×${R.run.completeMult}`);
         // The party split, read back through `budgetedShare`.
         for (let chefs = 2; chefs <= R.maxChefs; chefs++) {
             expect(budgetedShare(1200, chefs, 0)).toBe(Math.round((1200 / chefs) * R.partyBonus[chefs - 1]));
@@ -2046,7 +2091,7 @@ describe('Spinda’s Café', () => {
         }
         expect(prose).toContain(`reach ${R.run.fullPayPokePerDay.toLocaleString('en')} Poké in a game day, and half above`);
         expect(R.softCapPayMult).toBe(0.5);
-        expect(prose).toContain(`walk into the café ${R.run.staleBankDays} or more game days`);
+        expect(prose).toContain('A run you leave early has nothing more to pay');
     });
 });
 

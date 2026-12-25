@@ -6,7 +6,7 @@
  * a foreground, background or ring is in a declared pair.
  */
 import { strict as assert } from 'node:assert';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { PMD_GOLD } from '../../../src/app/shared/config/ui-colours.config.ts';
@@ -129,15 +129,49 @@ test('every link draws the gold focus ring on :focus', () => {
     assert.ok(!/:focus-visible/.test(withoutComments), ':focus, as the game draws it, so a pad focus paints it too');
 });
 
-test('headings use the game face, and the fonts are the shipped files at the game\'s sizes', () => {
-    assert.match(rootBlock, /--site-heading-font:\s*'Pokemon-MD', 'Pixel Operator'/);
-    assert.match(withoutComments, /h1,\s*h2,\s*h3\s*\{[^}]*font-family:\s*var\(--site-heading-font\)/);
-    assert.match(withoutComments, /h1,\s*h2,\s*h3\s*\{[^}]*line-height:\s*[\d.]+;/, 'a stated line box, never normal');
-    for (const [, url] of withoutComments.matchAll(/url\('([^']+)'\)/g)) {
-        assert.ok(existsSync(join(APP_ROOT, 'public', url)), `${url} is in public/`);
-    }
-    const styles = readFileSync(join(APP_ROOT, 'src/styles.scss'), 'utf8');
-    const sizeAdjust = (text: string) => text.match(/font-family:\s*'Pixel Operator';[^}]*size-adjust:\s*([\d.]+%)/)?.[1];
-    assert.ok(sizeAdjust(styles), 'styles.scss sizes Pixel Operator');
-    assert.equal(sizeAdjust(withoutComments), sizeAdjust(styles), "Pixel Operator's size-adjust is the game's");
+test('one readable system face everywhere, and no page downloads a font', () => {
+    assert.match(rootBlock, /--site-font:\s*system-ui,/);
+    assert.match(withoutComments, /body\s*\{[^}]*font:\s*[\d.]+rem\/[\d.]+ var\(--site-font\)/);
+    assert.ok(!/@font-face|url\(/.test(withoutComments), 'no font file is loaded');
+    assert.ok(!/Pokemon-MD|Pixel Operator/.test(withoutComments), 'the game faces are not used');
+    assert.ok(!/font-family\s*:/.test(withoutComments), 'nothing sets a second face');
+});
+
+test('headings stand out by size and weight', () => {
+    const heading = withoutComments.match(/h1,\s*h2,\s*h3\s*\{([^}]*)\}/)?.[1] ?? '';
+    assert.match(heading, /font-weight:\s*700;/);
+    assert.match(heading, /line-height:\s*[\d.]+;/, 'a stated line box, never normal');
+    const size = (css: string, tag: string) => Number(css.match(new RegExp(`(?:^|\\})\\s*${tag}\\s*\\{[^}]*font-size:\\s*([\\d.]+)rem`))?.[1]);
+    const [wide, narrow] = withoutComments.split(/@media \(max-width: 36rem\) \{/);
+    const body = Number(withoutComments.match(/font:\s*([\d.]+)rem/)?.[1]);
+    const [h1, h2, h3] = ['h1', 'h2', 'h3'].map(tag => size(wide, tag));
+    assert.ok(h1 > h2 && h2 > h3 && h3 > body, `h1 ${h1} > h2 ${h2} > h3 ${h3} > body ${body}`);
+    const [phoneH1, phoneH2] = ['h1', 'h2'].map(tag => size('}' + narrow, tag));
+    assert.ok(phoneH1 > phoneH2 && phoneH2 > h3, `on a phone h1 ${phoneH1} > h2 ${phoneH2} > h3 ${h3}`);
+});
+
+test('a table scrolls inside its box, its first column pinned, and a wide screen has no box', () => {
+    assert.match(withoutComments, /\n\.site-table\s*\{[^}]*overflow-x:\s*auto;/);
+    assert.match(withoutComments, /\.site-table:focus\s*\{[^}]*outline:\s*3px solid var\(--site-gold\)/);
+    const narrow = withoutComments.match(/@media \(max-width: 63\.99rem\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    assert.match(narrow, /tr > :first-child\s*\{[^}]*position:\s*sticky;[^}]*left:\s*0;/);
+    assert.match(narrow, /td:first-child\s*\{[^}]*background:\s*var\(--site-bg\)/, 'the other columns pass under it unseen');
+    const wide = withoutComments.match(/@media \(min-width: 64rem\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    assert.match(wide, /\.site-table\s*\{[^}]*overflow-x:\s*visible;[^}]*visibility:\s*hidden;/, 'a hidden box is no tab stop');
+    assert.match(wide, /\.site-table > table\s*\{[^}]*visibility:\s*visible;/);
+});
+
+test('a move the filters leave out is gone, on a phone too, where a row is a flex box', () => {
+    assert.match(withoutComments, /\n\.site-table \.site-move-list tr\[hidden\]\s*\{\s*display:\s*none;/);
+    assert.match(withoutComments, /button:focus,\s*input:focus,\s*select:focus\s*\{[^}]*outline:\s*3px solid var\(--site-gold\)/);
+    assert.match(withoutComments, /input\[type='search'\],\s*\.site-filters input,\s*select\s*\{[^}]*min-height:\s*44px;/);
+});
+
+test('the move list is blocks on a phone: nothing to scroll, so its box is no tab stop', () => {
+    const phone = withoutComments.match(/@media \(max-width: 47\.99rem\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    assert.match(phone, /\.site-table:has\(> \.site-move-list\)\s*\{[^}]*overflow-x:\s*visible;[^}]*visibility:\s*hidden;/);
+    assert.match(phone, /\.site-table > \.site-move-list\s*\{[^}]*display:\s*block;[^}]*visibility:\s*visible;/);
+    assert.match(phone, /tbody tr\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
+    assert.match(phone, /td\[data-label\]::before\s*\{[^}]*content:\s*attr\(data-label\)/, 'each fact shows its own heading');
+    assert.ok(!/thead\s*\{[^}]*display:\s*none/.test(phone), 'the headings are out of sight, not gone');
 });

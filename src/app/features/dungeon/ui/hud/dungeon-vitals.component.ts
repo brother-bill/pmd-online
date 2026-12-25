@@ -44,7 +44,7 @@ export function bellyAlertFor(level: number): HudMeterAlert | null {
     imports: [DungeonHudMeterComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="vitals" data-hud-obstacle role="group" [attr.aria-label]="t('dungeon.hud.vitals_aria')">
+        <div class="vitals" data-hud-obstacle data-screen-notice-avoid role="group" [attr.aria-label]="t('dungeon.hud.vitals_aria')">
             <app-dungeon-hud-meter
                 class="meter hp"
                 layout="inline"
@@ -96,6 +96,15 @@ export function bellyAlertFor(level: number): HudMeterAlert | null {
                 flex: none;
                 width: 240px;
                 --dhud-meter-track: 8px;
+            }
+
+            /* A text size that leaves the top row short of room (hud-fit.ts):
+               HP over Belly, half as wide. */
+            :host-context(.top-narrow) .vitals {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 4px;
+                border-radius: chrome.$radius;
             }
 
             :host-context(.phone) .vitals {

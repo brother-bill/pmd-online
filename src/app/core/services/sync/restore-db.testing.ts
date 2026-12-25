@@ -1,3 +1,4 @@
+import type { DexNoRepair } from '../database/dex-no-repair';
 import { signal } from '@angular/core';
 import { Subject, concat, defer, map, of } from 'rxjs';
 import { DatabaseService } from '../database/database.service';
@@ -126,6 +127,7 @@ export class FakeDatabaseService {
     readonly saveRunState = DatabaseService.prototype.saveRunState;
     readonly getRunState = DatabaseService.prototype.getRunState;
     readonly noteRunCoatTaken = DatabaseService.prototype.noteRunCoatTaken;
+    readonly closeRunRecruitAsk = DatabaseService.prototype.closeRunRecruitAsk;
     /** What a run holds of the wallet, as it comes out (`save/sos-wallet.ts`). */
     readonly setFrozenWallet = DatabaseService.prototype.setFrozenWallet;
     /** An SOS given up (`SaveService.settleFrozenCollapse`). */
@@ -134,12 +136,17 @@ export class FakeDatabaseService {
     readonly noteRunBossTaken = DatabaseService.prototype.noteRunBossTaken;
     /** Private on the service, which `saveRunState` calls. */
     readonly writeRunState = (DatabaseService.prototype as unknown as { writeRunState: (state: object) => Promise<void> }).writeRunState;
+    /** A finished run's row, as its bag sets out for home (`SaveService.settleRunBag`). */
+    readonly writeSettlingRun = DatabaseService.prototype.writeSettlingRun;
     readonly clearTutorialSkipGrants = DatabaseService.prototype.clearTutorialSkipGrants;
     /** The sync prompt's write of the cloud copy's parked runs (`SyncService.adoptCloudRuns`). */
     readonly adoptRunStates = DatabaseService.prototype.adoptRunStates;
     /** What `adoptRunStates` notes a refused row on. */
     readonly logger = { warn: (): void => undefined };
     readonly ready = Promise.resolve();
+
+    /** What the open mended (`dex-no-repair.ts`): nothing, unless a spec says so. */
+    dexNoRepair: () => DexNoRepair | null = () => null;
     private thrownAway = false;
     /** What `SyncService` asks before deciding: has this database been thrown away (`recreate`)? */
     recreated(): boolean {

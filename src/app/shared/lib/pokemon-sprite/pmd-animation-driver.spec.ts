@@ -7,9 +7,10 @@ import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-
 import { BALANCE } from '../../config/balance.config';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { PMDAnimationDriver, setPokemonBaseTint } from './pmd-animation-driver';
-import { ENTITY_SHADOW_TINT } from '../../config/entity-shadow.config';
+import { SHADOW_TEXTURE } from './shadow-art';
 import { tileToWorld } from '../../config/dungeon-grid/dungeon.config';
 import { dungeonActorDepth, dungeonPropDepth, enableDungeonYSort } from './dungeon-depth';
+import { setViewTurn } from './view-turn';
 import type { Direction8 } from '../../types/grid';
 
 // Measured from assets.tahatime.com/sprites/0025/0000/{Idle,Walk,Attack}-Shadow.json
@@ -72,19 +73,21 @@ async function setup(
     opts: {
         ySorted?: boolean;
         intendedOnly?: boolean;
-        /** A sheet's `available_directions`, as the CDN's manifest lists a partial one. */
+        /** The rows a sheet draws; all eight without one. */
         directions?: Partial<Record<keyof typeof ATLAS, Direction8[]>>;
+        /** A sheet's `available_directions`, as the CDN's manifest lists it. */
+        listed?: Partial<Record<keyof typeof ATLAS, Direction8[]>>;
     } = {},
 ) {
     const manifest = makeSpriteManifest(Object.keys(ATLAS));
-    for (const [name, listed] of Object.entries(opts.directions ?? {})) {
+    for (const [name, listed] of Object.entries(opts.listed ?? {})) {
         manifest.variants['0000'].animations[name].available_directions = listed;
     }
     const xml = new DOMParser().parseFromString(`<AnimData><Anims>${Object.entries(ATLAS).map(([name, info]) =>
         `<Anim><Name>${name}</Name><FrameWidth>${info.width}</FrameWidth><FrameHeight>${info.height}</FrameHeight>` +
         `<Durations>${info.durations.map(ticks => `<Duration>${ticks}</Duration>`).join('')}</Durations></Anim>`,
     ).join('')}</Anims></AnimData>`, 'text/xml');
-    const fake = fakePhaserScene(manifest, xml);
+    const fake = fakePhaserScene(manifest, xml, { sheetRows: opts.directions });
     const create = fake.scene.anims.create.bind(fake.scene.anims);
     vi.spyOn(fake.scene.anims, 'create').mockImplementation(config => {
         if (!config.key) throw new Error('Expected a named sprite animation');
@@ -98,6 +101,21 @@ async function setup(
             frame: frames.get(String(entry.frame)), duration: entry.duration,
         })) as Animations.AnimationFrame[];
         return result;
+    });
+
+    // The one canvas texture the driver makes: the shadows' own (`shadow-art.ts`), on Phaser's real Frame.
+    const canvases = new Map<string, { key: string; frames: Map<string, Textures.Frame> }>();
+    const exists = fake.scene.textures.exists.bind(fake.scene.textures);
+    fake.scene.textures.exists = key => canvases.has(key) || exists(key);
+    fake.scene.textures.createCanvas = vi.fn((key: string, width = 0, height = 0) => {
+        const frames = new Map<string, Textures.Frame>();
+        const texture = {
+            key, frames, source: [{ width, height }], getContext: () => null, refresh: () => undefined,
+            add: (name: string, index: number, x: number, y: number, w: number, h: number) =>
+                frames.set(name, new Frame(texture as unknown as Textures.Texture, name, index, x, y, w, h)),
+        };
+        canvases.set(key, texture);
+        return texture as unknown as Textures.CanvasTexture;
     });
 
     const add = fake.scene.add.sprite.bind(fake.scene.add);
@@ -118,15 +136,26 @@ async function setup(
             displayOriginX: origin.displayOriginX,
             displayOriginY: origin.displayOriginY,
         });
+        // Phaser's own frame setter, where the driver hangs the shadow's art.
+        sprite.anims.setCurrentFrame = entry => {
+            sprite.anims.currentFrame = entry;
+            animationState.prototype.setCurrentFrame.call({ parent: sprite } as unknown as Animations.AnimationState, entry);
+            return sprite;
+        };
+        sprite.setTexture = (key, name) => {
+            sprite.texture = canvases.get(key)! as unknown as Textures.Texture;
+            sprite.frame = canvases.get(key)!.frames.get(String(name))!;
+            size.setSizeToFrame.call(sprite);
+            origin.updateDisplayOrigin.call(sprite);
+            return sprite;
+        };
+        sprite.setDisplayOrigin = (x = 0, y = x) => Object.assign(sprite, { displayOriginX: x, displayOriginY: y });
         const play = sprite.play.bind(sprite);
         vi.spyOn(sprite, 'play').mockImplementation((config, ignore) => {
             play(config, ignore);
             const key = typeof config === 'string' ? config : config.key;
             if (typeof key !== 'string') throw new Error('Expected an animation key');
-            animationState.prototype.setCurrentFrame.call(
-                { parent: sprite } as unknown as Animations.AnimationState,
-                fake.scene.anims.get(key)!.frames[0],
-            );
+            sprite.anims.setCurrentFrame(fake.scene.anims.get(key)!.frames[0]);
             return sprite;
         });
         return sprite;
@@ -138,6 +167,9 @@ async function setup(
     const { sprite, shadow } = driver.initSprites(100, 200);
     return { fake, manager, driver, sprite, shadow, tints };
 }
+
+/** The frame of its `Shadow` sheet the shadow's animation is on: where it is, not what is drawn. */
+const sheetFrame = (shadow: GameObjects.Sprite): string => String(shadow.anims.currentFrame?.frame.name);
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -156,34 +188,35 @@ describe('PMDAnimationDriver shadow masks', () => {
         expect(replacement.sprite.frame.name).toBe('Idle-Anim_000_000.png');
     });
 
-    it('neutralizes only the shadow RGB and renders no missing texture before first play', async () => {
+    it('draws the shared shadow for the sheet frame, and no missing texture before first play', async () => {
         const { driver, sprite, shadow, tints } = await setup();
         expect(shadow.visible).toBe(false);
         driver.setIdle('down');
-        expect(tints[0]).toHaveBeenCalledWith(0x000000);
         expect(shadow.visible).toBe(true);
-        expect(shadow.frame.name).toBe('Idle-Shadow_000_000.png');
-        expect([shadow.width, shadow.height]).toEqual([40, 56]);
-        expect([shadow.displayOriginX, shadow.displayOriginY]).toEqual([20, 28]);
+        expect(sheetFrame(shadow)).toBe('Idle-Shadow_000_000.png');
+        // Pikachu's medium shadow, its middle 4 px under the body's (no pixels to read here).
+        expect([shadow.texture.key, shadow.frame.name]).toEqual([SHADOW_TEXTURE, 'plain-medium']);
+        expect([shadow.width, shadow.height]).toEqual([14, 6]);
+        expect([shadow.displayOriginX, shadow.displayOriginY]).toEqual([7, 3 - 4]);
         expect([shadow.x, shadow.y]).toEqual([100, 200]);
         expect(sprite.frame.name).toBe('Idle-Anim_000_000.png');
         expect(tints[1]).not.toHaveBeenCalled();
     });
 
-    it('uses frame bounds, direction and timing across idle, walk and attack without resizing the mask', async () => {
+    it('uses frame bounds, direction and timing across idle, walk and attack, the shadow one size throughout', async () => {
         const { fake, driver, shadow, sprite, manager } = await setup();
         shadow.setScale(2);
         shadow.setAlpha(0.3);
         driver.setIdle('down');
         driver.playWalk('right', true);
-        expect(shadow.frame.name).toBe('Walk-Shadow_002_000.png');
-        expect([shadow.width, shadow.height]).toEqual([32, 40]);
+        expect(sheetFrame(shadow)).toBe('Walk-Shadow_002_000.png');
+        expect([shadow.width, shadow.height]).toEqual([14, 6]);
         expect(shadow.anims.timeScale).toBe(2.5);
         expect(sprite.anims.timeScale).toBe(2.5);
         driver.playAttack('up');
-        expect(shadow.frame.name).toBe('Attack-Shadow_004_000.png');
-        expect([shadow.width, shadow.height]).toEqual([80, 80]);
-        expect([shadow.displayOriginX, shadow.displayOriginY]).toEqual([40, 40]);
+        expect(sheetFrame(shadow)).toBe('Attack-Shadow_004_000.png');
+        expect([shadow.width, shadow.height]).toEqual([14, 6]);
+        expect([shadow.displayOriginX, shadow.displayOriginY]).toEqual([7, 3 - 4]);
         expect(shadow.anims.timeScale).toBe(1);
         expect(shadow.scaleX).toBe(2);
         expect(shadow.scaleY).toBe(2);
@@ -191,9 +224,9 @@ describe('PMDAnimationDriver shadow masks', () => {
         expect(sprite.frame.name).toBe('Attack-Anim_004_000.png');
         const frames = fake.scene.anims.get(manager.getShadowAnimationKey('Attack', 'up'))!.frames;
         expect(frames.map(frame => frame.duration)).toEqual(ATLAS.Attack.durations.map(ticks => ticks * (1000 / 60)));
-        animationState.prototype.setCurrentFrame.call({ parent: shadow } as unknown as Animations.AnimationState, frames[9]);
-        expect(shadow.frame.name).toBe('Attack-Shadow_004_009.png');
-        expect([shadow.width, shadow.height]).toEqual([80, 80]);
+        shadow.anims.setCurrentFrame(frames[9]);
+        expect(sheetFrame(shadow)).toBe('Attack-Shadow_004_009.png');
+        expect([shadow.width, shadow.height]).toEqual([14, 6]);
     });
 
     it('reveals the correct frame when a deferred atlas load finishes, without a timer or another play', async () => {
@@ -206,8 +239,8 @@ describe('PMDAnimationDriver shadow masks', () => {
         fake.flush();
         await Promise.all(upgrade.mock.results.map(result => result.value));
         expect(shadow.visible).toBe(true);
-        expect(shadow.frame.name).toBe('Idle-Shadow_000_000.png');
-        expect([shadow.width, shadow.height]).toEqual([40, 56]);
+        expect(sheetFrame(shadow)).toBe('Idle-Shadow_000_000.png');
+        expect([shadow.width, shadow.height]).toEqual([14, 6]);
         expect(fake.timers).toEqual([]);
     });
 
@@ -314,6 +347,69 @@ describe('PMDAnimationDriver dungeon y-sort', () => {
 });
 
 
+// Giratina's turned arena (owner 2026-12-24): the camera turns, the fighters stay upright.
+describe('PMDAnimationDriver under a turned view', () => {
+    const turned = async (quarters: number) => {
+        const h = await setup(undefined, { ySorted: true });
+        h.driver.setIdle('up');
+        setViewTurn(h.fake.scene, quarters * (Math.PI / 2));
+        h.fake.fireSceneEvent('postupdate');
+        return h;
+    };
+
+    it('turns the body and its shadow back, and draws the way it faces on the screen', async () => {
+        const { fake, driver, sprite, shadow } = await turned(1);
+        expect(sprite.rotation).toBeCloseTo(-Math.PI / 2, 9);
+        expect(shadow.rotation).toBeCloseTo(-Math.PI / 2, 9);
+        // Facing up the board is facing right on the screen: row 2.
+        expect(sprite.frame.name).toBe('Idle-Anim_002_000.png');
+        expect(sheetFrame(shadow)).toBe('Idle-Shadow_002_000.png');
+        // The facing the game reads is still the board's.
+        expect(driver.facing).toBe('up');
+        driver.playWalk('left');
+        expect(sprite.frame.name).toMatch(/^Walk-Anim_004_/);
+        driver.playAttack('up');
+        expect(sprite.frame.name).toBe('Attack-Anim_002_000.png');
+
+        setViewTurn(fake.scene, 0);
+        driver.setIdle('up');
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.rotation).toBe(0);
+        expect(shadow.rotation).toBe(0);
+        expect(sprite.frame.name).toBe('Idle-Anim_004_000.png');
+    });
+
+    it('carries a walk on in its new row, and lets a swing finish in the one it began in', async () => {
+        const { fake, driver, sprite } = await setup(undefined, { ySorted: true });
+        driver.playWalk('up', 2.5);
+        setViewTurn(fake.scene, Math.PI);
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.frame.name).toMatch(/^Walk-Anim_000_/);
+        expect(sprite.anims.timeScale).toBe(2.5);
+        driver.playAttack('up');
+        setViewTurn(fake.scene, 0);
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.frame.name).toBe('Attack-Anim_000_000.png');
+    });
+
+    it('sorts by who is nearer the bottom of the screen', async () => {
+        const { fake, sprite } = await turned(2);
+        const at = (y: number) => {
+            sprite.y = y;
+            fake.fireSceneEvent('postupdate');
+            return sprite.depth;
+        };
+        expect(at(200)).toBeGreaterThan(at(224));
+    });
+
+    it('leaves a turn somebody else gave the body alone on a straight view', async () => {
+        const { fake, sprite } = await setup(undefined, { ySorted: true });
+        sprite.rotation = 0.3;
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.rotation).toBe(0.3);
+    });
+});
+
 describe('intended-only body readiness', () => {
     it('starts hidden despite initialized atlases, then reveals actual idle, walk and named frames', async () => {
         const { driver, sprite, shadow, manager } = await setup(undefined, { intendedOnly: true });
@@ -408,9 +504,10 @@ it('keeps accessories hidden when the intended body loses drawable frames', asyn
         setScrollFactor() { return this; }, destroy() {},
     };
     Object.assign(fake.scene.add, { image: () => image });
-    Object.assign(fake.scene.textures, { createCanvas: () => ({
+    const shadows = fake.scene.textures.createCanvas;
+    Object.assign(fake.scene.textures, { createCanvas: (key: string, w: number, h: number) => key === SHADOW_TEXTURE ? shadows(key, w, h) : {
         add() {}, refresh() {}, getContext: () => ({ fillStyle: '', fillRect() {} }),
-    }) });
+    } });
     Object.assign(sprite, { active: true });
     fake.seedJson('Walk_Offsets_0025_0000', walkOffsets);
     driver.setAccessories(['straw-hat']);
@@ -570,7 +667,7 @@ describe('PMDAnimationDriver.holdFrame (the little dance, doc 71 §15 item 9)', 
     });
 });
 
-describe('PMDAnimationDriver, a sheet short of a direction (Farigiraf, 2026-12-13)', () => {
+describe('PMDAnimationDriver, a sheet short of a direction', () => {
     /** The stock fake has no `pause`; Phaser's own stops the clock and sets the frame. */
     async function partial(directions: Partial<Record<keyof typeof ATLAS, Direction8[]>>) {
         const ctx = await setup(['Idle', 'Walk', 'Attack'], { directions });
@@ -589,14 +686,31 @@ describe('PMDAnimationDriver, a sheet short of a direction (Farigiraf, 2026-12-1
         return ctx;
     }
     const ALL: Direction8[] = ['down', 'down-right', 'right', 'up-right', 'up', 'up-left', 'left', 'down-left'];
-    /** Farigiraf's Idle on the CDN: every row but `right` (002) and `left` (006). */
-    const FARIGIRAF_IDLE: Direction8[] = ['down', 'down-right', 'up-right', 'up', 'up-left', 'down-left'];
+    const NO_SIDES: Direction8[] = ['down', 'down-right', 'up-right', 'up', 'up-left', 'down-left'];
+
+    it("rests on Farigiraf's own side rows, which its manifest leaves out (owner 2026-12-24)", async () => {
+        const { driver, sprite, shadow } = await setup(undefined, { listed: { Idle: NO_SIDES } });
+        for (const [row, direction] of ALL.entries()) {
+            driver.setIdle(direction);
+            const frame = `${String(row).padStart(3, '0')}_000.png`;
+            expect(sprite.frame.name).toBe(`Idle-Anim_${frame}`);
+            expect(sheetFrame(shadow)).toBe(`Idle-Shadow_${frame}`);
+        }
+        expect(driver.getAvailableDirections('Idle')).toEqual(ALL);
+    });
+
+    it("lies down on a Sleep whose manifest lists no direction at all (Galarian Weezing)", async () => {
+        const { driver, sprite, manager } = await setup(undefined, { directions: { Sleep: ['down'] }, listed: { Sleep: [] } });
+        await manager.loadAnimations(['Sleep']);
+        driver.setAsleep(true);
+        expect(sprite.frame.name).toBe('Sleep-Anim_000_000.png');
+    });
 
     it('rests facing left on a left-facing frame, never turned to the camera or the wall', async () => {
-        const { driver, sprite, shadow } = await partial({ Idle: FARIGIRAF_IDLE });
+        const { driver, sprite, shadow } = await partial({ Idle: NO_SIDES });
         driver.setIdle('left');
         expect(sprite.frame.name).toBe('Idle-Anim_007_000.png');
-        expect(shadow.frame.name).toBe('Idle-Shadow_007_000.png');
+        expect(sheetFrame(shadow)).toBe('Idle-Shadow_007_000.png');
         expect(driver.facing, 'the facing is kept for the next walk or turn').toBe('left');
         driver.setIdle('right');
         expect(sprite.frame.name).toBe('Idle-Anim_001_000.png');
@@ -619,7 +733,7 @@ describe('PMDAnimationDriver, a sheet short of a direction (Farigiraf, 2026-12-1
         driver.setIdle('left');
         expect(sprite.anims.currentAnim!.key).toMatch(/_Walk_left$/);
         expect(sprite.frame.name).toBe('Walk-Anim_006_000.png');
-        expect(shadow.frame.name).toBe('Walk-Shadow_006_000.png');
+        expect(sheetFrame(shadow)).toBe('Walk-Shadow_006_000.png');
         expect(sprite.anims.isPlaying, 'a still, not a walk').toBe(false);
         expect(driver.facing).toBe('left');
         driver.setIdle('down');
@@ -659,50 +773,30 @@ describe('PMDAnimationDriver, a sheet short of a direction (Farigiraf, 2026-12-1
     });
 });
 
-describe('PMDAnimationDriver shadow tone (team shadows, owner 2026-12-19)', () => {
-    const FILL = 1;
-    const MULTIPLY = 0;
-
-    it('fills a team shadow yellow on its first play and leaves the body untinted', async () => {
-        const { driver, sprite, shadow, tints } = await setup();
-        const setMode = vi.spyOn(shadow, 'setTintMode');
+describe('PMDAnimationDriver shadow tone and size (owner 2026-12-19 and 2026-12-24)', () => {
+    it('stands a team body on the team circle from its first play, every play after, and tints nothing', async () => {
+        const { driver, shadow, tints } = await setup();
         driver.setShadowTone('team');
         // Still hidden until a play gives it a frame.
         expect(shadow.visible).toBe(false);
         driver.setIdle('down');
         expect(shadow.visible).toBe(true);
-        expect(shadow.tintTopLeft).toBe(ENTITY_SHADOW_TINT.team);
-        expect(shadow.tintMode).toBe(FILL);
-        expect(setMode).toHaveBeenCalledWith(FILL);
-        expect(tints[1]).not.toHaveBeenCalled();
-        expect(sprite.tintMode).toBe(MULTIPLY);
-        // Every later play keeps it: a walk and an attack repaint the same fill.
+        expect([shadow.frame.name, shadow.width]).toEqual(['team-medium', 22]);
         driver.playWalk('left');
+        expect(shadow.frame.name).toBe('team-medium');
         driver.playAttack('up');
-        expect(shadow.tintTopLeft).toBe(ENTITY_SHADOW_TINT.team);
-        expect(shadow.tintMode).toBe(FILL);
+        expect([shadow.frame.name, shadow.width]).toEqual(['team-medium', 22]);
+        for (const tint of tints) expect(tint).not.toHaveBeenCalled();
     });
 
-    it('repaints a shadow already on screen at once, and back to the black multiply', async () => {
+    it('swaps a shadow already on screen at once, both ways', async () => {
         const { driver, shadow } = await setup();
         driver.setIdle('down');
-        expect(shadow.tintTopLeft).toBe(0x000000);
+        expect(shadow.frame.name).toBe('plain-medium');
         driver.setShadowTone('team');
-        expect(shadow.tintTopLeft).toBe(ENTITY_SHADOW_TINT.team);
-        expect(shadow.tintMode).toBe(FILL);
+        expect(shadow.frame.name).toBe('team-medium');
         driver.setShadowTone('plain');
-        expect(shadow.tintTopLeft).toBe(0x000000);
-        expect(shadow.tintMode).toBe(MULTIPLY);
-    });
-
-    it('draws a plain shadow exactly as before: black, and its tint mode never touched', async () => {
-        const { driver, shadow } = await setup();
-        const setMode = vi.spyOn(shadow, 'setTintMode');
-        driver.setShadowTone('plain');
-        driver.setIdle('down');
-        driver.playWalk('right');
-        expect(shadow.tintTopLeft).toBe(ENTITY_SHADOW_TINT.plain);
-        expect(setMode).not.toHaveBeenCalled();
+        expect(shadow.frame.name).toBe('plain-medium');
     });
 
     it('keeps the tone for the shadow a later initSprites builds', async () => {
@@ -711,19 +805,36 @@ describe('PMDAnimationDriver shadow tone (team shadows, owner 2026-12-19)', () =
         const replacement = driver.initSprites(50, 60);
         sprite.destroy(); shadow.destroy();
         driver.setIdle('down');
-        expect(replacement.shadow.tintTopLeft).toBe(ENTITY_SHADOW_TINT.team);
-        expect(replacement.shadow.tintMode).toBe(FILL);
+        expect(replacement.shadow.frame.name).toBe('team-medium');
     });
 
-    it('fills the whole mask, since a multiply would leave its size rings black, red and green', () => {
-        // The sheet's rings (blue, red, green, a white center pixel; measured on
-        // sprites/0025/0000/Walk-Shadow.png, 2026-12-20) under a yellow MULTIPLY:
-        const multiply = (mask: number, tint: number) =>
-            [16, 8, 0].reduce((out, shift) =>
-                out | ((((mask >> shift) & 0xff) * ((tint >> shift) & 0xff) / 255) << shift), 0);
-        const rings = [0x0000ff, 0xff0000, 0x00ff00, 0xffffff];
-        expect(new Set(rings.map(ring => multiply(ring, ENTITY_SHADOW_TINT.team))).size).toBeGreaterThan(1);
-        // ...while black multiplies every ring to the one black (the plain shadow).
-        expect(new Set(rings.map(ring => multiply(ring, ENTITY_SHADOW_TINT.plain)))).toEqual(new Set([0]));
+    it('takes the size of the species and form drawn', async () => {
+        const { driver, shadow, manager } = await setup();
+        const id = vi.spyOn(manager, 'getPokemonId');
+        const variant = vi.spyOn(manager, 'getCurrentVariantId');
+        const drawnAs = (dex: string, form = '0000') => {
+            id.mockReturnValue(dex);
+            variant.mockReturnValue(form);
+            driver.setIdle('down');
+            driver.playWalk('down');
+            return [driver.shadowSize, shadow.width];
+        };
+        expect(drawnAs('0010')).toEqual(['small', 8]);
+        expect(drawnAs('0149')).toEqual(['large', 22]);
+        expect(drawnAs('0382')).toEqual(['veryLarge', 22]);
+        // A Mega's own size (Sableye's is large), and the Substitute's.
+        expect(drawnAs('0302', '0001')).toEqual(['large', 22]);
+        expect(drawnAs('0000')).toEqual(['medium', 14]);
+        driver.setShadowTone('team');
+        expect(shadow.width).toBe(22);
+        expect(drawnAs('0382')).toEqual(['veryLarge', 44]);
+    });
+
+    it('makes one texture for every body of the game', async () => {
+        const { fake, driver } = await setup();
+        driver.setIdle('down');
+        driver.setShadowTone('team');
+        driver.playAttack('left');
+        expect(fake.scene.textures.createCanvas).toHaveBeenCalledExactlyOnceWith(SHADOW_TEXTURE, 44, expect.any(Number));
     });
 });

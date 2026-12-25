@@ -344,6 +344,16 @@ and 5 make them true.
   nearest free tile when its own tile is held, and `replaceEnemy`
   re-species a body without running the annihilation check. A failed
   sprite load is retried after `BALANCE.enemyBodyRetryMs`.
+  *Fixed (2026-12-24):* the plan skips an enemy the shared roster has at 0 HP.
+  The scene lists only the living, so that body read as missing and was built
+  again on every tick until its defeat arrived. The defeat took one of them
+  down and the others stood on every later floor
+  (`floor-leftover-figures.spec.ts`).
+  *Fixed (2026-12-24):* a foe linked to a guest by Destiny Bond, and felled
+  by the recoil or crash the guest took, is reported. The host named only the
+  bodies the strike itself hit, so the foe stayed at 0 HP in the shared roster
+  with no defeat. Its share is a hit of its own on `strikeResolved` now, and
+  the KO's roster is empty, as in solo (`coop-destiny-bond.spec.ts`).
 
 ### §3.1 "It said they were waiting on me, but my buttons did nothing"
 

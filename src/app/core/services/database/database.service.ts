@@ -46,6 +46,7 @@ import type { StoredRestaurantRecord } from '../../../shared/types/records/resta
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
 import type { PmdBossesTakenRecord } from '../../../shared/lib/boss-taken/boss-taken';
+import { isSameCoat, withRecruitAsk, withoutRecruitAsk, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import type { PmdEggsRecord } from '../../../shared/lib/records/egg-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
@@ -53,11 +54,13 @@ import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
 import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
+import { SaveOpenPutAwayService } from './save-open-put-away';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
 import { SAVE_STORAGE_UNAVAILABLE_REPORT, saveStorageUnavailable, type SaveStorageUnavailable } from './save-storage-unavailable';
 import type { FoldOrphan, SaveFold } from './save-fold';
 import { storedDocOnConflict } from './stored-doc-on-conflict';
+import { repairDexNumbers, type DexNoRepair } from './dex-no-repair';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 import { RunStateEvents } from './run-state-events';
@@ -640,10 +643,17 @@ export interface PmdRunState {
     /**
      * The boss floor of this run whose boss already joined this save, or
      * whose Pit trial already paid its prize (v21, owner 2026-12-23): a
-     * resume fights it again but is offered and paid nothing for it.
+     * resume fights it again but is offered and paid nothing for it. Or the
+     * Pit floor whose mini boss fell (doc 103 §6): a resume finds nobody.
      * Absent = none has; a declined offer leaves it absent.
      */
     bossTakenFloor?: number;
+    /**
+     * Beaten shinies whose question to join has no answer yet (v24): a
+     * resume asks again, and the answer takes the question off
+     * (`closeRunRecruitAsk`). Absent = none is open.
+     */
+    recruitAsks?: PmdRecruitAsk[];
     updatedAt: string;
 }
 
@@ -706,9 +716,10 @@ export interface PmdTownRecords {
      */
     eggs?: PmdEggsRecord;
     /**
-     * Bosses that joined, or whose Pit trial paid, per run and floor (schema
-     * v11). Outlives the parked run. Written only through
-     * `SaveService.noteBossTaken`; read with `wasBossTaken`.
+     * Bosses that joined, or whose Pit trial paid, and wild shinies that
+     * joined, per run and floor (schema v11). Outlives the parked run.
+     * Written only through `SaveService.noteBossTaken` and `noteShinyTaken`;
+     * read with `wasBossTaken` and `wasShinyTaken`.
      */
     bossesTaken?: PmdBossesTakenRecord;
     /**
@@ -1035,6 +1046,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // v23 added optional walletAtCollapse (the wallet goes down with a
             // team that sends an SOS, owner 2026-12-23 — absent means frozen
             // before it, whose Poké is still in the wallet)
+            // v24 added optional recruitAsks (a beaten shiny's question to
+            // join, still unanswered: absent means none is open)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1059,6 +1072,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 21: (d: unknown) => d,
                 22: (d: unknown) => d,
                 23: (d: unknown) => d,
+                24: (d: unknown) => d,
             },
         },
     };
@@ -1110,6 +1124,7 @@ export class DatabaseService {
     private crashReports = inject(CrashReportService);
     private readonly closedSave = inject(SaveDatabaseClosedService);
     private readonly deletedSave = inject(SaveDatabaseDeletedService);
+    private readonly openPutAway = inject(SaveOpenPutAwayService);
     /** A parked run written or removed (`run-state-events.ts`). */
     private readonly runStateEvents = inject(RunStateEvents);
     /** A spec's own IndexedDB and name (`save-indexed-db.ts`); null in the app. */
@@ -1272,10 +1287,18 @@ export class DatabaseService {
      */
     readonly levelCapRepair = this._levelCapRepair.asReadonly();
 
+    private readonly _dexNoRepair = signal<DexNoRepair | null>(null);
     /**
-     * Set while the open's level-cap repair runs: called when the save closes
-     * under the tab meanwhile (`saveConnectionClosed`), so `ready` stops
-     * waiting for a repair whose reads may never settle (`repairLevelCap`).
+     * The roster rows this boot's open gave their own dex number, or null
+     * before the open (or when the repair failed). `SyncService` reads it so
+     * the change is not taken for progress the player made.
+     */
+    readonly dexNoRepair = this._dexNoRepair.asReadonly();
+
+    /**
+     * Set while the open's repairs run: called when the save closes under
+     * the tab meanwhile (`saveConnectionClosed`), so `ready` stops waiting
+     * for repairs whose reads may never settle (`repairAtOpen`).
      */
     private repairInterrupted: (() => void) | null = null;
 
@@ -1307,6 +1330,8 @@ export class DatabaseService {
 
     private async initDatabase(): Promise<boolean> {
         this.deletedSave.beginOpen();
+        // A page put away under the open reloads when it comes back.
+        const stopWatching = this.openPutAway.watch();
         try {
             const database = (await this.openUnlessDeleted(
                 openSaveDatabase({
@@ -1340,15 +1365,24 @@ export class DatabaseService {
             watchSaveCollections(database.collections, (via, detail) => this.saveConnectionClosed(via, detail));
             // Before `ready`, so nothing reads the save first: a Pokémon
             // above level 100 fails the save contract and stops the whole
-            // save uploading (level-cap-repair.ts).
-            await this.repairLevelCap(database);
+            // save uploading (level-cap-repair.ts), and one saved with dex
+            // number 0 has the wrong IQ group (dex-no-repair.ts).
+            await this.repairAtOpen(database);
             this.logger.info('Database initialized successfully');
             this._openFailure.set(null);
             this.resolveReady();
             // What a reopen is checked against; not on the boot's path.
-            void this.reopen.readAll();
+            void this.reopen.readAll().finally(stopWatching);
             return true;
         } catch (error) {
+            stopWatching();
+            if (this.openPutAway.interrupted()) {
+                // Not a save that would not open: the page reloads when it
+                // comes back (`save-open-put-away.ts`), so no dialog, no report.
+                this.deletedSave.endOpen('failed');
+                console.info('[save] the page was put away while the save was opening: it reloads when it comes back', error);
+                return false;
+            }
             const opened = toSaveDatabaseOpenError(error, null);
             const deleted = this.deletedSave.deletion() !== null || isSaveStorageDeletedError(error);
             const failure = deleted
@@ -1423,21 +1457,23 @@ export class DatabaseService {
     }
 
     /**
-     * Bring every Pokémon above `MAX_LEVEL` down to it (`level-cap-repair.ts`).
-     * A repair that fails is reported and the open goes on: a save that will
-     * not upload is still a save to play, and a `ready` that never came is not.
+     * Mend what older builds saved wrong: every Pokémon above `MAX_LEVEL`
+     * (`level-cap-repair.ts`), and every one with dex number 0
+     * (`dex-no-repair.ts`). A repair that fails is reported and the open goes
+     * on: a save that will not upload is still a save to play, and a `ready`
+     * that never came is not.
      *
-     * The same goes for a save that closes under the tab while the repair
-     * reads it: the open stops waiting for the repair then, and the closed
+     * The same goes for a save that closes under the tab while a repair
+     * reads it: the open stops waiting for the repairs then, and the closed
      * save takes over (the Reload prompt, or the reopen). Its reads may never
      * settle: with the site's data cleared just after the open, the roster's
      * query never answered, `ready` never came, and every read and write of
      * the boot waited on it (nightly 48027259741,
-     * `save-deleted-mid-open.spec.ts`'s `after` case). The repair goes on in
-     * the background and still records what it mended if it finishes.
+     * `save-deleted-mid-open.spec.ts`'s `after` case). The repairs go on
+     * in the background and still record what they mended if they finish.
      */
-    private async repairLevelCap(database: MyDatabase): Promise<void> {
-        const repair = repairLevelsOverCap(database.collections).then(
+    private async repairAtOpen(database: MyDatabase): Promise<void> {
+        const levels = repairLevelsOverCap(database.collections).then(
             done => {
                 this._levelCapRepair.set(done);
                 if (!repairedAny(done)) return;
@@ -1451,9 +1487,16 @@ export class DatabaseService {
             },
             (error: unknown) => this.crashReports.reportRejection('database/level-cap-repair')(error),
         );
+        const dexNumbers = repairDexNumbers(database.collections).then(
+            done => {
+                this._dexNoRepair.set(done);
+                if (done.rosterIds.length > 0) this.logger.info('Gave Pokémon saved with dex number 0 their own:', done);
+            },
+            (error: unknown) => this.crashReports.reportRejection('database/dex-no-repair')(error),
+        );
         const interrupted = new Promise<void>(resolve => (this.repairInterrupted = resolve));
         try {
-            await Promise.race([repair, interrupted]);
+            await Promise.race([Promise.all([levels, dexNumbers]), interrupted]);
         } finally {
             this.repairInterrupted = null;
         }
@@ -1897,20 +1940,46 @@ export class DatabaseService {
      * the next quicksave does not stand it up again. Only the row of THIS
      * run on THIS floor (`runSeed`, `floorNumber`): another run's row, or a
      * row of a floor already left, is left alone. Resolves whether it wrote.
+     *
+     * `ask`: the shiny is about to ask the player to join. Its question goes
+     * down in the same write, so no reload finds the shiny gone and nobody
+     * asked (`recruitAsks`).
      */
-    async noteRunCoatTaken(dungeonId: string, runSeed: number, floorNumber: number, draw: number): Promise<boolean> {
+    async noteRunCoatTaken(dungeonId: string, runSeed: number, floorNumber: number, draw: number, ask?: PmdRecruitAsk): Promise<boolean> {
         const wrote = await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
             if (!owned()) return false;
             const { pmdRunState } = await this.collections();
             const doc = await pmdRunState.findOne(dungeonId).exec();
             if (!doc || doc.status !== 'active' || doc.runSeed !== runSeed || doc.floorNumber !== floorNumber) return false;
             const taken = doc.coatsTaken ?? [];
-            if (taken.includes(draw)) return true;
-            if (taken.length >= RUN_COATS_TAKEN_MAX) return false;
-            await doc.incrementalPatch({ coatsTaken: [...taken, draw].sort((a, b) => a - b) });
+            const known = taken.includes(draw);
+            if (known && !ask) return true;
+            if (!known && taken.length >= RUN_COATS_TAKEN_MAX) return false;
+            await doc.incrementalPatch({
+                ...(known ? {} : { coatsTaken: [...taken, draw].sort((a, b) => a - b) }),
+                ...(ask ? { recruitAsks: withRecruitAsk(doc.recruitAsks ?? [], ask) } : {}),
+            });
             return true;
         });
         return wrote === true;
+    }
+
+    /**
+     * The player answered this shiny (or it will not ask after all): its
+     * question comes off this run's row, whatever floor the row is on by
+     * now. The row keeps everything else: it still holds the run's bag.
+     */
+    async closeRunRecruitAsk(dungeonId: string, runSeed: number, coat: ShinyCoat): Promise<void> {
+        await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            if (!owned()) return;
+            const { pmdRunState } = await this.collections();
+            const doc = await pmdRunState.findOne(dungeonId).exec();
+            if (!doc || doc.runSeed !== runSeed || !doc.recruitAsks?.some(ask => isSameCoat(ask, coat))) return;
+            await doc.incrementalModify(({ recruitAsks, ...row }) => {
+                const left = withoutRecruitAsk(recruitAsks ?? [], coat);
+                return left.length > 0 ? { ...row, recruitAsks: left } : row;
+            });
+        });
     }
 
     /**
@@ -2013,6 +2082,22 @@ export class DatabaseService {
         });
         // (`?.`: the specs' constructor-less doubles of this service have no field.)
         this.runStateEvents?.emit(state.dungeonId);
+    }
+
+    /**
+     * A finished run's row, over whatever its activity had parked: the bag as
+     * it comes home, under the `updatedAt` its return was announced with
+     * (`SaveService.settleRunBag`). The caller holds the save queue. A wallet
+     * the row still holds stays in it, as in `writeRunState`.
+     */
+    async writeSettlingRun(row: PmdRunState): Promise<void> {
+        const { pmdRunState } = await this.collections();
+        for (const doc of await pmdRunState.find().exec()) {
+            if (doc.dungeonId === row.dungeonId && doc.id !== row.id) await doc.remove();
+        }
+        await pmdRunState.upsert(row);
+        // (`?.`: the specs' constructor-less doubles of this service have no field.)
+        this.runStateEvents?.emit(row.dungeonId);
     }
 
     /** Raw local recovery read, deliberately separate from parked-run queries. */

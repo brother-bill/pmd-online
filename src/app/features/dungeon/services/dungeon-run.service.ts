@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal, type Provider } from '@angular/core';
 import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
+import { foldedMessages } from '../../../shared/lib/log-line/fold-ticks';
 import type { TurnMessage } from '../../../shared/types/turn-message';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo/dojo.config';
@@ -11,6 +12,7 @@ import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { RUN_COATS_TAKEN_MAX } from '../../../core/services/database/database.schema';
 import { sharedFloorTaken, type FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
+import { withRecruitAsk, withoutRecruitAsk, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { parkedRunResume, type RunResume } from './parked-resume';
 import { MoveRankLedger } from '../lib/progression/move-rank-ledger';
 import { RUN_IN_PLAY, type RunInPlay } from '../../../core/services/sync/run-in-play';
@@ -54,6 +56,7 @@ import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
     isPitBossFloor,
+    isPitMiniBossFloor,
     isPitRestFloor,
     pitDungeonLevel,
     pitBossLevel,
@@ -184,8 +187,9 @@ export function captureLastRunLog(
         chars: LAST_RUN_LOG_MAX_CHARS,
     },
 ): LastRunLog {
-    let lines = messages.slice(-limits.lines).map(message => ({ ...message }));
-    let truncated = lines.length < messages.length;
+    const rows = foldedMessages(messages);
+    let lines = rows.slice(-limits.lines);
+    let truncated = lines.length < rows.length;
     const size = (kept: TurnMessage[]) =>
         serialise({ ...run, lines: kept, truncated: true }).length;
     // Oldest lines go first, a quarter at a time: a handful of passes even
@@ -249,7 +253,8 @@ function isOutcome(value: unknown): value is LastRunOutcome {
 }
 
 function isTurnMessage(value: unknown): value is TurnMessage {
-    return isRecord(value) && isWholeNumber(value['turn']) && isLogLine(value, 0);
+    if (!isRecord(value) || !isWholeNumber(value['turn'])) return false;
+    return (value['times'] === undefined || isWholeNumber(value['times'])) && isLogLine(value, 0);
 }
 
 /** A line nests a line only as a translated param, so a shallow cap is plenty. */
@@ -358,6 +363,26 @@ export class DungeonRunService implements RunInPlay {
      * offers and pays that boss no second time (owner 2026-12-23).
      */
     private _bossTakenFloor: number | null = null;
+
+    /**
+     * Beaten shinies the player has not answered yet (`openRecruitAsk`): a
+     * park records them, so its resume asks again (`PmdRunState.recruitAsks`).
+     */
+    private _recruitAsks: PmdRecruitAsk[] = [];
+
+    /**
+     * Those of them nobody has put to the player on this visit yet: the ones
+     * the run was parked with, and a knockout heard of only by catching up
+     * (`takeUnaskedRecruits`).
+     */
+    private _unaskedRecruits: PmdRecruitAsk[] = [];
+
+    /**
+     * The shinies of this run that already joined this save, as the save
+     * tells it (`setShiniesJoined`): they come back plain on every floor,
+     * also on a visit that has no parked row to say so.
+     */
+    private _shiniesJoined: readonly ShinyCoat[] = [];
 
     /**
      * What the run had taken on the floor it was resumed on, as the whole
@@ -566,11 +591,15 @@ export class DungeonRunService implements RunInPlay {
     private seedForNewRun(runSeed?: number | RunSeeds, contents: 'salted' | 'replayed' = 'salted'): number {
         this._runInstanceId = crypto.randomUUID();
         this._followingParty = false;
+        this._arrivesInArena = false;
         this._contentsSalt = contents === 'salted' ? freshContentsSalt() : null;
         this._coatSalt = null;
         this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._bossTakenFloor = null;
+        this._recruitAsks = [];
+        this._unaskedRecruits = [];
+        this._shiniesJoined = [];
         this._floorTaken = null;
         this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
@@ -591,6 +620,7 @@ export class DungeonRunService implements RunInPlay {
     startRun(def: DungeonDef, runSeed?: number | RunSeeds): void {
         this._missionPlan = null;
         this._sharedMissions = null;
+        this._runMissions = null;
         this._hostFirstClear = false;
         this._partyStory = null;
         this._descent.set(null);
@@ -646,6 +676,7 @@ export class DungeonRunService implements RunInPlay {
         this._joinFloor = null;
         this._missionPlan = null;
         this._sharedMissions = null;
+        this._runMissions = null;
         this._dungeon.set(dojoDungeonDef());
         this._runSeed.set(payload.seed);
         this._publicSeed = payload.seed | 0;
@@ -816,6 +847,11 @@ export class DungeonRunService implements RunInPlay {
         const dungeonId = this.modeDungeonId();
         if (dungeonId === undefined) return null;
         const payload: RunStartPayload = { dungeonId, runSeed: this._runSeed(), runId: this.runInstanceId() };
+        // A member still loading in has no floor in presence yet: the floor it is bound for.
+        floor = Math.max(floor, this.peekResumeFloor());
+        const inArena = this._onBossFloor() || this._arrivesInArena;
+        // Latched before the store moves on to it (`BossFloor.enterBossFloor`)
+        if (inArena) floor = Math.max(floor, this.isPit() ? this._pitFloor() : this.totalFloors() + 1);
         // The run's public seed, so a rejoiner's Share seed line is the party's.
         if (this.capRunKind() === 'expedition') Object.assign(payload, this.seedRecord());
         // A rejoiner rolls the same contents as the party it rejoins.
@@ -826,10 +862,14 @@ export class DungeonRunService implements RunInPlay {
         if (hasFloorBoosts(this._floorBoosts)) payload.floorBoosts = this._floorBoosts;
         // …and finds the resumed floor as short as the party did; what was
         // taken since is in the host's floor snapshot.
-        const taken = this.floorTakenOn(floor);
+        const taken = this.floorTakenOn(inArena ? this.floorBehindArena(floor) : floor);
         if (taken) payload.floorTaken = taken;
+        if (!inArena && this.miniBossDown(floor)) payload.miniBossDown = true;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
+        // A run set out on solo agreed no plan: its jobs, in its own order.
+        else if (this._runMissions) payload.missions = [...this._runMissions];
         if (floor > 1) payload.floor = floor;
+        if (inArena) payload.arena = true;
         const weekKey = this._raidWeekKey();
         if (weekKey !== null) payload.raidWeekKey = weekKey;
         if (this.hostFirstClear()) payload.hostFirstClear = true;
@@ -1117,14 +1157,52 @@ export class DungeonRunService implements RunInPlay {
         if (this._coatsTaken.draws.size < RUN_COATS_TAKEN_MAX) this._coatsTaken.draws.add(draw);
     }
 
-    /** The boss on `floor` joined this save, or its Pit trial paid; `taken` false takes it back. */
+    /** The boss on `floor` joined this save, its Pit trial paid, or its mini boss fell; `taken` false takes it back. */
     noteBossTaken(floor: number, taken = true): void {
         this._bossTakenFloor = taken ? floor : null;
     }
 
-    /** Has the boss on `floor` already joined this save, or its Pit trial already paid, on this run? */
+    /** Has the boss on `floor` already joined this save, its Pit trial paid, or its mini boss fallen, on this run? */
     bossTakenOn(floor: number): boolean {
         return this._bossTakenFloor === floor;
+    }
+
+    /**
+     * A beaten shiny is about to ask to join: open until `closeRecruitAsk`,
+     * whatever happens in between. `unasked`: no faint is about to raise the
+     * question, so `takeUnaskedRecruits` hands it out.
+     */
+    openRecruitAsk(ask: PmdRecruitAsk, unasked = false): void {
+        this._recruitAsks = withRecruitAsk(this._recruitAsks, ask);
+        if (unasked) this._unaskedRecruits = withRecruitAsk(this._unaskedRecruits, ask);
+    }
+
+    /** Is a question open that this visit has not put to the player? */
+    hasUnaskedRecruits(): boolean {
+        return this._unaskedRecruits.length > 0;
+    }
+
+    /** Those questions, oldest first, for a caller that asks them now: each is handed out once a visit. */
+    takeUnaskedRecruits(): PmdRecruitAsk[] {
+        const asks = this._unaskedRecruits;
+        this._unaskedRecruits = [];
+        return asks;
+    }
+
+    /** The player answered that shiny, or it will not ask after all. */
+    closeRecruitAsk(coat: ShinyCoat): void {
+        this._recruitAsks = withoutRecruitAsk(this._recruitAsks, coat);
+        this._unaskedRecruits = withoutRecruitAsk(this._unaskedRecruits, coat);
+    }
+
+    /** The beaten shinies still waiting for an answer, oldest first. */
+    recruitAsks(): readonly PmdRecruitAsk[] {
+        return this._recruitAsks;
+    }
+
+    /** What the save says of this run's shinies (`SaveService.shiniesTaken`), read once as the visit starts. */
+    setShiniesJoined(coats: readonly ShinyCoat[]): void {
+        this._shiniesJoined = coats;
     }
 
     /** A follower with no parked copy of the run takes the starter's record (`RunStartPayload.floorTaken`). */
@@ -1132,28 +1210,31 @@ export class DungeonRunService implements RunInPlay {
         this._floorTaken = taken && { floor, taken };
     }
 
-    /** What the run had taken on `floor` when it was resumed there; null on any other floor or run. */
+    /** What the run had taken on `floor` when it was resumed there, or when the party left it for the arena; null on any other floor or run. */
     floorTakenOn(floor: number): FloorTaken | null {
         return this._floorTaken?.floor === floor ? this._floorTaken.taken : null;
     }
 
     /** The coat draws spent on `floor`, ascending; none for any other floor. */
     coatsTakenOn(floor: number): number[] {
-        if (this._coatsTaken?.floor !== floor) return [];
-        return [...this._coatsTaken.draws].sort((a, b) => a - b);
+        const draws = new Set(this._coatsTaken?.floor === floor ? this._coatsTaken.draws : []);
+        for (const coat of this._shiniesJoined) if (coat.floor === floor) draws.add(coat.draw);
+        return [...draws].sort((a, b) => a - b).slice(0, RUN_COATS_TAKEN_MAX);
     }
 
     /**
      * What a park of `floor` records of its coats (`PmdRunState.coatSalt`,
      * `coatsTaken`), so its resume rolls the same ones: nothing of them on a
      * run whose contents replay (no salt). With it, salt or none, the boss
-     * already taken (`bossTakenFloor`), until the run is past its floor.
+     * already taken (`bossTakenFloor`), until the run is past its floor, and
+     * the beaten shinies still waiting for an answer (`recruitAsks`).
      */
-    coatRecord(floor: number): Pick<PmdRunState, 'coatSalt' | 'coatsTaken' | 'bossTakenFloor'> {
+    coatRecord(floor: number): Pick<PmdRunState, 'coatSalt' | 'coatsTaken' | 'bossTakenFloor' | 'recruitAsks'> {
+        const asks = this._recruitAsks.length > 0 ? { recruitAsks: [...this._recruitAsks] } : {};
         const boss = this._bossTakenFloor !== null && this._bossTakenFloor >= floor ? { bossTakenFloor: this._bossTakenFloor } : {};
         const salt = this.coatSalt();
-        if (salt === null) return boss;
-        return { coatSalt: salt, coatsTaken: this.coatsTakenOn(floor), ...boss };
+        if (salt === null) return { ...boss, ...asks };
+        return { coatSalt: salt, coatsTaken: this.coatsTakenOn(floor), ...boss, ...asks };
     }
 
     /**
@@ -1226,12 +1307,17 @@ export class DungeonRunService implements RunInPlay {
         this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._bossTakenFloor = null;
+        this._recruitAsks = [];
+        this._unaskedRecruits = [];
+        this._shiniesJoined = [];
         this._floorTaken = null;
         this._resume = null;
         this._followingParty = false;
         this._joiningInProgress = false;
+        this._arrivesInArena = false;
         this._missionPlan = null;
         this._sharedMissions = null;
+        this._runMissions = null;
         this._hostFirstClear = false;
         this._partyStory = null;
         this.resetTownCarry(false);
@@ -1251,6 +1337,8 @@ export class DungeonRunService implements RunInPlay {
             ? { floor: resume.floor, draws: new Set(resume.coatsTaken) }
             : null;
         this._bossTakenFloor = resume.bossTakenFloor ?? null;
+        this._recruitAsks = [...(resume.recruitAsks ?? [])];
+        this._unaskedRecruits = [...this._recruitAsks];
         // A row parked before the ledger says nothing, and so do we
         this.setFloorTaken(resume.floor, resume.lootedTiles || resume.trapUses ? sharedFloorTaken(resume) : null);
         this._doughEatenOn = null;
@@ -1471,6 +1559,13 @@ export class DungeonRunService implements RunInPlay {
      */
     private _missionPlan: DungeonMissionPlan | null = null;
     private _sharedMissions: Mission[] | null = null;
+    /** A run's jobs where no plan was agreed: what a joiner is told (`describeForParty`). */
+    private _runMissions: readonly Mission[] | null = null;
+
+    /** A party formed on a solo run: whoever joins it is told these jobs. */
+    shareMissions(missions: readonly Mission[]): void {
+        this._runMissions = missions.length > 0 ? missions : null;
+    }
 
     setMissionPlan(plan: DungeonMissionPlan | null): void {
         this._missionPlan = plan;
@@ -1752,12 +1847,84 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
+     * The floor being built is an ordinary one. The latch may not outlive the
+     * arena: with it on, a generated floor spawned the boss in its maze and
+     * its stairs never led to the arena again (player report 2026-12-24).
+     */
+    leaveBossFloor(): void {
+        this._onBossFloor.set(false);
+    }
+
+    /**
+     * This visit's first floor is the party's boss arena (a rejoin or a late
+     * join, `RunStartPayload.arena`): the scene builds the arena there, never
+     * a generated floor of the same number.
+     */
+    private _arrivesInArena = false;
+
+    /**
+     * Arm it, once the join floor or the resume is set. What was taken "on
+     * the arena's floor" belongs to the floor behind it, the only one of the
+     * two a park comes back on.
+     */
+    arriveInArena(): void {
+        this._arrivesInArena = true;
+        const arena = this.peekResumeFloor();
+        const behind = this.floorBehindArena(arena);
+        if (this._floorTaken?.floor === arena) this._floorTaken = { ...this._floorTaken, floor: behind };
+        if (this._coatsTaken?.floor === arena) this._coatsTaken = { ...this._coatsTaken, floor: behind };
+    }
+
+    arrivesInArena(): boolean {
+        return this._arrivesInArena;
+    }
+
+    /** One-shot, like `consumeJoinFloor`: it describes the arrival, not the run. */
+    consumeArenaArrival(): boolean {
+        const arrives = this._arrivesInArena;
+        this._arrivesInArena = false;
+        return arrives;
+    }
+
+    /**
+     * Is `floor` the arena by its number alone? One past the last regular
+     * floor. Never in the Pit, whose resume stands on an ordinary floor of the
+     * trial's number, nor in a run with no arena.
+     */
+    isArenaFloor(floor: number): boolean {
+        if (!this.isActive() || this.isPit() || this.isDojo() || this.isTutorial() || this.isSeeded()) return false;
+        return floor === this.totalFloors() + 1;
+    }
+
+    /** The floor a run parked in the arena on `arenaFloor` comes back on: the last regular one, or in the Pit the arena's own number. */
+    floorBehindArena(arenaFloor: number): number {
+        return this.isPit() ? arenaFloor : Math.min(arenaFloor - 1, this.totalFloors());
+    }
+
+    /**
      * Whether `floor` of this run is a rest floor (doc 97 §1,
      * `isPitRestFloor`): the Pit's alone. A seeded run borrows the Pit's
      * shape and never this rule. Off while `BALANCE.pitRest.enabled` is.
      */
     isRestFloor(floor: number, rule: PitRestRule = BALANCE.pitRest): boolean {
         return this.isPit() && isPitRestFloor(this._runSeed(), floor, rule);
+    }
+
+    /**
+     * Whether a mini boss guards the stairs of `floor` (doc 103 §2,
+     * `isPitMiniBossFloor`): the Pit's alone, as the rest floors are. Off
+     * while `BALANCE.pitMiniBoss.enabled` is.
+     */
+    isMiniBossFloor(floor: number): boolean {
+        return this.isPit() && isPitMiniBossFloor(floor);
+    }
+
+    /**
+     * Has the mini boss of `floor` fallen on this run (`bossTakenFloor`)?
+     * What a member who joins there is told (`RunStartPayload.miniBossDown`).
+     */
+    miniBossDown(floor: number): boolean {
+        return this.isMiniBossFloor(floor) && this.bossTakenOn(floor);
     }
 
     /** How many times over `floor` is stocked with wild Pokémon: more than once only in the Pit, below a rest floor (`pitFoeScale`). */

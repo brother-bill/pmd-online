@@ -112,6 +112,7 @@ describe('SyncService: a signed-in player resets a save slot (ticket 5290)', () 
                         getStorage: () => Promise.resolve(state.storage),
                         getMissions: () => Promise.resolve(state.missions),
                         getSyncExtra: () => Promise.resolve(undefined),
+                        finishBagReturns: async () => false,
                         isFreshInstall: () => Promise.resolve(false),
                         importBlob: (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             state = structuredClone(next);
@@ -121,7 +122,7 @@ describe('SyncService: a signed-in player resets a save slot (ticket 5290)', () 
                 },
                 {
                     provide: DatabaseService,
-                    useValue: { getProgress: () => Promise.resolve(state.progress), recreated: () => false, recreate },
+                    useValue: { getProgress: () => Promise.resolve(state.progress), recreated: () => false, dexNoRepair: () => null, recreate },
                 },
                 {
                     provide: PmdAuthService,

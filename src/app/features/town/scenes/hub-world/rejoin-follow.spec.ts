@@ -218,6 +218,31 @@ describe('ownRunResume', () => {
         expect(ownRunResume(row, 2)).not.toHaveProperty('coatSalt');
     });
 
+    it('a beaten shiny still waiting for our answer comes back on whatever floor the party is', () => {
+        const recruitAsks = [{ species: 'Zubat', level: 7, moves: ['Absorb'], floor: 2, draw: 4, x: 5, y: 6 }];
+        for (const floor of [2, 4]) expect(ownRunResume(parked({ recruitAsks }), floor).recruitAsks).toEqual(recruitAsks);
+        expect(ownRunResume(parked(), 2)).not.toHaveProperty('recruitAsks');
+    });
+
+    it('in the boss arena, brings the record of the floor behind it, parked there or in the arena', () => {
+        const record = { lootedTiles: ['4,7', '11,2'], trapUses: { '9,3': 2 } };
+        const resumeOf = (row: PmdRunState, run: Partial<RunStartPayload>) => {
+            const plan = classifyRejoinFollow([row], partyRun({ dungeonId: row.dungeonId, ...run }));
+            return plan.kind === 'own' ? plan.resume : null;
+        };
+        expect(resumeOf(parked(), { floor: 2, arena: true })).toMatchObject({ floor: 2, ...record });
+        const above = resumeOf(parked(), { floor: 3, arena: true })!;
+        expect(above).toMatchObject({ floor: 3, ...record });
+        // The floor's own clock and its robbed shop stayed on it
+        expect(above).not.toHaveProperty('turnsOnFloor');
+        expect(above).not.toHaveProperty('shopHostile');
+        expect(resumeOf(parked(), { floor: 4, arena: true })).not.toHaveProperty('lootedTiles');
+        expect(resumeOf(parked(), { floor: 3 })).not.toHaveProperty('lootedTiles');
+        // A Pit trial has no floor behind it: the row is of its own number
+        const pit = parked({ id: PIT_ID, dungeonId: PIT_ID, floorNumber: 9 });
+        expect(resumeOf(pit, { floor: 10, arena: true })).not.toHaveProperty('lootedTiles');
+    });
+
     it('a boss that already joined us comes back whatever the party\'s floor (owner 2026-12-23)', () => {
         const row = parked({ bossTakenFloor: 5 });
         expect(ownRunResume(row, 2).bossTakenFloor).toBe(5);

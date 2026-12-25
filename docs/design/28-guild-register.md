@@ -416,7 +416,10 @@ refusal, end to end"). That fails closed. Two cases remain where it does:
    asked yet. Until 2026-12-09 the slot was asked before the offer and the
    offer showed the granted coat with a filing line; that spent a slot on
    every refusal (#6029).
-5. **Slot request**, only once the player has accepted, when there is a
+5. **The local entry** goes on the roster the moment the player accepts,
+   before any request, so a page that closes during the wait keeps the
+   recruit (2026-12-24, #7776).
+   **Slot request**, only once the player has accepted, when there is a
    `runKey` and the wild was **not** shown shiny (decision C1 in the
    handoff). The client waits at most `BALANCE.acquisitionSlotWaitMs`
    (1,500 ms, a design value) and checks that the grant names the species
@@ -427,11 +430,13 @@ refusal, end to end"). That fails closed. Two cases remain where it does:
    `dungeon.log.recruit.sparkle` says so in words, beside the shiny sound
    and sparkle.
 6. **Join.** With a grant, in this order: the queue entry in
-   `pmdTownRecords.pendingAcquisitions`, then
-   `addToRoster(species, level, { id: acquisitionKey, shiny, gender,
-   origin: 'wild', moves })` with the granted values (a `null` gender is a
-   genderless species, for which `rollGender` also returns nothing), then
-   redemption. Without a grant it is the local `addToRoster`, unsealed.
+   `pmdTownRecords.pendingAcquisitions`, naming the local entry it
+   `replaces`, then `SaveService.takeGrantedIdentity`, which writes that
+   entry again under `acquisitionKey` with the granted coat and gender (a
+   `null` gender is a genderless species) and removes the local one, then
+   redemption. Without a grant the local entry stays, unsealed. A page that
+   closed between those two writes is settled on the next town visit or
+   dungeon entry (`RegistryService.settleReplacedRecruits`), with no request.
    A crash between any two steps fails closed. A queue entry with no roster entry is retired
    unposted, and a roster entry with no queue entry is never redeemed.
 7. **Redeem.** A receipt goes through the checks `postRegistration`
@@ -586,6 +591,9 @@ recommends that no pond implementation ticket be filed.
   dropped;
 - boss revisit recruits and Pit trial prizes, which stay unsealed. The
   weekly raid stays the one boss rule (§3).
+  (Owner, 2026-12-24: bosses can be registered, and in the Pit the prize on
+  every 100th floor. [Doc 103](103-pit-mini-bosses.md) is the Pit's design,
+  not built.)
 
 #### 3.1.15 Versioning
 
@@ -813,14 +821,12 @@ are `BALANCE.duplicateThanks` and the arithmetic is `duplicateThanks`
 - **What pays**: a copy that leaves at least one of its `duplicateKey` on the
   roster, party included. When every copy goes, one of them earns nothing, and
   that is a copy that would not have paid anyway if there is one. Only `wild`,
-  `boss`, `pond`, `egg` and `unfiled` pay. Quiz retakes are unlimited and
-  arrivals from Minecraft and Twitch have no daily limit (doc 100 P3), so
-  `quiz`, `partner`, `minecraft`, `brobot`, `vault`, `gift` and `raid` never do.
+  `boss`, `pond`, `egg` and `unfiled` pay. The others
+  can be had without a limit, so `quiz`, `partner`, `minecraft`, `brobot`, `vault`, `gift` and `raid` never do.
 - **Where**: any release at the team desk, from the select mode or one cell's
   menu. A pond catch let go on its card is not one. The reward is an item in the
-  player's own save, never a Pokémon, a seal, tickets or Post Poké (doc 100
-  §1.2, §4.6), and setting free works the same without it, offline or as a
-  guest.
+  player's own save, never a Pokémon, a seal, tickets or Post Poké, and
+  setting free works the same without it, offline or as a guest.
 - **Once**: the save works it out from what was really freed. The day's count
   and what is owed are one profile write (`settings.spareThanks`) in the
   release's own save operation, then the grant row, then what is owed is struck

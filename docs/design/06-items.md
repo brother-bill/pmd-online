@@ -226,7 +226,9 @@ town/overworld surfaces and are deliberately untouched.
 The third row is not a nicety: the Specs can leave the leader's hand mid-run
 (given to an ally, swapped in the ground menu, carried off by a leader
 switch), and a view that stayed pulled out after the item went is the gate
-leaking.
+leaking. A floor change is not that: while the next floor is built there is
+no leader to ask, so the last one's answer stands and a Specs holder's zoom
+carries across the stairs (2026-12-24, a player's report that it reset).
 
 ### Saying no out loud
 
@@ -1469,7 +1471,8 @@ There are three paths, and all three end in the same action:
    locked move stays refused, because PP would not make it usable.
 3. **The HUD.** `DungeonGroundMenuComponent.offerMoveRestore(move, { returnFocus })`
    opens the same page for one of the leader's moves. It has the quick slots' guards
-   (no dialog open, move wheel closed, the player's turn), and Back closes to the floor
+   (no dialog open, move wheel closed, the player's turn or a round held up past
+   `BALANCE.roundHoldMenuMs`), and Back closes to the floor
    and hands focus back (WCAG 2.4.3).
 
 **The restore page** (`features/dungeon/lib/pp-restore/`). It has one row per PP item in

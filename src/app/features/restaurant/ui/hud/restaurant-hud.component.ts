@@ -34,8 +34,8 @@ import type { HudText } from './restaurant-hud.model';
  *
  * - **Top bar** (over the room's back wall): the café's emblem and NAME (R18)
  *   in a wood frame with brass studs; the clock (m:ss, the 3-2-1) with the
- *   day on a red ribbon under it and, in a run, the lost count against its
- *   limit (the day's badge hangs under the name, on the plaster); the score (takings, tips, combo) with its
+ *   day on a red ribbon beside it and, in a run, the lost count against its
+ *   limit, and the day's badge on its other side; the score (takings, tips, combo) with its
  *   coin, tip-jar and flame icons; and the coffee-cup menu button, which is
  *   the solo pause's (§12), as Esc and START are.
  * - **Order rail** (left): a cream ticket per open order — the table, the
@@ -77,12 +77,23 @@ import type { HudText } from './restaurant-hud.model';
         @if (feed(); as f) {
             @if (!compact()) {
                 <section class="hud" [attr.aria-label]="t({ key: 'story.restaurant.hud.labelNamed', params: { name: cafeName() } })">
-                    <!-- The top bar, over the room's back wall (R20): the counters start under it. -->
-                    <div class="frame brand">
-                        <img class="emblem" [src]="ui('emblem_32')" alt="" />
-                        <p class="cafe-name">{{ cafeName() }}</p>
-                    </div>
-                    <div class="clock-stack">
+                    <!-- The top bar: ONE row over the room's back wall (R20), and nothing hangs under it.
+                         The counters' pictures start right below (HUD_BANDS.top), so the day's ribbon
+                         and its badge stand beside the clock (Discord 2026-12-24: they covered the crates). -->
+                    <div class="top-bar">
+                        <div class="side">
+                            <div class="frame brand">
+                                <img class="emblem" [src]="ui('emblem_32')" alt="" />
+                                <p class="cafe-name">{{ cafeName() }}</p>
+                            </div>
+                            @if (run(); as r) {
+                                <div class="ribbon" [class.danger]="r.danger">
+                                    <span class="sr-only">{{ t({ key: 'story.restaurant.day.card', params: { day: r.day, title: t({ key: r.title }) } }) }}</span>
+                                    <span aria-hidden="true">{{ t({ key: 'story.restaurant.hud.dayNumber', params: { day: r.day } }) }}</span>
+                                    <span class="lost">{{ t({ key: 'story.restaurant.day.lost', params: { lost: r.lost, limit: r.limit } }) }}</span>
+                                </div>
+                            }
+                        </div>
                         @if (clock().phase !== 'other') {
                             <div
                                 class="frame clock"
@@ -97,44 +108,37 @@ import type { HudText } from './restaurant-hud.model';
                                 }
                             </div>
                         }
-                        @if (run(); as r) {
-                            <div class="ribbon" [class.danger]="r.danger">
-                                <span class="sr-only">{{ t({ key: 'story.restaurant.day.card', params: { day: r.day, title: t({ key: r.title }) } }) }}</span>
-                                <span aria-hidden="true">{{ t({ key: 'story.restaurant.hud.dayNumber', params: { day: r.day } }) }}</span>
-                                <span class="lost">{{ t({ key: 'story.restaurant.day.lost', params: { lost: r.lost, limit: r.limit } }) }}</span>
-                            </div>
-                        }
+                        <div class="side">
+                            <app-restaurant-day-badge class="day-badge"></app-restaurant-day-badge>
+                            <dl class="frame score" [attr.aria-label]="t({ key: 'story.restaurant.hud.score' })">
+                                <div>
+                                    <dt><img class="icon" [src]="ui('hud_icon_coin')" alt="" /><span class="sr-only">{{ t({ key: 'story.restaurant.hud.takings' }) }}</span></dt>
+                                    <dd>{{ score().takings }}</dd>
+                                </div>
+                                <div>
+                                    <dt><img class="icon" [src]="ui('hud_icon_tip')" alt="" /><span class="sr-only">{{ t({ key: 'story.restaurant.hud.tips' }) }}</span></dt>
+                                    <dd>{{ score().tips }}</dd>
+                                </div>
+                                <div>
+                                    <dt><img class="icon" [src]="ui('hud_icon_flame')" alt="" /><span class="sr-only">{{ t({ key: 'story.restaurant.hud.combo' }) }}</span></dt>
+                                    <dd>{{ score().combo }}</dd>
+                                </div>
+                            </dl>
+                            @if (f.pausable) {
+                                <button
+                                    type="button"
+                                    libGameBtn
+                                    variant="ghost"
+                                    class="menu"
+                                    [attr.aria-label]="t({ key: 'story.restaurant.hud.menu' })"
+                                    [libTooltip]="t({ key: 'story.restaurant.hud.menu' })" libTooltipPassEscape
+                                    (click)="openMenu()"
+                                >
+                                    <img [src]="ui('hud_button_menu')" alt="" />
+                                </button>
+                            }
+                        </div>
                     </div>
-                    <!-- The day's name lives on its badge (R15): under the name panel, on the room's
-                         plaster row, so it never covers a station; the day card's rule, all day. -->
-                    <app-restaurant-day-badge class="day-badge"></app-restaurant-day-badge>
-                    <dl class="frame score" [attr.aria-label]="t({ key: 'story.restaurant.hud.score' })">
-                        <div>
-                            <dt><img class="icon" [src]="ui('hud_icon_coin')" alt="" /><span class="sr-only">{{ t({ key: 'story.restaurant.hud.takings' }) }}</span></dt>
-                            <dd>{{ score().takings }}</dd>
-                        </div>
-                        <div>
-                            <dt><img class="icon" [src]="ui('hud_icon_tip')" alt="" /><span class="sr-only">{{ t({ key: 'story.restaurant.hud.tips' }) }}</span></dt>
-                            <dd>{{ score().tips }}</dd>
-                        </div>
-                        <div>
-                            <dt><img class="icon" [src]="ui('hud_icon_flame')" alt="" /><span class="sr-only">{{ t({ key: 'story.restaurant.hud.combo' }) }}</span></dt>
-                            <dd>{{ score().combo }}</dd>
-                        </div>
-                    </dl>
-                    @if (f.pausable) {
-                        <button
-                            type="button"
-                            libGameBtn
-                            variant="ghost"
-                            class="menu"
-                            [attr.aria-label]="t({ key: 'story.restaurant.hud.menu' })"
-                            [libTooltip]="t({ key: 'story.restaurant.hud.menu' })" libTooltipPassEscape
-                            (click)="openMenu()"
-                        >
-                            <img [src]="ui('hud_button_menu')" alt="" />
-                        </button>
-                    }
 
                     <ol class="rail" [attr.aria-label]="t({ key: 'story.restaurant.hud.orders' })">
                         @for (ticket of tickets(); track ticket.id) {
@@ -300,6 +304,7 @@ import type { HudText } from './restaurant-hud.model';
                 --cafe-wood: #a87038;
                 --cafe-wood-dark: #583818;
                 --cafe-red: #a83830;
+                --cafe-red-dark: #782828;
                 --cafe-red-light: #d85848;
                 --cafe-brass: #e8b030;
                 --cafe-green: #308848;
@@ -346,11 +351,26 @@ import type { HudText } from './restaurant-hud.model';
                72px tall. The emblem gets the same 8px of cream on the left
                as above and below it, so the logo never touches the frame's
                red trim. */
-            .brand {
+            .top-bar {
                 position: absolute;
                 top: 36px;
-                left: calc(50% - 762px);
-                width: 588px;
+                left: max(12px, calc(50% - 948px));
+                right: max(12px, calc(50% - 948px));
+                display: flex;
+                align-items: flex-start;
+                gap: 12px;
+            }
+            /* Two equal sides hold the clock in the middle whatever is in them. */
+            .side {
+                flex: 1 1 0;
+                min-width: 0;
+                display: flex;
+                align-items: flex-start;
+                gap: 12px;
+            }
+            .brand {
+                flex: 1 1 0;
+                min-width: 0;
                 height: 112px;
                 display: flex;
                 align-items: center;
@@ -369,16 +389,8 @@ import type { HudText } from './restaurant-hud.model';
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
-            .clock-stack {
-                position: absolute;
-                top: 36px;
-                left: 50%;
-                transform: translateX(-50%);
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-            }
             .clock {
+                flex: none;
                 min-width: 196px;
                 height: 112px;
                 display: grid;
@@ -396,16 +408,20 @@ import type { HudText } from './restaurant-hud.model';
             }
             /* The day's ribbon: Spinda red, an ink edge, swallow-tailed ends. */
             .ribbon {
-                position: relative;
-                margin-top: -12px;
+                flex: none;
+                box-sizing: border-box;
+                min-height: 112px;
                 display: flex;
-                align-items: baseline;
-                gap: 16px;
-                padding: 4px 48px 8px;
-                background: var(--cafe-red-light);
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                padding: 0 36px;
+                line-height: 1;
+                /* The palette's mid red: cream on its light one was 3.38:1. */
+                background: var(--cafe-red);
                 color: var(--cafe-cream);
                 border-top: 4px solid var(--cafe-ink);
-                border-bottom: 8px solid var(--cafe-red);
+                border-bottom: 8px solid var(--cafe-red-dark);
                 box-shadow: 0 4px 0 var(--cafe-ink);
                 clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 50%, 100% 100%, 0 100%, 20px 50%);
                 font-size: calc(18px * var(--ui-font-scale, 1));
@@ -418,19 +434,16 @@ import type { HudText } from './restaurant-hud.model';
                 text-decoration: underline;
                 color: var(--cafe-parchment);
             }
-            /* Hung under the name panel, flush with its left edge. */
-            .day-badge {
-                position: absolute;
-                top: 156px;
-                left: calc(50% - 762px);
+            .day-badge,
+            .menu {
+                flex: none;
             }
             .score {
-                position: absolute;
-                top: 36px;
-                left: calc(50% + 173px);
-                width: 629px;
+                flex: 1 1 0;
+                min-width: 0;
                 height: 112px;
                 margin: 0;
+                box-sizing: border-box;
                 display: flex;
                 align-items: center;
                 justify-content: space-around;
@@ -453,9 +466,6 @@ import type { HudText } from './restaurant-hud.model';
                 height: 36px;
             }
             .menu {
-                position: absolute;
-                top: 36px;
-                left: calc(50% + 816px);
                 width: 132px;
                 height: 132px;
                 padding: 0;
@@ -639,12 +649,12 @@ import type { HudText } from './restaurant-hud.model';
             /* hud_banner_last_orders, drawn in CSS so the words can be translated. */
             .banner {
                 padding: 4px 24px;
-                background: var(--cafe-red-light);
+                background: var(--cafe-red);
                 color: var(--cafe-cream);
                 border: 4px solid var(--cafe-ink);
                 box-shadow:
                     inset 0 0 0 4px var(--cafe-brass),
-                    inset 0 0 0 8px var(--cafe-red);
+                    inset 0 0 0 8px var(--cafe-red-dark);
                 font-size: calc(20px * var(--ui-font-scale, 1));
             }
             .banner.watching {

@@ -3726,15 +3726,16 @@ export class TestApiService implements TestApiHookSink {
 
             /**
              * Take the live run to the recruit before the Final, every bout
-             * won unplayed: the picker at its longest, for a layout check.
+             * won unplayed: the picker at its longest, for a layout check. Or
+             * to the recruit before an earlier `bout` (0-based).
              * Between bouts only, with the starter taken, and not on a Daily
              * Card. Resolves true once the receipt is saved.
              *
              * Dev and e2e builds only, as `colosseumGrantItems`.
              */
-            colosseumStageLastRecruit: async () => {
+            colosseumStageLastRecruit: async (bout?: number) => {
                 if (!isDevMode() && !environment.debugHooks) return false;
-                return this.colosseumRun.stageTestLastRecruit();
+                return this.colosseumRun.stageTestLastRecruit(bout);
             },
 
             /**
@@ -4613,7 +4614,8 @@ export class TestApiService implements TestApiHookSink {
              * bar, `floor` its "B3F" with `location: 'dungeon'`, and
              * `rankTier` (or a bare `badge` glyph, an older build's) its rank
              * badge, and `dungeonId` the dungeon a card and the gate's Join
-             * name (#6463). Each defaults to what a standing ghost needs and
+             * name (#6463). `level` is its level and `st` its conditions, as
+             * presence sends them (`'burn,poison'`). Each defaults to what a standing ghost needs and
              * no more (1/1, floor 0, no rank, no dungeon), so a caller that
              * only wants the ghost passes none of them (the dungeon HUD
              * captures, #3114).
@@ -4633,6 +4635,8 @@ export class TestApiService implements TestApiHookSink {
                 dungeonId?: string;
                 rankTier?: number;
                 badge?: string;
+                level?: number;
+                st?: string;
             }) =>
                 this.session.stagePeer({
                     peerId: peer.peerId ?? `staged-${peer.name}`,
@@ -4643,6 +4647,8 @@ export class TestApiService implements TestApiHookSink {
                     location: peer.location ?? 'hub',
                     floor: peer.floor ?? 0,
                     ...(peer.dungeonId === undefined ? {} : { dungeonId: peer.dungeonId }),
+                    ...(peer.level === undefined ? {} : { level: peer.level }),
+                    ...(peer.st === undefined ? {} : { st: peer.st }),
                     hp: peer.hp ?? 1,
                     maxHp: peer.maxHp ?? 1,
                     x: peer.x,

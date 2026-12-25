@@ -1,6 +1,7 @@
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import type { RunResume } from '../../../dungeon/services/dungeon-run.service';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
+import { PIT_ID } from '../../../../shared/config/pit-config';
 import { withPartyFloorTaken, type FloorTaken } from '../../../../shared/lib/floor-taken/floor-taken';
 
 /**
@@ -30,12 +31,12 @@ export type RejoinFollowPlan =
 
 export function classifyRejoinFollow(
     parkedRuns: readonly PmdRunState[],
-    run: Pick<RunStartPayload, 'dungeonId' | 'runSeed' | 'floor' | 'floorTaken'>,
+    run: Pick<RunStartPayload, 'dungeonId' | 'runSeed' | 'floor' | 'floorTaken' | 'arena'>,
 ): RejoinFollowPlan {
     const parked = parkedRuns.find(state => state.dungeonId === run.dungeonId);
     if (!parked) return { kind: 'none' };
     if (parked.runSeed !== run.runSeed) return { kind: 'other', parked };
-    return { kind: 'own', parked, resume: ownRunResume(parked, run.floor ?? 1, run.floorTaken) };
+    return { kind: 'own', parked, resume: ownRunResume(parked, run.floor ?? 1, run.floorTaken, run.arena) };
 }
 
 /**
@@ -57,9 +58,14 @@ export function classifyRejoinFollow(
  * `partyTaken` is the party's word on what was taken there
  * (`RunStartPayload.floorTaken`): it replaces our own record, so every
  * member stands on one floor. Absent (an older build's run start), ours stands.
+ *
+ * `arena`: the party is in the boss arena, on `partyFloor`. A row's record of
+ * what was taken is then the floor behind it, which a row parked on that floor
+ * holds as well as one parked in the arena.
  */
-export function ownRunResume(parked: PmdRunState, partyFloor: number, partyTaken?: FloorTaken): RunResume {
+export function ownRunResume(parked: PmdRunState, partyFloor: number, partyTaken?: FloorTaken, arena = false): RunResume {
     const sameFloor = parked.floorNumber === partyFloor;
+    const sameTaken = sameFloor || (arena && parked.dungeonId !== PIT_ID && parked.floorNumber === partyFloor - 1);
     return {
         floor: partyFloor,
         belly: parked.belly,
@@ -85,10 +91,16 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number, partyTaken
         ...(parked.pitParty ? { pitParty: parked.pitParty } : {}),
         // A boss that already joined us is the run's, whatever the floor
         ...(parked.bossTakenFloor !== undefined ? { bossTakenFloor: parked.bossTakenFloor } : {}),
+        // So is a shiny still waiting for our answer
+        ...(parked.recruitAsks?.length ? { recruitAsks: parked.recruitAsks } : {}),
         ...(sameFloor
             ? {
                   turnsOnFloor: parked.turnsOnFloor,
                   shopHostile: parked.shopHostile,
+              }
+            : {}),
+        ...(sameTaken
+            ? {
                   lootedTiles: parked.lootedTiles,
                   trapUses: parked.trapUses,
                   // Its knocked-out shinies too; the coat salt is the run
@@ -96,7 +108,7 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number, partyTaken
                   ...(parked.coatsTaken?.length ? { coatsTaken: parked.coatsTaken } : {}),
               }
             : {}),
-        ...(partyTaken ? withPartyFloorTaken(partyTaken, sameFloor ? parked.lootedTiles : undefined) : {}),
+        ...(partyTaken ? withPartyFloorTaken(partyTaken, sameTaken ? parked.lootedTiles : undefined) : {}),
     };
 }
 

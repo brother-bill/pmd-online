@@ -27,6 +27,8 @@ import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../..
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { portraitCoatKey, portraitCoatOf } from '../../../../../shared/lib/portraits/portrait-face';
+import { spriteVariantFor } from '../../../../../shared/lib/sprites/sprite-variant';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import type { NewEgg } from '../../../../../shared/lib/records/egg-records';
@@ -34,7 +36,7 @@ import { noticeEgg } from '../../../lib/eggs/board-egg';
 import { EggService, type EggReceipt } from '../../../services/egg.service';
 import { DungeonSpawnTablesService } from '../../../../dungeon/services/dungeon-spawn-tables.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/database/database.service';
+import type { PmdMissionDoc, PmdRosterEntry, PmdRunState } from '../../../../../core/services/database/database.service';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { getRegion } from '../../../../../shared/config/regions/regions.config';
 import { scopeToRegion } from './region-board-scope';
@@ -77,7 +79,7 @@ import { MissionPayoutService } from '../../../services/mission-turn-in/mission-
 import { MissionTurnInService, rescueLimitLine } from '../../../services/mission-turn-in/mission-turn-in.service';
 import type { ConfirmedRescue, TurnInPaid } from '../../../services/mission-turn-in/mission-turn-in.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
-import { posterClaimText, rescuerClaimText } from '../../../../dungeon/services/rescue-claim-text';
+import { posterClaimText, rescuerClaimText, withdrawSosText } from '../../../../dungeon/services/rescue-claim-text';
 import { RescueCodeDialogComponent } from '../../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import type {
     RescueCodeDialogData,
@@ -1216,9 +1218,14 @@ export class BulletinBoardDialogComponent {
         const ownsVisit = () => !this.closed() && this.auth.accountVersion === account;
         this.cancelling.add(job.id);
         try {
+            const frozenRun = async () => (await this.db.listRunStates()).find(state =>
+                state.status === 'awaiting-rescue' && state.rescueJobId === job.id);
+            // Runs that cannot be read are no reason to stop a withdrawal: it names no amount.
+            const held = await frozenRun().catch(() => undefined);
+            if (!ownsVisit()) return;
             const confirmed = await this.dialogService.confirm({
                 title: String(this.trans.instant('story.rescue.withdraw-title')),
-                body: String(this.trans.instant(job.claimedByName ? 'story.rescue.withdraw-claimed' : 'story.rescue.withdraw-body', { name: job.claimedByName })),
+                body: withdrawSosText(job.claimedByName, held, (key, params) => String(this.trans.instant(key, params))),
                 confirmLabel: String(this.trans.instant('story.rescue.withdraw')),
                 cancelLabel: String(this.trans.instant('story.rescue.keep-waiting')),
                 defaultTo: 'cancel',
@@ -1232,8 +1239,7 @@ export class BulletinBoardDialogComponent {
             }
             await this.loadRescues();
             if (!ownsVisit()) return;
-            const state = (await this.db.listRunStates()).find(state =>
-                state.status === 'awaiting-rescue' && state.rescueJobId === job.id);
+            const state = await frozenRun();
             if (!ownsVisit()) return;
             if (state) {
                 // The Hub owns all collapse writes. Its serialized review keeps
@@ -1923,10 +1929,19 @@ export class BulletinBoardDialogComponent {
         if (!partner) return null;
         // The hero's one line is said only by a recorded hero; with none, the Partner speaks alone.
         const hero = heroId && heroId !== partnerId ? roster.find(entry => entry.id === heroId) : undefined;
-        const line = (key: string, who: { dexNo: number; species: string }, emotion: string): StoryLine => ({
-            text: String(this.trans.instant(key)),
-            speaker: { dexNo: who.dexNo, name: this.storyState.speciesName(who.species), emotion },
-        });
+        const line = (key: string, who: PmdRosterEntry, emotion: string): StoryLine => {
+            // Its own face: its coat, and its form's portrait.
+            const coat = portraitCoatOf(spriteVariantFor(who));
+            return {
+                text: String(this.trans.instant(key)),
+                speaker: {
+                    dexNo: who.dexNo,
+                    name: this.storyState.speciesName(who.species),
+                    emotion,
+                    ...(portraitCoatKey(coat) ? { variant: coat } : {}),
+                },
+            };
+        };
         // #5072 R42: the pair are rattled by the post and say what little they know
         // (Alakazam's "silence spreads", the guild's W-4), without solving it.
         return [

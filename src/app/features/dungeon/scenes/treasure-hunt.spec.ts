@@ -95,8 +95,7 @@ describe('the treasure hunt job', () => {
         const saveRunState = vi.fn(async (_row: { inventory: { itemKey: string; count: number }[] }) => undefined);
         const setItemAt = vi.fn();
         const findFreeMissionTile = vi.fn(() => ({ ...TILE }));
-        const returnLoot = vi.spyOn(save, 'returnLootToBag');
-        const bank = vi.spyOn(save, 'bankToStorage');
+        const returnLoot = vi.spyOn(save, 'settleRunBag');
         const card = { up: false };
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             run, saveService: save, dungeonTurnStore: store,
@@ -157,7 +156,7 @@ describe('the treasure hunt job', () => {
         return {
             scene, store, save, run, lines, docs, boxes, pickUp, claim, settle, card,
             reportMissionCompleted, adoptMissionItem, claimItem, saveRunState, setItemAt, findFreeMissionTile,
-            returnLoot, bank, open,
+            returnLoot, open,
             keys: () => lines.map(line => line.key),
             doc: () => docs()[0],
             question: () => (scene as unknown as { requestLeave: { pending: boolean } }).requestLeave.pending,
@@ -183,10 +182,8 @@ describe('the treasure hunt job', () => {
     }
 
     /** What went home in the bag or into storage. */
-    const broughtHome = (h: Awaited<ReturnType<typeof setup>>) => [
-        ...h.returnLoot.mock.calls.flatMap(([rows]) => rows.map(row => row.itemId)),
-        ...h.bank.mock.calls.map(([itemId]) => itemId),
-    ];
+    const broughtHome = (h: Awaited<ReturnType<typeof setup>>) =>
+        h.returnLoot.mock.calls.flatMap(([, rows]) => rows.map(row => row.itemId));
 
     it("hunts a deposit box no floor holds, so the client's is the only one lying about", () => {
         expect(depositBox(BOX)).toMatchObject({ name: 'Deluxe Box', onFloors: false });

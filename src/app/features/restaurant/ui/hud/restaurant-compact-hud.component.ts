@@ -283,7 +283,7 @@ export const COMPACT_HUD_BAR_PX = 56;
             .day {
                 flex: none;
                 padding: 0.1em 0.45em;
-                background: #d85848;
+                background: #a83830;
                 color: #f8f0c8;
                 border: 2px solid #282018;
                 white-space: nowrap;
@@ -390,6 +390,8 @@ export const COMPACT_HUD_BAR_PX = 56;
                 height: 44px;
                 min-height: 44px;
                 padding: 0;
+                /* The bar's ink: the button's own white was 1.1:1 on its cream. */
+                color: #282018;
             }
             .menu img {
                 width: 40px;
@@ -423,9 +425,10 @@ export const COMPACT_HUD_BAR_PX = 56;
             .facing {
                 position: absolute;
                 top: 60px;
-                left: calc(6px + env(safe-area-inset-left));
+                /* Beside the chat's icon where that has this corner (HUD_DOCK_TOP_START_VAR). */
+                left: calc(6px + max(env(safe-area-inset-left), var(--hud-dock-top-start, 0px)));
                 box-sizing: border-box;
-                max-width: calc(100% - 12px);
+                max-width: calc(100% - 12px - var(--hud-dock-top-start, 0px));
                 display: flex;
                 flex-wrap: wrap;
                 align-items: baseline;
@@ -443,9 +446,9 @@ export const COMPACT_HUD_BAR_PX = 56;
             .ticket {
                 position: absolute;
                 top: 60px;
-                left: calc(6px + env(safe-area-inset-left));
+                left: calc(6px + max(env(safe-area-inset-left), var(--hud-dock-top-start, 0px)));
                 box-sizing: border-box;
-                width: min(22em, calc(100% - 12px));
+                width: min(22em, calc(100% - 12px - var(--hud-dock-top-start, 0px)));
                 max-height: calc(100% - 64px);
                 overflow-y: auto;
                 display: grid;
@@ -533,7 +536,7 @@ export const COMPACT_HUD_BAR_PX = 56;
             }
             .banner {
                 padding: 0.1em 0.6em;
-                background: #d85848;
+                background: #a83830;
                 color: #f8f0c8;
                 border: 2px solid #282018;
                 box-shadow: inset 0 0 0 2px #e8b030;

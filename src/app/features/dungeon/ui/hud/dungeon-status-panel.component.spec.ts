@@ -3,6 +3,8 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -11,6 +13,7 @@ import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../lib/turn-system/dungeon-turn.store';
 import { enInstant } from '../../../../../testing/en-pack';
 import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
+import type { PortraitLooks } from '../../../../shared/lib/portraits/species-portrait';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 
 /**
@@ -19,7 +22,8 @@ import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait
  * and belly are the top of the screen's (`app-dungeon-vitals`,
  * dungeon-vitals.component.spec): the belly moved there on 2026-12-06 and
  * the row's own HP bar went on 2026-12-10 (owner playtest: the leader's HP
- * was shown twice). The EXP bar is gone too. The AI allies are team rows
+ * was shown twice). EXP is a ring round the face and a number under the name
+ * (owner 2026-12-24). The AI allies are team rows
  * (party-sidebar.component.spec), and keep their HP bars.
  *
  * The status chips (doc 30 §3.1; was the HUD half of `e2e/tests/status.spec.ts`
@@ -56,9 +60,13 @@ interface RenderOptions {
     wrap?: (text: string) => string;
     /** The party panel collapsed. */
     compact?: boolean;
+    /** False in a dojo bout, which pays no EXP. */
+    earnsExp?: boolean;
     /** The leader's `formeSpecies` (Relic Song's 'Meloetta-Pirouette'). */
     formeSpecies?: string;
     speciesName?: string;
+    /** The leader's `looks`: its arrived form, its look, its spots. */
+    looks?: PortraitLooks;
     /** What the portrait loader is asked for, per dex id. */
     manifests?: Record<string, unknown>;
 }
@@ -73,8 +81,10 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
         shiny = false,
         wrap = (text: string) => text,
         compact = false,
+        earnsExp = true,
         formeSpecies,
         speciesName = 'Charmander',
+        looks,
         manifests = {},
     } = options;
     TestBed.resetTestingModule();
@@ -91,6 +101,7 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
                         ...(formeSpecies ? { formeSpecies } : {}),
                         isPlayer: true,
                         isShiny: shiny,
+                        ...(looks ? { looks } : {}),
                         statuses,
                         stats,
                     }),
@@ -125,6 +136,7 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
     });
     const fixture = TestBed.createComponent(DungeonStatusPanelComponent);
     fixture.componentRef.setInput('compact', compact);
+    fixture.componentRef.setInput('earnsExp', earnsExp);
     const opened: string[] = [];
     fixture.componentInstance.openMember.subscribe(id => opened.push(id));
     fixture.detectChanges();
@@ -183,7 +195,7 @@ describe('the leader block’s words are the pack’s, in every language', () =>
  */
 describe('the leader block draws no HP (owner playtest 2026-12-10)', () => {
     for (const compact of [false, true]) {
-        it(`has no meter at all, HP, belly or EXP${compact ? ' (compact: no thin bar either)' : ''}`, () => {
+        it(`has no meter bar at all, HP, belly or EXP${compact ? ' (compact: no thin bar either)' : ''}`, () => {
             const hud = render([], { stats: { hp: 14, maxHp: 19, level: 5 }, belly: [80, 100], compact });
             expect(hud.meters()).toEqual([]);
             expect(hud.host.querySelector('.meter, .track, [data-layout]')).toBeNull();
@@ -255,6 +267,27 @@ describe('the leader’s face is the forme its body is in', () => {
             'https://cdn.test/portraits/0648/0000/Normal.png',
         );
     });
+
+    const manifestOf = (id: string, ...keys: string[]) => ({
+        [id]: {
+            id,
+            variants: Object.fromEntries(keys.map(key => [key, { traits: ['Normal'], path: key.split('/').join('_') }])),
+        },
+    });
+
+    it('draws the form it arrived as, its alternate colors, and a female forme', async () => {
+        const unown = manifestOf('0201', '0000', '0001');
+        expect(await faceOf({ speciesName: 'Unown', looks: { arrivedAs: { name: 'Unown-B' } }, manifests: unown }))
+            .toBe('https://cdn.test/portraits/0201/0001/Normal.png');
+        const bulbasaur = manifestOf('0001', '0000', '0000/0001', '0001', '0001/0001');
+        expect(await faceOf({ speciesName: 'Bulbasaur', looks: { look: 1 }, manifests: bulbasaur }))
+            .toBe('https://cdn.test/portraits/0001/0001/Normal.png');
+        expect(await faceOf({ speciesName: 'Bulbasaur', looks: { look: 1 }, shiny: true, manifests: bulbasaur }))
+            .toBe('https://cdn.test/portraits/0001/0001_0001/Normal.png');
+        const meowstic = manifestOf('0678', '0000', '0000/0000/0002');
+        expect(await faceOf({ speciesName: 'Meowstic-F', manifests: meowstic }))
+            .toBe('https://cdn.test/portraits/0678/0000_0000_0002/Normal.png');
+    });
 });
 
 describe('the leader block never clips', () => {
@@ -265,7 +298,7 @@ describe('the leader block never clips', () => {
         { type: 'lightScreen', turnsLeft: 5 },
     ];
 
-    it('cuts nothing it shows', () => {
+    it('cuts nothing it shows but a name or an EXP line too long for its row', () => {
         const hud = render(FOUR, { weather: 'hail' });
         const cut = [...hud.host.querySelectorAll<HTMLElement>('*')].filter(el => {
             const style = getComputedStyle(el);
@@ -274,7 +307,13 @@ describe('the leader block never clips', () => {
                 !el.matches('.track, .status-icon, app-dungeon-hud-portrait')
             );
         });
-        expect(cut.map(el => `${el.tagName.toLowerCase()}.${el.className}`)).toEqual([]);
+        expect(cut.map(el => `${el.tagName.toLowerCase()}.${el.className}`)).toEqual(['span.name', 'span.exp']);
+        // The EXP line stays one line (the ring's name has the whole of it).
+        // The name gives way with an ellipsis; the level after it is always
+        // whole (on a phone "Charmander Lv 25" read "Lv 2", 2026-12-24).
+        const [name, level] = ['.name', '.level'].map(part => getComputedStyle(hud.names()[0].querySelector(part)!));
+        expect([name.flexShrink, name.textOverflow]).toEqual(['1', 'ellipsis']);
+        expect(level.flexShrink).toBe('0');
     });
 });
 
@@ -289,6 +328,97 @@ describe('the HUD level of a first-clear-capped leader (doc 02 §3.1)', () => {
 
     it('draws no tag on an uncapped leader', () => {
         expect(render([]).capTags()).toEqual([]);
+    });
+});
+
+/**
+ * EXP toward the next level (owner 2026-12-24): a ring round the face, folded
+ * or not, and the number in the open row. Lv 5 is 125 to 216 on the level³
+ * curve, so 170 is 45 of 91 in and 46 to go.
+ */
+describe('the leader’s EXP ring (owner 2026-12-24)', () => {
+    const LV5 = { hp: 20, maxHp: 20, level: 5 };
+    const ring = (hud: ReturnType<typeof render>) =>
+        hud.block().querySelector<HTMLElement>('.face-box app-dungeon-hud-exp-ring');
+    /** How much of the ring is drawn, in percent: the dash is 100, pulled back by the offset. */
+    const filled = (hud: ReturnType<typeof render>) =>
+        100 - Number(ring(hud)!.querySelector<SVGElement>('.fill')!.style.strokeDashoffset);
+    const number = (hud: ReturnType<typeof render>) => text(hud.block().querySelector('.exp'));
+
+    for (const compact of [false, true]) {
+        it(`fills by the share of the level earned, and is named with the number${compact ? ' (folded)' : ''}`, () => {
+            const hud = render([], { stats: { ...LV5, xp: 170 }, compact });
+            expect(filled(hud)).toBeCloseTo((45 / 91) * 100, 3);
+            expect(ring(hud)!.getAttribute('role')).toBe('img');
+            expect(ring(hud)!.getAttribute('aria-label')).toBe('EXP: 46 more to Lv 6');
+            // HUD focus lands on the row's button, so the button carries it too.
+            const describedBy = hud.block().querySelector('.member-hit')!.getAttribute('aria-describedby');
+            expect(describedBy).toBe(ring(hud)!.id);
+        });
+    }
+
+    it('prints the number under the name, once for a screen reader (the ring says it)', () => {
+        const hud = render([], { stats: { ...LV5, xp: 170 } });
+        expect(number(hud)).toBe('46 EXP to Lv 6');
+        expect(hud.block().querySelector('.exp')!.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('is empty for a body that has earned nothing yet, not broken', () => {
+        const hud = render([], { stats: LV5 });
+        expect(filled(hud)).toBe(0);
+        expect(number(hud)).toBe('91 EXP to Lv 6');
+    });
+
+    it('is full at the top level, and says so in words', () => {
+        const hud = render([], { stats: { hp: 300, maxHp: 300, level: 100, xp: 1_000_000 } });
+        expect(filled(hud)).toBe(100);
+        expect(ring(hud)!.getAttribute('aria-label')).toBe('EXP: full, at the max level');
+        expect(number(hud)).toBe('Max level');
+    });
+
+    it('follows the REAL level under a first-clear cap, which is where the EXP goes', () => {
+        const hud = render([], { stats: { ...LV5, levelCap: 5, xp: 1165 } });
+        expect(filled(hud)).toBeCloseTo((165 / 331) * 100, 3);
+        expect(number(hud)).toBe('166 EXP to Lv 11');
+    });
+
+    it('starts a new ring on a level up, so the fill never sweeps backward', () => {
+        const hud = render([], { stats: { ...LV5, xp: 215 } });
+        const before = ring(hud)!.querySelector('svg');
+        const store = TestBed.inject(DungeonTurnStore) as unknown as {
+            playerEntity: { update(fn: (body: { stats: object }) => object): void };
+        };
+        const earn = (stats: object) => {
+            store.playerEntity.update(body => ({ ...body, stats }));
+            hud.fixture.detectChanges();
+        };
+        earn({ ...LV5, xp: 215.5 });
+        expect(ring(hud)!.querySelector('svg')).toBe(before);
+        earn({ ...LV5, level: 6, xp: 216 });
+        expect(ring(hud)!.querySelector('svg')).not.toBe(before);
+        expect(filled(hud)).toBe(0);
+    });
+
+    it('holds still when less motion is asked for, by the OS or by Settings', () => {
+        const styles = readFileSync(join(import.meta.dirname, 'leader-panel/hud-exp-ring.component.ts'), 'utf-8');
+        expect(styles.match(/transition:[^;]*;/g)).toEqual([
+            'transition: stroke-dashoffset calc(0.3s * var(--ui-motion-shift, 1)) ease;',
+        ]);
+        expect(styles).not.toMatch(/animation\s*:/);
+    });
+
+    it('is not drawn where nothing pays EXP (a dojo bout), and neither is the number', () => {
+        const hud = render([], { stats: { ...LV5, xp: 170 }, earnsExp: false });
+        expect(ring(hud)).toBeNull();
+        expect(number(hud)).toBeUndefined();
+        expect(hud.block().querySelector('.member-hit')!.hasAttribute('aria-describedby')).toBe(false);
+        expect(hud.block().querySelector('app-dungeon-hud-portrait.face')).not.toBeNull();
+    });
+
+    it('speaks the pack’s words', () => {
+        const hud = render([], { stats: { ...LV5, xp: 170 }, wrap: w => `«${w}»` });
+        expect(ring(hud)!.getAttribute('aria-label')).toBe('«EXP: 46 more to Lv 6»');
+        expect(number(hud)).toBe('«46 EXP to Lv 6»');
     });
 });
 

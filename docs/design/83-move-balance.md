@@ -104,7 +104,7 @@ Per field:
 | PP | `pmdPp` | `pmdPp` (all 465) | none | `pp` |
 | Hit count | `hits` (new) | `EOS_MOVE_FACTS.hits` | the hit cap (§4.4) | `multihit` |
 | Effect chance | `effectChance` (new) | `EOS_MOVE_FACTS.effects` | flinch and status caps (§4.1) | `secondaries[].chance` |
-| Range, target, corners | `range` / `target` / `cutsCorners` | `CANON_MOVE_RANGES` | priority to dash (§4.2), field-wide to room or floor (§4.3) | `classifyMove` |
+| Range, target, corners | `range` / `target` / `cutsCorners` | `CANON_MOVE_RANGES`, then the owner's hand choices (`CHOSEN_MOVE_RANGES`, reported as `override`) | priority to dash (§4.2), field-wide to room or floor (§4.3) | `classifyMove` |
 | Category (path) | `rule` (new), `damageRule`, `pmdCategory` | `EOS_MOVE_FACTS.rule` | the classifier in §3 | dex flags |
 
 The resolved rule records where each field came from (`source: 'override'
@@ -1544,6 +1544,16 @@ mechanically.
   Explorers row on 2026-12-05: 177 are the default (`EOS_FRONT_DEFAULT`),
   Dream Eater cuts corners, and Vital Throw (a stance the engine does not
   model) stays the classifier's.
+- **Behavior (decided, owner 2026-12-24):** 40 moves EoS never had do not
+  take the rules' range. `CHOSEN_MOVE_RANGES`
+  (`pokemon-data/pmd-chosen-ranges.ts`) holds each one with its reason, and
+  the [move range report](../audit/move-ranges-without-md.md) is where they
+  come from. It is read after `CANON_MOVE_RANGES` and before the rules.
+  Expanding Force's row is the tile in front, and Psychic Terrain still
+  makes it fill the room (`floorMoveReach`). Decorate and Purify go to the
+  teammate in front; the AI turns to a teammate who gains from one
+  (`mateFacing` in `enemy-ai.ts`, Coaching too) and otherwise leaves it
+  unused.
 - **Behavior (decided):** the range overrides were checked against the same
   rows, and none is kept. Rock Slide was room-wide on the claim that it
   "isn't in the wiki tables"; it is an EoS move, Front, and a room-wide 30%

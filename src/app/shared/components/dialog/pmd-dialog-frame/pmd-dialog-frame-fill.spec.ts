@@ -36,7 +36,8 @@ const FRAME_SOURCE = read('src/app/shared/components/dialog/pmd-dialog-frame/pmd
             [scroll]="scroll()"
             [size]="size()"
             [phoneLayout]="phoneLayout()"
-            [fillBody]="fillBody()">
+            [fillBody]="fillBody()"
+            [pinFooter]="pinFooter()">
             <h2 class="title" pmdDialogHeader>Kecleon Shop</h2>
             <p class="money" pmdDialogHeader>100 Poké</p>
             <p class="lede">rows</p>
@@ -49,6 +50,7 @@ class HostComponent {
     readonly size = signal<'auto' | 'full' | 'screen'>('auto');
     readonly phoneLayout = signal<'fill' | 'keep'>('fill');
     readonly fillBody = signal<'screen' | 'rest'>('screen');
+    readonly pinFooter = signal(false);
 }
 
 describe('PmdDialogFrameComponent — filling a phone screen', () => {
@@ -180,6 +182,19 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
         expect(frame.classList).toContain('pmd-frame-fill');
     });
 
+    it('a dialog whose footer is the next step keeps it on the screen (pinFooter), and nothing else moves', () => {
+        const { fixture, frame, column } = configure(true, true);
+        expect(frame.classList).not.toContain('pin-foot');
+        fixture.componentInstance.pinFooter.set(true);
+        fixture.detectChanges();
+        expect(frame.classList).toContain('pin-foot');
+        expect(column.querySelector('.refresh')).not.toBeNull();
+        expect(FRAME_SOURCE).toMatch(/:host\(\.pmd-frame-fill\.pin-foot\) \.frame-foot:not\(:empty\) \{\s*position:\s*sticky;/);
+        // Never the column's scroll padding: the footer's own focused button
+        // would count as hidden, and the dialog would open scrolled.
+        expect(FRAME_SOURCE).not.toMatch(/scroll-padding-block-end/);
+    });
+
     it('never fills outside a dialog (a frame its host lays out)', () => {
         const { frame, column } = configure(false, true);
         expect(frame.classList).not.toContain('pmd-frame-fill');
@@ -283,7 +298,12 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
                     expect(row.hasAttribute('data-pmd-frame-split'), file).toBe(true);
                 }
             }
-            expect(beside).toEqual(['team-management-dialog.component.ts']);
+            expect(beside.sort()).toEqual([
+                'crafting-dialog.component.ts',
+                'restaurant-lobby-dialog.component.ts',
+                'restaurant-planning.component.ts',
+                'team-management-dialog.component.ts',
+            ]);
         });
 
         it('a workspace that scrolls itself takes what is left, so the column has nothing to scroll', () => {

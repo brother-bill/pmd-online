@@ -62,8 +62,8 @@ export const COLOSSEUM_3D = {
         /** The sun's shadow map at full quality (the bowl only casts; drawn once a pit). None at light. */
         shadowMapSize: 2048,
     },
-    /** The contact blob under a fighter, a host and a prop: its peak opacity, and its width per texel of the frame (tiles, clamped). */
-    contact: { fighter: 0.6, prop: 0.45, crowd: 0.38, widthPerTexel: 0.6 / 24, minTiles: 0.6, maxTiles: 1.2 },
+    /** The contact blob under a fighter, a host and a prop: its peak opacity. A Pokémon's is as wide as its 2D shadow (`SHADOW_WIDTH_PX`). */
+    contact: { fighter: 0.6, prop: 0.45, crowd: 0.38 },
     /**
      * The sprite scale: screen px per texel is the camera's at the pit's
      * centre, rounded down to one of these steps: the 2D camera's own zoom

@@ -2301,6 +2301,8 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
             list(entry, MAX_PEERS_IN_SNAPSHOT, peer => id(peer)),
         ),
     );
+    // Who landed each kill: a client that missed its own reads it here.
+    const enemyDefeatedBy = optional(raw['enemyDefeatedBy'], v => map(v, MAX_ENEMY_IDS, peer => id(peer)));
     // The regular-only EXP ledger (2026-12-07): a migrated host carries on
     // from it, and a client that missed an `enemyDefeated` reads the frozen
     // verdict here. An HP, or 'mixed'.
@@ -2341,6 +2343,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (bad(weather) || bad(spawnedDrops)) return null;
     if (
         bad(enemyParticipants) ||
+        bad(enemyDefeatedBy) ||
         bad(enemyRegularOnly) ||
         bad(rangedThreats) ||
         bad(traps) ||
@@ -2382,6 +2385,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (escorts !== undefined) state.escorts = escorts;
     if (carriedEscorts !== undefined) state.carriedEscorts = carriedEscorts;
     if (enemyParticipants !== undefined) state.enemyParticipants = enemyParticipants;
+    if (enemyDefeatedBy !== undefined) state.enemyDefeatedBy = enemyDefeatedBy;
     if (enemyRegularOnly !== undefined) state.enemyRegularOnly = enemyRegularOnly;
     if (rangedThreats !== undefined && Object.keys(rangedThreats).length > 0) state.rangedThreats = rangedThreats;
     if (teams !== undefined) state.teams = teams;
@@ -2511,10 +2515,12 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const runId = optional(raw['runId'], v => id(v));
     const partyVoteVersion = optional(raw['partyVoteVersion'], v => int(v, 0, 255));
     const floor = optional(raw['floor'], v => int(v, 1, Number.MAX_SAFE_INTEGER));
+    const arena = optional(raw['arena'], flag);
     const contentsSalt = optional(raw['contentsSalt'], v => int(v, 1, 0x7fffffff));
     const coatSalt = optional(raw['coatSalt'], v => int(v, 1, 0x7fffffff));
     const boosts = optional(raw['floorBoosts'], floorBoosts);
     const taken = optional(raw['floorTaken'], floorTaken);
+    const miniBossDown = optional(raw['miniBossDown'], flag);
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2526,16 +2532,18 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(coatSalt) || bad(boosts) || bad(taken) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
     if (partyVoteVersion !== undefined) payload.partyVoteVersion = partyVoteVersion;
     if (floor !== undefined) payload.floor = floor;
+    if (arena === true) payload.arena = true;
     if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
     if (coatSalt !== undefined) payload.coatSalt = coatSalt;
     if (boosts !== undefined) payload.floorBoosts = boosts;
     if (taken !== undefined) payload.floorTaken = taken;
+    if (miniBossDown === true) payload.miniBossDown = true;
     if (publicSeed !== undefined && layoutSource !== undefined) {
         payload.publicSeed = publicSeed;
         payload.layoutSource = layoutSource;

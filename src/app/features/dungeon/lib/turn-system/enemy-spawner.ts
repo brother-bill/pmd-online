@@ -4,7 +4,8 @@ import { manhattan } from '../../../../shared/lib/grid/grid-util';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
-import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { PMDAnimationDriver, sceneStillLive } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import type { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { EntityGrid } from './entity-grid';
 import { EnemyEntity } from './enemy-entity';
@@ -12,6 +13,8 @@ import type { DungeonEntity, EntityStats, EntityStatus } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { createEntityStats, createKecleonStats, getDefaultMoveset, getWildMoveset } from './entity-stats-factory';
 import { wildMovesetRng } from '../wild-moveset';
+import { drawsWildSleep } from '../wild-sleep';
+import { layWildSleep } from './status-engine';
 import { chance, mixSeed, randInt, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
 import { hasSpotPattern } from '../../../../shared/lib/sprites/spot-seed';
 import { isKecleonShopEnemy } from '../../../../shared/config/shops/kecleon-shop.config';
@@ -85,6 +88,24 @@ export interface SpawnOptions {
      * rule, exactly as before.
      */
     hallucination?: boolean;
+    /**
+     * The percent chance that each OPENING enemy is asleep
+     * (`floorWildSleepPercent`), drawn on its own stream off `movesetSeed`.
+     * Only `spawnEnemies` reads it: a reinforcement, a Monster House wave, a
+     * trap's summons and a boss's add all come in awake. Absent or 0 →
+     * nobody sleeps, exactly as before.
+     */
+    sleepPercent?: number;
+}
+
+/**
+ * Lay an opening enemy asleep if its draw says so (`wild-sleep.ts`). Never
+ * on a Monster House's own tiles: a house wakes as one.
+ */
+function layOpeningSleep(enemy: EnemyEntity, tile: Tile | undefined, options?: SpawnOptions): void {
+    if (options?.movesetSeed === undefined || !options.sleepPercent) return;
+    if (tile?.terrain_flags.f_in_monster_house) return;
+    if (drawsWildSleep(options.movesetSeed, enemy.id, options.sleepPercent)) layWildSleep(enemy);
 }
 
 /**
@@ -327,6 +348,41 @@ export function topSpawnLevelFor(species: PokemonConfig, options?: SpawnOptions)
     return options ? options.levelMax : LEGACY_LEVELS.min + LEGACY_LEVELS.count - 1;
 }
 
+/** The latest a call made now may wait for its sprites, on `performance.now()`'s clock. */
+export const spawnArtDeadline = (holdMs: number = BALANCE.spawnSpriteHoldMs): number => performance.now() + holdMs;
+
+/** `work`'s result, or undefined once `ms` have passed. A result already in wins over a bound of 0. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const bound = new Promise<undefined>(resolve => {
+        timer = setTimeout(() => resolve(undefined), Math.max(0, ms));
+    });
+    try {
+        return await Promise.race([work, bound]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
+ * A mid-floor body's sprite, or undefined when it did not come by `artBy`
+ * (Discord 2026-12-24: a slow download held one turn for five minutes). A
+ * load that FAILS is asked for again, `BALANCE.spawnSpriteTries` asks at
+ * most. One that is only slow is not: the loader would hand back the same
+ * request, and dropping it would throw away a download that may be nearly in.
+ */
+export async function loadSpawnSprite(
+    ask: () => Promise<PokemonSpriteManager | undefined>,
+    artBy: number,
+): Promise<PokemonSpriteManager | undefined> {
+    for (let tries = 1; ; tries++) {
+        const manager = await within(ask().catch(() => undefined), artBy - performance.now());
+        if (manager) return manager;
+        if (tries >= BALANCE.spawnSpriteTries || performance.now() + BALANCE.spawnSpriteRetryMs >= artBy) return undefined;
+        await new Promise(resolve => setTimeout(resolve, BALANCE.spawnSpriteRetryMs));
+    }
+}
+
 export class EnemySpawner {
     static getMonsterSpawnLocations(listTiles: Tile[][]): GridPosition[] {
         const locations: GridPosition[] = [];
@@ -530,6 +586,7 @@ export class EnemySpawner {
                 enemy.destroy();
                 continue;
             }
+            layOpeningSleep(enemy, listTiles[pos.x]?.[pos.y], options);
             enemies.push(enemy);
         }
 
@@ -552,31 +609,39 @@ export class EnemySpawner {
         pokemonLoader: PokemonLoaderService,
         carry: readonly EnemyCarry[],
     ): Promise<EnemyEntity[]> {
+        const artBy = spawnArtDeadline();
         const results = await Promise.allSettled(
             carry.map(async entry => {
                 // Illusion (#6486, part 19): a guise still worn is drawn again.
                 const guise = entry.stats?.illusion;
-                const manager = await pokemonLoader.loadPokemon(
-                    scene,
-                    guise ? getPMDSpriteInfo(guise.species).spriteId : entry.pokemonId,
-                    guise ? guise.species : entry.species,
-                    { shiny: entry.shiny, spots: drawnSpotSeed(guise?.species ?? entry.species, entry.spotSeed), animations: animationsForMoves(entry.moves) },
+                const spriteId = guise ? getPMDSpriteInfo(guise.species).spriteId : entry.pokemonId;
+                const manager = await loadSpawnSprite(
+                    () => pokemonLoader.loadPokemon(
+                        scene,
+                        spriteId,
+                        guise ? guise.species : entry.species,
+                        { shiny: entry.shiny, spots: drawnSpotSeed(guise?.species ?? entry.species, entry.spotSeed), animations: animationsForMoves(entry.moves) },
+                    ),
+                    artBy,
                 );
-                return { entry, manager };
+                return { entry, manager, spriteId };
             }),
         );
 
         const enemies: EnemyEntity[] = [];
         for (const result of results) {
-            if (result.status !== 'fulfilled' || !result.value.manager) continue;
-            const { entry, manager } = result.value;
+            if (result.status !== 'fulfilled') continue;
+            const { entry, manager, spriteId } = result.value;
+            // A foe already on the floor stays on it, as the Substitute if
+            // its art will not come (a stand-in's own species may never have).
+            if (!manager && !sceneStillLive(scene)) continue;
             const stats = entry.stats
                 ? structuredClone(entry.stats)
                 : isKecleonShopEnemy(entry.id)
                   ? createKecleonStats()
                   : createEntityStats(entry.species, entry.level);
             stats.hp = Math.max(0, Math.min(stats.maxHp, entry.hp));
-            const driver = new PMDAnimationDriver(scene, manager);
+            const driver = manager ? new PMDAnimationDriver(scene, manager) : PMDAnimationDriver.standIn(scene, spriteId);
             const enemy = new EnemyEntity(
                 entry.id,
                 entry.species,
@@ -710,6 +775,8 @@ export class EnemySpawner {
         options?: SpawnOptions,
         /** Tiles the caller rules out (a summon never lands on a trap). */
         blocked?: (pos: GridPosition) => boolean,
+        /** When to stop waiting for the sprite (`spawnArtDeadline`); one for every body of a call. */
+        artBy = spawnArtDeadline(),
     ): Promise<EnemyEntity | null> {
         const species = pickSpecies(enemyPool);
         if (!species) return null;
@@ -729,19 +796,9 @@ export class EnemySpawner {
         candidates.sort(
             (a, b) => manhattan(a, center) - manhattan(b, center),
         );
-        for (const pos of candidates) {
-            const enemy = await this.buildEnemy(
-                scene,
-                species,
-                pos,
-                pokemonLoader,
-                existingEnemyCount,
-                options,
-                enemyPool,
-            );
-            if (enemy) return enemy;
-        }
-        return null;
+        const pos = candidates[0];
+        if (!pos) return null;
+        return this.buildEnemy(scene, species, pos, pokemonLoader, existingEnemyCount, artBy, options, enemyPool);
     }
 
     /**
@@ -756,6 +813,8 @@ export class EnemySpawner {
         playerPos: GridPosition,
         existingEnemyCount: number,
         options?: SpawnOptions,
+        /** When to stop waiting for the sprite (`spawnArtDeadline`); one for every body of a call. */
+        artBy = spawnArtDeadline(),
     ): Promise<EnemyEntity | null> {
         const species = pickSpecies(enemyPool);
         if (!species) return null;
@@ -781,16 +840,9 @@ export class EnemySpawner {
             // Must not be occupied
             if (entityGrid.getAt(pos)) continue;
 
-            const enemy = await this.buildEnemy(
-                scene,
-                species,
-                pos,
-                pokemonLoader,
-                existingEnemyCount,
-                options,
-                enemyPool,
-            );
-            if (enemy) return enemy;
+            // One tile, one body: art that will not load makes a stand-in,
+            // never another tile and another wait.
+            return this.buildEnemy(scene, species, pos, pokemonLoader, existingEnemyCount, artBy, options, enemyPool);
         }
 
         return null;
@@ -801,6 +853,10 @@ export class EnemySpawner {
      * Shared by the reinforcement path and the trap summons so both draw the
      * same values in the same order (shiny, then level) — the stream must
      * advance identically on every peer (doc 10 §2).
+     *
+     * A sprite that has not come by `artBy` costs the art, not the body: it
+     * stands as the Substitute, its own stats and moves behind it. Null only
+     * for a scene that is gone.
      */
     private static async buildEnemy(
         scene: Scene,
@@ -808,6 +864,7 @@ export class EnemySpawner {
         pos: GridPosition,
         pokemonLoader: PokemonLoaderService,
         existingEnemyCount: number,
+        artBy: number,
         options?: SpawnOptions,
         /** The floor's spawn table, which an Illusion holder's guise comes from. */
         pool: readonly PokemonConfig[] = [],
@@ -831,17 +888,23 @@ export class EnemySpawner {
             const moves = await spawnMovesetFor(species.name, level, id, options);
             const look = wildSpawnLook(species, pool, id, options);
             const spotSeed = wildSpotSeed(species.name, id, options);
-            const manager = await pokemonLoader.loadPokemon(scene, look.sprite.id, look.sprite.name, {
-                shiny,
-                spots: drawnSpotSeed(look.sprite.name, spotSeed),
-                animations: animationsForMoves(moves),
-            });
-            if (!manager) return null;
+            const manager = await loadSpawnSprite(
+                () => pokemonLoader.loadPokemon(scene, look.sprite.id, look.sprite.name, {
+                    shiny,
+                    spots: drawnSpotSeed(look.sprite.name, spotSeed),
+                    animations: animationsForMoves(moves),
+                }),
+                artBy,
+            );
+            // A scene that shut down cancels its loads: nobody to stand in for.
+            if (!manager && !sceneStillLive(scene)) return null;
 
             const stats = createEntityStats(species.name, level);
             if (look.guise) stats.illusion = look.guise;
 
-            const driver = new PMDAnimationDriver(scene, manager);
+            const driver = manager
+                ? new PMDAnimationDriver(scene, manager)
+                : PMDAnimationDriver.standIn(scene, look.sprite.id);
             const enemy = new EnemyEntity(
                 id,
                 species.name,

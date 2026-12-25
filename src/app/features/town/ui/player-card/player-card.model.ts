@@ -130,13 +130,15 @@ export function playerCardOrigin(target: PlayerCardTarget, walker: WorldPlayerWa
  *  - The player's own card: their Guild as the Guild Roll last read it
  *    (`GuildRollService.myGuild`); none when they belong to none, are a
  *    guest, or it has not been read yet.
+ *  - A guildmate's card (the hall's Guild corner): the same Guild, which is
+ *    where the card came from.
  *  - A peer's card: none. api-time's card (`PlayerCardSchema`,
  *    `WorldPlayerCardResponseSchema`) does not carry a guild yet, and the
  *    peer's own presence is never trusted to name one (a name nobody
  *    checked is exactly what the roll's chat filter is for).
  */
 export function playerCardGuild(target: PlayerCardTarget, myGuild: GuildSummary | null): GuildSummary | null {
-    return target.own ? myGuild : null;
+    return target.own || target.guildmate ? myGuild : null;
 }
 
 /**

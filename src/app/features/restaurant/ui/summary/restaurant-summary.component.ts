@@ -6,6 +6,7 @@ import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { accessoryKey, milestoneKey, questKey } from './restaurant-summary.model';
 import type { RestaurantSummaryData, RestaurantSummaryDay } from './restaurant-summary.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -13,8 +14,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 /**
  * The run summary (doc 45 §16.5): the whole run on one screen when it ends
  * for you — lost, completed or closed. A strip of day tiles (stars per day,
- * the lost day marked), total takings, best combo, the survival multiplier
- * and YOUR pay, the quests the run completed, and the milestones it earned
+ * the lost day marked), total takings, best combo, the bonus for finishing
+ * day 10 and YOUR pay, the quests the run completed, and the milestones it earned
  * with what they gave.
  *
  * It reports; it never computes — the numbers come from `runSummaryOf` and
@@ -48,16 +49,23 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
                 <dl class="tally">
                     <div><dt>{{ t('story.restaurant.summary.survived') }}</dt><dd>{{ d.survived }}</dd></div>
-                    <div><dt>{{ t('story.restaurant.summary.takings') }}</dt><dd>{{ d.takings }}</dd></div>
+                    <div><dt>{{ t('story.restaurant.summary.takings') }}</dt><dd><span class="coin" aria-hidden="true">💰</span>{{ d.takings }}</dd></div>
                     @if (d.bestCombo) {
                         <div><dt>{{ t('story.restaurant.summary.bestCombo') }}</dt><dd>{{ d.bestCombo }}</dd></div>
                     }
-                    <div><dt>{{ t('story.restaurant.summary.mult') }}</dt><dd>×{{ d.pay.mult.toFixed(2) }}</dd></div>
+                    @if (bonus) {
+                        <div><dt>{{ t('story.restaurant.summary.mult') }}</dt><dd>×{{ completeMult }}</dd></div>
+                    }
                 </dl>
 
                 <div class="pay" role="status">
                     @for (line of payLines(); track $index) {
-                        <p>{{ line }}</p>
+                        <p>
+                            @if (line.poke) {
+                                <span class="coin" aria-hidden="true">💰</span>
+                            }
+                            {{ line.text }}
+                        </p>
                     }
                 </div>
 
@@ -210,6 +218,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 opacity: 0.8;
                 margin-left: 6px;
             }
+            /* The shops' Poké icon, beside the word it stands for. */
+            .coin {
+                margin-right: 4px;
+            }
             /* Decoration beside the item's name, on the text's own line. */
             .item-icon {
                 display: inline-flex;
@@ -235,6 +247,9 @@ export class RestaurantSummaryComponent {
         return this.records.cafeName() ?? this.t(CAFE_NAME_DEFAULT_KEY);
     }
 
+    /** The run finished day 10, whose bonus is the only pay that is not a day's share. */
+    protected readonly bonus = this.d.pay.total > this.d.pay.earned;
+    protected readonly completeMult = BALANCE.restaurant.run.completeMult.toFixed(2);
     protected readonly questKey = questKey;
     protected readonly milestoneKey = milestoneKey;
 
@@ -251,16 +266,19 @@ export class RestaurantSummaryComponent {
 
     protected readonly payLines = computed(() => {
         const pay = this.d.pay;
-        const lines: string[] = [];
-        if (pay.banked === 0 && pay.pay === 0) {
-            lines.push(this.t('story.restaurant.summary.nothingBanked'));
+        const lines: { text: string; poke?: true }[] = [];
+        if (pay.total === 0) {
+            lines.push({ text: this.t('story.restaurant.summary.nothingOwed') });
         } else {
-            lines.push(this.t('story.restaurant.summary.pay', { money: pay.pay }));
-            lines.push(
-                this.t('story.restaurant.summary.payWhy', { banked: pay.banked, mult: pay.mult.toFixed(2) }),
-            );
+            lines.push({ text: this.t('story.restaurant.summary.pay', { money: pay.total }), poke: true });
+            const why = pay.late
+                ? this.t('story.restaurant.results.late', { money: pay.late })
+                : this.bonus
+                  ? this.t('story.restaurant.summary.payWhy', { earned: pay.earned, mult: this.completeMult })
+                  : this.t('story.restaurant.summary.payDaily', { earned: pay.earned });
+            lines.push({ text: why, poke: true });
         }
-        if (pay.newBestRun) lines.push(this.t('story.restaurant.results.newBestRun'));
+        if (pay.newBestRun) lines.push({ text: this.t('story.restaurant.results.newBestRun') });
         return lines;
     });
 

@@ -171,6 +171,7 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
             seedCampFlowers: vi.fn(async () => undefined),
             refreshYard: vi.fn(async () => undefined),
             watchYard: vi.fn(),
+            watchYardPieces: vi.fn(),
             watchYardDoor: vi.fn(),
             createCampScenery: vi.fn(async () => undefined),
             loadFriendPlots: vi.fn(async () => undefined),
@@ -1022,6 +1023,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             seedCampFlowers: vi.fn(async () => undefined),
             refreshYard: vi.fn(async () => undefined),
             watchYard: vi.fn(),
+            watchYardPieces: vi.fn(),
             watchYardDoor: vi.fn(),
             createCampScenery: vi.fn(async () => undefined),
             loadFriendPlots: vi.fn(async () => undefined),
@@ -1061,6 +1063,17 @@ describe('the outdoor plot and the camp 3D view', () => {
             const field = document.createElement('input');
             handler({ key: 'j', repeat: false, target: field } as unknown as KeyboardEvent);
             expect(camp3dWalk.to3d).toHaveBeenCalledTimes(2);
+
+            // In-game report 2026-12-24 (a build without the fix above): a bench
+            // placed, Done, and E did nothing at it nor at the door. The key
+            // is let through before any piece is looked up, so this is every
+            // piece with a verb, and the way out.
+            const interact = vi.fn();
+            Object.assign(f.scene, { interact });
+            (Reflect.get(f.scene, 'bindings') as { actionFor: ReturnType<typeof vi.fn> }).actionFor
+                .mockReturnValue(INPUT_ACTIONS.HOME_INTERACT);
+            handler({ key: 'e', repeat: false, target: decorate } as unknown as KeyboardEvent);
+            expect(interact).toHaveBeenCalledOnce();
         } finally {
             decorate.remove();
         }
@@ -1368,10 +1381,11 @@ import { yardOrigin } from './base-ground';
 import { houseColliderBoxes, plotPropColliders, yardPieceBox, type PlotHouse } from './plot-prop-colliders';
 import { houseModelSetbackWorld } from '../lib/house-model-footprint';
 import { exteriorSize } from '../../../shared/lib/home-layout/placement';
+import type { YardBox } from '../view-3d/rooms/pack-yard-plot';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 describe('the outdoor plot stands its props up as solid on a pilot camp', () => {
-    function propFixture(opts: { terrain?: TerrainId; roomScene?: boolean; drawn?: boolean; placed?: PlacedItem[]; dressing?: PlacedItem[] } = {}) {
+    function propFixture(opts: { terrain?: TerrainId; roomScene?: boolean; drawn?: boolean; placed?: PlacedItem[]; dressing?: PlacedItem[]; walls?: YardBox[] } = {}) {
         const terrain = opts.terrain ?? 'forest';
         const fixture = terrainObstacles(terrain);
         const at = (name: string) => {
@@ -1427,6 +1441,8 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
             viewStructure: () => house,
             standingStructure: () => house,
             yardRoom: () => room,
+            yardPieces: { walls: () => opts.walls ?? [] },
+            yardSize: () => exteriorSize(1),
             // The camp's own pieces (the Forest's campfire): none unless a
             // test asks, and drawn by a spy rather than the yard's builder.
             campDressing: () => opts.dressing ?? [],
@@ -1454,6 +1470,13 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
         ]));
         expect(f.physics.add.collider).toHaveBeenCalledExactlyOnceWith(Reflect.get(f.scene, 'player').sprite, f.groups[0]);
         expect(Reflect.get(f.scene, 'propCollider')).toBe(f.colliders[0]);
+    });
+
+    it('a piece of the packs out there is solid where it stands, meters from the yard’s middle', () => {
+        const f = propFixture({ walls: [{ minX: -3.5, minZ: 0.5, maxX: -2.5, maxZ: 1.5 }] });
+        f.refresh();
+        const { x, y } = Reflect.get(f.scene, 'yardOrigin') as { x: number; y: number };
+        expect(near(f.groups[0].boxes)).toEqual(near([...houseColliderBoxes(f.door, f.house), { x, y: y + 4 * 16, w: 16, h: 16 }]));
     });
 
     it('is exactly what the pure module answers for the same camp', () => {

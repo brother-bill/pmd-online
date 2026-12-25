@@ -446,7 +446,8 @@ export const FISHING_3D = {
      * base times `spread` but never more than `maxReach` past it on a side,
      * lifted `lift` along the ground's normal, and none under a piece whose
      * base is under `waterline` (the water is not a floor). `leader`: the
-     * fisher's oval on the deck, world units across and deep.
+     * fisher's oval on the deck, as wide as the 2D game's shadow of its size
+     * (`shadowSizeOf`) and `depthShare` of that deep.
      *
      * `deckShade`: the jetty's own contact, in the water's and the land's
      * shaders, since the deck stands in the swell where no flat blob could
@@ -461,7 +462,7 @@ export const FISHING_3D = {
         maxReach: 0.5,
         lift: 0.012,
         waterline: 0.05,
-        leader: { w: 0.5, d: 0.3 },
+        leader: { depthShare: 0.6 },
         deckShade: {
             deck: { x: 0, z: 0.25, w: 1.6, d: 7.5 },
             margin: 0.45,

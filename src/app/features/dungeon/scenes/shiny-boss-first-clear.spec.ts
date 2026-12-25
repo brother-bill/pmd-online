@@ -123,7 +123,7 @@ function device(cleared: readonly string[] = []) {
                 earnMoney: () => undefined,
                 awardRp: () => void steps.push('rp'),
                 getMissions: async () => [],
-                returnLootToBag: async () => ({ toBag: [], toStorage: [], owed: [] }),
+                settleRunBag: async () => ({ toBag: [], toStorage: [], owed: [] }),
                 unstickAll: async () => 0,
             },
             dialogService: {
@@ -140,7 +140,7 @@ function device(cleared: readonly string[] = []) {
                 },
             },
             dungeonTurnStore: {
-                endReason: () => 'clear', endCause: () => null, inventory: () => [], floorNumber: () => floor,
+                endReason: () => 'clear', endCause: () => null, inventory: () => [], floorNumber: () => floor, belly: () => 100,
                 shopTheftValue: () => 0, runMoney: () => 0, addMessage: (key: string) => void log.push(key),
             },
             syncService: { pushSnapshot: () => undefined },

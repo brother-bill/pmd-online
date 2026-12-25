@@ -70,7 +70,7 @@ test('each page sits under its nearest hub, through pages that are not hubs; pag
 /** Index entries as the build reads them, from rendered fixture pages. */
 function indexOf(list: SitePage[]): SearchPage[] {
     const site = createSiteContext(list, FIXTURE_SPA);
-    const entries = list.map(page => searchEntry(page.path, renderPage(page, site, { stylesheet: '/s.css' })));
+    const entries = list.map(page => searchEntry(page.path, renderPage(page, site, { stylesheet: '/s.css' }), { rows: page.searchRows, byName: page.searchByName }));
     return (JSON.parse(writeSearchIndex(entries).json) as { pages: SearchPage[] }).pages;
 }
 
@@ -122,6 +122,85 @@ test('within a rank, an h1 with every term, then more of the terms in the title,
     assert.deepEqual(search(evolution, 'evolution').map(result => result.href), ['/wiki/evolution/', '/wiki/pokemon/muk/']);
 });
 
+/** A type's page as the search sees it: a named row for each move. */
+const typePage = (type: string, moves: string[]) =>
+    fixturePage({
+        path: `/wiki/moves/${type.toLowerCase()}/`,
+        title: `${type} moves | PMD Online wiki`,
+        h1: `${type} moves`,
+        // Longer than the excerpt, so a name is found by its row alone.
+        body: html`<p>${'How they work in a dungeon. '.repeat(20)}</p><table>${moves.map(name => html`<tr id="${name.toLowerCase().replace(/[^a-z]/g, '')}"><th scope="row">${name}</th><td>90</td></tr>`)}</table>`,
+        searchRows: true,
+    });
+const MOVES = indexOf([
+    typePage('Fire', ['Fire Fang', 'Flamethrower']),
+    typePage('Psychic', ['Psychic', 'Psychic Fangs']),
+    typePage('Bug', ['U-turn']),
+    fixturePage({ path: '/wiki/pokemon/psyduck/', h1: 'Psyduck', body: html`<p>It learns Flamethrower from nobody.</p>` }),
+]);
+const hrefs = (query: string) => search(MOVES, query).map(result => result.href);
+
+test('a named row is a result of its own that opens the row, before a page that only mentions the name', () => {
+    const [flamethrower, psyduck] = search(MOVES, 'FLAMETHROWER');
+    assert.deepEqual([flamethrower.href, flamethrower.row, flamethrower.heading], ['/wiki/moves/fire/#flamethrower', 'Flamethrower', null]);
+    assert.deepEqual([psyduck.href, psyduck.row], ['/wiki/pokemon/psyduck/', null]);
+    assert.deepEqual(hrefs('u-turn'), ['/wiki/moves/bug/#uturn']);
+    assert.deepEqual(hrefs('flamet'), ['/wiki/moves/fire/#flamethrower', '/wiki/pokemon/psyduck/'], 'the start of a name is enough');
+});
+
+test('a name typed in full comes first; short of that, a page comes before the rows', () => {
+    assert.deepEqual(hrefs('psychic'), ['/wiki/moves/psychic/#psychic', '/wiki/moves/psychic/', '/wiki/moves/psychic/#psychicfangs']);
+    assert.deepEqual(hrefs('fire'), ['/wiki/moves/fire/', '/wiki/moves/fire/#firefang']);
+});
+
+test('a row is also found by its name and its page’s, but never by its page’s alone', () => {
+    assert.deepEqual(hrefs('flamethrower move'), ['/wiki/moves/fire/#flamethrower']);
+    assert.deepEqual(hrefs('fire flamethrower'), ['/wiki/moves/fire/#flamethrower']);
+    assert.deepEqual(hrefs('bug moves'), ['/wiki/moves/bug/']);
+});
+
+test('spaces and hyphens in a row’s name do not count', () => {
+    for (const query of ['uturn', 'u turn', 'U-Turn', 'uturn move', 'bug uturn']) assert.deepEqual(hrefs(query), ['/wiki/moves/bug/#uturn'], query);
+    for (const query of ['flame thrower', 'flame-thrower', 'flame thrower move', 'fire flame thrower', 'flame thr']) {
+        assert.deepEqual(hrefs(query), ['/wiki/moves/fire/#flamethrower'], query);
+    }
+    assert.deepEqual(hrefs('firefang'), ['/wiki/moves/fire/#firefang']);
+    assert.deepEqual(hrefs('psychicf'), ['/wiki/moves/psychic/#psychicfangs'], 'the start of a name is enough');
+    assert.deepEqual(hrefs('turnu'), [], 'the words keep their order');
+    assert.deepEqual(hrefs('lamethrower'), [], 'and start where a word does');
+});
+
+/** A move's own page as the search sees it. */
+const movePage = (name: string, type: string) =>
+    fixturePage({
+        path: `/wiki/move/${name.toLowerCase().replace(/[^a-z]+/g, '-')}/`,
+        title: `${name} in PMD Online: power, range, who learns it`,
+        description: `${name}, a ${type} move in PMD Online: physical, 100% accuracy, 12 PP. What it does and every Pokémon that learns it by level, TM or egg.`,
+        h1: name,
+        body: html`<p>It hits.</p><h2 id="how-to-get-it">How to get it</h2>`,
+        searchByName: true,
+    });
+const MOVE_PAGES = indexOf([
+    typePage('Fire', ['Max Flare']),
+    fixturePage({ path: '/wiki/moves/', title: 'Moves in PMD Online and their range', h1: 'Moves', body: html`<h2 id="range">Range</h2>` }),
+    ...[['Fire Punch', 'Fire'], ['Flamethrower', 'Fire'], ['U-turn', 'Bug']].map(([name, type]) => movePage(name, type)),
+]);
+
+test('a page about one move is found as a row is: by its name, spaces and hyphens aside, and with its type', () => {
+    const found = (query: string) => search(MOVE_PAGES, query).map(result => result.href);
+    for (const query of ['U-turn', 'uturn', 'u turn', 'uturn move', 'bug uturn']) assert.deepEqual(found(query), ['/wiki/move/u-turn/'], query);
+    for (const query of ['flamet', 'flame thrower', 'fire flamethrower']) assert.deepEqual(found(query), ['/wiki/move/flamethrower/'], query);
+    assert.deepEqual(found('firepu'), ['/wiki/move/fire-punch/']);
+    assert.equal(search(MOVE_PAGES, 'u-turn')[0].row, null, 'it is a page, listed with its own description');
+});
+
+test('those pages come after a page that covers more, and the words they all share do not bury it', () => {
+    const found = (query: string) => search(MOVE_PAGES, query).map(result => result.href);
+    assert.deepEqual(found('fire'), ['/wiki/moves/fire/', '/wiki/move/fire-punch/', '/wiki/move/flamethrower/']);
+    assert.equal(found('range')[0], '/wiki/moves/');
+    assert.equal(found('range').length, 4, 'still found, after it');
+});
+
 test('the status line counts the results, says what was searched, and says when the list is cut', () => {
     assert.equal(statusLine(12, ' friend   area '), '12 results for friend area');
     assert.equal(statusLine(1, 'pond'), '1 result for pond');
@@ -154,6 +233,16 @@ test('with the script: ?q= goes back in the field, the index is fetched, the res
     assert.equal(doc.querySelector<HTMLElement>('[data-search-results]')!.hidden, false);
     assert.equal(doc.querySelector<HTMLElement>('[data-search-all]')!.hidden, true);
     assert.equal(doc.querySelector<HTMLElement>('[data-search-off]')!.hidden, true);
+});
+
+test('a row is listed by its name, with the page it is on under it', async () => {
+    const doc = searchDocument();
+    await installSearch(doc, '?q=u-turn', () => Promise.resolve({ version: 1, pages: MOVES }));
+    const item = doc.querySelector('[data-search-results] li')!;
+    assert.equal(item.querySelector('a')!.getAttribute('href'), '/wiki/moves/bug/#uturn');
+    assert.equal(item.querySelector('a')!.textContent, 'U-turn');
+    assert.equal(item.querySelector('p')!.textContent, 'On the Bug moves page.');
+    assert.equal(doc.querySelector('[data-search-status]')!.textContent, '1 result for u-turn');
 });
 
 test('no results: the line says so and the full list stays', async () => {

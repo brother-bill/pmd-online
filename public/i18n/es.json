@@ -359,7 +359,8 @@
                 "segments": "Cada {{floors}} pisos el pozo adopta el terreno y los Pokémon de la siguiente mazmorra.",
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición.",
                 "picked": "Si elegiste movimientos del Pozo para un miembro del equipo, su copia entra con esos movimientos.",
-                "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente."
+                "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
+                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras."
             },
             "first_clear": {
                 "rule": "Primera superación: equipo limitado a Nv {{level}}",
@@ -469,10 +470,13 @@
             "status-cancelled": "Cancelado",
             "withdraw-title": "¿Retirar tu SOS?",
             "withdraw-body": "Se retirará tu SOS y se aplicará la penalización por derrota.",
+            "withdraw-body-held": "Se retirará tu SOS. Pierdes los {{money}} Poké que lleva tu equipo y la mitad de cada pila de objetos de su bolsa. Los Poké de tu monedero y del banco están a salvo.",
             "withdraw-claimed": "{{name}} está en camino. Se retirará tu SOS y se aplicará la penalización por derrota.",
+            "withdraw-claimed-held": "{{name}} está en camino. Se retirará tu SOS. Pierdes los {{money}} Poké que lleva tu equipo y la mitad de cada pila de objetos de su bolsa. Los Poké de tu monedero y del banco están a salvo.",
             "withdraw": "Retirar SOS",
             "withdraw-unavailable": "No se pudo retirar tu SOS porque no se pudo contactar con el gremio. Tu equipo sigue esperando y no se ha perdido nada. Inténtalo de nuevo.",
             "keep-waiting": "Seguir esperando",
+            "wallet-back": "Tus {{banked}} Poké del pueblo están a salvo en el Banco de Persian. Tu equipo cayó con {{held}} Poké, que vuelven a estar en tu monedero.",
             "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
             "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
@@ -548,7 +552,9 @@
             "sos": {
                 "title": "¿Enviar un SOS?",
                 "body-board": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. ¿Publicar un SOS en el tablón para que otro jugador venga a salvarte? Si abandonas, se aplica la penalización normal por caer.",
+                "body-board-held": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. ¿Publicar un SOS en el tablón para que otro jugador venga a salvarte? Los {{money}} Poké que llevas se quedan con tu equipo. Los recuperas al continuar tras un rescate, y los pierdes si te rindes o si no viene nadie. Si abandonas ahora, los pierdes, y también la mitad de cada pila de objetos de tu bolsa.",
                 "body-guest": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. El tablón de rescates requiere iniciar sesión, así que tu SOS saldrá como un código: dáselo a un amigo que tenga el juego y podrá venir a buscarte. Si abandonas, se aplica la penalización normal por caer.",
+                "body-guest-held": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. El tablón de rescates requiere iniciar sesión, así que tu SOS saldrá como un código: dáselo a un amigo que tenga el juego y podrá venir a buscarte. Los {{money}} Poké que llevas se quedan con tu equipo. Los recuperas al continuar tras un rescate, y los pierdes si te rindes. Si abandonas ahora, los pierdes, y también la mitad de cada pila de objetos de tu bolsa.",
                 "post": "Publicar SOS",
                 "code": "Obtener un código",
                 "abandon": "Abandonar",
@@ -573,8 +579,10 @@
             "ended": {
                 "expired-title": "No llegó ningún rescate…",
                 "expired-body": "El SOS caducó. Tu equipo volvió a casa y se aplica la penalización por caer.",
+                "expired-body-held": "El SOS caducó. Tu equipo volvió a casa sin los {{money}} Poké que llevaba y sin la mitad de cada pila de objetos de su bolsa.",
                 "withdrawn-title": "SOS retirado",
                 "withdrawn-body": "Tu SOS se retiró. Tu equipo volvió a casa y se aplica la penalización por caer.",
+                "withdrawn-body-held": "Tu SOS se retiró. Tu equipo volvió a casa sin los {{money}} Poké que llevaba y sin la mitad de cada pila de objetos de su bolsa.",
                 "offer-back": "Tu oferta, {{item}}, volvió al almacén.",
                 "ok": "Aceptar",
                 "close": "Cerrar"
@@ -820,7 +828,8 @@
                 "haul": "superar mazmorras de {{biomes}}",
                 "line": "Cómo conseguirlo: {{sources}}",
                 "shop": "el mostrador de Kecleon",
-                "workshop": "el estante del taller de Kecleon"
+                "workshop": "el estante del taller del Bazar de Sudowoodo",
+                "wares": "Bazar de Sudowoodo"
             },
             "kind": {
                 "cosmetic": "Pieza de vestuario",
@@ -831,7 +840,7 @@
                 "tool": "herramienta"
             },
             "learn": {
-                "scroll-haul": "Aún no has aprendido esta receta. El estante del taller de Kecleon vende su pergamino de receta, y superar mazmorras de {{biomes}} puede hacer que aparezca uno.",
+                "scroll-haul": "Aún no has aprendido esta receta. El estante del taller del Bazar de Sudowoodo vende su pergamino de receta, y superar mazmorras de {{biomes}} puede hacer que aparezca uno.",
                 "rank": "Aún no has aprendido esta receta. La aprenderás al alcanzar el rango {{rank}}.",
                 "story": "Aún no has aprendido esta receta. La aprenderás a medida que avance la historia."
             },
@@ -1203,7 +1212,7 @@
                     "body": "Tienes una expedición en pausa allí (S{{floor}}). Si los sigues, primero se mandan al almacén los objetos que llevabas.",
                     "confirm": "Mandar objetos al almacén y seguir",
                     "cancel": "Quedarse aquí",
-                    "money": "Los {{money}} Poké que encontró van a tu monedero."
+                    "money": "Los {{money}} Poké que lleva van a tu monedero."
                 },
                 "raid_week": {
                     "1": "Tu compañero está en la incursión de otra semana distinta a la que muestra tu juego.",
@@ -1235,7 +1244,7 @@
                     "unknown": "Tu expedición en {{dungeon}} no puede continuar en esta versión del juego.",
                     "spent": "Tu expedición en {{dungeon}} ha terminado: su historia ya se ha contado.",
                     "items": "Los objetos que llevaba ({{count}}) han vuelto a tu bolsa, y lo que no cabía ha ido al almacén.",
-                    "money": "Los {{money}} Poké que encontró están en tu cartera."
+                    "money": "Los {{money}} Poké que llevaba están en tu cartera."
                 }
             },
             "rescue": {
@@ -3550,11 +3559,16 @@
                 "footer-boss": "reclutado tras vencerlo como jefe",
                 "town_look": "Aspecto en el pueblo: así te ven tú y los demás jugadores en el pueblo. En las mazmorras va tu líder.",
                 "forme": "Forma",
-                "copies": "Ejemplares"
+                "copies": "Ejemplares",
+                "gender": "Género: {{gender}}",
+                "gender-male": "Macho",
+                "gender-female": "Hembra",
+                "gender-none": "Ninguno",
+                "gender-unrecorded": "No consta"
             },
             "rank": {
                 "card": "Rango {{rank}}",
-                "progress": "· {{into}} PR · {{needed}} PR para {{next}}"
+                "progress": "· {{total}} PR · {{needed}} PR para {{next}}"
             },
             "notice": {
                 "leader": "{{name}} es ahora el líder.",
@@ -6335,6 +6349,11 @@
                     "stick": "Stick",
                     "dpad": "Cruceta"
                 },
+                "touchButtons": {
+                    "show": "Mostrar botones",
+                    "shown": "Botones táctiles visibles",
+                    "hidden": "Botones táctiles ocultos"
+                },
                 "faceLayout": {
                     "label": "Disposición de los botones táctiles",
                     "hint": "Dónde se colocan X, Y, A y B en los botones táctiles. Cada botón conserva su letra y lo que hace.",
@@ -7179,7 +7198,8 @@
             },
             "row": {
                 "town": "Usable",
-                "town_aria": "se puede usar en el pueblo"
+                "town_aria": "se puede usar en el pueblo",
+                "held_by": "Lo lleva {{name}}"
             }
         },
         "shop": {
@@ -8739,6 +8759,9 @@
                 "wide-open": "El defensor está desprotegido (usó Asalto Espadón)",
                 "grounded": "El defensor está derribado (lo golpeó Antiaéreo)"
             },
+            "moveTypes": {
+                "title": "Movimientos por tipo"
+            },
             "boardDepth": {
                 "reach": "Un encargo diario puede llevarte a cualquier piso de su mazmorra, desde el {{first}} hasta el último antes del jefe. Más o menos el {{percent}}% te lleva a la mitad más profunda.",
                 "unlock": "Las mazmorras son cada vez más largas a lo largo de la misión principal, así que cuantas más hayas abierto, más profundos serán los encargos que puedes completar. Los más profundos llegan al {{deepest}}. El rango de tu equipo no cambia el tablón: todos los jugadores ven los mismos encargos.",
@@ -8824,6 +8847,52 @@
                     "many": "{{count}} temas coinciden.",
                     "more": "{{count}} temas coinciden. Se muestran los primeros {{shown}}: añade una palabra para afinar."
                 }
+            },
+            "moveList": {
+                "loading": "Cargando la lista de movimientos…",
+                "load-failed": "No se pudo cargar la lista de movimientos. Comprueba tu conexión y vuelve a cargar la página.",
+                "caption": "Movimientos, por nombre",
+                "filter": {
+                    "name": "Nombre",
+                    "any-type": "Cualquier tipo",
+                    "any-range": "Cualquier alcance",
+                    "any-category": "Cualquier categoría",
+                    "learned-by": "Lo aprende",
+                    "any-pokemon": "Cualquier Pokémon",
+                    "how": "Cómo lo aprende",
+                    "any-way": "De cualquier forma"
+                },
+                "how": {
+                    "level": "Por nivel",
+                    "tm": "MT",
+                    "egg": "Movimiento huevo"
+                },
+                "status": {
+                    "all": "{{count}} movimientos.",
+                    "some": "Movimientos que coinciden: {{count}} de {{total}}.",
+                    "shown": "Se muestran los primeros {{shown}}.",
+                    "none": "Ningún movimiento coincide."
+                },
+                "clear": "Quitar los filtros",
+                "more": "Mostrar más movimientos",
+                "withheld": "No disponible",
+                "power": {
+                    "varies": "Varía",
+                    "fixed": "Fija",
+                    "ko": "KO"
+                },
+                "learners": {
+                    "title": "Cómo conseguirlo",
+                    "loading": "Comprobando quién aprende qué…",
+                    "failed": "No se pudo cargar la lista de quién aprende qué.",
+                    "none": "Ningún Pokémon lo aprende aquí.",
+                    "level": "Por nivel: {{count}} Pokémon",
+                    "tm": "Con MT: {{count}} Pokémon",
+                    "egg": "Como movimiento huevo: {{count}} Pokémon",
+                    "at-level": "Nivel {{level}}",
+                    "on-evolving": "Al evolucionar"
+                },
+                "link": "Enlace a este movimiento"
             }
         },
         "restaurant": {
@@ -9141,7 +9210,6 @@
                 "propose": "Proponer",
                 "start": "Empezar",
                 "leave": "Dejar la mesa",
-                "close": "Cerrar",
                 "problem": {
                     "layout": "Elige una distribución.",
                     "palette": "Elige de dónde vienen los clientes.",
@@ -9325,13 +9393,11 @@
                 "tips": "Propinas",
                 "takings": "Caja",
                 "alreadyPaid": "Este día ya se pagó.",
-                "banked": "Spinda te guarda {{share}} Poké hasta el final de la racha. Aún no están en tu cartera.",
                 "paid": "Has ganado {{money}} Poké.",
                 "capped": "{{capped}} Poké se quedaron en el límite diario de Spinda. Por encima, se cobra la mitad.",
                 "split": "Caja repartida entre {{chefs}} cocineros, con bonificación de grupo.",
-                "bank": "Spinda te guarda {{bank}} Poké en esta racha.",
-                "runPaid": "La racha paga {{money}} Poké ({{banked}} ahorrados × {{mult}}).",
-                "stale": "Tus ahorros de una racha anterior pagaron {{money}} Poké.",
+                "runPaid": "La racha entera ha pagado {{money}} Poké.",
+                "stale": "Spinda también te ha pagado {{money}} Poké que aún te debía de una racha anterior.",
                 "starItem": "¡Tres estrellas! Spinda te da {{item}}.",
                 "levelUp": "¡El café ha llegado al nivel {{level}}!",
                 "newBest": "¡Nuevo mejor día en esta distribución!",
@@ -9342,8 +9408,11 @@
                 "saveLeave": "Guardar y salir",
                 "leave": "Salir del café",
                 "unlocked": "Nuevo en este nivel: {{list}}.",
-                "whenPaid": "La racha paga al perder un día, al terminar el día 10 o al elegir Cerrar la cafetería al planificar. Guardar y salir conserva la racha, y su paga espera con ella.",
-                "lastShare": "Los {{share}} Poké de hoy se suman a la paga de la racha."
+                "whenPaid": "Cada día se paga al cerrar. Guardar y salir conserva la racha, y la paga ya es tuya. Terminar el día 10 añade un extra.",
+                "paidRun": "{{money}} Poké han ido a tu cartera.",
+                "rate": "Tu parte de hoy es de {{share}} Poké. Tras el día {{day}}, la racha paga ×{{mult}} de todas las partes hasta ahora, menos lo que ya pagó.",
+                "runSoFar": "Esta racha te ha pagado {{money}} Poké hasta ahora.",
+                "late": "Tu partida no ha podido guardar {{money}} Poké ahora. Spinda te los pagará la próxima vez que entres."
             },
             "tutorial": {
                 "resultsTitle": "Tu primer turno",
@@ -9419,12 +9488,13 @@
                 "bestCombo": "Mejor combo",
                 "mult": "Bonus de supervivencia",
                 "pay": "Tu paga: {{money}} Poké",
-                "payWhy": "{{banked}} Poké ahorrados × {{mult}}",
-                "nothingBanked": "No se ahorró nada en esta partida.",
+                "payWhy": "{{earned}} Poké ganados × {{mult}}, pagados al cerrar cada día",
                 "quests": "Misiones completadas",
                 "claimAtBoard": "(reclámala en el tablón de Spinda)",
                 "milestones": "Hitos",
-                "continue": "Continuar"
+                "continue": "Continuar",
+                "nothingOwed": "No queda nada por pagar de esta partida.",
+                "payDaily": "{{earned}} Poké ganados, pagados al cerrar cada día"
             },
             "reward": {
                 "boardTitle": "Tablón de Spinda",
@@ -9494,8 +9564,8 @@
                 "lookAround": "Echar un vistazo",
                 "badCheckpoint": "No se pudo leer esa partida guardada y se ha descartado. ¡Empieza una nueva!",
                 "juiceBar": "Bar de zumos",
-                "held": "Spinda te guarda {{money}} Poké",
-                "walkedAwayPaid": "Spinda te da {{money}} Poké que te guardaba de una racha que dejaste."
+                "paidSoFar": "Pagado hasta ahora: {{money}} Poké",
+                "owedPaid": "Spinda te da {{money}} Poké que aún te debía."
             },
             "daycard": {
                 "hint": "Pulsa cualquier tecla o toca para empezar.",
@@ -9554,7 +9624,7 @@
                 "walk": "Pasear por el local",
                 "retire": "Cerrar la cafetería",
                 "retireTitle": "¿Cerrar la cafetería?",
-                "retireBody": "La racha termina aquí y se pagan los días servidos. Perder un día nunca paga menos que cerrar antes.",
+                "retireBody": "La racha termina aquí. Los días servidos ya están pagados. Perder un día nunca paga menos que cerrar antes.",
                 "retireYes": "Cerrar del todo",
                 "retireNo": "Seguir",
                 "ready": "Listo",
@@ -9939,6 +10009,23 @@
                 "upgrades": "Mejoras prestadas",
                 "start": "Empezar",
                 "back": "Volver"
+            },
+            "recipes": {
+                "title": "Recetas",
+                "intro": "Coge cada ingrediente de su caja y sigue los pasos. Luego sirve el plato en la mesa que lo pidió.",
+                "today": "En el menú de hoy",
+                "savedRun": "En el menú de tu partida guardada",
+                "others": "Los otros platos del café",
+                "open": "Platos que puedes cocinar",
+                "locked": "Platos que se abren con más nivel de cafetería",
+                "pay": "{{money}} Poké",
+                "seconds": "{{seconds}} s",
+                "timed": "Retíralo en el punto que indica la comanda.",
+                "step": {
+                    "board": "Picar en la tabla de cortar",
+                    "stove": "Cocinar en un fogón",
+                    "plate": "Poner en un plato limpio"
+                }
             }
         },
         "rescue_code": {
@@ -10160,7 +10247,8 @@
                 "dungeonBag": "Abrir la bolsa",
                 "bagSort": "Ordenar la bolsa",
                 "audioMute": "Silenciar o activar todo el sonido",
-                "performanceOverlay": "Mostrar u ocultar el rendimiento"
+                "performanceOverlay": "Mostrar u ocultar el rendimiento",
+                "touchButtons": "Mostrar u ocultar los botones táctiles"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -11348,7 +11436,7 @@
                 "blue": "Azul"
             },
             "scout": {
-                "group": "{{species}} ×{{count}} · Nv {{level}}",
+                "hint": "Pulsa un Pokémon para ver sus movimientos.",
                 "types": "Tipo: {{types}}",
                 "opponent": "Rival",
                 "army": "Tu ejército",
@@ -11726,6 +11814,10 @@
                     "starter": "Elige tu Pokémon inicial",
                     "recruit": "Elige tu próximo Pokémon"
                 },
+                "fit": {
+                    "strong": "Fuerte contra {{foes}}",
+                    "weak": "Débil contra {{foes}}"
+                },
                 "pickCount": "Elige {{count}}",
                 "picked": "Elegidos {{picked}} de {{limit}}",
                 "busy": "Un momento…",
@@ -11738,7 +11830,24 @@
                     "starter": "Inicial",
                     "recruit": "Recluta",
                     "defeated": "Rival vencido",
+                    "own": "Tuyo",
                     "opponent": "Rival"
+                }
+            },
+            "own": {
+                "title": "Trae uno tuyo",
+                "count": "Pueden venir ahora: {{count}}",
+                "hint": "Uno por campaña. Lucha una copia, al nivel de tu ejército y con sus propios movimientos; tu Pokémon no arriesga nada.",
+                "nobody": "Ninguno de tus Pokémon puede venir en esta elección.",
+                "failed": "No se pudieron leer tus Pokémon. Cierra esto e inténtalo de nuevo.",
+                "refusal": {
+                    "spent": "Esta campaña ya tiene uno tuyo",
+                    "legend": "Los Pokémon legendarios y singulares no pueden venir",
+                    "size": "Demasiado grande para esta elección; los más grandes pueden venir más adelante",
+                    "army": "Ya hay uno igual en tu ejército",
+                    "card": "Ya hay uno igual en este cartel",
+                    "sprite": "Aún no tiene sprites para luchar",
+                    "moves": "No conoce ningún ataque que usaría aquí"
                 }
             },
             "hearts": "Corazones: {{n}} de {{max}}",
@@ -11751,7 +11860,7 @@
             },
             "start": {
                 "title": "La campaña del ejército",
-                "lede": "La entrada cuesta {{fee}} P de tu dinero. Marowak te ofrece tres Pokémon y eliges uno para empezar, y tras cada combate sumas uno más, hasta {{cap}}. Supera {{bouts}} combates: cada victoria suma un premio a tu bolsa, y puedes cobrar entre combates. Cada combate perdido te cuesta uno de tus {{hearts}} corazones, y solo la Final admite apuesta.",
+                "lede": "La entrada cuesta {{fee}} P de tu dinero. Marowak te ofrece tres Pokémon y eliges uno para empezar, y tras cada combate sumas uno más, hasta {{cap}}. En una de las elecciones de cada campaña puedes traer uno de tus Pokémon en su lugar. Supera {{bouts}} combates: cada victoria suma un premio a tu bolsa, y puedes cobrar entre combates. Cada combate perdido te cuesta uno de tus {{hearts}} corazones, y solo la Final admite apuesta.",
                 "marowak": "Marowak golpea la arena con su hueso: «¿Primera vez en mi arena? Pregunta y te enseño cómo funciona todo.»",
                 "howTo": "¿Cómo funciona esto?",
                 "go": "Pagar {{fee}} P y entrar",
@@ -11883,6 +11992,17 @@
                 "bellOffer": "Usar un objeto al sonar la campana",
                 "bellDrop": "Ningún objeto al sonar la campana",
                 "bellTaken": "El panel de objetos se abre al sonar la campana."
+            },
+            "champion": {
+                "title": "¡Campeón!",
+                "lede": "Marowak hace sonar el gong, y todo el público se pone en pie.",
+                "team": "Tu ejército campeón",
+                "purse": "Tu bolsa",
+                "bet": "Doble o nada",
+                "prize": "El premio de la Final",
+                "total": "Total pagado",
+                "amount": "{{amount}} P",
+                "plus": "+{{amount}} P"
             }
         },
         "loading": {
@@ -17219,6 +17339,7 @@
             "floor": "B{{floor}}F",
             "pit-level": "Copias de Nv. {{level}}",
             "belly": "barriga {{belly}}",
+            "poke": "Lleva {{money}} Poké",
             "awaiting": "🆘 esperando rescate",
             "rescued": "💖 ¡rescatado!",
             "rescued-by": "💖 ¡rescatado por {{name}}!",
@@ -17603,7 +17724,11 @@
                     "about": "Ha superado la incursión semanal en diez semanas distintas."
                 }
             },
-            "guild": "Gremio: {{guild}}"
+            "guild": "Gremio: {{guild}}",
+            "visit-home": {
+                "label": "Visitar su casa",
+                "name": "Visitar la casa de {{name}}"
+            }
         },
         "tradeSummary": {
             "empty": {
@@ -17636,6 +17761,7 @@
             "use": "Usar…",
             "use-aria": "Usar {{item}} en un Pokémon",
             "menu_hint": "Toca, pulsa Intro o Ⓐ para usarlo en un Pokémon.",
+            "menu_hint_take": "Toca, pulsa Intro o Ⓐ para devolverlo a la bolsa.",
             "in-party": "(equipo)",
             "no-roster": "Aún no tienes Pokémon en tu equipo.",
             "left": {
@@ -17737,6 +17863,9 @@
                 "rank": "Puntos de rango: +{{points}}.",
                 "practice": "Guardia de práctica: sin paga. La guardia con paga de hoy ya está hecha."
             }
+        },
+        "guild-corner": {
+            "stand-in": "{{species}} de {{player}}"
         },
         "guild_roll": {
             "title": "Registro de Gremios",
@@ -20501,6 +20630,7 @@
                 "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!",
                 "reinforcement-april-fools": "estas tardando demasiado",
                 "rest-floor": "Un piso de descanso. Aquí no llegan Pokémon salvajes ni sopla el viento.",
+                "mini-boss": "¡{{name}} vigila las escaleras!",
                 "tutor-refused": "Electivire no ha podido enseñar ese movimiento. No se ha cobrado nada."
             },
             "stairs": {
@@ -20512,6 +20642,7 @@
                 "key-turned": "¡La Llave giró y el sello se rompió con un crujido!",
                 "sealed-somewhere": "Una escalera de este piso está sellada a cal y canto…",
                 "mission-stayed": "Te quedaste en este piso para terminar el trabajo.",
+                "shut": "Las escaleras están cerradas hasta que venzas a {{name}}.",
                 "stayed": "Te quedaste en este piso."
             },
             "recruit": {
@@ -20553,6 +20684,8 @@
                 "stranded": "No queda nadie de tu equipo en pie en la mazmorra. Tu equipo ha sido enviado de vuelta...",
                 "awaiting-return": "{{name}} perdió la conexión. Tu expedición espera hasta {{minutes}} minutos a que tu equipo vuelva...",
                 "caught-up": "¡Alcanzaste a tu equipo!",
+                "fell-behind": "{{name}} se quedó atrás y te alcanzará en el siguiente piso.",
+                "went-home": "{{name}} volvió al pueblo. En grupo, cada jugador lleva solo a su líder.",
                 "peer-defeated": "¡Un compañero derrotó a {{name}}!",
                 "strike-lost": "¡El movimiento de {{name}} no llegó a realizarse!",
                 "throw-lost": "¡El lanzamiento de {{item}} de {{name}} no llegó a realizarse!",
@@ -20597,7 +20730,6 @@
                 "stuck": "Está bien pegado a tu bolsa.",
                 "sold": "Swalot se quedó {{item}} por {{amount}} Poké.",
                 "no-swap": "Swalot aparta la cabeza.",
-                "swap-no-room": "Swalot se tragó {{item}}… y en tu bolsa no hay sitio para lo que salió.",
                 "swap-in": "Swalot se tragó {{item}}…",
                 "swap-out": "…¡y sacó {{item}}!"
             },
@@ -20769,6 +20901,12 @@
         },
         "hud": {
             "level": "Nv. {{level}}",
+            "exp": {
+                "to_next": "{{remaining}} Exp. para Nv. {{level}}",
+                "aria": "Exp.: faltan {{remaining}} para el Nv. {{level}}",
+                "max": "Nivel máximo",
+                "max_aria": "Exp.: completa, en el nivel máximo"
+            },
             "mega": "MEGA",
             "hp": "PS",
             "belly": "Barriga",
@@ -21963,13 +22101,17 @@
             "story": {
                 "detail_done": "La historia hasta ahora",
                 "name": "Historia"
+            },
+            "favorites": {
+                "name": "Favoritos"
             }
         },
         "empty": {
             "events": "Ahora mismo no hay nada en marcha. Aquí aparecen los eventos, la incursión semanal y la Sima de las 104 Pruebas.",
             "filtered": "Ningún lugar de aquí tiene encargos. Desactiva “Con encargos” para verlos todos.",
             "free": "Todavía no hay lugares abiertos.",
-            "story": "Todavía no hay ningún acto de la historia abierto."
+            "story": "Todavía no hay ningún acto de la historia abierto.",
+            "favorites": "Aún no hay favoritos. Pulsa la estrella junto a una mazmorra para tenerla aquí."
         },
         "detail": {
             "kicker": {
@@ -22022,7 +22164,8 @@
                 "requests_count_one": "1 encargo",
                 "requests_count_many": "{{count}} encargos",
                 "requests_taken": "{{taken}} de {{max}} aceptados en total"
-            }
+            },
+            "kind": "Tipo de lugar"
         },
         "regions": {
             "visit": "Visitar {{region}}",
@@ -22030,6 +22173,16 @@
             "label": "Regiones",
             "place_line": "Un pueblo, sin mazmorras.",
             "place_empty": "Aquí no hay mazmorras. Visita {{place}} para entrar a pie."
+        },
+        "materials": {
+            "heading": "Materiales",
+            "count_one": "1 material",
+            "count_many": "{{count}} materiales",
+            "band": {
+                "common": "Comunes",
+                "uncommon": "Menos comunes",
+                "rare": "Raros"
+            }
         },
         "wildlife": {
             "loading": "Comprobando qué Pokémon viven aquí…",
@@ -22190,7 +22343,8 @@
             "story_floors_hidden": "Historia: {{story}} pisos",
             "taken": "{{count}} aceptado(s)",
             "requests_one": "1 encargo: {{parts}}",
-            "requests_many": "{{count}} encargos: {{parts}}"
+            "requests_many": "{{count}} encargos: {{parts}}",
+            "favorite": "Favorito: {{place}}"
         },
         "story": {
             "act": "Acto {{n}} · {{name}}",
@@ -22664,6 +22818,8 @@
             "generatorKeyHint": "Activado, Esc en un piso abre el generador de mazmorras en lugar del menú.",
             "netcodeLog": "Registro de red",
             "netcodeLogHint": "Imprime las líneas [MPSync] en la consola. window.__mpDebug en la consola lo anula.",
+            "yardPieces": "Decorar el patio",
+            "yardPiecesHint": "Amuebla el patio con las piezas de los packs de arte. Las visitas aún no las ven. Recarga la página para verlo.",
             "classicCamp": "Arte antiguo",
             "classicCampHint": "Desactiva los packs de arte: vuelven el campamento, las flores, la casa y la tienda de antes. Recarga la página para verlo.",
             "offsetOverlay": "Puntos de desplazamiento",
@@ -22898,7 +23054,8 @@
                 "startOver": "Empezar de nuevo",
                 "take": "Recoger / dejar",
                 "save": "Guardar",
-                "discard": "Descartar"
+                "discard": "Descartar",
+                "done": "Listo"
             },
             "page": "Página {{page}} de {{pages}}",
             "partOf": "Parte de: {{set}}",
@@ -22921,7 +23078,8 @@
             "body": "Has cambiado esta sala y no la has guardado.",
             "save": "Guardar",
             "discard": "Descartar",
-            "stay": "Seguir decorando"
+            "stay": "Seguir decorando",
+            "yardBody": "Has cambiado tu patio y no lo has guardado."
         },
         "wares": {
             "open": "Abrir el Bazar de Sudowoodo (vista previa)",
@@ -23208,6 +23366,17 @@
                 }
             }
         },
+        "yard": {
+            "name": "Tu patio",
+            "tab": "Jardín",
+            "garden": "Mover los arriates",
+            "gardenInfo": "Los arriates de flores y bayas, y los objetos de exterior que ya tenías, se mueven en el editor del jardín. Los objetos nuevos no se pueden colocar encima.",
+            "indoors": "{{name}} necesita una pared o un techo, así que no puede ir fuera.",
+            "choose": "Elige un mueble de tu patio para verlo aquí.",
+            "whole": "Todo el patio",
+            "track": "Seguir este patio",
+            "trackInfo": "Todo lo de tu patio que vende Sudowoodo queda marcado en la tienda, y la tienda te dice cuánto está a la venta cada día."
+        },
         "stay": {
             "title": "Tu casa",
             "tab": "En casa",
@@ -23243,6 +23412,11 @@
         "visit": {
             "title": "La casa de {{team}}",
             "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro usa lo que hay delante, Q y E giran la vista, más y menos acercan y alejan."
+        },
+        "titlePlace": "Decorando: {{name}}. Elegir otro lugar",
+        "discard": {
+            "title": "¿Descartar todos los cambios?",
+            "body": "Todo lo que has cambiado desde la última vez que guardaste vuelve a como estaba. No se puede deshacer."
         }
     },
     "site_home": {

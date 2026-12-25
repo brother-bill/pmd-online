@@ -16,10 +16,11 @@ import { frontColumn } from '../lib/colosseum-sim';
 import type { ColosseumSide } from '../lib/colosseum-types';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import type { PmdProfile } from '../../../core/services/database/database.service';
+import type { PmdProfile, PmdRosterEntry } from '../../../core/services/database/database.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { WardrobeOwnershipService } from '../../../core/services/wardrobe/wardrobe-ownership.service';
+import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import { ColosseumRenownService } from './colosseum-renown.service';
 import { ColosseumRunService } from './colosseum-run.service';
 
@@ -47,6 +48,9 @@ describe('ColosseumRunService (doc 64 v2)', () => {
     let drawn: number;
     /** The wardrobe milestones granted, in order. */
     let granted: string[];
+    /** The saved roster, and how often it was read. */
+    let roster: PmdRosterEntry[];
+    let rosterReads: number;
 
     beforeEach(() => {
         console.debug = () => undefined;
@@ -62,6 +66,8 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         writes = 0;
         dirty = 0;
         granted = [];
+        roster = [];
+        rosterReads = 0;
         today.set(DAY);
         drawn = 20261026;
         configure();
@@ -79,6 +85,10 @@ describe('ColosseumRunService (doc 64 v2)', () => {
                             if (Object.keys(out.patch).length > 0) writes++;
                             profile = { ...profile, ...out.patch };
                             return Promise.resolve(out.result);
+                        },
+                        getRoster: () => {
+                            rosterReads++;
+                            return Promise.resolve(structuredClone(roster));
                         },
                     },
                 },
@@ -691,6 +701,174 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             await fightTo(service, 'red');
             expect(profile.settings![COLOSSEUM_RENOWN_KEY]).toBe(record);
             expect(granted).toEqual([]);
+        });
+    });
+
+    describe('one of the player\'s own Pokémon (doc 64 §15)', () => {
+        const entry = (id: string, species: string, patch: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
+            id,
+            species,
+            dexNo: 1,
+            level: 50,
+            xp: 0,
+            moves: ['Tackle', 'Tail Whip'],
+            partySlot: -1,
+            isBossRecruit: false,
+            recruitedAt: DAY,
+            ...patch,
+        });
+
+        beforeEach(() => {
+            roster = [
+                entry('c', 'Mewtwo'),
+                entry('b', 'Lechonk', { nickname: 'Truffle' }),
+                entry('d', 'Fidough'),
+                entry('a', 'Garchomp', { partySlot: 0 }),
+            ];
+        });
+
+        const switchable = BALANCE.colosseum as { ownPokemonOpen: boolean };
+        const shipped = switchable.ownPokemonOpen;
+        afterEach(() => {
+            switchable.ownPokemonOpen = shipped;
+        });
+
+        /** A run waiting on its starter, the switch as shipped. */
+        async function open(): Promise<ColosseumRunService> {
+            const service = await opened();
+            expect(await service.start()).toBe(true);
+            return service;
+        }
+
+        it('ships open, and a test can close it for its session', async () => {
+            const service = await opened();
+            expect(service.ownOpen()).toBe(true);
+            service.useTestOwn(false);
+            expect(service.ownOpen()).toBe(false);
+            service.useTestOwn(null);
+            expect(service.ownOpen()).toBe(true);
+        });
+
+        it('with the switch off: nothing listed, nothing taken, and the roster never read', async () => {
+            switchable.ownPokemonOpen = false;
+            const service = await opened();
+            expect(await service.start()).toBe(true);
+            expect(service.ownOpen()).toBe(false);
+            expect(await service.ownChoices()).toEqual([]);
+            expect(await service.chooseOwn('b')).toBe(false);
+            expect(service.refusal()).toBe('pick');
+            expect(service.phase()).toBe('starter');
+            expect(rosterReads).toBe(0);
+        });
+
+        it('lists the roster in the picker\'s order, each with why it cannot come, read when asked', async () => {
+            const service = await open();
+            expect(rosterReads).toBe(0);
+            const list = async () => (await service.ownChoices()).map(c => [c.entry.id, c.refusal]);
+            expect(await list()).toEqual([['a', 'size'], ['d', null], ['b', null], ['c', 'legend']]);
+            roster = roster.filter(e => e.id !== 'd');
+            expect(await list()).toEqual([['a', 'size'], ['b', null], ['c', 'legend']]);
+            expect(await service.chooseStarter(0)).toBe(true);
+            // Not at a pick: nothing to list.
+            expect(await list()).toEqual([]);
+        });
+
+        it('takes the one chosen as the roster holds it now, in one save, and writes nothing to the roster', async () => {
+            const service = await open();
+            const listed = await service.ownChoices();
+            expect(listed.find(c => c.entry.id === 'b')!.entry.moves).toEqual(['Tackle', 'Tail Whip']);
+            roster.find(e => e.id === 'b')!.moves = ['Body Slam'];
+            const before = structuredClone(roster);
+            const saves = writes;
+            expect(await service.chooseOwn('b')).toBe(true);
+            expect(service.phase()).toBe('place');
+            expect(service.receipt()!.run.army).toEqual([
+                { species: 'Lechonk', from: 'own', own: { id: 'b', moves: ['Body Slam'], nickname: 'Truffle' } },
+            ]);
+            expect(service.nextMatchup()!.red).toEqual([{ species: 'Lechonk', level: BALANCE.colosseum.armyLevel[0], moves: ['Body Slam'], looks: { id: 'b' } }]);
+            expect(writes).toBe(saves + 1);
+            expect(service.money()).toBe(AFTER_FEE);
+            expect(roster).toEqual(before);
+            // The next pick is not another of them.
+            expect(await service.startBout()).toBe(true);
+            expect(await service.settle(service.receipt()!.boutRecord!.seed)).toBe(true);
+            expect(service.phase()).toBe('recruit');
+            expect((await service.ownChoices()).map(c => c.refusal)).toEqual(['spent', 'spent', 'spent', 'spent']);
+            expect(await service.chooseOwn('d')).toBe(false);
+            expect(service.refusal()).toBe('pick');
+        });
+
+        it('one saved with no moves yet, never on a floor, brings its species\' default moves at its own level', async () => {
+            roster = [entry('n', 'Charmander', { level: 5, moves: [] })];
+            const service = await open();
+            const [listed] = await service.ownChoices();
+            expect(listed!.refusal).toBeNull();
+            const moves = await getDefaultMoveset('Charmander', 5);
+            expect(moves).toContain('Scratch');
+            expect(listed!.entry.moves).toEqual(moves);
+            expect(await service.chooseOwn('n')).toBe(true);
+            expect(service.receipt()!.run.army[0]!.own!.moves).toEqual(moves);
+            // The roster keeps what it held.
+            expect(roster[0]!.moves).toEqual([]);
+        });
+
+        it('refuses one that cannot come, one no longer there, and a second press', async () => {
+            const service = await open();
+            for (const id of ['a', 'c', 'gone']) {
+                expect(await service.chooseOwn(id)).toBe(false);
+                expect(service.refusal()).toBe('pick');
+            }
+            expect(service.receipt()!.run.army).toEqual([]);
+            // Two presses before the first is saved: the second is for a pick already made.
+            expect(await Promise.all([service.chooseOwn('b'), service.chooseOwn('d')])).toEqual([true, false]);
+            expect(service.receipt()!.run.army.map(m => m.species)).toEqual(['Lechonk']);
+        });
+
+        it('replays the same bout after a reload, its roster entry changed or set free', async () => {
+            const service = await open();
+            expect(await service.chooseOwn('b')).toBe(true);
+            expect(await service.startBout()).toBe(true);
+            const plan = service.openBoutPlan()!;
+            roster = [entry('b', 'Oinkologne', { moves: ['Hyper Voice'] })];
+            // The switch turned off since: a run that took one plays on.
+            switchable.ownPokemonOpen = false;
+            const again = await reloaded();
+            expect(again.ownOpen()).toBe(false);
+            expect(again.phase()).toBe('bout');
+            expect(again.openBoutPlan()!.turns).toEqual(plan.turns);
+            roster = [];
+            const third = await reloaded();
+            expect(third.openBoutPlan()!.turns).toEqual(plan.turns);
+            expect(await third.settle(third.receipt()!.boutRecord!.seed)).toBe(true);
+            expect(third.receipt()!.last!.winner).toBe(plan.result.winner);
+        });
+
+        it('says whether the pick has a seat for one, without reading the roster', async () => {
+            const service = await opened();
+            expect(service.ownSeat()).toBe(false);
+            expect(await service.start()).toBe(true);
+            expect(service.ownSeat()).toBe(true);
+            service.useTestOwn(false);
+            expect(service.ownSeat()).toBe(false);
+            service.useTestOwn(null);
+            expect(rosterReads).toBe(0);
+            expect(await service.chooseOwn('b')).toBe(true);
+            // Not at a pick, then at one with the seat spent.
+            expect(service.ownSeat()).toBe(false);
+            expect(await service.startBout()).toBe(true);
+            expect(await service.settle(service.receipt()!.boutRecord!.seed)).toBe(true);
+            expect(service.phase()).toBe('recruit');
+            expect(service.ownSeat()).toBe(false);
+        });
+
+        it('has no seat on the Daily Card', async () => {
+            const service = await opened();
+            expect(await service.startDaily()).toBe(true);
+            expect(service.phase()).toBe('starter');
+            expect(service.ownSeat()).toBe(false);
+            expect(await service.ownChoices()).toEqual([]);
+            expect(await service.chooseOwn('b')).toBe(false);
+            expect(service.refusal()).toBe('pick');
         });
     });
 });

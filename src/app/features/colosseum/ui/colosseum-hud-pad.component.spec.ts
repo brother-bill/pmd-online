@@ -13,12 +13,17 @@ import { ColosseumHudComponent } from './colosseum-hud.component';
 /**
  * The on-screen pad steps aside for the Colosseum on a phone held sideways
  * (doc 64 polish, finding 2): at 844x390 Y and B lay on Pay and Confirm, and
- * START and ! on the scoreboard. The HUD holds both parts of the deck; what
- * a hold hides is `touch-deck-yield.service.spec.ts`.
+ * START and ! on the scoreboard, and the stick and L on the scoreboard's left
+ * end and the "Take control" prompt. The HUD holds all three parts of the deck;
+ * what a hold hides is `touch-deck-yield.service.spec.ts`, and what the held
+ * stick leaves to the game `touch-controls.component.spec.ts`.
  */
 
 const SIDE = { standing: 3, total: 3, hp: 90, maxHp: 90 };
 const WATCH: ColosseumWatch = { title: 'Bout 1', turn: 4, turnLimit: 40, backed: 'red', red: SIDE, blue: SIDE, speed: 1, exhibition: false };
+
+const ALL = [true, true, true];
+const NONE = [false, false, false];
 
 function mount(sideways = true) {
     const phoneSideways = signal(sideways);
@@ -41,10 +46,10 @@ function mount(sideways = true) {
     const store = TestBed.inject(ColosseumHudStore);
     const deck = TestBed.inject(TouchDeckYieldService);
     const fixture: ComponentFixture<ColosseumHudComponent> = TestBed.createComponent(ColosseumHudComponent);
-    /** [R and the face buttons, START and !] are aside. */
-    const aside = (): [boolean, boolean] => {
+    /** [R and the face buttons, START and !, the stick and L] are aside. */
+    const aside = (): [boolean, boolean, boolean] => {
         fixture.detectChanges();
-        return [deck.endYielded(), deck.startYielded()];
+        return [deck.endYielded(), deck.startYielded(), deck.stickYielded()];
     };
     const enter = () => store.bind({} as ColosseumHudActions);
     return { fixture, store, deck, aside, enter, phoneSideways };
@@ -53,21 +58,21 @@ function mount(sideways = true) {
 describe('ColosseumHudComponent: the on-screen pad steps aside on a sideways phone', () => {
     afterEach(() => TestBed.resetTestingModule());
 
-    it('holds both parts through every step of a run, and lets go on leaving', () => {
+    it('holds every part through every step of a run, and lets go on leaving', () => {
         const { store, aside, enter } = mount();
-        expect(aside()).toEqual([false, false]);
+        expect(aside()).toEqual(NONE);
         const leave = enter();
         // Building the arena: nothing is up yet.
-        expect(aside()).toEqual([false, false]);
+        expect(aside()).toEqual(NONE);
         for (const stage of ['ready', 'placing', 'watching', 'settled'] satisfies ColosseumStage[]) {
             store.setStage(stage);
-            expect(aside(), stage).toEqual([true, true]);
+            expect(aside(), stage).toEqual(ALL);
         }
         store.setStage('watching');
         store.setWatch(WATCH);
-        expect(aside(), 'the scoreboard').toEqual([true, true]);
+        expect(aside(), 'the scoreboard').toEqual(ALL);
         leave();
-        expect(aside(), 'left').toEqual([false, false]);
+        expect(aside(), 'left').toEqual(NONE);
     });
 
     it('while the arena loads, the Kit or the Log takes the holds and closing it gives them back', () => {
@@ -75,9 +80,9 @@ describe('ColosseumHudComponent: the on-screen pad steps aside on a sideways pho
         enter();
         for (const panel of ['kit', 'log'] as const) {
             store.togglePanel(panel);
-            expect(aside(), panel).toEqual([true, true]);
+            expect(aside(), panel).toEqual(ALL);
             store.togglePanel(null);
-            expect(aside(), `${panel} closed`).toEqual([false, false]);
+            expect(aside(), `${panel} closed`).toEqual(NONE);
         }
     });
 
@@ -86,9 +91,9 @@ describe('ColosseumHudComponent: the on-screen pad steps aside on a sideways pho
         deck.holdEnd('home-editor-2d', true);
         enter();
         store.setStage('ready');
-        expect(aside()).toEqual([true, true]);
+        expect(aside()).toEqual(ALL);
         fixture.destroy();
-        expect([deck.endYielded(), deck.startYielded()]).toEqual([true, false]);
+        expect([deck.endYielded(), deck.startYielded(), deck.stickYielded()]).toEqual([true, false, false]);
         deck.holdEnd('home-editor-2d', false);
         expect(deck.endYielded()).toBe(false);
     });
@@ -97,10 +102,10 @@ describe('ColosseumHudComponent: the on-screen pad steps aside on a sideways pho
         const { store, aside, enter, phoneSideways } = mount(false);
         enter();
         store.setStage('ready');
-        expect(aside()).toEqual([false, false]);
+        expect(aside()).toEqual(NONE);
         phoneSideways.set(true);
-        expect(aside()).toEqual([true, true]);
+        expect(aside()).toEqual(ALL);
         phoneSideways.set(false);
-        expect(aside()).toEqual([false, false]);
+        expect(aside()).toEqual(NONE);
     });
 });

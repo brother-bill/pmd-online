@@ -515,6 +515,41 @@ describe('RosterRowsService', () => {
         expect(server.changes).toHaveLength(1);
     });
 
+    /** Links and switched-off IQ skills, which no row carries, on the Pikachu here. */
+    async function arranged(): Promise<string> {
+        const { id } = await named('Pikachu');
+        await save().updateRosterEntry(id, { moves: ['Growl', 'Thunder Shock', 'Quick Attack'], moveLinks: [true, false] });
+        await save().setIqSkillOn(id, 'Item Catcher', false);
+        return id;
+    }
+
+    it("keeps the links and IQ switches of a Pokémon whose own change is read back (player report 2026-12-24)", async () => {
+        const id = await arranged();
+        await begin();
+        await save().updateRosterEntry(id, { level: 6 });
+        await flushed();
+        expect(server.entry(id)).toMatchObject({ level: 6 });
+        answered();
+        await vi.waitFor(() => expect(server.pulls).toHaveLength(1));
+        await pause(60);
+        expect(await named('Pikachu')).toMatchObject({ level: 6, moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] });
+    });
+
+    it("keeps them when another device's row comes down or wins over a change here, by the moves they join", async () => {
+        const id = await arranged();
+        await begin();
+        server.put({ ...server.entry(id)!, level: 30 });
+        answered();
+        await vi.waitFor(async () => expect(await level('Pikachu')).toBe(30));
+        expect(await named('Pikachu')).toMatchObject({ moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] });
+
+        // Reordered there: the linked pair stands one slot down.
+        server.put({ ...server.entry(id)!, level: 31, moves: ['Quick Attack', 'Growl', 'Thunder Shock'] });
+        await save().updateRosterEntry(id, { xp: 5 });
+        await vi.waitFor(async () => expect(await level('Pikachu')).toBe(31));
+        expect(await named('Pikachu')).toMatchObject({ moveLinks: [false, true], iqSkillsOff: ['Item Catcher'] });
+    });
+
     it('goes on from its checkpoint on the next page', async () => {
         await begin();
         server.put({ ...server.entry((await named('Pikachu')).id)!, level: 30 });

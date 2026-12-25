@@ -6,6 +6,7 @@ import { DungeonScene } from './dungeon.scene';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import { DungeonStateManager } from '../lib/dungeon-state';
 import { DungeonGenerator } from '../lib/dungeon-generator/dungeon-generator';
+import { floorWildSleepPercent } from '../lib/wild-sleep';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { TurnEngine } from '../lib/turn-system/turn-engine';
 import { EnemySpawner } from '../lib/turn-system';
@@ -35,8 +36,12 @@ interface Room { width: number; height: number; spawn: GridPosition; stairs: Gri
 describe('a Pit rest floor in the scene (doc 97 §2)', () => {
     let run: DungeonRunService;
     let store: DungeonTurnStore;
+    // The tens are a mini boss's with its switch on, and `EVERY_TEN` rests there
+    const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
+    const shippedMini = miniSwitch.enabled;
 
     beforeEach(() => {
+        miniSwitch.enabled = false;
         TestBed.configureTestingModule({});
         run = TestBed.inject(DungeonRunService);
         store = TestBed.inject(DungeonTurnStore);
@@ -44,6 +49,7 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
         vi.spyOn(console, 'info').mockImplementation(() => undefined);
     });
     afterEach(() => {
+        miniSwitch.enabled = shippedMini;
         vi.restoreAllMocks();
         resetGameplayRng();
     });
@@ -225,7 +231,7 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
             pokemonLoader: { unloadAllExcept: vi.fn() },
             loadInitialLeader: vi.fn(async () => undefined),
             particleLoader: { initFromCache: vi.fn() },
-            sheetLoader: { initFromCache: vi.fn() },
+            sheetLoader: { initFromCache: vi.fn(), ensureLoaded: vi.fn(async () => true) },
             input: { on: vi.fn(), off: vi.fn() },
             game: { canvas: document.createElement('canvas') },
             battleSfx: { preload: vi.fn() },
@@ -320,6 +326,11 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
             expect((await arrive(11)).spawn.mock.lastCall![5]!.extraTiles).toEqual(extra);
             // The floor below that is stocked as ever
             expect((await arrive(12)).spawn.mock.lastCall![5]!.extraTiles).toEqual([]);
+        });
+
+        it('hands the spawner this build\'s chance that a wild Pokémon is asleep, by dungeon level', async () => {
+            const options = (await arrive(12)).spawn.mock.lastCall![5]!;
+            expect(options.sleepPercent).toBe(floorWildSleepPercent(run.dl()));
         });
 
         it('and keeps its wind and its weather', async () => {

@@ -101,6 +101,17 @@ export interface RunStartPayload {
     /** Resume floor — followers must land where the resumer parked (doc 05 §4). */
     floor?: number;
     /**
+     * A whereabouts answer only: the party stands in the boss arena, and
+     * `floor` is the arena's number. The number alone does not say so (a
+     * resumed Pit run stands on an ordinary floor of the same number), and a
+     * rejoiner who built an ordinary floor there took the whole party out of
+     * the fight by its stairs (player report 2026-12-24). `floorTaken` is then
+     * the floor BEHIND the arena's, the one a park in it comes back on. Never
+     * sent as `false`; absent from a build that predates it, where a floor one
+     * past the last is read as the arena (`DungeonRunService.isArenaFloor`).
+     */
+    arena?: true;
+    /**
      * The starter's contents salt, fresh for every run (owner 2026-12-06
      * for rescues and resumes, 2026-12-10 for every run;
      * `features/dungeon/lib/floor-contents.ts`): the floors keep the seed's
@@ -184,6 +195,14 @@ export interface RunStartPayload {
      * only its own parked record, as before.
      */
     floorTaken?: FloorTaken;
+    /**
+     * The Pit only: the mini boss of `floor` has already fallen on this run
+     * (doc 103 §6), so whoever comes in builds the floor without it, its
+     * stairs open, and is paid nothing for it. Never sent as `false`.
+     * A build that predates it stands one up, and the floor host's roster
+     * takes it away again.
+     */
+    miniBossDown?: true;
 }
 
 /** Starter asks every connected member for accepted jobs in one dungeon. */

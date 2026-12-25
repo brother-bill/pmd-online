@@ -5,6 +5,9 @@ vi.mock('phaser', async () =>
 import { BALANCE } from '../../../shared/config/balance.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import type { DungeonEntity, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
+import type { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
+import type { PPTracker } from '../../dungeon/lib/turn-system/pp-tracker';
+import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
 import { UNCREDITED_DEFEAT } from '../../dungeon/lib/turn-system/turn-engine';
 import { FakeNet } from '../../../../testing/floor-sync-net.harness';
 import {
@@ -12,6 +15,7 @@ import {
     FIGHT,
     GUEST,
     HOST,
+    SPAWNS,
     coopClient,
     waitUntilRound,
 } from '../../../../testing/coop-client.harness';
@@ -55,6 +59,7 @@ describe('an enemy the world tick fells reaches every guest', () => {
         unsubscribe?.();
         unsubscribe = undefined;
         for (const client of clients) await client.stop();
+        resetGameplayRng();
         vi.useRealTimers();
     });
 
@@ -73,8 +78,8 @@ describe('an enemy the world tick fells reaches every guest', () => {
      * enemy, and `reported` would show a second, guest-side one as a
      * duplicate.
      */
-    function pair(rounds: number, others: (typeof FIGHT)[] = []) {
-        const floor = undefined;
+    function pair(rounds: number, others: (typeof FIGHT)[] = [], fight = FIGHT) {
+        const floor = { spawns: SPAWNS, fight };
         const host = coopClient(net, HOST, GUEST, waitUntilRound(rounds), floor, { enemy: true, others });
         const guest = coopClient(net, GUEST, HOST, waitUntilRound(rounds), floor, { enemy: true, others });
         clients.push(host, guest);
@@ -103,14 +108,16 @@ describe('an enemy the world tick fells reaches every guest', () => {
         guest: CoopClient,
         enemyId: string,
         defeatedBy: string,
+        /** Who is paid: nobody, unless the blow was the team's. */
+        participants: readonly string[] = [],
     ): void {
         expect(host.engine.findEnemyBody(enemyId)).toBeUndefined();
         expect(guest.engine.findEnemyBody(enemyId)).toBeUndefined();
         expect(reported.filter(r => r.entityId === enemyId)).toEqual([{ entityId: enemyId, defeatedBy }]);
         // The host settled it itself; the guest by the ordered event, which
-        // carries the EMPTY roster that pays nobody.
+        // carries the roster (EMPTY pays nobody).
         expect(host.defeats).toEqual([]);
-        expect(guest.defeats).toEqual([{ enemyId, byPeerId: HOST, participants: [] }]);
+        expect(guest.defeats).toEqual([{ enemyId, byPeerId: HOST, participants }]);
         expect(host.sync.isEnemyDefeatedShared(enemyId)).toBe(true);
         expect(guest.sync.isEnemyDefeatedShared(enemyId)).toBe(true);
         expect(host.sync.desync()).toBeNull();
@@ -188,6 +195,57 @@ describe('an enemy the world tick fells reaches every guest', () => {
         // The holder itself was not felled here, and stands on both.
         expect(host.engine.findEnemyBody(FIGHT.enemyId)).toBeDefined();
         expect(guest.engine.findEnemyBody(FIGHT.enemyId)).toBeDefined();
+    });
+
+    /**
+     * A foe that knocks itself out on its own turn, the host's to run
+     * (Discord 2026-12-24). Struggle's recoil raised no report, so the party
+     * kept the foe at 0 HP for the rest of the floor and a guest never lost
+     * its copy. Each swing here is the host's real enemy phase, at the
+     * host's leader beside the foe.
+     */
+    describe('a foe that knocks itself out with its own swing', () => {
+        const SELF = FIGHT.enemyId;
+        const swing = (enemy: DungeonEntity, moveName: string) => {
+            let swung = false;
+            enemy.direction = 'left';
+            enemy.waitForAction = () => {
+                if (swung) return Promise.resolve({ type: 'wait' as const });
+                swung = true;
+                return Promise.resolve({ type: 'attack' as const, direction: 'left' as const, moveName });
+            };
+        };
+        const outOfPp = (client: CoopClient) => {
+            const { ppTracker } = client.engine as unknown as { ppTracker: PPTracker };
+            for (const move of client.enemy!.moves) while (ppTracker.deductPP(SELF, move));
+        };
+
+        it.each<[string, { move: string; arrange?: (host: CoopClient) => void }, string]>([
+            ["Struggle's recoil", { move: 'Tackle', arrange: outOfPp }, SELF],
+            ["a recoil move's recoil", { move: 'Take Down' }, SELF],
+            ['its own Explosion', { move: 'Explosion' }, SELF],
+            ["the leader's Rough Skin", { move: 'Tackle', arrange: host => { host.player.stats.ability = 'Rough Skin'; } }, 'player'],
+        ])('%s', async (_name, { move, arrange }, defeatedBy) => {
+            setGameplayRng(() => 0);
+            const beside = { ...FIGHT, pos: { x: 2, y: 1 } };
+            const { host, guest } = pair(4, [], beside);
+            const player = host.player as unknown as DungeonEntity;
+            (host.engine as unknown as { entityGrid: EntityGrid }).entityGrid.add(player);
+            player.stats.hp = player.stats.maxHp = 500;
+            for (const { engine, enemy, store } of [host, guest]) {
+                Object.assign(store, { addDamageTrace: vi.fn(), currentWeather: () => null });
+                vi.spyOn(engine, 'isWalkable').mockReturnValue(true);
+                enemy!.moves = [move];
+                (engine as unknown as { ppTracker: PPTracker }).ppTracker.initEntity(SELF, enemy!.moves);
+                enemy!.stats.hp = 1;
+            }
+            swing(host.enemy!, move);
+            arrange?.(host);
+            await settle(12);
+            expect(player.stats.hp).toBeLessThan(500);
+            // Its own doing pays nobody; Rough Skin's KO is the leader's.
+            expectFaintedEverywhere(host, guest, SELF, defeatedBy, defeatedBy === 'player' ? [HOST] : []);
+        });
     });
 
     it('an enemy that survives its tick is not reported', async () => {

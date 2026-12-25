@@ -174,7 +174,7 @@ world map's graph (doc 41 §2 stands); §9 adds a story layer over it.
 | Message log | lives in the **chat widget**, a screen-space canvas sibling; `LogLine {key, params}` resolved at render time; one plain `<p>` per line, **no coloring**; `role="log"`, `aria-live="off"` | store `addMessage` `dungeon-turn.store.ts:421-424`; types `shared/lib/log-line/log-line.ts:30-39`; render `features/multiplayer/ui/chat/chat-widget.component.ts:284-294` |
 | Move wheel | hold Q / LT / RT; four spokes with name and PP; casts through `DungeonActionService.submitAction`. **No always-on move cards** | `dungeon-move-wheel.component.ts:62`, cast `:527-533`; `MoveSlotSnapshot` `features/dungeon/lib/turn-system/entity-types.ts:787` |
 | Ground menu | Tab/Esc/Start/X; pages main, moves, items, throw, party, tactics, more. **No item quick slots** | `dungeon-ground-menu.component.ts:190`, toggles `:1080-1099`, `:1174-1196` |
-| HUD dock | `app-hud-dock`, screen space, bottom-right desktop / top-right touch-landscape | `shared/components/overlays/hud-dock/hud-dock.component.ts` |
+| HUD dock | `app-hud-dock`, screen space, bottom-right desktop / top-right on a touch screen on its side while its touch buttons are up (`TouchDeckService.corners`, 2026-12-23); its start lane, the chat's, is bottom-left / top-left the same way | `shared/components/overlays/hud-dock/hud-dock.component.ts` |
 | Touch deck | shoulders, Start, stick (or the D-pad, Settings → Controls), face diamond into `virtual-pad.ts` | `features/dungeon/ui/touch-controls/touch-controls.component.ts:39` |
 | Folding | only automatic: `PhoneLayoutService.hudFolded` (phone, cutscene); the chat's resting/idle fade. **No player-facing collapse, no persisted HUD prefs** | `features/dungeon/services/phone-layout/phone-layout.service.ts:34`; prefs `core/services/ui-settings/ui-settings.service.ts:9-19` |
 
@@ -285,6 +285,24 @@ sections under gem dividers:
   largest face in a gold frame, the name row with the level in gold, the HP
   meter on one line (numbers printed; the fill solid, hatched or segmented
   with the step, WCAG 1.4.1), then EXP and belly in the same columns.
+  **Since 2026-12-24** (owner, a player's request on Discord): HP and belly
+  are the top vitals', and EXP is a light blue ring round the leader's face
+  (`app-dungeon-hud-exp-ring`), open or collapsed, with the number under the
+  name in the open panel ("651 EXP to Lv 26"). The ring's accessible name
+  carries the number and describes the row's button, so HUD focus hears it
+  collapsed too. It reads `xpToNextLevel`, the battle log's own reading: a
+  first-clear-capped body fills toward its REAL next level, and level 100 is
+  a full ring and "Max level". A level up starts a new ring rather than
+  sweeping backward, and with reduced motion (OS or Settings) nothing moves.
+  A dojo bout or a spar pays no EXP, so there is neither.
+  **Partners too** (owner, the same day, on the pictures): every partner's
+  face wears the same ring, a size down (`chrome.ringed-face`), open and
+  collapsed, in its group and describing its button, named by the leader's
+  line. No number is printed for them. A ring is drawn only where the EXP is
+  really known: `isRosterMember`, set where the scene fields a roster ally.
+  An escort's client and a story guest have none (nobody keeps their EXP),
+  nor has a co-op teammate (presence carries no EXP).
+  Pictures: `docs/design/previews/exp-ring/`.
 - the teammates' rows (`app-party-sidebar part="team"`, only when there is a
   team): smaller faces, INDENTED so every HP bar in the panel starts at the
   same x (`$member-face-lead == $member-indent + $member-face` in
@@ -295,6 +313,40 @@ A tab flush on the panel's right edge (`.side-collapse`, a ghost
 `P` too) collapses it sidenav-style to a column of faces over thin HP bars
 (340px open, 84px collapsed, design px). The readings stay in the DOM for a
 screen reader. Remembered per device as `DungeonHudPrefs.partyCards`.
+
+**A party of up to 8** (owner 2026-12-24: "it's not scrollable? how does it
+look when doing a coop party with 8 players?"). It scrolled as one box, with
+no bar on a phone, and took the round and the leader away with it; at the
+largest text not one teammate was on screen. Since then the head (the round,
+the leader, the fold tab) holds still and only the teammates' list scrolls:
+the wheel, a finger, the drawn bar, or focus, which brings the focused card
+into view (Up / Down, the d-pad). Before it scrolls the panel gives up room a
+step at a time (`party-fit.ts`, measured by the overlay's `fitParty`):
+
+| Step | Cards | Head | When |
+|---|---|---|---|
+| 0 | full | whole | up to 4 teammates (`BALANCE.partyFullCardsMax`) that fit |
+| 1 | small: face, name, conditions as icons, HP bar | whole | over 4, or full cards would scroll |
+| 2 | small | the round and the leader; host line, conditions and buttons follow the last teammate in the list | under 3 cards in view (`BALANCE.partyListMinRows`) |
+| 3 | small | one line: whose move it is, the leader's face | still under 3 |
+
+- The steps start again when the team, the fold or the room changes, and only
+  go up in between, so a condition that comes and goes flips nothing.
+- A small card leaves out the level, rank, seal, ping and mute. They are on
+  the member's own page, in Connection and on their chat lines.
+- The log under the column makes room for what the party asked for at its
+  first step, never for what it fell back to.
+- On a phone the column ends over the bar where the bar really stands, and
+  starts under HP / Belly where they reach over it (`partyColumnSpan`).
+  Upright, HP / Belly and the floor pill keep to the map's side. Sideways,
+  the folded column runs down past L only where the lane beside L is wide
+  enough for it (`--pmd-touch-edge-lane`).
+- A long name is cut with an ellipsis and the level after it never is; on a
+  phone a card starts at the panel's edge and its meter drops the word HP, so
+  the bar is not a sliver beside "235/235".
+- Before and after, 8 players, at four screens and two text sizes:
+  `docs/design/previews/party-of-8/`, from `scripts/capture-party-panel.cjs`,
+  which also reaches every teammate by each input and fails where one cannot.
 
 ### [A'] Team cards: folded into [A] (round 2)
 
@@ -341,7 +393,10 @@ key cap on a keyboard (C and R also work; `aria-keyshortcuts="Z C R"`), the
 pad's own top face button once a pad is in use (Xbox's yellow **Y**,
 PlayStation's green △), nothing on touch. No conflicts:
 the floor's `dhud.*` keys are digits, M, P, L, J and F6; Y is the move
-wheel's up spoke only while the wheel is open. The glyph component is
+wheel's up spoke only while the wheel is open. Turning the toggle on also
+turns the leader to the nearest foe in sight, as the held key does
+(2026-12-24, from player feedback); the right mouse button held never does,
+because it faces the pointer. The glyph component is
 reusable for any control that wants its key drawn.
 
 ### [F] Log + chat, bottom-left (2026-11-03 pass: "one panel")
@@ -380,7 +435,8 @@ the HP meter, numerals under it, name, level pill, mega and shiny marks, EXP
 and belly bars) is now the leader's row of the party panel [A]. The
 component keeps its name, `app-dungeon-status-panel`, so imports, specs and
 the cover measure keep theirs. The ring is gone; the HP meter is a bar on
-one line with the numbers printed. EXP stays light blue (`--dhud-exp`) and
+one line with the numbers printed. (Since 2026-12-24 a ring is back, for
+EXP: see [A].) EXP stays light blue (`--dhud-exp`) and
 belly burnt orange (`--dhud-belly`).
 
 ### [H] Move cards, bottom bar center
@@ -572,7 +628,8 @@ interface DungeonHudPrefs {
 
 Defaults: everything expanded, minimap small; on a phone layout the party
 cards and log default to collapsed. Reads go through try/catch like the
-other prefs.
+other prefs. A HUD short of room (§7, "A big text size") starts with all
+three collapsed and keeps its own choices (`SNUG_HUD_FOLDS`).
 
 ---
 
@@ -842,10 +899,17 @@ it carries status**:
 | **Story** | The current act, "Act 2 · The Toll"; "The story so far" once the approved story is done | The story line's heading or picker, then its acts as folds (below) |
 | **Free Exploration** | none | The region strip, then the picked region's places (below) |
 | **Events** | "{{count}} on now" | Everything time-boxed or special, with the type chips (All / Events / Raids / Trials), as built |
+| **Favorites** (**Owner**, 2026-12-24) | none | The dungeons the player starred ([O]), from every region, flat, in the registry's order. Hidden until something is starred, and kept while it is the open tab |
 
 The default tab is unchanged: Story when a story scene waits in an open
 place of the current act (`storyWaiting`), otherwise Free Exploration.
 LB/RB (Q/E) cycle the tabs from anywhere (§6.2).
+
+Four tabs are taller than the rail on a phone held sideways, so there the rail
+scrolls in its own height (`overflow="scroll"` on `app-pmd-tab-strip`), with
+the selected tab kept in view and a ▴ or ▾ at the edge while there are tabs
+past it, and the columns beside it stay put. Japanese at 1280×720 is the other
+case: its footer takes two lines.
 
 ### [O] Place list
 
@@ -869,7 +933,8 @@ a row opens its detail page ([P]).
 3. **Requests**: the board's notices for this place plus the ones taken,
    one number (`2`). **Proposed:** taken and on-the-board are told apart
    inside the Requests section, not on the row.
-4. **Cleared**: ★.
+4. **Cleared**: ✓, the mark the detail's Cleared kicker carries. It was ★
+   until 2026-12-24, when ★ became the favorite star beside the row.
 
 The first two that apply are shown. The ones left over are not lost: the
 row's accessible name still says every one, in words, and the detail
@@ -877,6 +942,21 @@ carries each in full. **Proposed:** a lock and its reason, and the Story
 tab's Required / Side trip, are words on the row's second line, not badges,
 so they never compete for the two places. A locked row still says why in
 words (`lockLabel`).
+
+**The favorite star** (**Owner**, 2026-12-24, a player's request): every
+dungeon's row, on every tab that lists dungeons, has a star beside it, hollow
+or filled. It is a button of its own (`aria-pressed`, "Favorite: Tiny Woods"),
+not a badge, so it is outside the cap of two. Pressing it never enters, and on
+a phone never opens the detail page. Right (or Tab) from a row is its star, on
+a pad too, and Left is back. A shut place has none until it opens; the Pit, the
+raid and the seeded runs have none, because Events already lists them on their
+own. Taking a star off on the Favorites tab moves focus to the row that takes
+its place. The stars are in the save, not on the device: one comma-separated
+string of dungeon ids in the profile's synced settings bag
+(`FAVORITE_DUNGEONS_SETTING`, `core/services/save/favorite-dungeons.ts`), so
+there is no schema bump and an older save reads as none starred.
+**Owner**, 2026-12-24: ✓ is Cleared and ★ is a favorite only. Pictures, in en,
+es and ja: `docs/design/previews/gate-favorites/`.
 
 **"Has requests"** (**Owner**: kept): the pressed-state filter chip over the
 list on Story and Free Exploration. On Free Exploration it filters the
@@ -970,6 +1050,18 @@ open:**
 - **Local wildlife**: §4.1 unchanged. **Proposed:** the faces load when the
   section is first opened, not when the place is selected, so moving the
   cursor down a list fetches nothing.
+- **Materials** (**Owner**, 2026-12-23): the crafting materials a clear of the
+  place can bring home, each a chip with its icon and name, under Common,
+  Less common and Rare (the wiki's words). The head carries the count,
+  "Materials (3)". The list is the haul's own pool (`haulPoolByBand` over
+  `BALANCE.crafting.haul.table`), so it cannot name a material a clear never
+  pays; no odds. A raid lists its source dungeon's. No section where a clear
+  brings nothing (the Pit, the seeded runs) or on a shut place.
+- **The kind of place** (**Owner**, 2026-12-24) is one open line right over
+  Materials, not a section: "Kind of place: ice, forest". It is the place's
+  theme tags, which also decide its materials, in the crafting window's words
+  (`story.crafting.biome.*`). A raid says its source dungeon's; none on the
+  Pit, the seeded runs or a shut place.
 - **Rules**: the place's rules and flags (Recruiting, Monster House, "The
   story moves on when you clear it", the party cap note).
 
@@ -1090,6 +1182,28 @@ words (the sentence names who and what), in weight (names are bold whatever
 their side), and in the glyph's shape. A player who sees no color loses
 nothing they need.
 
+### 5.3 Repeated ticks fold
+
+**Owner (2026-12-24):** a wild Pokémon's burn or poison must not push what
+matters out of the log. The rule:
+
+- Consecutive damage-over-time lines (burn, poison, Nightmare, a curse, a
+  bind) for the same wild Pokémon are one row with a count: "The burn hurt
+  Zubat! (−3 HP) ×3". The row keeps its first line's place and turn, and no
+  sentence changes.
+- "Consecutive" means nothing but such ticks was logged in between, so two
+  burning foes that tick in turn are two rows, each with its count. Two foes
+  of one species never share a row.
+- Never folded: anything about the player's team (Leech Seed's line names
+  the seeder, so it is out), a boss or its crew, an outlaw, and the tick
+  that knocks its foe out.
+- The engine marks the lines that may fold (`foe-tick-lines.ts`,
+  `LogLine.tickOf`). The store still keeps every line. The log panel, the
+  defeat page and the last expedition's log fold them as they show or keep
+  them (`fold-ticks.ts`).
+- "Read battle log aloud" says a folded row once, at its first tick. A
+  screen reader reading the log hears the sentence and its count.
+
 ---
 
 ## §6 Accessibility, per panel
@@ -1157,7 +1271,38 @@ d-pad diamond. A pick is the bar slot's own press, routed through
 holds the store's one wheel flag (`moveWheelOpen`, "a quick wheel is
 open"), so neither opens over the other and A never attacks while it
 picks. The item wheel lets go of the flag before it hands the slot to the
-ground menu. The
+ground menu.
+
+An open wheel covers no HUD panel on a computer (owner 2026-12-24).
+`quick-wheel-fit.ts` measures the panels and the cards, and
+`quick-wheel-layout.ts` pulls the cards together into the free middle: round
+the leader where there is room, else beside them, narrower next, and then in
+smaller text. The text has a smallest size (`BALANCE.quickWheel`), and icons
+and padding are in proportion to it: 85% of the wheel's size at the normal UI
+size, 46% of the size a larger setting asks for, and never under 20px for a
+name, which is 14px for the smallest line. Where the largest text leaves less
+room than that (full HD and under), the wheel stands a little over the panels
+instead, by the same depth into each and drawn above them (owner 2026-12-24:
+"it can overlap a little once its that constrained"). It takes the largest
+text, from 55% down, that keeps the depth under 0.9 of a name's height. The
+hint stands on a dark plate, so it reads on snow. Pictures:
+`previews/quick-wheel/`.
+
+At the largest text size the bar and the Face strip are put away while
+either wheel is up, as on a phone on its side: the wheel shows the same moves
+or slots, and takes their room for its text. The item wheel, with eight cards,
+puts the log away too (`PhoneLayoutService.logAway`). Measured on 1920x1080
+at 2x with a full party, a name went from 46px to 56px on the move wheel and from 39px to 47px
+on the item wheel (#7763).
+
+On a phone, and in a window too small even for that, the cards stay on the
+edges of the screen and may cover the HUD, but never leave the screen or
+meet each other. A new
+panel is kept clear by `data-hud-obstacle` or `data-screen-notice-avoid`, or
+by `data-wheel-avoid` when only the wheels should know it.
+`scripts/probe-quick-wheel.cjs` measures what a wheel covers in a browser.
+
+The
 bag key (`dhud.bag`, #6105) is the bottom bar's Bag button as a key: the
 ground menu answers it (`DUNGEON_MENU_ACTIONS`, not the overlay's
 `DUNGEON_ACTIONS`), opening the bag with the main page under it, and an
@@ -1277,6 +1422,27 @@ space, so it does not add one.
 **Bottom-bar budget.** At 1920 design px: log 560, gap, portrait 300, moves
 4×190, items 4×64 + gaps, Bag/Menu 72. The bar is 150 tall; the overlay
 reserves it like `--hud-dock-block-size` today (`dungeon-hud-overlay.component.ts:83`).
+
+**A big text size** (#7763, owner 2026-12-24: "make the panels themselves fit
+at the largest text size"). The UI size setting makes the design box smaller:
+a 1920x1080 window at 2x lays out in 960x540. `hud-fit.ts` says how the HUD
+gives way, and nothing in it applies at the normal size, whose box is never
+under 1920x1080, nor on a phone:
+
+| Room | What gives |
+|---|---|
+| Box under 1900 wide (`tight`) | the bar's slot is the row right of the log and is contained, so the bar's width no longer widens the frame's columns past the screen; the map and the requests are capped at the width left |
+| Bar's row under 1200 | the move cards stand two by two, the whole name over the key, the type and the PP |
+| Under 800 | four quick slots to a page, two by two |
+| Under 670 | Bag and Menu are their icons, named and with a tooltip |
+| Box under 1340 wide | HP stands over Belly |
+| Box under 1200 wide or 650 tall (`PhoneLayoutService.snug`) | the party panel, the log and the requests start folded; the log may be narrower; opened requests run down beside the Face strip, which moves to the bar's left end |
+
+What a player opens in a snug HUD is remembered apart from the roomy one
+(`dungeonHudSnug`, §3.1), so changing the text size never changes the other
+layout. `e2e/tests/hud-text-size.spec.ts` measures five windows at every
+step; `scripts/probe-hud-fit.cjs` prints the same with pictures. Before and
+after: `previews/hud-text-size/`.
 
 **Breakpoints** (`PhoneLayoutService.phone`, `UI_PHONE_LAYOUT_QUERY`,
 short side ≤ 500px):

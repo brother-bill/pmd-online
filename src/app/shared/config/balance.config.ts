@@ -649,8 +649,8 @@ export const BALANCE = {
      * `inverted-arena.ts`; the HP shares that turn it are its config row).
      * `quarterTurnMs`: one 90° turn of the view, eased at a steady speed,
      * so the 90° to 180° step and the turn back from 180° on the last hit
-     * take one and two of these. `invertMs`: the colors going negative as
-     * the fight opens, and coming back as it ends. `swayPeriodMs` and
+     * take one and two of these. `invertMs`: the arena's own colors coming
+     * in as the fight opens, and going as it ends. `swayPeriodMs` and
      * `swayDegrees`: one swing of a hanging prop, there and back, and how
      * far it swings each way.
      */
@@ -665,6 +665,10 @@ export const BALANCE = {
      * raise it with that in mind.
      */
     partyMaxPlayers: PARTY_MAX_PLAYERS,
+    /** The dungeon's party panel draws a teammate's full card up to this many teammates, small ones past it (`party-fit.ts`). */
+    partyFullCardsMax: 4,
+    /** The party panel's head gives up room while its list shows fewer teammates than this at once (`party-fit.ts`). */
+    partyListMinRows: 3,
     /**
      * The party cap (`partyMaxPlayers`, enforced in `party-session.service.ts`): how long a
      * joiner counts as ARRIVING after opening the room. An arrival honours a
@@ -1310,8 +1314,10 @@ export const BALANCE = {
      */
     townGhostFrameMs: 1000 / 60,
     /**
-     * A town ghost further than this (world px) from its peer's report is
-     * warped (a scene change, a visit swap): it snaps instead of sliding.
+     * How much further (world px) than a sprint could have covered since the
+     * last report a peer's new one may be before the ghost is warped (a scene
+     * change, a visit swap): it snaps instead of sliding (`GhostTrack`). On
+     * its own, 160 px was a 0.7 s gap in a sprinter's reports (#7826).
      */
     townGhostWarpPx: 160,
     /**
@@ -1490,6 +1496,38 @@ export const BALANCE = {
         maxMovePower: 50,
         roomWidth: 11,
         roomHeight: 7,
+    },
+    /**
+     * The Pit's mini bosses (doc 103 §2 and §3; `isPitMiniBossFloor`): an
+     * ordinary floor with one more Pokémon on it, by the stairs, which stay
+     * shut until it falls.
+     *
+     * - `enabled`: the launch switch, off until the operator turns it on. Off,
+     *   every Pit floor is built as if there were none, and the rest floors
+     *   (`pitRest`) stand where they always did.
+     * - `intervalFloors`: every floor that is a multiple of this, except the
+     *   trials (`isPitBossFloor`) and with no deepest one.
+     * - `levelBonus`: its levels over the floor's wild Pokémon
+     *   (`pitMiniBossLevel`), never past `MAX_LEVEL`.
+     * - `hpMultiplier` / `hpPerExtraMember`: its HP against one player alone,
+     *   and what each partner or teammate more adds (`pitMiniBossHpScale`):
+     *   half of a trial's `bossHpMultiplier` and a third of its
+     *   `bossHpPerExtraMember`.
+     * - `strongest`: it is one of this many of the floor's strongest wild
+     *   Pokémon (`pitMiniBossSpecies`).
+     *
+     * The HP is the strongest that left a packed team as deep as before, with
+     * an item for every one beaten (doc 103 §3). `PIT_SIM_MINI=1 pnpm sim:pit`
+     * plays the same teams and seeds with and without them: run it again
+     * before changing a number here.
+     */
+    pitMiniBoss: {
+        enabled: false as boolean,
+        intervalFloors: 10,
+        levelBonus: 3,
+        hpMultiplier: 1.5,
+        hpPerExtraMember: 0.5,
+        strongest: 3,
     },
     /**
      * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
@@ -2758,6 +2796,25 @@ export const BALANCE = {
     },
 
     /**
+     * On Auto, a touch on a control brings the touch buttons back once its
+     * click is over (`TouchDeckService`). A touch that ends with no click (a
+     * drag, a scroll) waits this long for one.
+     */
+    touchDeckTapSettleMs: 300,
+
+    /**
+     * The "Show buttons" button a tap offers while the touch buttons are
+     * hidden by their shortcut (`TouchButtonsShortcutComponent`, owner
+     * 2026-12-23). Its gaps are `screenNotice.marginPx`.
+     */
+    showTouchButtons: {
+        /** How long it stays after the last tap. Focus in it stops the count (WCAG 2.2.1). */
+        showMs: 5000,
+        /** How long it takes to fade after that; a tap or focus brings it back. */
+        fadeMs: 400,
+    },
+
+    /**
      * The player counter (#3524): the heartbeat that says "I am playing",
      * the "1,234 rescue teams · 37 playing now" counts on the title and
      * in the Zosma row, and the square's "37 playing now" badge
@@ -3187,6 +3244,14 @@ export const BALANCE = {
      */
     bossDamageScalar: 0.8,
     /**
+     * On top of bossDamageScalar, a named attack kit's body whose hits are
+     * eased (`bossAttackKitDamageScale`, `BossDef.attackKit`), by species;
+     * anybody else is 1. Deoxys's Attack Forme at Meteor Cave (owner
+     * 2026-12-24): its Knock Off and Psyshock took 80% of a usual team
+     * member's HP a hit on average, and take about 55% with this (doc 03 §1).
+     */
+    attackKitDamageScale: { 'Deoxys-Attack': 0.69 } as Readonly<Record<string, number>>,
+    /**
      * Bosses read from their own BP cap (never below the mob tier cap):
      * the mob cap exists to stop lvl-8 Zubats spamming Sludge Bomb, but a
      * guardian using its 40-BP filler forever is why Articuno tickled.
@@ -3352,8 +3417,18 @@ export const BALANCE = {
      * costs its own slot. Both halves are what makes the rank bag cap mean
      * anything — before this the bag held one slot per item id and a stack of
      * 300 Oran Berries was free.
+     *
+     * Storage, party messages, trades, crafting, gifts and parcels always use
+     * this number. The bag stops using it once `bagLimits` is on.
      */
     itemStackCap: 99,
+    /**
+     * The bag's own limit for each item (doc 103 §8). Off, the bag stacks 99 to
+     * a slot. On, all loose copies of an item share one slot and the bag takes
+     * no more of it than `bagLimitFor` says (`bag-limits.config.ts`, the one
+     * table of numbers). Off until the last ticket of doc 103 §10.
+     */
+    bagLimits: { enabled: false as boolean },
     /**
      * How far one PageUp/PageDown or trigger press moves Kangaskhan's
      * quantity picker (owner playtest 2026-09-27, "a lot of button presses
@@ -5867,6 +5942,27 @@ export const BALANCE = {
     monsterHouseWaveHoldMs: 4000,
 
     /**
+     * A Pokémon that joins mid-floor (a reinforcement, a trap's summon, a
+     * boss's wave) is awaited inside the round, so its sprite may hold the
+     * turn this long in all, ms, however many bodies one call brings. In that
+     * time a failed load is asked for again, `spawnSpriteTries` asks at most,
+     * `spawnSpriteRetryMs` apart; then the body stands as the Substitute with
+     * its own stats and moves (owner, 2026-12-24).
+     */
+    spawnSpriteHoldMs: 4000,
+    spawnSpriteTries: 3,
+    spawnSpriteRetryMs: 250,
+
+    /**
+     * A round still running this long after the leader's action, ms, lets the
+     * ground menu open on it (`DungeonTurnStore.menuOpensInHold`): a round
+     * that never ended used to leave the player no way to the menu either.
+     */
+    roundHoldMenuMs: 1500,
+    /** …and this long in, ms, it is reported with what it is waiting on (`TurnEngine.onRoundHeld`), and again each time it passes. */
+    roundHoldReportMs: 10_000,
+
+    /**
      * The ambush drop-in (`monster-house-drop.ts`): the wave falls into the
      * room instead of appearing in it.
      *
@@ -6206,6 +6302,28 @@ export const BALANCE = {
     // ─── Spawns & enemy AI ───
     maxEnemiesPerFloor: 4,
     /**
+     * The percent chance that each of a floor's opening wild Pokémon is
+     * asleep when the team arrives, by dungeon level (Discord 2026-12-24,
+     * approved by the owner the same day; `wild-sleep.ts`).
+     *
+     * Explorers of Sky gives each SPECIES a chance and no dungeon one: 8%
+     * for 518 of its 600 entries, 8.6% on average (doc 02 §5.2 has the
+     * sources). The last row is that 8%. The first dungeons get a little
+     * more, so a new player meets one early: a sleeper is a free first hit,
+     * or a fight to walk around.
+     *
+     * Asleep until a team member stands next to it or it loses HP. Never a
+     * reinforcement, a Monster House's Pokémon, a trap's summons, a boss, a
+     * mission's Pokémon or a shopkeeper. `pnpm sim:wild-sleep` prices a
+     * change here: on the bots, neither these rows nor 25% everywhere
+     * moved a clear rate past the noise.
+     */
+    wildSleepByDL: [
+        { maxDL: 5, percent: 12 },
+        { maxDL: 14, percent: 10 },
+        { maxDL: 100, percent: 8 },
+    ],
+    /**
      * Turns spent ON A FLOOR between reinforcement spawns ("Something is
      * stirring..."). Counted per floor, never from the run-wide turn number —
      * see the world phase for why that distinction is the whole bug.
@@ -6255,8 +6373,10 @@ export const BALANCE = {
      * faint; when it lands, every foe of the singer on the floor hears it
      * (Protect and Soundproof still hold), with no accuracy roll on top, so
      * this number is the whole rarity. Bosses and decoys never sing.
+     * 1% until 2026-12-24, when players said it only drained resources and
+     * the owner made it rarer ("Make it .25%").
      */
-    pitFaintPerishSongChance: 0.01,
+    pitFaintPerishSongChance: 0.0025,
     /**
      * The level a Daily Descent's team enters at (doc 87 §4.1, SR-2): every
      * member a copy at exactly this level, with that level's learnset
@@ -7039,12 +7159,13 @@ export const BALANCE = {
          * is much higher levels in the beginning … it feels too easy").
          * Tuned with `pnpm sim:colosseum curve` and `runs` so the reference
          * army's win share falls at every bout from the opener to the Final:
-         * 70, 63, 61, 60, 57 and 47% of the bouts `steady` plays (doc 64 v2
-         * §9.7, re-tuned 2026-12-23 on the `c6614ebc` bank; §9.6 had −2, +2,
-         * +5, +2, +9, +2 on `c756b77b`). Uneven because the bank's rows are:
+         * 70, 66, 65, 60, 55 and 44% of the bouts `steady` plays, over 8,000
+         * runs (doc 64 v2 §9.10, re-tuned 2026-12-24 on the `ff55c1c2` bank;
+         * §9.9 had +1, +1, +4, +5, +13, +5 on the bank before). Uneven
+         * because the bank's rows are:
          * bout 5's are hordes of basic forms against an army with its giants.
          */
-        opponentLevelGap: [1, 1, 3, 6, 11, 6],
+        opponentLevelGap: [1, 1, 3, 5, 14, 6],
         /**
          * The opponents those levels were last checked on: the sim's
          * fingerprint and a hash of the bank file. Never edit it by hand:
@@ -7052,7 +7173,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'fded9ae3' },
+        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '9a3665d9' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
@@ -7125,6 +7246,22 @@ export const BALANCE = {
         /** A stall stack's price in Poké, from the purse, by family (§4.4). */
         stallStackPrices: { seed: 80, orb: 150 },
 
+        // ─── The player's own Pokémon in the draft (doc 64 §15), `colosseum-own.ts` ───
+        /**
+         * The launch switch (`ColosseumRunService.ownOpen`), on since
+         * 2026-12-24. A run that already took one plays on either way.
+         */
+        ownPokemonOpen: true as boolean,
+        /** How many of their own a run may take (RM-2). Asked at the pick only, so lowering it breaks no run in progress. */
+        ownPerRun: 1,
+        /**
+         * The base stat total its species must be under, by the tier
+         * Marowak's recruits come from at that pick (`recruitTierFrom`,
+         * RM-3): small at the start, then mid, then any size. The knob if
+         * bringing one makes the run a farm (§15.5).
+         */
+        ownSizeBelow: { small: 340, mid: 470 },
+
         // ─── Renown (doc 64 §17): looks, never power, never Poké ───
         /**
          * The switch, off until the launch ticket: while it is off nothing is
@@ -7171,6 +7308,13 @@ export const BALANCE = {
          * polish, finding 3). Any press skips it.
          */
         winnersHoldMs: 1500,
+        /**
+         * The Champion screen's arena (doc 64 polish, finding 3): the ground
+         * the camera frames round the gong (tiles: `w` wide, `up` over the
+         * pit's edge and `down` into it), how often the whole house cheers
+         * again while the screen is up, and the gong's sound level.
+         */
+        champion: { frame: { w: 18, up: 6, down: 1 }, cheerEveryMs: 3600, gongVolume: 0.5 },
         /** Concurrent move emitters at High; Medium and Low halve it. */
         vfxMaxConcurrent: 8,
         vfxMediumConcurrent: 4,
@@ -8831,6 +8975,13 @@ export const BALANCE = {
      */
     canvasTextMinCssPx: 14,
     /**
+     * How long the move preview card outlives the pointer leaving its move
+     * when the card stands apart from the move list (`placeMovePreview`
+     * stepping past a panel's title): the time to cross the ground between
+     * them, about 110 design px. A card against its list needs none.
+     */
+    movePreviewCrossMs: 300,
+    /**
      * How long the viewport meta carries `maximum-scale=1` when a text field
      * a player tapped left the page zoomed in (`provideFocusZoomReset`). iOS
      * snaps the page back to scale 1 when the meta changes, and the meta is
@@ -8901,6 +9052,46 @@ export const BALANCE = {
         marginPx: 16,
         stepPx: 16,
         largeStepPx: 64,
+    },
+
+    /**
+     * An open quick wheel kept between the HUD's panels on a computer (owner
+     * 2026-12-24, `quick-wheel-layout.ts`).
+     *
+     * - `marginPx`: the gap kept from every HUD piece, real CSS px. The
+     *   floating chat's own (`chatFloat.marginPx`), so the chat, which stays
+     *   off the wheel in turn, never moves when one opens.
+     * - `minFontPx`: the smallest a move's name may ever shrink to. The
+     *   smallest line on a card is 0.7 of it ("Hits allies"), so 20 keeps
+     *   every line at 14px or more. Icons, padding and the glyphs are em of
+     *   the same size, so they shrink and stop with it.
+     * - `minOfNormal`: nor under this share of its size at the normal UI size.
+     * - `comfortOfChosen` / `minOfChosen`: at a larger UI size, shares of the
+     *   size the player chose. Down to the first the wheel shrinks to cover
+     *   nothing; from there to the second it shrinks only to keep the overlap
+     *   a little (owner 2026-12-24: the wheel at the largest text "felt like
+     *   it was too small [...] it can overlap a little once its that
+     *   constrained").
+     * - `littleOverlapEm` / `maxOverlapEm`: how deep over a panel is a
+     *   little, and the deepest at the smallest text, in the name's em.
+     * - `fontStep`: each size tried is this share of the one before.
+     * - `offCenterCost`: what standing one screen height off the middle of
+     *   the screen costs, as a share of the text's natural size. Higher keeps
+     *   the wheel nearer the middle, with smaller text.
+     * - `leaderCost`: the most text size, the same share, given up to leave
+     *   the leader (and so the way a move will go) in sight.
+     */
+    quickWheel: {
+        marginPx: 16,
+        minFontPx: 20,
+        minOfNormal: 0.85,
+        comfortOfChosen: 0.55,
+        minOfChosen: 0.46,
+        littleOverlapEm: 0.9,
+        maxOverlapEm: 2.5,
+        fontStep: 0.95,
+        offCenterCost: 0.5,
+        leaderCost: 0.25,
     },
 
     // ─── Emotes (doc 23 §11, W7b) ───
@@ -10169,13 +10360,13 @@ export const BALANCE = {
             lostToFailBase: 3,
             lostToFailPerChef: 1,
             /**
-             * The run's banked pay × this when it ends (D5): by the last day
-             * played (index = day − 1), and `complete` for surviving the last.
+             * Finishing the last day brings the run to this × its days' shares
+             * (D5; owner 2026-12-24). Each day has paid its whole share as it
+             * closed, so the bonus is what this adds; any other end adds nothing.
              */
-            survivalMult: {
-                byDay: [0.8, 0.85, 0.9, 0.95, 1, 1, 1, 1, 1, 1],
-                complete: 1.2,
-            },
+            completeMult: 1.2,
+            /** Open runs whose shares are remembered for that bonus, newest last. */
+            runPayKept: 10,
             /** Full pay until the game day's café Poké reaches this, half above (D5). */
             fullPayPokePerDay: 3000,
             /** Checkpoints each player keeps, newest first (§13.4). */
@@ -10197,11 +10388,6 @@ export const BALANCE = {
              * run a newer host starts until it updates).
              */
             playlistMax: 72,
-            /**
-             * A bank from a run you walked away from pays ×1.0 after this many
-             * game days, if you never start or join another run first (§16.4).
-             */
-            staleBankDays: 7,
             /** Pay-once keys (`runId:day`, a service id) each player remembers (§7.3). */
             paidKeysKept: 50,
             /** Longest café name the Sign field takes, in characters (R18) — what the facade's board holds. */
@@ -11040,6 +11226,8 @@ export interface EnemyDamageTuningContext {
     range: PMDMoveRange;
     /** True when the attacker is a boss (uses bossDamageScalar instead). */
     isBoss?: boolean;
+    /** A boss body's own factor on top (`DungeonEntity.bossDamageScale`), 1 when absent. */
+    bossDamageScale?: number;
     /** True when the attacker is a weekly raid boss (its own, harder scalar). */
     isRaidBoss?: boolean;
     /** Attacker's current HP fraction — drives the raid enrage phase. */
@@ -11069,7 +11257,7 @@ export function applyEnemyDamageTuning(raw: number, ctx: EnemyDamageTuningContex
         (ctx.isRaidBoss
             ? BALANCE.raidBossDamageScalar
             : ctx.isBoss
-              ? BALANCE.bossDamageScalar
+              ? BALANCE.bossDamageScalar * (ctx.bossDamageScale ?? 1)
               : enemyDamageScalarFor(ctx.attackerLevel ?? 1));
     if (!boss && !isMeleeRange(ctx.range)) {
         damage *= BALANCE.enemyRangedPenalty;

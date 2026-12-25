@@ -13,12 +13,14 @@ import { RegionIconComponent } from '../../../../../../shared/components/region-
 import { gateDetailIcon, kickerGlyph, type GateDetail } from './gate-detail';
 import { SetOutWildlifeComponent } from './set-out-wildlife.component';
 import type { GateWildlife } from './wildlife';
+import { SetOutMaterialsComponent } from './set-out-materials.component';
+import type { GateMaterials } from './materials';
 import type { PlaceRequest } from './place-requests';
 import type { EventPanel } from './event-panel';
 import { provideInputGlyphDevice } from '../../../../../../core/services/input/input-glyph-device';
 
 /** The detail pane's sections that open (#6365 item 2). */
-export type SetOutSection = 'requests' | 'wildlife' | 'rules';
+export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
 
 /**
  * The Set Out Exploring gate's detail pane (doc 69 §4 [P], ticket G2) for
@@ -26,11 +28,11 @@ export type SetOutSection = 'requests' | 'wildlife' | 'rules';
  *
  * Less at once (owner, #6365 item 2): always open are the banner (its
  * kickers icon + word), Why go, the one at-a-glance line, the event panel
- * and the story quests with Take. Requests (with its count), Local wildlife
- * and Rules are ngx-ui expansion panels: each header a native button, so the
+ * and the story quests with Take. Requests and Materials (each with its
+ * count), Local wildlife and Rules are ngx-ui expansion panels: each header a native button, so the
  * app-wide game ring draws on it, Enter and Space press it, and the dialog's
  * pad A clicks it like any other focused control. Which are open is this
- * component's, and every new place starts with all three closed.
+ * component's, and every new place starts with all of them closed.
  *
  * Presentational: `gateDetail()` decides every word. The scroll region it
  * sits in is the DIALOG's (`dialog-scroll-ownership.spec.ts` reads the
@@ -38,6 +40,9 @@ export type SetOutSection = 'requests' | 'wildlife' | 'rules';
  * scrolls itself.
  *
  * Local wildlife (G3) is `app-set-out-wildlife`, fed by `gateWildlife`;
+ * the crafting materials a clear brings home are `app-set-out-materials`,
+ * fed by `gateMaterials`, under one open line saying what kind of place it is
+ * (`placeKindLine`, owner 2026-12-24);
  * requests for this place (G4) are `requests`, built by `placeRequests`;
  * the selected event's explanation and countdowns are `eventPanel`, built
  * by `event-panel.ts`.
@@ -53,6 +58,7 @@ export type SetOutSection = 'requests' | 'wildlife' | 'rules';
         LibGameGlyphComponent,
         LibPanelTitleComponent,
         RegionIconComponent,
+        SetOutMaterialsComponent,
         SetOutWildlifeComponent,
     ],
     // The glyph follows InputDeviceService (touch draws none), in a spec too.
@@ -301,6 +307,28 @@ export type SetOutSection = 'requests' | 'wildlife' | 'rules';
         </lib-expansion-panel>
         }
 
+        @if (placeKind()) {
+        <!-- Forest, cave ... : what the materials under it depend on. -->
+        <p class="place-kind" data-set-out-place-kind>{{ placeKind() }}</p>
+        }
+
+        @if (materials(); as m) {
+        <lib-expansion-panel
+            class="disclosure"
+            data-set-out-section="materials"
+            [expanded]="isOpen('materials')"
+            (expandedChange)="setOpen('materials', $event)">
+            <lib-expansion-panel-header>
+                <lib-panel-title class="disclosure-title">
+                    <span>{{ m.heading }}</span>
+                    <span class="disclosure-count" aria-hidden="true">({{ m.count }})</span>
+                    <span class="sr-only">{{ m.countLabel }}</span>
+                </lib-panel-title>
+            </lib-expansion-panel-header>
+            <app-set-out-materials [materials]="m" />
+        </lib-expansion-panel>
+        }
+
         @if (d.rules.length > 0 || d.flags.length > 0 || d.partyCapNote) {
         <lib-expansion-panel
             class="disclosure"
@@ -466,6 +494,10 @@ export type SetOutSection = 'requests' | 'wildlife' | 'rules';
                 margin-bottom: var(--ui-space-2);
                 border: 1px solid rgba(255, 255, 255, 0.22);
                 border-radius: var(--ui-radius-sm);
+            }
+
+            .place-kind {
+                margin: var(--ui-space-3) 0 var(--ui-space-2);
             }
 
             .disclosure-title {
@@ -734,6 +766,10 @@ export class SetOutDetailComponent {
     });
     /** The Local wildlife section (G3), decided by `gateWildlife`; null leaves it out. */
     readonly wildlife = input<GateWildlife | null>(null);
+    /** What a clear can bring home, decided by `gateMaterials`; null leaves the section out. */
+    readonly materials = input<GateMaterials | null>(null);
+    /** What kind of place it is, decided by `placeKindLine`; '' leaves the line out. */
+    readonly placeKind = input('');
     /** The selected event explained (Jirachi's Week, the raid); null leaves it out. */
     readonly eventPanel = input<EventPanel | null>(null);
     /** The event panel's "Read more": the wiki section to open in the handbook. */

@@ -94,6 +94,7 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
                         getStorage: async () => local.storage ?? [],
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
+                        finishBagReturns: async () => false,
                         isFreshInstall: async () => false,
                         importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             local = structuredClone(next);
@@ -105,7 +106,7 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
                     provide: DatabaseService,
                     useValue: {
                         getProgress: async () => local.progress,
-                        recreated: () => false,
+                        recreated: () => false, dexNoRepair: () => null,
                         recreate: async () => true,
                     },
                 },

@@ -50,7 +50,28 @@ the picker, because it is the one that blocks a player.
 
 *Built 2026-12-24: the picker, for the starter and the recruit. The choices come
 first, then the next opponent, then your army, and Confirm stays at the foot of
-the sheet. The other panels are still in the strip (`portrait-panels`).*
+the sheet.*
+
+*Built 2026-12-24, the rest: the start, the next bout, the Spoils, the stall,
+the result, the Kit and the Log, the placement, taking control and the items are
+sheets too (`ui/colosseum-sheet.scss`), and the arena has the strip's whole
+width. Rows are 44 px or more and text is 14 px or more. While a fighter is moved
+on the grid, the sheet is short, so the stick and A under it still work, and it
+has a Back of its own.*
+
+*Built 2026-12-24, the last of it: only a move's card is drawn over the picture
+now, and only when a finger asks for it. It stops above the top bar.
+The top bar is a row of its own between L / START / R and the sheets, its buttons
+first and its readouts (the bout, hearts, purse) after them in the scroll. While
+a bout plays, the scoreboard with its speed buttons is a sheet too, with the
+pause card under it, and it steps aside for the Kit, the Log, taking control and
+the items. On a tall phone it stops above the stick and the face buttons; under
+800 px tall it takes the band. Buttons that were 20 to 27 px tall are 44 px or
+more, and text is 14 px or more.*
+
+![The bar, the scoreboard and the pause card at 390 × 844, before and after](previews/colosseum-polish/13-upright-bar-390x844.png)
+
+![The same at 360 × 640, before and after](previews/colosseum-polish/14-upright-bar-360x640.png)
 
 ### 2. Phone sideways: the on-screen pad covers the buttons (small)
 
@@ -65,7 +86,16 @@ open. Every panel button can be tapped directly.
 
 *Built 2026-12-24, for a phone held sideways: R, the face buttons, START and
 the ! beside it (it covered the scoreboard too) are hidden from the start panel
-until you leave. The stick and L stay.*
+until you leave.*
+
+*Built 2026-12-24, the rest of it: the stick (or the D-pad) and L are hidden
+with them. They covered the left end of the scoreboard, and the title and the
+first fighter in "Take control", where a tap on the fighter pressed the stick.
+The hidden stick takes no touch either: it used to keep every tap on the left of
+the arena, so tapping a fighter and then a tile, before a bout, did nothing. The
+picker has the whole width. Upright phones and tablets keep their buttons.*
+
+![The picker, the placement and taking control at 844 × 390, before and after](previews/colosseum-polish/15-sideways-stick-844x390.png)
 
 ### 3. Winning the whole run looks like winning bout 1 (medium)
 
@@ -85,6 +115,26 @@ Final, show a Champion screen with your six Pokémon, the payout added up line b
 line, and the gong and the crowd. After other bouts, add one line naming the
 Pokémon that did the most damage. *Built 2026-12-24: the hold on the winners
 (`winnersHoldMs`), which any press skips.*
+
+*The Champion screen, built 2026-12-24; the owner saw these pictures the same
+day and approved it as pictured:* the six Pokémon in their own coats, the payout
+line by line, Continue, and the arena over it on the gong and the crowd. A lost
+or drawn Final keeps the result box.
+
+| Screen | With the bet | Without it |
+|---|---|---|
+| 1920 × 1080 | [picture](previews/colosseum-champion/with-bet-1920x1080.png), [in 3D](previews/colosseum-champion/with-bet-1920x1080-3d.png) | [picture](previews/colosseum-champion/without-bet-1920x1080.png) |
+| Phone upright, 390 × 844 | [picture](previews/colosseum-champion/with-bet-390x844.png) | [picture](previews/colosseum-champion/without-bet-390x844.png) |
+| Phone sideways, 844 × 390 | [picture](previews/colosseum-champion/with-bet-844x390.png) | [picture](previews/colosseum-champion/without-bet-844x390.png) |
+
+![The Champion screen after a Final won with the bet](previews/colosseum-champion/with-bet-1920x1080.png)
+
+*As shipped, an upright phone's sheet starts 52 px lower than in those pictures,
+under the top bar's own row (finding 1)*:
+[390 × 844](previews/colosseum-champion/shipped-with-bet-390x844.png). *On a phone
+too short for the whole screen the portraits are smaller, the payout scrolls and
+Continue stays at the foot*:
+[360 × 640](previews/colosseum-champion/shipped-with-bet-360x640.png).
 
 ### 4. Fights end before you can watch or do anything (small)
 
@@ -138,7 +188,9 @@ quietly again.
 again, and the reference player now wins 70, 63, 61, 60, 57 and 47% of bouts
 1 to 6. One money target of the check still failed (`restart2` loses Poké),
 because of the 100 Poké fee, not the levels. The owner dropped that target the
-same day, and the check passes.
+same day, and the check passes. The levels were tuned again on 2026-12-24,
+for the chosen move ranges (§9.8), for room moves that reach the whole pit
+(§9.9) and for 2-tile moves passing teammates (§9.10).
 
 **Guard built 2026-12-24** (`retune-guard`): a unit test now fails when the
 opponent file changes and the check has not been run on it
@@ -183,6 +235,16 @@ because every move is a stop.
 **Fix:** put the three choices side by side so all fit. Never place the move card
 over Confirm. Move focus to Confirm once a Pokémon is picked.
 
+*Built 2026-12-24: the choices stand three to a row, the next opponent and your
+army share a column beside them, and what does not fit scrolls beside a
+scrollbar, with Confirm always on screen. On a tablet held sideways the picker
+stands right of the stick and L, and on a narrow screen the opponent and the
+army go under the choices. A pick moves focus to Confirm, and the key or button
+that picked has to be let go before it can confirm. One brought from your own
+roster (doc 64 §15.9) is one more card in the grid and keeps the focus on itself.
+The move card stands beside the moves and slides up to end at the bottom row, so
+it is never over Confirm (`placeMovePreview`, `data-move-preview-avoid`).*
+
 ### 9. Taking control: the target list is unreadable (small)
 
 With five foes standing, the target rows are squashed into each other and their
@@ -193,6 +255,12 @@ of the key hints. This is the one moment in a bout when the player is in charge.
 
 **Fix:** give each row its full height and let the list scroll or use two
 columns. Open the move card above the panel.
+
+*The move card, built 2026-12-24: it opens above the panel, past the title and
+the key hints, and off the top bar. On a phone held sideways there is no room
+for all three, so it covers whichever loses least: the title row's left end, or
+for a short card the lower edge of the top bar. The key hints, the targets and
+the panel's buttons stay clear.*
 
 ### 10. Each new bout opens on the last bout's scoreboard (small)
 
@@ -222,7 +290,21 @@ the manual: 1,416 words, about seven screens, inside the wiki.
 **Fix:** on each card, add a short line such as "Strong against Vigoroth" or
 "Weak to Vigoroth", in words and not as odds. Before a bout, show both teams side
 by side as faces and types, with moves on demand. Open the manual on a half-page
-summary. *Built 2026-12-24: the manual's summary.*
+summary. *Built 2026-12-24: the manual's summary, and both teams side by side:
+your army on the left, the opponent on the right, one row a Pokémon, and a press
+opens its moves, one Pokémon at a time. The Final's six against six is 773 px
+long at 1920 × 1080, in the same 863 px. On an upright phone the teams stack.*
+
+![The Final's panel with both teams side by side](previews/colosseum-polish/11-both-teams.jpg)
+
+*Also built 2026-12-24: the line on each choice. It reads types and moves only, names two foes at most (the most super effective
+first), and leaves out attacks whose damage reads no type, such as Night Shade.*
+
+![The picker at 1280 x 720: Dugtrio's card says Strong against Nosepass and Weak to Corphish](previews/colosseum-polish/11-matchup-words-1280x720.jpg)
+
+![The same picker on a phone held sideways, 844 x 390](previews/colosseum-polish/11-matchup-words-844x390.jpg)
+
+![The same picker on a phone held upright, 390 x 844](previews/colosseum-polish/11-matchup-words-390x844.jpg)
 
 ### 12. Scoreboard and header words that mislead (small)
 
@@ -271,7 +353,7 @@ Two conditions:
 - **Player text:** every ticket lists each new or changed line, old and new, in
   its handoff.
 - **The Champion screen** (finding 3) does not ship until the owner has seen
-  preview pictures of it.
+  preview pictures of it. *Seen and approved as pictured, 2026-12-24.*
 
 ### The tickets
 

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
+import { OPEN_APP_DEADLINE_MS } from '../helpers/boot-stall';
 
 // COLD BOOT (takes Playwright's own `{ page }`, not the shared `{ game }`):
 // the subject is the public /wiki reader, which boots no game, so a page
@@ -12,7 +13,11 @@ async function reader(page: Page, fragment = ''): Promise<void> {
         ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Unavailable in local reader acceptance"}' })
         : route.abort('blockedbyclient'));
     await page.goto('/wiki' + fragment, { waitUntil: 'load' });
-    await expect(page.locator('app-wiki')).toBeVisible();
+    // `load` is only index.html and its first scripts (0.2s in): the app's
+    // chunks, the dex and the reader's own come after it, so this is the rest
+    // of a page boot and is bounded as one, not by the 10s an assertion gets.
+    // On a runner 90% busy the reader was drawn 11.2s in (nightly 51552876743).
+    await expect(page.locator('app-wiki')).toBeVisible({ timeout: OPEN_APP_DEADLINE_MS });
 }
 async function viewportOwned(page: Page): Promise<void> {
     await expect.poll(() => page.evaluate(() => {
@@ -138,6 +143,46 @@ test('the spawn finder fetches its tables on demand and finds Gabite by keyboard
     expect(box.x + box.width).toBeLessThanOrEqual(390);
     await card.scrollIntoViewIfNeeded();
     await test.info().attach('finder: Gabite on a phone', { body: await finder.screenshot({ style: HIDE_BANNER }), contentType: 'image/png' });
+});
+
+// The move list (doc 101 §8 ticket 11): its own chunk, a link that lands on an
+// opened move, the real keyboard, and rows that turn into blocks on a phone.
+// What it lists and says is `move-list.component.spec.ts`'s.
+test('a move link opens its move in the list, and the keyboard filters and opens another, desktop and phone', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await reader(page, '#moves?move=flamethrower');
+    const list = page.locator('app-wiki-move-list');
+    const linked = list.getByRole('button', { name: 'Flamethrower' });
+    await expect(linked).toHaveAttribute('aria-expanded', 'true');
+    await expect(linked).toBeFocused();
+    await expect(linked).toBeInViewport();
+    // Who learns it needs two more chunks and a pass over every learnset, so it
+    // is the rest of the page's load, bounded as `reader` is. By attribute: a
+    // role query reads this whole page's tree each poll, between those passes.
+    const byTm = list.locator('[data-way="tm"]');
+    await expect(byTm).toBeVisible({ timeout: OPEN_APP_DEADLINE_MS });
+    await expect(byTm).toHaveAccessibleName(/^By TM: \d+ Pokémon$/);
+    await test.info().attach('move list: a linked move on a desktop', { body: await page.screenshot({ style: HIDE_BANNER }), contentType: 'image/png' });
+
+    await list.getByRole('button', { name: 'Clear the filters' }).press('Enter');
+    await expect(list.getByRole('searchbox', { name: 'Name' })).toBeFocused();
+    await page.keyboard.type('ember');
+    await expect(list.getByRole('status')).toHaveText(/^Moves that match: \d+ of \d+\.$/);
+    const ember = list.getByRole('button', { name: 'Ember', exact: true });
+    await ember.focus();
+    await page.keyboard.press('Space');
+    await expect(ember).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Enter');
+    await expect(ember).toHaveAttribute('aria-expanded', 'false');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await viewportOwned(page);
+    await ember.click();
+    await expect(list.locator('[data-way="level"]')).toHaveAccessibleName(/^By level: \d+ Pokémon$/);
+    expect(await list.evaluate(node => node.scrollWidth <= node.clientWidth), 'nothing scrolls sideways').toBe(true);
+    // A block row is still a table row to a screen reader.
+    await expect(list.getByRole('row').filter({ has: page.getByRole('button', { name: 'Ember', exact: true }) }).getByRole('cell', { name: 'Fire' })).toBeVisible();
+    await test.info().attach('move list: an open move on a phone', { body: await page.screenshot({ style: HIDE_BANNER }), contentType: 'image/png' });
 });
 
 /**

@@ -123,6 +123,7 @@ describe('SyncService lineage stamp and signed export', () => {
                         getStorage: () => Promise.resolve(state.storage),
                         getMissions: () => Promise.resolve(state.missions),
                         getSyncExtra: () => Promise.resolve(undefined),
+                        finishBagReturns: async () => false,
                         isFreshInstall: () => Promise.resolve(fresh),
                         importBlob: (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             state = structuredClone(next);
@@ -135,7 +136,7 @@ describe('SyncService lineage stamp and signed export', () => {
                     useValue: {
                         getProgress: () => Promise.resolve(state.progress),
                         listRunStates: () => Promise.resolve([]),
-                        recreated: () => false,
+                        recreated: () => false, dexNoRepair: () => null,
                         recreate: () => Promise.resolve(true),
                     },
                 },

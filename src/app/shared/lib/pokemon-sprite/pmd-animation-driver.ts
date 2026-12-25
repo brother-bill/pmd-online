@@ -9,7 +9,7 @@ import { PokemonAccessoryRig, sameAccessoryFit, wornAccessoryFit } from './pokem
 import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type { AccessoryDefinition, OffsetData } from '../sprites/accessory-pose';
 import { hasLiveAnimationFrames, hasLiveTextureFrame } from './animation-lifetime';
-import { PMD_DIRECTIONS, pmdDirIndex } from '../grid/grid-util';
+import { PMD_DIRECTIONS } from '../grid/grid-util';
 import {
     ANIMATION_FALLBACKS,
     DECOY_ANIMATIONS,
@@ -26,12 +26,14 @@ import type { SpriteFaultReason } from './sprite-fallback';
 import { dungeonActorDepth, isDungeonYSorted } from './dungeon-depth';
 import { drawnDirection } from './drawn-direction';
 import type { DrawnDirection } from './drawn-direction';
+import { atlasDraws, loadedAtlasFrames } from './sheet-directions';
 import type { Direction8 } from '../../types/grid';
 import { portraitCoatOf } from '../portraits/portrait-face';
 import { drawsMegaArt } from '../sprites/sprite-variant';
 import type { PortraitCoat } from '../portraits/portrait-face';
-import { TINT_MODE } from '../rendering/canvas-tint';
-import { ENTITY_SHADOW_TINT, type ShadowTone } from '../../config/entity-shadow.config';
+import { shadowSizeOf, type ShadowSize, type ShadowTone } from '../../config/entity-shadow.config';
+import { drawShadowFrame, onSheetFrame } from './shadow-art';
+import { seenDirection, seenFeetY, turnTo, viewTurnOf } from './view-turn';
 
 const outdoorTints = new WeakMap<GameObjects.Sprite, LightingRegistration>();
 
@@ -142,8 +144,8 @@ export interface IDungeonAnimationDriver {
      */
     frameOffsets?(animName: string, textureKey: string): OffsetData | undefined;
     /**
-     * Draw the shadow in a side's color (`entity-shadow.config.ts`): `team`
-     * for the leader's side, `plain` (black, the default) for everyone else.
+     * Stand on a side's circle (`entity-shadow.config.ts`): `team` for the
+     * leader's side, `plain` (the black shadow, the default) for everyone else.
      * Kept across `initSprites`. Optional because a test double does not
      * need it.
      */
@@ -239,8 +241,6 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private releaseLighting?: () => void;
     /** The shadow's side color (`setShadowTone`). */
     private shadowTone: ShadowTone = 'plain';
-    /** The shadow's outdoor-lighting registration, for a tone set after `initSprites`. */
-    private shadowLighting?: LightingRegistration;
     /** Stops this body's y-sort (`dungeon-depth.ts`); set only in a sorted scene. */
     private releaseDepthSort?: () => void;
     /** A caller placed the body at a depth of its own (`pinDepth`): the sort keeps off. */
@@ -263,6 +263,18 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.manager = manager;
         this.intendedManager = manager;
         this.speciesId = speciesId?.padStart(4, '0');
+    }
+
+    /**
+     * The driver of a body whose own art was asked for and did not come: the
+     * placeholder at once, then the Substitute doll, never another wait on
+     * the species' own files. `speciesId` is still the species, for the
+     * breadcrumb and the portrait.
+     */
+    static standIn(scene: Scene, speciesId: string): PMDAnimationDriver {
+        const driver = new PMDAnimationDriver(scene, undefined, speciesId);
+        driver.fallbacksTried.add('base-coat');
+        return driver;
     }
 
     /**
@@ -325,27 +337,23 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.shadow = this.scene.add.sprite(x, y, '').setDepth(9);
         this.shadow.visible = false;
         this.shadowHidden = true;
+        const shadow = this.shadow;
+        onSheetFrame(shadow, () => this.drawShadow(shadow));
         this.sprite = this.scene.add.sprite(x, y, '').setDepth(10);
         if (this.readinessPolicy) this.installReadinessGate(this.sprite, this.shadow);
         // Fallback managers live exactly as long as the sprites they draw.
         this.releaseOwnedWith(this.sprite, this.shadow);
-        // Registration only: existing shadow masks, visibility and animation
+        // Registration only: the shadow's art, visibility and animation
         // remain the driver's. Dungeon scenes have no outdoor controller.
         const body = this.sprite;
         const bodyLighting = registerOutdoorPokemon(this.scene, body);
         const shadowLighting = registerOutdoorPokemon(this.scene, this.shadow);
-        this.shadowLighting = shadowLighting;
-        // The shadow itself is painted by its first play (`playShadow`); it
-        // stays hidden until then.
-        const shadowPaint = this.shadowPaint();
-        shadowLighting.setBaseTint(shadowPaint.color, shadowPaint.mode);
         outdoorTints.set(body, bodyLighting);
         let released = false;
         const release = () => {
             if (released) return;
             released = true;
             bodyLighting.destroy(); shadowLighting.destroy();
-            if (this.shadowLighting === shadowLighting) this.shadowLighting = undefined;
             outdoorTints.delete(body);
             body.off?.('destroy', release);
         };
@@ -460,12 +468,28 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * Keep the body at its feet's depth (`dungeonActorDepth`) for as long as
      * it lives. Every frame, not once per step: a walk is a tween, and a body
      * crossing a row has to change places with its neighbours mid-step.
+     *
+     * The same pass keeps the body upright under a turned camera
+     * (`view-turn.ts`), before the accessory rig copies its rotation.
      */
     private startDepthSort(body: GameObjects.Sprite): void {
         const events = this.scene.events;
+        let quarters = viewTurnOf(this.scene).quarters;
+        let upright = 0;
         const sort = () => {
-            if (this.depthPinned || !body.scene) return;
-            const depth = dungeonActorDepth(body.y);
+            if (!body.scene) return;
+            const turn = viewTurnOf(this.scene);
+            if (turn.radians || upright) {
+                upright = -turn.radians || 0;
+                turnTo(body, upright);
+                if (this.shadow?.scene) turnTo(this.shadow, upright);
+            }
+            if (turn.quarters !== quarters) {
+                quarters = turn.quarters;
+                this.faceTurnedView();
+            }
+            if (this.depthPinned) return;
+            const depth = dungeonActorDepth(seenFeetY(body, turn.radians));
             if (body.depth !== depth) body.setDepth(depth);
         };
         let released = false;
@@ -479,6 +503,18 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         body.once?.('destroy', release);
         this.releaseDepthSort = release;
         sort();
+    }
+
+    /**
+     * The view turned a quarter under this body: draw its rest or its walk in
+     * the row it faces on the screen now. A swing, an emote or a held frame
+     * keeps the row it began in; each ends in a rest, which asks again.
+     */
+    private faceTurnedView(): void {
+        if (!this.spritesAlive() || this.emoteHeld() || this.playingOneShot()) return;
+        const { currentAnim, isPlaying, timeScale } = this.sprite.anims;
+        if (isPlaying && currentAnim?.key === this.walkKey) this.playWalk(this.currentDirection, timeScale);
+        else this.setIdle(this.currentDirection);
     }
 
     getAccessories(): string[] {
@@ -622,9 +658,9 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const animName = this.resolveLoadedAnim(manager, 'Idle', direction);
         const hasIdle = animName === 'Idle';
 
-        // A rest the sheet does not draw this way (Farigiraf's Idle has no
-        // `left` or `right`, 2026-12-13) stands still on Walk's first frame
-        // in it, when no row 45° off is drawn either (`drawnDirection`).
+        // A rest the sheet does not draw this way stands still on Walk's
+        // first frame in it, when no row 45° off is drawn either
+        // (`drawnDirection`).
         const drawn = this.resolveDrawn(manager, animName, direction, animName !== 'Walk');
         this.currentDirection = this.facingAfter(drawn, direction);
         if (drawn.kind === 'walk-still' && this.holdWalkStill(manager, drawn.direction)) return;
@@ -1087,18 +1123,15 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         play();
         if (this.readinessPolicy) {
             const animation = this.scene.anims.get(key);
-            const frame = this.shadow.frame;
-            if (!hasLiveTextureFrame(frame) ||
+            // The sheet's frame, not the oval drawn in its place.
+            const frame = this.shadow.anims.currentFrame?.frame;
+            if (!frame || !hasLiveTextureFrame(frame) ||
                 !animation?.frames.some(entry => entry.frame === frame) ||
-                frame.texture.key !== this.shadow.texture.key ||
                 !this.scene.textures.exists(frame.texture.key)) {
                 this.hideShadow();
                 return;
             }
         }
-        // Shadow atlases contain RGB masks, not colored artwork: the tone's
-        // tint keeps their alpha/geometry without tinting the body.
-        this.paintShadowTone();
         if (this.shadowHidden) {
             this.shadowHidden = false;
             this.setShadowVisible(true);
@@ -1106,37 +1139,26 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     /**
-     * The shadow's side color (`entity-shadow.config.ts`): `team` paints it
-     * yellow for the leader's side, `plain` keeps it black. Applies at once
-     * to a shadow already drawn, and to every shadow `initSprites` builds
-     * after.
+     * The shadow's side color (`entity-shadow.config.ts`): `team` draws the
+     * yellow circle of the leader's side, `plain` the black shadow. Applies
+     * at once to a shadow already drawn, and to every shadow `initSprites`
+     * builds after.
      */
     setShadowTone(tone: ShadowTone): void {
         if (tone === this.shadowTone) return;
         this.shadowTone = tone;
-        const { color, mode } = this.shadowPaint();
-        this.shadowLighting?.setBaseTint(color, mode);
-        if (this.shadow?.scene) this.paintShadowTone();
+        if (this.shadow?.scene) this.drawShadow(this.shadow);
     }
 
-    /**
-     * Black stays the multiply it always was; a team color is a FILL, since
-     * the sheet's blue, red and green size rings would multiply to black,
-     * red and green (`entity-shadow.config.ts`).
-     */
-    private shadowPaint(): { color: number; mode: number } {
-        const color = ENTITY_SHADOW_TINT[this.shadowTone];
-        return { color, mode: this.shadowTone === 'plain' ? TINT_MODE.MULTIPLY : TINT_MODE.FILL };
+    /** How big a shadow the body stands on: its species' and form's own, or the Substitute's while that is what is drawn. */
+    get shadowSize(): ShadowSize {
+        return this.manager ? shadowSizeOf(this.manager.getPokemonId(), this.manager.getCurrentVariantId()) : 'medium';
     }
 
-    private paintShadowTone(): void {
-        const { color, mode } = this.shadowPaint();
-        this.shadow.setTint(color);
-        // Only a shadow that ever left multiply is told its mode: a plain one
-        // is drawn exactly as before this existed.
-        if (mode !== TINT_MODE.MULTIPLY || (this.shadow.tintMode ?? TINT_MODE.MULTIPLY) !== TINT_MODE.MULTIPLY) {
-            this.shadow.setTintMode(mode);
-        }
+    private drawShadow(shadow: GameObjects.Sprite): void {
+        // Nothing to draw before the first play.
+        if (!shadow.anims?.currentFrame) return;
+        drawShadowFrame(this.scene.textures, shadow, this.shadowSize, this.shadowTone);
     }
 
     private setShadowVisible(visible: boolean): void {
@@ -1202,19 +1224,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
     getAvailableDirections(animName: string): Direction8[] {
         const manager = this.live();
-        if (!manager) return [];
-        const atlas = manager._getAnimAtlasKey(animName);
-        if (!atlas || !this.scene.textures.exists(atlas)) return [];
-
-        const available: Direction8[] = [];
-        for (const dir of PMD_DIRECTIONS) {
-            const idx = this.pad3(pmdDirIndex(dir));
-            const fname = `${animName}-Anim_${idx}_000.png`;
-            if (this.hasFrame(this.scene, atlas, fname)) {
-                available.push(dir);
-            }
-        }
-        return available;
+        if (!manager || !this.scene.textures.exists(manager._getAnimAtlasKey(animName))) return [];
+        return manager.getAvailableDirections(animName);
     }
 
     private spritesAlive(): boolean {
@@ -1452,14 +1463,6 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         for (const owned of this.ownedManagers.splice(0)) owned.destroy();
     }
 
-    private hasFrame(scene: Phaser.Scene, atlas: string, frame: string): boolean {
-        return !!scene.textures.getFrame(atlas, frame);
-    }
-
-    private pad3(n: number): string {
-        return n.toString().padStart(3, '0');
-    }
-
     /**
      * Resolve an animation NAME the same way `resolvePlayableDirection`
      * resolves a direction: if the requested one was never loaded (a role's
@@ -1593,7 +1596,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * The row a sheet draws for `direction` (or the row that stands in for
      * it): `drawnDirection`'s rule over what this sprite really has, a row
      * being playable when its frame is in the atlas AND its animation was
-     * registered (the manager registers only `available_directions`).
+     * registered (the manager registers the rows the atlas has).
      */
     private resolvePlayableDirection(
         manager: PokemonSpriteManager,
@@ -1609,6 +1612,10 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * within 45° of it. An atlas that is not in yet has no rows to choose
      * from, so it answers `direction` itself and the caller's guards skip
      * the play, as before.
+     *
+     * `direction` is the way the body faces on the board; the row is the way
+     * it faces on the screen, the same thing until the view turns
+     * (`view-turn.ts`).
      */
     private resolveDrawn(
         manager: PokemonSpriteManager,
@@ -1616,20 +1623,19 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         direction: Direction8,
         walkStill = false,
     ): DrawnDirection {
+        const seen = seenDirection(direction, viewTurnOf(this.scene).quarters);
         const atlas = manager._getAnimAtlasKey(animName);
-        if (!atlas || !this.scene.textures.exists(atlas)) return { kind: 'sheet', direction };
-        return drawnDirection(direction, d => this.rowPlayable(manager, animName, d), {
+        if (!atlas || !this.scene.textures.exists(atlas)) return { kind: 'sheet', direction: seen };
+        return drawnDirection(seen, d => this.rowPlayable(manager, animName, d), {
             walkHas: walkStill ? d => this.rowPlayable(manager, 'Walk', d) : undefined,
         });
     }
 
     /** Is `animName`'s row for `d` in its atlas and registered as an animation? */
     private rowPlayable(manager: PokemonSpriteManager, animName: string, d: Direction8): boolean {
-        const atlas = manager._getAnimAtlasKey(animName);
-        if (!atlas || !this.scene.textures.exists(atlas)) return false;
-        const fname = `${animName}-Anim_${this.pad3(pmdDirIndex(d))}_000.png`;
-        if (!this.hasFrame(this.scene, atlas, fname)) return false;
-        return this.scene.anims.exists(manager.getAnimationKey(animName, d));
+        const frames = loadedAtlasFrames(this.scene.textures, manager._getAnimAtlasKey(animName));
+        return !!frames && atlasDraws(`${animName}-Anim`, frames, d) &&
+            this.scene.anims.exists(manager.getAnimationKey(animName, d));
     }
 
     /** The sheet row to play for a resolution (`direction` itself when there is none). */
@@ -1644,7 +1650,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * resort, a row facing elsewhere, turns it.
      */
     private facingAfter(drawn: DrawnDirection, direction: Direction8): Direction8 {
-        return drawn.kind === 'other' ? drawn.direction : direction;
+        return drawn.kind === 'other' ? seenDirection(drawn.direction, 4 - viewTurnOf(this.scene).quarters) : direction;
     }
 
     /**
@@ -1699,7 +1705,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 const SCENE_SHUTDOWN = 8;
 
 /** The scene has not shut down. A scene double without `sys` counts as live. */
-function sceneStillLive(scene: Scene): boolean {
+export function sceneStillLive(scene: Scene): boolean {
     const status = (scene as { sys?: { settings?: { status?: number } } }).sys?.settings?.status;
     return typeof status !== 'number' || status < SCENE_SHUTDOWN;
 }

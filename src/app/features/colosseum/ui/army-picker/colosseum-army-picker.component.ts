@@ -15,24 +15,31 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { SpeciesArtCache } from '../../../../shared/components/species-art-note/species-art-cache';
-import { portraitOf } from '../../../../shared/lib/portraits/species-portrait';
-import type { PortraitSubject } from '../../../../shared/lib/portraits/species-portrait';
 import { MovePreviewComponent } from '../../../../shared/components/move-details/move-preview.component';
 import { MovePreviewDirective } from '../../../../shared/components/move-details/move-preview.directive';
 import { TypeChipComponent } from '../../../../shared/components/type-chip/type-chip.component';
+import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
+import { joinNames } from '../../../../shared/lib/items/exclusive-team-helps';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import {
     ARMY_PICKER_CARD_COLUMNS,
-    ARMY_PICKER_GAP_PX,
+    ARMY_PICKER_OFFERS_GRID,
     ARMY_PICKER_OFFERS_KEYS,
+    ARMY_PICKER_OFFER_COLUMNS,
     ARMY_PICKER_SOURCE_KEYS,
     armyPickerColumns,
-    armyPickerGrid,
-    cardDexName,
+    cardFit,
+    cardNickname,
+    cardPortrait,
     cardTypes,
     pickLimit,
     togglePick,
     type ArmyPickerCard,
+    type ArmyPickerColumn,
+    type ArmyPickerFit,
+    type ArmyPickerOwn,
     type ArmyPickerView,
 } from './colosseum-army-picker.model';
 
@@ -41,9 +48,10 @@ let nextPickerId = 0;
 /**
  * The army picker (doc 64 v2 §1.2, §1.3): the starter before bout 1, 1 of
  * the starter offers, and the new Pokémon after every bout, 1 of the offers
- * or (after a win) a defeated foe, with your army in the left column (empty
- * before the starter), the offers in the middle and the next opponent on
- * the right.
+ * or (after a win) a defeated foe. The offers stand on the left, three to a
+ * row, so the three are always in view together (doc 64 polish, finding 8);
+ * the next opponent, and under it your army (empty before the starter), are
+ * in the side column on the right.
  *
  * Presentational: it takes the cards, the army, the picks allowed and a busy
  * flag, and emits the cards chosen. It calls no service but the portrait
@@ -54,13 +62,31 @@ let nextPickerId = 0;
  *   the copies (an opponent's two of a kind; one of each needs no number).
  *   An offer's card is a `libGameBtn variant="card"` with
  *   `aria-pressed` for picked; the army's and the opponent's are not controls.
+ * - An offer's card says in words which of the next opponent's Pokémon it is
+ *   strong against and weak to, two of each at most and nothing when neither
+ *   is so (`cardFit`; never odds, doc 64 §6). The lines are in the button, so
+ *   they are part of its accessible name.
+ * - Bring your own (doc 64 §15.4) is a button under the offers while the pick
+ *   has a seat for one (`own`). It only asks (`ownRequested`); the HUD opens
+ *   the roster, and the one chosen there comes back as one more offer,
+ *   already picked and, unlike a pick made here, with the focus on it (the
+ *   HUD's doing). Taking it still waits for Confirm.
  * - Each move is its own `libGameBtn` with `appMovePreview`: pointing at
  *   it, focusing it (Tab, the arrows, the pad's walk) or tapping it shows
  *   its details in the move preview card beside its card's move list
- *   (`app-move-preview`, which the HUD mounts over the whole overlay).
- * - The columns are a fixed-width grid that never wraps, and a card's level
- *   and copies sit in fixed-width columns of their own, so they line up
- *   down a column and across the three.
+ *   (`app-move-preview`, which the HUD mounts over the whole overlay), and
+ *   never over the bottom row, so a click on Confirm is always Confirm's.
+ * - A card's level and copies sit in fixed-width columns of their own, so
+ *   they line up down a column (an offer is always one, so it has no copies).
+ * - The offers and the side column scroll apart, each with the game's
+ *   scrollbar when it holds more than fits (a win's beaten species make up to
+ *   eight choices). The title and Confirm are outside both, always on screen.
+ *   Where the box is narrow (a small phone, a large UI size) the side column goes
+ *   under the offers instead, and the two scroll as one.
+ * - Making the last pick moves focus to Confirm, by key, pad or pointer: every
+ *   move is a stop, so the walk there was up to 19 presses. The way back to
+ *   the cards is Shift+Tab or the arrows. The press that picked never
+ *   confirms: the HUD asks for a fresh one (`canConfirm`, `guardConfirm`).
  *
  * Pad and keyboard: every control is a native button, so Tab, Enter and Space
  * work as they do anywhere, and the HUD's input claim walks the d-pad and the
@@ -83,6 +109,7 @@ let nextPickerId = 0;
     selector: 'app-colosseum-army-picker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    styleUrl: '../colosseum-sheet.scss',
     imports: [
         NgTemplateOutlet,
         TranslatePipe,
@@ -90,6 +117,8 @@ let nextPickerId = 0;
         MovePreviewComponent,
         MovePreviewDirective,
         PmdBandSheetDirective,
+        PmdDialogScrollDirective,
+        PmdScrollShellComponent,
         TypeChipComponent,
     ],
     template: `
@@ -99,6 +128,7 @@ let nextPickerId = 0;
         <section #panel class="picker lib-game-focus-strong"
             data-testid="colosseum-army-picker"
             [class.sheet]="sheet()"
+            [class.colosseum-sheet]="sheet()"
             [class.pmd-band-sheet]="sheet()"
             [class.away]="away()"
             [attr.data-screen-notice-avoid]="sheet() ? '' : null"
@@ -109,61 +139,39 @@ let nextPickerId = 0;
             <h2 class="picker-title" [id]="ids.title">{{ offersKey() | translate }}</h2>
 
             <div class="body">
-                <div class="columns"
-                    data-testid="army-picker-columns"
-                    [style.grid-template-columns]="gridColumns()"
-                    [style.column-gap.px]="sheet() ? null : gap">
-                    @for (column of columns(); track column) {
-                        <section class="column" [attr.data-column]="column" [attr.aria-labelledby]="ids[column]">
-                            @switch (column) {
-                                @case ('offers') {
-                                    <h3 class="column-title" [id]="ids.offers">{{ 'story.colosseum.picker.pickCount' | translate: { count: limit() } }}</h3>
-                                    <ul class="cards">
-                                        @for (card of view().offers; track card.id) {
-                                            <li class="card" [attr.data-card]="card.id">
-                                                <button type="button"
-                                                    libGameBtn variant="card"
-                                                    class="head"
-                                                    [style.grid-template-columns]="cardColumns"
-                                                    [attr.aria-pressed]="isPicked(card.id)"
-                                                    [attr.aria-disabled]="blocked(card.id) || null"
-                                                    [attr.data-testid]="'army-picker-offer-' + card.id"
-                                                    (click)="toggle(card.id)">
-                                                    <ng-container [ngTemplateOutlet]="headTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
-                                                </button>
-                                                <ng-container [ngTemplateOutlet]="movesTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
-                                            </li>
-                                        }
-                                    </ul>
-                                }
-                                @case ('army') {
-                                    <h3 class="column-title" [id]="ids.army">{{ 'story.colosseum.picker.army' | translate }}</h3>
-                                    @if (army().length === 0) {
-                                        <p class="empty">{{ 'story.colosseum.picker.armyEmpty' | translate }}</p>
-                                    } @else {
-                                        <ng-container [ngTemplateOutlet]="shownTpl" [ngTemplateOutletContext]="{ $implicit: army() }" />
-                                    }
-                                }
-                                @case ('opponent') {
-                                    <h3 class="column-title" [id]="ids.opponent">{{ 'story.colosseum.picker.opponent' | translate }}</h3>
-                                    <ng-container [ngTemplateOutlet]="shownTpl" [ngTemplateOutletContext]="{ $implicit: view().opponent }" />
-                                }
-                            }
-                        </section>
-                    }
-                </div>
                 @if (sheet()) {
+                    <div class="columns" data-testid="army-picker-columns">
+                        @for (column of columns(); track column) {
+                            <ng-container [ngTemplateOutlet]="columnTpl" [ngTemplateOutletContext]="{ $implicit: column }" />
+                        }
+                    </div>
                     <!-- The HUD's preview card is in the strip above, so the
                          sheet has its own, held between the title and the
                          foot: it never lies over Confirm. -->
                     <app-move-preview />
+                } @else {
+                    <!-- Every card has stops of its own, so no bar is one. The
+                         outer one shows only in a narrow box, where the two
+                         regions are one column. -->
+                    <app-pmd-scroll-shell class="stack" [barStop]="false">
+                        <div class="columns" data-testid="army-picker-columns" appPmdDialogScroll [attr.aria-labelledby]="ids.title">
+                            <ng-container [ngTemplateOutlet]="columnTpl" [ngTemplateOutletContext]="{ $implicit: 'offers' }" />
+                            <app-pmd-scroll-shell class="region" data-region="sides" [barStop]="false">
+                                <div class="scroll" appPmdDialogScroll [attr.aria-labelledby]="sidesLabel()">
+                                    @for (column of sides(); track column) {
+                                        <ng-container [ngTemplateOutlet]="columnTpl" [ngTemplateOutletContext]="{ $implicit: column }" />
+                                    }
+                                </div>
+                            </app-pmd-scroll-shell>
+                        </div>
+                    </app-pmd-scroll-shell>
                 }
             </div>
 
             @if (sheet() && refusal()) {
                 <p class="refusal" data-testid="colosseum-refusal">{{ refusal() }}</p>
             }
-            <div class="foot">
+            <div class="foot" data-move-preview-avoid>
                 <p class="status" role="status" data-testid="army-picker-status">
                     @if (busy()) {
                         {{ 'story.colosseum.picker.busy' | translate }}
@@ -172,6 +180,7 @@ let nextPickerId = 0;
                     }
                 </p>
                 <button type="button"
+                    #confirmButton
                     libGameBtn
                     class="confirm"
                     data-testid="army-picker-confirm"
@@ -181,6 +190,78 @@ let nextPickerId = 0;
                 </button>
             </div>
         </section>
+        </ng-template>
+
+        <!-- One group of cards under its heading. -->
+        <ng-template #columnTpl let-column>
+            <section class="column" [attr.data-column]="column" [attr.aria-labelledby]="columnId(column)">
+                @switch (column) {
+                    @case ('offers') {
+                        @if (sheet()) {
+                            <ng-container [ngTemplateOutlet]="offersTpl" />
+                        } @else {
+                            <app-pmd-scroll-shell data-region="offers" [barStop]="false">
+                                <div class="scroll" appPmdDialogScroll [attr.aria-labelledby]="ids.offers">
+                                    <ng-container [ngTemplateOutlet]="offersTpl" />
+                                </div>
+                            </app-pmd-scroll-shell>
+                        }
+                        <ng-container [ngTemplateOutlet]="ownTpl" />
+                    }
+                    @case ('army') {
+                        <h3 class="column-title" [id]="ids.army">{{ 'story.colosseum.picker.army' | translate }}</h3>
+                        @if (army().length === 0) {
+                            <p class="empty">{{ 'story.colosseum.picker.armyEmpty' | translate }}</p>
+                        } @else {
+                            <ng-container [ngTemplateOutlet]="shownTpl" [ngTemplateOutletContext]="{ $implicit: army() }" />
+                        }
+                    }
+                    @case ('opponent') {
+                        <h3 class="column-title" [id]="ids.opponent">{{ 'story.colosseum.picker.opponent' | translate }}</h3>
+                        <ng-container [ngTemplateOutlet]="shownTpl" [ngTemplateOutletContext]="{ $implicit: view().opponent }" />
+                    }
+                }
+            </section>
+        </ng-template>
+
+        <!-- The offers under their heading. -->
+        <ng-template #offersTpl>
+            <h3 class="column-title" [id]="ids.offers">{{ 'story.colosseum.picker.pickCount' | translate: { count: limit() } }}</h3>
+            <ul class="cards offers" data-testid="army-picker-offers" [style.grid-template-columns]="sheet() ? null : offersGrid">
+                @for (card of offers(); track card.id) {
+                    <li class="card" [attr.data-card]="card.id">
+                        <button type="button"
+                            libGameBtn variant="card"
+                            class="head"
+                            [style.grid-template-columns]="offerColumns"
+                            [attr.aria-pressed]="isPicked(card.id)"
+                            [attr.aria-disabled]="blocked(card.id) || null"
+                            [attr.data-testid]="'army-picker-offer-' + card.id"
+                            (click)="toggle(card.id)">
+                            <ng-container [ngTemplateOutlet]="headTpl" [ngTemplateOutletContext]="{ $implicit: card, offer: true }" />
+                        </button>
+                        <ng-container [ngTemplateOutlet]="movesTpl" [ngTemplateOutletContext]="{ $implicit: card }" />
+                    </li>
+                }
+            </ul>
+        </ng-template>
+
+        <!-- Bring your own, under the offers. -->
+        <ng-template #ownTpl>
+            @if (own(); as mine) {
+                <button type="button"
+                    libGameBtn variant="secondary"
+                    class="bring-own"
+                    data-testid="army-picker-own"
+                    aria-haspopup="dialog"
+                    [attr.aria-disabled]="busy() || null"
+                    (click)="askOwn()">
+                    <span>{{ 'story.colosseum.own.title' | translate }}</span>
+                    @if (mine.count !== null) {
+                        <span class="own-count" data-testid="army-picker-own-count">{{ 'story.colosseum.own.count' | translate: { count: mine.count } }}</span>
+                    }
+                </button>
+            }
         </ng-template>
 
         <!-- Cards to look at, not to pick: the army's and the opponent's. -->
@@ -197,7 +278,7 @@ let nextPickerId = 0;
             </ul>
         </ng-template>
 
-        <ng-template #headTpl let-card>
+        <ng-template #headTpl let-card let-offer="offer">
             <span class="portrait" aria-hidden="true" data-testid="army-picker-portrait">
                 @if (portrait(card); as url) {
                     <img [src]="url" alt="" width="64" height="64" />
@@ -206,8 +287,15 @@ let nextPickerId = 0;
                 }
             </span>
             <span class="who">
-                <span class="species" lang="en">{{ card.fighter.species }}</span>
+                @if (nickname(card); as name) {
+                    <span class="species">{{ name }}</span>
+                } @else {
+                    <span class="species" lang="en">{{ card.fighter.species }}</span>
+                }
                 <span class="tags">
+                    @if (nickname(card)) {
+                        <span class="tag" lang="en">{{ card.fighter.species }}</span>
+                    }
                     <span class="tag" data-testid="army-picker-source">{{ sourceKey(card) | translate }}</span>
                     @if (card.fighter.shiny) {
                         <span class="tag">{{ 'story.colosseum.picker.shiny' | translate }}</span>
@@ -228,15 +316,24 @@ let nextPickerId = 0;
                 }
             </span>
             <span class="num level" data-testid="army-picker-level">{{ 'story.colosseum.picker.level' | translate: { level: card.fighter.level } }}</span>
-            <span class="num count" data-testid="army-picker-count">
-                @if ((card.count ?? 1) > 1) {
-                    {{ 'story.colosseum.picker.count' | translate: { count: card.count } }}
+            @if (!offer) {
+                <span class="num count" data-testid="army-picker-count">
+                    @if ((card.count ?? 1) > 1) {
+                        {{ 'story.colosseum.picker.count' | translate: { count: card.count } }}
+                    }
+                </span>
+            } @else if (fits().get(card.id); as fit) {
+                @if (fit.strong.length > 0) {
+                    <span class="fit strong" data-testid="army-picker-strong">{{ 'story.colosseum.picker.fit.strong' | translate: { foes: names(fit.strong) } }}</span>
                 }
-            </span>
+                @if (fit.weak.length > 0) {
+                    <span class="fit weak" data-testid="army-picker-weak">{{ 'story.colosseum.picker.fit.weak' | translate: { foes: names(fit.weak) } }}</span>
+                }
+            }
         </ng-template>
 
         <ng-template #movesTpl let-card>
-            <ul class="moves" data-move-list [attr.aria-label]="'story.colosseum.picker.moves' | translate: { species: card.fighter.species }">
+            <ul class="moves" data-move-list [attr.aria-label]="'story.colosseum.picker.moves' | translate: { species: nickname(card) ?? card.fighter.species }">
                 @for (move of card.fighter.moves; track $index) {
                     <li>
                         <button type="button"
@@ -255,15 +352,18 @@ let nextPickerId = 0;
     styles: [
         `
             :host {
-                display: block;
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
                 pointer-events: auto;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: #fff;
             }
             .picker {
                 box-sizing: border-box;
-                width: max-content;
-                max-width: 1888px;
+                /* The HUD's box caps it (.picker-wrap): what is over that
+                   scrolls in the body, between the title and Confirm. */
+                min-height: 0;
                 padding: 16px 20px;
                 display: flex;
                 flex-direction: column;
@@ -281,20 +381,47 @@ let nextPickerId = 0;
                 line-height: 1.2;
                 color: var(--pmd-gold, #f8d030);
             }
-            /* A fixed grid: the template is set from the model (fixed px
-               columns), it never wraps, and the row is as wide as the columns. */
-            .columns {
+            .picker:not(.sheet) > * {
+                flex: none;
+            }
+            .picker:not(.sheet) > .body {
+                container: army-picker / inline-size;
+                flex: 0 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+            /* The offers and the side column, one row as tall as the taller
+               of them and never past the body. */
+            .stack {
+                flex: 0 1 auto;
+            }
+            .picker:not(.sheet) .columns {
                 display: grid;
-                grid-auto-flow: column;
-                align-items: start;
+                grid-template-columns: minmax(0, 5fr) minmax(0, 2fr);
+                grid-template-rows: minmax(0, 1fr);
+                column-gap: 20px;
+            }
+            .scroll {
+                display: flex;
+                flex-direction: column;
+                gap: 16px;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+            }
+            .scroll > .column {
+                flex: none;
+            }
+            /* A side card's own row takes no focus, so the walk up to its
+               moves brings the row above them along. */
+            [data-region='sides'] .move {
+                scroll-margin-top: 180px;
             }
             .column {
                 min-width: 0;
                 display: flex;
                 flex-direction: column;
                 gap: 8px;
-                max-height: 560px;
-                overflow-y: auto;
             }
             .column-title {
                 margin: 0;
@@ -313,7 +440,13 @@ let nextPickerId = 0;
                 flex-direction: column;
                 gap: 10px;
             }
+            .picker:not(.sheet) .offers {
+                display: grid;
+                align-items: start;
+                gap: 14px 16px;
+            }
             .card {
+                min-width: 0;
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
@@ -363,6 +496,11 @@ let nextPickerId = 0;
                 text-overflow: ellipsis;
                 font-size: calc(14px * var(--ui-font-scale, 1));
             }
+            /* Wrapped, never run on under the level beside them. */
+            .tags,
+            .types {
+                flex-wrap: wrap;
+            }
             .tags {
                 display: flex;
                 gap: 6px;
@@ -372,6 +510,18 @@ let nextPickerId = 0;
             .types {
                 display: inline-flex;
                 gap: 4px;
+            }
+            /* Under the portrait and the name, the card's whole width. */
+            .fit {
+                grid-column: 1 / -1;
+                margin-top: 4px;
+                overflow-wrap: anywhere;
+            }
+            .fit.strong {
+                color: var(--pmd-ok);
+            }
+            .fit.weak {
+                color: var(--pmd-warn);
             }
             .num {
                 text-align: end;
@@ -393,6 +543,27 @@ let nextPickerId = 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }
+            /* Bring your own stays in sight under the offers: they scroll, not
+               the button (a phone's sheet scrolls everything as one). */
+            .picker:not(.sheet) .columns > .column {
+                min-height: 0;
+            }
+            [data-region='offers'] .scroll {
+                gap: 8px;
+            }
+            .bring-own {
+                flex: none;
+                box-sizing: border-box;
+                width: 100%;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 4px 12px;
+                padding: 8px 12px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
             .empty {
                 margin: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -410,30 +581,29 @@ let nextPickerId = 0;
                 line-height: 1.2;
             }
 
-            /* The band under a portrait phone's canvas (the class docblock).
-               Out of the host, so the font, the color and the pointer are
-               restated; its scale and its text floor are .pmd-band-sheet's
-               (styles.scss). */
-            .picker.sheet {
-                position: fixed;
-                top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
-                right: 0;
-                bottom: 0;
-                left: 0;
-                width: auto;
-                /* A tablet held upright: a 768px band needs no 768px sheet. */
-                max-width: 640px;
-                margin: 0 auto;
-                padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
-                gap: 8px;
-                /* Opaque: it stands over the deck's stick and face buttons. */
-                background: #101830;
-                pointer-events: auto;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                color: #fff;
+            /* A box too narrow for a side column beside three cards. */
+            @container army-picker (max-width: 1400px) {
+                .picker:not(.sheet) .columns {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 16px;
+                    overflow-y: auto;
+                    overscroll-behavior: contain;
+                }
+                .picker:not(.sheet) .region,
+                .picker:not(.sheet) .columns > .column {
+                    flex: none;
+                }
+                .picker:not(.sheet) .species {
+                    white-space: normal;
+                    overflow-wrap: anywhere;
+                }
             }
-            .picker.sheet.away {
-                display: none;
+
+            /* The band under a portrait phone's canvas (the class docblock).
+               The box is colosseum-sheet.scss's, shared with the other panels. */
+            .picker.sheet {
+                gap: 8px;
             }
             .sheet > * {
                 flex: none;
@@ -455,8 +625,6 @@ let nextPickerId = 0;
             }
             .sheet .column {
                 flex: none;
-                max-height: none;
-                overflow: visible;
             }
             .sheet .head {
                 column-gap: 8px;
@@ -466,11 +634,11 @@ let nextPickerId = 0;
             .sheet .species {
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
-            .sheet .tags,
-            .sheet .types {
-                flex-wrap: wrap;
-            }
             .sheet .move {
+                min-height: 44px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+            }
+            .sheet .bring-own {
                 min-height: 44px;
                 font-size: calc(14px * var(--ui-font-scale, 1));
             }
@@ -502,6 +670,8 @@ export class ColosseumArmyPickerComponent {
     readonly army = input<readonly ArmyPickerCard[]>([]);
     /** How many offers make a pick (1 for a recruit). */
     readonly picks = input(1);
+    /** Bring your own, and the one brought; null while the pick has no seat for one. */
+    readonly own = input<ArmyPickerOwn | null>(null);
     /** A save is in flight: nothing can be picked or confirmed. */
     readonly busy = input(false);
 
@@ -514,6 +684,8 @@ export class ColosseumArmyPickerComponent {
 
     /** The offers picked, in the offers' order, when the player confirms. */
     readonly chosen = output<readonly ArmyPickerCard[]>();
+    /** Bring your own was pressed: the HUD opens the roster. */
+    readonly ownRequested = output<void>();
 
     private readonly instance = nextPickerId++;
     protected readonly ids = {
@@ -523,35 +695,65 @@ export class ColosseumArmyPickerComponent {
         opponent: `colosseum-army-picker-${this.instance}-opponent`,
     };
     protected readonly cardColumns = ARMY_PICKER_CARD_COLUMNS;
-    protected readonly gap = ARMY_PICKER_GAP_PX;
+    protected readonly offerColumns = ARMY_PICKER_OFFER_COLUMNS;
+    protected readonly offersGrid = ARMY_PICKER_OFFERS_GRID;
 
     protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
 
-    /** The picks, by card id; a new view starts them over. */
-    protected readonly picked = linkedSignal<ArmyPickerView, readonly string[]>({
-        source: this.view,
-        computation: () => [],
+    /** The card brought from the roster, by identity: a new choice is a new card. */
+    private readonly ownCard = computed(() => this.own()?.card ?? null);
+
+    /** Every card a pick is made from: the run's offers, then the one the player brought. */
+    protected readonly offers = computed<readonly ArmyPickerCard[]>(() => {
+        const card = this.ownCard();
+        return card ? [...this.view().offers, card] : this.view().offers;
     });
 
-    protected readonly limit = computed(() => pickLimit(this.picks(), this.view().offers.length));
+    /**
+     * The picks, by card id. One just brought from the roster arrives picked,
+     * in place of any other; a new view starts them over; and a card that is
+     * gone takes its pick with it.
+     */
+    protected readonly picked = linkedSignal<{ view: ArmyPickerView; card: ArmyPickerCard | null }, readonly string[]>({
+        source: () => ({ view: this.view(), card: this.ownCard() }),
+        computation: ({ view, card }, previous) => {
+            if (card && card !== previous?.source.card) return [card.id];
+            if (!previous || view !== previous.source.view) return [];
+            return previous.value.filter(id => id === card?.id || view.offers.some(offer => offer.id === id));
+        },
+    });
+
+    /** What each offer's card says of the next fight, by card id; nothing while the opponent is not revealed. */
+    protected readonly fits = computed<ReadonlyMap<string, ArmyPickerFit>>(() => {
+        const opponent = this.view().opponent ?? [];
+        return new Map(this.offers().map(card => [card.id, cardFit(card, opponent)]));
+    });
+
+    protected readonly limit = computed(() => pickLimit(this.picks(), this.offers().length));
 
     protected readonly offersKey = computed(() => ARMY_PICKER_OFFERS_KEYS[this.view().mode]);
 
     /** The panel, wherever it is drawn: in place, or the band sheet's pane. */
     readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
-    /** The columns in reading order, which is the DOM's, so focus walks them as they are seen. */
-    protected readonly columns = computed(() => armyPickerColumns(this.sheet(), !!this.view().opponent));
+    private readonly confirmButton = viewChild<ElementRef<HTMLElement>>('confirmButton');
 
-    protected readonly gridColumns = computed(() => (this.sheet() ? null : armyPickerGrid(this.columns().length)));
+    /** The groups in reading order, which is the DOM's, so focus walks them as they are seen. */
+    protected readonly columns = computed(() => armyPickerColumns(!!this.view().opponent));
 
-    protected readonly canConfirm = computed(
+    /** The side column's groups: all but the offers. */
+    protected readonly sides = computed(() => this.columns().filter(column => column !== 'offers'));
+
+    protected readonly sidesLabel = computed(() => this.sides().map(column => this.ids[column]).join(' '));
+
+    /** Every pick is made and nothing is in flight: Confirm would take it. */
+    readonly canConfirm = computed(
         () => !this.busy() && this.limit() > 0 && this.picked().length === this.limit(),
     );
 
     constructor() {
         effect(() => {
-            const cards = [...this.army(), ...this.view().offers, ...(this.view().opponent ?? [])];
+            const cards = [...this.army(), ...this.offers(), ...(this.view().opponent ?? [])];
             void this.art.load(cards.map(cardPortrait));
         });
     }
@@ -568,6 +770,23 @@ export class ColosseumArmyPickerComponent {
         return ARMY_PICKER_SOURCE_KEYS[card.source];
     }
 
+    /** Foes' names as one phrase in the player's language. */
+    protected names(species: readonly string[]): string {
+        return joinNames(species, documentLocale());
+    }
+
+    protected columnId(column: ArmyPickerColumn): string {
+        return this.ids[column];
+    }
+
+    protected nickname(card: ArmyPickerCard): string | null {
+        return cardNickname(card);
+    }
+
+    protected askOwn(): void {
+        if (!this.busy()) this.ownRequested.emit();
+    }
+
     protected isPicked(id: string): boolean {
         return this.picked().includes(id);
     }
@@ -582,16 +801,18 @@ export class ColosseumArmyPickerComponent {
     protected toggle(id: string): void {
         if (this.busy()) return;
         this.picked.set(togglePick(this.picked(), id, this.limit()));
+        // Not on an unpick, nor on a card refused because the picks are full.
+        if (this.isPicked(id) && this.canConfirm()) this.focusConfirm();
+    }
+
+    /** Confirm is outside everything that scrolls, so nothing has to move to show it. */
+    focusConfirm(): void {
+        this.confirmButton()?.nativeElement.focus({ preventScroll: true });
     }
 
     protected confirm(): void {
         if (!this.canConfirm()) return;
         const picked = new Set(this.picked());
-        this.chosen.emit(this.view().offers.filter(card => picked.has(card.id)));
+        this.chosen.emit(this.offers().filter(card => picked.has(card.id)));
     }
-}
-
-/** A fighter's own face: its dex species and its coat. */
-function cardPortrait(card: ArmyPickerCard): PortraitSubject {
-    return portraitOf({ species: cardDexName(card.fighter), shiny: card.fighter.shiny });
 }

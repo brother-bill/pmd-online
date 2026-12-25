@@ -34,8 +34,11 @@ import { DragPage } from '../../../../shared/lib/input/drag-page';
 import { WheelPage } from '../../../../shared/lib/input/wheel-page';
 import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
+import { heldBagRows } from './bag-held-rows';
 import { HudAnnouncerService } from './hud-announcer.service';
 import {
+    HALF_COLUMNS,
+    HALF_PAGE,
     QUICK_SLOT_COLUMNS,
     clampPage,
     focusablePositions,
@@ -126,12 +129,15 @@ import {
         // strip's cross-page moves land here (onStripKeydownCapture).
         '(keydown)': 'settleStripFocus()',
         '[class.slim]': 'slimSlots() !== null',
+        '[class.half]': 'half()',
+        '[class.icons]': 'icons()',
     },
     template: `
         <div
             #strip
             class="strip"
             data-hud-obstacle
+            data-screen-notice-avoid
             data-hud-group="items"
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
@@ -253,6 +259,7 @@ import {
                 variant="secondary"
                 class="sys menu"
                 libRovingToolbarItem
+                [libTooltip]="icons() ? t('dungeon.hud.items.menu') : ''" libTooltipPosition="above" libTooltipPassEscape
                 (mousedown)="$event.preventDefault()"
                 (click)="openMenu.emit()">
                 <app-hud-icon class="glyph" name="menu" />
@@ -357,6 +364,11 @@ import {
                 grid-template-columns: repeat(4, var(--quick-slot-size));
                 grid-auto-rows: var(--quick-slot-size);
                 gap: 6px;
+            }
+
+            /* Half the slots a page (hud-fit.ts), two by two */
+            :host(.half) .slots {
+                grid-template-columns: repeat(2, var(--quick-slot-size));
             }
 
             .slot {
@@ -485,6 +497,22 @@ import {
 
             .bag .glyph {
                 color: var(--pmd-gold);
+            }
+
+            /* Bag and Menu as their icons (hud-fit.ts): the words stay their
+               names, out of sight. */
+            :host(.icons) .sys {
+                min-width: 54px;
+                justify-content: center;
+            }
+
+            :host(.icons) .label {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
             }
 
             /* Nothing to open (owner 2026-11-03: "it should be greyed out
@@ -705,6 +733,13 @@ export class DungeonQuickItemsComponent {
     /** A phone held upright: a page is one row of four (doc 69 §7). */
     protected readonly phoneRowShown = computed(() => this.layout.phone() && this.layout.portrait());
 
+    /** A bar short of room (`hudBarStep`): a page is four cells, two by two. */
+    readonly half = input(false);
+    /** A bar shorter still: Bag and Menu are their icons. */
+    readonly icons = input(false);
+    /** Four cells to a page, in either shape. */
+    private readonly fourShown = computed(() => this.phoneRowShown() || this.half());
+
     /**
      * The slim row of a touch phone on its side (doc 69 §7): how many quick
      * slots, from the first, there is room for beside the moves. Null
@@ -718,9 +753,9 @@ export class DungeonQuickItemsComponent {
         return slim ? this.cells().slice(slim).filter(cell => cell.kind !== 'empty').length : 0;
     });
 
-    /** "R +4" while the touch deck and its R are up; a pad prints its own button. */
+    /** "R +4" while the touch deck and its R are up; hidden, or on a pad, the pad's own button. */
     protected slimMoreMark(): string {
-        const r = touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch())
+        const r = touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch(), this.uiSettings.touchButtonsHidden())
             ? 'R'
             : this.inputDevice.padGlyph(LibGamepadButton.RT);
         return `${r} +${this.slimMore()}`;
@@ -730,7 +765,7 @@ export class DungeonQuickItemsComponent {
     readonly pages = computed((): StripPage[] => {
         const slim = this.slimSlots();
         if (slim !== null) return [{ kind: 'quick', cells: stripPages(this.cells(), [], QUICK_SLOT_COUNT)[0].cells.slice(0, slim) }];
-        return stripPages(this.cells(), this.rest(), this.phoneRowShown() ? QUICK_SLOT_COLUMNS : QUICK_SLOT_COUNT);
+        return stripPages(this.cells(), this.rest(), this.fourShown() ? HALF_PAGE : QUICK_SLOT_COUNT);
     });
 
     readonly pageCount = computed(() => this.pages().length);
@@ -741,12 +776,12 @@ export class DungeonQuickItemsComponent {
      * the slots again. The HUD mounts with each floor, so a floor starts on
      * them too.
      */
-    private readonly pageAsked = signal({ page: 0, row: false });
+    private readonly pageAsked = signal({ page: 0, four: false });
 
     /** The page on show (0-based), held in range as the bag shrinks. */
     readonly page = computed(() => {
         const asked = this.pageAsked();
-        return asked.row === this.phoneRowShown() ? clampPage(asked.page, this.pageCount()) : 0;
+        return asked.four === this.fourShown() ? clampPage(asked.page, this.pageCount()) : 0;
     });
 
     /** The cells of the page on show. */
@@ -771,8 +806,11 @@ export class DungeonQuickItemsComponent {
         this.store.inventory().reduce((sum, stack) => sum + Math.max(0, stack.count), 0),
     );
 
-    /** Nothing in the bag: Bag is disabled rather than opening the main menu. */
-    readonly bagEmpty = computed(() => this.store.inventory().length === 0);
+    /**
+     * Nothing for the Items page to list, neither a stack nor an item the
+     * team holds: Bag is disabled rather than opening the main menu.
+     */
+    readonly bagEmpty = computed(() => this.store.inventory().length === 0 && heldBagRows(this.store).length === 0);
 
     /** Bag, unless it is empty (the button is disabled then; a key cannot get round it). */
     pressBag(): void {
@@ -865,7 +903,7 @@ export class DungeonQuickItemsComponent {
 
     /** Show page `page` and say so, once ("Rest of the bag, page 2 of 3"). */
     private showPage(page: number): void {
-        this.pageAsked.set({ page, row: this.phoneRowShown() });
+        this.pageAsked.set({ page, four: this.fourShown() });
         this.announcer.announce(this.pageName(page));
     }
 
@@ -904,7 +942,7 @@ export class DungeonQuickItemsComponent {
         const move = stripMove(event.key, { page: this.page(), at }, this.pages().map(focusablePositions), {
             forward: rtl ? 'ArrowLeft' : 'ArrowRight',
             backward: rtl ? 'ArrowRight' : 'ArrowLeft',
-        });
+        }, this.half() ? HALF_COLUMNS : QUICK_SLOT_COLUMNS);
         if (move === null) return;
         event.preventDefault();
         if (move === 'stay') return;

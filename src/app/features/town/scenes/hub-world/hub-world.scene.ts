@@ -205,7 +205,9 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import {
     peerSpriteIdentity,
     peerSpriteVariant,
+    spriteVariantFor,
 } from '../../../../shared/lib/sprites/sprite-variant';
+import { portraitCoatKey, portraitCoatOf } from '../../../../shared/lib/portraits/portrait-face';
 import { getPMDSpriteInfo, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
@@ -365,13 +367,14 @@ import type { StoryScript } from '../../../story/lib/story-script';
 import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../../../core/services/database/database.service';
-import { parkedRunPoke } from '../../../../core/services/save/sos-wallet';
+import { parkedRunPoke, sosPokeAtStake } from '../../../../core/services/save/sos-wallet';
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
-import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../../../dungeon/services/rescue.service';
+import { RescueService, rescueCodeFrom, rescueJobToMission } from '../../../dungeon/services/rescue.service';
 import { rescueRewardGone } from '../../../dungeon/lib/rescue-reward/rescue-reward-gone';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
+import { SosWalletReturnService } from '../../../dungeon/services/sos-wallet-return.service';
 import { LayoutSeedService, type LayoutSeedRefusal } from '../../../dungeon/services/layout-seed.service';
 import { SeededAttemptsService } from '../../../dungeon/services/seeded-attempts.service';
 import { offlineSeeds, runSeedsOf, type RunSeeds } from '../../../../shared/lib/run-seeds/run-seeds';
@@ -400,11 +403,11 @@ import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/genera
 import type { SeededResultData } from '../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily-cycle/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../../shared/config/town/daily-visitor';
-import type { Mission } from '@singularity/pmd-contracts';
 import { peerFacing, townPose } from '../../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { followRunIn, TownRunFollow } from '../district/town-run-follow';
 import { setOutIn } from './set-out-handoff';
+import { carriedClaims, carriedRescues, startCarriedRescues, unstartedClaims } from './carried-rescue-start';
 import { mountNoticeBoard, preloadNoticeBoard } from '../../../../core/scenes/district-kit/notice-board-prop';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { GateStepInLatch, gateStepInZone } from './gate-step-in';
@@ -419,7 +422,8 @@ interface ClaimedRescueSeed {
      * code nothing answered for is the refusal instead.
      */
     seeds: RunSeeds | LayoutSeedRefusal;
-    startJobId: number | null;
+    /** The claims to signal set-out for, or null when the board was not read (a code rescue). */
+    startJobIds: number[] | null;
     rewardGone: boolean;
     job: RescueJob | null;
 }
@@ -554,6 +558,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly gifts = inject(GiftService);
     private readonly rescueCodes = inject(RescueCodeService);
+    private readonly sosWallet = inject(SosWalletReturnService);
     /** Salted layout seeds for a fresh expedition and a code rescue (doc 87 §9.2). */
     private readonly layoutSeeds = inject(LayoutSeedService);
     private readonly seededAttempts = inject(SeededAttemptsService);
@@ -3104,7 +3109,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 }
                 // One snapshot per presence report: lastSeen is the receive
                 // time over a party link, the relay tick's over the world.
-                // A jump wider than a walk is a warp (station exit, scene
+                // A move no sprint explains is a warp (station exit, scene
                 // staging) and the track snaps instead of gliding.
                 const fresh = peer.lastSeen !== existing.lastSeen;
                 if (fresh) {
@@ -3869,11 +3874,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             const habitat = habitatOf(recruit.species);
             const camp = String(this.trans.instant(friendAreaNameKey(habitat)));
             const leader = await this.save.getLeader();
+            // Its own face: its coat, and its form's portrait.
+            const coat = portraitCoatOf(spriteVariantFor(recruit));
             const speaker = {
                 dexNo: recruit.dexNo,
                 name: this.storyState.speciesName(recruit.species),
                 emotion: 'Worried',
-                ...(recruit.shiny ? { variant: { shiny: true } } : {}),
+                ...(portraitCoatKey(coat) ? { variant: coat } : {}),
             };
             const params = {
                 name: recruit.species,
@@ -5220,9 +5227,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             if (!alive()) return;
             const rows: ExpeditionRow[] = [];
             const sosOpen = states.some(state => state.status === 'awaiting-rescue');
-            if (sosOpen) {
-                // A wallet still on its way into an SOS goes the rest of the
-                // way, and the rows are read again with it (`save/sos-wallet.ts`).
+            if (sosOpen || states.some(state => state.walletAtCollapse)) {
+                // A wallet still on its way into an SOS, or out of a run,
+                // goes the rest of the way, and the rows are read again with
+                // it, so each names what it holds (`save/sos-wallet.ts`).
                 await this.save.holdSosWallets(() => this.auth.accountVersion === account);
                 if (!alive()) return;
                 states = await this.db.listRunStates();
@@ -5492,7 +5500,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
         if (job?.status === 'rescued') {
             // The wallet stays with the run until the player resumes it
-            // (owner 2026-12-23, `handBackSosWallet`).
+            // (owner 2026-12-23, `SosWalletReturnService`).
             return 'rescued';
         }
         if (!job && state.rescueJobId != null) {
@@ -5508,9 +5516,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const withdrawn = job?.status === 'cancelled';
         const say = (key: string, params?: Record<string, string>) => this.storyText(key, params);
         const offered = state.rescueRewardItem ? this.itemText(state.rescueRewardItem) : null;
+        const lost = sosPokeAtStake(state);
+        const body = lost > 0
+            ? say(withdrawn ? 'story.rescue.ended.withdrawn-body-held' : 'story.rescue.ended.expired-body-held', { money: String(lost) })
+            : say(withdrawn ? 'story.rescue.ended.withdrawn-body' : 'story.rescue.ended.expired-body');
         await this.dialogService.confirm({
             title: say(withdrawn ? 'story.rescue.ended.withdrawn-title' : 'story.rescue.ended.expired-title'),
-            body: say(withdrawn ? 'story.rescue.ended.withdrawn-body' : 'story.rescue.ended.expired-body') +
+            body: body +
                 (offered ? ` ${say('story.rescue.ended.offer-back', { item: offered })}` : ''),
             confirmLabel: say('story.rescue.ended.ok'),
             cancelLabel: say('story.rescue.ended.close'),
@@ -5617,20 +5629,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
-    /**
-     * Going back into a run that holds the wallet (owner 2026-12-23): the
-     * purse goes to the bank and the held Poké is the purse again, before
-     * anything of the run starts (`SaveService.resumeSosWallet`). False when
-     * the save changed hands, and then the run is not entered.
-     */
-    private async handBackSosWallet(state: PmdRunState): Promise<boolean> {
-        const account = this.auth.accountVersion;
-        return (await this.save.resumeSosWallet(state, () => this.auth.accountVersion === account)) !== null;
-    }
-
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
-        if (state.walletAtCollapse && !(await this.handBackSosWallet(state))) return;
+        if (state.walletAtCollapse && !(await this.sosWallet.handBack(state))) return;
         // An all-clear code thaws the run back to `active` rather than
         // leaving a job row to say so, wherever it is resumed from (this
         // board or the gate): it comes back rested all the same.
@@ -5664,7 +5665,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // carries it so every member walks the same floors (doc 71 §16.1).
         if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor, descentBeat }, { parked: state });
         else await this.settleFloorBoosts({ parked: state });
+        this.signalCarriedRescues(def.id);
         void this.changeScene();
+    }
+
+    /** Tell the board we set out on the rescues carried into this dungeon; the run never waits on it. */
+    private signalCarriedRescues(dungeonId: string): void {
+        void startCarriedRescues({ save: this.save, rescue: this.rescue }, dungeonId).catch(this.crashReports.reportRejection('hub/rescue-start'));
     }
 
     // ─── the dungeon gate (doc 08 §1, doc 41) ───
@@ -6033,7 +6040,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
         // Our own run, rescued by a code and rejoined through the party: the
         // same way back in as the board's Resume.
-        if (ownRun?.parked.walletAtCollapse && !(await this.handBackSosWallet(ownRun.parked))) return 'stayed';
+        if (ownRun?.parked.walletAtCollapse && !(await this.sosWallet.handBack(ownRun.parked))) return 'stayed';
         this.closeGateUi();
         if (payload.dungeonId === PIT_ID) {
             this.run.startPitRun(payload.runSeed);
@@ -6079,6 +6086,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             // No copy of our own: the floor is as short as the party's all the same.
             if (payload.floorTaken) this.run.setFloorTaken(payload.floor ?? 1, payload.floorTaken);
         }
+        // Its mini boss is down for whoever comes in, a parked copy of our own or none
+        if (payload.miniBossDown && payload.floor) this.run.noteBossTaken(payload.floor);
         // The starter-negotiated union is authoritative. The old missions
         // field remains a mixed-build bridge for a starter predating plans.
         this.run.setMissionPlan(payload.missionPlan ?? null);
@@ -6109,10 +6118,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
         if (inProgress) this.run.setJoiningInProgress();
+        // The party is in the boss arena: that is the floor to stand on, never
+        // a generated one of its number (player report 2026-12-24). Read after
+        // the story word, which decides how many floors the run has. A party
+        // on a build that does not say so is read off the number.
+        if (payload.arena || (inProgress && payload.floor && this.run.isArenaFloor(payload.floor))) this.run.arriveInArena();
         await descentSettled;
         // A dungeon that fails to load treats a follower as the Rest door does
         // (`dungeon-load-recovery.ts`): its run stays saved, never merged.
         this.run.markFollowingParty();
+        // The Pit, a raid and a story run are nobody's SOS dungeon.
+        if (def) this.signalCarriedRescues(def.id);
         void this.changeScene();
         return null;
     }
@@ -6249,13 +6265,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // by the run start as it is.
         const seeds = rescueSeed ?? (this.run.hasPinnedSeed() ? undefined : await this.layoutSeeds.takeFresh());
         this.run.startRun(def, seeds);
-        // Setting out on a board rescue we hold the live claim on: the server
-        // moves its deadline from the start-by time to the claim's cap, and
-        // the poster's board reads "on the way". Once per claim (a claim
-        // already started says so in `startedAt`); the run never waits on
-        // it, and an api-time without the route (404) is simply ignored.
-        if (rescue?.startJobId != null) {
-            void this.rescue.start(rescue.startJobId).catch(this.crashReports.reportRejection('hub/rescue-start'));
+        // Setting out on the board rescues carried here, off the board read
+        // above. Once per claim (a claim already started says so in
+        // `startedAt`); the run never waits on it, and an api-time without
+        // the route (404) is simply ignored. A run on an SOS code read no
+        // board, so the claims carried beside it are looked up behind it.
+        if (rescue?.startJobIds) {
+            for (const id of rescue.startJobIds) {
+                void this.rescue.start(id).catch(this.crashReports.reportRejection('hub/rescue-start'));
+            }
+        } else if (rescue) {
+            this.signalCarriedRescues(def.id);
         }
         // The campaign's run of an Act 4 dungeon is a capped story descent
         // (doc 68 §3.9, `story-descents.config.ts`); free play is the full
@@ -6352,8 +6372,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * Seed of my claimed rescue job in this dungeon, if I carry its mission,
-     * and the job to signal set-out for (`startJobId`): only a board job
-     * whose live claim is mine and has not started yet.
+     * and the jobs to signal set-out for (`startJobIds`): every board job
+     * carried here whose live claim is mine and has not started yet.
      *
      * `rewardGone` says the carried mission still promises a reward item
      * the job just read has already paid out (`rewardClaimed`, a shared SOS
@@ -6375,17 +6395,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 // An offline code is its own layout seed; a salted one asks
                 // the server for it, the one request a code rescue makes.
                 const seeds = await this.layoutSeeds.resolveCode({ seed: reading.seed, offline: reading.code.offline });
-                return { seeds, startJobId: null, rewardGone: false, job: null };
+                return { seeds, startJobIds: null, rewardGone: false, job: null };
             }
         }
-        const carriedMissions = new Map<number, Mission>();
-        for (const m of missions) {
-            const mission = m.missionJson as unknown as Mission;
-            if (m.status !== 'accepted' || mission.dungeonId !== dungeonId) continue;
-            const id = rescueJobIdFrom(m.id);
-            if (id !== null) carriedMissions.set(id, mission);
-        }
-        const carried = new Set(carriedMissions.keys());
+        const carried = carriedRescues(missions, dungeonId);
         if (carried.size === 0) return null;
         // Both reads are HTTP on the live square: the gathering line says
         // so if they take a while (doc 66 §4).
@@ -6394,16 +6407,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // claimer as it reopens the job), but the job is usually still on the
         // board, and its seed is the fallen run's all the same. Reaching the
         // marker then offers the claim again (`offerRescueReclaim`).
-        const claimed = mine.find(j => j.status === 'claimed' && j.dungeonId === dungeonId);
-        const job = claimed ?? (await this.gatheringLine.during(this.rescue.listOpen())).find(j => carried.has(j.id));
+        // With several carried, the first `mine` answers is the one played.
+        const job = carriedClaims(mine, carried)[0] ?? (await this.gatheringLine.during(this.rescue.listOpen())).find(j => carried.has(j.id));
         if (!job) return null;
         const seed = Number(job.seed);
         if (!Number.isFinite(seed)) return null;
-        const startJobId = claimed && carried.has(claimed.id) && !claimed.startedAt ? claimed.id : null;
-        const rewardGone = rescueRewardGone(carriedMissions.get(job.id), job);
+        const startJobIds = unstartedClaims(mine, carried);
+        const rewardGone = rescueRewardGone(carried.get(job.id), job);
         // The job's seed is the fallen run's LAYOUT seed: the floors with no
         // public seed to go with them, so the run plays it offline.
-        return { seeds: offlineSeeds(seed), startJobId, rewardGone, job };
+        return { seeds: offlineSeeds(seed), startJobIds, rewardGone, job };
     }
 
     /**

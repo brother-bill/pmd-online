@@ -217,6 +217,10 @@ Once new assets are on the CDN, from `apps/pmd-online/`:
 # Rewrites src/app/shared/config/sprite-coverage.ts from a live CDN audit
 pnpm sync:sprite-coverage
 
+# Rewrites src/app/shared/config/shadow-sizes.generated.ts (each sprite's
+# ShadowSize, and the very large ones)
+pnpm sync:shadow-sizes
+
 # Spawn pools exclude sprite-less species — regenerate whenever coverage changes.
 # It ends by laying the hand edits (dungeon-spawn-overrides.ts) back on top, and
 # names any that no longer fit (design doc 02 §5.1)
@@ -231,6 +235,9 @@ pnpm generate:portrait-forms
 # the core animations each one lacks. src/app/sprite-sets.spec.ts then checks
 # that every gift, spawn, recruit and starter species draws a complete sprite,
 # and lists the gaps it knows of; art that closes one drops its row there.
+# Which directions a core sheet lacks is read off its picture and atlas (about
+# 18,000 sheets, a minute), never off the manifest's available_directions,
+# which leaves out rows that are drawn (sheet-directions.ts)
 # It also rewrites src/app/shared/lib/pokemon-data/altcolor-looks.generated.ts
 # from that fixture: each species' SpriteCollab recolors (rule class `look`:
 # `Altcolor`, `Original`), the looks Chansey's desk offers
@@ -250,7 +257,8 @@ pnpm validate:content && pnpm audit:sprites && pnpm test
 
 Notes:
 - `sprite-coverage.ts` is generated — don't hand-edit the set.
-- Species in the missing set render as Substitute "?" (0000);
+- Species in the missing set render as the Substitute doll, `sprites/0000/0001/`
+  (`substitute-doll.ts`; the base coat of `0000` is a test drawing, never shown);
   `pnpm validate:content` warns which main-quest bosses are affected.
 - Portraits are NOT sprites: every dex 1..1025 has a portrait set, the 45
   sprite-less ones included. Portraits resolve by dex number and forme

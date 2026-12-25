@@ -15,6 +15,10 @@ import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { DungeonScene } from '../../../dungeon/scenes/dungeon.scene';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
+import { SosWalletReturnService } from '../../../dungeon/services/sos-wallet-return.service';
+import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
+import { enInstant } from '../../../../../testing/en-pack';
+import { TranslationService } from '@singularity/ngx-utils';
 import { RescueService } from '../../../dungeon/services/rescue.service';
 import type { ExpeditionBoardResult, ExpeditionRow } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { HubWorldScene } from './hub-world.scene';
@@ -53,11 +57,14 @@ async function harness(job: { status: string } | null = null) {
             { provide: DatabaseService, useValue: db },
             { provide: PmdAuthService, useValue: { accountVersion: 1, isSignedIn: () => false } },
             { provide: RescueService, useValue: { listMine, cancel: vi.fn(async () => null) } },
+            { provide: TranslationService, useValue: { instant: enInstant } },
         ],
     });
     const save = TestBed.inject(SaveService);
     const run = TestBed.inject(DungeonRunService);
     const codes = TestBed.inject(RescueCodeService);
+    const sosWallet = TestBed.inject(SosWalletReturnService);
+    const notices = TestBed.inject(ScreenNoticeService);
     await save.updateProfile({ money: 200, bankMoney: 700, storyFlags: {} });
 
     const poke = async () => {
@@ -72,7 +79,7 @@ async function harness(job: { status: string } | null = null) {
     const rowsShown: ExpeditionRow[][] = [];
     const confirm = vi.fn(async (_prompt: { note?: string; body?: string }) => true);
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
-        db, save, run, hubVisitId: 1, auth: { accountVersion: 1 }, scene: { isActive: () => true },
+        db, save, run, sosWallet, hubVisitId: 1, auth: { accountVersion: 1 }, scene: { isActive: () => true },
         awaitRejoinFollow: async () => undefined, rescueOffers: { reconcile: async () => undefined },
         rescue: { listMine }, rescueThanks: { offer: note('thank-you') }, crashReports: { reportRejection: () => () => undefined },
         session: { isActive: () => false }, settleFloorBoosts: async () => undefined, closeGateUi: vi.fn(),
@@ -89,7 +96,7 @@ async function harness(job: { status: string } | null = null) {
         },
     });
     const dungeon = Object.assign(Object.create(DungeonScene.prototype) as object, {
-        db, saveService: save, auth: { accountVersion: 1 }, crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
+        db, saveService: save, sosWallet, auth: { accountVersion: 1 }, crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         run: {
             hasResume: () => false, isActive: () => true, isDojo: () => false, isPit: () => false, raidWeekKey: () => null, isRaid: () => false,
             dungeon: () => DUNGEON, runSeed: () => SEED, isFollowingParty: () => false, resumeSaved: vi.fn(),
@@ -107,6 +114,8 @@ async function harness(job: { status: string } | null = null) {
     await save.earnMoney(50);
 
     return {
+        /** The notice on screen, or nothing. */
+        said: () => notices.current()?.text,
         db, save, run, poke, row, seen, rowsShown, confirm, dungeon, listMine,
         sayStory: (hub as unknown as { sayStory: ReturnType<typeof vi.fn> }).sayStory,
         /** Stand in the square with the expedition board open, and answer it. */
@@ -148,12 +157,38 @@ describe('a run holding the wallet, through the square and the dungeon door (doc
         await vi.waitFor(() => expect(h.seen).toHaveLength(2));
         expect(h.seen).toEqual([['thank-you', 50, 700, 200], ['into the dungeon', 200, 750, 0]]);
         expect(h.armed()).toBe(true);
+        expect(h.said()).toBe('Your 50 Poké from town is safe in the Persian Bank. The 200 Poké your team went down with is back in your purse.');
+    });
+
+    it('S06 with nothing in the purse nothing is banked, and nothing is said', async () => {
+        const h = await harness({ status: 'rescued' });
+        await h.save.updateProfile({ money: 0 });
+        await h.resume(await h.row());
+        await vi.waitFor(() => expect(h.seen).toEqual([['into the dungeon', 200, 700, 0]]));
+        expect(h.said()).toBeUndefined();
+    });
+
+    it('names all the run went down with, what it found included, as the board and the SOS window do', async () => {
+        const h = await harness({ status: 'rescued' });
+        await h.resume({ ...await h.row(), money: 30 });
+        expect(h.said()).toContain('The 230 Poké your team went down with');
+    });
+
+    it('S21 a wallet that came out just before the tab closed is not on the board as held', async () => {
+        const h = await harness();
+        await h.allClear();
+        const settle = vi.spyOn(h.db, 'setFrozenWallet').mockRejectedValueOnce(new Error('tab closed'));
+        await expect(h.save.resumeSosWallet(await h.row(), () => true)).rejects.toThrow('tab closed');
+        settle.mockRestore();
+        expect(await h.poke()).toEqual([200, 750, 200]);
+        await h.board(() => undefined);
+        expect(h.rowsShown[0][0].state.walletAtCollapse).toBe(0);
     });
 
     it.each([['cancelled', 'withdrawn'], ['expired', 'expired']])('S09 an SOS that comes back %s from the board takes the held Poké and no other', async (status, word) => {
         const h = await harness({ status });
         await h.board(() => undefined);
-        expect(h.confirm.mock.calls[0][0].body).toContain(`story.rescue.ended.${word}-body`);
+        expect(h.confirm.mock.calls[0][0].body).toBe(`story.rescue.ended.${word}-body-held:200`);
         expect(await h.poke()).toEqual([50, 700, 0]);
         expect(await h.db.getRunState(DUNGEON.id)).toBeNull();
     });
@@ -213,6 +248,7 @@ describe('a run holding the wallet, through the square and the dungeon door (doc
         await h.allClear();
         expect(await h.follow(SEED)).toBeNull();
         expect(h.confirm).not.toHaveBeenCalled();
+        expect(h.said()).toContain('Your 50 Poké from town');
         expect(await h.poke()).toEqual([200, 750, 0]);
         expect(h.armed()).toBe(true);
     });
@@ -221,6 +257,7 @@ describe('a run holding the wallet, through the square and the dungeon door (doc
         const h = await harness();
         await h.allClear();
         await h.entry();
+        expect(h.said()).toContain('Your 50 Poké from town');
         expect(h.dungeon.run['resumeSaved']).toHaveBeenCalledOnce();
         expect(await h.poke()).toEqual([200, 750, 0]);
     });
@@ -231,7 +268,20 @@ describe('a run holding the wallet, through the square and the dungeon door (doc
         vi.spyOn(h.save, 'resumeSosWallet').mockResolvedValueOnce(null);
         await h.resume(await h.row());
         expect(h.seen).toEqual([]);
+        expect(h.said()).toBeUndefined();
         expect(h.armed()).toBe(false);
+        expect(await h.poke()).toEqual([50, 700, 200]);
+    });
+
+    it('S24 nor through the dungeon door: the run is not armed, and the door says so', async () => {
+        const h = await harness();
+        await h.allClear();
+        const before = await h.row();
+        vi.spyOn(h.save, 'resumeSosWallet').mockResolvedValueOnce(null);
+        expect(await h.entry()).toBe('refused');
+        expect(h.dungeon.run['resumeSaved']).not.toHaveBeenCalled();
+        expect(h.said()).toBeUndefined();
+        expect(await h.row()).toEqual(before);
         expect(await h.poke()).toEqual([50, 700, 200]);
     });
 

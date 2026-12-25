@@ -11,6 +11,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { runItemRows, runItemRowsBeyond } from '../../../shared/lib/items/run-item-rows';
 import { readBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
+import { recruitAsksOf } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import {
@@ -100,6 +101,76 @@ export function parkedRunItemsFlag(row: Pick<PmdRunState, 'dungeonId' | 'updated
 }
 
 /**
+ * How a parked row's bag is coming home. `round` is set for a run that was
+ * played to its end (`SaveService.settleRunBag`, `run-loot-round.ts`): its row
+ * holds the bag exactly as it comes home, and what has no room is owed under
+ * the run. Null for a parked run ended from town (`returnParkedItems`).
+ */
+export interface BagWayHome {
+    readonly to: 'bag' | 'storage';
+    readonly round: number | null;
+}
+
+const HOMEWARD_PREFIX = 'parked.home.';
+
+/**
+ * The story flag that says a parked row's bag has started for home, written
+ * before the first copy moves. From then on the row is not a run to go back
+ * to: some of its bag may be home already, and a resume would bring that home
+ * a second time. All that is left is to finish it
+ * (`SaveService.finishBagReturns`). At most 90 characters.
+ */
+export function bagHomewardFlag(row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>, way: BagWayHome): string {
+    return `${HOMEWARD_PREFIX}${way.to}.${suspendedRunKey(row)}${way.round === null ? '' : `#${way.round}`}`;
+}
+
+type Flags = Readonly<Record<string, boolean>>;
+
+/** This row's flags of `bagHomewardFlag`. */
+function homewardFlags(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): { flag: string; way: BagWayHome }[] {
+    return (['bag', 'storage'] as const).flatMap(to => {
+        const plain = bagHomewardFlag(row, { to, round: null });
+        return Object.keys(flags).filter(flag => flags[flag] && (flag === plain || flag.startsWith(`${plain}#`)))
+            .map(flag => ({ flag, way: { to, round: flag === plain ? null : Number(flag.slice(plain.length + 1)) } }));
+    });
+}
+
+/** How this row's bag is on its way home, or null when the row is still a run. */
+export function bagWayHome(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): BagWayHome | null {
+    const [begun] = homewardFlags(flags, row);
+    if (begun) return begun.way;
+    // All of it is home, and only the row's delete is left
+    return flags[parkedRunItemsFlag(row)] ? { to: 'bag', round: null } : null;
+}
+
+/**
+ * The flags with this row's bag on its way. An activity has one row at a
+ * time, so what an earlier row of it left behind goes in the same write.
+ */
+export function withBagHomeward(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>, way: BagWayHome): Record<string, boolean> {
+    const stale = new Set<string>();
+    for (const flag of Object.keys(flags)) {
+        const key = /^parked\.home\.(?:bag|storage)\.(.+?)(#\d+)?$/.exec(flag);
+        if (!key?.[1].startsWith(`${row.dungeonId}@`)) continue;
+        stale.add(flag);
+        if (key[2]) stale.add(`parked.items.${key[1]}`);
+    }
+    return { ...Object.fromEntries(Object.entries(flags).filter(([flag]) => !stale.has(flag))), [bagHomewardFlag(row, way)]: true };
+}
+
+/** The flags once all of this row's bag is home. A played run's row stays marked until it is deleted (`withoutBagReturn`). */
+export function withBagHome(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): Record<string, boolean> {
+    const done = new Set(homewardFlags(flags, row).filter(({ way }) => way.round === null).map(({ flag }) => flag));
+    return { ...Object.fromEntries(Object.entries(flags).filter(([flag]) => !done.has(flag))), [parkedRunItemsFlag(row)]: true };
+}
+
+/** The flags once a played run's row is deleted: every run ends, so nothing of its return may pile up. */
+export function withoutBagReturn(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): Record<string, boolean> {
+    const mine = new Set([parkedRunItemsFlag(row), ...homewardFlags(flags, row).map(({ flag }) => flag)]);
+    return Object.fromEntries(Object.entries(flags).filter(([flag]) => !mine.has(flag)));
+}
+
+/**
  * The parked runs a same-account restore leaves on the device, out of the
  * rows it holds now: every keepable run (`isKeepableSuspendedRun`) except one
  * the server has already been told about (`accepted`, by `suspendedRunKey`),
@@ -143,6 +214,14 @@ export function suspendedRunNote(row: PmdRunState, keptOnCloudChoice: boolean, e
 
 /** The RxDB row id is the activity id, and the run-state schema bounds it. */
 const PARKED_ID_MAX = 32;
+
+/**
+ * The deepest floor a carried run reads at, the run-state schema's own bound
+ * on a floor (`bossTakenFloor`). The Pit has no last floor. This is not the
+ * wire's `RUN_LOADOUT_LIMITS.maxFloor`: the server never reads the blob's
+ * `suspendedRuns`, and a row left out here is a run and its bag lost.
+ */
+export const PARKED_FLOOR_MAX = 100_000;
 
 // ── In the save blob (`PmdSaveBlob.suspendedRuns`, job 9023) ────────────────
 
@@ -285,7 +364,7 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         return null;
     }
     const runSeed = finite(value['runSeed']);
-    const floorNumber = wholeIn(value['floorNumber'], 1, RUN_LOADOUT_LIMITS.maxFloor);
+    const floorNumber = wholeIn(value['floorNumber'], 1, PARKED_FLOOR_MAX);
     const belly = finite(value['belly']);
     const inventory = inventoryOf(value['inventory']);
     const updatedAt = value['updatedAt'];
@@ -321,7 +400,8 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('storyGuest', storyGuestOf(value['storyGuest'])),
         ...optional('coatSalt', wholeIn(value['coatSalt'], 1, 0x7fffffff)),
         ...optional('coatsTaken', coatsTakenOf(value['coatsTaken'])),
-        ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, 100000)),
+        ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
+        ...optional('recruitAsks', recruitAsksOf(value['recruitAsks'])),
         updatedAt,
     };
 }
@@ -420,6 +500,7 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         coatSalt: row.coatSalt,
         coatsTaken: row.coatsTaken,
         bossTakenFloor: row.bossTakenFloor,
+        recruitAsks: row.recruitAsks,
     };
     // The shinies knocked out on the floor are the floor's, as its loot is.
     const { lootedTiles: _tiles, trapUses: _traps, coatsTaken: _taken, ...floorless } = whole;
@@ -455,6 +536,7 @@ type ParkedRunDetail = Partial<
         | 'coatSalt'
         | 'coatsTaken'
         | 'bossTakenFloor'
+        | 'recruitAsks'
     >
 >;
 
@@ -509,7 +591,8 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         // A record with no seed of its own rebuilds other floors: their coats are new too.
         ...optional('coatSalt', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['coatSalt'], 1, 0x7fffffff)),
         ...optional('coatsTaken', finite(detail['runSeed']) === undefined ? undefined : coatsTakenOf(detail['coatsTaken'])),
-        ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, 100000)),
+        ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
+        ...optional('recruitAsks', finite(detail['runSeed']) === undefined ? undefined : recruitAsksOf(detail['recruitAsks'])),
     };
 }
 

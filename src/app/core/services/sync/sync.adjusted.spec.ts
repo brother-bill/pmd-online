@@ -95,6 +95,7 @@ describe('SyncService — a push stored clamped (adjusted)', () => {
                         getStorage: async () => state.storage ?? [],
                         getMissions: async () => state.missions ?? [],
                         getSyncExtra: async () => undefined,
+                        finishBagReturns: async () => false,
                         isFreshInstall: async () => false,
                         dropAwayElsewhere: async () => [],
                         importBlob,
@@ -102,7 +103,7 @@ describe('SyncService — a push stored clamped (adjusted)', () => {
                 },
                 {
                     provide: DatabaseService,
-                    useValue: { getProgress: async () => state.progress, recreated: () => false },
+                    useValue: { getProgress: async () => state.progress, recreated: () => false, dexNoRepair: () => null },
                 },
                 {
                     provide: PmdAuthService,

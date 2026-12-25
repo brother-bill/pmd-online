@@ -14,6 +14,7 @@ import { View2dOnlyService } from './view-2d-only.service';
 import type { PlotFacts, PlotFrame, PlotPoint, PlotSceneSource, PlotTap } from './plot-scene-source';
 import type { WalkShadeFrame } from './walk-frame';
 import type { CampCameraFraming } from '../lib/decorate-return';
+import type { CampStage } from '../view-3d/rooms/yard-camp-stage';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 
 /**
@@ -90,6 +91,12 @@ export class Camp3dWalkService extends FullViewHost {
     readonly interrupted = signal(false);
     /** This visit's attach has had its chance to put the notice up; `leavePlot` clears it. */
     private noticed = false;
+    private readonly _coming = signal(false);
+    /**
+     * The plot is on its way in and will be shown in 3D: the host fetches
+     * the view's code beside the 2D camp's own files, not after them.
+     */
+    readonly coming = this._coming.asReadonly();
     private readonly _hudFocus = signal(false);
     /**
      * The walk's on-screen buttons hold the keyboard and the pad
@@ -107,6 +114,9 @@ export class Camp3dWalkService extends FullViewHost {
         inject(VIEW_3D_MOUNT_DEADLINE_MS), () => this.fail('timeout'), inject(VIEW_3D_DEADLINE_TIMER));
     /** The mounted walk view's camera, as it last drew (`reportCamera`); null with none. */
     private camera: WalkCamera | null = null;
+    private readonly _stage = signal<CampStage | null>(null);
+    /** The mounted walk view's scene, for the yard of the packs' pieces (`YardPiecesService`); null with none. */
+    readonly stage = this._stage.asReadonly();
     /** The framing the next walk view mounts on (`resumeFraming`), once. */
     private resumeAt: CampCameraFraming | null = null;
     /** What the mounted view's first frame waits for before it counts as drawn (`holdFirstFrame`). */
@@ -151,6 +161,7 @@ export class Camp3dWalkService extends FullViewHost {
             untracked(() => {
                 if (show && !this.isOpen()) {
                     void this.open();
+                    this._coming.set(false);
                     this.deadline.arm();
                 } else if (!show && this.isOpen()) {
                     // Decorate on a lot walked in the camp's view: the docked
@@ -226,11 +237,18 @@ export class Camp3dWalkService extends FullViewHost {
         this.source.set(source);
         // 2D-only mode says so once a visit: a restage onto the default camp
         // after a failure (`leavePlot`, then this) says it again.
+        // The effect opens the view, or it does not come after all.
+        if (!untracked(() => this.shows())) this._coming.set(false);
         if (!this.noticed && untracked(this.modes.camp)) this.interrupted.set(true);
         this.noticed = true;
         return () => {
             if (this.source() === source) this.source.set(null);
         };
+    }
+
+    /** The outdoor plot starts to load: `coming`, where the camp opens in 3D here. */
+    announce(): void {
+        this._coming.set(untracked(() => this.overlay.enabled() && this.preference.renderer() === '3d' && !this.modes.camp()));
     }
 
     /**
@@ -248,6 +266,7 @@ export class Camp3dWalkService extends FullViewHost {
             this.parting = shade ? { shade } : null;
         }
         this.source.set(null);
+        this._coming.set(false);
         this.resumeAt = null;
         this.interrupted.set(false);
         this.noticed = false;
@@ -314,7 +333,8 @@ export class Camp3dWalkService extends FullViewHost {
      * A view's first report is where a framing `resumeFraming` left takes
      * effect, once. Null on its way out.
      */
-    reportCamera(camera: WalkCamera | null): void {
+    reportCamera(camera: WalkCamera | null, stage: CampStage | null = null): void {
+        this._stage.set(stage);
         if (camera && camera !== this.camera) {
             const resume = this.takeResumeFraming();
             if (resume) this.resumeOn(camera, resume);

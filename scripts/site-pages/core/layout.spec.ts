@@ -73,6 +73,8 @@ test('link() renders an anchor only for a page that exists or an allowed game UR
     assert.equal(site.link('/wiki/not-landed/', 'Soon & later').value, 'Soon &amp; later');
     assert.equal(site.link('/wiki#items', 'Items').value, '<a href="/wiki#items">Items</a>');
     assert.equal(site.link('/wiki#nope', 'Nope').value, 'Nope');
+    assert.equal(site.link('/wiki#items?m=x', 'With inputs').value, '<a href="/wiki#items?m=x">With inputs</a>');
+    assert.equal(site.link('/wiki#nope?m=x', 'Nope').value, 'Nope');
     assert.equal(site.link('/', html`<b>Play</b>`).value, '<a href="/"><b>Play</b></a>');
     assert.equal(site.link('/#x', 'x').value, 'x');
 });

@@ -217,6 +217,8 @@ const START_POSE: Readonly<OrbitPose> = {
 export interface LakesideLeader {
     readonly dexId: string;
     readonly shiny?: boolean;
+    /** The SpriteCollab form it is drawn in (`SpriteVariant.form`): an Alolan Marowak's '0001'. */
+    readonly form?: string;
     /** A Spinda's spot seed (`SpriteVariant.spots`): its own pattern, painted on its sheets. */
     readonly spots?: number;
 }
@@ -230,7 +232,7 @@ const HAND_FALLBACK = new THREE.Vector3(0.18, 0.5, 0);
 
 /** What came up on the line, as the lake draws it (doc 44 §2.5). */
 export type LakesideCatch =
-    | { readonly kind: 'pokemon'; readonly dexId: string; readonly shiny?: boolean }
+    | { readonly kind: 'pokemon'; readonly dexId: string; readonly shiny?: boolean; readonly form?: string }
     | { readonly kind: 'item'; readonly url: string };
 
 interface LivePalette {
@@ -410,7 +412,7 @@ export class LakesideScene {
     /** The soft dark under every piece on the deck or the shore, and under the leader (`FISHING_3D.contact`). */
     private readonly contacts: LakesideContacts;
     /** The dressing's `version` and the leader the blobs were last laid for. */
-    private contactsLaid: { version: number; leader: boolean } | null = null;
+    private contactsLaid: { version: number; leader: number } | null = null;
     /** The jetty's shade in the water's and the land's shaders: one pair of uniforms, shared. */
     private readonly deckShade = deckShadeUniforms();
 
@@ -656,7 +658,7 @@ export class LakesideScene {
         if (this.disposed) return false;
         let billboard: PmdBillboard;
         try {
-            const sheet = await this.sprites.load(leader.dexId, FISHING_ANIMATIONS, { shiny: leader.shiny, spots: leader.spots });
+            const sheet = await this.sprites.load(leader.dexId, FISHING_ANIMATIONS, { shiny: leader.shiny, form: leader.form, spots: leader.spots });
             if (this.disposed) return false;
             billboard = new PmdBillboard(sheet, { facing: LEADER_FACING, animation: 'Idle' });
             lakeBillboardLook(billboard.mesh);
@@ -698,7 +700,7 @@ export class LakesideScene {
         const token = ++this.catchToken;
         try {
             if (caught.kind === 'pokemon') {
-                const sheet = await this.sprites.load(caught.dexId, FISHING_CATCH_ANIMATIONS, { shiny: caught.shiny });
+                const sheet = await this.sprites.load(caught.dexId, FISHING_CATCH_ANIMATIONS, { shiny: caught.shiny, form: caught.form });
                 if (this.disposed || token !== this.catchToken) return false;
                 const billboard = new PmdBillboard(sheet, { facing: CATCH_FACING, animation: 'Idle' });
                 lakeBillboardLook(billboard.mesh);
@@ -1009,13 +1011,13 @@ export class LakesideScene {
      */
     private layContacts(): void {
         const version = this.dressing.version;
-        const leader = this.leader !== null;
+        const leader = this.leader?.shadowWidth() ?? 0;
         if (this.contactsLaid && this.contactsLaid.version === version && this.contactsLaid.leader === leader) return;
         this.contactsLaid = { version, leader };
         const footprints: LakeFootprint[] = this.dressing.footprints();
         if (leader) {
             const [x, y, z] = F.leaderAnchor;
-            footprints.push({ x, y, z, ...F.contact.leader, yaw: 0, onDeck: true, actor: true });
+            footprints.push({ x, y, z, w: leader, d: leader * F.contact.leader.depthShare, yaw: 0, onDeck: true, actor: true });
         }
         this.contacts.set(lakeContactBlobs(footprints));
     }

@@ -1,0 +1,170 @@
+import { signal } from '@angular/core';
+import type Phaser from 'phaser';
+import type { GuildCard, GuildEmblem, PlayerCard } from '@singularity/pmd-contracts';
+import type { DistrictInteractable } from '../../../../core/scenes/district-kit/district-interactables';
+import { isInteractableKey } from '../../../../core/scenes/district-kit/district-interactables';
+import { hudClearanceCount } from '../../../../shared/lib/canvas-text/hud-clearance';
+import type { GuildCornerView } from '../../services/guild-roll/guild-corner.service';
+import { GUILD_BANNER_SIZE } from '../../ui/guild-emblem/guild-banner';
+import { GUILD_BANNER_POI, GuildCornerLayer, cornerGuildmateKey } from './guild-corner-layer';
+import { GUILD_CORNER_BANNER, GUILD_CORNER_SPOTS, GUILD_HALL_STATIONS } from './guild-hall-stations';
+
+/** The Guild corner's drawing half: the banner and the stand-ins, reconciled every frame (doc 102 §4 idea 1). */
+
+const EMBLEM: GuildEmblem = { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' };
+const player = (userId: number, leaderSpecies = 'Pikachu') =>
+    ({ userId, teamName: `Team ${userId}`, alias: `Player ${userId}`, aliasAvatar: 'Eevee', leaderSpecies, rankTier: 1 }) satisfies PlayerCard;
+const view = (players: ReturnType<typeof player>[], guild: Partial<GuildCard> = {}): GuildCornerView => ({
+    guild: { id: 7, name: 'Lamp Bearers', tag: 'LAMP', emblem: EMBLEM, ...guild } as GuildCard,
+    guildmates: players.map((card, spot) => ({ spot, player: card })),
+});
+
+interface Body { species: string; x: number; removed: boolean }
+
+function setup(options: { art?: boolean; hold?: boolean } = {}) {
+    const ready = signal(true);
+    const bodies: Body[] = [];
+    const rows = new Map<string, { def: DistrictInteractable; body?: Body }>();
+    const images: { key: string; destroyed: boolean }[] = [];
+    const textures = new Set<string>();
+    const cell = vi.fn(() => (options.art === false ? null : new Uint8ClampedArray(24 * 24 * 4)));
+    let release: () => void = () => undefined;
+    const held = options.hold ? new Promise<void>(resolve => (release = resolve)) : Promise.resolve();
+    const game = {};
+    const scene = {
+        game,
+        textures: { exists: (key: string) => textures.has(key), addCanvas: (key: string) => void textures.add(key) },
+        add: {
+            image: (_x: number, _y: number, key: string) => {
+                const image = { key, destroyed: false, setDepth: () => image, setOrigin: () => image, once: (_event: string, fn: () => void) => void (image.gone = fn), gone: () => undefined as void, destroy: () => { image.destroyed = true; image.gone(); } };
+                images.push(image);
+                return image;
+            },
+        },
+    } as unknown as Phaser.Scene;
+    const layer = new GuildCornerLayer<Body>(scene, { cell, ready }, {
+        stand: async (at, species) => {
+            await held;
+            if (species === 'NoSheet') return null;
+            const body = { species, x: at.x, removed: false };
+            bodies.push(body);
+            return body;
+        },
+        remove: body => void (body.removed = true),
+        addInteractable: (def, body) => void rows.set(def.key, { def, body }),
+        removeInteractable: key => void rows.delete(key),
+    });
+    const sync = async (next: GuildCornerView | null, here: (id: number) => boolean = () => false) => {
+        layer.sync(next, card => here(card.userId));
+        await new Promise(resolve => setTimeout(resolve, 0));
+    };
+    return { layer, sync, bodies, rows, images, cell, ready, release, game };
+}
+
+const standing = (bodies: Body[]) => bodies.filter(body => !body.removed).map(body => body.species);
+
+describe('GuildCornerLayer', () => {
+    // jsdom draws no canvas: the banner's pixels are `guild-banner.spec.ts`'s.
+    beforeEach(() => {
+        vi.stubGlobal('ImageData', class {});
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ putImageData: vi.fn() } as never);
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it('stands each guildmate on their spot, a walk-up to their player card named for them', async () => {
+        const h = setup();
+        await h.sync(view([player(2, 'Totodile'), player(3, 'Eevee')]));
+        expect(standing(h.bodies)).toEqual(['Totodile', 'Eevee']);
+        const row = h.rows.get(cornerGuildmateKey(2))!;
+        expect(isInteractableKey(row.def.key)).toBe(true);
+        expect(row.def).toMatchObject({
+            x: GUILD_CORNER_SPOTS[0].x, y: GUILD_CORNER_SPOTS[0].y, response: { kind: 'card' },
+            label: { key: 'story.guild-corner.stand-in', params: { player: 'Player 2' }, speciesParams: { species: 'Totodile' } },
+        });
+        expect(row.body?.species).toBe('Totodile');
+        expect(h.layer.guildmateAt(cornerGuildmateKey(2))?.alias).toBe('Player 2');
+        expect(h.layer.guildmateAt(cornerGuildmateKey(9))).toBeNull();
+    });
+
+    it('draws nothing twice while nothing changes, and takes down whoever is no longer shown', async () => {
+        const h = setup();
+        await h.sync(view([player(2), player(3)]));
+        await h.sync(view([player(2), player(3)]));
+        expect(h.bodies).toHaveLength(2);
+        expect(h.images).toHaveLength(1);
+        await h.sync(view([player(2)]));
+        expect(h.bodies.map(body => body.removed)).toEqual([false, true]);
+        expect(h.rows.has(cornerGuildmateKey(3))).toBe(false);
+    });
+
+    it('a guildmate really in the room takes the place of their stand-in, which comes back when they go', async () => {
+        const h = setup();
+        await h.sync(view([player(2), player(3)]), id => id === 2);
+        expect(h.rows.has(cornerGuildmateKey(2))).toBe(false);
+        expect(h.rows.has(cornerGuildmateKey(3))).toBe(true);
+        await h.sync(view([player(2), player(3)]));
+        expect(h.rows.has(cornerGuildmateKey(2))).toBe(true);
+    });
+
+    it('drops a body whose guildmate was taken off while its sheet loaded, and offers none that never came', async () => {
+        const h = setup({ hold: true });
+        await h.sync(view([player(2)]));
+        await h.sync(view([]));
+        h.release();
+        await h.sync(view([player(3, 'NoSheet')]));
+        expect(standing(h.bodies)).toEqual([]);
+        expect(h.rows.has(cornerGuildmateKey(2))).toBe(false);
+        expect(h.rows.has(cornerGuildmateKey(3))).toBe(false);
+        expect(h.layer.guildmateAt(cornerGuildmateKey(3))).toBeNull();
+    });
+
+    it('hangs the banner beside the Guild Roll, says the Guild in words, and opens the Roll', async () => {
+        const h = setup();
+        await h.sync(view([]));
+        expect(h.images).toHaveLength(1);
+        expect(h.rows.get(GUILD_BANNER_POI)!.def).toMatchObject({
+            ...GUILD_CORNER_BANNER.foot,
+            label: { key: 'story.guild_roll.guild-label', params: { name: 'Lamp Bearers', tag: 'LAMP' } },
+            response: { kind: 'service', station: 'guildRoll' },
+        });
+        // On the post between the ladder and the Roll's board: neither the board nor the window behind it.
+        const roll = GUILD_HALL_STATIONS.find(row => row.key === 'guildRoll')!;
+        expect(GUILD_CORNER_BANNER.corner.x + GUILD_BANNER_SIZE.width).toBeLessThan(roll.x - 21);
+        expect(GUILD_CORNER_BANNER.corner.x + GUILD_BANNER_SIZE.width / 2).toBe(396.5);
+    });
+
+    it('waits for the emblem\'s art, and asks once when it cannot be drawn', async () => {
+        const late = setup();
+        late.ready.set(false);
+        await late.sync(view([]));
+        expect(late.images).toHaveLength(0);
+        expect(late.rows.has(GUILD_BANNER_POI)).toBe(true);
+        late.ready.set(true);
+        await late.sync(view([]));
+        expect(late.images).toHaveLength(1);
+
+        const none = setup({ art: false });
+        await none.sync(view([]));
+        const asked = none.cell.mock.calls.length;
+        await none.sync(view([]));
+        expect(none.cell.mock.calls.length).toBe(asked);
+        expect(none.images).toHaveLength(0);
+    });
+
+    it('clears the whole corner when the Guild is left, and changes the banner with the Guild', async () => {
+        const h = setup();
+        await h.sync(view([player(2)]));
+        await h.sync(view([player(2)], { emblem: { ...EMBLEM, primary: 'crimson' } }));
+        expect(h.images.map(image => image.destroyed)).toEqual([true, false]);
+        // The clock keeps off the one banner that hangs, and off none once it is down.
+        expect(hudClearanceCount(h.game)).toBe(1);
+        await h.sync(null);
+        expect(hudClearanceCount(h.game)).toBe(0);
+        expect(h.rows.size).toBe(0);
+        expect(standing(h.bodies)).toEqual([]);
+        expect(h.images.every(image => image.destroyed)).toBe(true);
+    });
+});

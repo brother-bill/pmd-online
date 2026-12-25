@@ -8,8 +8,10 @@ import { MovePreviewComponent } from '../../../../shared/components/move-details
 import { ColosseumArmyPickerComponent } from './colosseum-army-picker.component';
 import {
     ARMY_PICKER_CARD_COLUMNS,
-    ARMY_PICKER_COLUMN_PX,
-    armyPickerGrid,
+    ARMY_PICKER_OFFER_COLUMNS,
+    cardFit,
+    cardNickname,
+    cardPortrait,
     pickLimit,
     togglePick,
     type ArmyPickerCard,
@@ -19,7 +21,8 @@ import {
 /**
  * The army picker (doc 64 v2 §1.3) as the player meets it: a move's
  * details by focus and by pointer, the portrait or its "?", the picks held to
- * the input, and the columns on a fixed grid. Rendered against the English
+ * the input, the choices three to a row, and the focus on Confirm once the pick
+ * is made. Rendered against the English
  * pack, so the words asserted are the words shipped.
  */
 
@@ -184,6 +187,13 @@ describe('ColosseumArmyPickerComponent', () => {
             // The card stands beside the list the move is in, never over it.
             expect(moves.every(b => b.closest('[data-move-list]') !== null)).toBe(true);
         });
+
+        it('marks the row Confirm is in, and only it, for the card to keep clear of', async () => {
+            const { el } = await setup();
+            const marked = [...el.querySelectorAll('[data-move-preview-avoid]')];
+            expect(marked).toHaveLength(1);
+            expect(marked[0]!.contains(el.querySelector('[data-testid="army-picker-confirm"]'))).toBe(true);
+        });
     });
 
     describe('portraits', () => {
@@ -310,32 +320,251 @@ describe('ColosseumArmyPickerComponent', () => {
         });
     });
 
-    describe('the columns use a fixed grid', () => {
-        it('army, offers and opponent sit in fixed-width columns that cannot wrap', async () => {
+    describe('bring your own (doc 64 §15.4)', () => {
+        const mine = (id: string, extra: Partial<ArmyPickerCard> = {}) =>
+            card(id, 'Pikachu', ['Surf'], { source: 'own', own: { id, moves: ['Surf'] }, ...extra });
+        const own = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[data-testid="army-picker-own"]');
+
+        it('shows the button only when told to, only asks when pressed, and not while busy', async () => {
+            const { fixture, el, click } = await setup();
+            expect(own(el)).toBeNull();
+            let asked = 0;
+            fixture.componentInstance.ownRequested.subscribe(() => asked++);
+            fixture.componentRef.setInput('own', { count: null, card: null });
+            fixture.detectChanges();
+            expect(own(el)!.textContent!.trim()).toBe('Bring your own');
+            fixture.componentRef.setInput('own', { count: 0, card: null });
+            fixture.detectChanges();
+            expect(own(el)!.textContent).toContain('0 can come now');
+            click(own(el)!);
+            expect(asked).toBe(1);
+            fixture.componentRef.setInput('busy', true);
+            fixture.detectChanges();
+            expect(own(el)!.getAttribute('aria-disabled')).toBe('true');
+            click(own(el)!);
+            expect(asked).toBe(1);
+        });
+
+        it('a card brought arrives picked and is confirmed; a new count leaves the picks alone; a card gone takes its pick', async () => {
+            const { fixture, offer, confirm, click, chosen } = await setup(VIEW, { picks: 1 });
+            const pressed = (id: string) => offer(id).getAttribute('aria-pressed');
+            click(offer('o1'));
+            const brought = mine('own:a');
+            fixture.componentRef.setInput('own', { count: 1, card: brought });
+            fixture.detectChanges();
+            expect([pressed('o1'), pressed('own:a')]).toEqual(['false', 'true']);
+            click(confirm());
+            expect(chosen).toEqual([[brought]]);
+            click(offer('o2'));
+            fixture.componentRef.setInput('own', { count: 4, card: brought });
+            fixture.detectChanges();
+            expect([pressed('o2'), pressed('own:a')]).toEqual(['true', 'false']);
+            click(offer('own:a'));
+            fixture.componentRef.setInput('own', { count: 0, card: null });
+            fixture.detectChanges();
+            expect(offer('own:a')).toBeNull();
+            expect(confirm().getAttribute('aria-disabled')).toBe('true');
+        });
+
+        it('reads its face from the looks it was copied with, and its name from its nickname', () => {
+            const looks = { arrivedAs: { id: 'unownb', name: 'Unown-B' }, nickname: 'Bee' };
+            const unown = mine('own:u', { fighter: { species: 'Unown', level: 12, moves: ['Hidden Power'], shiny: true }, own: { id: 'u', moves: ['Hidden Power'], ...looks } });
+            expect(cardPortrait(unown)).toMatchObject({ species: 'Unown', shiny: true, arrivedAs: looks.arrivedAs });
+            const spinda = mine('own:s', { fighter: { species: 'Spinda', level: 12, moves: [] }, own: { id: 's', moves: [], spotSeed: 77 } });
+            expect(cardPortrait(spinda).spotSeed).toBe(77);
+            expect(cardNickname(unown)).toBe('Bee');
+            expect(cardNickname(spinda)).toBeNull();
+            expect(cardNickname(OFFERS[0]!)).toBeNull();
+        });
+    });
+
+    describe('says in words how a choice suits the next fight (doc 64 polish, finding 11)', () => {
+        const foe = (species: string, moves: string[], mega?: string): ArmyPickerCard =>
+            card(`foe:${species}`, species, moves, { source: 'opponent', fighter: { species, level: 12, moves, ...(mega ? { mega } : {}) } });
+        const geodude = foe('Geodude', ['Tackle', 'Defense Curl']);
+        const oddish = foe('Oddish', ['Absorb', 'Growth']);
+        const rattata = foe('Rattata', ['Tackle', 'Tail Whip']);
+        const squirtle = card('o0', 'Squirtle', ['Water Gun', 'Tackle', 'Withdraw']);
+
+        it('strong: an attack of its own is super effective on the foe', () => {
+            expect(cardFit(squirtle, [rattata, geodude])).toEqual({ strong: ['Geodude'], weak: [] });
+        });
+
+        it('weak: an attack of the foe\'s is super effective on it', () => {
+            expect(cardFit(squirtle, [rattata, oddish])).toEqual({ strong: [], weak: ['Oddish'] });
+        });
+
+        it('both, on two foes or on the one', () => {
+            expect(cardFit(squirtle, [oddish, geodude])).toEqual({ strong: ['Geodude'], weak: ['Oddish'] });
+            const zapper = foe('Geodude', ['Thunder Punch']);
+            expect(cardFit(squirtle, [zapper])).toEqual({ strong: ['Geodude'], weak: ['Geodude'] });
+        });
+
+        it('neither, and nothing with no foe known', () => {
+            expect(cardFit(squirtle, [rattata])).toEqual({ strong: [], weak: [] });
+            expect(cardFit(squirtle, [])).toEqual({ strong: [], weak: [] });
+        });
+
+        it('names two foes at most: the most super effective first, then the opponent\'s order', () => {
+            const vulpix = foe('Vulpix', ['Ember']);
+            const ponyta = foe('Ponyta', ['Ember']);
+            // Water into Rock and Ground is super effective twice.
+            expect(cardFit(squirtle, [vulpix, ponyta, geodude]).strong).toEqual(['Geodude', 'Vulpix']);
+            const bellsprout = foe('Bellsprout', ['Vine Whip']);
+            const pikachu = foe('Pikachu', ['Thunder Shock']);
+            expect(cardFit(squirtle, [pikachu, oddish, bellsprout]).weak).toEqual(['Pikachu', 'Oddish']);
+        });
+
+        it('reads the attacks known, not the types worn, and no attack whose damage reads no type', () => {
+            const gastly = foe('Gastly', ['Night Shade']);
+            const abra = (moves: string[]) => card('o0', 'Abra', moves);
+            // A Water type with no Water attack; a status move of the right type.
+            expect(cardFit(card('o0', 'Squirtle', ['Tackle', 'Water Sport']), [geodude]).strong).toEqual([]);
+            expect(cardFit(abra(['Teleport']), [gastly])).toEqual({ strong: [], weak: [] });
+            expect(cardFit(abra(['Teleport']), [foe('Gastly', ['Shadow Ball'])]).weak).toEqual(['Gastly']);
+            for (const move of ['Counter', 'Seismic Toss', 'Fissure']) {
+                expect(cardFit(card('o0', 'Machop', [move]), [geodude, rattata]).strong).toEqual([]);
+            }
+        });
+
+        it('a super effective half against a resisting half is neither, and a mega is met by its own types', () => {
+            expect(cardFit(squirtle, [foe('Charizard', ['Scratch'])]).strong).toEqual(['Charizard']);
+            // Mega Charizard X is Fire and Dragon: Water is ×1.4 and ×0.7.
+            expect(cardFit(squirtle, [foe('Charizard', ['Scratch'], 'Mega-X')]).strong).toEqual([]);
+        });
+
+        const line = (el: HTMLElement, id: string, which: 'strong' | 'weak') =>
+            el.querySelector(`[data-testid="army-picker-offer-${id}"] [data-testid="army-picker-${which}"]`)?.textContent!.trim() ?? null;
+
+        it('is on each choice, inside its button and so in its accessible name, with no number in it', async () => {
+            const offers = [squirtle, card('o1', 'Rattata', ['Tackle'], { source: 'defeated' })];
+            const { el, offer, fixture } = await setup({ mode: 'recruit', offers, opponent: [oddish, geodude, foe('Vulpix', ['Ember'])] }, { picks: 1 });
+            expect([line(el, 'o0', 'strong'), line(el, 'o0', 'weak')]).toEqual(['Strong against Geodude and Vulpix', 'Weak to Oddish']);
+            expect([line(el, 'o1', 'strong'), line(el, 'o1', 'weak')]).toEqual([null, null]);
+            // The name is the button's own content: nothing replaces it, and the lines are not hidden from it.
+            expect(offer('o0').hasAttribute('aria-label') || offer('o0').hasAttribute('aria-labelledby')).toBe(false);
+            const lines = [...el.querySelectorAll('.fit')];
+            expect(lines.every(l => l.closest('[aria-hidden]') === null)).toBe(true);
+            expect(lines.map(l => l.textContent).join(' ')).not.toMatch(/[\d%×]/);
+            // The one brought from the roster says it too; the foes' own cards do not.
+            fixture.componentRef.setInput('own', { count: 1, card: card('own:a', 'Pikachu', ['Surf'], { source: 'own' }) });
+            fixture.detectChanges();
+            expect(line(el, 'own:a', 'strong')).toBe('Strong against Geodude and Vulpix');
+            expect(el.querySelector('[data-column="opponent"] .fit')).toBeNull();
+        });
+
+        it('says nothing while the next opponent is not revealed, and on a phone\'s sheet the same lines', async () => {
+            const { el, fixture } = await setup({ mode: 'recruit', offers: [squirtle] }, { picks: 1 });
+            expect(el.querySelector('.fit')).toBeNull();
+            fixture.componentRef.setInput('view', { mode: 'recruit', offers: [squirtle], opponent: [geodude] });
+            fixture.componentRef.setInput('sheet', true);
+            fixture.detectChanges();
+            expect(line(document.body, 'o0', 'strong')).toBe('Strong against Geodude');
+        });
+    });
+
+    describe('making the pick moves focus to Confirm', () => {
+        it('with one pick allowed, at once, and again when the pick is changed', async () => {
+            const { offer, click, confirm } = await setup(VIEW, { picks: 1 });
+            click(offer('o1'));
+            expect(document.activeElement).toBe(confirm());
+            offer('o3').focus();
+            click(offer('o3'));
+            expect(offer('o3').getAttribute('aria-pressed')).toBe('true');
+            expect(document.activeElement).toBe(confirm());
+        });
+
+        it('not when a card is unpicked: focus stays on it', async () => {
+            const { offer, click } = await setup(VIEW, { picks: 1 });
+            click(offer('o1'));
+            offer('o1').focus();
+            click(offer('o1'));
+            expect(offer('o1').getAttribute('aria-pressed')).toBe('false');
+            expect(document.activeElement).toBe(offer('o1'));
+        });
+
+        it('with two picks allowed, on the second, and not on a card refused after it', async () => {
+            const { offer, click, confirm } = await setup(VIEW, { picks: 2 });
+            offer('o0').focus();
+            click(offer('o0'));
+            expect(document.activeElement).toBe(offer('o0'));
+            click(offer('o1'));
+            expect(document.activeElement).toBe(confirm());
+            offer('o2').focus();
+            click(offer('o2'));
+            expect(offer('o2').getAttribute('aria-pressed')).toBe('false');
+            expect(document.activeElement).toBe(offer('o2'));
+        });
+    });
+
+    describe('the choices stand three to a row', () => {
+        const EIGHT: ArmyPickerCard[] = [
+            ...OFFERS.slice(0, 3),
+            ...['Geodude', 'Onix', 'Vulpix', 'Zubat', 'Oddish'].map(s => card(`f:${s}`, s, ['Tackle', 'Growl'], { source: 'defeated' })),
+        ];
+        const grid = (el: HTMLElement) => el.querySelector<HTMLElement>('[data-testid="army-picker-offers"]')!;
+        const region = (el: HTMLElement, name: string) => el.querySelector<HTMLElement>(`[data-region="${name}"] [data-pmd-scroll-region]`)!;
+
+        it.each([
+            { count: 3, view: { mode: 'starter', offers: EIGHT.slice(0, 3), opponent: OPPONENT } satisfies ArmyPickerView },
+            { count: 8, view: { mode: 'recruit', offers: EIGHT, opponent: OPPONENT } satisfies ArmyPickerView },
+        ])('$count choices: every card is in the one grid, in order, in three equal columns', async ({ count, view }) => {
+            const { el } = await setup(view, { picks: 1 });
+            expect(grid(el).style.gridTemplateColumns).toBe('repeat(3, minmax(0, 1fr))');
+            const cards = [...grid(el).children].map(c => c.getAttribute('data-card'));
+            expect(cards).toHaveLength(count);
+            expect(cards).toEqual(view.offers.map(o => o.id));
+            // Each with its moves under it, so none is out of the keyboard's way.
+            expect([...grid(el).children].every(c => c.querySelector('button.head') && c.querySelector('button.move'))).toBe(true);
+        });
+
+        it('eight that do not fit scroll beside a scrollbar, with Confirm outside; what fits has none', async () => {
+            const { el, fixture, confirm } = await setup({ mode: 'recruit', offers: EIGHT, opponent: OPPONENT }, { picks: 1 });
+            const offers = region(el, 'offers');
+            const bars = () => [...el.querySelectorAll<HTMLElement>('[role="scrollbar"]')];
+            expect(offers.contains(grid(el))).toBe(true);
+            expect(offers.contains(confirm())).toBe(false);
+            expect(bars()).toEqual([]);
+            // jsdom lays nothing out: three rows of cards in the room of two.
+            Object.defineProperty(offers, 'clientHeight', { configurable: true, value: 560 });
+            Object.defineProperty(offers, 'scrollHeight', { configurable: true, value: 840 });
+            offers.dispatchEvent(new Event('scroll'));
+            fixture.detectChanges();
+            expect(bars().map(b => b.getAttribute('aria-controls'))).toEqual([offers.id]);
+            // Every card is a stop, so the bar is not one more.
+            expect(bars()[0]!.getAttribute('tabindex')).toBe('-1');
+        });
+
+        it('one brought from the roster is one more card in the grid, and its button stays outside what scrolls', async () => {
+            const { el, fixture } = await setup({ mode: 'recruit', offers: EIGHT, opponent: OPPONENT }, { picks: 1 });
+            fixture.componentRef.setInput('own', { count: 1, card: card('own:a', 'Pikachu', ['Surf'], { source: 'own' }) });
+            fixture.detectChanges();
+            expect([...grid(el).children].map(c => c.getAttribute('data-card'))).toEqual([...EIGHT.map(o => o.id), 'own:a']);
+            const button = el.querySelector('[data-testid="army-picker-own"]')!;
+            expect(button.closest('[data-column]')!.getAttribute('data-column')).toBe('offers');
+            expect(region(el, 'offers').contains(button)).toBe(false);
+        });
+
+        it('the choices come first, then the next opponent and the army beside them', async () => {
             const { el } = await setup();
-            const grid = el.querySelector<HTMLElement>('[data-testid="army-picker-columns"]')!;
-            expect(grid.style.gridTemplateColumns).toBe(`repeat(3, ${ARMY_PICKER_COLUMN_PX}px)`);
-            expect(grid.style.gridTemplateColumns).not.toMatch(/fr|auto|minmax/);
-            expect([...grid.children].map(c => c.getAttribute('data-column'))).toEqual(['army', 'offers', 'opponent']);
-            // Wider than the 640px side column the phase panel lives in.
-            expect(2 * ARMY_PICKER_COLUMN_PX).toBeGreaterThan(640);
+            const order = [...el.querySelectorAll('[data-column]')].map(c => c.getAttribute('data-column'));
+            expect(order).toEqual(['offers', 'opponent', 'army']);
+            expect([...region(el, 'sides').children].map(c => c.getAttribute('data-column'))).toEqual(['opponent', 'army']);
         });
 
-        it('two columns when the opponent is not revealed', async () => {
+        it('no opponent, no group', async () => {
             const { el } = await setup({ mode: 'recruit', offers: OFFERS });
-            const grid = el.querySelector<HTMLElement>('[data-testid="army-picker-columns"]')!;
-            expect(grid.style.gridTemplateColumns).toBe(armyPickerGrid(2));
-            expect(el.querySelector('[data-column="opponent"]')).toBeNull();
+            expect([...el.querySelectorAll('[data-column]')].map(c => c.getAttribute('data-column'))).toEqual(['offers', 'army']);
         });
 
-        it('every card, in every column, lays its numbers in the same fixed-width tracks', async () => {
+        it('the numbers sit in the same fixed-width tracks down the choices, and down the side column', async () => {
             const { el } = await setup(VIEW, { army: [card('a0', 'Geodude', ['Rock Throw'], { source: 'starter' })] });
-            const heads = [...el.querySelectorAll<HTMLElement>('.card > .head')];
-            expect(heads.length).toBe(1 + OFFERS.length + OPPONENT.length);
-            const expected = ARMY_PICKER_CARD_COLUMNS.replace(/\s+/g, ' ');
-            expect(new Set(heads.map(h => h.style.gridTemplateColumns.replace(/\s+/g, ' ')))).toEqual(new Set([expected]));
-            // The two numeric tracks are fixed widths, not content-sized.
+            const tracks = (selector: string) => [...el.querySelectorAll<HTMLElement>(`${selector} .card > .head`)].map(h => h.style.gridTemplateColumns);
+            expect(tracks('[data-region="offers"]')).toEqual(OFFERS.map(() => ARMY_PICKER_OFFER_COLUMNS));
+            expect(tracks('[data-region="sides"]')).toEqual([...OPPONENT, 'army'].map(() => ARMY_PICKER_CARD_COLUMNS));
+            // Fixed widths, not content-sized; a choice is one Pokémon, so it has no copies.
             expect(ARMY_PICKER_CARD_COLUMNS.split(' ').slice(-2)).toEqual(['6ch', '4ch']);
+            expect(ARMY_PICKER_OFFER_COLUMNS.split(' ').at(-1)).toBe('6ch');
         });
     });
 

@@ -1,5 +1,6 @@
 import type { EntityStats } from '../turn-system/entity-types';
 import { entityName } from '../turn-system/log-ref';
+import type { PortraitLooks } from '../../../../shared/lib/portraits/species-portrait';
 import { applyLevelUps, type LevelUpResult } from './level-up';
 import { LEVEL_UP_STAT_KEYS, type LevelUpStatKey, type LevelUpStatLine, type LevelUpSummary } from '../../../../shared/types/level-up';
 
@@ -13,6 +14,8 @@ export interface LevelUpSubject {
     /** The player's own name for it (`DungeonEntity.nickname`). */
     readonly nickname?: string;
     readonly isShiny?: boolean;
+    /** What its face shows beyond that (`DungeonEntity.looks`). */
+    readonly looks?: PortraitLooks;
 }
 
 /** The level and the six stats, copied out of a live (mutable) stat block. */
@@ -37,6 +40,7 @@ export function levelUpSummary(subject: LevelUpSubject, before: LevelStats, afte
         name: entityName(subject),
         species: subject.speciesName,
         shiny: subject.isShiny === true,
+        ...(subject.looks ? { looks: subject.looks } : {}),
         fromLevel: before.level,
         toLevel: after.level,
         stats,

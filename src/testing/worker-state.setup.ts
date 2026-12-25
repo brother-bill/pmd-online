@@ -38,7 +38,25 @@ import { installBuiltInStoryCampaigns } from '../app/features/story/lib/campaign
  * that are genuinely global — one page has one localStorage, one event bus,
  * one gameplay RNG stream — where per-test is the only "per" available.
  */
+let putAway = false;
+if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', event => (putAway ||= event.persisted));
+    window.addEventListener('pageshow', event => (putAway &&= !event.persisted));
+}
+
 beforeEach(() => {
+    // A page a spec put away (`pagehide` with `persisted` true) and never
+    // brought back. Dexie closes its one BroadcastChannel on the first and
+    // opens it again only on the second, so every database a later file in
+    // the worker created failed to open: `InvalidStateError`, "BroadcastChannel
+    // is closed", seen as FOLD_FAILED in a spec that never left the page
+    // (2026-12-24).
+    if (putAway) {
+        const back = new Event('pageshow');
+        Object.defineProperty(back, 'persisted', { value: true });
+        window.dispatchEvent(back);
+    }
+
     // The gameplay RNG (doc 10 §2): 26 spec files install a stream on it,
     // and an uninstalled one is `Math.random`. A stream left behind does not
     // just make the next file deterministic — it hands it a stream already

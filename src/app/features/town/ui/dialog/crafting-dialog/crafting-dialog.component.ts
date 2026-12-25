@@ -1,15 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
-import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
-import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
@@ -31,7 +29,7 @@ import { CraftingService } from '../../../../../core/services/craft-bench/crafti
 import type { CraftDelivery, CraftResult } from '../../../../../core/services/craft-bench/crafting.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
-import { LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective, LibGameScrollStripComponent, LibGameStepperComponent } from '@singularity/ngx-ui';
 import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
 import { injectDialogData } from '../../../../../core/services/dialog/dialog-key';
 
@@ -55,6 +53,12 @@ interface RecipeRow {
 /** The filter above the list: every category, or one. */
 type CategoryFilter = CraftCategory | 'all';
 
+/** One place a short material comes from, as its "Get it" line draws it. */
+type FromPart =
+    | { readonly kind: 'text'; readonly text: string }
+    /** Made at a station: a button that goes to the recipe. */
+    | { readonly kind: 'recipe'; readonly text: string; readonly recipeId: string };
+
 /** One have/need line of the detail pane; `from` is where a short input comes from. */
 interface NeedLine {
     itemId: string;
@@ -62,7 +66,7 @@ interface NeedLine {
     have: number;
     need: number;
     short: boolean;
-    from: string;
+    from: readonly FromPart[];
 }
 
 /** One tool line of the detail pane; `from` is where a missing tool comes from. */
@@ -70,8 +74,18 @@ interface ToolLine {
     itemId: string;
     name: string;
     owned: boolean;
-    from: string;
+    from: readonly FromPart[];
 }
+
+/**
+ * Under this much height (the panel's own px) the list and the recipe no
+ * longer fit one above or beside the other: a 200% text size, mostly. Then
+ * the panel is one scrolling column, the list first and the recipe under it.
+ * Stacked, on a panel this narrow, they need twice the height.
+ */
+const CRAMPED_HEIGHT = 170;
+const CRAMPED_STACKED_HEIGHT = 340;
+const STACKED_WIDTH = 400;
 
 /** Biome names a sentence lists before it says "and N more". */
 const BIOMES_LISTED = 4;
@@ -121,12 +135,35 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
  *   switch station, and two strips would both answer them. A radio row is
  *   one stop for Up/Down in the dialog walk, so the list is two presses
  *   below the station tabs, never eight.
- * - The amount picker is a - and a + around a count. Its top is
+ * - The amount picker is ngx-ui's stepper, on one row with Craft. Its top is
  *   `craftCountLimit`: the inputs on hand, one stack of the output, and the
  *   room `grantDestination` finds. One craft is always offered, because an
  *   output with no room is owed, never lost.
  * - A short input or a missing tool names where it comes from
- *   (`materialSources`): a station, a haul biome, the pond, a shelf, the garden.
+ *   (`materialSources`): a station (a button that goes to that recipe), a haul
+ *   biome, the pond, a shelf, the garden. The kind of place, never a dungeon's
+ *   name (owner 2026-12-23).
+ *
+ * ## What scrolls (owner 2026-12-23)
+ *
+ * The recipe list and the right side each scroll on their own, with a bar of
+ * their own, and the amount and Craft stay under the right side. This is the
+ * one chooser that scrolls instead of paging (doc 29 §8a), so the list is
+ * `pageSize="all"`. Both halves take what the frame has left: the frame's
+ * height is stated, and nothing in here states another. The old fixed
+ * `.layout` height plus the filter row came to 8px more than the frame gives,
+ * and the frame of a `scroll="none"` dialog cuts what does not fit.
+ *
+ * `--pmd-scroll-shell-bleed` is 0 on the panel. The frame hands it down for a
+ * shell at the frame's own edge; the two here are not, and inheriting it put
+ * the right side's bar 16px outside the panel, where the frame cuts it.
+ *
+ * On a panel too short for both halves (`cramped`, a 200% text size) the
+ * panel itself is one scrolling column.
+ *
+ * The mouse chooses with a click, never by passing over a row: Craft is on
+ * the other side of the list, so a pointer on its way there crossed other
+ * rows and changed the recipe, and a turned wheel ran through them all.
  *
  * ## WCAG 2.2 AA
  *
@@ -144,8 +181,8 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        AutoScrollOverflowDirective,
         LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective,
+        LibGameScrollStripComponent, LibGameStepperComponent,
         NgTemplateOutlet,
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
@@ -153,41 +190,71 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
         PmdTabStripComponent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
-        PmdCursorRailComponent,
         ItemIconComponent,
     ],
     template: `
         <!-- What a recipe makes. An undiscovered one is a silhouette: the
              shape, never the name. -->
-        <ng-template #thumb let-row>
+        <ng-template #thumb let-row let-lazy="lazy">
             <span class="thumb" [class.silhouette]="!row.known" aria-hidden="true">
                 @if (hasIcon(iconOf(row))) {
-                <app-item-icon class="art" [itemId]="iconOf(row)" (failed)="iconFailed(iconOf(row))" />
+                <app-item-icon class="art" [itemId]="iconOf(row)" [lazy]="!!lazy" (failed)="iconFailed(iconOf(row))" />
                 } @else { ? }
             </span>
         </ng-template>
-        <app-pmd-dialog-frame [label]="t('story.crafting.title')" scroll="none">
-            <div class="heading-line" pmdDialogHeader>
+        <!-- A picture, or its question mark: a material's or a tool's. -->
+        <ng-template #itemThumb let-itemId>
+            <span class="thumb" aria-hidden="true">
+                @if (hasIcon(itemId)) {
+                <app-item-icon class="art" [itemId]="itemId" (failed)="iconFailed(itemId)" />
+                } @else { ? }
+            </span>
+        </ng-template>
+        <!-- Where a short material or a missing tool comes from, in one running
+             line; "craft it under ..." is a button that goes to the recipe.
+             Each part ends on its own last character, so the semicolon after
+             it stands against it. -->
+        <ng-template #from let-line let-nameId="nameId">
+            @if (line.from.length > 0) {
+            <p class="from">{{ fromLead() }}
+                @for (part of line.from; track $index) {
+                <span class="part">@if (part.kind === 'recipe') {<button
+                    type="button"
+                    libGameBtn variant="secondary" class="to-recipe"
+                    [attr.aria-describedby]="nameId"
+                    (click)="goToRecipe(part.recipeId)">{{ part.text }}</button>} @else {{{ part.text }}}{{ $last ? '' : '; ' }}</span>
+                }
+            </p>
+            }
+        </ng-template>
+        <app-pmd-dialog-frame [label]="t('story.crafting.title')" scroll="none" fillBody="rest">
+            <div class="heading-line" pmdDialogHeader data-pmd-frame-split>
                 <h2 class="title">{{ t('story.crafting.title') }}</h2>
                 <p class="table-level">{{ t('story.crafting.level', { level: level(), max: maxLevel }) }}</p>
+                <app-pmd-tab-strip
+                    #strip="pmdTabStrip"
+                    class="tabs"
+                    overflow="scroll"
+                    [tabs]="tabs"
+                    [selected]="station()"
+                    (selectedChange)="selectStation($event)"
+                    [ariaLabel]="t('story.crafting.stations')" />
             </div>
-            <app-pmd-tab-strip
-                #strip="pmdTabStrip"
-                class="tabs"
-                pmdDialogHeader
-                [tabs]="tabs"
-                [selected]="station()"
-                (selectedChange)="selectStation($event)"
-                [ariaLabel]="t('story.crafting.stations')" />
 
             <div
+                #panel
                 class="tab-panel"
+                [class.cramped]="cramped()"
                 role="tabpanel"
                 [id]="strip.panelId(station())"
                 [attr.aria-labelledby]="strip.tabId(station())">
+                <app-pmd-scroll-shell class="stage-shell" fill>
+                <div class="stage" [appPmdDialogScroll]="cramped()">
                 @if (categories().length > 2) {
                 <!-- A radio row: Up/Down step over it in one press, and
-                     Left/Right (or the d-pad) move the choice, as in Settings. -->
+                     Left/Right (or the d-pad) move the choice, as in Settings.
+                     One line on every screen: a narrow one swipes it. -->
+                <lib-game-scroll-strip class="filter-strip" [prevLabel]="t('scroll_strip.back')" [nextLabel]="t('scroll_strip.on')">
                 <div class="filters" role="radiogroup" [attr.aria-label]="t('story.crafting.filter.label')">
                     @for (filter of categories(); track filter) {
                     <label libGameChoice class="filter">
@@ -202,16 +269,21 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                     </label>
                     }
                 </div>
+                </lib-game-scroll-strip>
                 }
                 <div class="layout">
                     <div class="pane">
                         @if (rows().length === 0) {
                         <p class="empty">{{ t('story.crafting.empty') }}</p>
                         }
+                        <!-- Every row takes focus itself, so its bar is no
+                             stop of its own: it drags and pages for a pointer. -->
+                        <app-pmd-scroll-shell fill [barStop]="false">
+                        <div class="recipe-scroll" appPmdDialogScroll [attr.aria-labelledby]="strip.tabId(station())">
                         <ul
                             class="recipes"
                             [appPmdCursorList]="rows()"
-                            pageSize="auto"
+                            pageSize="all"
                             #list="appPmdCursorList"
                             [ariaLabel]="t('story.crafting.recipes')">
                             @for (slot of list.window(); track slot.item.recipe.id) { @let row = slot.item;
@@ -224,24 +296,24 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                                     [class.ready]="isReady(row)"
                                     [attr.aria-current]="slot.active ? 'true' : null"
                                     [attr.tabindex]="slot.active ? 0 : -1"
-                                    (pointerenter)="hoverRow($event, list, slot.index)"
                                     (focus)="list.pointTo(slot.index)"
                                     (click)="pick(list, slot.index)">
-                                    <ng-container [ngTemplateOutlet]="thumb" [ngTemplateOutletContext]="{ $implicit: row }" />
+                                    <ng-container [ngTemplateOutlet]="thumb" [ngTemplateOutletContext]="{ $implicit: row, lazy: true }" />
                                     <span class="recipe-name">{{ rowLabel(row) }}</span>
                                     <span class="recipe-state">{{ rowState(row) }}</span>
                                 </button>
                             </li>
                             }
                         </ul>
-                        <app-pmd-cursor-rail [list]="list" />
+                        </div>
+                        </app-pmd-scroll-shell>
                     </div>
 
                     <section class="detail" [attr.aria-labelledby]="selected() ? detailId : null">
                         <!-- What it needs scrolls; the amount and Craft stay put
                              under it, so they are never below the fold. -->
-                        <app-pmd-scroll-shell class="about" fill thin>
-                        <div class="about-body" #about appAutoScrollOverflow autoScrollAxis="y" appPmdDialogScroll>
+                        <app-pmd-scroll-shell class="about" fill>
+                        <div class="about-body" #about [appPmdDialogScroll]="!cramped()" [attr.aria-labelledby]="selected() ? detailId : null">
                         @if (selected(); as row) {
                         <div class="output">
                             <ng-container [ngTemplateOutlet]="thumb" [ngTemplateOutletContext]="{ $implicit: row }" />
@@ -259,33 +331,31 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                         }
                         <h4 class="heading">{{ t('story.crafting.materials') }}</h4>
                         <ul class="needs">
-                            @for (line of needLines(); track line.itemId) {
+                            @for (line of needLines(); track line.itemId) { @let nameId = detailId + '-' + line.itemId;
                             <li class="need" [class.short]="line.short">
-                                <span class="need-name">{{ line.name }}</span>
+                                <ng-container [ngTemplateOutlet]="itemThumb" [ngTemplateOutletContext]="{ $implicit: line.itemId }" />
+                                <span class="need-name" [id]="nameId">{{ line.name }}</span>
                                 <span class="need-count">
                                     {{ t('story.crafting.have-need', { have: line.have, need: line.need }) }}
                                 </span>
                                 @if (line.short) {
                                 <span class="need-flag">{{ t('story.crafting.short') }}</span>
                                 }
+                                <ng-container [ngTemplateOutlet]="from" [ngTemplateOutletContext]="{ $implicit: line, nameId: nameId }" />
                             </li>
-                            @if (line.short && line.from) {
-                            <li class="from">{{ line.from }}</li>
-                            }
                             }
                         </ul>
                         <h4 class="heading">{{ t('story.crafting.tools') }}</h4>
                         <ul class="needs">
-                            @for (line of toolLines(); track line.itemId) {
+                            @for (line of toolLines(); track line.itemId) { @let nameId = detailId + '-' + line.itemId;
                             <li class="need" [class.short]="!line.owned">
-                                <span class="need-name">{{ line.name }}</span>
+                                <ng-container [ngTemplateOutlet]="itemThumb" [ngTemplateOutletContext]="{ $implicit: line.itemId }" />
+                                <span class="need-name" [id]="nameId">{{ line.name }}</span>
                                 <span class="need-flag">
                                     {{ line.owned ? t('story.crafting.tool.owned') : t('story.crafting.tool.missing') }}
                                 </span>
+                                <ng-container [ngTemplateOutlet]="from" [ngTemplateOutletContext]="{ $implicit: line, nameId: nameId }" />
                             </li>
-                            @if (!line.owned && line.from) {
-                            <li class="from">{{ line.from }}</li>
-                            }
                             } @empty {
                             <li class="need none">{{ t('story.crafting.tool.none') }}</li>
                             }
@@ -294,34 +364,25 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                         </div>
                         </app-pmd-scroll-shell>
                         <div class="actions">
+                        <!-- One row: how many, and Craft. -->
+                        <div class="make">
                         @if (selected(); as row) {
                         @if (row.known && row.recipe.output.kind !== 'accessory' && !row.upgradesTo) {
-                        <!-- How many at once: two plain buttons and a count,
-                             so a keyboard, a pad and a finger all reach it.
-                             aria-disabled at either end, never [disabled]. -->
-                        <div class="amount" role="group" [attr.aria-labelledby]="amountId">
-                            <span class="amount-label" [id]="amountId">{{ t('story.crafting.amount.label') }}</span>
-                            <button
-                                type="button"
-                                libGameBtn variant="secondary" class="step less"
-                                [attr.aria-label]="t('story.crafting.amount.less')"
-                                [attr.aria-disabled]="count() <= 1 ? 'true' : null"
-                                [attr.aria-describedby]="amountValueId"
-                                (click)="step(-1)">
-                                -
-                            </button>
-                            <span class="amount-value" [id]="amountValueId" aria-live="polite">{{ count() }}</span>
-                            <button
-                                type="button"
-                                libGameBtn variant="secondary" class="step more"
-                                [attr.aria-label]="t('story.crafting.amount.more')"
-                                [attr.aria-disabled]="count() >= maxCount() ? 'true' : null"
-                                [attr.aria-describedby]="amountValueId"
-                                (click)="step(1)">
-                                +
-                            </button>
+                        <div class="amount">
+                            <span class="amount-label" aria-hidden="true">{{ t('story.crafting.amount.label') }}</span>
+                            <lib-game-stepper
+                                class="stepper"
+                                [value]="count()"
+                                (valueChange)="setCount($event)"
+                                [min]="1"
+                                [max]="maxCount()"
+                                [label]="t('story.crafting.amount.label')"
+                                [decreaseLabel]="t('story.crafting.amount.less')"
+                                [increaseLabel]="t('story.crafting.amount.more')"
+                                [spinbuttonAttrs]="stepperAttrs" />
+                            <!-- Said when the buttons change it: the number itself is not in focus then. -->
+                            <span class="sr-only" aria-live="polite">{{ count() }}</span>
                         </div>
-                        <p class="amount-note">{{ amountNote() }}</p>
                         }
                         }
                         <!-- aria-disabled, never [disabled]: a refused Craft
@@ -330,13 +391,15 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                         <button
                             #craftButton
                             type="button"
-                            libGameBtn variant="secondary" class="craft"
+                            libGameBtn class="craft"
                             [attr.aria-disabled]="canCraft() ? null : 'true'"
                             [attr.aria-describedby]="whyId"
                             (click)="craft()">
                             {{ selected()?.upgradesTo ? t('story.crafting.upgrade.action') : count() > 1 ? t('story.crafting.craft-many', { count: count() }) : t('story.crafting.craft') }}
                         </button>
+                        </div>
                         <div class="said">
+                            <p class="amount-note">{{ amountNote() }}</p>
                             <p class="why" [id]="whyId">{{ refusalReason() }}</p>
                             <!-- A refused Craft says the line above it: heard, not drawn twice. -->
                             <p class="announce" role="status" aria-live="polite" aria-atomic="true"
@@ -345,89 +408,200 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                         </div>
                     </section>
                 </div>
+                </div>
+                </app-pmd-scroll-shell>
             </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
         `
+            /* The whole room the screen has, up to these. The height is
+               stated, so nothing inside has to be: every part below takes
+               what is left of it. */
             app-pmd-dialog-frame {
-                width: 620px;
+                width: 760px;
+                height: 460px;
+                --pmd-frame-fill-body-min: min(170px, calc(100% - var(--pmd-frame-pin-h) - var(--ui-space-4)));
+                --craft-body: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                --craft-note: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
+            /* The title, the table's level and the trades: one line where
+               there is width for it. */
             .heading-line {
                 display: flex;
-                flex-wrap: wrap;
-                align-items: baseline;
-                gap: 2px 12px;
-                margin-bottom: 6px;
+                align-items: center;
+                gap: 2px var(--ui-space-5);
+                min-width: 0;
+                /* A phone's pinned title row pads itself until one line is as
+                   tall as the X. This row holds the tabs, which are that tall. */
+                line-height: var(--pmd-frame-close-size, 1.2);
             }
 
             .title {
+                flex: none;
                 margin: 0;
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .table-level {
+                flex: none;
                 margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                font-size: var(--craft-note);
                 line-height: 1.2;
+            }
+
+            .tabs {
+                flex: 1 1 0;
+                min-width: 0;
+            }
+
+            /* The size container the stacked layout below asks, so the
+               question is about the pane and not the window. */
+            .tab-panel {
+                container-type: size;
+                display: flex;
+                flex: 1 1 0;
+                min-width: 0;
+                min-height: 0;
+                --pmd-scroll-shell-bleed: 0px;
+            }
+
+            .stage {
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-3);
+            }
+
+            .filter-strip {
+                flex: none;
+                font-size: var(--craft-note);
+                line-height: 1.2;
+            }
+
+            .filters {
+                display: flex;
+                flex: none;
+                gap: var(--ui-space-4);
+            }
+
+            .filter {
+                flex: none;
+                padding: 0 var(--ui-space-3);
+                white-space: nowrap;
+            }
+
+            .layout {
+                display: flex;
+                flex: 1 1 0;
+                gap: var(--ui-space-5);
+                min-height: 0;
+            }
+
+            .pane,
+            .detail {
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+                min-height: 0;
+            }
+
+            .pane {
+                flex: 5 1 0;
+            }
+
+            .detail {
+                flex: 6 1 0;
+                gap: var(--ui-space-3);
+            }
+
+            .recipes {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            /* The list scrolls, so a long name takes a second line; nothing is cut. */
+            .row {
+                padding-bottom: 2px;
+            }
+
+            .recipe {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0 var(--ui-space-4);
+                box-sizing: border-box;
+                width: 100%;
+                min-height: 26px;
+                padding: var(--lib-game-ring-clearance) var(--ui-space-4);
+                text-align: left;
+                font-size: var(--craft-body);
+                line-height: 1.2;
+            }
+
+            .row.pmd-cursor-active .recipe {
+                border-color: var(--pmd-gold);
+                background: rgb(255 215 106 / 0.16);
+            }
+
+            .recipe-name {
+                /* Never less than this: a long state goes under it instead. */
+                flex: 1 1 7em;
+                min-width: 0;
+                overflow-wrap: anywhere;
             }
 
             .recipe.upgrade .recipe-name {
                 color: var(--pmd-gold);
             }
 
-            .tabs {
-                display: block;
-                margin-bottom: 8px;
-            }
-
-            /* The size container the narrow layout below asks, so the
-               question is about the pane and not the window. */
-            .tab-panel {
-                container-type: inline-size;
-            }
-
-            /* A definite box: the windowed list measures what is left of it
-               (doc 29 §3.6), and a list sized by its own rows measures
-               nothing. */
-            /* What the list shows: one ngx-ui choice per category, wrapping
-               on a narrow pane. */
-            .filters {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 2px 8px;
-                margin-bottom: 6px;
-            }
-
-            .filter {
-                padding: 0 6px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+            .recipe-state {
+                flex: 0 1 auto;
+                min-width: 0;
+                margin-inline-start: auto;
+                font-size: var(--craft-note);
                 line-height: 1.2;
+                text-align: end;
+                opacity: 0.75;
             }
 
-            .layout {
-                display: flex;
-                gap: 12px;
-                height: calc(380px * var(--ui-font-scale, 1));
-                max-height: calc(62dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            .recipe.ready .recipe-state {
+                color: var(--pmd-ok);
+                opacity: 1;
             }
 
-            .pane {
-                display: flex;
-                flex-direction: column;
-                flex: 1 1 55%;
-                min-width: 0;
-                min-height: 0;
+            /* Said in words by rowState(); the color is the second signal. */
+            .recipe.locked .recipe-state {
+                color: var(--pmd-info);
+                opacity: 1;
             }
 
-            .detail {
+            .recipe.locked .recipe-name {
+                opacity: 0.75;
+            }
+
+            .thumb {
                 display: flex;
-                flex-direction: column;
-                gap: 6px;
-                flex: 1 1 45%;
-                min-width: 0;
-                min-height: 0;
+                align-items: center;
+                justify-content: center;
+                flex: none;
+                width: var(--craft-thumb, 18px);
+                height: var(--craft-thumb, 18px);
+                font-size: var(--craft-body);
+                line-height: 1;
+            }
+
+            .thumb .art {
+                width: 100%;
+                height: 100%;
+            }
+
+            /* The shape of an undiscovered output, with nothing of its look. */
+            .thumb.silhouette .art {
+                filter: brightness(0);
+                opacity: 0.6;
             }
 
             .about {
@@ -438,260 +612,330 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
             .about-body {
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
-                min-width: 0;
-                min-height: 0;
+                gap: var(--ui-space-3);
             }
 
-            .actions {
-                display: flex;
-                flex-direction: column;
-                gap: 4px;
-                flex: none;
-                padding-top: 6px;
-                border-top: 1px solid var(--pmd-hairline, rgb(255 255 255 / 0.18));
+            .recipe-scroll,
+            .about-body {
+                overflow-y: auto;
+                /* A finger's drag here is this box's; at its end the phone's
+                   own column takes over. */
+                touch-action: pan-y;
             }
 
-            /* A phone: the list above, the detail under it. */
-            @container (max-width: 400px) {
-                .layout {
-                    flex-direction: column;
-                    height: calc(560px * var(--ui-font-scale, 1));
-                    max-height: calc(84dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                }
-
-                .pane,
-                .detail {
-                    flex: 1 1 0;
-                }
-            }
-
-            .recipes {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-            }
-
-            /* Uniform rows (doc 29 §6.1): one line of name, one of state. */
-            .row {
-                margin-bottom: 2px;
-            }
-
-            .recipe {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                box-sizing: border-box;
-                width: 100%;
-                min-height: 32px;
-                padding: 5px 8px;
-                text-align: left;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-            }
-
-            .row.pmd-cursor-active .recipe {
-                border-color: var(--pmd-gold);
-            }
-
-            .recipe-name {
-                flex: 1;
-                min-width: 0;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-            }
-
-            .recipe-state {
-                flex: none;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
-                opacity: 0.75;
-            }
-
-            .recipe.ready .recipe-state {
-                color: var(--pmd-ok);
-                opacity: 1;
-            }
-
-            /* Said in words by rowState(); the colour is the second signal. */
-            .recipe.locked .recipe-state {
-                color: var(--pmd-info);
-                opacity: 1;
-            }
-
-            .recipe.locked .recipe-name {
-                opacity: 0.75;
-            }
-
+            /* The chosen piece, on the card the Wares shop puts its own on. */
             .output {
+                --craft-thumb: 52px;
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: var(--ui-space-5);
+                padding: var(--ui-space-3) var(--ui-space-4);
+                border: 1px solid rgb(255 215 106 / 0.45);
+                border-radius: var(--ui-radius-md);
+                background: linear-gradient(135deg, rgb(255 215 106 / 0.16), rgb(74 104 190 / 0.2) 60%);
             }
 
-            .thumb {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                flex: none;
-                width: 40px;
-                height: 40px;
+            .output .thumb {
+                box-sizing: border-box;
+                padding: 4px;
+                border-radius: 5px;
+                background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.04));
                 font-size: calc(20px * var(--ui-font-scale, 1));
-                line-height: 1;
-            }
-
-            .thumb .art {
-                width: 40px;
-                height: 40px;
-            }
-
-            .recipe .thumb,
-            .recipe .thumb .art {
-                width: 20px;
-                height: 20px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-            }
-
-            /* The shape of an undiscovered output, with nothing of its look. */
-            .thumb.silhouette .art {
-                filter: brightness(0);
-                opacity: 0.6;
             }
 
             .output-lines {
                 display: flex;
                 flex-direction: column;
+                gap: 2px;
                 min-width: 0;
             }
 
             .output-name {
                 margin: 0;
-                font-size: calc(14px * var(--ui-font-scale, 1));
+                font-size: calc(15px * var(--ui-font-scale, 1));
                 line-height: 1.2;
+                overflow-wrap: anywhere;
             }
 
             .output-qty,
             .source,
             .why,
-            .empty {
+            .empty,
+            .announce,
+            .amount-note {
                 margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
+                font-size: var(--craft-note);
+                line-height: 1.25;
             }
 
             .source {
                 color: var(--pmd-info);
             }
 
-            .why {
-                color: var(--pmd-warn);
-            }
-
-            /* Room for the reason and the last result, so neither moves the
-               Craft button when it comes or goes. */
-            .said {
-                min-height: calc(2.4 * max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))));
-            }
-
             .heading {
-                margin: 4px 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                margin: 2px 0 0;
+                font-size: var(--craft-note);
                 line-height: 1.2;
-                opacity: 0.85;
+                color: var(--pmd-gold);
             }
 
             .needs {
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
                 list-style: none;
                 margin: 0;
                 padding: 0;
             }
 
+            /* Picture, name, count; under them, where to get it. */
             .need {
-                display: flex;
-                gap: 6px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-            }
-
-            .need-name {
-                flex: 1;
-                min-width: 0;
-            }
-
-            .need.short .need-flag {
-                color: var(--pmd-warn);
+                display: grid;
+                grid-template-columns: auto minmax(0, 1fr) auto auto;
+                align-items: center;
+                gap: 2px var(--ui-space-4);
+                padding: 4px var(--ui-space-4);
+                border-radius: var(--ui-radius-sm);
+                background: rgb(255 255 255 / 0.06);
+                font-size: var(--craft-body);
+                line-height: 1.25;
             }
 
             .need.none {
+                display: block;
                 opacity: 0.75;
             }
 
-            /* Where a short input comes from, under its line. */
+            .need-name {
+                overflow-wrap: anywhere;
+            }
+
+            .need-flag {
+                font-size: var(--craft-note);
+            }
+
+            .need.short .need-flag,
+            .need.short .need-count {
+                color: var(--pmd-warn);
+            }
+
             .from {
-                padding-left: 8px;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
+                grid-column: 2 / -1;
+                margin: 0;
+                font-size: var(--craft-note);
+                line-height: 1.35;
                 color: var(--pmd-info);
+            }
+
+            /* In the words, so it is as tall as them for a mouse; a finger
+               gets ngx-ui's touch floor. */
+            .to-recipe {
+                --lib-game-btn-min-height: var(--ui-target-min);
+                --lib-game-btn-padding: 1px var(--lib-game-ring-clearance);
+                vertical-align: middle;
+                font-size: inherit;
+                line-height: 1.2;
+            }
+
+            .actions {
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-2);
+                flex: none;
+                padding-top: var(--ui-space-3);
+                border-top: 1px solid var(--pmd-hairline, rgb(255 255 255 / 0.18));
+            }
+
+            .make {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ui-space-2) var(--ui-space-5);
             }
 
             .amount {
                 display: flex;
+                flex: none;
                 align-items: center;
-                gap: 6px;
-                margin-top: 4px;
-            }
-
-            .amount-label,
-            .amount-value,
-            .amount-note {
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                gap: var(--ui-space-3);
+                font-size: var(--craft-body);
                 line-height: 1.2;
             }
 
-            .amount-value {
-                min-width: 2.5em;
-                text-align: center;
+            .amount-label {
+                font-size: var(--craft-note);
+            }
+
+            /* As wide as its words, down to a size that still reads as THE
+               button, and as tall as the stepper beside it (ngx-ui's own
+               24px, and its touch floor under a finger). */
+            .craft {
+                flex: none;
+                box-sizing: border-box;
+                min-width: 84px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                --lib-game-btn-min-height: 24px;
+                --lib-game-btn-padding: 1px var(--ui-space-5);
+            }
+
+            /* Under a finger the stepper is 1.75 of its text, or 44 real px. */
+            @media (pointer: coarse) {
+                .craft {
+                    --lib-game-btn-min-height: calc(1.75 * var(--craft-body));
+                }
+            }
+
+            /* Room for a reason and the last result, so neither moves the
+               Craft button when it comes or goes. */
+            .said {
+                min-height: calc(2.5 * var(--craft-note));
             }
 
             .amount-note {
-                margin: 0;
-                min-height: 1.2em;
                 opacity: 0.85;
             }
 
-            /* Padding clears the 5px inset focus ring (dialog-focus-indicator.spec.ts). */
-            .step {
-                min-width: 32px;
-                min-height: 32px;
-                padding: 6px 10px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-            }
-
-            .step[aria-disabled='true'] {
-                opacity: 0.55;
-                cursor: not-allowed;
-            }
-
-            .craft {
-                align-self: stretch;
-                min-height: 32px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-            }
-
-            .craft[aria-disabled='true'] {
-                opacity: 0.55;
-                cursor: not-allowed;
+            .why {
+                color: var(--pmd-warn);
             }
 
             .announce {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
                 color: var(--pmd-ok);
+            }
+
+            /* A phone held upright: the list above, the recipe under it. */
+            @container (max-width: 400px) {
+                .layout {
+                    flex-direction: column;
+                }
+
+                .pane {
+                    flex: 2 1 0;
+                }
+
+                .detail {
+                    flex: 3 1 0;
+                }
+            }
+
+            /* A phone on its side: the height goes to the materials. The filter
+               stands over the list alone, the piece is one line, and why
+               Craft refuses is said beside it, not under it. */
+            @media (max-height: 500px) {
+                @container (min-width: 401px) {
+                    .tab-panel:not(.cramped) .stage {
+                        display: grid;
+                        grid-template: auto minmax(0, 1fr) / minmax(0, 2fr) minmax(0, 3fr);
+                        column-gap: var(--ui-space-5);
+                    }
+
+                    .tab-panel:not(.cramped) .layout {
+                        display: contents;
+                    }
+
+                    .tab-panel:not(.cramped) .pane {
+                        grid-area: 2 / 1;
+                    }
+
+                    .tab-panel:not(.cramped) .detail {
+                        grid-area: 1 / 2 / 3 / 3;
+                        gap: var(--ui-space-2);
+                    }
+
+                    .tab-panel:not(.cramped) .about-body {
+                        gap: 3px;
+                    }
+
+                    .tab-panel:not(.cramped) .need {
+                        padding-block: 2px;
+                        gap: 0 var(--ui-space-4);
+                    }
+
+                    .output {
+                        --craft-thumb: 20px;
+                        padding-block: 1px;
+                    }
+
+                    .output .thumb {
+                        padding: 0;
+                    }
+
+                    .output-lines {
+                        flex-direction: row;
+                        align-items: baseline;
+                        gap: var(--ui-space-4);
+                    }
+
+                    .output-name {
+                        flex: none;
+                    }
+
+                    .tab-panel:not(.cramped) .actions {
+                        flex-flow: row wrap;
+                        align-items: center;
+                        gap: var(--ui-space-2) var(--ui-space-4);
+                        padding-top: var(--ui-space-2);
+                    }
+
+                    .tab-panel:not(.cramped) .make {
+                        flex: none;
+                        gap: var(--ui-space-4);
+                    }
+
+                    .tab-panel:not(.cramped) .said {
+                        flex: 1 1 130px;
+                        min-height: 0;
+                    }
+
+                    /* The stepper says it to a screen reader. */
+                    .tab-panel:not(.cramped) .amount-label {
+                        display: none;
+                    }
+
+                    .tab-panel:not(.cramped) .craft {
+                        min-width: 64px;
+                    }
+                }
+            }
+
+            /* Too short for both: the panel scrolls, a screenful of list and
+               then the whole recipe. The amount and Craft ride its foot. */
+            .cramped .stage {
+                overflow-y: auto;
+                /* What takes focus stops above that foot, never under it. */
+                scroll-padding-block-end: 40px;
+            }
+
+            .cramped .layout {
+                flex: none;
+                flex-direction: column;
+            }
+
+            .cramped .pane {
+                flex: none;
+                height: max(84px, calc(100cqh - 34px));
+            }
+
+            .cramped .detail,
+            .cramped .about {
+                flex: none;
+            }
+
+            .cramped .about-body {
+                overflow-y: visible;
+            }
+
+            .cramped .make {
+                position: sticky;
+                bottom: 0;
+                z-index: 1;
+                padding-block: 2px;
+                background: rgb(18 28 58);
+            }
+
+            .cramped .actions {
+                display: contents;
             }
         `,
     ],
@@ -706,18 +950,28 @@ export class CraftingDialogComponent {
     private readonly crafting = inject(CraftingService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly injector = inject(Injector);
 
     private readonly list = viewChild<PmdCursorListDirective<RecipeRow>>(PmdCursorListDirective);
     private readonly craftButton = viewChild<ElementRef<HTMLButtonElement>>('craftButton');
 
     private readonly about = viewChild<ElementRef<HTMLElement>>('about');
+    private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
+
+    /** The panel is too short for the list and the recipe at once (`CRAMPED_HEIGHT`). */
+    protected readonly cramped = signal(false);
+
+    /**
+     * Up and Down stay the window's walk on the number, as on the buttons
+     * beside it: a controller coming up from Craft passes the amount, it is
+     * not caught by it. These keys change it.
+     */
+    protected readonly stepperAttrs = { 'aria-keyshortcuts': 'PageUp PageDown Home End' } as const;
 
     private static seq = 0;
     private readonly uid = ++CraftingDialogComponent.seq;
     protected readonly detailId = `crafting-${this.uid}-output`;
     protected readonly whyId = `crafting-${this.uid}-why`;
-    protected readonly amountId = `crafting-${this.uid}-amount`;
-    protected readonly amountValueId = `crafting-${this.uid}-amount-value`;
     protected readonly filterName = `crafting-${this.uid}-filter`;
 
     /** Labels resolved once: the strip prints strings, not keys. */
@@ -826,7 +1080,7 @@ export class CraftingDialogComponent {
         return [...recipeNeeds(row.recipe, this.count())].map(([itemId, need]) => {
             const have = counts?.get(itemId) ?? 0;
             const short = have < need;
-            return { itemId, name: this.itemName(itemId), have, need, short, from: short ? this.fromLine(itemId) : '' };
+            return { itemId, name: this.itemName(itemId), have, need, short, from: short ? this.fromParts(itemId) : [] };
         });
     });
 
@@ -836,7 +1090,7 @@ export class CraftingDialogComponent {
         const counts = this.counts();
         return (row.recipe.tools ?? []).map(itemId => {
             const owned = (counts?.get(itemId) ?? 0) > 0;
-            return { itemId, name: this.itemName(itemId), owned, from: owned ? '' : this.fromLine(itemId) };
+            return { itemId, name: this.itemName(itemId), owned, from: owned ? [] : this.fromParts(itemId) };
         });
     });
 
@@ -878,6 +1132,19 @@ export class CraftingDialogComponent {
             const about = this.about()?.nativeElement;
             if (about) about.scrollTop = 0;
         });
+        // The panel's box is the frame's to give, never its content's, so
+        // answering it cannot change it. Absent in jsdom, which lays nothing out.
+        if (typeof ResizeObserver !== 'undefined') {
+            const watch = new ResizeObserver(() => this.measurePanel());
+            afterNextRender(() => watch.observe(this.panel().nativeElement));
+            inject(DestroyRef).onDestroy(() => watch.disconnect());
+        }
+    }
+
+    private measurePanel(): void {
+        const { clientWidth, clientHeight } = this.panel().nativeElement;
+        if (clientHeight === 0) return;
+        this.cramped.set(clientHeight < (clientWidth <= STACKED_WIDTH ? CRAMPED_STACKED_HEIGHT : CRAMPED_HEIGHT));
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
@@ -924,19 +1191,8 @@ export class CraftingDialogComponent {
         return this.t(`story.crafting.category.${filter}`);
     }
 
-    /** The picker's - and +: one step, held inside 1..max. */
-    protected step(delta: number): void {
-        this.quantity.set(Math.min(Math.max(1, this.count() + delta), this.maxCount()));
-    }
-
-    /**
-     * Mouse hover moves the cursor; a TAP does not (doc 29 §3.4): a phantom
-     * cursor move before the tap's own activation is the double-fire that
-     * gate exists to stop.
-     */
-    protected hoverRow(event: PointerEvent, list: { pointTo(i: number): void }, index: number): void {
-        if (event.pointerType !== 'mouse') return;
-        list.pointTo(index);
+    protected setCount(count: number): void {
+        this.quantity.set(count);
     }
 
     /** A row pressed: select it and put the player on Craft. */
@@ -1023,13 +1279,21 @@ export class CraftingDialogComponent {
             : this.t('story.crafting.source.scroll');
     }
 
-    /** Where an ingredient or a tool comes from, in one short line; empty when nothing supplies it. */
-    private fromLine(itemId: string): string {
-        const parts = materialSources(itemId).map(source => this.sourcePart(source));
-        return parts.length > 0 ? this.t('story.crafting.from.line', { sources: parts.join('; ') }) : '';
+    /** "Get it:", the words every source line starts with. */
+    protected fromLead(): string {
+        return this.t('story.crafting.from.line', { sources: '' }).trim();
     }
 
-    private sourcePart(source: MaterialSource): string {
+    /** Where an ingredient or a tool comes from; empty when nothing supplies it. */
+    private fromParts(itemId: string): readonly FromPart[] {
+        return materialSources(itemId).map(source =>
+            source.kind === 'craft'
+                ? { kind: 'recipe', text: this.sourceText(source), recipeId: this.recipeMaking(itemId) }
+                : { kind: 'text', text: this.sourceText(source) },
+        );
+    }
+
+    private sourceText(source: MaterialSource): string {
         switch (source.kind) {
             case 'craft':
                 return this.t('story.crafting.from.craft', {
@@ -1043,11 +1307,35 @@ export class CraftingDialogComponent {
                 return this.t('story.crafting.from.workshop');
             case 'shop':
                 return this.t('story.crafting.from.shop');
+            case 'wares':
+                return this.t('story.crafting.from.wares');
             case 'dungeon':
                 return this.t('story.crafting.from.dungeon');
             case 'garden':
                 return this.t('story.crafting.from.garden');
         }
+    }
+
+    /** The recipe that makes a craftable item: a known one before one still to learn. */
+    private recipeMaking(itemId: string): string {
+        const known = this.crafting.known();
+        const makes = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'item' && recipe.output.id === itemId);
+        return (makes.find(recipe => known.has(recipe.id)) ?? makes[0]).id;
+    }
+
+    /** Go to the recipe that makes a material: its station, every category, focus on its row. */
+    protected goToRecipe(recipeId: string): void {
+        const recipe = CRAFT_RECIPES.find(row => row.id === recipeId);
+        if (!recipe) return;
+        this.station.set(recipe.station);
+        this.category.set('all');
+        // The pressed button goes with the recipe it was part of, so focus
+        // moves once the new list is standing.
+        afterNextRender(() => {
+            const list = this.list();
+            list?.pointTo(this.rows().findIndex(row => row.recipe.id === recipeId));
+            list?.focusCursor();
+        }, { injector: this.injector });
     }
 
     /** Biome names, the first few and then "and N more". */

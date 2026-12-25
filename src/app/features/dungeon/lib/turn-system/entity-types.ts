@@ -11,6 +11,7 @@ import type { AppEvents, EventMap } from '../../../../shared/events/event-types'
 import type { CombatResult } from './combat-result';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
+import type { PortraitLooks } from '../../../../shared/lib/portraits/species-portrait';
 import type { FloorConditionType } from './floor-condition-type';
 import type { LeaderStep } from '../grid-walk';
 import type { WallBreakOptions } from '../wall-break/wall-break';
@@ -601,6 +602,13 @@ export interface DungeonEntity {
      * never change an outcome. `speciesName` stays the identity.
      */
     nickname?: string;
+    /**
+     * A partner off the player's own roster, set where the scene fields it.
+     * Its EXP total is the save's, so the HUD can draw it. Absent on an
+     * escort's client and a story guest, which are allies too but whose EXP
+     * nobody keeps. Words and pictures only: nothing in combat reads it.
+     */
+    isRosterMember?: boolean;
     readonly pokemonId: string;
     position: GridPosition;
     direction: Direction8;
@@ -629,6 +637,20 @@ export interface DungeonEntity {
      */
     hearsPerishSong?: boolean;
     /**
+     * A boss fighting with the attacks its registry row names
+     * (`BossDef.attackKit`): the AI may pick them whatever their power. Set
+     * by the boss floor on every client from the same dungeon data; absent
+     * on every other body, which the enemy and boss power caps bind.
+     */
+    ignoresPowerCap?: boolean;
+    /**
+     * A boss body's own factor on `BALANCE.bossDamageScalar`
+     * (`bossAttackKitDamageScale`: Deoxys's Attack Forme is eased). Set by
+     * the boss floor on every client from the same dungeon data; absent or 1
+     * on every other body.
+     */
+    bossDamageScale?: number;
+    /**
      * Entity ids this body never attacks (doc 68 §2.4: Nib never targets
      * the Partner). The AI's target search walks past them and refuses any
      * move that would catch one (`EnemyAI.findTarget`, `wouldHitOwnSide`).
@@ -643,6 +665,14 @@ export interface DungeonEntity {
     isRaidBoss?: boolean;
     /** Wears the shiny coat (BALANCE.shiny* rolls); recruits keep it. */
     isShiny?: boolean;
+    /**
+     * What its roster entry draws beyond species, coat and forme (the form
+     * it arrived as, its look, a Spinda's spots), for the HUD's faces.
+     * Pictures only: nothing in combat reads it, and it is never sent.
+     */
+    looks?: PortraitLooks;
+    /** The floor's coat draw that made it shiny (`EnemyEntity.coatDraw`), which names it on this run. */
+    coatDraw?: number;
     /**
      * A wild Spinda's spot seed (doc 94 §7, `wildSpotSeed`), off the floor's
      * seed and its id; a recruit keeps it as its roster `spotSeed`. Absent
@@ -735,6 +765,12 @@ export interface DungeonEntity {
      * host's roster, where the nearest ring tile stands in.
      */
     shopPost?: GridPosition;
+    /**
+     * It guards the tile it stands on (a Pit mini boss by the stairs, doc 103
+     * §2.1): with nobody in sight and nobody to remember it waits, where any
+     * other wild Pokémon wanders. It still fights and chases as they do.
+     */
+    holdsPost?: boolean;
     /**
      * Decoy (Substitute / PMD's Decoy Maker, doc 30 §1.1): a bait body on
      * the caster's side that foes aggro onto instead of the real target.
@@ -830,6 +866,14 @@ export interface TurnEngineContext {
      * event and play on the timeline every screen shares. Solo never sets it.
      */
     captureCombatEvent?(combatEvent: CombatEvent): void;
+    /**
+     * Destiny Bond dealt `damage` to a linked `body`, whose HP is already
+     * down by it (0 or below when the share felled it). The strike may never
+     * have hit that body, so no `CombatResult` names it: a host resolving a
+     * teammate's strike sends it on as a hit of its own
+     * (`resolvePartyStrike`). Nobody else sets it.
+     */
+    noteBondShare?(body: DungeonEntity, damage: number): void;
     /**
      * The Colosseum (doc 64 §3.2): two AI sides that fight as equals. Set,
      * the resolver treats BOTH sides as team members for the damage calc
@@ -1413,6 +1457,8 @@ export interface DungeonEntitySnapshot {
     speciesName: string;
     /** The player's own name for it (`DungeonEntity.nickname`); the HUD reads `entityName`. */
     nickname?: string;
+    /** An ally off the player's own roster (`DungeonEntity.isRosterMember`): the HUD rings its EXP. */
+    isRosterMember?: boolean;
     pokemonId: string;
     position: GridPosition;
     direction: Direction8;
@@ -1422,6 +1468,8 @@ export interface DungeonEntitySnapshot {
     isPlayer: boolean;
     isAlly: boolean;
     isShiny?: boolean;
+    /** What its face shows beyond that (`DungeonEntity.looks`). */
+    looks?: PortraitLooks;
     /** Mega forme suffix when mega-evolved (HUD badge). */
     megaForme?: string;
     /**

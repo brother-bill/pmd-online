@@ -783,6 +783,8 @@ describe('appPmdCursorList pageSize="auto"', () => {
                     <li [appPmdCursorRow]="slot" style="margin-bottom: 4px">
                         <button [attr.tabindex]="slot.active ? 0 : -1"
                             (focus)="list.pointTo(slot.index)">{{ slot.item }}</button>
+                        <button class="second" [attr.tabindex]="slot.active ? 0 : -1"
+                            (focus)="list.pointTo(slot.index)"></button>
                     </li>
                 }
             </ul>
@@ -915,6 +917,21 @@ describe('appPmdCursorList pageSize="auto"', () => {
         expect(document.activeElement?.textContent).toBe('Item 4');
     });
 
+    it("focus on a second control in the cursor's row stays there when the window is re-measured", async () => {
+        // The gate's favorite star: pressing the first one adds a tab over
+        // the list, which changes how many rows fit (2026-12-24).
+        const second = host.querySelectorAll<HTMLButtonElement>('.list .second')[1];
+        second.focus();
+        await settle();
+        await resize(52);
+        expect(rendered()).toBe(2);
+        expect(document.activeElement).toBe(second);
+        // A move still takes focus to the row it lands on.
+        second.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+        await settle();
+        expect(document.activeElement?.textContent).toBe('Item 0');
+    });
+
     it('a new measured size keeps the window page-aligned around the cursor', async () => {
         const first = host.querySelector<HTMLButtonElement>('.list button')!;
         first.focus();
@@ -982,5 +999,100 @@ describe('appPmdCursorList pageSize="auto"', () => {
         const list = host.querySelector('.list')!;
         const described = document.getElementById(list.getAttribute('aria-describedby')!);
         expect(described!.textContent!.trim()).toMatch(/^Page 1 of 6, 12 entries\./);
+    });
+});
+
+/** The list that scrolls (doc 29 §8a): every row, in the consumer's own scroll region. */
+@Component({
+    standalone: true,
+    imports: [PmdCursorListDirective, PmdCursorRowDirective],
+    template: `
+        <div class="region" data-pmd-scroll-region>
+            <ul class="list" [appPmdCursorList]="items()" pageSize="all" #list="appPmdCursorList" ariaLabel="Test entries">
+                @for (slot of list.window(); track slot.item) {
+                    <li [appPmdCursorRow]="slot">
+                        <button type="button" class="row" [attr.tabindex]="slot.active ? 0 : -1" (focus)="list.pointTo(slot.index)">{{ slot.item }}</button>
+                    </li>
+                }
+            </ul>
+        </div>
+    `,
+})
+class ScrollingHostComponent {
+    readonly items = signal(Array.from({ length: 40 }, (_, i) => `Item ${i}`));
+}
+
+describe('appPmdCursorList — pageSize="all", the list that scrolls', () => {
+    /** Rows 20px apart in a 100px region, drawn at twice their size, as a dialog's zoom does. */
+    const ROW = 20;
+    const VIEW = 100;
+    const ZOOM = 2;
+    let fixture: ComponentFixture<ScrollingHostComponent>;
+    let region: HTMLElement;
+    let rects: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(async () => {
+        TestBed.configureTestingModule({ imports: [ScrollingHostComponent], providers: [{ provide: TranslationService, useValue: transStub }] });
+        rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            if (this.classList.contains('region')) return new DOMRect(0, 0, 200, VIEW * ZOOM);
+            const index = [...(this.parentElement?.children ?? [])].indexOf(this);
+            return new DOMRect(0, (index * ROW - (region?.scrollTop ?? 0)) * ZOOM, 200, ROW * ZOOM);
+        });
+        fixture = TestBed.createComponent(ScrollingHostComponent);
+        region = fixture.nativeElement.querySelector('.region');
+        Object.defineProperty(region, 'clientHeight', { configurable: true, value: VIEW });
+        await settle();
+        fixture.nativeElement.querySelector('.row').focus();
+        await settle();
+    });
+
+    afterEach(() => rects.mockRestore());
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 2; i++) {
+            fixture.detectChanges();
+            await fixture.whenStable();
+        }
+    }
+
+    async function press(key: string): Promise<void> {
+        document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        await settle();
+    }
+
+    const focused = () => document.activeElement!.textContent;
+
+    it('renders every row, numbered in the whole list, with one tab stop and no empty rows', () => {
+        const rows = [...fixture.nativeElement.querySelectorAll('.list li')] as HTMLElement[];
+        expect(rows).toHaveLength(40);
+        expect(rows[39].getAttribute('aria-posinset')).toBe('40');
+        expect(fixture.nativeElement.querySelectorAll('.list [tabindex="0"]')).toHaveLength(1);
+    });
+
+    it('scrolls the region just enough to keep the row under the cursor in view, both ways', async () => {
+        for (let i = 0; i < 4; i++) await press('ArrowDown');
+        expect(region.scrollTop).toBe(0);
+        await press('ArrowDown');
+        expect(focused()).toBe('Item 5');
+        expect(region.scrollTop).toBe(ROW);
+        await press('End');
+        expect(region.scrollTop).toBe(40 * ROW - VIEW);
+        await press('Home');
+        expect(region.scrollTop).toBe(0);
+    });
+
+    it('a page turn moves by the rows in view, and stops at the ends', async () => {
+        await press('PageDown');
+        expect(focused()).toBe('Item 5');
+        await press('PageUp');
+        await press('PageUp');
+        expect(focused()).toBe('Item 0');
+    });
+
+    it('another list under it starts from the cursor, not from where the last one was scrolled', async () => {
+        region.scrollTop = 300;
+        fixture.componentInstance.items.set(Array.from({ length: 30 }, (_, i) => `Other ${i}`));
+        await settle();
+        expect(region.scrollTop).toBe(0);
     });
 });

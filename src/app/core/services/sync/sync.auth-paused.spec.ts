@@ -100,6 +100,7 @@ describe('SyncService: a save refused 401 after a failed renewal', () => {
                         getStorage: async () => local.storage ?? [],
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
+                        finishBagReturns: async () => false,
                         isFreshInstall: async () => false,
                         importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             imports++;
@@ -112,7 +113,7 @@ describe('SyncService: a save refused 401 after a failed renewal', () => {
                     provide: DatabaseService,
                     useValue: {
                         getProgress: async () => local.progress,
-                        recreated: () => false,
+                        recreated: () => false, dexNoRepair: () => null,
                         recreate: async () => true,
                     },
                 },

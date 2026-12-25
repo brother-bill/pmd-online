@@ -14,7 +14,7 @@ const C = BALANCE.colosseum;
  * with `pnpm sim:colosseum bank` and pin the new value here. Then check the
  * opponent levels on it (`colosseum-levels-checked.spec.ts` says how).
  */
-const SIM_VERSION = 'c6614ebc';
+const SIM_VERSION = 'ff55c1c2';
 /**
  * Share of runs whose card repeats no species, and the most any card repeats
  * (the shipped bank, measured, less a margin). 0.97 until bank e88997e1, which

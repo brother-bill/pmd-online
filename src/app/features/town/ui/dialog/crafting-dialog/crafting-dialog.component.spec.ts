@@ -10,6 +10,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CRAFT_RECIPES, getCraftRecipe, starterCraftRecipeIds } from '../../../../../shared/config/craft-recipes.config';
 import type { CraftRecipeDef, CraftTableLevel } from '../../../../../shared/config/craft-recipes.config';
+import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { CraftingDialogComponent } from './crafting-dialog.component';
 import type { CraftingDialogData } from '../../../../../core/dialogs/crafting.dialog';
 import { enNode } from '../../../../../../testing/en-pack';
@@ -43,9 +44,12 @@ const live = () => document.querySelector('.announce[role="status"]')!;
 const tabs = () => [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
 const filters = () => [...document.querySelectorAll<HTMLInputElement>('.filters input[type="radio"]')];
 const filterLabels = () => [...document.querySelectorAll('.filters label')].map(label => label.textContent!.trim());
-const amount = () => document.querySelector('.amount-value')?.textContent?.trim();
-const more = () => document.querySelector<HTMLButtonElement>('button.step.more')!;
-const less = () => document.querySelector<HTMLButtonElement>('button.step.less')!;
+const amount = () => document.querySelector('.amount [role="spinbutton"]')?.textContent?.trim();
+const more = () => document.querySelector<HTMLButtonElement>('.amount button[aria-label="One more"]')!;
+const less = () => document.querySelector<HTMLButtonElement>('.amount button[aria-label="One fewer"]')!;
+const need = (name: string) => [...document.querySelectorAll<HTMLElement>('.need')].find(line => line.querySelector('.need-name')?.textContent!.trim() === name)!;
+/** A "Get it" line as it reads, its buttons' words in place. */
+const from = (name: string) => need(name).querySelector('.from')?.textContent!.trim().replace(/\s+/g, ' ');
 
 describe('CraftingDialogComponent', () => {
     let pad: Subject<{ type: string; action: string }>;
@@ -162,17 +166,15 @@ describe('CraftingDialogComponent', () => {
 
         it('lists known recipes first, then focusable locked rows that say a scroll teaches them', async () => {
             await open();
-            // The first window is all starters, in table order…
-            expect(rowNames()).toEqual(['Plank', 'Nails x5', 'Hammer', 'Saw', 'Rustic Stool', 'Fiber Mat']);
-            expect(rows().some(row => row.classList.contains('locked'))).toBe(false);
+            // Every recipe is a row: the starters first, in table order…
+            expect(rows()).toHaveLength(CRAFT_RECIPES.filter(recipe => recipe.station === 'table').length);
+            expect(rowNames().slice(0, 6)).toEqual(['Plank', 'Nails x5', 'Hammer', 'Saw', 'Rustic Stool', 'Fiber Mat']);
+            expect(rows().slice(0, 6).some(row => row.classList.contains('locked'))).toBe(false);
             // …and locked rows follow, each one a row of the list like any other.
-            rows()[0].focus();
-            key(rows()[0], 'End');
-            await settle();
             const locked = rows().filter(row => row.classList.contains('locked'));
             expect(locked.length).toBeGreaterThan(0);
             for (const row of locked) {
-                expect(row.textContent).toContain('Locked: from a recipe scroll');
+                expect(row.textContent).toContain('Locked: from ');
                 expect(row.hasAttribute('disabled')).toBe(false);
                 expect(row.hasAttribute('aria-disabled')).toBe(false);
             }
@@ -308,7 +310,7 @@ describe('CraftingDialogComponent', () => {
             await settle();
             locked.click();
             await settle();
-            expect(document.querySelector('.source')?.textContent).toContain("Kecleon's workshop shelf sells its recipe scroll");
+            expect(document.querySelector('.source')?.textContent).toContain("You have not learned this recipe yet. The Workshop shelf at Sudowoodo Wares sells its recipe scroll, and a clear in");
             expect(why()).toBe('Learn this recipe from a recipe scroll first.');
             expect(document.activeElement).toBe(craftButton());
             craftButton().click();
@@ -541,15 +543,31 @@ describe('CraftingDialogComponent', () => {
             expect(document.querySelector('.needs')!.textContent).toContain('2 of 2');
         });
 
-        it('says where a short input and a missing tool come from', async () => {
+        it('says where a short input and a missing tool come from: the kind of place, never a dungeon', async () => {
             await open();
-            const from = [...document.querySelectorAll('.from')].map(line => line.textContent!.trim());
             // Plank: Wood is short and the Saw is missing.
-            expect(from[0]).toContain('Get it:');
-            expect(from[0]).toContain('clears in forest');
-            expect(from[0]).toContain('fishing at the pond');
-            expect(from[0]).toContain("Kecleon's workshop shelf");
-            expect(from[1]).toContain('craft it under Woodwork');
+            expect(from('Wood')).toBe("Get it: clears in forest, jungle, mountain, spooky dungeons; fishing at the pond; the Workshop shelf at Sudowoodo Wares");
+            expect(from('Saw')).toBe("Get it: craft it under Woodwork; the Workshop shelf at Sudowoodo Wares");
+            for (const dungeon of DUNGEON_REGISTRY) expect(document.querySelector('.detail')!.textContent).not.toContain(dungeon.displayName);
+        });
+
+        it('sends the player to the shop that sells it: Sudowoodo Wares for a watering can, Kecleon for a berry', async () => {
+            known.set(new Set(CRAFT_RECIPES.map(recipe => recipe.id)));
+            await open();
+            const rowOf = (id: string) => rows().find(row => row.querySelector('.recipe-name')!.textContent!.trim() === id)!;
+            rowOf('Copper Watering Can').click();
+            await settle();
+            expect(from('Watering Can')).toBe('Get it: Sudowoodo Wares');
+            rowOf('Blue Berry Basket').click();
+            await settle();
+            expect(from('Oran Berry')).toContain("Kecleon's counter");
+        });
+
+        it('says nothing of the sort for an input the player has enough of, or a tool they own', async () => {
+            bag = [{ itemId: 'wood', qty: 9 }, { itemId: 'saw', qty: 1 }];
+            await open();
+            expect(need('Wood').textContent).not.toContain('Short');
+            expect(document.querySelector('.from')).toBeNull();
         });
 
         it('crafts several at once, up to what the materials cover', async () => {
@@ -592,6 +610,20 @@ describe('CraftingDialogComponent', () => {
             expect(craftButton().hasAttribute('aria-disabled')).toBe(false);
         });
 
+        it('the number answers its own keys, and Up and Down pass it by', async () => {
+            bag = [{ itemId: 'wood', qty: 8 }, { itemId: 'saw', qty: 1 }];
+            await open();
+            const number = document.querySelector<HTMLElement>('.amount [role="spinbutton"]')!;
+            number.focus();
+            key(number, 'End');
+            await settle();
+            expect(amount()).toBe('4');
+            key(number, 'ArrowDown');
+            await settle();
+            expect(document.activeElement).toBe(more());
+            expect(amount()).toBe('4');
+        });
+
         it('has no amount picker for a Wardrobe piece, which is made once', async () => {
             bag = [
                 { itemId: 'plant_fiber', qty: 6 },
@@ -601,6 +633,54 @@ describe('CraftingDialogComponent', () => {
             filters()[3].click();
             await settle();
             expect(document.querySelector('.amount')).toBeNull();
+        });
+    });
+
+    describe('a material that is crafted', () => {
+        it('goes to the recipe that makes a material, on its station, with focus on its row', async () => {
+            await open();
+            need('Saw').querySelector<HTMLButtonElement>('.to-recipe')!.click();
+            await settle();
+            expect(detailName()).toBe('Saw');
+            expect(document.activeElement?.querySelector('.recipe-name')?.textContent!.trim()).toBe('Saw');
+            // Plank from Nails: another recipe of the list, by its own row.
+            key(document.activeElement, 'ArrowUp');
+            key(document.activeElement, 'ArrowUp');
+            await settle();
+            expect(detailName()).toBe('Nails');
+            need('Iron Ingot').querySelector<HTMLButtonElement>('.to-recipe')!.click();
+            await settle();
+            expect(tabs().find(tab => tab.getAttribute('aria-selected') === 'true')!.textContent!.trim()).toBe('Metal');
+            expect(document.activeElement!.classList.contains('recipe')).toBe(true);
+            expect(document.activeElement!.closest('.row')!.classList.contains('pmd-cursor-active')).toBe(true);
+        });
+    });
+
+    describe('what scrolls, and what a pointer does (owner 2026-12-23)', () => {
+        it('gives the list and the right side a scroll region each, with the amount and Craft outside both', async () => {
+            await open();
+            const regions = [...document.querySelectorAll('.tab-panel [data-pmd-scroll-region]')];
+            expect(regions.map(region => region.classList[0])).toEqual(['recipe-scroll', 'about-body']);
+            for (const region of regions) expect(region.parentElement!.tagName).toBe('APP-PMD-SCROLL-SHELL');
+            expect(craftButton().closest('[data-pmd-scroll-region]')).toBeNull();
+            expect(document.querySelector('.amount')!.closest('[data-pmd-scroll-region]')).toBeNull();
+            expect(document.querySelector('app-pmd-cursor-rail')).toBeNull();
+        });
+
+        it('chooses a recipe with a press, never by passing over it', async () => {
+            await open();
+            rows()[3].dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse' }));
+            await settle();
+            expect(detailName()).toBe('Plank');
+            rows()[3].click();
+            await settle();
+            expect(detailName()).toBe('Saw');
+        });
+
+        it('Craft is the one primary button', async () => {
+            await open();
+            const primary = [...document.querySelectorAll('app-crafting-dialog .lib-game-btn[data-variant="primary"]')];
+            expect(primary).toEqual([craftButton()]);
         });
     });
 });

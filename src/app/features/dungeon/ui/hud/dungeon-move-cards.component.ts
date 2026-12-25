@@ -128,9 +128,9 @@ interface MoveCard {
         HudIconComponent,
         MoveRankMeterComponent,
     ],
-    host: { '[class.slim]': 'slim()' },
+    host: { '[class.slim]': 'slim()', '[class.paired]': 'paired()' },
     template: `
-        <div class="cards" data-hud-obstacle libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
+        <div class="cards" data-hud-obstacle data-screen-notice-avoid libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
             @for (card of shownCards(); track card.index) {
             @if (card.slot && card.details; as details) {
             <button
@@ -196,7 +196,7 @@ interface MoveCard {
                     } @else if (card.alliesInBlast > 0) {
                     <span class="state warn">{{ t('dungeon.hud.moves.allies') }}</span>
                     } @else if (card.slot.linkedToNext) {
-                    <span class="flag linked"><app-hud-icon name="link" />{{ t('dungeon.hud.moves.linked') }}</span>
+                    <span class="flag linked"><app-hud-icon name="link" /><span class="flag-word">{{ t('dungeon.hud.moves.linked') }}</span></span>
                     }
                 </span>
                 <span class="row stats" aria-hidden="true">
@@ -470,6 +470,97 @@ interface MoveCard {
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
+            /* Two by two in the same height, for a text size that leaves the
+               bar short of room (hud-fit.ts): the name on the first line,
+               the key, the type's badge and the PP on the second. What a
+               press would refuse or warn of takes the PP's place, as on the
+               slim row. The rest is in the card's name, as ever. */
+            :host(.paired) {
+                .cards {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 236px));
+                    grid-template-rows: repeat(2, minmax(0, 1fr));
+                    gap: 6px;
+                    padding: 5px 6px;
+                }
+
+                .card.card {
+                    display: grid;
+                    grid-template-columns: auto auto minmax(0, 1fr);
+                    grid-template-rows: auto auto;
+                    align-content: center;
+                    align-items: center;
+                    gap: 2px 6px;
+                    width: auto;
+                    min-width: 0;
+                    height: auto;
+                    padding: 2px 6px 2px 10px;
+                }
+
+                .row {
+                    display: contents;
+                }
+
+                .words,
+                .category,
+                .power,
+                .pp-key,
+                .rank,
+                .pips,
+                .flag-word,
+                .card:has(.state) .pp {
+                    display: none;
+                }
+
+                .name {
+                    grid-area: 1 / 1 / 2 / -1;
+                    font-size: calc(10px * var(--ui-font-scale, 1));
+                    line-height: 0.8;
+                }
+
+                .key {
+                    grid-area: 2 / 1;
+                    min-width: 1.2em;
+                    height: 1.2em;
+                }
+
+                .type-badge {
+                    --type-icon-size: calc(10px * var(--ui-font-scale, 1));
+                    grid-area: 2 / 2;
+                    margin-left: 0;
+                }
+
+                .pp,
+                .state,
+                .flag {
+                    grid-area: 2 / 3;
+                    margin-left: 0;
+                    line-height: 1;
+                }
+
+                .pp {
+                    justify-self: end;
+                }
+
+                .flag {
+                    justify-self: start;
+                }
+
+                .state {
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+
+                .card.empty .key {
+                    grid-area: 1 / 1 / -1 / 2;
+                }
+
+                .card.empty .name {
+                    grid-area: 1 / 2 / -1 / -1;
+                }
+            }
+
             /* Phone, landscape (doc 69 §7): two cards and More, narrower */
             :host-context(.phone) .cards {
                 gap: 6px;
@@ -619,6 +710,9 @@ export class DungeonMoveCardsComponent {
 
     /** The slim row of a touch phone on its side (doc 69 §7): every known move, drawn small. */
     readonly slim = input(false);
+
+    /** A bar short of room (`hudBarStep`): the four cards two by two. */
+    readonly paired = input(false);
 
     /** A phone's bar: two cards and a More card (doc 69 §7). */
     protected readonly compact = computed(() => this.layout.phone() && !this.slim());

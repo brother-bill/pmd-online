@@ -1083,13 +1083,17 @@ export class RegistryService {
          * `spotSeed`: the wild Spinda's spot seed it was seen with (doc 94 §7),
          * kept on the roster entry; `addToRoster` ignores it for any other
          * species, and rolls one for a Spinda without it.
+         *
+         * `replaces`: the recruit is already on the roster under this local
+         * id and takes the granted identity (`takeGrantedIdentity`).
          */
-        recruit: { level: number; moves?: string[]; toStorage?: boolean; spotSeed?: number },
+        recruit: { level: number; moves?: string[]; toStorage?: boolean; spotSeed?: number; replaces?: string },
     ): Promise<{ entry: PmdRosterEntry; seal: RedemptionOutcome }> {
         const fresh: QueuedAcquisition = {
             idempotencyKey: newIdempotencyKey(),
             queuedAt: new Date().toISOString(),
             body: grant,
+            ...(recruit.replaces ? { replaces: recruit.replaces } : {}),
         };
         const { queued, count } = await this.save.mutateTownRecords(records => {
             const current = records.pendingAcquisitions ?? [];
@@ -1104,7 +1108,13 @@ export class RegistryService {
             };
         });
         this._pending.set(count);
-        const written = await this.save.addToRoster(grant.species, recruit.level, {
+        const replaced = recruit.replaces ? await this.save.takeGrantedIdentity(recruit.replaces, grant) : null;
+        if (recruit.replaces && !replaced) {
+            // Set free while the grant was on its way: there is nobody to seal
+            await this.settleAcquisitions([queued.idempotencyKey]);
+            throw new Error('The recruit left the roster before its grant came');
+        }
+        const written = replaced ?? await this.save.addToRoster(grant.species, recruit.level, {
             id: grant.acquisitionKey,
             acquisitionKey: grant.acquisitionKey,
             shiny: grant.shiny,
@@ -1126,6 +1136,21 @@ export class RegistryService {
             entry,
             seal: entry.registered === true ? 'sealed' : settled ? 'unsealed' : 'pending',
         };
+    }
+
+    /**
+     * Finish what a closed page left half done: a recruit whose granted entry
+     * is on the roster beside the local one it replaces. Asks no server, so
+     * it holds offline and signed out, and it runs before a town or a floor
+     * can show both.
+     */
+    async settleReplacedRecruits(): Promise<void> {
+        const swaps = ((await this.save.getTownRecords()).pendingAcquisitions ?? []).filter(queued => queued.replaces);
+        if (swaps.length === 0) return;
+        const held = new Set((await this.save.getRoster()).map(entry => entry.id));
+        for (const { replaces, body } of swaps) {
+            if (replaces && held.has(replaces) && held.has(body.acquisitionKey)) await this.save.takeGrantedIdentity(replaces, body);
+        }
     }
 
     /** One drain step for a queued redemption: send it, or retire it for free. */
@@ -1454,6 +1479,7 @@ export class RegistryService {
      * happens after a halt: it is free, and it shortens the next pass.
      */
     private async drain(): Promise<number> {
+        await this.settleReplacedRecruits();
         if (!this.auth.isSignedIn()) return 0;
         await this.fileOwedMints();
         const records = await this.save.getTownRecords();

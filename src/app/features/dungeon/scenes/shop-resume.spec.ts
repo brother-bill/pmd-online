@@ -77,6 +77,7 @@ describe('shop state across save/resume', () => {
             pitPartyReady: async () => true,
             // No story Keeper due here: the resume is not a story descent.
             storyDirector: { bossBeatAt: async () => null },
+            signalCarriedRescues: vi.fn(),
             changeScene: vi.fn(),
         } as unknown as HubWorldScene;
         if (mode === 'story') {
@@ -166,7 +167,7 @@ describe('shop state across save/resume', () => {
             saveService: {
                 getMissions: async () => [],
                 penalizeRp,
-                returnLootToBag: async () => ({ toBag: [], toStorage: [], owed: [] }),
+                settleRunBag: async () => ({ toBag: [], toStorage: [], owed: [] }),
                 unstickAll: async () => 0,
             },
             db: { clearRunState: vi.fn() },

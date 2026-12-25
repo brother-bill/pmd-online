@@ -183,6 +183,18 @@ describe('SyncService: the roster as rows', () => {
         expect(serializedSaveBytes(api.batches[0]!)).toBeLessThan(1_500);
     });
 
+    it('brings a finished run\'s bag home before the save that leaves the roster out is read', async () => {
+        const sync = await boot();
+        await started();
+        const finish = vi.spyOn(save(), 'finishBagReturns').mockImplementation(async () => {
+            await save().updateProfile({ money: 77 });
+            return true;
+        });
+        expect(await sync.pushSnapshot()).toBe(true);
+        expect(finish).toHaveBeenCalled();
+        expect(puts.at(-1)).toMatchObject({ rosterRows: 'held', profile: { money: 77 } });
+    });
+
     it('keeps the roster in the PUT when the player keeps this device\'s save', async () => {
         const sync = await boot();
         await started();

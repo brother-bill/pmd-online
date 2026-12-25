@@ -151,6 +151,7 @@ describe('SyncService: the local save belongs to an account', () => {
                         getStorage: async () => local.storage ?? [],
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
+                        finishBagReturns: async () => false,
                         isFreshInstall: async () => fresh,
                         importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             if (importImpl) await importImpl(next);
@@ -166,7 +167,7 @@ describe('SyncService: the local save belongs to an account', () => {
                     provide: DatabaseService,
                     useValue: {
                         getProgress: async () => local.progress,
-                        recreated: () => recreated,
+                        recreated: () => recreated, dexNoRepair: () => null,
                         recreate: async () => {
                             recreated = true;
                             // An empty database: a new install nobody played.

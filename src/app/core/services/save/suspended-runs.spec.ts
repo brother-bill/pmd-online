@@ -1,6 +1,7 @@
 import { RUN_LOADOUT_LIMITS, SAVE_LIMITS, SuspendedRunStateSchema, serializedSaveBytes, type SuspendedRunRecord } from '@singularity/pmd-contracts';
 import { TUTORIAL_SKIP_ACTIVITY, type PmdRunState } from '../database/database.service';
 import {
+    PARKED_FLOOR_MAX,
     blobSuspendedRunKeys,
     blobSuspendedRuns,
     carriedRunOf,
@@ -148,6 +149,14 @@ describe('a suspended run on the wire', () => {
         expect(suspendedRunState({ ...SKY_TOWER, updatedAt: 'yesterday' })).toBeNull();
     });
 
+    it('a Pit run on the deepest floor the contract takes goes up and comes back; one past it is left out, not sent to be refused', () => {
+        const pit: PmdRunState = { ...SKY_TOWER, id: 'the-pit', dungeonId: 'the-pit', mode: 'pit', floorNumber: RUN_LOADOUT_LIMITS.maxFloor };
+        const state = suspendedRunState(pit)!;
+        const back = parkedRunOf({ ...state, slot: 1, storedAt: '2026-12-09T13:40:01.000Z' });
+        expect(back).toMatchObject({ dungeonId: 'the-pit', mode: 'pit', floorNumber: pit.floorNumber, inventory: pit.inventory });
+        expect(suspendedRunState({ ...pit, floorNumber: pit.floorNumber + 1 })).toBeNull();
+    });
+
     it('reads the opaque detail field by field: what does not read is left out, and a lost seed is derived', () => {
         const record: SuspendedRunRecord = {
             dungeonId: 'sky-tower',
@@ -257,6 +266,17 @@ describe('a suspended run on the wire', () => {
             }
             // A record with no seed rebuilds other floors, whose boss is another roll
             expect(parkedRunOf({ ...base, detail: { bossTakenFloor: 9 } })).not.toHaveProperty('bossTakenFloor');
+        });
+
+        it('a beaten shiny still waiting for its answer rides both copies, also when the floor\'s own parts are dropped', () => {
+            const recruitAsks = [{ species: 'Zubat', level: 7, moves: ['Absorb'], floor: 9, draw: 4, x: 5, y: 6 }];
+            const row: PmdRunState = { ...SKY_TOWER, coatSalt: 77, coatsTaken: [4], recruitAsks };
+            expect(parkedRunOf(record(row))?.recruitAsks).toEqual(recruitAsks);
+            expect(carriedRunOf(row)?.recruitAsks).toEqual(recruitAsks);
+            const crowded = suspendedRunState({ ...row, lootedTiles: Array.from({ length: 4000 }, (_, i) => `${i},${i}`) })!;
+            expect((crowded.detail as Record<string, unknown>)['recruitAsks']).toEqual(recruitAsks);
+            expect(carriedRunOf({ ...row, recruitAsks: [{ species: 'Zubat' }] })).not.toHaveProperty('recruitAsks');
+            expect(parkedRunOf({ ...base, detail: { recruitAsks } })).not.toHaveProperty('recruitAsks');
         });
 
         it('a device-to-device carry keeps both, and drops what does not read', () => {
@@ -406,6 +426,29 @@ describe('suspended runs in the save blob', () => {
             const wire = JSON.parse(JSON.stringify({ suspendedRuns: suspendedRunsForBlob([parked]) })) as { suspendedRuns: unknown };
             expect(blobSuspendedRuns(wire)).toEqual([parked]);
             expect(blobSuspendedRunKeys(wire)).toEqual([suspendedRunKey(parked)]);
+        });
+
+        it('a Pit run on floor 1,500 comes back whole: the Pit has no last floor', () => {
+            const pit = run({
+                id: 'the-pit',
+                dungeonId: 'the-pit',
+                mode: 'pit',
+                floorNumber: 1500,
+                bossTakenFloor: 1500,
+                pitParty: [{ rosterId: 'leader', species: 'Riolu', dexNo: 447, level: 100, xp: 1_000_000, moves: ['quick-attack'] }],
+            });
+            const wire = JSON.parse(JSON.stringify({ suspendedRuns: suspendedRunsForBlob([pit]) })) as { suspendedRuns: unknown };
+            expect(blobSuspendedRuns(wire)).toEqual([pit]);
+            expect(blobSuspendedRunKeys(wire), 'the stamp says the server was told about it').toEqual([suspendedRunKey(pit)]);
+        });
+
+        it('reads every floor a run can be parked on, and no value that is not a floor', () => {
+            for (const floorNumber of [1, 999, 1000, PARKED_FLOOR_MAX]) {
+                expect(carriedRunOf(run({ floorNumber }))?.floorNumber, String(floorNumber)).toBe(floorNumber);
+            }
+            for (const floorNumber of [0, -1, 1.5, PARKED_FLOOR_MAX + 1, Number.NaN]) {
+                expect(carriedRunOf(run({ floorNumber })), String(floorNumber)).toBeNull();
+            }
         });
 
         it('absent, or not a list, says nothing; an empty list is a save with none', () => {

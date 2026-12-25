@@ -197,7 +197,7 @@ describe('HubWorldPlayer.ready', () => {
             prepare: fake => {
                 fake.failLoads('pokemon_0732_manifest');
                 fake.seedJson(`pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`,
-                    makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Substitute' }));
+                    makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Missingno_', variants: ['0000', '0001'] }));
             },
         });
         const faults = reportedFaults(f.fake);
@@ -212,7 +212,7 @@ describe('HubWorldPlayer.ready', () => {
 
         // The first idle finds the fault and loads the doll behind it.
         f.events.emit('update', 0, 16);
-        await vi.waitFor(() => expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0000_Idle_down`));
+        await vi.waitFor(() => expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0001_Idle_down`));
         expect(faults).toEqual([{ species: '0732', variant: '0000', reason: 'manifest-missing' }]);
         expect(logged).not.toHaveBeenCalled();
         f.player.destroy();
@@ -995,7 +995,7 @@ describe('owned player resource failures', () => {
         f.fake.coldManifest();
         f.fake.failLoads('pokemon_0732_manifest');
         f.fake.seedJson(`pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`,
-            makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Substitute' }));
+            makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Missingno_', variants: ['0000', '0001'] }));
 
         await f.player.switchPokemon('0732', undefined, { shiny: true });
 
@@ -1006,7 +1006,7 @@ describe('owned player resource failures', () => {
         expect(body.scene).toBe(f.fake.scene);
         expect(f.events.listenerCount('update')).toBe(1);
         f.events.emit('update', 0, 16);
-        await vi.waitFor(() => expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0000_Idle_down`));
+        await vi.waitFor(() => expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0001_Idle_down`));
         expect(faults).toEqual([{ species: '0732', variant: '0000', reason: 'manifest-missing' }]);
         f.player.destroy();
     });
@@ -1265,6 +1265,7 @@ describe('HubWorldPlayer on a real Arcade world, at any frame time', () => {
         on(event: string, fn: () => void): unknown;
         add(body: ArcadeBody): unknown;
         addCollider(a: object, b: object): unknown;
+        addOverlap(a: object, b: object, onOverlap: () => void): unknown;
         update(time: number, delta: number): void;
         postUpdate(): void;
     }
@@ -1320,7 +1321,7 @@ describe('HubWorldPlayer on a real Arcade world, at any frame time', () => {
             world.postUpdate();
             f.events.emit('postupdate', time, deltaMs);
         };
-        return { f, keys, body, steps, frame };
+        return { f, keys, body, steps, frame, world, StaticBody };
     }
 
     /** How far two boxes overlap on their shallower axis, px: 0 when they only touch or stand apart. */
@@ -1356,6 +1357,39 @@ describe('HubWorldPlayer on a real Arcade world, at any frame time', () => {
                 });
             }
         }
+    }
+
+    // The forest camp in 3D: its road home is an 8px strip at x 383, and the
+    // bank behind it is open to x 448 (e2e plot-round-trip, 2026-12-24: a
+    // road that failed left the walker at x 440, walking on into the bank).
+    const STRIP: Box = { x: 383, y: 384, w: 8, h: 16 };
+    const BANK: Box = { x: 448, y: 344, w: 56, h: 100 };
+
+    for (const frameMs of [1000 / 60, 100, 250, 1000]) {
+        it(`halt() on a road's trigger in ${Math.round(frameMs)}ms frames stops there, and walking on meets it again`, async () => {
+            const w = await standOn([BANK], 350, 384);
+            const strip = new w.StaticBody(w.world);
+            w.world.add(strip);
+            strip.position.set(STRIP.x, STRIP.y);
+            strip.setSize(STRIP.w, STRIP.h, false);
+            const departures: number[] = [];
+            // `DistrictScene.maybeDepart` and `depart`, as far as the walker sees them.
+            w.world.addOverlap(w.f.player.sprite, strip, () => {
+                if (w.f.player.inputLocked || !w.f.player.isMoving) return;
+                departures.push(w.body.x);
+                w.f.player.inputLocked = true;
+                w.f.player.halt();
+            });
+            w.keys.right.isDown = true;
+            for (let ms = 0; ms < 2000; ms += frameMs) w.frame(frameMs);
+            expect(departures).toHaveLength(1);
+            expect(w.body.x, 'not a step past where the road took it').toBe(departures[0]);
+            expect(sides({ x: w.body.x, y: w.body.y, w: w.body.width, h: w.body.height }, STRIP)).toBeGreaterThan(0);
+            // The road is given back with the key still held: the retry.
+            w.f.player.inputLocked = false;
+            for (let ms = 0; ms < 2000; ms += frameMs) w.frame(frameMs);
+            expect(departures).toHaveLength(2);
+        });
     }
 
     it('up-left along a fence in 250ms frames turns into a 24px mouth the step it opens, instead of sliding past it', async () => {

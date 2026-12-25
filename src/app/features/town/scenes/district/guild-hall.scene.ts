@@ -2,6 +2,14 @@ import { inject } from '@angular/core';
 import type Phaser from 'phaser';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from './district.scene';
+import type { DistrictInteractableBody } from './district.scene';
+import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
+import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
+import { isCornerGuildmateHere } from '../../lib/guild-corner/guild-corner';
+import { GuildCornerService } from '../../services/guild-roll/guild-corner.service';
+import { guildmateCardTargetOf } from '../../services/player-card/player-card-target';
+import { GuildEmblemSheetService } from '../../ui/guild-emblem/guild-emblem-sheet.service';
+import { GuildCornerLayer } from './guild-corner-layer';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { cycleLineIndex } from '../../../../core/scenes/district-kit/district-interactables';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
@@ -43,7 +51,9 @@ export const GUILD_HALL_STAGING_BOUND_MS = 3000;
  * it, which keeps the Guild Roll (doc 87 §6), and Sentret, the induction's
  * clerk, on the floor in front of the left board: a word for whoever walks
  * up, then Sentry Duty (doc 87 §5). Ampharos keeps his desk in the square
- * and is in the hall only in scenes.
+ * and is in the hall only in scenes. The right side of the room is the
+ * player's own Guild's corner (doc 102 §4 idea 1, `guild-corner-layer.ts`):
+ * its banner, and today's guildmates' Pokémon. Each player sees their own.
  *
  * Its presence is a `zone` with its own `zoneId`, the region maps' shape
  * (see its `scene-registry.ts` row), so a ghost here is somebody in the hall
@@ -64,6 +74,11 @@ export const GUILD_HALL_STAGING_BOUND_MS = 3000;
 export class GuildHallScene extends DistrictScene {
     private readonly battleSfx = inject(BattleSfxService);
     private readonly featureGates = inject(FeatureGateService);
+    private readonly guildCorner = inject(GuildCornerService);
+    private readonly emblemSheet = inject(GuildEmblemSheetService);
+    private readonly cornerClock = inject(GAME_CLOCK);
+    /** This visit's Guild corner. */
+    private corner?: GuildCornerLayer<DistrictInteractableBody>;
     /** How many times Sentret has greeted, and in which visit. */
     private greetings = { visit: -1, talks: 0 };
     /** The induction this arrival carries, taken by `onDistrictReady`. */
@@ -81,6 +96,38 @@ export class GuildHallScene extends DistrictScene {
 
     protected override async onDistrictCreate(): Promise<void> {
         await this.createStations();
+        this.mountGuildCorner();
+    }
+
+    /**
+     * The player's Guild's corner, for this visit. Nothing waits for it: the
+     * Guild is read again on every arrival, and the corner stands up as the
+     * answers land (at once, for one read earlier). The day is the arrival's,
+     * so nobody is swapped out while the player looks at them.
+     */
+    private mountGuildCorner(): void {
+        const visit = this.debugLifecycleVisit;
+        const alive = () => visit === this.debugLifecycleVisit && this.scene.isActive();
+        const day = this.cornerClock.gameDay();
+        const corner = new GuildCornerLayer<DistrictInteractableBody>(this, this.emblemSheet, {
+            stand: (at, species, facing) =>
+                this.standBody(at, { spriteId: getPMDSpriteInfo(species).spriteId, species, facing }, alive),
+            remove: body => this.removeBody(body),
+            addInteractable: (def, body) => this.addInteractable(def, body),
+            removeInteractable: key => this.interactables.remove(key),
+        });
+        this.corner = corner;
+        this.onFrame('update', () => {
+            const party = this.peersHere().filter(peer => this.session.isPartyPeer(peer.peerId));
+            corner.sync(this.guildCorner.view(day), player => isCornerGuildmateHere(player, party));
+        });
+        void this.guildCorner.load();
+    }
+
+    /** A guildmate's stand-in opens their player card. */
+    protected override openInteractableCard(key: string): boolean {
+        const player = this.corner?.guildmateAt(key);
+        return !!player && this.openBodyCard(key, guildmateCardTargetOf(player));
     }
 
     protected override onInit(data?: object): void {

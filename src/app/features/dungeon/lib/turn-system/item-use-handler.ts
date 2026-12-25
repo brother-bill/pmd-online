@@ -966,7 +966,7 @@ export class ItemUseHandler {
         // still lands, and the floor's end refunds what never reached the
         // host (the scene's `refundUnsentItems`).
         if (settled === 'refused') {
-            const back = this.store.addToInventory(itemKey);
+            const back = this.store.addToInventory(itemKey, 1, { returned: true });
             context.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item: def.name });
         }
         return true;

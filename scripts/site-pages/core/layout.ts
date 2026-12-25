@@ -8,10 +8,11 @@
  * any order, so a nav entry, a breadcrumb or a body link to a page not built
  * yet is plain text (or, for the nav, absent) rather than a dead link.
  */
-import { html, type Html } from './html.ts';
+import { escapeHtml, html, raw, type Html } from './html.ts';
 import { renderHead, type Crumb } from './head.ts';
 import type { JsonLdNode, SiteContext, SitePage, SitePath, SiteValue } from './page.ts';
 import { FOOTER_NOTICE, SEARCH_PATH, SITE_NAME, SITE_ORIGIN } from './site.ts';
+import { boxTables } from './tables.ts';
 
 /** The id `<main>` carries; the skip link's target. */
 export const MAIN_ID = 'main';
@@ -35,7 +36,8 @@ export function createSiteContext(
         if (byPath.has(path)) return true;
         const fragments = Object.hasOwn(spaTargets, path) ? spaTargets[path] : undefined;
         if (!fragments) return false;
-        return fragment === null || fragments.includes(fragment);
+        // A section may take inputs after a `?` (`#damage-calculator?m=ember`).
+        return fragment === null || fragments.includes(fragment.split('?', 1)[0]);
     };
     return {
         origin,
@@ -152,7 +154,7 @@ export function renderPage(page: SitePage, site: SiteContext, options: RenderOpt
     const trail = breadcrumbTrail(page, site);
     const ownNodes: JsonLdNode[] = page.jsonLd ? resolve(page.jsonLd, site) : [];
     const head = renderHead(page, { trail, stylesheet: options.stylesheet, script: options.script, ownNodes, origin: site.origin });
-    const body = resolve(page.body, site);
+    const body = raw(boxTables(resolve(page.body, site).value, escapeHtml(page.h1)));
     return `<!DOCTYPE html>
 ${html`<html lang="en">
 ${head}

@@ -8,19 +8,20 @@ import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/po
 import { SetOutDetailComponent, type SetOutSection } from './set-out-detail.component';
 import type { GateDetail } from './gate-detail';
 import type { GateWildlife } from './wildlife';
+import { gateMaterials } from './materials';
 import type { PlaceRequest } from './place-requests';
 
 /**
  * The detail pane, less at once (#6365 item 2): the banner (kickers icon +
  * word), Why go, the at-a-glance line and the story quests with Take stay
  * open; Requests (with its count, in words, and the team's taken count
- * overall), Local wildlife and Rules are
+ * overall), Local wildlife, Materials (with its count) and Rules are
  * sections that open. Each header is a native button, so Enter and Space
  * press it (`pressActivationKey`, the browser's own rule) and the dialog's
- * pad A clicks it; every new place starts with all three closed.
+ * pad A clicks it; every new place starts with all of them closed.
  */
 
-const SECTIONS: readonly SetOutSection[] = ['requests', 'wildlife', 'rules'];
+const SECTIONS: readonly SetOutSection[] = ['requests', 'wildlife', 'materials', 'rules'];
 
 function detail(overrides: Partial<GateDetail> = {}): GateDetail {
     return {
@@ -51,6 +52,9 @@ const WILDLIFE: GateWildlife = {
     tiers: [{ tier: 'common', label: 'Common', species: ['Pidgey'], hidden: false, hiddenLabel: '' }],
     note: '',
 };
+
+/** Twigs; Wool Tuft; Crystal Shard: one material in each band. */
+const MATERIALS = gateMaterials(enInstant, 'en', ['ice'])!;
 
 function request(id: string): PlaceRequest {
     return {
@@ -109,11 +113,11 @@ describe('SetOutDetailComponent', () => {
     }
 
     function everything(): Record<string, unknown> {
-        return { detail: detail(), wildlife: WILDLIFE, requestsShown: true, requests: [request('a'), request('b')] };
+        return { detail: detail(), wildlife: WILDLIFE, materials: MATERIALS, requestsShown: true, requests: [request('a'), request('b')] };
     }
 
     describe('what is open', () => {
-        it('the banner, Why go, the at-a-glance line and the story quests with Take; three closed sections', () => {
+        it('the banner, Why go, the at-a-glance line and the story quests with Take; four closed sections', () => {
             render(everything());
             expect(host().querySelector('.banner-title')!.textContent!.trim()).toBe('Tiny Woods');
             expect(host().querySelector('.banner-subtitle')!.textContent).toContain('Beginner band');
@@ -133,6 +137,7 @@ describe('SetOutDetailComponent', () => {
             // Closed, nothing from inside a section is in the DOM.
             expect(host().querySelector('.place-requests')).toBeNull();
             expect(host().querySelector('app-set-out-wildlife')).toBeNull();
+            expect(host().querySelector('app-set-out-materials')).toBeNull();
             expect(host().querySelector('.rules')).toBeNull();
             expect(host().textContent).not.toContain('Party cap note');
         });
@@ -185,6 +190,7 @@ describe('SetOutDetailComponent', () => {
             render({
                 detail: detail({ wildFacts: [], flags: [], rules: [], partyCapNote: null }),
                 wildlife: null,
+                materials: null,
                 requestsShown: false,
             });
             for (const name of SECTIONS) expect(section(name), name).toBeNull();
@@ -226,6 +232,28 @@ describe('SetOutDetailComponent', () => {
             // The same team count on a place with none of its own.
             render({ requests: [] });
             expect(header('requests').querySelector('[data-set-out-taken-overall]')!.textContent!.trim()).toBe('3 of 8 taken overall');
+        });
+
+        it('Materials says its count while closed, and in words for a screen reader', () => {
+            render(everything());
+            const title = header('materials').querySelector('lib-panel-title')!;
+            expect(header('materials').getAttribute('aria-expanded')).toBe('false');
+            expect(title.textContent).toContain('Materials');
+            expect(title.querySelector('.disclosure-count')!.textContent).toBe('(3)');
+            expect(title.querySelector('.disclosure-count')!.getAttribute('aria-hidden')).toBe('true');
+            expect(title.querySelector('.sr-only')!.textContent).toBe('3 materials');
+
+            render({ materials: gateMaterials(enInstant, 'en', ['steel']) });
+            expect(title.querySelector('.disclosure-count')!.textContent).toBe('(2)');
+        });
+
+        it('the kind of place is one open line right over Materials, left out where there is none', () => {
+            render({ ...everything(), placeKind: 'Kind of place: ice' });
+            const line = host().querySelector('[data-set-out-place-kind]')!;
+            expect(line.textContent).toBe('Kind of place: ice');
+            expect(line.nextElementSibling!.getAttribute('data-set-out-section')).toBe('materials');
+            render({ placeKind: '' });
+            expect(host().querySelector('[data-set-out-place-kind]')).toBeNull();
         });
 
         it('Local wildlife and Rules are named by their headings', () => {
@@ -294,6 +322,22 @@ describe('SetOutDetailComponent', () => {
             expect(wildlife.querySelector('app-set-out-wildlife .tier')).not.toBeNull();
             // The header names it; the list does not repeat the heading.
             expect(wildlife.querySelector('app-set-out-wildlife h4')).toBeNull();
+
+            const bands = [...body('materials')!.querySelectorAll('.band')].map(band => {
+                const list = band.querySelector('ul')!;
+                // Each list is named by its band.
+                const label = band.querySelector(`#${list.getAttribute('aria-labelledby')}`)!;
+                return [label.textContent, [...list.querySelectorAll('.chip-name')].map(name => name.textContent)];
+            });
+            expect(bands).toEqual([
+                ['Common', ['Twigs']],
+                ['Less common', ['Wool Tuft']],
+                ['Rare', ['Crystal Shard']],
+            ]);
+            // An icon each, as decoration: the name beside it is the words.
+            const icons = [...body('materials')!.querySelectorAll('.chip app-item-icon')];
+            expect(icons).toHaveLength(3);
+            expect(icons.every(icon => icon.getAttribute('aria-hidden') === 'true' && icon.querySelector('img'))).toBe(true);
 
             const rules = body('rules')!;
             expect(rules.querySelector('[data-flag="monster-house"]')!.textContent).toContain('Monster House');

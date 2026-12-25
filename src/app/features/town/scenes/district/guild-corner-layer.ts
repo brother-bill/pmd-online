@@ -1,0 +1,138 @@
+import type Phaser from 'phaser';
+import { interactableKey } from '../../../../core/scenes/district-kit/district-interactables';
+import type { DistrictInteractable } from '../../../../core/scenes/district-kit/district-interactables';
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
+import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
+import { claimHudClearance } from '../../../../shared/lib/canvas-text/hud-clearance';
+import type { Direction8 } from '../../../../shared/types/grid';
+import type { CornerGuildmate } from '../../lib/guild-corner/guild-corner';
+import type { GuildCornerView } from '../../services/guild-roll/guild-corner.service';
+import { GUILD_BANNER_SIZE, guildBannerCanvas, guildBannerKey } from '../../ui/guild-emblem/guild-banner';
+import type { GuildEmblemSheetService } from '../../ui/guild-emblem/guild-emblem-sheet.service';
+import { GUILD_CORNER_BANNER, GUILD_CORNER_SPOTS, GUILD_HALL_DESCRIPTOR, type GuildHallStationKey } from './guild-hall-stations';
+
+/** What the corner asks of the hall it stands in. `Body` is whatever the hall draws a Pokémon as. */
+export interface GuildCornerHost<Body> {
+    /** Stand `species` on a spot; null when it could not be drawn or the visit ended. */
+    stand(at: MapPoint, species: string, facing: Direction8): Promise<Body | null>;
+    remove(body: Body): void;
+    addInteractable(def: DistrictInteractable, body?: Body): void;
+    removeInteractable(key: string): void;
+}
+
+/** A guildmate's walk-up key, one an account. */
+export function cornerGuildmateKey(userId: number): string {
+    return interactableKey('npc', GUILD_HALL_DESCRIPTOR.key, `guildmate-${userId}`);
+}
+
+export const GUILD_BANNER_POI = interactableKey('poi', GUILD_HALL_DESCRIPTOR.key, 'guild-banner');
+
+interface Stand<Body> {
+    readonly mate: CornerGuildmate;
+    /** Null while its sheet loads, and for good when it did not come. */
+    body: Body | null;
+}
+
+/**
+ * The player's Guild's corner, drawn (doc 102 §4 idea 1): the banner beside
+ * the Guild Roll and today's guildmates under it, for one visit. `sync` is
+ * called every frame with what should stand there and changes only what
+ * differs, so a Guild left, a member muted or one who walks in shows at once.
+ *
+ * The banner walks up to the Guild Roll under the Guild's name and tag, which
+ * is what its picture means in words. A guildmate walks up to their player
+ * card (`card`). No sprite, no banner art: that part is simply not there.
+ */
+export class GuildCornerLayer<Body> {
+    private readonly stands = new Map<string, Stand<Body>>();
+    /** `drawn`: its picture was asked for, whether or not it could be made. */
+    private banner: { key: string; words: string; drawn: boolean; image: Phaser.GameObjects.Image | null } | null = null;
+
+    constructor(
+        private readonly scene: Phaser.Scene,
+        private readonly sheet: Pick<GuildEmblemSheetService, 'cell' | 'ready'>,
+        private readonly host: GuildCornerHost<Body>,
+    ) {}
+
+    /** Whoever `key` stands in for, while their body is up. */
+    guildmateAt(key: string): CornerGuildmate['player'] | null {
+        const stand = this.stands.get(key);
+        return stand?.body ? stand.mate.player : null;
+    }
+
+    /** `here`: this guildmate is really in the room, so their stand-in steps out. */
+    sync(view: GuildCornerView | null, here: (player: CornerGuildmate['player']) => boolean): void {
+        this.syncBanner(view);
+        const wanted = new Map((view?.guildmates ?? []).filter(mate => !here(mate.player)).map(mate => [cornerGuildmateKey(mate.player.userId), mate]));
+        for (const [key, stand] of this.stands) {
+            const mate = wanted.get(key);
+            if (mate && mate.spot === stand.mate.spot && mate.player.leaderSpecies === stand.mate.player.leaderSpecies) continue;
+            this.stands.delete(key);
+            this.host.removeInteractable(key);
+            if (stand.body) this.host.remove(stand.body);
+        }
+        for (const [key, mate] of wanted) if (!this.stands.has(key)) void this.stand(key, mate);
+    }
+
+    private async stand(key: string, mate: CornerGuildmate): Promise<void> {
+        const stand: Stand<Body> = { mate, body: null };
+        this.stands.set(key, stand);
+        const { facing, ...at } = GUILD_CORNER_SPOTS[mate.spot];
+        const body = await this.host.stand(at, mate.player.leaderSpecies, facing);
+        if (!body) return;
+        // Taken off again while the sheet loaded.
+        if (this.stands.get(key) !== stand) {
+            this.host.remove(body);
+            return;
+        }
+        stand.body = body;
+        this.host.addInteractable({
+            key,
+            ...at,
+            label: {
+                key: 'story.guild-corner.stand-in',
+                params: { player: mate.player.alias },
+                speciesParams: { species: mate.player.leaderSpecies },
+            },
+            response: { kind: 'card' },
+        }, body);
+    }
+
+    private syncBanner(view: GuildCornerView | null): void {
+        const guild = view?.guild;
+        const key = guild ? guildBannerKey(guild.emblem) : null;
+        const words = guild ? `${guild.name}|${guild.tag}` : '';
+        if (this.banner && (this.banner.key !== key || this.banner.words !== words)) {
+            this.banner.image?.destroy();
+            this.banner = null;
+            this.host.removeInteractable(GUILD_BANNER_POI);
+        }
+        if (!guild || !key) return;
+        if (!this.banner) {
+            this.banner = { key, words, drawn: false, image: null };
+            this.host.addInteractable({
+                key: GUILD_BANNER_POI,
+                ...GUILD_CORNER_BANNER.foot,
+                labelLiftPx: GUILD_CORNER_BANNER.labelLiftPx,
+                label: { key: 'story.guild_roll.guild-label', params: { name: guild.name, tag: guild.tag } },
+                response: { kind: 'service', station: 'guildRoll' satisfies GuildHallStationKey },
+            });
+        }
+        // The emblem's strips land once an app, some frames after they were asked for.
+        if (this.banner.drawn || !this.sheet.ready()) return;
+        this.banner.drawn = true;
+        if (!this.scene.textures.exists(key)) {
+            const canvas = guildBannerCanvas(this.sheet, guild.emblem);
+            if (!canvas) return;
+            this.scene.textures.addCanvas(key, canvas);
+        }
+        const { x: left, y: top } = GUILD_CORNER_BANNER.corner;
+        const image = this.scene.add
+            .image(left, top, key)
+            .setOrigin(0)
+            .setDepth(DISTRICT_DEPTHS.prop);
+        this.banner.image = image;
+        // The town clock keeps off it (`HubClockComponent`), until it comes down or the visit ends.
+        image.once('destroy', claimHudClearance(this.scene, () => ({ left, top, ...GUILD_BANNER_SIZE }), 'sight'));
+    }
+}

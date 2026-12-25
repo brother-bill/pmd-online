@@ -86,6 +86,7 @@ describe('SyncService over the cookie session — a reconcile before every first
                         getStorage: async () => local.storage ?? [],
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
+                        finishBagReturns: async () => false,
                         isFreshInstall: async () => false,
                         importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             local = structuredClone(next);
@@ -95,7 +96,7 @@ describe('SyncService over the cookie session — a reconcile before every first
                 },
                 {
                     provide: DatabaseService,
-                    useValue: { getProgress: async () => local.progress, recreated: () => false, recreate: async () => true },
+                    useValue: { getProgress: async () => local.progress, recreated: () => false, dexNoRepair: () => null, recreate: async () => true },
                 },
             ],
         });

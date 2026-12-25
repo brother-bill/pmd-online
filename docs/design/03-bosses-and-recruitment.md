@@ -38,6 +38,44 @@ combat starts on the same turn engine.
   flee-and-chase (boss teleports across arena at HP thresholds), or
   add-waves. Defined per-entry via an optional `bossScript` field in the
   registry.
+- **Cosmog and Cosmoem fight with fixed attacks** (owner 2026-12-24).
+  Neither learns an attack the game plays: Cosmog has Splash (not built) and
+  Teleport, Cosmoem has Teleport and Cosmic Power, and the boss AI casts none
+  of them, so they only swung the Tackle fallback at a target beside them. As
+  bosses (Sky Peak 7th Pass, Spacial Cliffs, and the Pit's floor 300 for
+  Cosmog) they fight with `COSMOG_LINE_BOSS_KIT`: Psychic, Moonblast, Shadow
+  Ball and Night Daze, all on Lunala's level-up list (`BossDef.attackKit`,
+  read through `bossAttackKit`). Only Shadow Ball reaches across a room:
+  Moonblast is the tile in front since 2026-12-24 (doc 83, the owner's 40
+  ranges). Their levels and stats are unchanged, and
+  one that joins the team keeps its own moves. `boss-level-kit.spec.ts` holds
+  every story boss and Pit trial to an attack its AI uses.
+- **Deoxys fights with its two strong attacks** (owner 2026-12-24: "Let it
+  use its two strong attacks"). At Meteor Cave all three formes fight with
+  `DEOXYS_BOSS_KIT`: Knock Off (65) and Psyshock (80). A boss at that depth
+  may pick nothing above 60, so it only swung the Tackle fallback. A boss
+  whose row names an `attackKit` is exempt from the cap
+  (`DungeonEntity.ignoresPowerCap`, set by the boss floor); the cap stands
+  for every other boss. Its Pit trial keeps the guardian kit (Hyper Beam,
+  Extreme Speed), and one that joins the team keeps its own moves.
+  - **Only its Attack Forme is eased** (owner 2026-12-24):
+    `BALANCE.attackKitDamageScale` puts ×0.69 on its hits
+    (`DungeonEntity.bossDamageScale`), at Meteor Cave only. The table is the
+    average share of a usual team member's max HP one landed hit takes: the
+    19 quiz starters, evolved as far as level allows, at the dungeon's
+    recommended level, over the attacks the AI picks and every damage roll,
+    no critical hits. `boss-level-kit.spec.ts` holds the Attack Forme to 55%.
+
+    | Boss | Average hit | Share of max HP |
+    |---|---|---|
+    | Rayquaza (Lv 26 against 21) | 22 | 39% |
+    | Jirachi (27 against 22) | 18 | 31% |
+    | Deoxys, Defense Forme (28 against 23) | 22 | 36% |
+    | Deoxys, Attack Forme | 34 (49 before) | 55% (80% before) |
+    | Deoxys, Speed Forme | 28 | 45% |
+    | Uxie (29 against 24) | 14 | 21% |
+    | Mesprit (30 against 25) | 19 | 29% |
+    | Azelf (31 against 26) | 40 | 58% |
 - **Which scene plays** (owner brief 2026-10-13) is a keyed table,
   `BOSS_ENCOUNTERS` in `features/dungeon/config/boss-encounters.config.ts`:
   dungeon id → `{ first, revisit }`, each an encounter script (an `intro`
@@ -241,6 +279,25 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   no `AllyEntity` type. An ally is an `EnemyEntity` with `isAlly = true`,
   built by `DungeonScene.spawnAllyEntity`; the flag is `DungeonEntity.isAlly`
   in `entity-types.ts`.)
+
+- **A closed page keeps the question** (2026-12-24, #7776). From the knockout
+  until the player answers, a beaten shiny waits on the parked run
+  (`PmdRunState.recruitAsks`, `recruit-ask.ts`): its species, level, moves,
+  coat draw and tile, written together with the mark that it was knocked
+  out. A resume asks again once the floor is up
+  (`DungeonScene.askOpenRecruits`), on the tile it fell on when that is this
+  floor and free, otherwise beside the leader. The question goes with the run
+  when the run is given up.
+- **A knockout heard of late still asks** (2026-12-24). In a party a guest's
+  own knockout comes back from the floor host. When that report is lost and
+  the host's floor snapshot stands in for it, the snapshot names who landed
+  the kill (`FloorSimState.enemyDefeatedBy`), and a shiny of our own opens
+  the same question (`DungeonScene.catchUpOnKnockout`), also after a reload,
+  which gives the player a new peer id (`RememberedParty.peerIds`). A shiny
+  this run already has down as knocked out is never asked about again.
+- **A yes is written at once.** The Pokémon is on the roster before the
+  register is asked for its slot; a grant then gives that entry its identity
+  (doc 28 §3.1.9).
 
 ## §4 Party model
 

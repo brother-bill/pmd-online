@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { boxesAgree, parseCssPixels } from '@pmd-app/shared/lib/rendering/proportional-rendering';
 import { UI_TOUCH_TARGET_PX, computeUiScaleVars, uiMagnificationFloor } from '@pmd-app/shared/config/ui-scale.config';
 import {
@@ -167,14 +167,20 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   All of that on one page load is more than 90s on a loaded runner, so
  *   this one test is `test.slow()` (its comment has the measurements); a
  *   further fold goes to another test, not into this one.
- *   So the Colosseum's picker is the same phone's second test, a COLD BOOT
+ *   So the Colosseum is the same phone's second test, a COLD BOOT
  *   of its own (doc 64 polish, finding 1: Confirm stood at x = 436 of 390
- *   and a paid run was stuck). The band sheet holds the starter's three
- *   offers and then the longest recruit there is, eight, staged by
- *   `colosseumStageLastRecruit` rather than five bouts fought: title and
- *   Confirm on screen with nothing scrolled, every control where a finger
- *   reaches it, the phone floors, and the last card tapped and confirmed
- *   (`expectPickerSheet`). It takes about 11s on a quiet box.
+ *   and a paid run was stuck). A finger plays from Pay to the result of
+ *   bout 1, and every panel on the way is a band sheet held to the same
+ *   checks (`expectColosseumSheet`: under the canvas and START, its buttons
+ *   on screen with nothing scrolled, every control where a finger reaches
+ *   it, the phone floors): the start, the next bout, the Kit, the placement
+ *   and its grid (short, off the stick and A), the pouch, a seed's target,
+ *   taking control, the order, the paused scoreboard, the result; and the
+ *   top bar's own row between START and the sheets (`expectColosseumBar`).
+ *   The Spoils, the stall, the
+ *   longest recruit there is, eight (`expectPickerSheet`), and the Final's
+ *   placement with its bet are staged by `colosseumStageLastRecruit` rather
+ *   than fought for.
  * - **Small phone, 360x640, every station** (hub audit 2026-11-06): COLD
  *   BOOT, for the same reason as the 390x844 phone (the touch media queries
  *   are context options), and a second one because CDP's touch emulation,
@@ -1504,6 +1510,44 @@ async function expectPickerSheet(page: Page, where: string, offers: number): Pro
     await expect(sheet, `${at}: Confirm takes the pick`).toHaveCount(0);
 }
 
+/**
+ * One of the Colosseum's other panels as a sheet on a phone held upright (doc
+ * 64 polish, finding 1: 8px text and 19 to 23px buttons in the strip). It
+ * stands under the canvas, the deck's L / START / R row and the top bar, `pinned` is wholly
+ * drawn with nothing scrolled, nothing runs off the side, every control is
+ * where a finger reaches it, no target is under 44px and no text under 14px.
+ */
+async function expectColosseumSheet(page: Page, where: string, testId: string, pinned: readonly string[]): Promise<Locator> {
+    const at = `portrait phone, ${where}`;
+    // The sheet in front: the scoreboard's stays mounted, stepped aside, under the others.
+    const front = { ...BAND_SHEET, root: `${BAND_SHEET.root}:has(.colosseum-sheet:not(.away))` };
+    const root = page.locator(front.root);
+    const sheet = root.getByTestId(testId);
+    await expect(sheet, `${at}: a sheet`).toBeVisible({ timeout: 30_000 });
+    const box = (await root.locator('.colosseum-sheet').boundingBox())!;
+    const bar = await expectColosseumBar(page, at);
+    expect(box.y, `${at}: under the top bar`).toBeGreaterThanOrEqual(bar.y + bar.height - 0.5);
+    expect(await cutOffParts(page, at, pinned.map(id => `[data-testid="${id}"]`), front.root), 'with nothing scrolled').toEqual([]);
+    expect(
+        await root.evaluate(el => [...el.querySelectorAll('*')].filter(n => getComputedStyle(n).overflowX === 'auto' && n.scrollWidth > n.clientWidth + 1).map(n => n.className)),
+        `${at}: nothing runs off the side`,
+    ).toEqual([]);
+    expect(await phoneFloorFaultLines(page, at, front), '44px targets, no text under 14px').toEqual([]);
+    expect(await unreachableControls(page, at, '.colosseum-sheet', front.root)).toEqual([]);
+    return sheet;
+}
+
+/** The Colosseum's top bar on a phone held upright: a row under START, off the picture, held to the same floors. Its box. */
+async function expectColosseumBar(page: Page, at: string): Promise<{ y: number; height: number }> {
+    const surface = { ...BAND_SHEET, root: `${BAND_SHEET.root}:has(.colosseum-bar)` };
+    const box = (await page.locator('.colosseum-bar').boundingBox())!;
+    const start = (await page.locator('.pill.start').boundingBox())!;
+    expect(box.y, `${at}: the top bar is under the canvas and START`).toBeGreaterThanOrEqual(start.y + start.height);
+    expect(await phoneFloorFaultLines(page, `${at}, the top bar`, surface), '44px targets, no text under 14px').toEqual([]);
+    expect(await page.getByTestId('colosseum-hud').locator('button, .strip, .panel').count(), `${at}: nothing over the picture`).toBe(0);
+    return box;
+}
+
 /** Where the story box is held clear of the touch deck: two phones upright, one sideways. */
 const STORY_DECK_VIEWPORTS = [
     { width: 360, height: 640 },
@@ -1887,9 +1931,13 @@ test.describe('portrait phone, 390x844', () => {
         await phoneMoveWheel(page);
     });
 
-    test('the Colosseum picker is a sheet under the canvas: a finger picks the starter and a recruit of eight, and Confirm never leaves the screen', async ({
+    test('the Colosseum is played in sheets under the canvas: a finger goes from Pay to the result of bout 1, then a recruit of eight, the Spoils, the stall and the Final\'s placement', async ({
         page,
     }) => {
+        // A cold boot, a road, the arena, a bout with an item and an order in
+        // it, and sixteen sheets measured: 32.6s here beside a lint run, and a
+        // nightly runner has taken 4x this file's quiet times (the test above).
+        test.slow();
         // The arena's picture is not what this measures, and 3D is slow on a runner.
         await page.addInitScript(key => localStorage.setItem(key, '2d'), COLOSSEUM_RENDERER_STORAGE_KEY);
         await openApp(page);
@@ -1912,21 +1960,120 @@ test.describe('portrait phone, 390x844', () => {
         });
         const panel = page.getByTestId('colosseum-panel');
         await expect(panel).toHaveAttribute('data-phase', 'start', { timeout: 30_000 });
-        // The start panel is still in the strip (`portrait-panels`, doc 64
-        // polish), so its button is pressed by key, not by finger.
-        await page.getByTestId('colosseum-start').press('Enter');
+        await expectColosseumSheet(page, 'the start', 'colosseum-panel', ['colosseum-start']);
+        await page.getByTestId('colosseum-start').tap();
 
         const { starterOffers, recruitOffers } = BALANCE.colosseum;
         await expectPickerSheet(page, 'the starter', starterOffers);
         await expect(panel).toHaveAttribute('data-phase', 'place');
 
+        // ── bout 1's panel, and a move's card over its text, never its foot ──
+        // A seed in the pouch, so the bout opens on the item panel.
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.colosseumGrantItems('blast_seed', 2))).toBe(true);
+        const next = await expectColosseumSheet(page, 'the next bout', 'colosseum-panel', ['colosseum-to-sand', 'colosseum-prize']);
+        await next.getByTestId('colosseum-scout-red-0').tap();
+        await next.locator('button.move').first().tap();
+        await expect(next.getByTestId('move-preview')).toBeVisible();
+        expect(await cutOffParts(page, 'the next bout, a move\'s card', ['[data-testid="move-preview"]'], BAND_SHEET.root)).toEqual([]);
+        await next.getByTestId('colosseum-prize').tap();
+
+        // ── the Kit, in front of it, with its own Close (the pad's B is under the sheet) ──
+        await page.getByTestId('colosseum-kit-toggle').tap();
+        await expectColosseumSheet(page, 'the Kit', 'colosseum-kit-panel', ['colosseum-kit-close']);
+        await page.getByTestId('colosseum-kit-close').tap();
+        await page.getByTestId('colosseum-to-sand').tap();
+
+        // ── the placement: the arena over it, then the grid with the stick and A clear ──
+        const menu = ['start', 'move', 'reset', 'item', 'back'].map(item => `colosseum-place-${item}`);
+        const placement = await expectColosseumSheet(page, 'the placement', 'colosseum-placement', menu);
+        await page.getByTestId('colosseum-place-move').tap();
+        await expectColosseumSheet(page, 'the placement grid', 'colosseum-placement', ['colosseum-place-grid-back', 'colosseum-placement-status']);
+        const status = page.getByTestId('colosseum-placement-status');
+        const deckFoot = (await placement.boundingBox())!;
+        for (const control of ['.stick-base', '.diamond']) {
+            expect((await page.locator(control).boundingBox())!.y, `${control} is clear of the sheet`).toBeGreaterThanOrEqual(deckFoot.y + deckFoot.height);
+        }
+        await page.locator('.face-a').tap();
+        await expect(status, 'A picks the fighter up').toContainText('Holding');
+        await page.getByTestId('colosseum-place-grid-back').tap();
+        await expect(status, 'Back puts it down, as B does').not.toContainText('Holding');
+        await page.getByTestId('colosseum-place-grid-back').tap();
+        await page.getByTestId('colosseum-place-item').tap();
+        await page.getByTestId('colosseum-place-start').tap();
+
+        // ── a seed at the bell, then control of the fighter ──
+        await expectColosseumSheet(page, 'the pouch', 'colosseum-items', ['colosseum-items-stack-0', 'colosseum-items-cancel']);
+        await page.getByTestId('colosseum-items-stack-0').tap();
+        await expectColosseumSheet(page, 'the seed\'s target', 'colosseum-items', ['colosseum-items-target-0', 'colosseum-items-back', 'colosseum-items-cancel']);
+        await page.getByTestId('colosseum-control-toggle').tap();
+        await page.getByTestId('colosseum-items-cancel').tap();
+        await expectColosseumSheet(page, 'taking control', 'colosseum-hop', ['colosseum-hop-fighter-0', 'colosseum-hop-back']);
+        await page.getByTestId('colosseum-hop-fighter-0').tap();
+        await expect(page.getByTestId('colosseum-hop')).toHaveAttribute('data-phase', 'order');
+        const order = await expectColosseumSheet(page, 'the order', 'colosseum-hop', ['colosseum-hop-move-0', 'colosseum-hop-wait', 'colosseum-hop-release']);
+        // A move's card stands over the picture, so the targets stay clear,
+        // and only once a finger asks: the turn opens on a clear arena.
+        await expect(page.locator(BAND_SHEET.root).getByTestId('move-preview')).toBeHidden();
+        await order.locator('button.move:not([aria-disabled="true"])').first().tap();
+        const card = page.locator(BAND_SHEET.root).getByTestId('move-preview');
+        await expect(card).toBeVisible();
+        // Over the bar as well, so Pause under it still takes a finger (below).
+        const [cardBox, barBox] = [(await card.boundingBox())!, (await page.locator('.colosseum-bar').boundingBox())!];
+        expect(cardBox.y).toBeGreaterThanOrEqual(0);
+        expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(barBox.y);
+
+        // ── the scoreboard with the pause card under it, off the stick and A ──
+        await page.getByTestId('colosseum-pause-toggle').tap();
+        await page.getByTestId('colosseum-hop-release').tap();
+        const board = ['colosseum-turn', 'colosseum-speed-1', 'colosseum-speed-2', 'colosseum-speed-3', 'colosseum-paused', 'colosseum-resume'];
+        await expectColosseumSheet(page, 'the paused scoreboard', 'colosseum-scoreboard', board);
+        const boardBox = (await page.locator('.bout.colosseum-sheet').boundingBox())!;
+        for (const control of ['.stick-base', '.diamond']) {
+            expect((await page.locator(control).boundingBox())!.y, `${control} is clear of the scoreboard`).toBeGreaterThanOrEqual(boardBox.y + boardBox.height);
+        }
+        // The smallest phone, where it takes the band: the same floors, nothing cut off.
+        await page.setViewportSize({ width: 360, height: 640 });
+        await expect.poll(async () => (await page.locator('#game-container canvas').boundingBox())!.height, { message: 'the strip is refitted, 16:9 at this size' }).toBeCloseTo((360 * 9) / 16, 0);
+        await expectColosseumSheet(page, 'the paused scoreboard at 360x640', 'colosseum-scoreboard', board);
+        await page.setViewportSize(VIEWPORT);
+
+        // ── the bout plays out, and its result ──
+        await page.getByTestId('colosseum-speed-3').tap();
+        await page.getByTestId('colosseum-resume').tap();
+        await expectColosseumSheet(page, 'the result', 'colosseum-result', ['colosseum-result-line', 'colosseum-continue']);
+        await page.getByTestId('colosseum-continue').tap();
+        const picker = page.getByTestId('colosseum-army-picker');
+        await picker.getByTestId('army-picker-offer-o0').tap();
+        await picker.getByTestId('army-picker-confirm').tap();
+        await expect(picker).toHaveCount(0);
+
+        // ── the Spoils and Kecleon's stall, on the way to bout 5 (won unplayed) ──
+        const stage = (bout?: number) => page.evaluate(b => (window as any).__pmdTestApi.colosseumStageLastRecruit(b), bout);
+        expect(await stage(4)).toBe(true);
+        await picker.getByTestId('army-picker-offer-o0').tap();
+        await picker.getByTestId('army-picker-confirm').tap();
+        await expect(panel).toHaveAttribute('data-phase', 'spoils');
+        await expectColosseumSheet(page, 'the Spoils', 'colosseum-panel', ['colosseum-spoils-0', 'colosseum-spoils-pass']);
+        await page.getByTestId('colosseum-spoils-0').tap();
+        await expect(panel).toHaveAttribute('data-phase', 'stall');
+        await expectColosseumSheet(page, 'the stall', 'colosseum-panel', ['colosseum-stall-0', 'colosseum-stall-done']);
+        await page.getByTestId('colosseum-stall-done').tap();
+        await expect(panel).toHaveAttribute('data-phase', 'place');
+
         // Every bout to the Final won unplayed: three offers and the five
         // foes just beaten, the opponent's six and the army's five under them.
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.colosseumStageLastRecruit())).toBe(true);
+        expect(await stage()).toBe(true);
         await expectPickerSheet(page, 'the recruit before the Final', recruitOffers + 5);
         await expect
             .poll(() => page.evaluate(() => (window as any).__pmdTestApi.colosseumState().run.army.length))
             .toBe(BALANCE.colosseum.bouts);
+
+        // ── the Final's panel at six a side, and its placement with the bet ──
+        await page.getByTestId('colosseum-spoils-pass').tap();
+        await expect(panel).toHaveAttribute('data-phase', 'place');
+        await expectColosseumSheet(page, 'the Final', 'colosseum-panel', ['colosseum-to-sand', 'colosseum-cashout', 'colosseum-scout-red-0']);
+        await page.getByTestId('colosseum-to-sand').tap();
+        await expectColosseumSheet(page, 'the Final\'s placement', 'colosseum-placement', [...menu, 'colosseum-place-bet']);
     });
 });
 

@@ -2,7 +2,10 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import type { PmdProfile } from '../../../core/services/database/database.service';
+import type { PmdProfile, PmdRosterEntry } from '../../../core/services/database/database.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import { rosterPickerOrder } from '../../../shared/lib/team/roster-picker-order';
 import {
     bankFileName,
     bankMatchesSim,
@@ -12,7 +15,7 @@ import {
     type ColosseumBankRow,
 } from '../lib/colosseum-bank';
 import { colosseumSimVersion } from '../lib/colosseum-fingerprint';
-import { armyLevelFor, armyMatchup, armyMoves, type ArmyOffer } from '../lib/colosseum-army';
+import { armyLevelFor, armyMatchup, armyMoves, type ArmyOffer, type OwnCopy } from '../lib/colosseum-army';
 import { armyGateOpen, finalBetStake } from '../lib/colosseum-army-run';
 import {
     COLOSSEUM_ARMY_RUN_KEY,
@@ -21,6 +24,7 @@ import {
     armyCard,
     armyHopInOffer,
     armyHopInsLeft,
+    armyOwnPick,
     armyPhase,
     armyRecruitOffer,
     armySpoilsOffer,
@@ -33,6 +37,7 @@ import {
     buyArmyStallStack,
     callOffArmyRun,
     cashOutArmyRun,
+    chooseArmyOwn,
     chooseArmyStarter,
     closeArmyStall,
     grantArmyItems,
@@ -73,8 +78,9 @@ import {
     type DailyStatus,
 } from '../lib/colosseum-daily';
 import type { ArmyOpponent } from '../lib/colosseum-opponents';
+import { ownRefusal, ownSeatLeft, type OwnRefusal } from '../lib/colosseum-own';
 import type { ConsumableStack } from '../lib/colosseum-consumables';
-import { ColosseumSim } from '../lib/colosseum-sim';
+import { ColosseumSim, type ColosseumBody } from '../lib/colosseum-sim';
 import { annotateTurn, type ShownEvent } from './colosseum-shown';
 import { orderAction, orderFighter, type ColosseumHop, type HopOrder } from '../lib/colosseum-hop-in';
 import type { GridPosition } from '../../../shared/types/grid';
@@ -87,7 +93,6 @@ import type {
     ConsumableUse,
     KitPiece,
 } from '../lib/colosseum-types';
-import type { DungeonEntity } from '../../dungeon/lib/turn-system/entity-types';
 import { ColosseumRenownService, type RenownSettle } from './colosseum-renown.service';
 
 /**
@@ -116,7 +121,7 @@ export interface ColosseumBoutPlan {
     seed: number;
     kits: ColosseumKits;
     /** Fighters at the gates before turn 1 (positions, HP, species). */
-    opening: readonly DungeonEntity[];
+    opening: readonly ColosseumBody[];
     sides: ReadonlyMap<string, ColosseumSide>;
     /** One entry per turn: that turn's events. */
     turns: readonly ShownEvent[][];
@@ -131,6 +136,22 @@ export type ColosseumBookState = 'loading' | 'open' | 'closed';
 export interface ColosseumRecruitOffer {
     offers: ArmyOffer[];
     defeated: ArmyOffer[];
+}
+
+/** One of the player's own Pokémon at this pick: null when it can come, else why not. */
+export interface ColosseumOwnChoice {
+    entry: PmdRosterEntry;
+    refusal: OwnRefusal | null;
+}
+
+/**
+ * A roster entry with the moves it would fight with. One that has not been
+ * on a floor yet is saved with none, and gets its species' default moves at
+ * its own level, as the dungeon gives it (`getDefaultMoveset`). The roster
+ * is not written.
+ */
+async function withKnownMoves(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
+    return entry.moves.length > 0 ? entry : { ...entry, moves: await getDefaultMoveset(entry.species, entry.level) };
 }
 
 /** Sealed seeds: a whole 32-bit draw from the platform CSPRNG. */
@@ -169,7 +190,7 @@ export function planBout(
  */
 export interface LiveBout {
     sim: ColosseumSim;
-    opening: readonly DungeonEntity[];
+    opening: readonly ColosseumBody[];
     sides: ReadonlyMap<string, ColosseumSide>;
     /** The turn the next `step()` plays. */
     nextTurn(): number;
@@ -400,12 +421,13 @@ export class ColosseumRunService {
 
     /**
      * One of the army's fighters (or an offer's) as it would fight in bout
-     * `bout`: the bout's army level and the species' frozen moves (§1.6). The
-     * picker's cards read it; no moves when the bank is not in hand.
+     * `bout`: the bout's army level and the species' frozen moves (§1.6), or
+     * the copy's when it is one of the player's own (§15.3). The picker's
+     * cards read it; no frozen moves when the bank is not in hand.
      */
-    armyFighter(species: string, bout: number, shiny = false): ColosseumFighterSpec {
+    armyFighter(species: string, bout: number, shiny = false, own?: OwnCopy): ColosseumFighterSpec {
         const bank = this._bank();
-        const moves = bank ? (armyMoves(bank, species, bout) ?? []) : [];
+        const moves = own ? [...own.moves] : bank ? (armyMoves(bank, species, bout) ?? []) : [];
         return { species, level: armyLevelFor(bout), moves, ...(shiny ? { shiny: true as const } : {}) };
     }
 
@@ -530,12 +552,12 @@ export class ColosseumRunService {
 
     /**
      * Tests only (`__pmdTestApi.colosseumStageLastRecruit`): win up to the
-     * Final unplayed, and wait on the recruit before it.
+     * Final (or 0-based `bout`) unplayed, and wait on the recruit before it.
      */
-    async stageTestLastRecruit(): Promise<boolean> {
+    async stageTestLastRecruit(bout?: number): Promise<boolean> {
         const bank = this._bank();
         if (!bank) return this.refuse('card');
-        return this.step((profile, day) => stageLastRecruit(this.mustRead(profile), bank, day));
+        return this.step((profile, day) => stageLastRecruit(this.mustRead(profile), bank, day, bout));
     }
 
     /** Hop-ins this run has left. */
@@ -578,6 +600,71 @@ export class ColosseumRunService {
     /** Take the bout's new Pokémon: an offer, or a foe just beaten. */
     async recruit(choice: ArmyRecruitChoice): Promise<boolean> {
         return this.bankStep((r, expect, day, bank) => recruitArmy(r, expect, choice, bank, day));
+    }
+
+    /** May the player's own Pokémon take a pick (doc 64 §15)? The launch switch, or a test's. */
+    ownOpen(): boolean {
+        return this.testOwn() ?? BALANCE.colosseum.ownPokemonOpen;
+    }
+
+    /** Tests only: open or close it for this session. Null puts `BALANCE` back in charge. */
+    useTestOwn(open: boolean | null): void {
+        this.testOwn.set(open);
+    }
+
+    private readonly testOwn = signal<boolean | null>(null);
+
+    /**
+     * Does the pick the run waits on have a seat for one of the player's own:
+     * the feature open, no Daily Card, and this run's one not taken yet? The
+     * picker shows Bring your own by it. It reads no roster.
+     */
+    readonly ownSeat = computed(() => {
+        const r = this._receipt();
+        const bank = this._bank();
+        if (!this.ownOpen() || !r || !bank) return false;
+        const pick = armyOwnPick(r, bank);
+        return pick !== null && ownSeatLeft(pick.army);
+    });
+
+    /**
+     * The whole roster in the picker's order, each with why it cannot take
+     * the pick the run waits on. Read when called, never on entry. Empty
+     * while closed and when no pick is open to one (`armyOwnPick`).
+     */
+    async ownChoices(): Promise<ColosseumOwnChoice[]> {
+        if (!this.ownOpen()) return [];
+        const roster = await Promise.all((await this.save.getRoster()).map(withKnownMoves));
+        const r = this._receipt();
+        const bank = this._bank();
+        const pick = r && bank ? armyOwnPick(r, bank) : null;
+        return pick ? rosterPickerOrder(roster).map(entry => ({ entry, refusal: ownRefusal(entry, pick) })) : [];
+    }
+
+    /**
+     * One of the player's own takes the pick: a copy joins, from the entry
+     * as the roster holds it now, and the roster is not written. The pick is
+     * the one on screen when this was called.
+     */
+    async chooseOwn(rosterId: string): Promise<boolean> {
+        const r = this._receipt();
+        const bank = this._bank();
+        if (!r) return this.refuse('phase');
+        if (!bank) return this.refuse('card');
+        if (!this.ownOpen()) return this.refuse('pick');
+        const expect: ArmyExpect = { id: r.id, rev: r.rev };
+        let entry: PmdRosterEntry | undefined;
+        try {
+            entry = (await this.save.getRoster()).find(e => e.id === rosterId);
+            if (entry) entry = await withKnownMoves(entry);
+        } catch {
+            // As every step: a save that cannot be read says so.
+            this._refusal.set('corrupt');
+            return false;
+        }
+        if (!entry) return this.refuse('pick');
+        const own = entry;
+        return this.step((profile, day) => chooseArmyOwn(this.mustRead(profile), expect, own, bank, day));
     }
 
     /** Take Spoils piece `pick` (replacing kit slot `replace` when full), or pass with a negative pick. */
