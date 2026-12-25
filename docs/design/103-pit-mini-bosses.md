@@ -48,14 +48,22 @@ floors deep and found that the shinies were not registered. The code was read at
   and as the open one from the moment it falls.
 - **The Pit's clock runs** (500 turns, then the wind), so a team can rest after
   the fight but not without end.
-- **The mini boss, the stairs and the entrance are in view together.** The camera
-  keeps the room's last row above the HUD's bottom bar, on a phone too.
+- **The party comes in two tiles from the mini boss.** Every player starts on the
+  entrance's row or behind it. Partners stand next to their leader, as on any
+  floor.
+- **The leader, the mini boss, its name and the stairs all fit between the HUD's
+  two bars.** The camera measures the HP bar and the bottom bar and pulls back
+  only as far as it must. A computer keeps the dungeon's usual zoom. An upright
+  phone rests a little further back, and further while the shout (§2.4) is up.
+  There the fight also stands left of the middle, clear of the floor number,
+  which sits under the HP bar. While the shout is up, its bubble and the name
+  lie over most of the stairs. A leader holding the Specs, who sets the
+  zoom, keeps theirs.
 
 Pictures, in `docs/design/previews/103-pit-mini-bosses/`: floor 10 in Frosty
 Forest, floor 20 in Mt. Blaze and floor 90 in Stormy Sea on a computer, and
-floor 60 in Purity Forest on an upright phone. All four were taken before the
-last change to the camera, which came from the phone picture: the leader stood
-behind the bar there. The view now sits a little lower on every screen.
+floor 60 in Purity Forest on an upright phone, all four with the shout up
+(2026-12-25).
 
 ### §2.2 Who
 
@@ -100,6 +108,24 @@ behind the bar there. The view now sits a little lower on every screen.
   as an ordinary boss, so it uses up those two. The limit itself belongs to the
   boss rule, and this document adds no other. If that rule ends up counting
   differently, only PB-5 (§9) changes.
+
+### §2.4 What it shouts
+
+The owner, 2026-12-25: every boss of the Pit says one line, shaking.
+
+- **"YOU SHALL NOT PASS!"** Every mini boss says it as the party arrives, and so
+  does every trial's guardian, as soon as it comes into view.
+- It is in the game's own speech bubble, over the boss. The bubble shakes for two
+  and a half seconds, easing off, and goes by itself two seconds later. With
+  reduced motion it never shakes. The line is in the log too.
+- **It holds up nobody.** No key closes it, and the first turn does not wait.
+  In a party every player's own screen shows it.
+- **Once.** A run resumed on that floor does not hear it again, nor does somebody
+  who joins a party already there.
+- **A trial's guardian keeps the lines it had.** They are the same for all of
+  them, in the box that waits for a key, from "Who are you. Why are you here!"
+  to "PREPARE TO PERISH". The shout is over its head as that box opens.
+- It is behind `BALANCE.pitMiniBoss.enabled`, for the trials too.
 
 ## §3 How strong, by floor
 
@@ -262,6 +288,7 @@ the build):
 | The Pit's panel | "Every 10 floors a mini boss guards the stairs, on a floor of its own. Each player gets 500 Poké and an item for beating it." |
 | The Pit's panel | "The shiny legendary on every 100th floor is registered. The others are not registered." |
 | Arriving on the floor | "{{name}} is guarding the stairs!" |
+| Every Pit boss, shouted (§2.4) | "YOU SHALL NOT PASS!" |
 | Walking onto shut stairs | "The stairs are shut until {{name}} is beaten." |
 | Prize, registered | "{{name}} is registered." |
 | Prize, not registered | "{{name}} is not registered. The one on floor {{floor}} can be." |
@@ -300,7 +327,7 @@ have stayed unregistered, and the panel would have said so before floor 1.
 
 ## §8 What the owner decided
 
-All on 2026-12-24.
+All on 2026-12-24 but the last.
 
 | # | Question | Decided | Not taken |
 |---|---|---|---|
@@ -310,6 +337,7 @@ All on 2026-12-24.
 | Q4 | Can a mini boss join? | **Yes, sometimes**, counting toward the two ordinary bosses a day | Items only |
 | Q5 | What about shinies already won in the Pit? | **They stay unregistered**, and the release note says so | A gift from the owner to the players who went deepest |
 | Q6 | Where does it stand? | **On a boss floor of its own, built from the terrain just crossed,** and it also drops about 500 Poké | An ordinary floor with one more Pokémon on it, which this document first chose |
+| Q7 | Does a Pit boss say anything? | **"YOU SHALL NOT PASS!"**, shaking, mini bosses and trials alike (2026-12-25) | Nothing but the arrival line in the log |
 
 ## §9 Build tickets
 
@@ -322,6 +350,7 @@ All on 2026-12-24.
 | PB-5 | A mini boss can ask to join, and registers under the boss rule | `features/dungeon` | PB-1, PB-2, the boss rule |
 | PB-6 | The wiki's Pit page and the Pit's panel, with PB-1 for mini bosses and PB-4 for registered prizes | `features/wiki`, the gate | PB-1, PB-4 |
 | PB-7 | The arena of §2.1 in place of the ordinary floor, the 500 Poké, and the words of §7 | `features/dungeon`, `features/wiki` | PB-1, PB-5, PB-6 |
+| PB-8 | The shout of §2.4, for mini bosses and trials, and the arena framed between the two bars | `features/dungeon` | PB-7 |
 
 PB-1 is worth shipping alone. "The boss rule" is the owner's 2026-12-24 answer
 that any boss can register, which has its own work.
