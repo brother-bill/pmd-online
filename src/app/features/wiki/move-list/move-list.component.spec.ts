@@ -7,7 +7,9 @@ import { onTestFinished } from 'vitest';
 import { enTranslation } from '../../../../testing/fakes/translation';
 import { moveByName, moveFacts, moveLearners } from '../lib/move-facts';
 import type { MoveLearners } from '../lib/move-filter';
+import { teamMoves, type TeamMember, type TeamMoves } from '../lib/team-moves';
 import { WikiMoveLearnersService } from './move-learners.service';
+import { WikiTeamMovesService } from './team-moves.service';
 import { LEARNERS_SHOWN, MOVE_LIST_FIRST, MOVE_LIST_MORE, WikiMoveListComponent } from './move-list.component';
 
 /** Fourteen fire Pokémon, more than a list shows unfolded, and one that learns no fire move. */
@@ -28,12 +30,13 @@ const more = (fixture: Fixture, name: string) => document.getElementById(`${row(
 
 async function settle(fixture: Fixture): Promise<void> {
     fixture.detectChanges();
+    await fixture.componentInstance.teamLoaded;
     await fixture.componentInstance.learnersLoaded;
     fixture.detectChanges();
     await fixture.whenStable();
 }
 
-async function render(load: () => Promise<MoveLearners> = async () => real) {
+async function render(load: () => Promise<MoveLearners> = async () => real, team: () => Promise<TeamMoves | null> = async () => null) {
     const service = { species: vi.fn(async () => SPECIES), load: vi.fn(load) };
     await TestBed.configureTestingModule({
         imports: [WikiMoveListComponent],
@@ -41,6 +44,7 @@ async function render(load: () => Promise<MoveLearners> = async () => real) {
             { provide: TranslationService, useValue: enTranslation() },
             { provide: TranslateService, useValue: { onLangChange: new Subject() } },
             { provide: WikiMoveLearnersService, useValue: service },
+            { provide: WikiTeamMovesService, useValue: { load: team } },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(WikiMoveListComponent);
@@ -205,6 +209,67 @@ describe('WikiMoveListComponent', () => {
         await press(fixture, retry);
         await filter(fixture, 'type', 'Normal');
         expect(rows(fixture).map(text).some(name => name.endsWith('Tackle'))).toBe(true);
+    });
+
+    describe('with a team on the save', () => {
+        const MEMBERS: readonly TeamMember[] = [
+            { id: 'a', species: 'Charmander', name: 'Sparky', level: 12, moves: ['Ember'] },
+            { id: 'b', species: 'Magikarp', name: 'Magikarp', level: 5, moves: ['Splash'] },
+        ];
+        const learnedBy = (fixture: Fixture) => [...root(fixture).querySelectorAll<HTMLOptionElement>('[data-filter="learned-by"] option')];
+        const names = (fixture: Fixture) => rows(fixture).map(button => text(button.querySelector('[lang]')));
+
+        it('offers the team and each member before every Pokémon, and nothing without a team', async () => {
+            const { fixture } = await render(undefined, () => teamMoves(MEMBERS, 3));
+            expect(learnedBy(fixture).slice(0, 5).map(text)).toEqual([
+                'Any Pokémon', 'My team', 'My team: Sparky (Charmander), level 12', 'My team: Magikarp, level 5', SPECIES[0],
+            ]);
+            TestBed.resetTestingModule();
+            const alone = await render(undefined, () => Promise.reject(new Error('closed')));
+            expect(learnedBy(alone.fixture).slice(0, 2).map(text)).toEqual(['Any Pokémon', SPECIES[0]]);
+        });
+
+        it('filters by the team or one member, without the moves they know, and reads no other learnset', async () => {
+            const { fixture, service } = await render(undefined, () => teamMoves(MEMBERS, 3));
+            await filter(fixture, 'name', 'ember');
+            await filter(fixture, 'learned-by', 'team:');
+            expect(status(fixture)).toBe('No moves match.');
+            await filter(fixture, 'name', 'flamethrower');
+            expect(names(fixture)).toEqual(['Flamethrower']);
+            expect(status(fixture)).toBe(`Moves that match: 1 of ${moveFacts().length}. Moves already known are left out.`);
+            await filter(fixture, 'learned-by', 'team:b');
+            expect(status(fixture)).toBe('No moves match.');
+            await filter(fixture, 'name', 'tackle');
+            await filter(fixture, 'how', 'level');
+            expect(names(fixture)).toEqual(['Tackle']);
+            await filter(fixture, 'how', 'egg');
+            expect(status(fixture)).toBe('No moves match.');
+            expect(service.load).not.toHaveBeenCalled();
+        });
+
+        it('says in an open move who on the team can learn it and how, who knows it, and when nobody can', async () => {
+            const { fixture } = await render(undefined, () => teamMoves(MEMBERS, 1));
+            const open = async (name: string) => {
+                await filter(fixture, 'name', name);
+                await press(fixture, row(fixture, name));
+                return text(more(fixture, name));
+            };
+            expect(await open('Flamethrower')).toMatch(/My team ?Sparky \(Charmander\): Level \d+, TM ?How to get it/);
+            expect(await open('Ember')).toMatch(/My team ?Already knows it: Sparky \(Charmander\)\./);
+            const egg = await open('Belly Drum');
+            expect(egg).toContain('Egg move, from Electivire');
+            expect(egg).toContain('Egg moves: Silver rank teams only');
+            expect(await open('Hydro Cannon')).toMatch(/My team ?Nobody on your team can learn it\./);
+        });
+
+        it('does not say nobody learns a move that a form on the team learns', async () => {
+            const kyurem: TeamMember = { id: 'k', species: 'Kyurem-Black', name: 'Kyurem-Black', level: 100, moves: [] };
+            const { fixture } = await render(undefined, () => teamMoves([kyurem], 3));
+            await filter(fixture, 'name', 'Freeze Shock');
+            await press(fixture, row(fixture, 'Freeze Shock'));
+            expect(text(more(fixture, 'Freeze Shock'))).toContain('Kyurem-Black: Electivire gives it back');
+            expect(text(more(fixture, 'Freeze Shock'))).not.toContain('No Pokémon learns it here.');
+        });
     });
 
     it('names every field and builds its buttons from the shared one', async () => {

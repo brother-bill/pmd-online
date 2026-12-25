@@ -4,7 +4,9 @@
 shows the same page inside the game. The page renders typed plain content
 from `wiki.content.ts` (shapes in `wiki.models.ts`), with no Markdown parser
 and no trusted HTML. Add a `WikiSection` to `WIKI_SECTIONS` to get a section
-and a nav link. Keep section ids stable: `/wiki#id` links, the Journal and
+and a nav link, and give it a place in `wiki-groups.ts`, the table of groups the
+public wiki's start page and header are drawn from (doc 101 §4); a section in
+no group fails `wiki-groups.spec.ts`. Keep section ids stable: `/wiki#id` links, the Journal and
 the Colosseum HUD open them.
 
 ## What the page says
@@ -310,12 +312,24 @@ does not read `tool`.
 A move's address is `/wiki#moves?move=flamethrower` (`move-list/move-link.ts`,
 which imports nothing). `scrollTo` lands on the section and hands the move to
 the list, which shows it opened; the Journal opens on one the same way
-(`openJournal('moves?move=flamethrower')`).
+(`openJournal('moves?move=flamethrower')`). A screen that names a move opens
+it with `HANDBOOK.openMove('Flamethrower')`, mostly through
+`app-wiki-move-button` ("Read more in the Wiki"): Electivire's counter, a TM
+in the bag and the Team box's Info panel. The wiki lies over that screen, and
+closing it leaves the screen as it was.
 
 Who learns each move is `moveLearners` over the finder's Pokémon, read in
 batches the first time a move is opened or a filter asks
 (`move-list/move-learners.service.ts`). The list's words are
 `story.wiki.moveList.*` and the move details panel's `story.moveDetails.*`.
+
+"Learned by" also offers the player's team and each member of it (ticket 12),
+when this device's save has a team. `lib/team-moves.ts` asks `speciesMoves`
+about each Pokémon and answers as a TM and Electivire's counter would: not a
+move it knows, his relearn page for a level it has passed, and his egg page
+for an egg move, marked while the team's rank keeps that page shut.
+`move-list/team-moves.service.ts` reads the save and never writes it, so a
+visitor to /wiki with no save sees the list without the team.
 
 ## Checks that keep it honest
 

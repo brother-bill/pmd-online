@@ -371,13 +371,14 @@ test('check.ts imports nothing from the game (it is meant to move to libs/kit)',
 test('a page parsed and released is not kept by the shared jsdom window', () => {
     // jsdom 27.4 kept every page reachable from the parser's window: its
     // selector engine's listeners held each page's query results, and the
-    // `window.<id>` table held every element with an id. ~1 MB a page ran the
+    // `window.<id>` table held every element with an id, and each open
+    // <details> has a timer that holds its page. ~1 MB a page ran the
     // generator out of Node's default heap at ~1,100 pages. 300 such pages
     // would grow the heap by ~300 MB; released, they grow it by a few.
     setFlagsFromString('--expose-gc');
     const gc = runInNewContext('gc') as () => void;
     const rows = Array.from({ length: 400 }, (_, i) => `<tr id="r${i}"><th scope="row">${i}</th><td><a href="/x/#r${i}">x</a></td></tr>`).join('');
-    const page = `<!DOCTYPE html><html lang="en"><head><title>t</title><meta name="description" content="d"></head><body><main id="main"><table>${rows}</table></main></body></html>`;
+    const page = `<!DOCTYPE html><html lang="en"><head><title>t</title><meta name="description" content="d"></head><body><main id="main"><table>${rows}</table><details open><summary>s</summary><table>${rows.replace(/ id="[^"]*"/g, '')}</table></details></main></body></html>`;
     const read = () => {
         const doc = parseHtml(page);
         doc.querySelectorAll('*');
