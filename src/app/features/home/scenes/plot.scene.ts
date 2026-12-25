@@ -7697,10 +7697,11 @@ export class PlotScene extends DistrictScene {
      * Sudowoodo behind his stall while his 2D sprite stands, for the camp's
      * frame: idle, facing the road, and stood back from his 2D point so the
      * 3D stand's whole counter is in front of him (`waresKeeper3dPoint`).
+     * Nobody with the packs on: their hut has a door, and he is behind it.
      */
     private waresKeeperFrames(): (WorldActor & { id: string })[] {
         const keeper = this.waresStall?.keeper;
-        if (!keeper?.sprite.scene) return [];
+        if (!keeper?.sprite.scene || packsOn()) return [];
         const at = waresKeeper3dPoint({ x: keeper.sprite.x, y: keeper.sprite.y });
         return [{
             id: WARES_KEEPER.id,

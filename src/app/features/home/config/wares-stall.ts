@@ -37,14 +37,15 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  * smallest walkers, and the way home stays open.
  * `wares-stall-reach.spec.ts` holds every row to those rules.
  *
- * Clear of every yard a base can have on five camps: each tier's own and
+ * Clear of every yard a base can have on four camps: each tier's own and
  * every bought yard upgrade the camp sells (`YARD_PLOTS` up to its own
  * limit, `campYardLimit`, #4606 and #6142: 19×19 on Forest, Snow, Cliff,
  * Canyon and Cave Stop, 17×17 on the Spring, 15×15 on the Garden). Canyon's
  * stall moved 16 px west for its 19×19, and Cave Stop's from the west wall
  * to below the yard's south-east corner (2026-12-13); the Forest's already
- * stood below its 19×19. Two are exceptions, both decided against the
- * shipped maps on 2026-11-22:
+ * stood below its 19×19. Three are exceptions, decided against the shipped
+ * maps on 2026-11-22, Cave Stop when the hut took the stall's place
+ * (2026-12-25; it is 12 px deeper, and no spot there is clear of the 19×19):
  *
  * - **Spring**: its meadow IS its 13×13, 15×15 and 17×17 yards (the pool's
  *   wall above, the trees either side; since the 17×17, 2026-12-13, only the
@@ -66,22 +67,22 @@ export const WARES_STALLS: Readonly<Record<CampId, MapPoint>> = {
     forest: { x: 284, y: 404 },
     // On the grass below the cliff road, where it arrives, beside the way home.
     cliff: { x: 728, y: 240 },
-    // On the stone ring below the yard's south-east corner, its box's top
-    // edge on the 19×19 yard's bottom edge (#6142): the east side, between
-    // the yard and the wall, is the road home's own ground, and its prompt
-    // would name the way out at the counter.
+    // On the stone ring below the yard's south-east corner, its back in the
+    // 19×19 yard's last row only: the east side, between the yard and the
+    // wall, is the road home's own ground, whose prompt would name the way
+    // out at the door, and further south the door's front is in the wall.
     cavestop: { x: 344, y: 406 },
     // Under the ice spires north of the arrival.
-    snow: { x: 424, y: 136 },
+    snow: { x: 424, y: 152 },
     // On the grass above the sandy path west of the yard, facing it, by the river:
     // its box's east edge on the 19×19 yard's west edge (#6142).
-    canyon: { x: 684, y: 196 },
+    canyon: { x: 684, y: 204 },
     // The meadow's north-west corner, under the arrival strip (see above:
     // inside its 13×13, 15×15 and 17×17 yards only).
     spring: { x: 216, y: 360 },
     // On the path at the foot of the lawn, just below the yard (see above:
     // its top edge is in the 15×15 yard's last row only).
-    garden: { x: 212, y: 504 },
+    garden: { x: 214, y: 516 },
 };
 
 /** One sheet of the stall's art: where its top-left sits off the keeper's feet, and the row its own foot stands on. */
@@ -100,8 +101,14 @@ export const WARES_STALL_ART = {
     counter: { image: 'feature/hub-world/square-v5/objects/stall-counter.png', dx: -25, dy: -6, footDy: 18 },
 } as const satisfies Record<string, WaresStallPiece>;
 
-/** The stall's solid box, off the keeper's feet: the keeper inside it, its bottom on the counter's foot row. */
-export const WARES_STALL_BOX = { dx: -24, dy: -14, w: 48, h: 32 } as const;
+/**
+ * The shop's solid box, off the keeper's feet: the keeper inside it, its
+ * bottom on the counter's foot row. As deep as the packs' beach hut (owner
+ * 2026-12-24, the small hut with a closed door): 46 px wide and 43 deep, its
+ * door where the counter's front was. The old stall is shallower, and stands
+ * inside the same box.
+ */
+export const WARES_STALL_BOX = { dx: -24, dy: -26, w: 48, h: 44 } as const;
 
 /** The walk-up spot in front of the counter, this far below the keeper's feet. */
 export const WARES_STALL_APPROACH_DY = 26;
@@ -140,14 +147,16 @@ export const WARES_STALL_MODEL_HALF_DEPTH = 6.5;
  * counter top cut through his body. Here his feet are 16.5 px behind the
  * counter's back edge, so the plane stands 5.3 px behind it at the most it
  * can reach, at every camera turn, and the whole counter draws over him.
- * Still inside the stall's solid box (its top is 14 px back), so no walker
+ * Still inside the stall's solid box, so no walker
  * stands there. `wares-stall-3d.spec.ts` holds it.
  *
  * The 2D keeper keeps his point: the square's sheets were drawn around it.
+ * With the packs on he is inside their hut, behind its door, and the camp
+ * draws nobody outside.
  */
 export const WARES_KEEPER_3D_OFFSET = { dx: 0, dy: -12 } as const;
 
-/** The counter's prompt hangs over the packs' stall in 3D, world units over the ground: lower, it covered Sudowoodo's face (owner 2026-12-24). */
+/** The shop's prompt hangs over the packs' hut in 3D, world units over the ground: clear of its roof. */
 export const WARES_PROMPT_LIFT_WORLD = 2.1;
 
 /** Where a terrain's stall stands, or null: only a camp a base stands on carries one. */

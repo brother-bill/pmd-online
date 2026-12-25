@@ -79,8 +79,8 @@ export const CAMP_PICKUPS: Readonly<Partial<Record<TerrainId, readonly CampPicku
     garden: [
         // The path is the yard from the clearing down: the two nodes lie on
         // its south stretch, below the yard, a radius apart.
-        { id: 'fallen-branch', x: 194, y: 560, itemId: 'wood', qty: 1 },
-        { id: 'tall-grass', x: 212, y: 620, itemId: 'plant_fiber', qty: 2 },
+        { id: 'fallen-branch', x: 194, y: 576, itemId: 'wood', qty: 1 },
+        { id: 'tall-grass', x: 212, y: 632, itemId: 'plant_fiber', qty: 2 },
     ],
     cliff: [
         // The ledge's west end, past the yard and clear of the signs east:

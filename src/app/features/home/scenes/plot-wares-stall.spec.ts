@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { PlotScene } from './plot.scene';
+import { usePacks } from '../../../shared/config/pack-switch';
 import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
 import { WARES_KEEPER, WARES_KEEPER_3D_OFFSET, WARES_STALLS, WARES_STALL_ART, waresStallBox } from '../config/wares-stall';
 
@@ -113,5 +114,9 @@ describe("Sudowoodo's stall on the plot scene", () => {
             expect.objectContaining({ id: WARES_KEEPER.id, species: 'Sudowoodo', x: back.x, y: back.y, dir: 'down', moving: false }),
         ]);
         expect(call(subject().scene, 'waresKeeperFrames')).toEqual([]);
+        // The packs' shop is a hut with a door: he is inside it.
+        usePacks();
+        onTestFinished(() => usePacks(false));
+        expect(call(scene, 'waresKeeperFrames')).toEqual([]);
     });
 });
