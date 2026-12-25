@@ -184,8 +184,11 @@ async function expectNamesWhole(page: Page, name: string, selector: string, atLe
             return names < atLeast ? [`${names} names`] : cut;
         }, { message: at }).toEqual([]);
         if (!uniform) continue;
-        const heights = await page.locator(`${SHEET} .item-entry`).evaluateAll(rows => rows.map(row => Math.round(row.getBoundingClientRect().height)));
-        expect(new Set(heights).size, `${at}: the windowed list measures one row (${heights})`).toBe(1);
+        // The bag drops the rows a shorter screen has no room for a frame after the resize. Read in the page in one go: a
+        // locator's rows can leave between being found and being measured, and a row that left measures 0.
+        const heights = () => page.evaluate(sel => [...new Set([...document.querySelectorAll(sel)]
+            .map(row => Math.round(row.getBoundingClientRect().height)))], `${SHEET} .item-entry`);
+        await expect.poll(async () => (await heights()).length, { message: `${at}: the windowed list measures one row` }).toBe(1);
     }
 }
 
