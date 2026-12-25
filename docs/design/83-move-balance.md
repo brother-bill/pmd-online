@@ -1955,7 +1955,8 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 
 ## Open items
 
-- #7910: fourteen of its 24 moves are built (§3.1, §3.8, §3.15, §3.18).
+- #7910: thirteen of its 24 moves are built (§3.1, §3.8, §3.15, §3.18), and
+  Growth was checked and kept (§3.18).
   Rollout and Ice Ball came out about five times as strong and Pursuit is a
   Counter; whether to soften any of them is the owner's.
 

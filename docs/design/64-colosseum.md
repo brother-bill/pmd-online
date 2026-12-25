@@ -1724,7 +1724,7 @@ run.
 
 ### §9.11 Checked after the moves with a condition (2026-12-25)
 
-Fourteen Explorers moves began to check their condition (doc 83 §3.18):
+Thirteen Explorers moves began to check their condition (doc 83 §3.18):
 Rollout strikes until it misses, Pursuit is a Counter, False Swipe leaves 1
 HP. 60 of the bank's 110 rows fielded one of them, 41 of those Rollout, so
 the bank was rebuilt (§11.6). §9.10's gaps still pass every target on it, so
@@ -2559,7 +2559,7 @@ that a bank ships for it.
   cards 98.5% repeat-free (never more than one repeat), army cards 100%.
   `bank.vc6614ebc.json` is gone; a live army run whose card no longer re-deals
   the same is called off on its next entry, as below. The opponents' levels
-  were tuned again on it (§9.10). On 2026-12-25 fourteen Explorers moves began
+  were tuned again on it (§9.10). On 2026-12-25 thirteen Explorers moves began
   to check their condition (doc 83 §3.18). The probe fields none of them, so
   `simVersion` did not move, but the bank was rebuilt under the same name with
   `--shards 3`: 103 rows, 80288 sims, 333 candidates; exhibition cards 99.2%
