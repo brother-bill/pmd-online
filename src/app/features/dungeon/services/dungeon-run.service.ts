@@ -295,6 +295,8 @@ export interface SeededRunAttempt {
      * that is never recorded (phase 1: offline, or a guest).
      */
     readonly attemptKey?: string;
+    /** The week's one rewarded attempt (doc 87 §10.3), as its ticket marked it. */
+    readonly rewarded?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -401,6 +403,8 @@ export class DungeonRunService implements RunInPlay {
     private _seededClock: { baseMs: number; from: number | null } = { baseMs: 0, from: null };
     /** The recorded seeded attempt's key (`seededAttemptKey`), or null for one never recorded. */
     private _seededAttemptKey: string | null = null;
+    /** The recorded attempt is the week's rewarded one (`seededRewarded`). */
+    private _seededRewarded = false;
     private readonly _tutorial = signal(false);
     /** Weekly-raid state (raid-config): the ISO week key, or null. */
     private readonly _raidWeekKey = signal<string | null>(null);
@@ -978,6 +982,7 @@ export class DungeonRunService implements RunInPlay {
         }
         this._seededClock = { baseMs: Math.max(0, attempt?.elapsedMs ?? 0), from: null };
         this._seededAttemptKey = attempt?.attemptKey ?? null;
+        this._seededRewarded = !!attempt?.attemptKey && attempt.rewarded === true;
         return null;
     }
 
@@ -987,6 +992,11 @@ export class DungeonRunService implements RunInPlay {
      */
     seededAttemptKey(): string | null {
         return this._seeded() ? this._seededAttemptKey : null;
+    }
+
+    /** Whether this seeded run is the week's one rewarded Weekly Trial attempt (doc 87 §10): its seals are paid. */
+    seededRewarded(): boolean {
+        return this._seeded() !== null && this._seededRewarded;
     }
 
     /**
@@ -1062,6 +1072,7 @@ export class DungeonRunService implements RunInPlay {
         this._seededFloor.set(0);
         this._seededClock = { baseMs: 0, from: null };
         this._seededAttemptKey = null;
+        this._seededRewarded = false;
     }
 
     runSeed(): number {
