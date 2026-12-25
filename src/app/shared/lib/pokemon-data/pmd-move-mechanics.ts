@@ -23,7 +23,8 @@ import {
     type Resolved,
 } from './move-rules/move-rule';
 import { multiHitRule, resolveConfusesUser, resolveHits } from './move-rules/multi-hit';
-import { protectionRule, resolveBreaksScreens, resolveGuard } from './move-rules/protection';
+import { resolveHeldItemEffect } from './move-rules/held-item';
+import { protectionRule, resolveBreaksGuard, resolveBreaksScreens, resolveGuard } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveCrash, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
 import { resolveExplosion, resolveHpCost, resolveSelfKo, resolveTypeCost, selfKoRule } from './move-rules/self-ko';
@@ -49,7 +50,7 @@ import {
     statusEffectChance,
     statsRoseStatus,
 } from './move-rules/status-chance';
-import { resolveTrap, trapEffectChance, trappingRule } from './move-rules/trapping';
+import { resolveFreesUser, resolveTrap, trapEffectChance, trappingRule } from './move-rules/trapping';
 
 /**
  * One move's mechanics as the dungeon plays them (doc 83 §2): the record
@@ -248,6 +249,9 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         trap: resolveTrap(input),
         guard: resolveGuard(input),
         breaksScreens: resolveBreaksScreens(input),
+        breaksGuard: resolveBreaksGuard(input),
+        freesUser: resolveFreesUser(input),
+        heldItem: resolveHeldItemEffect(input),
         swapsBehind: resolveSwapsBehind(input),
         allyHeal: resolveAllyHeal(input),
         movedTargetStatus: resolveMovedTargetStatus(input),
@@ -279,6 +283,9 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         trap: resolved.trap.value,
         guard: resolved.guard.value,
         breaksScreens: resolved.breaksScreens.value,
+        breaksGuard: resolved.breaksGuard.value,
+        freesUser: resolved.freesUser.value,
+        heldItem: resolved.heldItem.value,
         swapsBehind: resolved.swapsBehind.value,
         allyHeal: resolved.allyHeal.value,
         movedTargetStatus: resolved.movedTargetStatus.value,
@@ -309,6 +316,9 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         trap: resolved.trap.source,
         guard: resolved.guard.source,
         breaksScreens: resolved.breaksScreens.source,
+        breaksGuard: resolved.breaksGuard.source,
+        freesUser: resolved.freesUser.source,
+        heldItem: resolved.heldItem.source,
         swapsBehind: resolved.swapsBehind.source,
         allyHeal: resolved.allyHeal.source,
         movedTargetStatus: resolved.movedTargetStatus.source,

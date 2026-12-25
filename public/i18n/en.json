@@ -10345,6 +10345,8 @@
                 "recharging": "Loses this turn.",
                 "petrified": "Cannot act at all.",
                 "immobilized": "Cannot move away.",
+                "wrapped": "Squeezed, and can't act at all.",
+                "wrapping": "Can't act while it holds its target.",
                 "protect": "Blocks all damage and any status a move would inflict.",
                 "reflect": "Physical damage taken x{{scalar}}.",
                 "lightScreen": "Special damage taken x{{scalar}}.",
@@ -20642,6 +20644,9 @@
                 "bide-storing": "{{name}} is storing energy!",
                 "beat-up": "{{name}} called its team! {{count}} came running!",
                 "flung": "{{name}} hurled {{target}} at {{other}}!",
+                "stole-item": "{{name}} took {{target}}'s {{item}}!",
+                "knocked-item": "{{name}}'s {{item}} was knocked to the ground!",
+                "ate-item": "{{name}} took {{target}}'s {{item}} and ate it!",
                 "hp-cost": "{{name}} paid {{amount}} HP!",
                 "healing-wish-cost": "{{name}} gave up its own strength for its team!",
                 "left-at-one-hp": "{{name}} was left with 1 HP!",
@@ -20815,6 +20820,15 @@
                     "blocked": "{{name}} is immobilized and can't move!",
                     "applied": "{{name}} was immobilized!",
                     "expired": "{{name}} broke free!"
+                },
+                "wrapped": {
+                    "blocked": "{{name}} is wrapped up and can't act!",
+                    "applied": "{{name}} was wrapped up!",
+                    "expired": "{{name}} broke free!"
+                },
+                "wrapping": {
+                    "blocked": "{{name}} is holding its target and can't act!",
+                    "applied": "{{name}} is wrapped around its target!"
                 },
                 "petrified": {
                     "blocked": "{{name}} is petrified and can't act!",
@@ -21831,6 +21845,8 @@
                 "recharging": "Recharging",
                 "petrified": "Petrified",
                 "immobilized": "Immobilized",
+                "wrapped": "Wrapped",
+                "wrapping": "Wrapping",
                 "protect": "Protect",
                 "reflect": "Reflect",
                 "lightScreen": "Light Screen",

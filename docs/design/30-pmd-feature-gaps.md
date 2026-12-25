@@ -60,7 +60,7 @@ three landed 2026-09-28, so two remain._
 | Condition | Status | Evidence |
 |---|---|---|
 | Sleep, Yawning, Burn, Poison, Bad Poison, Paralysis, Frozen, Confusion, Cringe, Petrified, Recharging | done | `turn-system/status-engine.ts:31-148`; `entity-types.ts:12-25` |
-| Wrap / Bound (`immobilized`) | done | G4b, 2026-09-14: the top-level volatile now carries its BINDER (`EntityStatus.data.sourceId`), so `StatusEngine.tick` squeezes for a share of the victim's max HP (`BALANCE.bindMaxHpFraction`, at least `bindMinDamage`; #7048, 2026-12-20) while it stays adjacent and frees the victim the moment it walks off. A source-less `immobilized` is still the ability version (Arena Trap) and still just times out |
+| Wrap / Bound (`immobilized`; Wrap's own `wrapped` and `wrapping` since 2026-12-25, doc 83 §3.9) | done | G4b, 2026-09-14: the top-level volatile now carries its BINDER (`EntityStatus.data.sourceId`), so `StatusEngine.tick` squeezes for a share of the victim's max HP (`BALANCE.bindMaxHpFraction`, at least `bindMinDamage`; #7048, 2026-12-20) while it stays adjacent and frees the victim the moment it walks off. A source-less `immobilized` is still the ability version (Arena Trap) and still just times out |
 | Counter / Mirror Coat | done | `entity-types.ts:141` `lastDamageTaken`; resolver 2× |
 | Stat stages 0–20, speed stages (extra turns) | done | `pmd-types.ts`; `turn-engine.ts:505,740` sub-rounds |
 | Belly: deplete, warnings, starvation | done | `turn-engine.ts:1063-1100` |

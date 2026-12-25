@@ -454,6 +454,38 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.immobilized.applied'),
         expireMsg: msg('dungeon.log.status.immobilized.expired'),
     },
+    // Wrap's two halves (EoS's `TryInflictWrappedStatus`), laid together and
+    // ended together (`StatusEngine.layWrap`). A move's own turns
+    // (`EOS_WRAP_TURNS`) replace these; they are the length on a copy that
+    // hears the state by name alone (co-op).
+    wrapped: {
+        label: 'Wrapped',
+        glyph: '🪢',
+        // A squeeze, in the family of the states that bleed.
+        icon: 'Skull_Brown.None',
+        major: false,
+        duration: [2, 4],
+        immuneTypes: [],
+        bossBlocked: true,
+        applyMsg: msg('dungeon.log.status.wrapped.applied'),
+        expireMsg: msg('dungeon.log.status.wrapped.expired'),
+    },
+    wrapping: {
+        label: 'Wrapping',
+        glyph: '🪢',
+        // The other end of the same hold: the same brown.
+        icon: 'Sword_Brown.None',
+        major: false,
+        // The price of its own move, so no cure takes it off and nothing
+        // reads it as an affliction. A boss pays it in full: its target is
+        // held for as long.
+        ownPrice: true,
+        duration: [2, 4],
+        immuneTypes: [],
+        bossFullDuration: true,
+        applyMsg: msg('dungeon.log.status.wrapping.applied'),
+        expireMsg: () => null,
+    },
 
     // ─── The defensive half (doc 30 §1.1, G4a) ───
     // Self-applied, never "an affliction": beneficial rows are excluded from
@@ -1358,7 +1390,8 @@ const NOTHING = { move: false, attack: false, useItem: false, throwItem: false }
  *  - paralysis keeps its skip chance, and on a turn it spares everything works;
  *  - confusion allows everything; a step, a swing or a THROW may go off in
  *    a random direction (`confusionRedirectChance`);
- *  - immobilized (Bind, Wrap, Sand Tomb, Spider Web, Arena Trap) and Ingrain
+ *  - wrapped and wrapping (Wrap) take the whole turn of both bodies;
+ *  - immobilized (Bind, Sand Tomb, Spider Web, Arena Trap) and Ingrain
  *    stop WALKING only. Until 2026-10-06 immobilized took the whole turn, so
  *    a Sand Tombed player could not even eat an Oran Berry.
  */
@@ -1376,6 +1409,10 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     // Paused (Imprison, EoS): "incapable of action" — the whole turn, every
     // turn it lasts. A new row, so no existing state's draw moves.
     paused: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.paused.blocked' },
+    // Wrap (EoS: neither the wrapped Pokémon nor the one wrapped around it
+    // can act). Above the two coin flips, which then draw nothing.
+    wrapped: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.wrapped.blocked' },
+    wrapping: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.wrapping.blocked' },
     paralysis: {
         ...FREE,
         turn: { skipChance: () => BALANCE.paralysisSkipChance, neverTwiceRunning: true },
@@ -1607,6 +1644,12 @@ export const SLEEPLESS_BLOCKS: readonly StatusType[] = [...SLEEP_STATUSES, 'yawn
 /** What a body that just woke refuses: every way back to sleep. */
 const SLEEP_RECOVERY: readonly StatusType[] = ['sleep', 'nightmare', 'yawn'];
 
+/** The holds a body just let go of refuses until it has had a turn. */
+const HOLD_RECOVERY: readonly StatusType[] = ['immobilized', 'wrapped'];
+
+/** Wrap's two states: a body in either is in EoS's one frozen-class slot. */
+const WRAP_STATES: readonly StatusType[] = ['wrapped', 'wrapping'];
+
 /**
  * Chain-disable (doc 83 §5.1): when one of these states comes off a body,
  * by its counter, a hit, a cure or a nap's end, the body refuses the listed
@@ -1631,7 +1674,10 @@ export const RECOVERY_GUARDS: Partial<Record<StatusType, readonly StatusType[]>>
     // "already …"), but nothing in it refuses a body just freed, so a sure
     // trap from a user that acts first (Wrap, Mean Look) held its target for
     // good. Every source obeys this: a move, Arena Trap, an EoS move.
-    immobilized: ['immobilized'],
+    immobilized: HOLD_RECOVERY,
+    // Wrap costs its target whole turns, so it is held to the same rule: a
+    // body just unwrapped gets a turn before anything holds it again.
+    wrapped: HOLD_RECOVERY,
 };
 
 /** Whether `type` is one this body may not be given again yet (`RECOVERY_GUARDS`). */
@@ -2353,6 +2399,9 @@ export function statusRefused(
     // body held down cannot rise on Magnet Rise until it lets go.
     if (type === 'grounded' && !isAloft(entity)) return true;
     if (type === 'magnetRise' && isHeldDown(entity)) return true;
+    // Wrap (EoS): refused while the body is wrapped, or wrapped around
+    // somebody, already.
+    if (WRAP_STATES.includes(type) && WRAP_STATES.some(state => hasStatus(entity, state))) return true;
     // Sleepless: the whole sleep slot is taken (see SLEEPLESS_BLOCKS).
     if (SLEEPLESS_BLOCKS.includes(type) && isSleepless(entity)) return true;
     // Just woke, or just shook off a paralysis (RECOVERY_GUARDS).
@@ -2372,6 +2421,18 @@ export function statusRefused(
     if (!meta.major) return false;
     const superseded = supersededBy(entity, type);
     return getStatuses(entity).some(s => STATUS_META[s.type].major && !superseded.includes(s.type));
+}
+
+/**
+ * Do a body in one of Wrap's two states and its `partner` still hold each
+ * other? Both stand, side by side, and the partner is in the other state. A
+ * teammate player's mirror hears of its own states by presence, a tick
+ * late, so only its body is asked.
+ */
+function wrapHolds(entity: DungeonEntity, partner: DungeonEntity): boolean {
+    if (partner.stats.hp <= 0 || !isAdjacent(entity.position, partner.position)) return false;
+    return !!partner.isRemotePeer ||
+        getStatuses(partner).some(s => WRAP_STATES.includes(s.type) && s.data?.sourceId === entity.id);
 }
 
 export class StatusEngine {
@@ -2912,7 +2973,61 @@ export class StatusEngine {
             };
         }
 
+        // Wrap: the two let go together, and the one wrapped around the
+        // other squeezes it as a Bind's binder does.
+        if (status.type === 'wrapped' || status.type === 'wrapping') {
+            if (!sourceId) return { damage: 0, ended: false };
+            const partner = env.getEntitiesById(sourceId);
+            if (!partner || !wrapHolds(entity, partner)) return { damage: 0, ended: true };
+            if (status.type === 'wrapping') return { damage: 0, ended: false };
+            return {
+                damage: this.cadenceDamage(
+                    status,
+                    BALANCE.bindEveryTurns,
+                    scaleTickDamage(bindBeatDamage(entity), scale),
+                    d => addMessage?.('dungeon.log.status.bind.squeezed', { name: who(entity), amount: d }),
+                ),
+                ended: false,
+            };
+        }
+
         return { damage: 0, ended: false };
+    }
+
+    /**
+     * Lay Wrap (EoS's `TryInflictWrappedStatus`): `target` is wrapped and
+     * `user` is wrapped around it, for the same number of turns. All or
+     * nothing: a user already in either state, or a target that refuses it,
+     * leaves both as they were. `applyTo` is the caller's own way to lay a
+     * state (the turn engine's, with its terrain and co-op hooks).
+     */
+    static layWrap(
+        user: DungeonEntity,
+        target: DungeonEntity,
+        turns: readonly [number, number],
+        applyTo: (body: DungeonEntity, type: StatusType, partner: DungeonEntity, turns: readonly [number, number]) => boolean,
+    ): boolean {
+        if (statusRefused(user, 'wrapping', target)) return false;
+        if (!applyTo(target, 'wrapped', user, turns)) return false;
+        const left = getStatuses(target).find(s => s.type === 'wrapped')?.turnsLeft ?? turns[1];
+        applyTo(user, 'wrapping', target, [left, left]);
+        return true;
+    }
+
+    /**
+     * Let go of a wrap whose other half is gone: knocked out, moved off,
+     * or already loose. Asked as the body's own turn starts, so a partner
+     * that fell this round never costs it one more turn. A state with no
+     * author (a co-op copy that heard it by name) ends by its own count.
+     */
+    private releaseWrap(entity: DungeonEntity, addMessage?: AddMessage): void {
+        if (!this.getFloorBodies) return;
+        for (const type of WRAP_STATES) {
+            const sourceId = getStatuses(entity).find(s => s.type === type)?.data?.sourceId;
+            if (sourceId === undefined) continue;
+            const partner = this.getFloorBodies().find(body => body.id === sourceId);
+            if (!partner || !wrapHolds(entity, partner)) this.cure(entity, type, addMessage);
+        }
     }
 
     /**
@@ -2950,6 +3065,7 @@ export class StatusEngine {
         // guard waits for (RECOVERY_GUARDS). No draw.
         if (entity.stats.statusRecovery) entity.stats.statusRecovery = undefined;
         if (getStatuses(entity).length === 0) return true;
+        this.releaseWrap(entity, addMessage);
         // A state that holds until this turn (Shell Trap's trap, Glaive
         // Rush's Wide Open) ends here, whether or not the turn is then
         // taken. No draw.
@@ -3147,6 +3263,7 @@ export class StatusEngine {
 
     private remove(entity: DungeonEntity, type: StatusType): void {
         const held = entity.statuses ?? [];
+        const wrapped = WRAP_STATES.includes(type) ? held.find(s => s.type === type)?.data?.sourceId : undefined;
         entity.statuses = held.filter(s => s.type !== type);
         if (entity.statuses.length === held.length) return;
         const guarded = RECOVERY_GUARDS[type];
@@ -3155,6 +3272,16 @@ export class StatusEngine {
             entity.stats.statusRecovery = [...recovering, ...guarded.filter(g => !recovering.includes(g))];
         }
         this.onRemoved?.(entity, type);
+        // Wrap: whatever took one half off (its count, a cure, a Rapid Spin)
+        // takes the other. A teammate player's body lets go on its own game.
+        const partner = wrapped !== undefined ? this.getFloorBodies?.().find(body => body.id === wrapped) : undefined;
+        if (partner && !partner.isRemotePeer) {
+            for (const half of WRAP_STATES) {
+                if (!getStatuses(partner).some(s => s.type === half && s.data?.sourceId === entity.id)) continue;
+                this.remove(partner, half);
+                this.redrawIndicator(partner, partner.statuses ?? []);
+            }
+        }
         // Quick Feet: the last harmful status gone takes its rise with it.
         // Quietly: the cure's own line is the news.
         if (isAffliction(type)) this.syncHeldSpeed(entity);

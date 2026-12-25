@@ -8485,6 +8485,8 @@
                 "recharging": "Pierde este turno.",
                 "petrified": "No puede hacer nada.",
                 "immobilized": "No puede alejarse.",
+                "wrapped": "Lo estrujan y no puede actuar en absoluto.",
+                "wrapping": "No puede actuar mientras sujeta a su objetivo.",
                 "protect": "Bloquea todo el daño y cualquier estado que fuera a causar un movimiento.",
                 "reflect": "Daño físico recibido ×{{scalar}}.",
                 "lightScreen": "Daño especial recibido ×{{scalar}}.",
@@ -20075,6 +20077,9 @@
                 "bide-storing": "¡{{name}} está acumulando energía!",
                 "beat-up": "¡{{name}} llamó a su equipo! ¡Acudieron {{count}}!",
                 "flung": "¡{{name}} lanzó a {{target}} contra {{other}}!",
+                "stole-item": "¡{{name}} le quitó {{item}} a {{target}}!",
+                "knocked-item": "¡A {{name}} se le cayó {{item}} al suelo por el golpe!",
+                "ate-item": "¡{{name}} le quitó {{item}} a {{target}} y se lo comió!",
                 "attack-maxed": "¡{{stat}} de {{name}} subió al máximo!",
                 "belly-drum": "¡{{name}} tamborileó hasta dejar su barriga en 1!",
                 "blown-away": "¡{{name}} salió volando!",
@@ -20248,6 +20253,15 @@
                     "blocked": "¡{{name}} está inmovilizado y no puede moverse!",
                     "applied": "¡{{name}} quedó inmovilizado!",
                     "expired": "¡{{name}} se liberó!"
+                },
+                "wrapped": {
+                    "blocked": "¡{{name}} está atrapado y no puede actuar!",
+                    "applied": "¡{{name}} quedó atrapado!",
+                    "expired": "¡{{name}} se liberó!"
+                },
+                "wrapping": {
+                    "blocked": "¡{{name}} sujeta a su objetivo y no puede actuar!",
+                    "applied": "¡{{name}} se enroscó en su objetivo!"
                 },
                 "petrified": {
                     "blocked": "¡{{name}} está petrificado y no puede actuar!",
@@ -21264,6 +21278,8 @@
                 "recharging": "Recarga",
                 "petrified": "Petrificado",
                 "immobilized": "Inmovilizado",
+                "wrapped": "Atrapado",
+                "wrapping": "Sujetando",
                 "protect": "Protección",
                 "reflect": "Reflejo",
                 "lightScreen": "Pantalla de Luz",

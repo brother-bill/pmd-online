@@ -180,6 +180,15 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // state answers, and what marks the move as one that fights.
     beatup: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0 }, // EoS "Other"
     fling: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0, particleKey: 'Knock_Off', vfxAnchor: 'target' }, // EoS "Other"; something thrown at them — it lands on them, not the thrower
+    // Three EoS moves that deal no damage of their own, where the dex gives
+    // them power (owner 2026-12-24: each does what Explorers of Sky does).
+    // Strength is EoS's Fling (`DoMoveHurl`): the throw does the hurting.
+    // Knock Off only knocks the held item away, and Wrap only wraps
+    // (`DoMoveKnockOff`, `DoMoveWrap`; `move-rules/held-item.ts`,
+    // `move-rules/trapping.ts`). Each keeps the swing it always had.
+    strength: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0, particleKey: 'Superpower', animationType: 'melee', vfxAnchor: 'target' }, // raw force
+    knockoff: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0, animationType: 'melee', vfxAnchor: 'target' },
+    wrap: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0, animationType: 'melee', vfxAnchor: 'target' },
     metalburst: { damageRule: 'resolver' },
     comeuppance: { damageRule: 'resolver' },
     payback: { damageRule: 'resolver' }, // the Counter status (EoS)
@@ -735,7 +744,6 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     stockpile: { particleKey: 'Swallow_Blue.None' }, // the Swallow family's store
     covet: { particleKey: 'Thief_Hit' }, // the theft, all three layers
     skullbash: { particleKey: 'Head_Smash' }, // a head into a body
-    strength: { particleKey: 'Superpower' }, // raw force
     thrash: { particleKey: 'Rage' }, // the rampage
     fakeout: { particleKey: 'Feint_Hit' }, // the cheap-shot family
     sleeptalk: { particleKey: 'Sleep_Z' },

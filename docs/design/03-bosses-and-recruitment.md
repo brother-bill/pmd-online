@@ -52,19 +52,24 @@ combat starts on the same turn engine.
   every story boss and Pit trial to an attack its AI uses.
 - **Deoxys fights with its two strong attacks** (owner 2026-12-24: "Let it
   use its two strong attacks"). At Meteor Cave all three formes fight with
-  `DEOXYS_BOSS_KIT`: Knock Off (65) and Psyshock (80). A boss at that depth
+  `DEOXYS_BOSS_KIT`: Knock Off and Psyshock (80). Since 2026-12-25 Knock Off
+  deals no damage and knocks the target's held item to the ground (doc 83
+  §3.18), so it is only used on a target that holds one. A boss at that depth
   may pick nothing above 60, so it only swung the Tackle fallback. A boss
   whose row names an `attackKit` is exempt from the cap
   (`DungeonEntity.ignoresPowerCap`, set by the boss floor); the cap stands
   for every other boss. Its Pit trial keeps the guardian kit (Hyper Beam,
   Extreme Speed), and one that joins the team keeps its own moves.
-  - **Only its Attack Forme is eased** (owner 2026-12-24):
-    `BALANCE.attackKitDamageScale` puts ×0.69 on its hits
-    (`DungeonEntity.bossDamageScale`), at Meteor Cave only. The table is the
+  - **Its hits are eased** (`BALANCE.attackKitDamageScale`, onto
+    `DungeonEntity.bossDamageScale`), at Meteor Cave only. The owner set the
+    Attack Forme to about 55% a hit on 2026-12-24 (×0.69 then). With Knock
+    Off's weaker hit gone, Psyshock alone would have raised all three formes'
+    averages, so ×0.55 (Attack), ×0.8 (Speed) and ×0.8 (Defense) keep each
+    where the table has it. The table is the
     average share of a usual team member's max HP one landed hit takes: the
     19 quiz starters, evolved as far as level allows, at the dungeon's
     recommended level, over the attacks the AI picks and every damage roll,
-    no critical hits. `boss-level-kit.spec.ts` holds the Attack Forme to 55%.
+    no critical hits. `boss-level-kit.spec.ts` holds all three formes to it.
 
     | Boss | Average hit | Share of max HP |
     |---|---|---|

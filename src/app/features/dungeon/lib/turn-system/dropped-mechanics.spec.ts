@@ -318,7 +318,7 @@ describe('trapping via top-level volatileStatus (stage 4)', () => {
     beforeEach(() => setGameplayRng(() => 0.5));
     afterEach(() => resetGameplayRng());
 
-    it('Wrap deals damage AND immobilizes the target', () => {
+    it('Wrap wraps the target and its user, and deals no damage (EoS)', () => {
         const { attacker, target, context, statuses } = duel('Ekans', 'Rattata');
 
         CombatResolver.resolve(
@@ -327,8 +327,9 @@ describe('trapping via top-level volatileStatus (stage 4)', () => {
             context,
         );
 
-        expect(target.stats.hp).toBeLessThan(target.stats.maxHp);
-        expect(statuses).toContainEqual({ targetId: 'e', status: 'immobilized' });
+        expect(target.stats.hp).toBe(target.stats.maxHp);
+        expect(statuses.map(s => s.status)).toEqual(['wrapped', 'wrapping']);
+        expect(statuses[0].targetId).toBe('e');
     });
 });
 

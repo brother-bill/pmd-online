@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../config/balance.config';
+import type { StatusType } from '../../../types/status';
 import {
     byId,
     resolveEffectChance,
@@ -37,8 +38,7 @@ export const INFLICTED_IMMOBILIZE_MOVE_IDS: readonly string[] = ['block', 'meanl
  * no volatile the dungeon maps), so the profile names them. All are moves
  * EoS never had; the hold they lay is a Shadow Hold, because mainline's
  * version only stops the target leaving and nobody squeezes it. Jaw Lock's
- * main-series lock holds its user too; here it holds the target alone, as
- * this game's Wrap does.
+ * main-series lock holds its user too; here it holds the target alone.
  */
 export const DEX_ONHIT_TRAP_MOVE_IDS: readonly string[] = ['spiritshackle', 'anchorshot', 'jawlock'];
 
@@ -67,9 +67,10 @@ export const EOS_SHADOW_HOLD_TURNS: readonly [number, number] = [2, 4];
  *   `DungeonRandOutcomeUserTargetInteraction` and, on a hit, call
  *   `TryInflictConstrictionStatus`. The dex's trap on every hit is
  *   mainline's.
- * - `DoMoveWrap` calls `TryInflictWrappedStatus` with no roll: a landed Wrap
- *   always wraps. (EoS's Wrap deals no damage of its own and holds the user
- *   too; this game keeps the dex's power and holds the target only.)
+ * - `DoMoveWrap` calls `TryInflictWrappedStatus` with no roll, and nothing
+ *   else: a landed Wrap always wraps, deals no damage of its own, and holds
+ *   its user as well as its target (`'wrap'`). `PMD_MOVE_OVERRIDES` makes it
+ *   the status move it is in EoS.
  * - `DoMoveBlock` and `DoMoveShadowHold` (Mean Look, Spider Web) call
  *   `TryInflictShadowHoldStatus` with no roll.
  *
@@ -93,7 +94,7 @@ export const EOS_TRAPS: Readonly<Record<string, MoveTrap>> = {
     whirlpool: { kind: 'bind', chance: 0.1, turns: EOS_CONSTRICTION_TURNS },
     sandtomb: { kind: 'bind', chance: 0.1, turns: EOS_CONSTRICTION_TURNS },
     magmastorm: { kind: 'bind', chance: 0.1, turns: EOS_CONSTRICTION_TURNS },
-    wrap: { kind: 'bind', chance: 1, turns: EOS_WRAP_TURNS },
+    wrap: { kind: 'wrap', chance: 1, turns: EOS_WRAP_TURNS },
     meanlook: { kind: 'hold', chance: 1, turns: EOS_SHADOW_HOLD_TURNS },
     block: { kind: 'hold', chance: 1, turns: EOS_SHADOW_HOLD_TURNS },
     spiderweb: { kind: 'hold', chance: 1, turns: EOS_SHADOW_HOLD_TURNS },
@@ -159,10 +160,28 @@ export function trapEffectChance(input: MoveRuleInput, dexPercent: number): Reso
     return resolveEffectChance(input, 'immobilized', dexPercent, undefined, undefined);
 }
 
+/**
+ * What a landed Rapid Spin takes off its own user, as this game's states:
+ * Leech Seed, a squeeze or a Shadow Hold (`immobilized` is both), and
+ * Ingrain. EoS's `DoMoveRapidSpin` deals its damage and then sets
+ * `RAPID_SPIN_BINDING_REMOVAL`, which ends those states on the user.
+ */
+export const EOS_RAPID_SPIN_FREES: readonly StatusType[] = Object.freeze<StatusType[]>(['leechSeed', 'immobilized', 'ingrain']);
+
+/** The holds a landed hit takes off its user: override, then EoS. The dex keeps it in a hook, so it has no say. */
+export function resolveFreesUser(input: MoveRuleInput): Resolved<readonly StatusType[] | null> {
+    return resolveLayers<readonly StatusType[] | null>({
+        override: input.mechanics?.freesUser,
+        eos: input.id === 'rapidspin' ? EOS_RAPID_SPIN_FREES : undefined,
+        dex: null,
+    });
+}
+
 export const trappingRule: MoveCategoryRule = {
     category: 'trapping',
     matches: (input, fields) =>
         fields.trap !== null ||
+        fields.freesUser !== null ||
         fields.volatileStatus === TRAPPING_VOLATILE ||
         fields.effects.some(effect => effect.lays === 'immobilized') ||
         INFLICTED_IMMOBILIZE_MOVE_IDS.includes(input.id),

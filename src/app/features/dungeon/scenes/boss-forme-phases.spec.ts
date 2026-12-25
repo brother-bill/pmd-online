@@ -132,9 +132,9 @@ describe('Deoxys\'s three formes (owner R82)', () => {
         expect(attack.stats.hp).toBe(attack.stats.maxHp);
         // Each forme fights with the row's two attacks, past the boss power cap (owner 2026-12-24).
         for (const forme of [defense, attack]) expect(forme).toMatchObject({ moves: [...DEOXYS_BOSS_KIT], ignoresPowerCap: true });
-        // Only the Attack Forme's hits are eased.
+        // Each forme's hits are eased by its own row.
         expect(attack.bossDamageScale).toBe(BALANCE.attackKitDamageScale['Deoxys-Attack']);
-        expect(defense.bossDamageScale).toBe(1);
+        expect(defense.bossDamageScale).toBe(BALANCE.attackKitDamageScale['Deoxys-Defense']);
         // Same HP formula: every Deoxys forme has base 50 HP.
         expect(attack.stats.maxHp).toBe(defenseMax);
         expect(attack.isBoss).toBe(true);
@@ -146,7 +146,7 @@ describe('Deoxys\'s three formes (owner R82)', () => {
         expect(h.floor.holdForNextForme()).toBe(true);
         await settle(h.floor);
         expect(h.board.map(e => [e.id, e.speciesName])).toEqual([['boss-0-forme-2', 'Deoxys-Speed']]);
-        expect(h.board[0]).toMatchObject({ moves: [...DEOXYS_BOSS_KIT], ignoresPowerCap: true, bossDamageScale: 1 });
+        expect(h.board[0]).toMatchObject({ moves: [...DEOXYS_BOSS_KIT], ignoresPowerCap: true, bossDamageScale: BALANCE.attackKitDamageScale['Deoxys-Speed'] });
 
         h.fall(h.board[0]);
         expect(h.floor.holdForNextForme()).toBe(false);

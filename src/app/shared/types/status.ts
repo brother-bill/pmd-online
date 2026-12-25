@@ -85,10 +85,20 @@ export type StatusType =
     | 'recharging'
     | 'petrified'
     /**
-     * Held in place (Bind, Wrap, Sand Tomb, Spider Web, Arena Trap …): cannot
+     * Held in place (Bind, Sand Tomb, Spider Web, Arena Trap …): cannot
      * WALK. Attacks, moves, items and throws all still work (EoS).
      */
     | 'immobilized'
+    /**
+     * Wrapped (Wrap, EoS): squeezed by the Pokémon that laid it (`sourceId`)
+     * and incapable of any action until either of the two comes loose.
+     */
+    | 'wrapped'
+    /**
+     * Wrapping (Wrap, EoS): its user, held as long as its target is
+     * (`sourceId` names the target), and just as incapable of any action.
+     */
+    | 'wrapping'
     /** Protect family: no damage and no move-inflicted status, 1-2 turns. */
     | 'protect'
     /** Physical damage taken is halved. */

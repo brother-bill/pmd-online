@@ -81,6 +81,7 @@ function board(durationRoll = SHORTEST, target = body('target', 'Rattata', 2)) {
     const attacker = body('attacker', 'Ekans', 1, { isPlayer: true });
     const entities = [attacker, target];
     const engine = new StatusEngine(() => durationRoll);
+    engine.getFloorBodies = () => entities;
     const messages: string[] = [];
     const context: TurnEngineContext = {
         getEntityAt: pos => entities.find(e => e.position.x === pos.x && e.position.y === pos.y),
@@ -106,10 +107,13 @@ function strike(moveName: string, r: number, env = board()) {
     return env;
 }
 
+/** The state a move's hold is: Wrap's own, or a plain hold. */
+const holdOf = (moveName: string) => (moveName === 'Wrap' ? 'wrapped' : 'immobilized');
+
 /** The target's hold after one use, or `undefined` when none landed. */
 function holdAfter(moveName: string, r: number, durationRoll = SHORTEST) {
     const { target } = strike(moveName, r, board(durationRoll));
-    return getStatuses(target).find(s => s.type === 'immobilized');
+    return getStatuses(target).find(s => s.type === holdOf(moveName));
 }
 
 /** How many combat draws one use of `moveName` makes, every one at `r`. */
@@ -158,7 +162,7 @@ describe('trapping moves: the table', () => {
     });
 
     it('wraps every time for 2 to 4, and Mean Look, Block and Spider Web hold every time for 2 to 4', () => {
-        expect(getMoveMechanics('wrap').trap).toEqual({ kind: 'bind', chance: 1, turns: [2, 4] });
+        expect(getMoveMechanics('wrap').trap).toEqual({ kind: 'wrap', chance: 1, turns: [2, 4] });
         for (const id of ['meanlook', 'block', 'spiderweb']) {
             expect(getMoveMechanics(id).trap, id).toEqual({ kind: 'hold', chance: 1, turns: [2, 4] });
             expect(getMoveMechanics(id).sources.trap, id).toBe('eos');
@@ -219,12 +223,13 @@ describe('trapping moves: real strikes', () => {
         expect(holdAfter('Mean Look', SHORTEST, LONGEST)?.turnsLeft).toBe(4);
     });
 
-    it('Wrap wraps on any landed hit, and draws one fewer number than Bind', () => {
+    it('Wrap wraps whenever it lands, and its accuracy is the one number it draws', () => {
         // Just under Wrap's 90 accuracy, far over every trap chance.
         expect(holdAfter('Wrap', 0.85)?.data?.sourceId).toBe('attacker');
-        // The same strike otherwise: Bind's one extra draw is its 10% roll;
-        // a sure trap draws nothing for it, as the 100% trap always had.
-        expect(drawsFor('Bind', 0.05)).toBe(drawsFor('Wrap', 0.05) + 1);
+        // No damage, so no critical hit and no variance; a sure trap draws
+        // nothing for its chance, as Mean Look's does not.
+        expect(drawsFor('Wrap', 0.05)).toBe(1);
+        expect(drawsFor('Mean Look', 0.05)).toBe(1);
     });
 
     it("Mean Look's Shadow Hold has no author, so nobody squeezes it", () => {
@@ -265,9 +270,11 @@ describe('trapping moves: no chained lock', () => {
         const env = board(LONGEST);
         const held: boolean[] = [];
         for (let round = 0; round < rounds; round++) {
-            strike(moveName, r, env);
-            held.push(hasStatus(env.target, 'immobilized'));
+            // Wrap holds its own user too, which then has no turn to use it on.
+            if (env.engine.canAct(env.attacker)) strike(moveName, r, env);
+            held.push(hasStatus(env.target, holdOf(moveName)));
             env.engine.canAct(env.target);
+            env.engine.tick(env.attacker, pushLog(env.messages), env.tickEnv);
             env.engine.tick(env.target, pushLog(env.messages), env.tickEnv);
         }
         return held;
@@ -309,20 +316,22 @@ describe('trapping moves: no chained lock', () => {
         // Two ticks run out a 2-turn wrap.
         env.engine.tick(env.target, undefined, env.tickEnv);
         env.engine.tick(env.target, undefined, env.tickEnv);
-        expect(hasStatus(env.target, 'immobilized')).toBe(false);
+        expect(hasStatus(env.target, 'wrapped')).toBe(false);
         // The partner AI reads the same refusal (`statusRefused`).
+        expect(statusRefused(env.target, 'wrapped')).toBe(true);
         expect(statusRefused(env.target, 'immobilized')).toBe(true);
         // A sourceless hold (Arena Trap's) is refused too.
         expect(env.engine.apply(env.target, 'immobilized')).toBe(false);
         env.messages.length = 0;
         strike('Wrap', 0.5, env);
-        expect(hasStatus(env.target, 'immobilized')).toBe(false);
+        expect(hasStatus(env.target, 'wrapped')).toBe(false);
+        expect(hasStatus(env.attacker, 'wrapping')).toBe(false);
         expect(env.messages.join('\n')).toMatch(/unaffected/i);
         // The target's own turn spends the guard; after it, a wrap lands again.
         env.engine.canAct(env.target);
-        expect(statusRefused(env.target, 'immobilized')).toBe(false);
+        expect(statusRefused(env.target, 'wrapped')).toBe(false);
         strike('Wrap', 0.5, env);
-        expect(hasStatus(env.target, 'immobilized')).toBe(true);
+        expect(hasStatus(env.target, 'wrapped')).toBe(true);
     });
 
     it('frees the body the same way when the binder walks off, and a new floor clears the guard', () => {
@@ -330,7 +339,8 @@ describe('trapping moves: no chained lock', () => {
         strike('Wrap', 0.5, env);
         env.attacker.position = { x: 5, y: 5 };
         env.engine.tick(env.target, undefined, env.tickEnv);
-        expect(hasStatus(env.target, 'immobilized')).toBe(false);
+        expect(hasStatus(env.target, 'wrapped')).toBe(false);
+        expect(hasStatus(env.attacker, 'wrapping')).toBe(false);
         expect(statusRefused(env.target, 'immobilized')).toBe(true);
         env.engine.clearAll(env.target);
         expect(statusRefused(env.target, 'immobilized')).toBe(false);
@@ -341,7 +351,7 @@ describe('trapping moves: no chained lock', () => {
         strike('Wrap', 0.5, env);
         env.engine.tick(env.target, undefined, env.tickEnv);
         strike('Wrap', 0.5, env);
-        expect(getStatuses(env.target).filter(s => s.type === 'immobilized')).toEqual([
+        expect(getStatuses(env.target).filter(s => s.type === 'wrapped')).toEqual([
             expect.objectContaining({ turnsLeft: 1 }),
         ]);
     });

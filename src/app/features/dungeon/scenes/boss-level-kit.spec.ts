@@ -389,7 +389,7 @@ describe('every story boss and every Pit guardian has an attack its AI uses (own
         expect(bossAttackKit(COSMOG.boss, 'Cosmoem', { pit: false })).toBeUndefined();
     });
 
-    it('Deoxys uses Knock Off and Psyshock at Meteor Cave in every forme, over the 60 the cap leaves everybody else', async () => {
+    it('Deoxys uses Psyshock at Meteor Cave in every forme, over the 60 the cap leaves everybody else, and Knock Off on a foe that holds an item', async () => {
         const level = dungeonBossLevel(METEOR);
         const dl = dungeonLevel(METEOR.index);
         const cap = Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(dl));
@@ -398,14 +398,21 @@ describe('every story boss and every Pit guardian has an attack its AI uses (own
         expect(defense).toMatchObject({ species: 'Deoxys-Defense', moves: [...DEOXYS_BOSS_KIT], ignoresPowerCap: true });
         for (const species of DEOXYS_PHASES) {
             const fight = { ...defense, name: species, species };
-            expect(attacksUsed(fight).sort(), species).toEqual([...DEOXYS_BOSS_KIT].sort());
+            expect(attacksUsed(fight), species).toEqual(['Psyshock']);
+            const { boss, target, context } = duel(fight, { species: 'Charizard', level: fight.level });
+            context.moveHeldItem = () => true;
+            const picks = () => {
+                setGameplayRng(mulberry32(7));
+                return [...new Set(Array.from({ length: 120 }, () => EnemyAI.decide(boss, context).moveName))].sort();
+            };
+            expect(picks(), species).not.toContain('Knock Off');
+            target.heldItem = 'oran_berry';
+            expect(picks(), species).toEqual([...DEOXYS_BOSS_KIT].sort());
             // The same moves on a body without the row's exemption are refused, as for any other boss there.
             expect(attacksUsed({ ...fight, ignoresPowerCap: false }), species).toEqual([]);
         }
-        for (const move of DEOXYS_BOSS_KIT) {
-            expect(getPMDMove(move).basePower, move).toBeGreaterThan(cap);
-            expect(isMoveImplemented(move), move).toBe(true);
-        }
+        expect(getPMDMove('Psyshock').basePower).toBeGreaterThan(cap);
+        for (const move of DEOXYS_BOSS_KIT) expect(isMoveImplemented(move), move).toBe(true);
     });
 
     /** A starter as grown as `level` lets it be, by its first evolution at a level. */
@@ -428,7 +435,8 @@ describe('every story boss and every Pit guardian has an attack its AI uses (own
         for (const [i, starter] of starters.entries()) {
             const foe = { species: grown(starter, teamLevel), level: teamLevel };
             const { boss, target, context } = duel(fight, foe);
-            const perMove = new Map(fight.moves.map(move => {
+            // Knock Off takes the held item and no HP (`move-rules/held-item.ts`).
+            const perMove = new Map(fight.moves.filter(move => getPMDMove(move).category !== 'Status').map(move => {
                 const { damageRolls } = calculatePMDDamage(boss.speciesName, foe.species, move, strikeDamageContext(boss, target, move, {}, context, false));
                 const landed = damageRolls.map(roll => landedDamage(roll, {
                     flat: false,
@@ -448,16 +456,17 @@ describe('every story boss and every Pit guardian has an attack its AI uses (own
         return share / hits;
     }
 
-    it('eases only the Attack Forme, to about 55% of a usual team member\'s HP a hit', async () => {
+    it('holds each Deoxys forme to its share of a usual team member\'s HP a hit: 55%, 45% and 36%', async () => {
         const level = dungeonBossLevel(METEOR);
         const [defense] = await stand(METEOR, dungeonLevel(METEOR.index), level);
-        expect(defense.bossDamageScale).toBe(1);
+        expect(defense.bossDamageScale).toBe(BALANCE.attackKitDamageScale['Deoxys-Defense']);
         const share = (species: string, bossDamageScale = bossAttackKitDamageScale(METEOR.boss, species, { pit: false })): number =>
             shareOfHpPerHit({ ...defense, species, bossDamageScale }, recommendedLevel(METEOR.index));
-        expect(bossAttackKitDamageScale(METEOR.boss, 'Deoxys-Defense', { pit: false })).toBe(1);
-        expect(bossAttackKitDamageScale(METEOR.boss, 'Deoxys-Speed', { pit: false })).toBe(1);
-        expect(share('Deoxys-Attack', 1)).toBeCloseTo(0.8, 1);
+        // Uneased, Psyshock alone would take a whole bar.
+        expect(share('Deoxys-Attack', 1)).toBeGreaterThan(0.95);
         expect(Math.abs(share('Deoxys-Attack') - 0.55)).toBeLessThan(0.01);
+        expect(Math.abs(share('Deoxys-Speed') - 0.45)).toBeLessThan(0.01);
+        expect(Math.abs(share('Deoxys-Defense') - 0.36)).toBeLessThan(0.01);
         // Still the hardest-hitting of the three.
         expect(share('Deoxys-Attack')).toBeGreaterThan(share('Deoxys-Speed'));
         expect(share('Deoxys-Speed')).toBeGreaterThan(share('Deoxys-Defense'));

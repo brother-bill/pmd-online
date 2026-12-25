@@ -52,12 +52,15 @@ export type MoveSelfKo = 'always' | 'ifHit';
  *
  * - `'bind'` remembers its binder (`sourceId`): the binder squeezes it on the
  *   status tick and walking off frees the victim. EoS's Constriction (Bind,
- *   Clamp, Fire Spin, Whirlpool, Sand Tomb, Magma Storm) and its Wrapped.
+ *   Clamp, Fire Spin, Whirlpool, Sand Tomb, Magma Storm).
  * - `'hold'` has no author: EoS's Shadow Hold (Mean Look, Block, Spider
  *   Web), which nobody squeezes and walking away frees nobody.
+ * - `'wrap'` holds both bodies, EoS's Wrapped: the target is `wrapped` and
+ *   the user `wrapping`, neither can act, and the user squeezes. Either one
+ *   coming loose frees the other.
  */
 export interface MoveTrap {
-    readonly kind: 'bind' | 'hold';
+    readonly kind: 'bind' | 'hold' | 'wrap';
     /**
      * The chance a landed hit lays it, 0 to 1, before Serene Grace. A status
      * move's hold is its whole effect, so its chance is its accuracy and this
@@ -126,6 +129,15 @@ export type StageRider =
     | { readonly kind: 'reset-target' }
     | { readonly kind: 'steal-raised' }
     | { readonly kind: 'knockout-boost'; readonly selfBoosts: StageSteps };
+
+/**
+ * What a move does with the item its target holds (`move-rules/held-item.ts`):
+ *
+ * - `steal`: a hit moves it into the user's empty hands (Thief, Covet).
+ * - `knock`: the move knocks it onto the floor (Knock Off).
+ * - `eat`: a hit takes a helpful food and the user eats it (Bug Bite, Pluck).
+ */
+export type MoveHeldItemEffect = 'steal' | 'knock' | 'eat';
 
 /**
  * An Explorers of Sky explosion (`TryExplosion`): every body within
@@ -200,6 +212,10 @@ export interface MoveMechanicsOverride {
     readonly selfStatus?: StatusType | null;
     readonly guard?: MoveGuard | null;
     readonly breaksScreens?: boolean;
+    readonly breaksGuard?: boolean;
+    /** The holds a landed hit takes off its own user (`resolveFreesUser`), `null` for none. */
+    readonly freesUser?: readonly StatusType[] | null;
+    readonly heldItem?: MoveHeldItemEffect | null;
     readonly swapsBehind?: boolean;
     readonly allyHeal?: number | null;
     /** The state a landed hit lays on a target that already moved this turn (`resolveMovedTargetStatus`), `null` for none. */

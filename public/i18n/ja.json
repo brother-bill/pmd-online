@@ -8485,6 +8485,8 @@
                 "recharging": "この ターンは こうどう できない。",
                 "petrified": "まったく こうどう できない。",
                 "immobilized": "その ばから うごけない。",
+                "wrapped": "しめつけられて まったく こうどう できない。",
+                "wrapping": "あいてを しめつけている あいだ こうどう できない。",
                 "protect": "わざの ダメージも じょうたいいじょうも すべて ふせぐ。",
                 "reflect": "うける ぶつりダメージ ×{{scalar}}。",
                 "lightScreen": "うける とくしゅダメージ ×{{scalar}}。",
@@ -20075,6 +20077,9 @@
                 "bide-storing": "{{name}}は がまんしている！",
                 "beat-up": "{{name}}は なかまを よんだ！ {{count}}ひきが かけつけた！",
                 "flung": "{{name}}は {{target}}を {{other}}に なげつけた！",
+                "stole-item": "{{name}}は {{target}}の {{item}}を うばった！",
+                "knocked-item": "{{name}}の {{item}}が じめんに はたきおとされた！",
+                "ate-item": "{{name}}は {{target}}の {{item}}を うばって たべた！",
                 "attack-maxed": "{{name}}の {{stat}}が さいだいまで あがった！",
                 "belly-drum": "{{name}}は はらだいこで おなかを 1まで へらした！",
                 "blown-away": "{{name}}は ふきとばされた！",
@@ -20248,6 +20253,15 @@
                     "blocked": "{{name}}は しばられて うごけない！",
                     "applied": "{{name}}は しばられて うごけなくなった！",
                     "expired": "{{name}}は じゆうに なった！"
+                },
+                "wrapped": {
+                    "blocked": "{{name}}は まきつかれて うごけない！",
+                    "applied": "{{name}}は まきつかれた！",
+                    "expired": "{{name}}は じゆうに なった！"
+                },
+                "wrapping": {
+                    "blocked": "{{name}}は あいてを しめつけていて うごけない！",
+                    "applied": "{{name}}は あいてに まきついた！"
                 },
                 "petrified": {
                     "blocked": "{{name}}は かなしばりで うごけない！",
@@ -21264,6 +21278,8 @@
                 "recharging": "はんどう",
                 "petrified": "こうちょく",
                 "immobilized": "そくばく",
+                "wrapped": "まきつかれ",
+                "wrapping": "まきつき",
                 "protect": "まもる",
                 "reflect": "リフレクター",
                 "lightScreen": "ひかりのかべ",

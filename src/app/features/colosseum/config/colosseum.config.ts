@@ -198,9 +198,11 @@ export const COLOSSEUM_MEGAS: readonly (readonly [species: string, forme: string
  * every strike, 2026-10-26), on top of the rule `EnemyAI.mayChoose` states
  * (a self-cast status move outside its setup tables). A frozen moveset
  * skips them for the next move the species learns, so no fighter walks in
- * with a dead slot.
+ * with a dead slot. Knock Off and Strength joined on 2026-12-25, when they
+ * became the moves Explorers of Sky has: the pit has no floor for an item to
+ * land on, and nowhere to throw a body.
  */
-export const COLOSSEUM_IDLE_MOVES: ReadonlySet<string> = new Set(['Foresight', 'Odor Sleuth', 'Miracle Eye']);
+export const COLOSSEUM_IDLE_MOVES: ReadonlySet<string> = new Set(['Foresight', 'Odor Sleuth', 'Miracle Eye', 'Knock Off', 'Strength']);
 
 /**
  * Type clash (doc 64 §2.1): the side with the type ADVANTAGE is the horde,

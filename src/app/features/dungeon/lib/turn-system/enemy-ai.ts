@@ -9,6 +9,7 @@ import {
     getPMDMove,
     moveDamageRule,
     pmdGenerations,
+    getMoveMechanics,
 } from '../../../../shared/lib/pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../../shared/config/balance.config';
 import { chance, pick, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
@@ -39,6 +40,7 @@ import {
     BEAT_UP_MOVE,
     DEFENSIVE_STATUS_MOVES,
     FLING_MOVE,
+    STRENGTH_MOVE,
     HEALING_WISH_MOVE,
     INGRAIN_MOVE,
     FLOOR_CONDITION_MOVES,
@@ -77,6 +79,7 @@ import {
     isPoisoned,
     mapDexStatus,
     statusRefused,
+    isRooted,
 } from './status-engine';
 import { isOppositeGender } from './gender';
 import { weatherSightRange } from './weather-rules';
@@ -97,6 +100,8 @@ import {
     activeAbility,
     isAimedStatusMove,
     withAbilitiesSuppressed,
+    abilityAnchorsItem,
+    abilityResistsWarp,
 } from './ability-engine';
 import { explosionFizzles } from './explosion-blast';
 import { heldBonuses } from './held-item-gate';
@@ -208,6 +213,7 @@ function grantedStateOf(moveName: string): GrantedState | null {
     if (moveName === CURSE_MOVE) return 'curse';
     const inflicted = MOVE_INFLICTED_STATUSES[moveName];
     if (inflicted) return inflicted;
+    if (getMoveMechanics(moveName).trap?.kind === 'wrap') return 'wrapped';
     const dex = pmdGenerations.get(9).moves.get(moveName);
     if (!dex) return null;
     if (dex.volatileStatus) return mapDexStatus(String(dex.volatileStatus));
@@ -444,6 +450,11 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // only on one whose ability is still working; Destiny Bond on one
         // not yet linked. Heal Block is the plain affliction it looks like.
         paused: s => scoreIfAnyTargetLacks(s, 'paused', BALANCE.aiStatusMoveScore),
+        // Wrap costs its user the same turns it costs the target, so it is a
+        // plain status turn, and nothing on a foe already held in one (EoS's
+        // AI asks the same). Its user's half is never a cast of its own.
+        wrapped: s => s.targets.some(t => !hasStatus(t, 'wrapped') && !hasStatus(t, 'wrapping')) ? BALANCE.aiStatusMoveScore : 0,
+        wrapping: undefined,
         gastroAcid: s =>
             s.targets.some(t => activeAbilities(t).length > 0)
                 ? BALANCE.aiStatusMoveScore
@@ -644,10 +655,24 @@ function attackBoostTotal(body: DungeonEntity): number {
  *  - Pain Split, Strength Sap, Psycho Shift: the user is hurt, or afflicted.
  *  - Spite and Copycat / Mimic: a foe has a last move to answer.
  *  - Venom Drench: a foe is poisoned. Me First: a foe has a damaging move.
+ *  - Knock Off: a foe holds an item. Strength: there is another foe to
+ *    throw it at.
  *  - Metronome and Assist are self-range, so the picker never reaches them.
  */
-function foeTabledShare(user: DungeonEntity, moveName: string, targets: DungeonEntity[]): number | null {
+function foeTabledShare(
+    user: DungeonEntity,
+    moveName: string,
+    targets: DungeonEntity[],
+    context?: TurnEngineContext,
+): number | null {
     const yes = (worth: boolean) => (worth ? BALANCE.aiStatusMoveScore : 0);
+    // Knock Off: a foe holds something that comes off (EoS's own question),
+    // on a board where an item can fall.
+    if (getMoveMechanics(moveName).heldItem === 'knock') {
+        return yes(!!context?.moveHeldItem &&
+            targets.some(t => !!t.heldItem && !t.heldItemSticky && !abilityAnchorsItem(t)));
+    }
+    if (moveName === STRENGTH_MOVE) return yes(hurlsIntoAnother(user, targets, context));
     const swapped = STAGE_SWAP_MOVES[moveName];
     if (swapped) return yes(targets.some(t => stageNet(t, swapped) > stageNet(user, swapped)));
     if (moveName === PSYCH_UP_MOVE) {
@@ -669,6 +694,21 @@ function foeTabledShare(user: DungeonEntity, moveName: string, targets: DungeonE
     }
     if (caller === 'meFirst') return yes(targets.some(t => t.moves.some(strikesOnCast)));
     return null;
+}
+
+/**
+ * Is there a foe in `targets` that Strength can pick up, and another in reach
+ * to throw it at? The throw into an empty room hurts nobody, so the AI never
+ * spends a turn on it, and on a board that moves no bodies (the Colosseum's
+ * pit) it never throws at all.
+ */
+function hurlsIntoAnother(user: DungeonEntity, targets: DungeonEntity[], context?: TurnEngineContext): boolean {
+    if (!context?.placeEntity) return false;
+    const near = (body: DungeonEntity) => chebyshev(user.position, body.position) <= BALANCE.flingRangeTiles;
+    return targets.some(t =>
+        !t.isBoss && !t.isDecoy && !t.isPassive && !t.isRemotePeer && !isRooted(t) && !abilityResistsWarp(t) &&
+        (context.getAllCombatants?.() ?? []).some(other =>
+            other.id !== t.id && other.stats.hp > 0 && !other.isDecoy && areHostile(user, other) && near(other)));
 }
 
 /**
@@ -3284,7 +3324,7 @@ export class EnemyAI {
                 // all, and its row is what keeps it out of melee range.
                 const state = SELF_SETUP_MOVES[name] ?? grantedStateOf(name);
                 const scorer = state ? STATUS_MOVE_SCORING[state] : undefined;
-                const tabled = foeTabledShare(entity, name, reach);
+                const tabled = foeTabledShare(entity, name, reach, context);
                 const share = tabled !== null
                     ? tabled
                     : scorer

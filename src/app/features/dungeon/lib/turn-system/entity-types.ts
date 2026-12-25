@@ -3,6 +3,7 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import type { TypeName } from '@pkmn/data';
 import type { ExclusiveType } from '../../../../shared/config/exclusive-items/exclusive-effects';
 import type { PMDStatStages } from '../../../../shared/lib/pokemon-data';
+import type { MoveHeldItemEffect } from '../../../../shared/lib/pokemon-data/move-rules/mechanics-types';
 import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
 import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
@@ -1212,6 +1213,14 @@ export interface TurnEngineContext {
      * Hold).
      */
     takeItemByAbility?(taker: DungeonEntity, loser: DungeonEntity, ability: string): boolean;
+    /**
+     * Thief, Covet, Knock Off, Bug Bite, Pluck (`MoveMechanicFields.heldItem`):
+     * the one door for a move that reaches for its target's item, printing
+     * its line. True when the item left the target, or will on its owner's
+     * game (a teammate player's Knocked Off item). Absent where no item can
+     * move (the Colosseum's pit).
+     */
+    moveHeldItem?(effect: MoveHeldItemEffect, user: DungeonEntity, target: DungeonEntity): boolean;
     /**
      * Ability swaps (#6486, part 17): give each body in `changes` its new
      * ability for the rest of the floor (`EntityStats.abilityOverride`).

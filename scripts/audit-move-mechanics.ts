@@ -413,7 +413,7 @@ export function shippedSources(): MoveSources {
  * could chain: cringe, sleep (Yawn's drowsiness ends in it), paralysis's
  * skipped turn, immobilize and Perish Song's count.
  */
-const TURN_COSTING: ReadonlySet<StatusType> = new Set<StatusType>(['cringe', 'sleep', 'yawn', 'paralysis', 'immobilized', 'perishSong']);
+const TURN_COSTING: ReadonlySet<StatusType> = new Set<StatusType>(['cringe', 'sleep', 'yawn', 'paralysis', 'immobilized', 'wrapped', 'perishSong']);
 
 /** The levels the "over half a same-level target's HP" check is run at. */
 export const REFERENCE_LEVELS: readonly number[] = [10, 30, 50, 80];
@@ -501,6 +501,9 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     trap: 'trap',
     guard: 'guard',
     breaksScreens: 'screen break',
+    breaksGuard: 'guard break',
+    freesUser: 'frees user',
+    heldItem: 'held item',
     swapsBehind: 'teammate swap',
     allyHeal: 'teammate heal',
     movedTargetStatus: 'moved-target status',
@@ -528,7 +531,9 @@ function laidOnOthers(name: string, mechanics: MoveMechanics, target: PMDMoveTar
         if (effect.laysOneOf) laid.push(...effect.laysOneOf);
     }
     if (target !== 'self' && target !== 'party' && target !== 'ally' && target !== 'allies-only') {
-        for (const id of [mechanics.status, mechanics.volatileStatus]) {
+        // Wrap's own state is its trap's, below, not the volatile it shares with Bind.
+        const volatile = mechanics.trap?.kind === 'wrap' ? null : mechanics.volatileStatus;
+        for (const id of [mechanics.status, volatile]) {
             const mapped = id ? mapDexStatus(id) : null;
             if (mapped) laid.push(mapped);
         }
@@ -536,7 +541,7 @@ function laidOnOthers(name: string, mechanics: MoveMechanics, target: PMDMoveTar
         if (inflicted) laid.push(inflicted);
         // The hold a trapping move lays (`move-rules/trapping.ts`), Spirit
         // Shackle's and Anchor Shot's included, which no dex field names.
-        if (mechanics.trap && mechanics.trap.chance > 0) laid.push('immobilized');
+        if (mechanics.trap && mechanics.trap.chance > 0) laid.push(mechanics.trap.kind === 'wrap' ? 'wrapped' : 'immobilized');
     }
     return laid;
 }
