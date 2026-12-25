@@ -3,11 +3,13 @@ import * as THREE from 'three';
 import type { CampSeason } from '../../../../shared/config/pack-seasons.config';
 import type { ModelRow } from '../../../../shared/config/model-registry';
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { CANYON_OPEN_BANK } from '../../config/camp-season-decor.config';
 import { campBiome, type CampBiome } from '../../config/camp-biome.config';
 import { seasonBiome } from '../../config/camp-season.config';
 import { campRegistry, seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
 import { shapeOf, treeShapes, type CampFoliage, type FoliageDraws, type FoliagePart } from './camp-3d-foliage';
 import { stylize, type FoliageUniforms } from './camp-3d-materials';
+import { standDecor, type SeasonModels } from './camp-3d-season-decor';
 
 /**
  * A camp's season, in a chunk of its own that a camp without one never
@@ -25,14 +27,17 @@ export interface CampSeasonSet {
     dress(foliage: CampFoliage, models: SeasonModels, uniforms: FoliageUniforms, worn?: () => void): Promise<void>;
 }
 
-/** What `dress` asks of the model library. */
-export interface SeasonModels {
-    load(id: string, placeholder: THREE.Object3D): Promise<THREE.Object3D>;
-}
-
 export function campSeasonSet(terrain: string, season: CampSeason | null, base?: Readonly<Record<string, ModelRow>>): CampSeasonSet {
-    // The Canyon's desert never changes: its own ground and plants, with the pack's landmarks.
-    if (!season) return { biome: campBiome(terrain), registry: campRegistry(base), dress: async (_foliage, _models, _uniforms, worn) => worn?.() };
+    // The Canyon's desert never changes: its own ground and plants, with the pack's landmarks and scenes of its own.
+    if (!season) return {
+        biome: campBiome(terrain),
+        registry: campRegistry(base),
+        dress: async (foliage, models, _uniforms, worn) => {
+            openBank(foliage);
+            foliage.dress(() => standDecor(foliage, models, terrain, null, worn));
+            worn?.();
+        },
+    };
     return {
         biome: seasonBiome(terrain, season),
         registry: seasonRegistry(season, base),
@@ -42,11 +47,29 @@ export function campSeasonSet(terrain: string, season: CampSeason | null, base?:
             const model = await models.load(SEASON_FOLIAGE_MODEL, none).catch(() => none);
             // The camp was closed meanwhile.
             if (!foliage.group.parent) return;
-            if (model !== none) foliage.dress(draws => new SeasonDress(model, uniforms).wear(draws));
+            if (model !== none) foliage.dress(draws => {
+                const plants = new SeasonDress(model, uniforms).wear(draws);
+                const decor = standDecor(foliage, models, terrain, season, worn);
+                return { dispose: () => [plants, decor].forEach(part => part.dispose()) };
+            });
             foliage.group.visible = true;
             worn?.();
         },
     };
+}
+
+/** Leave out the trees of `CANYON_OPEN_BANK`; every other one stands where it was rolled. */
+function openBank(foliage: CampFoliage): void {
+    const { worldPerPx } = foliage['world'].field;
+    const { x, y, w, h } = CANYON_OPEN_BANK;
+    const placed = foliage['placed'];
+    placed.forEach((trees, v) => {
+        placed[v] = trees.filter(({ matrix: { elements: e } }) => {
+            const px = e[12] / worldPerPx;
+            const py = e[14] / worldPerPx;
+            return px < x || px > x + w || py < y || py > y + h;
+        });
+    });
 }
 
 /** How each kind of plant moves: how far its top leans, and by which wind. */
