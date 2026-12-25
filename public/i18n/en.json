@@ -364,7 +364,7 @@
                 "rest": "Every {{min}} to {{max}} floors there is a rest floor with no wild Pokémon, where Electivire teaches a move for {{cost}} Poké. Moves you can buy in one run: {{moves}}. The wild Pokémon it would have held wait on the next floor.",
                 "restock": "Past floor {{floors}} there is one restock in every {{floors}} floors: on one of the rest floors, Kangaskhan lets you take items out of your storage and put items in, once.",
                 "resume": "If you save and leave, your Pit run keeps the bag it had. What is in your town bag stays in town when you resume.",
-                "mini_boss": "Every {{interval}} floors a mini boss guards the stairs."
+                "mini_boss": "Every {{interval}} floors a mini boss guards the stairs, on a floor of its own. Each player gets {{poke}} Poké and an item for beating it."
             },
             "first_clear": {
                 "rule": "First clear: party capped to Lv {{level}}",
@@ -9058,6 +9058,7 @@
                 "moved": {
                     "title": "Extra items moved to storage",
                     "intro": "Your bag is out of slots. These are in storage now:",
+                    "set-out": "Only one stack of each item goes into a dungeon. These are in storage now:",
                     "row": "{{item}} ×{{count}}",
                     "continue": "Continue"
                 }
@@ -9425,7 +9426,8 @@
                     "title": "{{species}} wants to join your team!",
                     "body": "{{species}} was moved by your strength and is asking to join. Welcome them into the guild?",
                     "added": "{{species}} was added to the roster!"
-                }
+                },
+                "pit-shout": "YOU SHALL NOT PASS!"
             },
             "request-leave": {
                 "title": "Leave the dungeon?",
@@ -11261,7 +11263,23 @@
                 "glance": "See the whole room",
                 "showOrder": "Table {{table}}'s order",
                 "ordersShort": "Orders",
-                "headChef": "Head chef"
+                "headChef": "Head chef",
+                "slips": {
+                    "move": "Move the order slips",
+                    "moveHint": "Move the order slips: drag this, or press it, then use the arrow keys or the d-pad",
+                    "resize": "Resize the order slips",
+                    "resizeHint": "Resize the order slips: drag up or right to grow them, or press it, then use the arrow keys or the d-pad",
+                    "fold": "Fold the order slips",
+                    "unfold": "Unfold the order slips",
+                    "moved": "Order slips moved.",
+                    "resized": "Order slips resized.",
+                    "restored": "The order slips are back where they were.",
+                    "reset": {
+                        "label": "Reset the café's order slips",
+                        "hint": "Puts the order slips in the café back in their usual place at their usual size, unfolded. Remembered on this device.",
+                        "done": "The order slips are back in their usual place."
+                    }
+                }
             },
             "results": {
                 "title": "Service over: {{layout}}",
@@ -21423,7 +21441,8 @@
                         "3": "{{name}}: Kekeke! Write that one down, it was beautiful.",
                         "4": "{{name}}: Fair fights are for teams with nothing to steal!"
                     }
-                }
+                },
+                "shout": "{{name}}: {{line}}"
             },
             "buffer": {
                 "dropped-item": "{{action}} was dropped: no {{item}} left in the bag.",

@@ -16,7 +16,10 @@
  * off, for the player a relearner has the most to offer.
  *
  * With `miniBoss` it answers the same question for the mini bosses (doc 103):
- * the same run, with and without one guarding the stairs of every tenth floor.
+ * the same run, with and without one on every tenth floor. In its arena (the
+ * shipped floor) nothing else is met and nothing lies on the ground, and the
+ * team rests before the stairs, as long as the floor's clock lets it: the most
+ * an arena gives. `floor: 'ordinary'` is the floor it was first designed on.
  *
  * With `bagLimits` and `restockEvery` it answers it for the bag limits and the
  * restock (doc 104): a bag slot holds each item's limit, a find opens another
@@ -37,6 +40,7 @@ import { BALANCE, getEnemyBpCap } from '../../app/shared/config/balance.config';
 import { bossAttackKit, type SpawnEntry } from '../../app/shared/config/dungeon-registry';
 import {
     PIT_ENTRY_LEVEL,
+    PIT_SEGMENT_FLOORS,
     isPitBossFloor,
     isPitMiniBossFloor,
     isPitRestFloor,
@@ -48,15 +52,17 @@ import {
     pitFoeScale,
     pitMiniBossLevel,
     pitSegmentDef,
+    pitSegmentFloor,
     pitSegmentSlot,
     type PitMiniBossRule,
     type PitRestRule,
+    type PitSegmentSlot,
 } from '../../app/shared/config/pit-config';
 import { RANK_TIERS } from '../../app/shared/config/rank.config';
 import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-spawn-tables.generated';
 import { relearnableMoves } from '../../app/features/dungeon/lib/progression/move-learn';
 import { tutorMovePower } from '../../app/features/dungeon/lib/progression/pit-tutor';
-import { pitMiniBossItem, pitMiniBossSpecies } from '../../app/features/dungeon/lib/pit-mini-boss';
+import { pitMiniBossItems, pitMiniBossSpecies } from '../../app/features/dungeon/lib/pit-mini-boss';
 import { getBossMoveset, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
@@ -93,8 +99,10 @@ export interface PitSimMiniBoss {
     rule: PitMiniBossRule;
     hpMultiplier: number;
     hpPerExtraMember: number;
-    /** Each one beaten gives its item (`pitMiniBossItem`). */
-    item: boolean;
+    /** Draws from its item pool for each one beaten (`pitMiniBossItems`). */
+    items: number;
+    /** `arena`: a floor of its own, where the team rests after the fight; `arena-crossed`: it does not; `ordinary`: a floor like any other, with it by the stairs. */
+    floor: 'arena' | 'arena-crossed' | 'ordinary';
 }
 
 export interface PitSimOptions {
@@ -108,6 +116,8 @@ export interface PitSimOptions {
     bagLimits?: boolean;
     /** A restock on the first rest floor after every this many floors (`isPitRestockFloor`). Absent: none. */
     restockEvery?: number;
+    /** What a restock fills each item up to, in place of what the team set out with. */
+    restockTo?: Readonly<Record<string, number>>;
     /** Never picks a move: enters with the default kit and turns down every move past the fourth. */
     careless?: boolean;
     /** The run stops, unbeaten, past this floor. */
@@ -144,6 +154,8 @@ const NO_MINI_BOSSES: PitMiniBossRule = { ...BALANCE.pitMiniBoss, enabled: false
 const BAG_SLOTS = Math.max(...RANK_TIERS.map(tier => tier.bagSlots));
 /** Steps from a rest floor's entrance to its stairs. */
 const CROSSING = BALANCE.pitRest.roomWidth - 3;
+/** Turns a team can wait in an arena before the wind: the Pit's clock, less a fight and the walk to the stairs. */
+const ARENA_REST = BALANCE.pitFloorTurnLimit - 50;
 
 export class PitRunSim extends OpeningRunSim {
     private restFloors = 0;
@@ -176,10 +188,12 @@ export class PitRunSim extends OpeningRunSim {
                 if (every && isPitRestockFloor(this.pit.seed, floor, every, this.pit.rest.rule, this.mini)) this.restock();
                 continue;
             }
-            this.rollLoot();
+            const arena = this.inArena(floor);
+            // Nothing lies in the arena
+            if (!arena) this.rollLoot();
             const survived = isPitBossFloor(floor)
                 ? this.encounter(await this.bossGroup())
-                : (await this.fightFloor(floor)) && (await this.pastMiniBoss(floor));
+                : (arena || (await this.fightFloor(floor))) && (await this.pastMiniBoss(floor));
             if (!survived) {
                 reached = floor;
                 break;
@@ -203,10 +217,16 @@ export class PitRunSim extends OpeningRunSim {
         return this.pit.miniBoss?.rule ?? NO_MINI_BOSSES;
     }
 
+    private inArena(floor: number): boolean {
+        const what = this.pit.miniBoss;
+        return !!what && what.floor !== 'ordinary' && isPitMiniBossFloor(floor, what.rule);
+    }
+
     /**
-     * The mini boss by the stairs, after the floor's own foes and the walk and
-     * rest `fightFloor` ends on: nobody leaves without beating it. Its item
-     * goes in the bag, where the ones the sim uses (berries, elixirs) are used.
+     * The mini boss, on its own floor or by the stairs of an ordinary one after
+     * its foes and the walk and rest `fightFloor` ends on: nobody leaves
+     * without beating it. Its items go in the bag, where the ones the sim uses
+     * (berries, elixirs) are used.
      */
     private async pastMiniBoss(floor: number): Promise<boolean> {
         const what = this.pit.miniBoss;
@@ -225,10 +245,10 @@ export class PitRunSim extends OpeningRunSim {
             this.fellToMiniBoss = true;
             return false;
         }
-        if (what.item) {
-            const { itemId, qty } = pitMiniBossItem({ runSeed: this.pit.seed, coatSalt: 0 }, floor, this.dl);
+        for (const { itemId, qty } of pitMiniBossItems({ runSeed: this.pit.seed, coatSalt: 0 }, floor, this.dl, what.items)) {
             this.pickUp(this.teams[0]!, itemId, qty);
         }
+        if (what.floor === 'arena') this.walk(Math.min(ARENA_REST, this.missingHp() * BALANCE.naturalRegenEveryTurns));
         return true;
     }
 
@@ -240,11 +260,11 @@ export class PitRunSim extends OpeningRunSim {
         super.pickUp(team, item, this.pit.bagLimits ? Math.min(qty, room) : qty);
     }
 
-    /** Every item the team set out with, back up to as many as it set out with. */
+    /** Every item the team set out with, back up to as many as it set out with, or to `restockTo`. */
     private restock(): void {
         this.restocks++;
         for (const [i, { bag }] of this.teams.entries()) {
-            for (const [item, packed] of Object.entries(this.pit.players[i]!.bag ?? {})) bag[item] = Math.max(bag[item] ?? 0, packed);
+            for (const [item, packed] of Object.entries({ ...this.pit.players[i]!.bag, ...this.pit.restockTo })) bag[item] = Math.max(bag[item] ?? 0, packed);
         }
     }
 
@@ -260,12 +280,15 @@ export class PitRunSim extends OpeningRunSim {
         }
     }
 
+    private missingHp(): number {
+        return Math.max(0, ...this.teamBodies().map(e => e.stats.maxHp - e.stats.hp));
+    }
+
     private async restFloor(use: RestFloorUse): Promise<void> {
         this.restFloors++;
         this.walk(CROSSING);
         if (use === 'cross') return;
-        const missing = () => Math.max(0, ...this.teamBodies().map(e => e.stats.maxHp - e.stats.hp));
-        const turns = missing() * BALANCE.naturalRegenEveryTurns;
+        const turns = this.missingHp() * BALANCE.naturalRegenEveryTurns;
         this.walk(turns);
         this.turnsRested += turns;
         if (use === 'heal') return;
@@ -327,8 +350,17 @@ export class PitRunSim extends OpeningRunSim {
     }
 
     protected override poolOn(floor: number): SpawnEntry[] {
-        const slot = this.pit.rest ? pitSegmentSlot(this.pit.seed, floor, this.pit.rest.rule, this.mini) : undefined;
+        const slot = this.pit.rest ? this.slotOn(floor, this.pit.rest.rule) : undefined;
         return (DUNGEON_SPAWN_TABLES[this.def.id] ?? []).filter(e => pitFloorInBand(floor, e.floors, this.def.floors, slot));
+    }
+
+    private slotOn(floor: number, rest: PitRestRule): PitSegmentSlot {
+        if (this.pit.miniBoss?.floor !== 'ordinary') return pitSegmentSlot(this.pit.seed, floor, rest, this.mini);
+        // On an ordinary floor a mini boss's has its own share of the bands
+        const at = pitSegmentFloor(floor);
+        const floors = Array.from({ length: PIT_SEGMENT_FLOORS }, (_, i) => floor - at + 1 + i);
+        const fighting = floors.filter(f => !isPitRestFloor(this.pit.seed, f, rest, this.mini) && !isPitBossFloor(f));
+        return { at: Math.max(1, fighting.filter(f => f <= floor).length), of: fighting.length };
     }
 
     protected override entryLevel(_entry: SpawnEntry, _floor: number, floorLevel: number): number {

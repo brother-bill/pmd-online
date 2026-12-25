@@ -1,6 +1,6 @@
 import type { BagRow } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { splitDeepPiles, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
+import { setOutExtras, splitDeepPiles, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
 import { mintId } from '../../../shared/lib/util/mint-id';
 
 /** The two save calls the carry makes — `SaveService` satisfies it. */
@@ -36,6 +36,11 @@ export interface CarriedRow {
  * the home bag, so nothing is duplicated or lost. `moveOut: false` (no live
  * run to hand it back) fills the run bag and leaves home untouched.
  *
+ * With bag limits on, at most one stack of each item goes in, a resumed run's
+ * own copies counted (`setOutExtras`, doc 104 §7). The square has moved the
+ * rest to storage by now (`BagExtrasService.moveOnSetOut`); a copy it could
+ * not move stays in the home bag.
+ *
  * Each row that did leave home is pushed onto `moved` the moment its removal
  * lands, so a caller still knows what left when a later removal throws
  * (`CarriedBag`).
@@ -53,7 +58,8 @@ export async function carryBagIntoRun(
     for (const entry of await save.getBag()) {
         let taken = 0;
         let stuck = 0;
-        for (const stack of splitIntoStacks(entry.itemId, entry.qty, entry.stickyQty)) {
+        const staying = setOutExtras([entry], runBag.inventory())[0]?.qty ?? 0;
+        for (const stack of splitIntoStacks(entry.itemId, entry.qty - staying, entry.stickyQty)) {
             if (!runBag.addInventoryStack(stack.itemKey, stack.count, stack.sticky)) break;
             taken += stack.count;
             if (stack.sticky) stuck += stack.count;

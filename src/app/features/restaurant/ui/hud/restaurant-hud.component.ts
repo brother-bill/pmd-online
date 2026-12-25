@@ -1,4 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    type ElementRef,
+    afterRenderEffect,
+    computed,
+    effect,
+    inject,
+    signal,
+    untracked,
+    viewChild,
+} from '@angular/core';
 import { LibGameButtonDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
@@ -21,9 +34,21 @@ import {
     hudTickets,
     hudUpgrades,
     hudWatching,
+    railPlan,
+    RAIL_GAP,
+    RAIL_SIZES,
 } from './restaurant-hud.model';
 import { resolveIngredientParams } from '../../lib/kitchen/ingredient-text';
-import type { HudText } from './restaurant-hud.model';
+import type { HudText, RailSizes } from './restaurant-hud.model';
+import { OrdersPanel } from './orders-panel';
+import { OrdersPanelHandlesComponent } from './orders-panel-handles.component';
+import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+
+/** `.orders-column`'s own font size, design px: the `em` its saved size is in. */
+const COLUMN_FONT = 16;
+/** The row of fold, move and resize over the slips, with its gap, design px. */
+const TOOLS_ROW = 44;
 
 /**
  * Spinda's Café's HUD (doc 45 §4.5), in the owner-approved café art
@@ -44,7 +69,10 @@ import type { HudText } from './restaurant-hud.model';
  *   ingredients as pictures ticked as each exists somewhere in the kitchen
  *   (§16.3), the stations the dish goes through with the next one boxed and
  *   the ones behind it ticked (R23), and patience as a bar AND seconds AND a
- *   face. Every ticket's accessible name says all of it in words.
+ *   face. Every ticket's accessible name says all of it in words. Every open
+ *   order is on the rail: past what fits whole, the later ones are one line
+ *   each (`railPlan`). The column is the player's to move, size and fold
+ *   (`OrdersPanel`, owner 2026-12-25).
  * - **Notices** (over the front wall): "Last orders!" at 0:30, the
  *   spectator's banner, and Spinda's coach.
  * - **Chips** (bottom right — the chat's composer has the bottom left):
@@ -66,7 +94,7 @@ import type { HudText } from './restaurant-hud.model';
 @Component({
     selector: 'app-restaurant-hud',
     standalone: true,
-    imports: [LibToolTipDirective, HeadChefMarkComponent, LibGameButtonDirective, RestaurantAnnouncerComponent, RestaurantDayBadgeComponent, RestaurantTutorialCoachComponent],
+    imports: [LibToolTipDirective, HeadChefMarkComponent, HudIconComponent, OrdersPanelHandlesComponent, LibGameButtonDirective, RestaurantAnnouncerComponent, RestaurantDayBadgeComponent, RestaurantTutorialCoachComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[style.--cafe-frame]': 'frameUrl("hud_frame")',
@@ -80,7 +108,7 @@ import type { HudText } from './restaurant-hud.model';
                     <!-- The top bar: ONE row over the room's back wall (R20), and nothing hangs under it.
                          The counters' pictures start right below (HUD_BANDS.top), so the day's ribbon
                          and its badge stand beside the clock (Discord 2026-12-24: they covered the crates). -->
-                    <div class="top-bar">
+                    <div class="top-bar" data-hud-obstacle>
                         <div class="side">
                             <div class="frame brand">
                                 <img class="emblem" [src]="ui('emblem_32')" alt="" />
@@ -140,10 +168,34 @@ import type { HudText } from './restaurant-hud.model';
                         </div>
                     </div>
 
-                    <ol class="rail" [attr.aria-label]="t({ key: 'story.restaurant.hud.orders' })">
-                        @for (ticket of tickets(); track ticket.id) {
+                    <!-- The orders, as a panel of the player's own: moved, sized and folded like the chat (owner 2026-12-25). -->
+                    <div #column class="orders-column" [class.folded]="slips.folded()" [style]="slips.style()">
+                    <div #columnIn class="orders-in">
+                    <div class="slip-tools lib-game-focus-strong" role="group" [attr.aria-label]="t({ key: 'story.restaurant.hud.ordersShort' })">
+                        @if (tickets().length > plan().shown) {
+                            <!-- The ones with no room for a line are in the list for a screen reader. -->
+                            <span class="more" aria-hidden="true">+{{ tickets().length - plan().shown }}</span>
+                        }
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="slip-fold pmd-hud-btn"
+                            [attr.aria-expanded]="!slips.folded()"
+                            [attr.aria-label]="t({ key: slips.folded() ? 'story.restaurant.hud.slips.unfold' : 'story.restaurant.hud.slips.fold' })"
+                            [libTooltip]="t({ key: slips.folded() ? 'story.restaurant.hud.slips.unfold' : 'story.restaurant.hud.slips.fold' })" libTooltipPassEscape
+                            (click)="slips.toggleFold()"
+                        >
+                            <app-hud-icon [name]="slips.folded() ? 'chevron-down' : 'chevron-up'" />
+                        </button>
+                        <app-orders-panel-handles [panel]="slips" />
+                    </div>
+                    <ol #rail class="rail" [attr.aria-label]="t({ key: 'story.restaurant.hud.orders' })">
+                        @for (ticket of tickets(); track ticket.id; let at = $index) {
                             <li
                                 class="ticket"
+                                [class.sr-only]="at >= plan().shown"
+                                [class.short]="!whole().has(ticket.id)"
                                 [class.impatient]="ticket.stage === 1"
                                 [class.cross]="ticket.stage === 2"
                                 [attr.aria-label]="
@@ -166,7 +218,26 @@ import type { HudText } from './restaurant-hud.model';
                                     @if (ticket.icon; as icon) {
                                         <img class="dish-icon" [src]="asset(icon)" alt="" />
                                     }
+                                    @if (whole().has(ticket.id)) {
+                                        <img class="face" [src]="ui(faceIcons[ticket.stage])" alt="" />
+                                    } @else {
+                                        <span class="secs">{{ ticket.seconds }}s</span>
+                                    }
+                                    @if (!whole().has(ticket.id) && (ticket.stage > 0 || ticket.done)) {
+                                        <span class="marks">
+                                            @if (ticket.done; as done) {
+                                                <svg viewBox="0 0 16 16">
+                                                    <circle class="done-disc" cx="8" cy="8" r="6" />
+                                                    <path [attr.d]="done.icon" [style.fill]="done.colour" />
+                                                </svg>
+                                            }
+                                            @if (ticket.stage > 0) {
+                                                <img [src]="ui(faceIcons[ticket.stage])" alt="" />
+                                            }
+                                        </span>
+                                    }
                                 </div>
+                                @if (whole().has(ticket.id)) {
                                 <p class="dish" aria-hidden="true">
                                     {{ t(ticket.dish) }}
                                     @if (ticket.critic) {
@@ -215,10 +286,12 @@ import type { HudText } from './restaurant-hud.model';
                                 @if (nextLabel(ticket.chain); as next) {
                                     <p class="next-word" aria-hidden="true">{{ t(next) }}</p>
                                 }
+                                }
                                 <div class="patience" aria-hidden="true">
                                     <span class="bar"><span class="fill" [style.width.%]="ticket.patience"></span></span>
-                                    <span class="secs">{{ ticket.seconds }}s</span>
-                                    <img class="face" [src]="ui(faceIcons[ticket.stage])" [attr.alt]="t({ key: patience[ticket.stage].word })" />
+                                    @if (whole().has(ticket.id)) {
+                                        <span class="secs">{{ ticket.seconds }}s</span>
+                                    }
                                 </div>
                             </li>
                         } @empty {
@@ -227,9 +300,12 @@ import type { HudText } from './restaurant-hud.model';
                             }
                         }
                     </ol>
+                    </div>
+                    </div>
+                    <p class="sr-only" role="status" aria-live="polite">{{ said() }}</p>
 
                     <!-- Notices dock over the room's front wall, above the chef chips (R20). -->
-                    <div class="notices">
+                    <div class="notices" data-hud-obstacle>
                         @if (clock().phase === 'lastOrders') {
                             <div class="banner">{{ t({ key: 'story.restaurant.hud.lastOrders' }) }}</div>
                         }
@@ -297,6 +373,7 @@ import type { HudText } from './restaurant-hud.model';
                No vh or vw in here. One art pixel is 4 design px (the room's
                x4), so every frame width below is a multiple of 4. */
             .hud {
+                container: cafe-hud / inline-size;
                 --cafe-ink: #282018;
                 --cafe-ink-2: #483830;
                 --cafe-cream: #f8f0c8;
@@ -477,20 +554,103 @@ import type { HudText } from './restaurant-hud.model';
                 display: block;
             }
 
-            /* ── the order rail: cream slips (hud_ticket_frame, slice 7 3 4 3) ── */
-            .rail {
+            /* The largest text sizes draw everything in half the room: the
+               café's name goes (it is on the title card), and the money, the
+               tips and the combo take two rows rather than leave the screen. */
+            @container cafe-hud (max-width: 1400px) {
+                .brand {
+                    display: none;
+                }
+                .side {
+                    flex: 0 0 auto;
+                }
+                .side:last-child {
+                    flex: 1 1 0;
+                }
+                .clock {
+                    min-width: 0;
+                }
+                .score {
+                    flex-wrap: wrap;
+                    align-content: center;
+                    gap: 0 12px;
+                    font-size: calc(16px * var(--ui-font-scale, 1));
+                }
+                .score .icon {
+                    width: 28px;
+                    height: 28px;
+                }
+            }
+
+            /* ── the order rail: cream slips (hud_ticket_frame, slice 7 3 4 3) ──
+               The column stands beside the room until the player moves it
+               (OrdersPanel writes its box inline); its font is fixed, so its
+               saved size does not depend on the text size. */
+            .orders-column {
                 position: absolute;
-                top: 200px;
-                left: 12px;
-                width: 176px;
-                max-height: calc(var(--ui-box-h, 1080px) - 300px);
+                top: 156px;
+                left: 8px;
+                box-sizing: border-box;
+                width: 184px;
+                height: calc(var(--ui-box-h, 1080px) - 256px);
+                font-size: 16px;
+            }
+            .orders-in {
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+            /* Folded, it is as tall as its lines, so it can stand anywhere. */
+            .orders-column.folded,
+            .folded > .orders-in {
+                height: auto;
+            }
+            .folded .rail {
+                flex: none;
+            }
+            .slip-tools {
+                /* 24 real px at least, however small the design box is drawn. */
+                --slip-tool-w: max(40px, calc(24px / var(--ui-scale, 1)));
+                --slip-tool-h: var(--slip-tool-w);
+                --slip-tool-icon: 24px;
+                flex: none;
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 4px;
+            }
+            .slip-fold {
+                pointer-events: auto;
+                box-sizing: border-box;
+                width: var(--slip-tool-w);
+                height: var(--slip-tool-h);
+                min-height: 0;
+                padding: 0;
+                --hud-icon-size: var(--slip-tool-icon);
+            }
+            .rail {
+                flex: 1 1 0;
+                min-height: 0;
+                font-size: calc(12px * var(--ui-font-scale, 1));
                 overflow: hidden;
                 margin: 0;
                 padding: 0;
                 list-style: none;
                 display: flex;
                 flex-direction: column;
-                gap: 12px;
+                gap: 8px;
+            }
+            .rail > * {
+                flex: none;
+            }
+            .more {
+                margin-right: auto;
+                padding: 4px;
+                background: var(--cafe-ink);
+                color: var(--cafe-cream);
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1;
             }
             .ticket {
                 box-sizing: border-box;
@@ -504,19 +664,48 @@ import type { HudText } from './restaurant-hud.model';
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 display: flex;
                 flex-direction: column;
-                gap: 6px;
+                gap: 4px;
             }
             .ticket.empty {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: calc(11px * var(--ui-font-scale, 1));
+            }
+            /* An order past what the rail has room for whole: table, dish, seconds. */
+            .ticket.short {
+                gap: 2px;
+                border: 12px solid var(--cafe-wood);
+                border-image: var(--cafe-chip) 4 fill / 12px / 0 stretch;
+            }
+            .ticket.short .dish-icon {
+                width: 40px;
+                height: 40px;
+            }
+            .ticket.short .bar {
+                height: 12px;
+            }
+            .marks {
+                position: absolute;
+                left: 50%;
+                bottom: -4px;
+                display: flex;
+            }
+            .marks > * {
+                width: 24px;
+                height: 24px;
             }
             .ticket-head {
+                position: relative;
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
                 gap: 4px;
             }
+            /* The table's number, the first thing a chef with a plate looks for. */
             .table {
+                padding: 4px 6px;
+                background: var(--cafe-ink);
+                color: var(--cafe-cream);
                 font-size: calc(18px * var(--ui-font-scale, 1));
+                line-height: 1;
             }
             .dish-icon {
                 width: 48px;
@@ -563,6 +752,7 @@ import type { HudText } from './restaurant-hud.model';
             }
             .steps li,
             .chain li {
+                box-sizing: content-box;
                 position: relative;
                 display: inline-flex;
                 align-items: flex-end;
@@ -583,9 +773,22 @@ import type { HudText } from './restaurant-hud.model';
             .times {
                 font-size: calc(9px * var(--ui-font-scale, 1));
             }
+            /* The whole way on one line: five stations at most, 9 px art at twice its size. */
+            .chain {
+                flex-wrap: nowrap;
+            }
+            .chain li {
+                border-width: 3px;
+            }
             .stage-icon {
-                width: 27px;
-                height: 27px;
+                width: 18px;
+                height: 18px;
+            }
+            .chain .tick {
+                right: -5px;
+                bottom: -5px;
+                width: 14px;
+                height: 14px;
             }
             .tick {
                 position: absolute;
@@ -604,16 +807,15 @@ import type { HudText } from './restaurant-hud.model';
                 background: var(--cafe-parchment);
             }
             .patience {
-                display: grid;
-                grid-template-columns: 1fr auto;
-                grid-template-rows: auto auto;
+                display: flex;
                 align-items: center;
-                gap: 4px 8px;
-                font-size: calc(14px * var(--ui-font-scale, 1));
+                gap: 8px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
             }
             .bar {
-                grid-column: 1 / -1;
-                height: 16px;
+                flex: 1;
+                box-sizing: border-box;
+                height: 20px;
                 border: 4px solid var(--cafe-ink);
                 background: var(--cafe-parchment);
                 overflow: hidden;
@@ -632,7 +834,6 @@ import type { HudText } from './restaurant-hud.model';
             .face {
                 width: 36px;
                 height: 36px;
-                justify-self: end;
             }
 
             /* ── notices ── */
@@ -641,6 +842,8 @@ import type { HudText } from './restaurant-hud.model';
                 left: 50%;
                 bottom: 96px;
                 transform: translateX(-50%);
+                width: max-content;
+                max-width: calc(100% - 400px);
                 display: flex;
                 flex-direction: column;
                 align-items: center;
@@ -681,9 +884,9 @@ import type { HudText } from './restaurant-hud.model';
                composer owns the bottom-left corner. */
             .chips {
                 position: absolute;
-                right: calc(50% - 760px);
+                right: max(12px, calc(50% - 760px));
                 bottom: 4px;
-                max-width: 1000px;
+                max-width: min(1000px, calc(100% - 220px));
                 display: flex;
                 justify-content: flex-end;
                 gap: 24px;
@@ -752,7 +955,26 @@ export class RestaurantHudComponent {
     private readonly store = inject(RestaurantHudStore);
     private readonly trans = inject(TranslationService);
     private readonly records = inject(RestaurantRecordsService);
+    private readonly settings = inject(UiSettingsService);
     private readonly assets = inject(AssetService);
+    private readonly column = viewChild<ElementRef<HTMLElement>>('column');
+    private readonly columnIn = viewChild<ElementRef<HTMLElement>>('columnIn');
+    private readonly rail = viewChild<ElementRef<HTMLElement>>('rail');
+    protected readonly said = signal('');
+    /** The column of slips as a panel the player can move, size and fold. */
+    protected readonly slips: OrdersPanel = new OrdersPanel({
+        settings: inject(UiSettingsService),
+        document: inject(DOCUMENT),
+        id: () => 'cafe-rail',
+        panel: () => this.column()?.nativeElement ?? null,
+        room: () => (this.column()?.nativeElement.offsetParent as HTMLElement | null) ?? null,
+        clearTop: () => 152,
+        content: () => (this.slips.folded() ? (this.columnIn()?.nativeElement ?? null) : null),
+        fullHeightEm: () => this.columnHeight() / COLUMN_FONT,
+        min: { widthEm: 11.5, heightEm: 14 },
+        margin: 4,
+        say: key => this.said.set(this.t({ key })),
+    });
 
     /** A face and a word per patience stage — colour is never the only signal (§6.3, the audit's table). */
     protected readonly patience = PATIENCE_SIGNALS;
@@ -778,6 +1000,17 @@ export class RestaurantHudComponent {
         const feed = this.feed();
         return feed ? hudTickets(feed.state, feed.tables) : [];
     });
+    /** The rail as measured: its own height, and the tallest slip of each kind at this text size. */
+    private readonly sizes = signal<RailSizes & { readonly font: string }>({ ...RAIL_SIZES, font: '' });
+    protected readonly plan = computed(() => railPlan(this.tickets(), this.sizes(), this.slips.folded()));
+    /** The orders whose slip is whole; the rest are one line (`railPlan`). */
+    protected readonly whole = computed(() => this.plan().whole);
+    /** What the slips' heights hang on: which are drawn how, and the longest line on each. */
+    private readonly drawn = computed(() =>
+        this.tickets()
+            .map(ticket => `${ticket.id}${this.whole().has(ticket.id) ? '!' : ''}${ticket.next.key}`)
+            .join(),
+    );
     protected readonly chefs = computed(() => {
         const feed = this.feed();
         return feed ? hudChefs(feed) : [];
@@ -794,6 +1027,66 @@ export class RestaurantHudComponent {
         const feed = this.feed();
         return feed ? hudWatching(feed) : null;
     });
+
+    constructor() {
+        // The column up, or the player's choice for it changed: find its place.
+        afterRenderEffect(() => {
+            this.column();
+            this.slips.folded();
+            this.settings.panel('cafe-rail');
+            untracked(() => this.slips.solve());
+        });
+        // How many whole slips fit is measured, not guessed: the player's text
+        // size and a long dish name both make them taller.
+        afterRenderEffect(() => {
+            this.drawn();
+            this.slips.style();
+            const rail = this.rail()?.nativeElement;
+            if (rail) untracked(() => this.measure(rail));
+        });
+        const destroyRef = inject(DestroyRef);
+        if (typeof ResizeObserver !== 'undefined') {
+            const watch = new ResizeObserver(() => {
+                const rail = this.rail()?.nativeElement;
+                if (rail) this.measure(rail);
+            });
+            effect(() => {
+                const rail = this.rail()?.nativeElement;
+                watch.disconnect();
+                if (rail) watch.observe(rail);
+            });
+            destroyRef.onDestroy(() => watch.disconnect());
+        }
+        destroyRef.onDestroy(() => this.slips.destroy());
+    }
+
+    /** How tall the column is unfolded, design px: the player's size, or its stylesheet's. */
+    private columnHeight(): number {
+        const saved = this.settings.panel('cafe-rail').layout;
+        if (saved) return saved.heightEm * COLUMN_FONT;
+        const room = this.column()?.nativeElement.offsetParent?.clientHeight ?? 0;
+        return room > 0 ? room - 256 : RAIL_SIZES.rail + TOOLS_ROW;
+    }
+
+    private measure(rail: HTMLElement): void {
+        if (rail.clientHeight <= 0) return; // no layout to read (a hidden HUD, jsdom)
+        const font = `${getComputedStyle(rail).fontSize} ${rail.clientWidth}`;
+        const had = this.sizes();
+        const tallest = (selector: string, before: number) => {
+            const heights = Array.from(rail.querySelectorAll<HTMLElement>(selector), slip => slip.offsetHeight + RAIL_GAP);
+            // The tallest seen at this text size and width, so a slip that
+            // grows by a line does not flip the plan back and forth.
+            return heights.length === 0 ? before : Math.max(...heights, font === had.font ? before : 0);
+        };
+        const next = {
+            font,
+            // Folded, the rail is as tall as its lines: it plans over the height it opens to.
+            rail: this.slips.folded() ? this.columnHeight() - TOOLS_ROW : rail.clientHeight,
+            whole: tallest('.ticket:not(.short, .empty, .sr-only)', had.whole),
+            short: tallest('.ticket.short:not(.sr-only)', had.short),
+        };
+        if (next.font !== had.font || next.rail !== had.rail || next.whole !== had.whole || next.short !== had.short) this.sizes.set(next);
+    }
 
     /** The café's name (R18): one signal, the records service's. */
     protected cafeName(): string {

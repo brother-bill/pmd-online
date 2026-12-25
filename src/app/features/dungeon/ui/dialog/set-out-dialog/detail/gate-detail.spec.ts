@@ -264,7 +264,7 @@ describe('gateDetail', () => {
             }),
         );
         // A mini boss every ten floors is told only once they are switched on (doc 103 §7).
-        const miniBoss = 'Every 10 floors a mini boss guards the stairs.';
+        const miniBoss = 'Every 10 floors a mini boss guards the stairs, on a floor of its own. Each player gets 500 Poké and an item for beating it.';
         expect(pitDetail.rules.includes(miniBoss)).toBe(BALANCE.pitMiniBoss.enabled);
         const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
         const shippedMini = miniSwitch.enabled;

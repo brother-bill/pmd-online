@@ -110,7 +110,7 @@ the Pit and the Colosseum). None of them links to the wiki.
 | Who learns it, by level, TM or tutor | The game knows all three | Shown on no page |
 | Links from Pokémon | Level-up moves link to the row | TM and egg moves |
 | Links from TMs and the in-game move info | None | Both |
-| Discuss links (#7321) | `/wiki/open-moves/` already gives each of its rows a discussion key | The links. This job could not read #7321, only the note in the code that expects it |
+| Discuss links (#7321) | On each row of the type pages, `/wiki/open-moves/` and the abilities table, and on each move page (`core/discuss-link.ts`) | Nothing |
 
 ## §4 The new structure
 
@@ -216,7 +216,7 @@ on a phone:
 - **How to get it:** by level, by TM, from Electivire, or as an egg move. A
   long list is folded: one TM move works on 967 Pokémon.
 - **Links:** its type, its TM, each Pokémon, the damage calculator, its
-  Bulbapedia page, and Discuss (#7321) when that lands.
+  Bulbapedia page, and Discuss (#7321).
 
 ### The wiki's start
 
@@ -294,10 +294,10 @@ Each is one pull request. 1 and 2 need no answer from the owner.
 | 12 | **My team** in that list | It agrees with what a TM and Electivire really accept | Q4, 11 |
 | 13 | **Open the wiki from the game.** "Read more in the wiki" at Electivire's counter, on a TM in the bag and in the Team box; a Wiki row in the dungeon menu | Each opens on that move, and closing it goes back to where you were | Q5, 11 |
 
-The Discuss links are #7321's own work. If it lands first, ticket 8 carries
-its link over from `/wiki/open-moves/`. If it lands later, it adds the link
-to the move page. Either way the discussion key is the one that page already
-makes, `move:flamethrower`.
+The Discuss links are #7321's own work, and landed after ticket 8: #7321 adds
+the link to the move page too, with `discussLink`
+(`scripts/site-pages/core/discuss-link.ts`). The discussion key is the one
+`/wiki/open-moves/` makes, `move:flamethrower`.
 
 **Left out (decided):** Spanish and Japanese pages. The public wiki is
 English only today, and this plan does not change that.
@@ -366,5 +366,6 @@ English only today, and this plan does not change that.
   menu does. The wiki opens over the screen it was opened from, which waits on
   the same row. It takes no turn, and in a party the turn clock runs on)
 - none (ticket 9: the owner said yes to Q3)
-- #7321 the Discuss links, which had not landed when ticket 8 was built, so
-  #7321 adds one to each move page (`body` in `pages/move/page.ts`)
+- #7321 done: the Discuss links on every move row of the type pages, every
+  ability row, every open-moves row and each move page (`body` in
+  `pages/move/page.ts`)

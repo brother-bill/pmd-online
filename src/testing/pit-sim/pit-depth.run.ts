@@ -14,14 +14,18 @@
  * with `-` for no limit ("1:-:-:1,1:1:60:1"), PIT_SIM_MINI the mini bosses of
  * doc 103 instead: every row has the shipped rest floors, healed to full, and
  * is paired with the same run without mini bosses. "1" is the shipped mini
- * boss; a comma list is what-if ones, each `hp:hpPerExtraMember:item` with
- * `-` for no item ("1.5:0.5:item,2:0.5:-"). PIT_SIM_BAGS the bag limits and
+ * boss; a comma list is what-if ones, each `hp:hpPerExtraMember:items:floor`
+ * with how many items one gives and a `PitSimMiniBoss.floor` (default `arena`,
+ * "1.5:0.5:2:arena,1.5:0.5:1:ordinary"). With PIT_SIM_BAGS beside it, each of
+ * those bags is a table of its own. PIT_SIM_BAGS alone is the bag limits and
  * the restock of doc 104 instead (`bagArm`): a comma list of the bags a team
  * sets out with, each a row with the shipped rest floors, healed to full, and
  * no mini bosses. A bag is "today" (a full stack of each item the sim uses, no
  * limits), "limits" (one stack of each), or what-if counts with the limits on
  * ("reviver_seed=5+sitrus_berry=10", or over one stack of each:
- * "limits+reviver_seed=20"); "@100" after it adds a restock every 100 floors. PIT_SIM_LAST_FLOOR is how deep a run may go (default 150, 200 with
+ * "limits+reviver_seed=20"); "@100" after it adds a restock every 100 floors,
+ * back up to what the team set out with, and "@100>reviver_seed=30" one that
+ * fills Reviver Seeds up to 30. PIT_SIM_LAST_FLOOR is how deep a run may go (default 150, 200 with
  * mini bosses, 300 with PIT_SIM_BAGS). Doc 104 §5's table is
  * `PIT_SIM_SEEDS=5 PIT_SIM_BAGS=<its rows>`. PIT_SIM_PARTIES a comma list of the rows'
  * numbers in `PARTIES` ("2,3"), PIT_SIM_SHARD ("1/3") plays a share of the
@@ -53,11 +57,19 @@ const { hpMultiplier, hpPerExtraMember } = BALANCE.pitMiniBoss;
 const MINI_RULE = { ...BALANCE.pitMiniBoss, enabled: true };
 /** The mini bosses to play, the shipped one or what-ifs, each a row of its own. */
 const MINI: readonly PitSimMiniBoss[] | undefined = env['PIT_SIM_MINI'] === '1'
-    ? [{ rule: MINI_RULE, hpMultiplier, hpPerExtraMember, item: true }]
+    ? [{ rule: MINI_RULE, hpMultiplier, hpPerExtraMember, items: BALANCE.pitMiniBoss.items, floor: 'arena' }]
     : env['PIT_SIM_MINI']?.split(',').map(what => {
-          const [hp, perExtra, item] = what.split(':');
-          return { rule: MINI_RULE, hpMultiplier: Number(hp), hpPerExtraMember: Number(perExtra), item: item !== '-' };
+          const [hp, perExtra, items, floor = 'arena'] = what.split(':');
+          if (![hp, perExtra, items].every(n => Number(n) >= 0) || !(floor === 'arena' || floor === 'arena-crossed' || floor === 'ordinary')) {
+              throw new Error(`PIT_SIM_MINI: cannot read "${what}"`);
+          }
+          return { rule: MINI_RULE, hpMultiplier: Number(hp), hpPerExtraMember: Number(perExtra), items: Number(items), floor };
       });
+const MINI_FLOORS: Readonly<Record<PitSimMiniBoss['floor'], string>> = {
+    arena: 'an arena, rested after',
+    'arena-crossed': 'an arena, straight on',
+    ordinary: 'an ordinary floor',
+};
 /**
  * Deep enough that no team in here gets past it: mini bosses are read down to
  * the second hundred. A bag of 99s does get past the bags' 300.
@@ -75,7 +87,7 @@ const SALES = env['PIT_SIM_SALES']?.split(',').map(limits => {
 const upTo = (n: number) => (n === Infinity ? 'any' : `${n}`);
 
 type Bag = Readonly<Record<string, number>>;
-type Arm = Pick<PitSimOptions, 'rest' | 'miniBoss' | 'bagLimits' | 'restockEvery'> & {
+type Arm = Pick<PitSimOptions, 'rest' | 'miniBoss' | 'bagLimits' | 'restockEvery' | 'restockTo'> & {
     /** In place of the party's own. */
     bag?: Bag;
 };
@@ -114,25 +126,26 @@ const BASE = MINI ? 'no mini bosses' : 'no rest floors';
 /** What the sim's fights use up, so what a bag in here is made of. */
 const BAG_ITEMS = ['oran_berry', 'sitrus_berry', 'reviver_seed', 'max_elixir'];
 
-/** One row of PIT_SIM_BAGS: the bag, and "@" with the floors between restocks. */
+/** One row of PIT_SIM_BAGS: the bag, "@" with the floors between restocks, and ">" with what a restock fills up to. */
 function bagArm(what: string): Arm {
-    const [bag, every] = what.split('@');
+    const [start, refill] = what.split('>');
+    const [bag, every] = start.split('@');
     const each = (count: (id: string) => number) => Object.fromEntries(BAG_ITEMS.map(id => [id, count(id)]));
+    const read = (items: string): Bag => Object.fromEntries(items.split('+').filter(item => item !== 'limits').map(item => [item.split('=')[0], Number(item.split('=')[1])]));
     const counts = bag === 'today' ? each(() => BALANCE.itemStackCap)
-        : {
-              ...(bag.startsWith('limits') ? each(id => bagLimitFor(id)!) : {}),
-              ...Object.fromEntries(bag.split('+').filter(item => item !== 'limits').map(item => [item.split('=')[0], Number(item.split('=')[1])])),
-          };
+        : { ...(bag.startsWith('limits') ? each(id => bagLimitFor(id)!) : {}), ...read(bag) };
     const restockEvery = every === undefined ? undefined : Number(every);
-    if (!Object.entries(counts).every(([id, count]) => BAG_ITEMS.includes(id) && count >= 0) || !(restockEvery === undefined || restockEvery > 0)) {
+    const restockTo = refill === undefined ? undefined : read(refill);
+    const known = Object.entries({ ...counts, ...restockTo }).every(([id, count]) => BAG_ITEMS.includes(id) && count >= 0);
+    if (!known || !(restockEvery === undefined || restockEvery > 0) || (restockTo && !restockEvery)) {
         throw new Error(`PIT_SIM_BAGS: cannot read "${what}" (items: ${BAG_ITEMS.join(', ')})`);
     }
-    return { rest: HEALED, bag: counts, bagLimits: bag !== 'today', restockEvery };
+    return { rest: HEALED, bag: counts, bagLimits: bag !== 'today', restockEvery, restockTo };
 }
-const ARMS: Readonly<Record<string, Arm>> = BAGS ? Object.fromEntries(BAGS.map(what => [what, bagArm(what)])) : MINI ? {
+const ARMS: Readonly<Record<string, Arm>> = BAGS && !MINI ? Object.fromEntries(BAGS.map(what => [what, bagArm(what)])) : MINI ? {
     [BASE]: { rest: HEALED },
     ...Object.fromEntries(MINI.map(mini => [
-        `HP x${mini.hpMultiplier} and ${mini.hpPerExtraMember} a member more, ${mini.item ? 'with the item' : 'no item'}`,
+        `HP x${mini.hpMultiplier} and ${mini.hpPerExtraMember} a member more, ${MINI_FLOORS[mini.floor]}, items: ${mini.items}`,
         { rest: HEALED, miniBoss: mini },
     ])),
 } : Object.fromEntries(Object.entries(REST_ARMS).map(([arm, rest]) => [arm, { rest }]));
@@ -150,7 +163,8 @@ const STRONG: readonly Team[] = [
 ];
 const PACKED = { oran_berry: 10, sitrus_berry: 5, reviver_seed: 5, max_elixir: 4 };
 const HOARD = { oran_berry: 10, sitrus_berry: 20, reviver_seed: 15, max_elixir: 12 };
-const PARTIES: Readonly<Record<string, { teams: readonly Team[]; bag: Bag }>> = {
+type Party = { teams: readonly Team[]; bag: Bag } & Pick<Arm, 'bagLimits' | 'restockEvery'>;
+const PARTIES: Readonly<Record<string, Party>> = {
     'quiz starters, packed bag': {
         teams: STARTERS.map((starter, i) => {
             const partners = PARTNER_CANDIDATES.filter(p => p !== starter);
@@ -161,6 +175,16 @@ const PARTIES: Readonly<Record<string, { teams: readonly Team[]; bag: Bag }>> = 
     'strong teams, packed bag': { teams: STRONG, bag: PACKED },
     'strong teams, a hoarder\'s bag': { teams: STRONG, bag: HOARD },
 };
+
+/** The parties to play. Mini bosses with PIT_SIM_BAGS: each party once with each of those bags. */
+const PLAYED: readonly (readonly [string, Party])[] = Object.entries(PARTIES)
+    .filter((_, i) => !WANTED || WANTED.includes(i + 1))
+    .flatMap(([name, party]) => (MINI && BAGS
+        ? BAGS.map(what => {
+              const { bag = party.bag, bagLimits, restockEvery } = bagArm(what);
+              return [`${name.split(',')[0]}, bag "${what}"`, { ...party, bag, bagLimits, restockEvery }] as const;
+          })
+        : [[name, party] as const]));
 
 type Runs = Record<string, Record<string, PitSimRun[]>>;
 
@@ -223,14 +247,14 @@ describe('Pit depth sim', () => {
         // Every strike logs a line; a run is tens of thousands of them
         const quiet = (['log', 'debug', 'info'] as const).map(name => vi.spyOn(console, name).mockImplementation(() => undefined));
         const runs: Runs = {};
-        for (const [party, { teams, bag }] of Object.entries(PARTIES).filter((_, i) => !WANTED || WANTED.includes(i + 1))) {
+        for (const [party, { teams, bag, ...rules }] of PLAYED) {
             runs[party] = Object.fromEntries(Object.keys(ARMS).map(arm => [arm, []]));
             for (const [t, [starter, partner]] of teams.entries()) {
                 if (t % SHARDS !== SHARD - 1) continue;
                 for (let i = 0; i < SEEDS; i++) {
                     const seed = 1 + t * 1000 + i;
                     for (const [arm, { bag: packed = bag, ...options }] of Object.entries(ARMS)) {
-                        runs[party][arm]!.push(await new PitRunSim({ ...options, seed, players: [{ starter, partner, bag: packed }], careless: CARELESS, lastFloor: LAST_FLOOR }).descend());
+                        runs[party][arm]!.push(await new PitRunSim({ ...rules, ...options, seed, players: [{ starter, partner, bag: packed }], careless: CARELESS, lastFloor: LAST_FLOOR }).descend());
                     }
                 }
             }
@@ -246,7 +270,7 @@ describe('Pit depth sim', () => {
                 for (const [arm, played] of Object.entries(arms)) ((all[party] ??= {})[arm] ??= []).push(...played);
             }
         }
-        const report = BAGS ? bagTable(all) : table(all);
+        const report = BAGS && !MINI ? bagTable(all) : table(all);
         writeFileSync(join(OUT, `report-${TAG}.md`), `${report}\n`);
         console.log(report);
     });

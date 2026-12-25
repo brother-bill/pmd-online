@@ -9,15 +9,17 @@ import { ItemIconComponent } from '../../../../../shared/components/item-icon/it
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameLang, itemNameText } from '../../../../../shared/lib/items/item-name';
 
-/** What left the bag for storage on this visit, a row an item. */
+/** What left the bag for storage, a row an item. */
 export interface BagExtrasData {
     readonly moved: readonly MovedExtra[];
+    /** The bag had more stacks than `slots`, or the team is setting out with one stack of each item. */
+    readonly why: 'slots' | 'set-out';
 }
 
 /**
  * "Extra items moved to storage" (doc 104 §7): the ONE message for everything
- * the square moved out of a bag that had more stacks than slots. A row says how many copies
- * went, and how many of them are locked because storage is full.
+ * the square moved out of the bag, and why. A row says how many copies went,
+ * and how many of them are locked because storage is full.
  *
  * It asks nothing, so Continue, Escape, the pad's B and the frame's X all
  * close it. Focus opens parked on the heading (no ring), so a screen reader
@@ -33,7 +35,7 @@ export interface BagExtrasData {
             <h2 class="title" pmdDialogHeader tabindex="-1" data-lib-focus-target cdkFocusInitial [id]="headingId">
                 {{ t('story.bag.limit.moved.title') }}
             </h2>
-            <p class="intro">{{ t('story.bag.limit.moved.intro') }}</p>
+            <p class="intro">{{ intro }}</p>
             <ul class="extras" [attr.aria-labelledby]="headingId">
                 @for (row of rows; track row.itemId) {
                     <li class="extra">
@@ -117,7 +119,9 @@ export class BagExtrasDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly headingId = 'bag-extras-heading';
 
-    protected readonly rows = inject<BagExtrasData>(DIALOG_DATA).moved.map(({ itemId, qty, locked }) => ({
+    private readonly data = inject<BagExtrasData>(DIALOG_DATA);
+    protected readonly intro = this.t(this.data.why === 'set-out' ? 'story.bag.limit.moved.set-out' : 'story.bag.limit.moved.intro');
+    protected readonly rows = this.data.moved.map(({ itemId, qty, locked }) => ({
         itemId,
         text: this.t('story.bag.limit.moved.row', {
             item: itemNameText(itemId, (key, params) => this.t(key, params)),

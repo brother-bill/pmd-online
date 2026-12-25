@@ -4,13 +4,13 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../../../testing/en-pack';
 import { BagExtrasDialogComponent, type BagExtrasData } from './bag-extras-dialog.component';
 
-function render(moved: BagExtrasData['moved']) {
+function render(moved: BagExtrasData['moved'], why: BagExtrasData['why'] = 'slots') {
     const close = vi.fn();
     TestBed.configureTestingModule({
         imports: [BagExtrasDialogComponent],
         providers: [
             { provide: DialogRef, useValue: { close } },
-            { provide: DIALOG_DATA, useValue: { moved } satisfies BagExtrasData },
+            { provide: DIALOG_DATA, useValue: { moved, why } satisfies BagExtrasData },
             { provide: TranslationService, useValue: { instant: enInstant } },
         ],
     });
@@ -30,6 +30,14 @@ describe('BagExtrasDialogComponent', () => {
         expect(list.getAttribute('aria-labelledby')).toBe(heading.id);
         expect([...list.querySelectorAll('li')].map(words)).toEqual(['Reviver Seed ×89', 'Oran Berry ×4 3 locked: storage is full.']);
         expect(root.querySelector('.art')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it.each([
+        { why: 'slots', says: 'Your bag is out of slots. These are in storage now:' },
+        { why: 'set-out', says: 'Only one stack of each item goes into a dungeon. These are in storage now:' },
+    ] as const)('says why ($why)', ({ why, says }) => {
+        const { root } = render([{ itemId: 'reviver_seed', qty: 20, locked: 0 }], why);
+        expect(words(root.querySelector('.intro'))).toBe(says);
     });
 
     it('opens with focus parked on the heading, and Continue closes it', () => {

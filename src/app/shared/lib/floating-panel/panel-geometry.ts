@@ -1,10 +1,11 @@
 /**
- * The floating chat panel's geometry (#6128 items 1 and 2): between the
- * layout the player saved (`ChatLayout`, `chat-layout-prefs.ts`) and the
- * client px the panel is drawn at, and what a move or a resize does to it.
+ * A floating panel's geometry, the chat's (#6128 items 1 and 2) and the
+ * café's order slips': between the layout the player saved (`PanelLayout`)
+ * and the client px the panel is drawn at, and what a move or a resize does
+ * to it.
  *
  * Pure functions over plain rectangles, so specs hold them at every screen
- * shape without a browser. The widget reads the DOM (the viewport, its own
+ * shape without a browser. The panel's owner reads the DOM (the viewport, its own
  * `em`, the marked HUD pieces) and hands the numbers in.
  *
  * - The saved layout's `x` and `y` are 0..1 fractions of the room the panel
@@ -26,13 +27,13 @@
  *   (`collapsedDragRects`, #6941).
  */
 
-import type { ChatLayout } from '../../../../core/services/ui-settings/chat-layout-prefs';
-import { clamp01 } from '../../../../shared/lib/util/clamp';
+import { clamp01 } from '../util/clamp';
 import {
     placeFloatingPanel,
     safeViewport,
-} from '../../../../shared/lib/hud-obstacle/floating-panel-placement';
-import type { NoticeInsets, NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
+} from '../hud-obstacle/floating-panel-placement';
+import type { PanelLayout } from './panel-layout';
+import type { NoticeInsets, NoticeRect } from '../screen-notice/screen-notice-placement';
 
 /** A width and a height, px. */
 export interface PanelSize {
@@ -82,7 +83,7 @@ export function clampPanelRect(rect: NoticeRect, frame: PanelFrame): NoticeRect 
 }
 
 /** The saved layout in client px, held as `clampPanelRect` holds a drop. */
-export function layoutToRect(layout: ChatLayout, frame: PanelFrame): NoticeRect {
+export function layoutToRect(layout: PanelLayout, frame: PanelFrame): NoticeRect {
     const bounds = safeViewport(frame.viewport, frame.insets);
     const min = minWithin(frame, bounds);
     const w = clampInto(layout.widthEm * frame.emPx, min.width, width(bounds));
@@ -98,7 +99,7 @@ export function layoutToRect(layout: ChatLayout, frame: PanelFrame): NoticeRect 
  * the size in `em`. Rounded to four places, so a saved layout reads cleanly
  * and a round trip lands on the same px.
  */
-export function rectToLayout(rect: NoticeRect, frame: PanelFrame): ChatLayout {
+export function rectToLayout(rect: NoticeRect, frame: PanelFrame): PanelLayout {
     const bounds = safeViewport(frame.viewport, frame.insets);
     const held = clampPanelRect(rect, frame);
     const travelX = width(bounds) - width(held);
@@ -245,7 +246,7 @@ export interface FloatingSolveInput extends PanelFrame {
  * Where the floating panel is drawn: `placeFloatingPanel` over the saved
  * rectangle. Shrinks in place before it moves, and never under the minimum.
  */
-export function solveFloatingRect(layout: ChatLayout, input: FloatingSolveInput): NoticeRect {
+export function solveFloatingRect(layout: PanelLayout, input: FloatingSolveInput): NoticeRect {
     const preferred = layoutToRect(layout, input);
     return placeFloatingPanel({
         viewport: input.viewport,

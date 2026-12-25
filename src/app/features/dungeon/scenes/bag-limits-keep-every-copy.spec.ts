@@ -246,7 +246,7 @@ describe('bag limits on: the run bag', () => {
         expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 20 }, { itemKey: 'oran_berry', count: 12 }]);
     });
 
-    it('carries a home pile in as far as the slots go, and the rest never leaves home', async () => {
+    it('tops the run up to one stack from home, and the rest never leaves home', async () => {
         const home = new Map([[SEED, 99], ['power_band', 2]]);
         const save = {
             getBag: async () => [...home].map(([itemId, qty]) => ({ itemId, qty, stickyQty: 0 })),
@@ -256,11 +256,12 @@ describe('bag limits on: the run bag', () => {
             },
         };
         store.setBagCap(3);
-        resume(store, [{ itemKey: SEED, count: LIMIT }]);
+        resume(store, [{ itemKey: SEED, count: 4 }]);
         const moved = await carryBagIntoRun(save, store, true);
-        expect(moved).toEqual([{ itemId: SEED, qty: 2 * LIMIT, stickyQty: 0 }]);
-        expect(held(store, SEED)).toBe(3 * LIMIT);
-        expect(home.get(SEED)).toBe(99 - 2 * LIMIT);
+        // The Bands do not stack: both go in, as before
+        expect(moved).toEqual([{ itemId: SEED, qty: LIMIT - 4, stickyQty: 0 }, { itemId: 'power_band', qty: 2, stickyQty: 0 }]);
+        expect(held(store, SEED)).toBe(LIMIT);
+        expect(home).toEqual(new Map([[SEED, 99 - (LIMIT - 4)], ['power_band', 0]]));
     });
 
     it('lends the open mat a copy of the home bag, in stacks of the limit', async () => {

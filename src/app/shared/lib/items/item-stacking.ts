@@ -28,6 +28,8 @@ import { getItemDef } from '../../config/item-registry';
  * free slot is full (`bagSlotDepth` is the only place the two rules differ).
  * A bag may need more slots than it has, because it is older than the limits
  * (`splitDeepPiles`). It keeps every copy and takes nothing new until it fits.
+ * Setting out is the one other rule: the town bag puts at most one stack of
+ * each item in a run (`setOutExtras`).
  *
  * Storage does not read the bag's rules: `storage-pools.ts` counts for itself.
  */
@@ -248,6 +250,28 @@ export function bagOverflow(
         most.slots--;
     }
     return piles.filter(pile => pile.qty > 0).map(({ itemId, qty }) => ({ itemId, qty }));
+}
+
+/**
+ * What a team setting out leaves behind (doc 104 §7, owner 2026-12-25): the
+ * loose copies of each row past ONE stack of that item, counting what the run
+ * bag already holds (a resumed run's). Empty while limits are off.
+ *
+ * Only an item with a limit is held to a stack, so held items, TMs and
+ * everything else that does not stack all go in, as before. So do stuck
+ * copies: they are stuck to the bag, and storage cannot take them.
+ */
+export function setOutExtras(
+    rows: readonly SlotRow[],
+    inRun: readonly ItemStack[] = [],
+): { itemId: string; qty: number }[] {
+    return rows.flatMap(({ itemId, qty, stickyQty = 0 }) => {
+        const stack = activeBagLimit(itemId);
+        if (stack === undefined) return [];
+        const held = inRun.reduce((sum, s) => (s.itemKey === itemId && !s.sticky ? sum + s.count : sum), 0);
+        const extra = qty - stickyQty - Math.max(0, stack - held);
+        return extra > 0 ? [{ itemId, qty: Math.min(extra, qty - stickyQty) }] : [];
+    });
 }
 
 /** What `spendStacks` did: the layout after, and how many actually came off. */
