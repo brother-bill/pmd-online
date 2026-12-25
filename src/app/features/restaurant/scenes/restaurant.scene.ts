@@ -134,6 +134,7 @@ import { drawStationArt } from './stations/station-art';
 import { createStationsLayer } from './stations';
 import { createCustomersLayer } from './customers';
 import { createPlanningLayer } from './planning';
+import { TouchDeckService } from '../../../core/services/touch-device/touch-deck.service';
 import { RestaurantPlanningService } from '../services/restaurant-planning.service';
 import { needsTutorial, tutorialSetup, TUTORIAL_PITCH } from './tutorial/tutorial-shift';
 import { createTutorialLayer } from './tutorial/tutorial-layer';
@@ -447,6 +448,7 @@ export class RestaurantScene extends DistrictScene {
     private readonly wardrobeOwnership = inject(WardrobeOwnershipService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly planning = inject(RestaurantPlanningService);
+    private readonly deck = inject(TouchDeckService);
     private readonly kitchenSession = inject(RestaurantSessionService);
     /** Sprint (`INPUT_ACTIONS.SPRINT`), read as the walker reads it: the player's binding, held. */
     private readonly heldInput = inject(HeldInputService);
@@ -1834,6 +1836,7 @@ export class RestaurantScene extends DistrictScene {
         // Before the link is the room's: the pick the café had between services.
         this.songs?.serviceStarting();
         this.kitchen = kitchen;
+        this.deck.setEightDirections(true);
         if (this.autopilot) this.attachAutopilot();
         this.resetMoveFilter();
         this.serviceKey = serviceKey;
@@ -2610,6 +2613,7 @@ export class RestaurantScene extends DistrictScene {
         kitchen.stop();
         this.lastKitchen = kitchen;
         this.kitchen = undefined;
+        this.deck.setEightDirections(false);
         this.hud.clear();
         this.planning.clear();
         this.detachPlanning?.();
@@ -2965,6 +2969,7 @@ export class RestaurantScene extends DistrictScene {
         this.detachAutopilot = undefined;
         this.kitchen?.stop();
         this.kitchen = undefined;
+        this.deck.setEightDirections(false);
         this.chefTable?.destroy();
         this.chefTable = undefined;
         this.zosmaBoard?.destroy();

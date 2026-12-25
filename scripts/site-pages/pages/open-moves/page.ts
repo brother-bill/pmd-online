@@ -37,12 +37,12 @@
  * with no working ability) is `pokemon-<speciesSlug>`; the two lists cannot
  * share a body, since a collision's body holds two abilities that work.
  *
- * `openTopics()` is the list the per-move discussion tickets hang a
- * "Discuss" link on (#7235's (a) or (b)): one topic per move or ability
- * row, `move:<moveAnchor>` or `ability:<id>`, at most 64 characters
- * (api-time's `topicId` limit, `TOPIC_KEY_MAX`). A Pokémon row has no topic
- * of its own: what is open there is its abilities, which do. No link is
- * drawn yet.
+ * `openTopics()` is the list of what a row's "Discuss" link opens
+ * (`discussLink`, the last cell): one topic per move or ability row,
+ * `move:<moveAnchor>` or `ability:<id>`, at most 64 characters (api-time's
+ * `topicId` limit, `TOPIC_KEY_MAX`), and the spec holds the links drawn to
+ * exactly that list. A Pokémon row has no topic of its own: what is open
+ * there is its abilities, which do.
  *
  * Cost, measured 2026-12-20 on the fleet box (16 cores visible, load ~2.5):
  * `site:pages` over a production build took 32.4s with this page and 30.8s
@@ -74,6 +74,7 @@ import {
     type AbilityRow,
     type Holder,
 } from '../../../audit-ability-coverage.ts';
+import { DISCUSS_HEADING, discussLink } from '../../core/discuss-link.ts';
 import { html, join, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage } from '../../core/page.ts';
 import { speciesPath, speciesSlug, WIKI_CONTENTS_PATH, WIKI_TITLE_SUFFIX } from '../dungeons/wiki-data.ts';
@@ -361,6 +362,14 @@ function moveLink(name: string, site: SiteContext): Html {
     return facts ? site.link(moveHref(facts), name) : html`${name}`;
 }
 
+function moveDiscuss(move: { name: string }): Html {
+    return discussLink('move', moveAnchor(move.name), move.name);
+}
+
+function abilityDiscuss(row: OpenAbility): Html {
+    return discussLink('ability', abilityId(row.name), row.name);
+}
+
 function bulbapediaLink(name: string, url: string): Html {
     return html`<a href="${url}">${name} on Bulbapedia</a>`;
 }
@@ -378,7 +387,7 @@ function trackedCell(tracked: string): string {
     return tracked === NOT_TRACKED || tracked.startsWith('none (') ? tracked : `Tracked as ${tracked}`;
 }
 
-const MOVE_HEAD = html`<thead><tr><th scope="col">Move</th><th scope="col">What the game does today</th><th scope="col">Tracking</th><th scope="col">Mystery Dungeon reference</th></tr></thead>`;
+const MOVE_HEAD = html`<thead><tr><th scope="col">Move</th><th scope="col">What the game does today</th><th scope="col">Tracking</th><th scope="col">Mystery Dungeon reference</th><th scope="col">${DISCUSS_HEADING}</th></tr></thead>`;
 
 function gapTable(caption: string, moves: readonly OpenMove[], site: SiteContext): Html {
     return html`<table>
@@ -391,6 +400,7 @@ ${moves.map(
 <td>${gapsCell(move, gap => gap.gap)}</td>
 <td>${gapsCell(move, gap => trackedCell(gap.tracked))}</td>
 <td>${bulbapediaLink(move.name, move.bulbapedia)}</td>
+<td>${moveDiscuss(move)}</td>
 </tr>
 `,
 )}</tbody>
@@ -401,7 +411,7 @@ ${moves.map(
 function uncheckedTable(moves: readonly OpenMove[], site: SiteContext): Html {
     return html`<table>
 <caption>${UNCHECKED_HEADING}</caption>
-<thead><tr><th scope="col">Move</th><th scope="col">What the main series says it does</th><th scope="col">Tracking</th><th scope="col">Mystery Dungeon reference</th></tr></thead>
+<thead><tr><th scope="col">Move</th><th scope="col">What the main series says it does</th><th scope="col">Tracking</th><th scope="col">Mystery Dungeon reference</th><th scope="col">${DISCUSS_HEADING}</th></tr></thead>
 <tbody>
 ${moves.map(
     move => html`<tr id="${move.id}">
@@ -409,6 +419,7 @@ ${moves.map(
 <td>${move.dexSays}</td>
 <td>${trackedCell(move.tracked ?? NOT_TRACKED)}</td>
 <td>${bulbapediaLink(move.name, move.bulbapedia)}</td>
+<td>${moveDiscuss(move)}</td>
 </tr>
 `,
 )}</tbody>
@@ -420,13 +431,14 @@ function withheldTable(group: WithheldGroup, site: SiteContext): Html {
     return html`<h3 id="${group.id}">${group.reason}</h3>
 <table>
 <caption>Withheld moves: ${group.reason}</caption>
-<thead><tr><th scope="col">Move</th><th scope="col">What it does</th><th scope="col">Mystery Dungeon reference</th></tr></thead>
+<thead><tr><th scope="col">Move</th><th scope="col">What it does</th><th scope="col">Mystery Dungeon reference</th><th scope="col">${DISCUSS_HEADING}</th></tr></thead>
 <tbody>
 ${group.moves.map(
     move => html`<tr id="${move.id}">
 <th scope="row">${moveLink(move.name, site)}</th>
 <td>${move.description ?? 'No description yet.'}</td>
 <td>${bulbapediaLink(move.name, move.bulbapedia)}</td>
+<td>${moveDiscuss(move)}</td>
 </tr>
 `,
 )}</tbody>
@@ -442,7 +454,7 @@ function abilityTable(caption: string, detailHeading: string | null, rows: reado
     const tracked = rows.some(row => row.tracked !== undefined);
     return html`<table>
 <caption>${caption}</caption>
-<thead><tr><th scope="col">Ability</th><th scope="col">Held by</th>${detailHeading && html`<th scope="col">${detailHeading}</th>`}<th scope="col">Main-series effect</th>${tracked && html`<th scope="col">Tracking</th>`}</tr></thead>
+<thead><tr><th scope="col">Ability</th><th scope="col">Held by</th>${detailHeading && html`<th scope="col">${detailHeading}</th>`}<th scope="col">Main-series effect</th>${tracked && html`<th scope="col">Tracking</th>`}<th scope="col">${DISCUSS_HEADING}</th></tr></thead>
 <tbody>
 ${rows.map(
     row => html`<tr id="${row.id}">
@@ -451,7 +463,8 @@ ${rows.map(
 ${detailHeading && html`<td>${row.detail}</td>
 `}<td>${row.mainSeries}</td>
 ${tracked && html`<td>${trackedCell(row.tracked ?? NOT_TRACKED)}</td>
-`}</tr>
+`}<td>${abilityDiscuss(row)}</td>
+</tr>
 `,
 )}</tbody>
 </table>
@@ -461,13 +474,14 @@ ${tracked && html`<td>${trackedCell(row.tracked ?? NOT_TRACKED)}</td>
 function declinedTable(rows: readonly OpenAbility[]): Html {
     return html`<table>
 <caption>${DECLINED_HEADING}</caption>
-<thead><tr><th scope="col">Ability</th><th scope="col">Held by</th><th scope="col">Why it does nothing here</th></tr></thead>
+<thead><tr><th scope="col">Ability</th><th scope="col">Held by</th><th scope="col">Why it does nothing here</th><th scope="col">${DISCUSS_HEADING}</th></tr></thead>
 <tbody>
 ${rows.map(
     row => html`<tr id="${row.id}">
 <th scope="row">${row.name}</th>
 <td>${heldBy(row)}</td>
 <td>${row.detail}</td>
+<td>${abilityDiscuss(row)}</td>
 </tr>
 `,
 )}</tbody>
@@ -575,7 +589,7 @@ export async function pages(): Promise<SitePage[]> {
             description: 'The moves and abilities PMD Online does not yet play the way Pokémon Mystery Dungeon does, rebuilt from the game’s audits on every build.',
             h1: OPEN_MOVES_H1,
             parent: WIKI_CONTENTS_PATH,
-            hub: { label: OPEN_MOVES_H1, order: 80 },
+            hub: { label: OPEN_MOVES_H1 },
             body: site => openBody(data, site),
         },
     ];

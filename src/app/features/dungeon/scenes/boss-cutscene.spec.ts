@@ -51,6 +51,7 @@ describe('playBossIntro with a swapped leader', () => {
             trans,
             bossCutsceneCast({ original: ORIGINAL, current: CURRENT } as never, LEADER),
         );
+        const revealed: unknown[] = [];
         const said: StoryLine[] = [];
         const ctx = {
             director: noop(),
@@ -71,6 +72,7 @@ describe('playBossIntro with a swapped leader', () => {
                 return {};
             },
             spawnLoneBoss: async () => null,
+            bossRevealed: (lone: unknown) => void revealed.push({ lone, linesBefore: said.length }),
             placeGoldenChest: async () => null,
             awardMoney: () => undefined,
             walkAlliesTo: async () => undefined,
@@ -80,6 +82,8 @@ describe('playBossIntro with a swapped leader', () => {
 
         await playBossIntro(ctx);
 
+        // The guardian is announced once it is in view, before anybody speaks (doc 103 §2.4)
+        expect(revealed).toEqual([{ lone: null, linesBefore: 0 }]);
         const heroLines = said.filter(l => l.text.startsWith('story.guardian.intro.3'));
         expect(heroLines).toHaveLength(1);
         expect(heroLines[0].speaker).toEqual({ dexNo: 447, name: 'Riolu', emotion: 'Normal', species: 'Riolu', who: 'hero' });

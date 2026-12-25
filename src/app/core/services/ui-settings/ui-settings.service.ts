@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { computed, Injectable, signal } from '@angular/core';
 import {
     UI_SCALE_PREF_DEFAULT,
     clampUiScalePref,
@@ -19,6 +19,8 @@ import {
     type SnugHudFolds,
 } from './dungeon-hud-prefs';
 import { type ChatLayout, parseChatLayout } from './chat-layout-prefs';
+import { type FloatingPanelId, type PanelPrefs, type PanelPrefsMap, parsePanelPrefs } from './panel-prefs';
+import type { PanelLayout } from '../../../shared/lib/floating-panel/panel-layout';
 
 const STORAGE_KEY = 'pmd:ui-settings';
 const SETTINGS_VERSION = 1;
@@ -47,6 +49,8 @@ interface StoredSettings {
     chatUi?: ChatUi;
     /** Written only while set — see `chatLayout`. */
     chatLayout?: ChatLayout;
+    /** Written only while the player has moved, resized or folded one — see `panel`. */
+    panels?: PanelPrefsMap;
     /** Written only while Xbox — see `touchFaceLayout`. */
     touchFaceLayout?: TouchFaceLayout;
     /** Written only while D-pad — see `touchPad`. */
@@ -171,6 +175,7 @@ export class UiSettingsService {
     private readonly _quickSlotsInstant = signal(false);
     private readonly _chatUi = signal<ChatUi>(CHAT_UI_DEFAULT);
     private readonly _chatLayout = signal<ChatLayout | undefined>(undefined);
+    private readonly _panels = signal<PanelPrefsMap>({});
     private readonly _touchFaceLayout = signal<TouchFaceLayout>(TOUCH_FACE_LAYOUT_DEFAULT);
     private readonly _touchPad = signal<TouchPad>(TOUCH_PAD_DEFAULT);
     private readonly _warnFriendlyFire = signal(true);
@@ -264,6 +269,9 @@ export class UiSettingsService {
      */
     readonly chatLayout = this._chatLayout.asReadonly();
 
+    /** Has the player moved, resized or folded any floating panel but the chat (`panel-prefs.ts`)? */
+    readonly panelsChosen = computed(() => Object.keys(this._panels()).length > 0);
+
     /**
      * Where the touch deck puts A, B, X and Y (`TouchFaceLayout`): Nintendo,
      * the default, or Xbox. Positions only; every button keeps its letter
@@ -319,6 +327,7 @@ export class UiSettingsService {
                     this._chatUi.set(stored.chatUi);
                 }
                 this._chatLayout.set(parseChatLayout(stored.chatLayout));
+                this._panels.set(parsePanelPrefs(stored.panels));
                 if (isTouchFaceLayout(stored.touchFaceLayout)) {
                     this._touchFaceLayout.set(stored.touchFaceLayout);
                 }
@@ -408,6 +417,32 @@ export class UiSettingsService {
         this.persist();
     }
 
+    /** What the player chose for a floating panel; empty for its default place, whole. */
+    panel(id: FloatingPanelId): PanelPrefs {
+        return this._panels()[id] ?? {};
+    }
+
+    /** Remember a moved or resized panel; a malformed layout is ignored. */
+    setPanelLayout(id: FloatingPanelId, layout: PanelLayout): void {
+        this.setPanel(id, { ...this.panel(id), layout });
+    }
+
+    setPanelFolded(id: FloatingPanelId, folded: boolean): void {
+        const { layout } = this.panel(id);
+        this.setPanel(id, { ...(layout ? { layout } : {}), ...(folded ? { folded: true } : {}) });
+    }
+
+    /** Every floating panel but the chat back to its default place, whole. */
+    resetPanels(): void {
+        this._panels.set({});
+        this.persist();
+    }
+
+    private setPanel(id: FloatingPanelId, prefs: PanelPrefs): void {
+        this._panels.set(parsePanelPrefs({ ...this._panels(), [id]: prefs }));
+        this.persist();
+    }
+
     setTouchFaceLayout(value: TouchFaceLayout): void {
         if (!isTouchFaceLayout(value)) return;
         this._touchFaceLayout.set(value);
@@ -491,6 +526,7 @@ export class UiSettingsService {
                     ...(this._quickSlotsInstant() ? { quickSlotsInstant: true } : {}),
                     ...(this._chatUi() === CHAT_UI_DEFAULT ? {} : { chatUi: this._chatUi() }),
                     ...(this._chatLayout() ? { chatLayout: this._chatLayout() } : {}),
+                    ...(this.panelsChosen() ? { panels: this._panels() } : {}),
                     ...(this._touchFaceLayout() === TOUCH_FACE_LAYOUT_DEFAULT
                         ? {}
                         : { touchFaceLayout: this._touchFaceLayout() }),

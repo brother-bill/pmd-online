@@ -6,7 +6,7 @@ import { favoriteDungeonsOf, withFavoriteDungeon } from './favorite-dungeons';
 import { FREED_RECORDS_PRUNED_FLAG, dropOrphanRecords, orphanRecordKeys, withoutFreedRecords } from './freed-pokemon-records';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { AcquisitionSlotGrant, ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
-import { gameDayKey, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
+import { gameDayKey, hashString, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
 import { filter, from, map, switchMap, type Observable } from 'rxjs';
 import { tutorialSkipCompletedFlag, tutorialSkipInstanceFlag, tutorialSkipGrantId, tutorialSkipGrantOwner, type TutorialSkipSettlement, DatabaseService } from '../database/database.service';
@@ -23,6 +23,16 @@ import type {
     RosterOrigin,
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
+import { afterSplit, landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
+import { copiesReceived, hasReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
+import {
+    pitRestockHolds,
+    pitRestockReceipt,
+    runHoldsRestock,
+    type PitRestockHold,
+    type PitRestockRef,
+    type RestockItem,
+} from './pit-restock';
 import { giftMoneyFlag } from '../grant/gift-rules';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import type { PrizeSource, UnlockRunRef } from '@singularity/pmd-contracts';
@@ -88,7 +98,7 @@ import {
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
-import { rowsFit } from '../../../shared/lib/items/item-stacking';
+import { bagTakesDelivery, rowsFit } from '../../../shared/lib/items/item-stacking';
 import {
     balanceStorage,
     homeStorageCap,
@@ -103,7 +113,7 @@ import {
     type StoragePool,
     type StorageUsage,
 } from '../../../shared/lib/items/storage-pools';
-import { rankForRp } from '../../../shared/lib/rank/rank-engine';
+import { rankForRp, shopTheftRpPenalty } from '../../../shared/lib/rank/rank-engine';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import {
     OLD_GOLD_GIFT,
@@ -170,13 +180,34 @@ import type { ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
 import type { PmdLocalKind } from '../database/database.schema';
-import { blobSuspendedRuns, mergeSuspendedRuns, parkedRunItemsFlag, parkedRunMoneyFlag, suspendedRunKey } from './suspended-runs';
+import { lootRoundOf, rememberedLootRound, runLootFlag, runLootFlagPrefix, runLootKey } from './run-loot-round';
+import {
+    bagWayHome,
+    blobSuspendedRuns,
+    mergeSuspendedRuns,
+    parkedRunItemsFlag,
+    parkedRunMoneyFlag,
+    suspendedRunKey,
+    withBagHome,
+    withBagHomeward,
+    withoutBagReturn,
+    type BagWayHome,
+} from './suspended-runs';
 import { sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
 import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
 
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
+
+/** Where `SaveService.deliverToBag` put its copies. */
+export interface BagDelivery {
+    toBag: number;
+    /** Past what the bag takes: in storage, `locked` included. */
+    toStorage: number;
+    /** Of `toStorage`, the copies in the withdraw-only bin: storage was full. */
+    locked: number;
+}
 
 /** How `SaveService.importBlob` treats what the local save holds now. */
 /**
@@ -303,6 +334,24 @@ export interface BagRowInput {
     qty: number;
     stickyQty?: number;
 }
+
+/** Where a run's bag went as it came home, item by item. One item can be in all three. */
+export interface ReturnedLoot {
+    toBag: { itemId: string; qty: number }[];
+    toStorage: { itemId: string; qty: number }[];
+    owed: { itemId: string; qty: number }[];
+}
+
+/** What a finished run took from the save (`SaveService.payFinishedRun`), for the results screen. */
+interface RunCost {
+    /** The purse's share a collapse takes. */
+    moneyLost: number;
+    /** The rank points a theft cost. */
+    rpLost: number;
+}
+
+/** The parked row a bag comes home from. The seed matters only to a played run's (`settleRunBag`). */
+type ParkedBag = Pick<PmdRunState, 'dungeonId' | 'updatedAt' | 'inventory'> & Partial<Pick<PmdRunState, 'runSeed'>>;
 
 /**
  * One removal in a multi-item spend (`SaveService.spendItems`): `qty` copies
@@ -2672,10 +2721,15 @@ export class SaveService {
         return rankForRp(profile.rankPoints).bagSlots;
     }
 
-    /** Whether one more of this item fits under the rank's slot cap. */
-    async canAddToBag(itemId: string, qty = 1): Promise<boolean> {
+    /**
+     * Whether the bag takes this delivery under the rank's slot cap. With bag
+     * limits on, an item at its limit is still taken: `addToBag` sends the
+     * copies past it to storage (`bagTakesDelivery`). `whole` asks whether
+     * every copy fits in the bag itself, limit included.
+     */
+    async canAddToBag(itemId: string, qty = 1, opts: { whole?: boolean } = {}): Promise<boolean> {
         const [bag, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
-        return rowsFit(bag, itemId, qty, cap);
+        return (opts.whole ? rowsFit : bagTakesDelivery)(bag, itemId, qty, cap);
     }
 
     /**
@@ -2685,24 +2739,68 @@ export class SaveService {
      *
      * All-or-nothing: a partial add would leave the caller believing the
      * purchase failed while some of it landed.
+     *
+     * With bag limits on (doc 104 §7) neither form puts an item over its
+     * limit: the copies past it go to storage, and true means every copy is in
+     * one of the two (`deliverToBag` says how many went where).
      */
     async addToBag(itemId: string, qty = 1, opts: { enforceCap?: boolean } = {}): Promise<boolean> {
         return (await this.storageMutation(() => this.addToBagOwned(itemId, qty, opts))) ?? false;
     }
 
     private async addToBagOwned(itemId: string, qty: number, opts: { enforceCap?: boolean }): Promise<boolean> {
-        if (opts.enforceCap) {
-            const [bag, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
-            if (!rowsFit(bag, itemId, qty, cap)) return false;
+        if (opts.enforceCap && !(await this.canAddToBag(itemId, qty))) return false;
+        await this.deliverToBagOwned(itemId, qty);
+        return true;
+    }
+
+    /**
+     * Hand `qty` copies to the player, for a purchase, a parcel or an item
+     * coming back: what the bag has room for goes in it, the rest to storage,
+     * and to its locked bin when storage is full. Never refused and never less
+     * than `qty`. With bag limits off it all goes in the bag, whatever the cap,
+     * as `addToBag` without `enforceCap` always did.
+     *
+     * Two places are two writes, so such a delivery is recorded in the grant
+     * ledger first: if the tab dies in between, the next drain brings the rest.
+     * `deliveryId` is for a caller that may ask again after a reload: the same
+     * id is delivered once.
+     */
+    async deliverToBag(itemId: string, qty: number, deliveryId?: string): Promise<BagDelivery> {
+        return (await this.storageMutation(() => this.deliverToBagOwned(itemId, qty, deliveryId))) ??
+            { toBag: 0, toStorage: 0, locked: 0 };
+    }
+
+    private async deliverToBagOwned(itemId: string, qty: number, deliveryId?: string): Promise<BagDelivery> {
+        if (!BALANCE.bagLimits.enabled) {
+            await this.creditBag(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
         }
+        if (qty <= 0) return { toBag: 0, toStorage: 0, locked: 0 };
+        const space = await readGrantSpace(this);
+        const { toBag, toStorage, owed: locked } = splitGrant(space, itemId, qty, 'bag');
+        const past = toStorage + locked;
+        if (!deliveryId && (toBag === 0 || past === 0)) {
+            if (toBag > 0) await this.creditBag(itemId, toBag);
+            else await this.bankToStorageOwned(itemId, past);
+            return { toBag, toStorage: past, locked };
+        }
+        const id = deliveryId ?? `bag:${mintId()}`;
+        await this.grants.enqueueOwned({ id, itemId, qty, source: 'generic' }, () => true);
+        const split = await this.deliverGrantOwned(id, () => true, { to: 'bag', lockRest: true });
+        if (!split) return { toBag: 0, toStorage: 0, locked: 0 };
+        return { toBag: split.toBag, toStorage: qty - split.toBag, locked: split.locked };
+    }
+
+    /** Add copies to an item's bag row, creating it if absent. No cap or limit is read here. */
+    private async creditBag(itemId: string, qty: number): Promise<void> {
         const collections = await this.db.collections();
         const existing = await collections.pmdBag.findOne(itemId).exec();
         if (existing) {
             await existing.incrementalPatch({ qty: existing.qty + qty });
-            return true;
+            return;
         }
         await collections.pmdBag.insert({ itemId, qty });
-        return true;
     }
 
     /**
@@ -2827,15 +2925,18 @@ export class SaveService {
 
     // ─── Kangaskhan storage and home storage (doc 08 §4 / doc 09 §1 / doc 57) ───
 
-    async getStorage(): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean> }[]> {
+    /** `restocks`: each row also names what a Pit restock has out of it, for the cloud copy (`storageWithRestocksBack`). */
+    async getStorage(opts: { restocks?: boolean } = {}): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean>; restocks?: PitRestockHold[] }[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdStorage.find().exec();
         // An `egg` row is never a storage row (doc 91 §3.4): the Egg waits in
         // the Eggs tab, which is its record, and every door here sends it
         // there (`keepEggInStorage`). A row a door missed is listed nowhere
         // and counts against no limit.
-        return docs.filter(d => (d.qty > 0 || (d.lockedQty ?? 0) > 0) && !isEggItem(d.itemId)).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
-            ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}) }));
+        const out = (d: { tutorialSkipReceipts?: Record<string, boolean> }) => (opts.restocks ? pitRestockHolds(d.tutorialSkipReceipts) : []);
+        return docs.filter(d => (d.qty > 0 || (d.lockedQty ?? 0) > 0 || out(d).length > 0) && !isEggItem(d.itemId)).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
+            ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}),
+            ...(out(d).length > 0 ? { restocks: out(d) } : {}) }));
     }
 
     /**
@@ -2895,6 +2996,7 @@ export class SaveService {
     }
 
     private async normalizeStorageOverflowOwned(): Promise<void> {
+        await this.settlePitRestocksOwned();
         const collections = await this.db.collections();
         const [docs, caps] = await Promise.all([
             collections.pmdStorage.find().exec(),
@@ -3104,7 +3206,7 @@ export class SaveService {
                 if (!row || !owned()) return false;
                 let destination = row.destination;
                 if (!destination) {
-                    destination = await this.canAddToBag(good.itemId, qty) ? 'bag'
+                    destination = await this.canAddToBag(good.itemId, qty, { whole: true }) ? 'bag'
                         : (await this.storageRoom(good.itemId)) >= qty ? 'storage' : 'owed';
                     if (!owned()) return false;
                     destination = await this.db.planTutorialSkipItem(settlement.id, good.itemId, destination, owned) ?? undefined;
@@ -3126,26 +3228,136 @@ export class SaveService {
     /** Caller owns the save queue. Quantity/stickiness and the local receipt
      * are ONE destination-document commit, including the first insertion.
      * The tutorial skip's goods and a parked run's (`returnParkedItems`) both
-     * land through it, each under its own token in `tutorialSkipReceipts`.
-     * `lockedQty` is storage's over-cap bin. */
+     * land through it, each under its own token in `tutorialSkipReceipts`. */
     private async creditItemOnce(destination: 'bag' | 'storage', itemId: string, qty: number,
-        stickyQty: number, token: string, owned: () => boolean, lockedQty = 0): Promise<boolean> {
+        stickyQty: number, token: string, owned: () => boolean): Promise<boolean> {
         const collections = await this.db.collections();
         const collection = destination === 'bag' ? collections.pmdBag : collections.pmdStorage;
         const doc = await collection.findOne(itemId).exec();
         if (!owned()) return false;
         if (!doc) {
-            await collection.insert({ itemId, qty, ...(stickyQty ? { stickyQty } : {}), ...(lockedQty ? { lockedQty } : {}),
+            await collection.insert({ itemId, qty, ...(stickyQty ? { stickyQty } : {}),
                 tutorialSkipReceipts: { [token]: true } });
         } else {
             await doc.incrementalModify(current => !owned() || current.tutorialSkipReceipts?.[token] ? current : {
                 ...current, qty: current.qty + qty,
                 ...(destination === 'bag' ? { stickyQty: (current.stickyQty ?? 0) + stickyQty } : {}),
-                ...(lockedQty ? { lockedQty: (current.lockedQty ?? 0) + lockedQty } : {}),
                 tutorialSkipReceipts: { ...current.tutorialSkipReceipts, [token]: true },
             });
         }
         return owned();
+    }
+
+    /**
+     * Land what is left of one delivery, for a caller that holds the save
+     * queue. The copies in the bag and the copies in storage carry the same
+     * receipt, each in the write that adds them (`delivery-receipts.ts`), so a
+     * delivery that stopped between the two goes on from there: what the
+     * receipts say has landed is never added again.
+     *
+     * `to` is the order the two sides are asked in:
+     *
+     * - absent: the item's own (`splitGrant`).
+     * - `'bag'`: the bag, then storage.
+     * - `'storage'`: storage only.
+     *
+     * What has no room stays `owed`, or with `lockRest`, and always for
+     * `'storage'`, goes to storage's locked bin.
+     *
+     * Answers where all `qty` copies are now, an earlier pass's included, or
+     * null when the save was replaced under it.
+     */
+    private async deliverOnce(
+        space: GrantSpace,
+        delivery: { itemId: string; qty: number; receipt: string; to?: 'bag' | 'storage'; lockRest?: boolean },
+        owned: () => boolean,
+    ): Promise<(GrantSplit & { locked: number }) | null> {
+        const { itemId, qty, receipt, to } = delivery;
+        const { pmdBag, pmdStorage } = await this.db.collections();
+        const inBag = copiesReceived((await pmdBag.findOne(itemId).exec())?.tutorialSkipReceipts, receipt, qty);
+        const inStorage = copiesReceived((await pmdStorage.findOne(itemId).exec())?.tutorialSkipReceipts, receipt, qty);
+        const left = Math.max(0, qty - inBag - inStorage);
+        const banked = Math.min(left, storageRoomFor(space.storage, itemId, space.storageCaps));
+        const split = to === 'storage'
+            ? { toBag: 0, toStorage: banked, owed: left - banked }
+            : splitGrant(space, itemId, left, to);
+        const locked = delivery.lockRest || to === 'storage' || isEggItem(itemId) ? split.owed : 0;
+        if (split.toBag > 0 && !(await this.creditPart('bag', itemId, split.toBag, 0, receipt, qty, owned))) return null;
+        if (split.toStorage + locked > 0) {
+            if (isEggItem(itemId)) await this.keepEggInStorage();
+            else if (!(await this.creditPart('storage', itemId, split.toStorage, locked, receipt, qty, owned))) return null;
+        }
+        return {
+            toBag: inBag + split.toBag,
+            toStorage: inStorage + split.toStorage + locked,
+            owed: split.owed - locked,
+            locked,
+        };
+    }
+
+    /** One side of `deliverOnce`: the copies and the receipt that counts them, in one write. */
+    private async creditPart(
+        destination: 'bag' | 'storage',
+        itemId: string,
+        qty: number,
+        lockedQty: number,
+        receipt: string,
+        total: number,
+        owned: () => boolean,
+    ): Promise<boolean> {
+        const collections = await this.db.collections();
+        const collection = destination === 'bag' ? collections.pmdBag : collections.pmdStorage;
+        const doc = await collection.findOne(itemId).exec();
+        if (!owned()) return false;
+        const received = (book: Record<string, boolean> | undefined) =>
+            withCopiesReceived(book, receipt, copiesReceived(book, receipt, total) + qty + lockedQty, total);
+        if (!doc) {
+            await collection.insert({ itemId, qty, ...(lockedQty ? { lockedQty } : {}), tutorialSkipReceipts: received(undefined) });
+            return true;
+        }
+        let applied = false;
+        await doc.incrementalModify(current => {
+            applied = owned();
+            return !applied ? current : {
+                ...current,
+                qty: current.qty + qty,
+                ...(lockedQty ? { lockedQty: (current.lockedQty ?? 0) + lockedQty } : {}),
+                tutorialSkipReceipts: received(current.tutorialSkipReceipts),
+            };
+        });
+        return applied;
+    }
+
+    /**
+     * Deliver one owed grant with bag limits on: the bag up to its limit, the
+     * rest to storage, and what storage has no room for stays owed on the row
+     * (`leaveOwed`) for the make-room panel. Answers where the row's copies
+     * went, or null when there is nothing to deliver.
+     */
+    async deliverGrant(id: string, generation: number, active: () => boolean): Promise<GrantSplit | null> {
+        return this.db.withSaveMutation(generation, active, owned => this.deliverGrantOwned(id, owned));
+    }
+
+    /**
+     * The receipt names the row's present debt (`qty`), so once the row says
+     * less is owed, a receipt a dead tab left behind speaks for nothing.
+     */
+    private async deliverGrantOwned(
+        id: string,
+        owned: () => boolean,
+        opts: { to?: 'bag'; lockRest?: boolean } = {},
+    ): Promise<(GrantSplit & { locked: number }) | null> {
+        const row = await this.grants.get(id);
+        if (row?.status !== 'queued' || !owned()) return null;
+        const { itemId, qty } = row;
+        const receipt = `grant:${id}:${row.createdAt}:${qty}`;
+        const split = await this.deliverOnce(await readGrantSpace(this), { itemId, qty, receipt, ...opts }, owned);
+        if (!split || !owned()) return null;
+        const landed = landedAt(split);
+        if (landed) await this.grants.settle(id, landed);
+        else if (split.owed < qty) await this.grants.leaveOwed(id, split.owed);
+        await this.dropItemReceipts([itemId], receipt);
+        return split;
     }
 
     /** The queued row, not caller-supplied item/count, owns overflow delivery.
@@ -3158,7 +3370,7 @@ export class SaveService {
             if (!row || row.status === 'settled' || !owned()) return null;
             let destination = row.status === 'delivering' && (row.outcome === 'bag' || row.outcome === 'storage') ? row.outcome : null;
             if (!destination) {
-                destination = await this.canAddToBag(row.itemId, row.qty) ? 'bag'
+                destination = await this.canAddToBag(row.itemId, row.qty, { whole: true }) ? 'bag'
                     : (await this.storageRoom(row.itemId)) >= row.qty ? 'storage' : null;
                 if (!destination || !owned()) return null;
                 // Persist the chosen side before the atomic quantity+receipt.
@@ -3470,10 +3682,13 @@ export class SaveService {
      *
      * `runKey` makes the grant ids unique per expedition (a haul repeats;
      * a mission reward does not), so re-entering this for the same run
-     * cannot duplicate the haul.
+     * cannot owe the same loot twice. It names the run and not only its
+     * seed, which can be played again (`runLootKey`, `runLootRound`).
      *
      * Deliberately NOT the collapse / awaiting-rescue path: those still hold
      * or bank the haul, which is the anti-duplication rule.
+     *
+     * With bag limits on, one item can be in all three (`returnLootSplit`).
      *
      * Returns the split so the results screen can report it honestly.
      */
@@ -3481,11 +3696,8 @@ export class SaveService {
         inventory: BagRowInput[],
         runKey = 'run',
         isActive?: () => boolean,
-    ): Promise<{
-        toBag: { itemId: string; qty: number }[];
-        toStorage: { itemId: string; qty: number }[];
-        owed: { itemId: string; qty: number }[];
-    }> {
+    ): Promise<ReturnedLoot> {
+        if (BALANCE.bagLimits.enabled) return this.returnLootSplit(inventory, runKey, isActive);
         if (isActive) return this.returnLootIfOwned(inventory, runKey, isActive);
         const toBag: { itemId: string; qty: number }[] = [];
         const toStorage: { itemId: string; qty: number }[] = [];
@@ -3527,72 +3739,384 @@ export class SaveService {
     }
 
     /**
+     * `returnLootToBag` with bag limits on (doc 104 §7): each item fills the
+     * bag to its limit, the rest goes to storage, and what storage has no room
+     * for is owed. Bag first for every item, as with limits off.
+     *
+     * All of it lands under one receipt, so the same return asked for again
+     * after it stopped at any write goes on from there. The receipt names the
+     * goods as well as `runKey`, so a run resumed after its return stopped
+     * is not refused what it picked up since.
+     *
+     * Stuck copies stay in the bag over any limit, for the reason given there.
+     */
+    private async returnLootSplit(inventory: readonly BagRowInput[], runKey: string, isActive?: () => boolean) {
+        const split = { toBag: [] as { itemId: string; qty: number }[],
+            toStorage: [] as { itemId: string; qty: number }[], owed: [] as { itemId: string; qty: number }[] };
+        const goods = new Map<string, { loose: number; stuck: number }>();
+        for (const row of inventory) {
+            if (row.qty <= 0) continue;
+            const stuck = Math.max(0, Math.min(row.stickyQty ?? 0, row.qty));
+            const sum = goods.get(row.itemId) ?? { loose: 0, stuck: 0 };
+            goods.set(row.itemId, { loose: sum.loose + row.qty - stuck, stuck: sum.stuck + stuck });
+        }
+        const receipt = `loot:${runKey}:${hashString(JSON.stringify([...goods])).toString(36)}`;
+        const write = async (owned: () => boolean): Promise<typeof split> => {
+            if (!(await this.returnIsClosed([...goods.keys()], receipt))) {
+                let space = await readGrantSpace(this);
+                for (const [itemId, { loose, stuck }] of goods) {
+                    if (stuck > 0) {
+                        if (!(await this.creditItemOnce('bag', itemId, stuck, stuck, `${receipt}:stuck`, owned))) return split;
+                        space = await readGrantSpace(this);
+                    }
+                    const landed = loose > 0
+                        ? await this.returnItemOwned(space, { itemId, qty: loose, receipt, to: 'bag' }, `${receipt}:${itemId}`, owned)
+                        : { toBag: 0, toStorage: 0, owed: 0 };
+                    if (!landed) return split;
+                    if (landed.toBag + stuck > 0) split.toBag.push({ itemId, qty: landed.toBag + stuck });
+                    if (landed.toStorage > 0) split.toStorage.push({ itemId, qty: landed.toStorage });
+                    if (landed.owed > 0) split.owed.push({ itemId, qty: landed.owed });
+                    space = afterSplit(space, itemId, landed);
+                }
+            }
+            if (owned()) await this.closeReturn([...goods.keys()], receipt);
+            return split;
+        };
+        if (!isActive) return (await this.storageMutation(() => write(() => true))) ?? split;
+        const owner = this.captureReturnOwnership(isActive);
+        return (await this.db.withSaveMutation(owner.generation, owner.active, write)) ?? split;
+    }
+
+    /**
+     * One item of a run's bag coming home, for a caller that holds the save
+     * queue: `deliverOnce`, then the grant ledger for what has no room. The
+     * ledger row is the last write, so finding it means the item is done.
+     * Null when the save was replaced under it.
+     */
+    private async returnItemOwned(
+        space: GrantSpace,
+        delivery: { itemId: string; qty: number; receipt: string; to: 'bag' | 'storage' },
+        grantId: string,
+        owned: () => boolean,
+    ): Promise<GrantSplit | null> {
+        const { itemId } = delivery;
+        // With limits off a banked return never looked at the ledger, and still does not
+        const mayOwe = BALANCE.bagLimits.enabled || delivery.to === 'bag';
+        const waiting = mayOwe ? await this.grants.get(grantId) : null;
+        if (waiting) return { toBag: 0, toStorage: 0, owed: waiting.status === 'settled' ? 0 : waiting.qty };
+        const split = await this.deliverOnce(space, delivery, owned);
+        if (!split) return null;
+        if (split.owed > 0) await this.grants.enqueueOwned({ id: grantId, itemId, qty: split.owed, source: 'loot' }, owned);
+        return owned() ? split : null;
+    }
+
+    /**
      * Bring a parked run's bag home, once per parked row, when the run ends
      * from town or is replaced. Stuck copies come home free.
      *
      * - `'bag'` splits it as `returnLootToBag` does: the home bag under its
-     *   cap, then storage under its limit, then the grant ledger.
+     *   cap, then storage under its limit, then the grant ledger. With bag
+     *   limits on, one item can be in all three.
      * - `'storage'` banks it as `bankToStorage` does: what storage has no
      *   room for waits in the locked bin.
      *
-     * Each item's receipt lands in the same write as its copies, so a return
-     * that stopped part way goes on from where it stopped, whichever way the
-     * run ends next. Once all of it is home a story flag of the same name
+     * The row is marked before the first copy moves (`bagHomewardFlag`), so
+     * a return that stopped part way is finished and never resumed
+     * (`finishBagReturns`). Each item's receipt lands in the same write as its
+     * copies, so it goes on from where it stopped, whichever way the run ends
+     * next. Once all of it is home a story flag of the receipt's name
      * (`parkedRunItemsFlag`) says so, which the cloud save carries, and a
      * retry after the row's delete failed finds it and adds nothing.
      */
-    async returnParkedItems(
-        state: Pick<PmdRunState, 'dungeonId' | 'updatedAt' | 'inventory'>,
-        to: 'bag' | 'storage',
-    ): Promise<void> {
-        const goods = new Map<string, number>();
-        for (const { itemKey, count } of state.inventory) {
-            if (count > 0) goods.set(itemKey, (goods.get(itemKey) ?? 0) + count);
-        }
-        if (goods.size === 0) return;
-        const receipt = parkedRunItemsFlag(state);
+    async returnParkedItems(state: ParkedBag, to: 'bag' | 'storage'): Promise<void> {
+        if (!state.inventory.some(stack => stack.count > 0)) return;
+        await this.storageMutation(() => this.bringBagHome(state, { to, round: null }));
+    }
+
+    /**
+     * A run played to its end hands its bag over: `'bag'` for a live exit,
+     * `'storage'` for what a collapse left (both as in `returnParkedItems`).
+     *
+     * The parked row is what a reload would resume, so it becomes the return
+     * itself before any copy moves: the bag as it comes home, under a mark
+     * that it is on its way. The page can then die at any write. Before the
+     * row is written the run is still the one last saved, with nothing of it
+     * home; after, `finishBagReturns` brings home exactly what is missing.
+     *
+     * `round` names the run on its seed, for what has no room
+     * (`runLootRound`). `pay` is what the run earned: its Poké, and the value
+     * of what it stole, which costs rank points. It rides in the same row, so
+     * it is settled once too (`payFinishedRun`). Answers where every copy
+     * went, and what the run cost.
+     */
+    async settleRunBag(
+        run: Pick<PmdRunState, 'dungeonId' | 'runSeed' | 'floorNumber' | 'belly'>,
+        inventory: readonly BagRowInput[],
+        way: { to: 'bag' | 'storage'; round: number; pay?: { money: number; stolenValue: number } },
+    ): Promise<ReturnedLoot & RunCost> {
+        const split = await this.storageMutation(async () => {
+            // An earlier run's return, still waiting under this id, is not written over
+            for (const row of await this.homewardRuns(run.dungeonId)) await this.finishBagReturn(row);
+            const parked = await this.db.getRunState(run.dungeonId);
+            const { dungeonId, runSeed, floorNumber, belly } = run;
+            const row: PmdRunState = {
+                ...(parked?.runSeed === runSeed ? parked : {}),
+                ...(parked?.walletAtCollapse
+                    ? { walletAtCollapse: parked.walletAtCollapse, collapseSettlementId: parked.collapseSettlementId } : {}),
+                id: dungeonId, dungeonId, runSeed, floorNumber, belly,
+                inventory: inventory.flatMap(({ itemId, qty, stickyQty }) => {
+                    const stuck = Math.max(0, Math.min(stickyQty ?? 0, qty));
+                    return [
+                        ...(stuck > 0 ? [{ itemKey: itemId, count: stuck, sticky: true }] : []),
+                        ...(qty > stuck ? [{ itemKey: itemId, count: qty - stuck }] : []),
+                    ];
+                }),
+                status: 'active',
+                money: way.pay?.money ?? 0,
+                shopTheftValue: way.pay?.stolenValue ?? 0,
+                // Never the parked row's own stamp, which the mark would then speak for
+                updatedAt: new Date(Math.max(Date.now(), parked ? (Date.parse(parked.updatedAt) || 0) + 1 : 0)).toISOString(),
+            };
+            await this.mutateProfile(({ storyFlags }) => ({ patch: { storyFlags: withBagHomeward(storyFlags, row, way) }, result: null }));
+            await this.db.writeSettlingRun(row);
+            return this.finishBagReturn(row);
+        });
+        return split ?? { toBag: [], toStorage: [], owed: [], moneyLost: 0, rpLost: 0 };
+    }
+
+    /**
+     * Finish every bag that was on its way home when the page died, and
+     * delete its row: before town offers the parked runs, before a dungeon
+     * entry writes over one, and before a cloud save is built. `dungeonId`
+     * asks about one activity. Resolves whether there was one; rejects when
+     * one could not be finished, which leaves it for the next call.
+     */
+    async finishBagReturns(dungeonId?: string): Promise<boolean> {
+        if ((await this.homewardRuns(dungeonId)).length === 0) return false;
+        // One still being settled in this tab has finished by the time this has the queue
         await this.storageMutation(async () => {
-            if (!(await this.getStoryFlag(receipt))) {
-                for (const [itemId, qty] of goods) {
-                    await this.returnParkedItemOwned(itemId, qty, to, receipt, `loot:${suspendedRunKey(state)}:${itemId}`);
-                }
-                await this.setStoryFlag(receipt);
+            for (const row of await this.homewardRuns(dungeonId)) await this.finishBagReturn(row);
+        });
+        return true;
+    }
+
+    /** The parked rows whose bag is on its way home (`bagWayHome`). */
+    private async homewardRuns(dungeonId?: string): Promise<PmdRunState[]> {
+        const rows = (await this.db.listRunStates()).filter(row => dungeonId === undefined || row.dungeonId === dungeonId);
+        if (rows.length === 0) return [];
+        const { storyFlags } = await this.getProfile();
+        return rows.filter(row => bagWayHome(storyFlags, row) !== null);
+    }
+
+    /** What is left of one row's return, then the row; the caller holds the save queue. */
+    private async finishBagReturn(row: PmdRunState): Promise<ReturnedLoot & RunCost> {
+        const way = bagWayHome((await this.getProfile()).storyFlags, row) ?? { to: 'bag', round: null };
+        const cost = way.round === null ? { moneyLost: 0, rpLost: 0 } : await this.payFinishedRun(row, way.to === 'storage');
+        const split = await this.bringBagHome(row, way);
+        await this.creditParkedRunMoney(row);
+        await this.db.clearRunState(row.dungeonId);
+        if (way.round !== null) {
+            await this.mutateProfile(({ storyFlags }) => ({ patch: { storyFlags: withoutBagReturn(storyFlags, row) }, result: null }));
+        }
+        return { ...split, ...cost };
+    }
+
+    /**
+     * What a run played to its end pays and costs, from its settling row
+     * (`settleRunBag`): its Poké, the rank points of a theft, and on a
+     * collapse the purse's share (doc 03 §4). ONE profile commit holds all of
+     * it and the receipt (`parkedRunMoneyFlag`), which goes with the row's
+     * other marks. An SOS wallet still in the row is `creditParkedRunMoney`'s.
+     */
+    private payFinishedRun(row: PmdRunState, collapsed: boolean): Promise<RunCost> {
+        const receipt = parkedRunMoneyFlag(row);
+        const earned = Math.max(0, row.money ?? 0);
+        return this.mutateProfile(current => {
+            const moneyLost = collapsed ? Math.floor(current.money * BALANCE.collapseMoneyLossPct) : 0;
+            const { rpLost, patch } = rankPointsDocked(current, shopTheftRpPenalty(row.shopTheftValue ?? 0));
+            if (current.storyFlags[receipt] === true || (earned === 0 && moneyLost === 0 && rpLost === 0)) {
+                return { patch: {}, result: { moneyLost: 0, rpLost: 0 } };
             }
-            await this.dropItemReceipts([...goods.keys()], receipt);
+            return {
+                patch: {
+                    ...patch,
+                    money: current.money - moneyLost + earned,
+                    storyFlags: { ...current.storyFlags, ...patch.storyFlags, [receipt]: true },
+                },
+                result: { moneyLost, rpLost },
+            };
         });
     }
 
-    /** One item of `returnParkedItems`; the caller holds the save queue. */
-    private async returnParkedItemOwned(
-        itemId: string,
-        qty: number,
-        to: 'bag' | 'storage',
-        receipt: string,
-        grantId: string,
-    ): Promise<void> {
-        const { pmdBag, pmdStorage } = await this.db.collections();
-        // Every place is asked, not only the one it would go to now: room may
-        // have opened or closed since the pass that stopped.
-        for (const collection of [pmdBag, pmdStorage]) {
-            if ((await collection.findOne(itemId).exec())?.tutorialSkipReceipts?.[receipt]) return;
+    /** Every copy of a parked row's bag, each once; the caller holds the save queue. */
+    private async bringBagHome(state: ParkedBag, asked: BagWayHome): Promise<ReturnedLoot> {
+        const split: ReturnedLoot = { toBag: [], toStorage: [], owed: [] };
+        const { storyFlags } = await this.getProfile();
+        const begun = bagWayHome(storyFlags, state);
+        // How it is owed was settled when it set out; where it goes is the latest answer
+        const round = begun ? begun.round : asked.round;
+        const goods = new Map<string, { loose: number; stuck: number }>();
+        for (const { itemKey, count, sticky } of state.inventory) {
+            if (count <= 0) continue;
+            const sum = goods.get(itemKey) ?? { loose: 0, stuck: 0 };
+            // A run ended from town frees its stuck copies; a played one says itself what is stuck
+            if (sticky && round !== null) sum.stuck += count;
+            else sum.loose += count;
+            goods.set(itemKey, sum);
         }
-        if (to === 'bag') {
-            if (await this.grants.get(grantId)) return;
-            if (await this.canAddToBag(itemId, qty)) {
-                await this.creditItemOnce('bag', itemId, qty, 0, receipt, () => true);
-                return;
+        const receipt = parkedRunItemsFlag(state);
+        if (storyFlags[receipt] !== true) {
+            if (!begun) {
+                await this.mutateProfile(current => ({
+                    patch: { storyFlags: withBagHomeward(current.storyFlags, state, asked) }, result: null,
+                }));
             }
+            const owedAs = round === null ? suspendedRunKey(state) : runLootKey(state.dungeonId, state.runSeed ?? 0, round);
+            let space = await readGrantSpace(this);
+            for (const [itemId, { loose, stuck }] of goods) {
+                if (stuck > 0) {
+                    await this.creditItemOnce('bag', itemId, stuck, stuck, `${receipt}:stuck`, () => true);
+                    space = await readGrantSpace(this);
+                }
+                const landed = loose > 0
+                    ? await this.returnItemOwned(space, { itemId, qty: loose, receipt, to: asked.to }, `loot:${owedAs}:${itemId}`, () => true)
+                    : { toBag: 0, toStorage: 0, owed: 0 };
+                if (!landed) continue;
+                space = afterSplit(space, itemId, landed);
+                if (landed.toBag + stuck > 0) split.toBag.push({ itemId, qty: landed.toBag + stuck });
+                if (landed.toStorage > 0) split.toStorage.push({ itemId, qty: landed.toStorage });
+                if (landed.owed > 0) split.owed.push({ itemId, qty: landed.owed });
+            }
+            await this.mutateProfile(current => ({ patch: { storyFlags: withBagHome(current.storyFlags, state) }, result: null }));
         }
-        if (isEggItem(itemId)) {
-            await this.keepEggInStorage();
-            return;
+        await this.dropItemReceipts([...goods.keys()], receipt);
+        await this.dropItemReceipts([...goods.keys()], `${receipt}:stuck`);
+        return split;
+    }
+
+    /**
+     * Which run of this save on `runSeed` is being entered (`run-loot-round.ts`),
+     * for the receipts of the loot it will owe.
+     *
+     * `savedAt` is null for a fresh entry: a run after every one the save has
+     * a receipt of. A resume passes its parked row's `updatedAt` and gets the
+     * round its entry settled. Without one remembered (parked by a build from
+     * before rounds, or its flags replaced by a restore), a row owed before
+     * that save is an earlier run's, and one owed since is this run's own,
+     * from a return the page died in.
+     */
+    async runLootRound(run: { activityId: string; runSeed: number; savedAt: string | null }): Promise<number> {
+        const { activityId, runSeed, savedAt } = run;
+        if (savedAt !== null) {
+            const remembered = rememberedLootRound((await this.getProfile()).storyFlags, activityId, runSeed);
+            if (remembered !== null) return remembered;
         }
-        const fits = Math.max(0, Math.min(qty, await this.storageRoom(itemId)));
-        if (to === 'bag' && fits < qty) {
-            await this.grants.enqueueOwned({ id: grantId, itemId, qty, source: 'loot' }, () => true);
-            return;
+        const owed = (await this.grants.all()).filter(row => lootRoundOf(row.id, runSeed) !== null);
+        const earlier = owed.filter(row => savedAt === null || row.createdAt < savedAt).map(row => row.id);
+        if (savedAt === null) {
+            // A return that stopped before it owed anything left its receipts on the item rows
+            const { pmdBag, pmdStorage } = await this.db.collections();
+            const rows = [...(await pmdBag.find().exec()), ...(await pmdStorage.find().exec())];
+            earlier.push(...rows.flatMap(row => Object.keys(row.tutorialSkipReceipts ?? {})));
         }
-        await this.creditItemOnce('storage', itemId, fits, 0, receipt, () => true, qty - fits);
+        const round = 1 + Math.max(0, ...earlier.map(id => lootRoundOf(id, runSeed) ?? 0));
+        const flag = owed.length > 0 || round > 1 ? runLootFlag(activityId, runSeed, round) : null;
+        await this.mutateProfile(current => {
+            const stale = Object.keys(current.storyFlags).filter(key => key.startsWith(runLootFlagPrefix(activityId)) && key !== flag);
+            if (stale.length === 0 && (flag === null || current.storyFlags[flag] === true)) return { patch: {}, result: null };
+            const storyFlags = { ...current.storyFlags, ...(flag === null ? {} : { [flag]: true }) };
+            for (const key of stale) delete storyFlags[key];
+            return { patch: { storyFlags }, result: null };
+        });
+        return round;
+    }
+
+    /**
+     * The first half of a Pit restock (doc 104 §6): take `picks` out of the
+     * player's own storage, each item's receipt in the write that takes it.
+     * The copies are the run's once the parked row says so
+     * (`save/pit-restock.ts`); the caller writes that row next and then asks
+     * `settlePitRestock`, whatever happened.
+     *
+     * Answers what came out, which is less than asked for when storage holds
+     * less. Locked copies stay. Null when nothing was taken because this
+     * restock is used or already under way, or the save was replaced.
+     */
+    async takeForPitRestock(ref: PitRestockRef, picks: readonly RestockItem[]): Promise<RestockItem[] | null> {
+        const receipt = pitRestockReceipt(ref);
+        return this.storageMutation(async () => {
+            // What an earlier try left out of storage goes back first
+            await this.settlePitRestocksOwned();
+            const { pmdStorage, pmdRunState } = await this.db.collections();
+            if (this.liveRestocks.has(receipt)) return null;
+            if (runHoldsRestock(await pmdRunState.find().exec(), ref)) return null;
+            this.liveRestocks.add(receipt);
+            const taken: RestockItem[] = [];
+            for (const { itemId, qty } of picks) {
+                const doc = await pmdStorage.findOne(itemId).exec();
+                if (!doc || isEggItem(itemId)) continue;
+                let out = 0;
+                await doc.incrementalModify(current => {
+                    out = Math.max(0, Math.min(Math.floor(qty), current.qty));
+                    if (out === 0) return current;
+                    const before = copiesReceived(current.tutorialSkipReceipts, receipt, 0);
+                    return {
+                        ...current,
+                        qty: current.qty - out,
+                        // No total: a hold is always counted, never "all of it"
+                        tutorialSkipReceipts: withCopiesReceived(current.tutorialSkipReceipts, receipt, before + out, Infinity),
+                    };
+                });
+                if (out > 0) taken.push({ itemId, qty: out });
+            }
+            return taken;
+        });
+    }
+
+    /**
+     * End a restock `takeForPitRestock` began. `'joined'`: the parked run holds
+     * the items, and the receipts are dropped. `'returned'`: it does not, and
+     * the items are back in storage. Null when the save was replaced under it.
+     */
+    async settlePitRestock(ref: PitRestockRef): Promise<'joined' | 'returned' | null> {
+        this.liveRestocks.delete(pitRestockReceipt(ref));
+        return this.storageMutation(async () => {
+            const { pmdRunState } = await this.db.collections();
+            const joined = runHoldsRestock(await pmdRunState.find().exec(), ref);
+            await this.settlePitRestocksOwned();
+            return joined ? ('joined' as const) : ('returned' as const);
+        });
+    }
+
+    /** Restocks this page is in the middle of: a sweep must not hand their items back. */
+    private readonly liveRestocks = new Set<string>();
+
+    /**
+     * Settle every restock a closed tab left half done; the caller holds the
+     * save queue. Runs with the storage rebalance (so on the way into town)
+     * and before a new restock. The copies and their receipt go in one write,
+     * so a sweep that stops goes on from there.
+     */
+    private async settlePitRestocksOwned(): Promise<void> {
+        const { pmdStorage, pmdRunState } = await this.db.collections();
+        const ended = (book: Record<string, boolean> | undefined) =>
+            pitRestockHolds(book).filter(hold => !this.liveRestocks.has(pitRestockReceipt(hold)));
+        const docs = (await pmdStorage.find().exec()).filter(doc => ended(doc.tutorialSkipReceipts).length > 0);
+        if (docs.length === 0) return;
+        const runs = await pmdRunState.find().exec();
+        for (const doc of docs) {
+            await doc.incrementalModify(current => {
+                const holds = ended(current.tutorialSkipReceipts);
+                return {
+                    ...current,
+                    qty: holds.reduce((qty, hold) => (runHoldsRestock(runs, hold) ? qty : qty + hold.qty), current.qty),
+                    tutorialSkipReceipts: holds.reduce<Record<string, boolean>>(
+                        (book, hold) => withoutReceipt(book, pitRestockReceipt(hold)),
+                        current.tutorialSkipReceipts ?? {},
+                    ),
+                };
+            });
+        }
     }
 
     /** Take a settled receipt off the item rows that carry it; the caller holds the save queue. */
@@ -3601,13 +4125,54 @@ export class SaveService {
         for (const collection of [pmdBag, pmdStorage]) {
             for (const itemId of itemIds) {
                 const doc = await collection.findOne(itemId).exec();
-                if (!doc?.tutorialSkipReceipts?.[receipt]) continue;
-                await doc.incrementalModify(current => {
-                    const receipts = { ...current.tutorialSkipReceipts };
-                    delete receipts[receipt];
-                    return { ...current, tutorialSkipReceipts: receipts };
-                });
+                if (!hasReceipt(doc?.tutorialSkipReceipts, receipt)) continue;
+                await doc?.incrementalModify(current =>
+                    ({ ...current, tutorialSkipReceipts: withoutReceipt(current.tutorialSkipReceipts, receipt) }));
             }
+        }
+    }
+
+    /** Is every copy of this return (`returnLootSplit`) home, with only its receipts left to drop? */
+    private async returnIsClosed(itemIds: readonly string[], receipt: string): Promise<boolean> {
+        const { pmdBag, pmdStorage } = await this.db.collections();
+        for (const collection of [pmdBag, pmdStorage]) {
+            for (const itemId of itemIds) {
+                if ((await collection.findOne(itemId).exec())?.tutorialSkipReceipts?.[`${receipt}:closed`]) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Drop a finished return's receipts. They go one row at a time, so one row
+     * says "closed" first and is cleared last: a stop half way through is never
+     * read as a return with those items still to come.
+     */
+    private async closeReturn(itemIds: readonly string[], receipt: string): Promise<void> {
+        const { pmdBag, pmdStorage } = await this.db.collections();
+        const closed = `${receipt}:closed`;
+        const mine = (book: Record<string, boolean> | undefined): boolean =>
+            !!book?.[closed] || !!book?.[`${receipt}:stuck`] || hasReceipt(book, receipt);
+        const rows: { collection: typeof pmdBag | typeof pmdStorage; itemId: string; closed: boolean }[] = [];
+        for (const collection of [pmdBag, pmdStorage]) {
+            for (const itemId of itemIds) {
+                const book = (await collection.findOne(itemId).exec())?.tutorialSkipReceipts;
+                if (mine(book)) rows.push({ collection, itemId, closed: !!book?.[closed] });
+            }
+        }
+        const edit = async (row: (typeof rows)[number], change: (book: Record<string, boolean>) => Record<string, boolean>) => {
+            const doc = await row.collection.findOne(row.itemId).exec();
+            await doc?.incrementalModify(current => ({ ...current, tutorialSkipReceipts: change({ ...current.tutorialSkipReceipts }) }));
+        };
+        const last = rows.find(row => row.closed) ?? rows.at(-1);
+        if (!last) return;
+        if (rows.length > 1 && !last.closed) await edit(last, book => ({ ...book, [closed]: true }));
+        for (const row of [...rows.filter(other => other !== last), last]) {
+            await edit(row, book => {
+                delete book[closed];
+                delete book[`${receipt}:stuck`];
+                return withoutReceipt(book, receipt);
+            });
         }
     }
 
@@ -4347,16 +4912,8 @@ export class SaveService {
     async penalizeRp(amount: number): Promise<number> {
         if (amount <= 0) return 0;
         return this.mutateProfile(current => {
-            const lost = Math.min(current.rankPoints, Math.floor(amount));
-            if (lost <= 0) return { patch: {}, result: 0 };
-            const held = unrecordedHeldTierFlags(current.rankPoints, current.storyFlags);
-            return {
-                patch: {
-                    rankPoints: current.rankPoints - lost,
-                    ...(Object.keys(held).length > 0 ? { storyFlags: { ...current.storyFlags, ...held } } : {}),
-                },
-                result: lost,
-            };
+            const { rpLost, patch } = rankPointsDocked(current, amount);
+            return { patch, result: rpLost };
         });
     }
 
@@ -5003,6 +5560,11 @@ export class SaveService {
         switch (payload.kind) {
             case 'item': {
                 const { itemId, qty } = payload;
+                if (BALANCE.bagLimits.enabled) {
+                    // Up to the item's limit in the bag, the rest in storage (doc 104 §7)
+                    const { toBag, toStorage } = await this.deliverToBag(itemId, qty, `vault-withdrawal:${id}`);
+                    return { applied: true, kind: 'item', itemId, toBag, toStorage };
+                }
                 const toBag = (await this.addToBag(itemId, qty, { enforceCap: true })) ? qty : 0;
                 if (toBag === 0) {
                     // Bag is out of stack slots — the delivery waits in the
@@ -5129,6 +5691,23 @@ export class SaveService {
 /** The story flag an owed payment leaves in the profile while its ledger row still stands (`creditOwedPoke`). */
 export function owedPokeFlag(id: string): string {
     return `owed.poke.${id}`;
+}
+
+/** Rank points taken off a team, never below none, with every tier it held recorded as paid (`SaveService.penalizeRp`). */
+function rankPointsDocked(
+    current: PmdProfile,
+    amount: number,
+): { rpLost: number; patch: Partial<Pick<PmdProfile, 'rankPoints' | 'storyFlags'>> } {
+    const rpLost = Math.min(current.rankPoints, Math.floor(amount));
+    if (rpLost <= 0) return { rpLost: 0, patch: {} };
+    const held = unrecordedHeldTierFlags(current.rankPoints, current.storyFlags);
+    return {
+        rpLost,
+        patch: {
+            rankPoints: current.rankPoints - rpLost,
+            ...(Object.keys(held).length > 0 ? { storyFlags: { ...current.storyFlags, ...held } } : {}),
+        },
+    };
 }
 
 /** What a pay-once claim's profile commit hands `finishRankAward`. */

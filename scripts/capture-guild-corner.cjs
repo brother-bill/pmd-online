@@ -14,9 +14,13 @@
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-guild-corner.cjs
  *
+ * `--homes` takes idea 6 instead: the banner's walk-up naming the home of the
+ * week, and the Guild's card it opens, with the open homes. api-time has no
+ * route for those yet, so the stub is the only thing that answers it.
+ *
  * Options: --base <url> (default http://localhost:4201), --out <dir>
- * (default docs/design/previews/guild-corner). Not a spec: it prints what
- * each card says, and asserts nothing.
+ * (default docs/design/previews/guild-corner, or guild-homes with --homes).
+ * Not a spec: it prints what each card says, and asserts nothing.
  */
 const path = require('node:path');
 const fs = require('node:fs');
@@ -30,7 +34,8 @@ function option(name, fallback) {
 }
 
 const BASE = option('base', 'http://localhost:4201');
-const OUT = path.resolve(APP, option('out', 'docs/design/previews/guild-corner'));
+const HOMES = process.argv.includes('--homes');
+const OUT = path.resolve(APP, option('out', `docs/design/previews/guild-${HOMES ? 'homes' : 'corner'}`));
 const SCREENS = [
     { tag: 'desktop', width: 1440, height: 810, touch: {} },
     { tag: 'phone-upright', width: 390, height: 844, touch: { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
@@ -41,6 +46,9 @@ const SCREENS = [
 
 const ME = 1;
 const JOINED = '2026-12-01T00:00:00.000Z';
+const HOME_CHANGED = '2026-12-20T00:00:00.000Z';
+/** This player visited two of the homes before that, so those two have changed since. */
+const VISITS = { 2: Date.parse(JOINED), 4: Date.parse(JOINED) };
 const card = (userId, alias, teamName, leaderSpecies, rankTier, badges) =>
     ({ userId, alias, teamName, aliasAvatar: leaderSpecies, leaderSpecies, rankTier, ...(badges ? { badges } : {}) });
 const PLAYERS = [
@@ -68,6 +76,15 @@ function answer(method, pathname) {
             invites: [], applications: [], rejoinAvailableAt: null,
         });
     }
+    if (pathname === `/pmd/guilds/${GUILD.id}`) return C.GuildCardSchema.parse(GUILD);
+    // The shape of `GuildHomesResponseSchema` (`guild-homes.route.ts`). Bo's door is open to friends only.
+    if (HOMES && pathname === '/pmd/guilds/mine/homes') {
+        return {
+            homes: PLAYERS.filter(player => player.userId !== ME).map(owner => ({
+                ...C.HomeDirectoryEntrySchema.parse({ owner, tier: 1, updatedAt: HOME_CHANGED }), visibility: owner.alias === 'Bo' ? 'friends' : 'public',
+            })),
+        };
+    }
     if (pathname === '/pmd/friends/blocks') return C.BlocksResponseSchema.parse({ blocked: [] });
     if (pathname === '/pmd/friends') return C.FriendsResponseSchema.parse({ friends: [] });
     if (pathname === '/pmd/friends/requests') return C.FriendRequestsResponseSchema.parse({ incoming: [], outgoing: [] });
@@ -91,11 +108,39 @@ function answer(method, pathname) {
 /** A step beside the corner's first spot (`GUILD_CORNER_SPOTS`), in reach of whoever stands on it. */
 const BESIDE_FIRST_SPOT = { x: 380, y: 250 };
 
+/** In reach of the banner's foot (`GUILD_CORNER_BANNER`), a step nearer it than the Guild Roll's board. */
+const UNDER_BANNER = { x: 392, y: 214 };
+
+/** Idea 6: the banner's words, then the card it opens. On the desktop, Visit home is pressed too. */
+async function shootHomes(page, screen) {
+    await page.evaluate(at => window.__pmdTestApi.placeWalker(at.x, at.y), UNDER_BANNER);
+    await page.waitForFunction(() => window.__pmdTestApi.districtStations()?.prompt?.endsWith(':guild-banner'), undefined, { timeout: 30_000 });
+    const key = await page.evaluate(() => window.__pmdTestApi.districtStations().prompt);
+    await page.waitForTimeout(2_500);
+    await page.screenshot({ path: path.join(OUT, `${screen.tag}-corner.png`) });
+    if (screen.tag === 'desktop') await page.keyboard.press('e');
+    else await page.evaluate(at => void window.__pmdTestApi.openDistrictStation(at), key);
+    const homes = page.locator('app-guild-homes');
+    await homes.locator('button.visit').first().waitFor({ timeout: 15_000 });
+    // The whole section in the picture: the Guild's name above it is idea 1's.
+    await homes.locator('.sub-title').first().evaluate(heading => heading.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(500);
+    console.log(screen.tag, key, (await homes.innerText()).replace(/\s+/g, ' '));
+    await page.screenshot({ path: path.join(OUT, `${screen.tag}-card.png`) });
+    if (screen.tag !== 'desktop') return;
+    await homes.locator('button.visit').first().click();
+    await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'PlotScene', undefined, { timeout: 30_000 });
+    console.log('desktop: Visit home walked to', await page.evaluate(() => window.__pmdTestApi.currentScene()));
+}
+
 async function shoot(browser, screen) {
     const context = await browser.newContext({
         baseURL: BASE, viewport: { width: screen.width, height: screen.height }, locale: 'en-US', timezoneId: 'UTC', ...screen.touch,
     });
-    await context.addInitScript(id => localStorage.setItem('pmd-auth-last-user', JSON.stringify({ id })), ME);
+    await context.addInitScript(({ id, visits }) => {
+        localStorage.setItem('pmd-auth-last-user', JSON.stringify({ id }));
+        localStorage.setItem(`pmd.guild.homeVisits.${id}`, JSON.stringify(visits));
+    }, { id: ME, visits: VISITS });
     await context.route('**/api/**', route => {
         const request = route.request();
         const body = answer(request.method(), new URL(request.url()).pathname.replace(/^.*?\/api(?=\/)/, ''));
@@ -110,6 +155,11 @@ async function shoot(browser, screen) {
     await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'GuildHallScene', undefined, { timeout: 30_000 });
     await page.waitForFunction(() => window.__pmdTestApi.districtStations()?.promptReady === true, undefined, { timeout: 30_000 });
     await page.mouse.move(0, 0);
+    if (HOMES) {
+        await shootHomes(page, screen);
+        await context.close();
+        return;
+    }
     await page.evaluate(at => window.__pmdTestApi.placeWalker(at.x, at.y), BESIDE_FIRST_SPOT);
     const prompt = () => window.__pmdTestApi.districtStations()?.prompt;
     await page.waitForFunction(() => window.__pmdTestApi.districtStations()?.prompt?.includes(':guildmate-'), undefined, { timeout: 30_000 });

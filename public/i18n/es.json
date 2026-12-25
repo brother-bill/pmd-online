@@ -359,7 +359,8 @@
                 "segments": "Cada {{floors}} pisos el pozo adopta el terreno y los Pokémon de la siguiente mazmorra.",
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición.",
                 "picked": "Si elegiste movimientos del Pozo para un miembro del equipo, su copia entra con esos movimientos.",
-                "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente."
+                "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
+                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras en un piso propio. Cada jugador recibe {{poke}} Poké y un objeto por vencerlo."
             },
             "first_clear": {
                 "rule": "Primera superación: equipo limitado a Nv {{level}}",
@@ -7562,7 +7563,8 @@
                     "title": "¡{{species}} quiere unirse a vuestro equipo!",
                     "body": "A {{species}} le ha impresionado vuestra fuerza y pide unirse. ¿Le dais la bienvenida al gremio?",
                     "added": "¡{{species}} se ha añadido a la lista!"
-                }
+                },
+                "pit-shout": "¡NO PASARÁS!"
             },
             "request-leave": {
                 "title": "¿Salir de la mazmorra?",
@@ -8858,6 +8860,8 @@
                     "any-category": "Cualquier categoría",
                     "learned-by": "Lo aprende",
                     "any-pokemon": "Cualquier Pokémon",
+                    "my-team": "Mi equipo",
+                    "team-member": "Mi equipo: {{name}}, nivel {{level}}",
                     "how": "Cómo lo aprende",
                     "any-way": "De cualquier forma"
                 },
@@ -8870,6 +8874,7 @@
                     "all": "{{count}} movimientos.",
                     "some": "Movimientos que coinciden: {{count}} de {{total}}.",
                     "shown": "Se muestran los primeros {{shown}}.",
+                    "team": "No se incluyen los movimientos que ya conoce.",
                     "none": "Ningún movimiento coincide."
                 },
                 "clear": "Quitar los filtros",
@@ -8891,7 +8896,16 @@
                     "at-level": "Nivel {{level}}",
                     "on-evolving": "Al evolucionar"
                 },
+                "team": {
+                    "relearn": "Electivire se lo hace recordar",
+                    "egg": "Movimiento huevo, con Electivire",
+                    "none": "Nadie de tu equipo puede aprenderlo."
+                },
                 "link": "Enlace a este movimiento"
+            },
+            "readMore": {
+                "button": "Más información en la Wiki",
+                "about": "Wiki: más información sobre {{move}}"
             }
         },
         "restaurant": {
@@ -9376,7 +9390,23 @@
                 "glance": "Ver toda la sala",
                 "showOrder": "Pedido de la mesa {{table}}",
                 "ordersShort": "Pedidos",
-                "headChef": "Jefe de cocina"
+                "headChef": "Jefe de cocina",
+                "slips": {
+                    "move": "Mover los pedidos",
+                    "moveHint": "Mover los pedidos: arrastra esto, o púlsalo y usa las flechas o la cruceta",
+                    "resize": "Cambiar el tamaño de los pedidos",
+                    "resizeHint": "Cambiar el tamaño de los pedidos: arrastra hacia arriba o a la derecha para agrandarlos, o púlsalo y usa las flechas o la cruceta",
+                    "fold": "Plegar los pedidos",
+                    "unfold": "Desplegar los pedidos",
+                    "moved": "Pedidos movidos.",
+                    "resized": "Tamaño de los pedidos cambiado.",
+                    "restored": "Los pedidos han vuelto a donde estaban.",
+                    "reset": {
+                        "label": "Restablecer los pedidos del café",
+                        "hint": "Devuelve los pedidos del café a su sitio con su tamaño habitual, desplegados. Se recuerda en este dispositivo.",
+                        "done": "Los pedidos han vuelto a su sitio."
+                    }
+                }
             },
             "results": {
                 "title": "Fin del servicio: {{layout}}",
@@ -11480,11 +11510,10 @@
                 "empty": "Aún no tienes piezas. Ganas una tras cada combate que ganas (Botín), y la tienda de Kecleon las vende.",
                 "lede": "Las piezas del equipo refuerzan a todo tu ejército, en cada combate de esta campaña. Hasta {{slots}} piezas.",
                 "piece": "Pieza {{n}}",
-                "applies": "En {{side}}: {{n}} de {{total}} luchadores ({{groups}}).",
-                "noEffect": "En {{side}}: sin efecto este combate.",
-                "pickSide": "Elige un bando para ver a qué luchadores llega cada pieza.",
+                "applies": "En tu ejército: {{n}} de {{total}} luchadores ({{groups}}).",
+                "noEffect": "En tu ejército: sin efecto en este combate.",
                 "total": "Total",
-                "totalOn": "Total en {{side}}",
+                "totalOn": "Total en tu ejército",
                 "swarmResolved": "Con {{count}} luchadores: +{{value}} % de Ataque y At. Esp. cada uno.",
                 "cap": "El total del equipo para cada estadística se detiene en +{{cap}} %, y la curación en {{regenCap}} % por turno. Lo que pase de ahí se pierde.",
                 "onArmy": "Tu equipo en tu ejército:",
@@ -11537,7 +11566,7 @@
                 "resumeButton": "Reanudar"
             },
             "standing": "{{n}}/{{total}} en pie",
-            "hp": "Bando {{side}} al {{pct}} % de PS",
+            "hp": "{{side}}: {{pct}} % de PS",
             "turn": "Turno {{n}}/{{limit}}",
             "result": {
                 "label": "Resultado del combate",
@@ -11601,10 +11630,12 @@
                 "regen": "{{who}} recuperó {{n}} PS gracias a tu equipo.",
                 "faint": "{{who}} se debilitó.",
                 "ko": "{{by}} dejó fuera de combate a {{who}}.",
-                "kit": "Tu equipo está en {{side}}: {{n}} piezas.",
+                "kit": "Piezas del equipo en tu ejército: {{n}}.",
                 "hopClaim": "Tomaste el control de {{who}}.",
                 "hopRelease": "Devolviste a {{who}} a la IA.",
                 "endWin": "{{side}} gana el combate.",
+                "endWinArmy": "Tu ejército gana el combate.",
+                "endWinOpponent": "El rival gana el combate.",
                 "endDraw": "El combate termina en empate.",
                 "endLimit": "Se alcanzó el límite de turnos: empate.",
                 "tag": {
@@ -11614,21 +11645,17 @@
                 },
                 "newLines": "{{n}} nuevas abajo: ir a lo último",
                 "more": "Y {{n}} más en el registro.",
-                "item": "{{side}} usó: {{item}}.",
+                "item": "Tu ejército usó: {{item}}.",
                 "itemHit": "{{who}} recibió {{dmg}} de daño."
             },
             "strength": {
                 "standing": "{{n}} de {{total}} en pie",
                 "hp": "{{pct}} % PS",
                 "kos": "K.O. {{n}}",
-                "momentum": "Impulso",
-                "momentumSide": "{{side}} presiona",
-                "momentumEven": "Igualado",
-                "tug": "Rojo {{red}} % contra Azul {{blue}} %",
-                "backed": "Tu ejército"
+                "tug": "Reparto de los PS que quedan: {{first}} {{firstPct}} %, {{second}} {{secondPct}} %"
             },
             "hop": {
-                "pickTitle": "Controla a un luchador de {{side}}.",
+                "pickTitle": "Controla a un luchador de tu ejército.",
                 "decline": "Volver; sigo mirando",
                 "title": "Tu turno: {{name}}",
                 "turn": "Turno {{n}} · {{hp}}/{{max}} PS",
@@ -17907,7 +17934,9 @@
             }
         },
         "guild-corner": {
-            "stand-in": "{{species}} de {{player}}"
+            "stand-in": "{{species}} de {{player}}",
+            "week-home": "Casa de la semana: {{player}}",
+            "week-home-own": "Casa de la semana: la tuya"
         },
         "guild_roll": {
             "title": "Registro de Gremios",
@@ -18134,7 +18163,16 @@
                 "account-banned": "Esta cuenta tiene prohibido el juego en línea, así que no puede hacer cambios en el Registro de Gremios.",
                 "account-frozen": "Esta cuenta está en revisión. No puede hacer cambios en el Registro de Gremios hasta que se resuelva."
             },
-            "lampkeepers-emblem": "El Gremio de los Fareros"
+            "lampkeepers-emblem": "El Gremio de los Fareros",
+            "homes": {
+                "heading": "La casa de la semana",
+                "week": "La casa de {{player}}",
+                "week-own": "¡Esta semana es tu casa!",
+                "week-none": "Ahora mismo no hay ninguna casa abierta a todos.",
+                "note": "Las casas abiertas a todos se turnan, una por semana. Tu puerta se abre en el poste del camino, junto a tu casa.",
+                "list": "Casas abiertas del Gremio",
+                "changed": "Ha cambiado desde tu última visita"
+            }
         },
         "playerStories": {
             "editor": {
@@ -20672,6 +20710,7 @@
                 "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!",
                 "reinforcement-april-fools": "estas tardando demasiado",
                 "rest-floor": "Un piso de descanso. Aquí no llegan Pokémon salvajes ni sopla el viento.",
+                "mini-boss": "¡{{name}} vigila las escaleras!",
                 "tutor-refused": "Electivire no ha podido enseñar ese movimiento. No se ha cobrado nada."
             },
             "stairs": {
@@ -20683,6 +20722,7 @@
                 "key-turned": "¡La Llave giró y el sello se rompió con un crujido!",
                 "sealed-somewhere": "Una escalera de este piso está sellada a cal y canto…",
                 "mission-stayed": "Te quedaste en este piso para terminar el trabajo.",
+                "shut": "Las escaleras están cerradas hasta que venzas a {{name}}.",
                 "stayed": "Te quedaste en este piso."
             },
             "recruit": {
@@ -20770,7 +20810,6 @@
                 "stuck": "Está bien pegado a tu bolsa.",
                 "sold": "Swalot se quedó {{item}} por {{amount}} Poké.",
                 "no-swap": "Swalot aparta la cabeza.",
-                "swap-no-room": "Swalot se tragó {{item}}… y en tu bolsa no hay sitio para lo que salió.",
                 "swap-in": "Swalot se tragó {{item}}…",
                 "swap-out": "…¡y sacó {{item}}!"
             },
@@ -20834,7 +20873,8 @@
                         "3": "{{name}}: ¡Kekeke! Apuntad ese, ha sido precioso.",
                         "4": "{{name}}: ¡Las peleas limpias son para equipos sin nada que robar!"
                     }
-                }
+                },
+                "shout": "{{name}}: {{line}}"
             },
             "buffer": {
                 "dropped-item": "Se descartó {{action}}: ya no queda {{item}} en la bolsa.",

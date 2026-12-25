@@ -1,11 +1,16 @@
 import {
     isPitBossFloor,
+    isPitMiniBossFloor,
     isPitRestFloor,
+    isPitRestockFloor,
     pitBossLevel,
     pitEnemyLevel,
     pitFloorInBand,
     pitFoeScale,
+    pitRestockStretch,
+    pitMiniBossLevel,
     pitSegmentSlot,
+    type PitMiniBossRule,
     type PitRestRule,
     pitSegmentFloor,
     pitSegmentDef,
@@ -107,7 +112,111 @@ describe('pit config (endless mode)', () => {
     });
 });
 
+describe('the Pit\'s mini bosses (doc 103)', () => {
+    const REST: PitRestRule = { ...BALANCE.pitRest, enabled: true };
+    /** The shipped interval with the switch on, whatever the switch says today. */
+    const ON: PitMiniBossRule = { ...BALANCE.pitMiniBoss, enabled: true };
+    const OFF: PitMiniBossRule = { ...ON, enabled: false };
+    const SEEDS = Array.from({ length: 300 }, (_, i) => Math.imul(i + 1, 0x9e3779b1));
+    const floorsTo = (last: number, holds: (floor: number) => boolean) =>
+        Array.from({ length: last }, (_, i) => i + 1).filter(holds);
+
+    it('guards every tenth floor but the trials, eight in every hundred, with no deepest one', () => {
+        expect(floorsTo(120, floor => isPitMiniBossFloor(floor, ON))).toEqual([10, 20, 30, 40, 60, 70, 80, 90, 110, 120]);
+        for (const floor of [410, 990, 1010, 2490, 5040]) expect(isPitMiniBossFloor(floor, ON), `floor ${floor}`).toBe(true);
+        for (const floor of [0, 5, 50, 100, 400, 1000, 2500]) expect(isPitMiniBossFloor(floor, ON), `floor ${floor}`).toBe(false);
+    });
+
+    it('has none while the switch is off, and leaves every rest floor where it was', () => {
+        expect(floorsTo(500, floor => isPitMiniBossFloor(floor, OFF))).toEqual([]);
+        // Two runs of today's Pit, as they were before mini bosses existed
+        const rests = (seed: number) => floorsTo(124, floor => isPitRestFloor(seed, floor, REST, OFF));
+        expect([rests(1), rests(2)]).toMatchInlineSnapshot(`
+          [
+            [
+              25,
+              46,
+              68,
+              91,
+              111,
+            ],
+            [
+              23,
+              46,
+              69,
+              94,
+              114,
+            ],
+          ]
+        `);
+    });
+
+    it('stands three levels over its floor, and never above MAX_LEVEL', () => {
+        // Doc 103 §2.2's table
+        expect([10, 20, 30, 40, 60, 120, 130].map(pitMiniBossLevel)).toEqual([13, 21, 29, 37, 53, 100, 100]);
+        for (const floor of floorsTo(500, at => isPitMiniBossFloor(at, ON))) {
+            expect(pitMiniBossLevel(floor)).toBeLessThanOrEqual(MAX_LEVEL);
+            expect(pitMiniBossLevel(floor)).toBeLessThanOrEqual(pitBossLevel(floor));
+        }
+    });
+
+    it('is never on a rest floor, which stay 20 to 25 floors apart, four in the first hundred (§5)', () => {
+        let rightAbove = 0;
+        let all = 0;
+        for (const seed of SEEDS) {
+            const floors = floorsTo(300, floor => isPitRestFloor(seed, floor, REST, ON));
+            for (const [i, floor] of floors.entries()) {
+                expect(floor % 10, `seed ${seed}, floor ${floor}`).not.toBe(0);
+                const gap = floor - (floors[i - 1] ?? 0);
+                expect(gap, `seed ${seed}, floor ${floor}`).toBeGreaterThanOrEqual(20);
+                expect(gap, `seed ${seed}, floor ${floor}`).toBeLessThanOrEqual(25);
+                all++;
+                if (isPitMiniBossFloor(floor + 1, ON)) rightAbove++;
+            }
+            expect(floors.filter(floor => floor <= 100)).toHaveLength(4);
+        }
+        // Right above a mini boss about one time in ten
+        expect(rightAbove / all).toBeGreaterThan(0.05);
+        expect(rightAbove / all).toBeLessThan(0.15);
+    });
+
+    it('is not where the foes of a rest floor wait: they are on the floor below it', () => {
+        const at29: PitRestRule = { enabled: true, minGapFloors: 29, maxGapFloors: 29, foesAfterRest: 2 };
+        const doubled = (mini: PitMiniBossRule) => floorsTo(40, floor => pitFoeScale(1, floor, at29, mini) !== 1);
+        expect(doubled(ON)).toEqual([31]);
+        expect(doubled(OFF)).toEqual([30]);
+        // Every rest floor's foes are met somewhere, once
+        for (const seed of SEEDS.slice(0, 40)) {
+            const waiting = floorsTo(300, floor => isPitRestFloor(seed, floor, REST, ON))
+                .map(floor => (isPitBossFloor(floor + 1) || isPitMiniBossFloor(floor + 1, ON) ? floor + 2 : floor + 1));
+            expect(floorsTo(300, floor => pitFoeScale(seed, floor, REST, ON) !== 1)).toEqual(waiting.filter(floor => floor <= 300));
+        }
+    });
+
+    it('still lands every spawn band on a fighting floor of its segment', () => {
+        for (const seed of SEEDS.slice(0, 12)) {
+            for (let start = 1; start <= 125; start += PIT_SEGMENT_FLOORS) {
+                const fighting = Array.from({ length: PIT_SEGMENT_FLOORS }, (_, i) => start + i)
+                    .filter(floor => !isPitRestFloor(seed, floor, REST, ON) && !isPitBossFloor(floor) && !isPitMiniBossFloor(floor, ON));
+                for (let at = 1; at <= 25; at++) {
+                    const reached = fighting.filter(floor => pitFloorInBand(floor, [at, at], 25, pitSegmentSlot(seed, floor, REST, ON)));
+                    // A trial's segment keeps its five floors, unless one of them is a rest floor
+                    if (fighting.length < PIT_SEGMENT_FLOORS - 1 || !isPitBossFloor(start + PIT_SEGMENT_FLOORS - 1)) {
+                        expect(reached.length, `seed ${seed}, segment ${start}, band ${at}/25`).toBeGreaterThan(0);
+                    }
+                }
+            }
+        }
+    });
+});
+
 describe('the Pit\'s rest floors (doc 97 §1)', () => {
+    // On their own: these rules put them on the tens, which a mini boss takes (above)
+    const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
+    const shippedMini = miniSwitch.enabled;
+    beforeEach(() => { miniSwitch.enabled = false; });
+    afterEach(() => { miniSwitch.enabled = shippedMini; });
+
     /** The shipped gaps with the switch on, whatever the switch says today. */
     const ON: PitRestRule = { ...BALANCE.pitRest, enabled: true };
     /** A fixed interval: the same rule with both gaps equal. */
@@ -200,5 +309,54 @@ describe('the Pit\'s rest floors (doc 97 §1)', () => {
                 }
             }
         }
+    });
+});
+
+describe('the Pit\'s restock floors (doc 104 §6)', () => {
+    const REST: PitRestRule = { ...BALANCE.pitRest, enabled: true };
+    const MINI: PitMiniBossRule = { ...BALANCE.pitMiniBoss, enabled: true };
+    const SEEDS = Array.from({ length: 60 }, (_, i) => Math.imul(i + 1, 0x9e3779b1));
+    const LAST = 2500;
+    const restocks = (seed: number, last: number, mini: PitMiniBossRule, every = BALANCE.pitRest.restockEveryFloors) =>
+        Array.from({ length: last }, (_, i) => i + 1).filter(floor => isPitRestockFloor(seed, floor, every, REST, mini));
+
+    it('come every 100 floors', () => {
+        expect(BALANCE.pitRest.restockEveryFloors).toBe(100);
+        expect([1, 100, 101, 200, 201, 2401].map(floor => pitRestockStretch(floor))).toEqual([0, 0, 1, 1, 2, 24]);
+    });
+
+    it.each([['with', true], ['without', false]])('are the first rest floor after every hundred, one each, 1 to 24 floors after it, without end, %s mini bosses', (_, enabled) => {
+        const mini = { ...MINI, enabled };
+        // A long run costs its depth squared to list, so the many seeds are read shallower
+        for (const [i, seed] of SEEDS.entries()) {
+            const last = i < 6 ? LAST : 420;
+            const floors = restocks(seed, last, mini);
+            const hundreds = Array.from({ length: Math.floor(last / 100) }, (_, at) => (at + 1) * 100);
+            // The last hundred's own restock can be past where the list stops
+            expect(floors.map(floor => Math.floor(floor / 100) * 100), `seed ${seed}`)
+                .toEqual(last % 100 === 0 ? hundreds.slice(0, -1) : hundreds.slice(0, floors.length));
+            expect(floors.length).toBeGreaterThanOrEqual(hundreds.length - 1);
+            for (const floor of floors) {
+                expect(isPitRestFloor(seed, floor, REST, mini), `seed ${seed}, floor ${floor}`).toBe(true);
+                expect(floor % 100, `seed ${seed}, floor ${floor}`).toBeGreaterThanOrEqual(1);
+                expect(floor % 100, `seed ${seed}, floor ${floor}`).toBeLessThanOrEqual(24);
+                const hundred = floor - (floor % 100);
+                for (let above = hundred + 1; above < floor; above++) expect(isPitRestFloor(seed, above, REST, mini)).toBe(false);
+            }
+        }
+    });
+
+    it('still come far past any floor a run has reached', () => {
+        for (const seed of SEEDS.slice(0, 4)) {
+            const after = Array.from({ length: 100 }, (_, i) => 9_001 + i).filter(floor => isPitRestockFloor(seed, floor, 100, REST, MINI));
+            expect(after, `seed ${seed}`).toHaveLength(1);
+            expect(after[0]).toBeLessThanOrEqual(9_024);
+        }
+    });
+
+    it('are none before the first hundred, and none while there are no rest floors', () => {
+        for (const seed of SEEDS) expect(restocks(seed, 100, MINI)).toEqual([]);
+        expect(Array.from({ length: 300 }, (_, i) => i + 1)
+            .filter(floor => isPitRestockFloor(SEEDS[0], floor, 100, { ...REST, enabled: false }, MINI))).toEqual([]);
     });
 });

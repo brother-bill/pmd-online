@@ -3238,7 +3238,7 @@ a beginner they come close to a day's Gummis, but 30 berries are about ten
 beginner runs' worth. IQ 999 from berries alone takes 100 days and 3,000
 berries.
 
-## §22 A cleaner look for every café screen (owner, 2026-12-24; first stage built)
+## §22 A cleaner look for every café screen (owner, 2026-12-24; four screens built)
 
 The owner: "improve the UI in spinda's cafe as a whole." Every screen was
 photographed at 1920x1080, 844x390 and 390x844 with
@@ -3304,16 +3304,67 @@ Pictures, before beside after: `docs/design/previews/cafe-screens/`.
 Pay, timing and rules did not change, and no line a player reads was reworded.
 The owner approved the three on 2026-12-24 ("these all look good").
 
-### §22.3 Proposed next, in this order
+### §22.3 The title card (approved 2026-12-24, built)
 
-- **The title card**, next by the owner's word, drawn and waiting for them to
-  see it (`docs/design/previews/cafe-title/`): Continue filled and large, New
-  run beside it, then the other six as tiles with a picture each, three to a
-  row (two on an upright phone). All eight are in view with no scroll at
-  1920x1080, 844x390, 390x844 and 360x640, in Spanish and under a long café
-  name too. The pictures are the game's own. The code is commit `341162af3`
-  of #3535, taken out again by the commit after it.
-- **The service HUD and the phone's bar**: bigger table numbers and slips.
+Pictures: `docs/design/previews/cafe-title/`. Continue is filled and large
+with New run beside it, then the other six are tiles with a picture each,
+three to a row (two on an upright phone). All eight are in view with no
+scroll at 1920x1080, 844x390, 390x844 and 360x640, in Spanish and under a long
+café name too. The pictures are the game's own, and no line was reworded.
+
+### §22.4 The service screen and the phone's bar (waits for the owner)
+
+Pictures: `docs/design/previews/cafe-service/`, taken with
+`scripts/capture-cafe-screens.cjs --busy`. Built, and its merge waits for the
+owner's yes.
+
+A busy kitchen showed a worse fault than small text. On a computer the rail
+held two order slips and a third order could not be seen at all. On an
+upright phone the bar had room for one, and the arrows to the rest were white
+on cream.
+
+- **A computer**: every open order is on the rail. The oldest keep their
+  whole slip; past what fits, each later one is a line with its table, dish,
+  seconds and patience bar (`railPlan`, over the rail and slips as measured).
+  The critic's slip is whole first. Seven orders fit at the normal text size,
+  and a "+N" over the column counts any more. The table's number is cream on ink.
+- **A phone held upright**: the orders have a row of their own under the
+  clock, seven to a row, and the camera keeps the chef under both rows. The
+  bar is 104 px tall instead of 56.
+- **Both ways up**: table numbers are 14 px or more, the day's box says the
+  customers lost in words, and the arrows are ink.
+
+**The slips move, resize and fold** (owner, 2026-12-25: "can we make it so
+that the UI panel that blocks the HUD in the top left, can be
+movable/resizable like the chat log").
+
+- The column on a computer and the open slip on a phone are panels on the
+  chat's own geometry, placement and drag (`shared/lib/floating-panel/`,
+  which the chat uses too): two handles, each for a pointer, the arrow keys
+  and the pad. `OrdersPanel` is the café's side of it.
+- Place, size and fold are kept per device, and apart for a computer, a
+  phone upright and a phone on its side (`panel-prefs.ts`). Settings resets
+  them beside the chat's own reset. They stay in the room, below the bar and
+  clear of the touch buttons and the notices.
+- An open slip starts low, over the dining floor (`cafeSlipPlace`): upright
+  along the foot of the room, on its side between the stick and the chef. It
+  used to open over the crates and the stoves.
+- A tap on the slip's head folds it to one line: the table, the dish and the
+  seconds. The computer's column folds to a line an order.
+- At the largest text size a computer's top bar leaves out the café's name,
+  so the money, tips and combo stay on the screen.
+  On a phone on its side the open slip is then half the room's height, so it
+  can cover part of the counters until it is folded or moved.
+
+**The stick's notches** (owner, same day: "why doesnt the joypad have the
+notches in the UI? is that only for certain spots?"). They mean eight
+directions. A chef on a shift moves in eight, as a dungeon floor does, so the
+café's shift draws them too (`TouchDeckService.setEightDirections`). The
+square, the camps and the café between shifts walk freely, at any angle, and
+their stick stays plain.
+
+### §22.5 Proposed next, in this order
+
 - **The day card and the run summary**: the phone header and the pinned
   footer the results have.
 - **The juice bar**: on an upright phone, the pane right under the shelf.
@@ -3327,11 +3378,11 @@ the café atlas (§19). These are what the doc proposed and the build did not
 take up: the weekly board (built since, §20), an idea ticket, and two
 ideas dropped.
 
-- none (waits for the owner to see its pictures, §22.3) **The title card's
-  redraw**: drawn, not in the game.
+- none (waits for the owner to see its pictures, §22.4) **The service
+  screen's redraw**: built, its merge held for the owner.
 - none (the owner picks from §22's pictures before a ticket is filed) **The
-  café screens not redrawn yet** (§22.3): the service HUD and the phone's bar, the day card, the run summary, the juice bar and the
-  records board.
+  café screens not redrawn yet** (§22.5): the day card, the run summary, the
+  juice bar and the records board.
 - #6476 done: **a weekly café leaderboard.** Left out of v1 (§1.5, §9),
   unfrozen by the owner on 2026-12-22 and built as the Weekly Shift (§20.9)
   and, in the game, its friends board (§20.10).

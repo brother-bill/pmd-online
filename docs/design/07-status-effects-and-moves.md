@@ -160,7 +160,9 @@ Board rules implemented in `RangeResolver`:
   so a wild Pokémon never dashes round a corner unless the move cuts
   corners (Vine Whip). Spec: `range-resolver-corners.spec.ts`.
 - **Lines** stop at the first body, a teammate included (2026-12-20,
-  #3144); `-piercing` continues through.
+  #3144); `-piercing` continues through. The line of a Pokémon with the Gap
+  Prober IQ skill (owner 2026-12-24) or Slip Scarf's effect passes its
+  teammates, confused or not, and they take nothing from it.
 - **2-tile moves** (`front-2`) aimed at a foe pass their user's own side and
   hit the first foe within the two tiles, as in the original games (owner
   2026-12-24). A teammate on the way takes nothing. A confused user hits the

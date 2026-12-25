@@ -105,6 +105,7 @@ describe('district asset visit ownership', () => {
             interactionDb: fakeDatabaseService().service,
             interactionAuth: { accountVersion: 0, isSignedIn: () => false },
             skipRecovery: { recoverPending: vi.fn(async () => true) },
+            save: { finishBagReturns: async () => false },
             // This loader-only fixture queues no map JSON. Inspect the actual
             // empty cache after completion rather than fabricating support readiness.
             cache: { tilemap: { get: vi.fn(() => undefined) } },

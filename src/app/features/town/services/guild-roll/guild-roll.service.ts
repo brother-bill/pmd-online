@@ -17,6 +17,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { pmdCall, type PmdCallSend } from '../../../../shared/lib/http/pmd-call';
 import type { PmdRequestResult, PmdResponseSchema } from '../../../../shared/lib/http/pmd-request';
 import { pmdRoute, pmdRouteSend } from '../../../../shared/lib/http/pmd-route';
+import { GuildHomesResponseSchema, pmdListGuildHomes, type GuildHomesResponse } from '../../lib/guild-corner/guild-homes.route';
 import {
     guildOutcomeOf,
     guildReportOutcomeOf,
@@ -92,6 +93,11 @@ export class GuildRollService {
     /** `GET /pmd/guilds/{id}`: a guild's card. */
     loadGuild(id: number): Promise<GuildRead<GuildCard>> {
         return this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetGuild, { params: { id: String(id) } }), GuildCardSchema);
+    }
+
+    /** `GET /pmd/guilds/mine/homes`: the homes in the caller's guild that are open to them. */
+    loadHomes(): Promise<GuildRead<GuildHomesResponse>> {
+        return this.read(pmdRouteSend(this.http, pmdListGuildHomes, {}), GuildHomesResponseSchema);
     }
 
     /** `POST /pmd/guilds`: found a guild, the caller its leader. */

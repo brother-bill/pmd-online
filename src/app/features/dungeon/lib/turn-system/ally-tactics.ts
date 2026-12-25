@@ -79,7 +79,10 @@ export function allyTacticHintKey(tactic: AllyTactic): string {
  *                no setup-state turn against it, and it outranks a nearer
  *                foe outside the set as the target. It may take ONE step
  *                to strike a foe adjacent to the leader. "Let's go
- *                together" (owner report 2026-12-04, #5608).
+ *                together" (owner report 2026-12-04, #5608). While the
+ *                leader stands it also uses a move that already reaches a
+ *                farther foe from its own tile (`EnemyAI.standingShot`,
+ *                owner 2026-12-24); it never steps for that.
  * - `flee`     — steps AWAY from a visible hostile before anything else.
  * - `keepBack` — refuses to stand next to a hostile: attacks from range,
  *                and backs off when something reaches melee.

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import type { ComponentFixture } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -289,6 +290,16 @@ describe('TouchControlsComponent floating stick', () => {
             pointer('pointermove', zone, 120 + 40 * Math.cos(Math.PI / 6), 420 + 40 * Math.sin(Math.PI / 6));
             expect(axes().y).toBeGreaterThan(0);
             expect(axes().y).toBeLessThan(axes().x);
+        });
+
+        it('draws them for a scene that walks in eight directions off a floor (a café shift, owner 2026-12-25), and takes them away after', () => {
+            const deck = TestBed.inject(TouchDeckService);
+            deck.setEightDirections(true);
+            fixture.detectChanges();
+            expect(root.querySelectorAll('.notch')).toHaveLength(8);
+            deck.setEightDirections(false);
+            fixture.detectChanges();
+            expect(root.querySelectorAll('.notch')).toHaveLength(0);
         });
 
         it('draws the eight notches, decorative, and lights the one the stick sits on', () => {

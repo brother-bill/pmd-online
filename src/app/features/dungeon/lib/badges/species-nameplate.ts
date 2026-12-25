@@ -125,7 +125,16 @@ export function nameplateIfPlaceholder(
     species: string,
 ): SpeciesNameplate | null {
     const name = placeholderNameOf(species);
-    if (!name || !anchor?.scene) return null;
+    return name ? nameplateOver(scene, anchor, name) : null;
+}
+
+/** A nameplate over `anchor` whatever it is drawn as (a Pit mini boss, doc 103 §7). Never throws, as above. */
+export function nameplateOver(
+    scene: Phaser.Scene,
+    anchor: NameplateAnchor | null | undefined,
+    name: string,
+): SpeciesNameplate | null {
+    if (!anchor?.scene) return null;
     try {
         return new SpeciesNameplate(scene, anchor, name);
     } catch {

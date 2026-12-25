@@ -188,7 +188,7 @@ export function mainQuestShape(def: DungeonDef, table: readonly SpawnEntry[]): R
                 entry => !entry.floors || (floor >= entry.floors[0] && floor <= entry.floors[1]),
                 entry => (entry.level === undefined ? dungeonEnemyLevel(def, floor) : clampSpawnLevel(entry.level, dl, floor, def.floors)),
             ),
-        bosses: bossKits(phases, bossLevel(dl), bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: false }), bossBpCap(dl), name => bossAttackKit(def.boss, name) ?? bossFixedKit(def.boss, name)),
+        bosses: bossKits(phases, bossLevel(dl), bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: false }), bossBpCap(dl), name => bossAttackKit(def.boss, name, { pit: false }) ?? bossFixedKit(def.boss, name)),
     };
 }
 
@@ -212,7 +212,7 @@ function descentShape(source: DungeonDef, table: readonly SpawnEntry[], descent:
             bossLevel(dl),
             bossUsesLevelKit(def.boss, { crew: !!crew, raid: false, pit: false }),
             bossBpCap(dl),
-            name => (crew ? undefined : bossAttackKit(def.boss, name) ?? bossFixedKit(def.boss, name)),
+            name => (crew ? undefined : bossAttackKit(def.boss, name, { pit: false }) ?? bossFixedKit(def.boss, name)),
         ),
     };
 }
@@ -270,7 +270,7 @@ function pitShape(): RunShape {
     for (let floor = 1; floor <= floors; floor++) {
         if (!isPitBossFloor(floor)) continue;
         const def = pitSegmentDef(floor);
-        bosses.push(...bossKits([def.boss.species], pitEnemyLevel(floor) + 5, bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: true }), bossBpCap(pitDungeonLevel(floor)), name => bossAttackKit(def.boss, name)));
+        bosses.push(...bossKits([def.boss.species], pitEnemyLevel(floor) + 5, bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: true }), bossBpCap(pitDungeonLevel(floor)), name => bossAttackKit(def.boss, name, { pit: true })));
     }
     return {
         floors,
