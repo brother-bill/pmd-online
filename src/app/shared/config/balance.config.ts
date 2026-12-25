@@ -7245,7 +7245,7 @@ export const BALANCE = {
          * because the bank's rows are:
          * bout 5's are hordes of basic forms against an army with its giants.
          */
-        opponentLevelGap: [1, 0, 3, 5, 14, 6],
+        opponentLevelGap: [1, 1, 3, 5, 14, 5],
         /**
          * The opponents those levels were last checked on: the sim's
          * fingerprint and a hash of the bank file. Never edit it by hand:
@@ -7253,7 +7253,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'ddc181b6' },
+        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '27c74958' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
