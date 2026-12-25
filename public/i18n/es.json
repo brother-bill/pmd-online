@@ -941,7 +941,9 @@
                 "cafe-remix": "Completa una temporada Remix en el Café de Spinda",
                 "wares": "Se vende en el estante de Vestuario del Bazar de Sudowoodo",
                 "craft": "Se fabrica en: {{station}}. Lo enseña un pergamino de receta",
-                "craft-story": "Se fabrica en: {{station}}. Lo enseña la historia"
+                "craft-story": "Se fabrica en: {{station}}. Lo enseña la historia",
+                "colosseum-sash": "Consigue 40 de Renombre en el Coliseo de Marowak",
+                "colosseum-laurel": "Consigue 250 de Renombre en el Coliseo de Marowak"
             },
             "knit-beanie": "Gorro de punto con pompón",
             "feather-headband": "Diadema de pluma",
@@ -1029,7 +1031,9 @@
                 "drag_touch": "Arrastra la imagen para moverlo, o toca una flecha para un píxel.",
                 "drag_keys": "Arrastra la imagen para moverlo, o pulsa {{enter}} en ella y usa las flechas.",
                 "drag_pad": "Pulsa {{confirm}} en la imagen y usa la cruceta."
-            }
+            },
+            "arena-sash": "Banda de la Arena",
+            "champion-laurel": "Laurel de Campeón"
         },
         "bazaar": {
             "purse": "Tienes {{money}} Poké.",
@@ -12083,6 +12087,37 @@
                 "total": "Total pagado",
                 "amount": "{{amount}} P",
                 "plus": "+{{amount}} P"
+            },
+            "renown": {
+                "title": "Renombre",
+                "line": "Renombre: {{points}}. {{look}} con {{at}}.",
+                "lineAll": "Renombre: {{points}}.",
+                "lineUnreadable": "No se puede leer tu Renombre.",
+                "gain": "+{{points}} de Renombre",
+                "opened": "Nuevo: {{look}}",
+                "said": "{{line}}.",
+                "about": "Cada combate que ganas da Renombre: {{first}} por el combate 1, hasta {{last}} por el combate {{bout}}, y {{final}} por la Final. Nada te lo quita, y cada aspecto que desbloquea es tuyo para siempre.",
+                "unreadable": "No se puede leer tu Renombre, así que no se le suma nada ni se puede cambiar ninguna elección. No se ha borrado nada; pide ayuda si sigue pasando.",
+                "open": "Desbloqueado",
+                "needs": "Se desbloquea con {{at}} de Renombre",
+                "flags": "Colores de las banderas",
+                "flagsText": "Elige el color de las banderas que rodean tu arena.",
+                "color": {
+                    "painted": "Como están pintadas",
+                    "gold": "Dorado",
+                    "green": "Verde",
+                    "violet": "Violeta",
+                    "teal": "Verde azulado"
+                },
+                "fans": "La afición de tu inicial",
+                "fansText": "Un grupo de la especie de tu inicial llena los asientos delanteros de tu arena.",
+                "fansOn": "Afición: sí",
+                "fansOff": "Afición: no",
+                "sashText": "Un accesorio de cuello que tu Pokémon lleva a todas partes.",
+                "laurelText": "Un sombrero que tu Pokémon lleva a todas partes.",
+                "wear": "Póntelo en el Vestuario.",
+                "later": "Los cambios de tu arena se ven en tu próximo combate o visita.",
+                "failed": "No se pudo guardar esa elección. Inténtalo de nuevo."
             }
         },
         "loading": {
@@ -18183,6 +18218,34 @@
                 "note": "Las casas abiertas a todos se turnan, una por semana. Tu puerta se abre en el poste del camino, junto a tu casa.",
                 "list": "Casas abiertas del Gremio",
                 "changed": "Ha cambiado desde tu última visita"
+            },
+            "lamps": {
+                "heading": "Los faroles de la semana",
+                "count": "{{lit}} de {{size}} encendidos. El lunes se cuelga una fila nueva.",
+                "unlit": "Sin encender",
+                "you": "Tú",
+                "past-member": "Antiguo miembro",
+                "deed": {
+                    "board": "un trabajo del tablón",
+                    "rescue": "un rescate",
+                    "raid": "la incursión"
+                },
+                "full": "¡Esta semana están todos encendidos!",
+                "yours-lit": "Tu farol está encendido. ¡Gracias!",
+                "lit-elsewhere": "Esta semana ya encendiste un farol, en otro Gremio.",
+                "pennant-next": "Cuando se encienda el último, el banderín de {{boss}} se colgará bajo vuestro estandarte, para siempre.",
+                "pennant-up": "El banderín de {{boss}} ya cuelga bajo vuestro estandarte.",
+                "pennant-had": "El banderín de {{boss}} ya colgaba bajo vuestro estandarte.",
+                "how": {
+                    "heading": "Enciende uno",
+                    "board": "Entrega un trabajo del tablón diario",
+                    "rescue": "Responde a un SOS del tablón de rescates",
+                    "raid": "Supera la incursión de esta semana",
+                    "note": "Con una sola de estas cosas se enciende tu farol. Cada miembro enciende uno por semana."
+                },
+                "none-alone": "Para una fila de faroles hacen falta al menos dos. Invita a un amigo y la vuestra se colgará el lunes siguiente.",
+                "none-yet": "Los faroles de tu Gremio se cuelgan el lunes.",
+                "pennants": "Banderines"
             }
         },
         "playerStories": {

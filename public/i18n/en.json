@@ -2211,7 +2211,9 @@
                 "cafe-remix": "Complete a Remix run at Spinda's Café",
                 "wares": "Sold on the Wardrobe shelf at Sudowoodo Wares",
                 "craft": "Craft it under {{station}}, once a recipe scroll teaches you how",
-                "craft-story": "Craft it under {{station}}, once the story teaches you how"
+                "craft-story": "Craft it under {{station}}, once the story teaches you how",
+                "colosseum-sash": "Earn 40 Renown at Marowak's Colosseum",
+                "colosseum-laurel": "Earn 250 Renown at Marowak's Colosseum"
             },
             "knit-beanie": "Knit bobble hat",
             "feather-headband": "Feather headband",
@@ -2299,7 +2301,9 @@
                 "drag_touch": "Drag the picture to move it, or tap an arrow for one pixel.",
                 "drag_keys": "Drag the picture to move it, or press {{enter}} on it and use the arrow keys.",
                 "drag_pad": "Press {{confirm}} on the picture, then use the d-pad."
-            }
+            },
+            "arena-sash": "Arena Sash",
+            "champion-laurel": "Champion's Laurel"
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",
@@ -13968,6 +13972,37 @@
                 "total": "Paid out",
                 "amount": "{{amount}} P",
                 "plus": "+{{amount}} P"
+            },
+            "renown": {
+                "title": "Renown",
+                "line": "Renown {{points}}. {{look}} at {{at}}.",
+                "lineAll": "Renown {{points}}.",
+                "lineUnreadable": "Your Renown can't be read.",
+                "gain": "+{{points}} Renown",
+                "opened": "New: {{look}}",
+                "said": "{{line}}.",
+                "about": "Every bout you win earns Renown: {{first}} for bout 1, rising to {{last}} for bout {{bout}}, and {{final}} for the Final. Nothing takes it away, and each look it opens is yours for good.",
+                "unreadable": "Your Renown can't be read, so nothing is added to it and no choice can be changed. Nothing was erased; ask for help if this keeps happening.",
+                "open": "Open",
+                "needs": "Opens at {{at}} Renown",
+                "flags": "Flag colors",
+                "flagsText": "Pick the color of the flags around your arena.",
+                "color": {
+                    "painted": "As painted",
+                    "gold": "Gold",
+                    "green": "Green",
+                    "violet": "Violet",
+                    "teal": "Teal"
+                },
+                "fans": "Your starter's fans",
+                "fansText": "A block of your starter's species fills the front seats of your arena.",
+                "fansOn": "Fans: on",
+                "fansOff": "Fans: off",
+                "sashText": "A necklace piece, worn wherever your Pokémon goes.",
+                "laurelText": "A hat, worn wherever your Pokémon goes.",
+                "wear": "Put it on in the Wardrobe.",
+                "later": "A change to your arena shows at your next bout or visit.",
+                "failed": "That choice couldn't be saved. Please try again."
             }
         },
         "loading": {
@@ -19547,6 +19582,34 @@
                 "note": "Homes open to everyone take turns, one a week. The road sign by your home is where you open your door.",
                 "list": "Guildmates' open homes",
                 "changed": "Changed since your last visit"
+            },
+            "lamps": {
+                "heading": "This week's lamps",
+                "count": "{{lit}} of {{size}} lit. A new row goes up on Monday.",
+                "unlit": "Not lit",
+                "you": "You",
+                "past-member": "A past member",
+                "deed": {
+                    "board": "a board job",
+                    "rescue": "a rescue",
+                    "raid": "the raid"
+                },
+                "full": "Every lamp is lit this week!",
+                "yours-lit": "Your lamp is lit. Thank you!",
+                "lit-elsewhere": "You already lit a lamp this week, in another Guild.",
+                "pennant-next": "When the last one is lit, {{boss}}'s pennant goes up under your banner, for good.",
+                "pennant-up": "{{boss}}'s pennant is up under your banner.",
+                "pennant-had": "{{boss}}'s pennant already hangs under your banner.",
+                "how": {
+                    "heading": "Light one yourself",
+                    "board": "Turn in one job from the daily board",
+                    "rescue": "Answer one SOS from the rescue board",
+                    "raid": "Clear this week's raid",
+                    "note": "Any one of these lights your lamp. Each member lights one a week."
+                },
+                "none-alone": "A row of lamps takes two or more. Invite a friend, and yours goes up on the next Monday.",
+                "none-yet": "Your Guild's lamps go up on Monday.",
+                "pennants": "Pennants"
             }
         },
         "playerStories": {
