@@ -1083,10 +1083,12 @@ export const DungeonTurnStore = signalStore(
          * bag? A Give's swap, asked on a copy before anything moves. A
          * single given frees its own slot; one off a stack (Apple x5) frees
          * nothing, so in a full bag the held item coming off had nowhere to
-         * go and was destroyed (Discord, 2026-12-13).
+         * go and was destroyed (Discord, 2026-12-13). `fromIndex` is the
+         * slot that pays, for a caller that takes it by index (Swalot's
+         * swap); a Give's is the stack picked for the action.
          */
-        hasRoomForSwap(givenKey: string, returnedKey: string): boolean {
-            const after = spendStacks(store.inventory(), givenKey, 1, store.peekChosenStack(givenKey)).stacks;
+        hasRoomForSwap(givenKey: string, returnedKey: string, fromIndex = store.peekChosenStack(givenKey)): boolean {
+            const after = spendStacks(store.inventory(), givenKey, 1, fromIndex).stacks;
             return addStacked(after, returnedKey, 1, store.bagCap()).added >= 1;
         },
         /**

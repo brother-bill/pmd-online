@@ -825,7 +825,6 @@
         "dungeon.log.bazaar.sold-out": ["f1cc29d9f2535875","f1cc29d9f2535875"],
         "dungeon.log.bazaar.stuck": ["c7b8fd17334a1f2c","c7b8fd17334a1f2c"],
         "dungeon.log.bazaar.swap-in": ["e23e58a74d772843","e23e58a74d772843"],
-        "dungeon.log.bazaar.swap-no-room": ["1d53ce143b670d84","1d53ce143b670d84"],
         "dungeon.log.bazaar.swap-out": ["ad7c90c7ce5480b4","ad7c90c7ce5480b4"],
         "dungeon.log.belly.getting-empty": ["9616b73464ec1f24","9616b73464ec1f24"],
         "dungeon.log.belly.starving": ["073af4c659a17b0f","073af4c659a17b0f"],

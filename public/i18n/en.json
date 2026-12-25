@@ -21224,7 +21224,6 @@
                 "stuck": "It is stuck fast to your bag.",
                 "sold": "Swalot took the {{item}} for {{amount}} Poké.",
                 "no-swap": "Swalot turns his head away.",
-                "swap-no-room": "Swalot swallowed the {{item}}… and your bag has no room for what came back.",
                 "swap-in": "Swalot swallowed the {{item}}…",
                 "swap-out": "…and brought up {{item}}!"
             },
