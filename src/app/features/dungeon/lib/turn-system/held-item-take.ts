@@ -112,8 +112,8 @@ export function abilityTheftRefusal(req: AbilityTheftRequest): AbilityTheftRefus
 
 /**
  * Why Knock Off cannot knock `holder`'s item to the floor, or null when it
- * can (Explorers of Sky's `DoMoveKnockOff`: Sticky Hold keeps it, and empty
- * hands fail the move). A stuck item stays, as it does for every other way
+ * can (Explorers of Sky's `DoMoveKnockOff`: Sticky Hold keeps it). The hit
+ * has dealt its damage either way. A stuck item stays, as it does for every other way
  * off a hand. `theirs`: the holder is a teammate player, whose own game
  * lets the item go when the hit reaches it.
  */

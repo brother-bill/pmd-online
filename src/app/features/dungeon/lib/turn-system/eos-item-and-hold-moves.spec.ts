@@ -5,17 +5,14 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
-import { mulberry32 } from '@singularity/pmd-contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppEvents, EventBus, type EventMap } from '../../../../shared/events';
-import { BALANCE } from '../../../../shared/config/balance.config';
 import { getMoveMechanics, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import type { StatusType } from '../../../../shared/types/status';
 import { DungeonStateManager } from '../dungeon-state';
 import { CombatResolver, type CombatResult } from './combat-resolver';
-import { EnemyAI } from './enemy-ai';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
@@ -27,10 +24,12 @@ import { hasStatus, StatusEngine } from './status-engine';
 import { TurnEngine } from './turn-engine';
 
 /**
- * Ten moves that ignored items, holds and positions (#7910, owner
- * 2026-12-24): each does what Explorers of Sky does, through the real
- * `CombatResolver` and the real turn engine. An item a move takes is in
- * exactly one place afterwards, on a party floor too.
+ * Ten moves that touch items, holds and positions (#7910), through the real
+ * `CombatResolver` and the real turn engine. Seven do what Explorers of Sky
+ * does (owner 2026-12-24). Wrap and Strength keep the main games' hit, and
+ * Knock Off keeps its hit and knocks the held item loose (owner 2026-12-25).
+ * An item a move takes is in exactly one place afterwards, on a party floor
+ * too.
  */
 
 type Side = 'player' | 'ally' | 'foe';
@@ -133,125 +132,50 @@ function listen<K extends keyof EventMap>(name: K): EventMap[K][] {
 beforeEach(() => setGameplayRng(() => 0.5));
 afterEach(() => resetGameplayRng());
 
-describe('Wrap: holds the user as well as the target', () => {
-    const pair = () => {
+describe('Wrap: hits, and holds the target only', () => {
+    it('deals damage and stops the target walking, and its user stays free to act', () => {
         const user = body('player', 'Ekans', 1, 'player');
         const foe = body('enemy-0', 'Pidgey', 2, 'foe');
-        return { user, foe, ...floor(user, [foe]) };
-    };
-
-    it('deals no damage, and neither the user nor the target can act', () => {
-        const { user, foe, engine } = pair();
-        const [result] = use(user, 'Wrap', engine);
-        expect(foe.stats.hp).toBe(500);
-        expect(result.statusApplied).toEqual(['wrapped']);
-        const status = new StatusEngine();
-        expect(status.canAct(foe)).toBe(false);
-        expect(status.canAct(user)).toBe(false);
+        use(user, 'Wrap', floor(user, [foe]).engine);
+        expect(foe.stats.hp).toBeLessThan(500);
+        expect(foe.statuses).toMatchObject([{ type: 'immobilized', data: { sourceId: 'player' } }]);
+        expect(user.statuses).toEqual([]);
+        expect(new StatusEngine().canAct(user)).toBe(true);
     });
 
-    it('both come loose together, after the same number of turns', () => {
-        const { user, foe, engine } = pair();
+    it('a Rapid Spin breaks out of it', () => {
+        const user = body('player', 'Ekans', 1, 'player');
+        const foe = body('enemy-0', 'Squirtle', 2, 'foe');
+        const { engine } = floor(user, [foe]);
         use(user, 'Wrap', engine);
-        const status = (engine as unknown as { statusEngine: StatusEngine }).statusEngine;
-        const turns = foe.statuses!.find(s => s.type === 'wrapped')!.turnsLeft;
-        expect(turns).toBeGreaterThanOrEqual(2);
-        expect(turns).toBeLessThanOrEqual(4);
-        for (let turn = 0; turn < turns; turn++) {
-            expect(hasStatus(user, 'wrapping')).toBe(true);
-            status.tick(foe, undefined, engine as never);
-        }
-        expect(hasStatus(foe, 'wrapped')).toBe(false);
-        expect(hasStatus(user, 'wrapping')).toBe(false);
-        expect(status.canAct(user)).toBe(true);
-    });
-
-    it('squeezes the target, not the user', () => {
-        const { user, foe, engine } = pair();
-        use(user, 'Wrap', engine);
-        const status = (engine as unknown as { statusEngine: StatusEngine }).statusEngine;
-        let squeezed = 0;
-        for (let turn = 0; turn < BALANCE.bindEveryTurns; turn++) {
-            squeezed += status.tick(foe, undefined, engine as never).damage;
-            expect(status.tick(user, undefined, engine as never).damage).toBe(0);
-        }
-        expect(squeezed).toBeGreaterThan(0);
-    });
-
-    it('lets go at once when the other half falls', () => {
-        const { user, foe, engine } = pair();
-        use(user, 'Wrap', engine);
-        foe.stats.hp = 0;
-        const status = (engine as unknown as { statusEngine: StatusEngine }).statusEngine;
-        expect(status.canAct(user)).toBe(true);
-        expect(hasStatus(user, 'wrapping')).toBe(false);
-    });
-
-    it('fails on a boss, and holds nobody', () => {
-        const { user, foe, engine } = pair();
-        foe.isBoss = true;
-        use(user, 'Wrap', engine);
-        expect(hasStatus(foe, 'wrapped')).toBe(false);
-        expect(hasStatus(user, 'wrapping')).toBe(false);
-    });
-
-    it('cannot be laid again on a body that has not had a turn since it came loose', () => {
-        const { user, foe, engine } = pair();
-        use(user, 'Wrap', engine);
-        engine.cureStatusOnEntity(foe, 'wrapped');
-        expect(hasStatus(user, 'wrapping')).toBe(false);
-        use(user, 'Wrap', engine);
-        expect(hasStatus(foe, 'wrapped')).toBe(false);
-        expect(hasStatus(user, 'wrapping')).toBe(false);
+        use(foe, 'Rapid Spin', engine);
+        expect(hasStatus(foe, 'immobilized')).toBe(false);
     });
 });
 
-describe('Strength: throws the target into another foe', () => {
-    it('hurts both, and lands the thrown one beside the other', () => {
+describe("Strength: the main games' hit", () => {
+    it('hurts the target alone, and moves nobody', () => {
         const user = body('player', 'Machop', 1, 'player');
-        const thrown = body('enemy-0', 'Pidgey', 2, 'foe');
+        const foe = body('enemy-0', 'Pidgey', 2, 'foe');
         const other = body('enemy-1', 'Rattata', 6, 'foe');
-        const { engine, keys } = floor(user, [thrown, other]);
-        const results = use(user, 'Strength', engine);
-        expect(keys()).toContain('dungeon.log.combat.flung');
-        expect(results.map(r => r.damage)).toEqual([BALANCE.flingDamage, BALANCE.flingDamage]);
-        expect(thrown.stats.hp).toBe(500 - BALANCE.flingDamage);
-        expect(other.stats.hp).toBe(500 - BALANCE.flingDamage);
-        expect(Math.abs(thrown.position.x - other.position.x)).toBeLessThanOrEqual(1);
-    });
-
-    it('throws a lone foe clear across the room, and hurts nobody', () => {
-        const user = body('player', 'Machop', 5, 'player');
-        const thrown = body('enemy-0', 'Pidgey', 6, 'foe');
-        const { engine, keys } = floor(user, [thrown]);
-        use(user, 'Strength', engine);
-        expect(keys()).toContain('dungeon.log.combat.blown-away');
-        expect(thrown.stats.hp).toBe(500);
-        expect(thrown.position).not.toEqual({ x: 6, y: 5 });
-    });
-
-    it('cannot throw a boss', () => {
-        const user = body('player', 'Machop', 1, 'player');
-        const boss = body('boss-0', 'Snorlax', 2, 'foe');
-        boss.isBoss = true;
-        const { engine, keys } = floor(user, [boss, body('enemy-1', 'Rattata', 6, 'foe')]);
-        use(user, 'Strength', engine);
-        expect(keys()).toContain('dungeon.log.combat.failed');
-        expect(boss.position).toEqual({ x: 2, y: 5 });
-        expect(boss.stats.hp).toBe(500);
+        const results = use(user, 'Strength', floor(user, [foe, other]).engine);
+        expect(results).toHaveLength(1);
+        expect(foe.stats.hp).toBeLessThan(500);
+        expect(foe.position).toEqual({ x: 2, y: 5 });
+        expect(other.stats.hp).toBe(500);
     });
 });
 
-describe('Knock Off: the held item flies onto the ground', () => {
+describe('Knock Off: hits, and the held item flies onto the ground', () => {
     const taken = listen(AppEvents.ITEM_TAKEN);
     const dropped = listen(AppEvents.ITEM_DROPPED);
 
-    it("lands past the target, with no damage dealt", () => {
+    it('deals its damage, and the item lands past the target', () => {
         const user = body('player', 'Sableye', 1, 'player');
         const foe = body('enemy-0', 'Pidgey', 2, 'foe', { heldItem: 'oran_berry' });
         const { engine, state } = floor(user, [foe]);
         use(user, 'Knock Off', engine);
-        expect(foe.stats.hp).toBe(500);
+        expect(foe.stats.hp).toBeLessThan(500);
         expect(foe.heldItem).toBeNull();
         expect(lying(state)).toEqual([{ x: 3, y: 5, itemKey: 'oran_berry' }]);
     });
@@ -272,7 +196,7 @@ describe('Knock Off: the held item flies onto the ground', () => {
         expect(lying(state)).toHaveLength(1);
     });
 
-    it('fails on empty hands, a stuck item and Sticky Hold', () => {
+    it('is only its hit on empty hands, a stuck item and Sticky Hold', () => {
         for (const [ability, heldItem, sticky] of [
             ['Synchronize', null, false],
             ['Synchronize', 'oran_berry', true],
@@ -283,10 +207,51 @@ describe('Knock Off: the held item flies onto the ground', () => {
             foe.heldItemSticky = sticky;
             const { engine, state, keys } = floor(user, [foe]);
             use(user, 'Knock Off', engine);
+            expect(foe.stats.hp, ability).toBeLessThan(500);
             expect(foe.heldItem, ability).toBe(heldItem);
             expect(lying(state)).toEqual([]);
-            expect(keys()).toContain('dungeon.log.combat.failed');
+            expect(keys()).not.toContain('dungeon.log.combat.failed');
         }
+    });
+
+    it('knocks nothing loose when it misses or a Protect turns it away', () => {
+        const blocked = body('enemy-0', 'Pidgey', 2, 'foe', { heldItem: 'oran_berry' });
+        lay(blocked, 'protect');
+        const dodger = body('enemy-0', 'Pidgey', 2, 'foe', { heldItem: 'oran_berry' });
+        dodger.stats.statStages.evasion = 20;
+        for (const [foe, roll] of [[blocked, 0.5], [dodger, 0.999]] as const) {
+            const user = body('player', 'Sableye', 1, 'player');
+            const { engine, state } = floor(user, [foe]);
+            setGameplayRng(() => roll);
+            use(user, 'Knock Off', engine);
+            expect(foe.stats.hp).toBe(500);
+            expect(foe.heldItem).toBe('oran_berry');
+            expect(lying(state)).toEqual([]);
+        }
+    });
+
+    it('a wild it knocks out drops the item once', () => {
+        const user = body('player', 'Sableye', 1, 'player');
+        const foe = body('enemy-0', 'Pidgey', 2, 'foe', { heldItem: 'oran_berry' });
+        foe.stats.hp = 1;
+        const { engine, state } = floor(user, [foe, body('enemy-1', 'Rattata', 9, 'foe')]);
+        use(user, 'Knock Off', engine);
+        expect(foe.stats.hp).toBe(0);
+        engine.removeEntity(foe);
+        expect(lying(state)).toEqual([{ x: 2, y: 5, itemKey: 'oran_berry' }]);
+    });
+
+    it("a teammate player's hit on the floor host leaves one drop, addressed to nobody", () => {
+        const wild = body('enemy-0', 'Pidgey', 3, 'foe', { heldItem: 'oran_berry' });
+        const mirror = new RemotePeerEntity('p1', 'Sableye', 20, { x: 2, y: 5 });
+        applyCombatSheet(mirror, { species: 'Sableye', level: 20, statuses: [] }, undefined);
+        const { engine, state } = floor(body('player', 'Mew', 9, 'player'), [wild, mirror]);
+        resolvePartyStrike(engine, mirror, { moveName: 'Knock Off', direction: 'right' }, { floorSeed: 1, seq: 2 }, { localPeerId: 'h' });
+        expect(wild.stats.hp).toBeLessThan(500);
+        expect(wild.heldItem).toBeNull();
+        const { drops } = engine.takeHostedItems();
+        expect(drops).toEqual([{ at: { x: 4, y: 5 }, itemKey: 'oran_berry', count: 1 }]);
+        expect(lying(state)).toEqual([{ x: 4, y: 5, itemKey: 'oran_berry' }]);
     });
 
     it("on a boss floor, what it knocked loose comes back to the bag as the floor ends", () => {
@@ -309,26 +274,16 @@ describe('Knock Off: the held item flies onto the ground', () => {
         const wild = body('enemy-0', 'Sableye', 3, 'foe');
         const { engine, state } = floor(guest, [wild]);
         engine.puppetEnemyPhase = () => true;
+        // Turned away by our own Protect: no damage, so nothing comes loose.
         CombatResolver.applyReplicatedHit(wild, guest, 'Knock Off', { damage: 0 }, true, engine);
+        expect(guest.heldItem).toBe('power_band');
+        CombatResolver.applyReplicatedHit(wild, guest, 'Knock Off', { damage: 12 }, true, engine);
+        expect(guest.stats.hp).toBe(488);
         expect(guest.heldItem).toBeNull();
         expect(lying(state)).toEqual([{ x: 1, y: 5, itemKey: 'power_band' }]);
 
         const mirror = { isPlayer: false, isAlly: true, isRemotePeer: true, heldItem: 'power_band', stats: guest.stats };
         expect(knockOffRefusal({ user: wild, holder: mirror, puppet: false, ownLeader: false, anchored: false })).toBe('theirs');
-    });
-
-    it('the AI uses it only on a foe that holds something', () => {
-        const wild = body('enemy-0', 'Sableye', 3, 'foe');
-        wild.moves = ['Knock Off'];
-        const leader = body('player', 'Mew', 2, 'player');
-        const { engine } = floor(leader, [wild]);
-        const picks = () => {
-            setGameplayRng(mulberry32(7));
-            return new Set(Array.from({ length: 40 }, () => EnemyAI.decide(wild, engine).moveName));
-        };
-        expect(picks().has('Knock Off')).toBe(false);
-        leader.heldItem = 'oran_berry';
-        expect(picks().has('Knock Off')).toBe(true);
     });
 });
 
@@ -527,11 +482,11 @@ describe('Shadow Force: straight through Protect', () => {
 });
 
 describe('the profiles these read', () => {
-    it('three deal no damage of their own, and none is a by-name branch', () => {
-        for (const name of ['Wrap', 'Strength', 'Knock Off']) {
-            expect(getPMDMove(name), name).toMatchObject({ category: 'Status', basePower: 0, range: 'front-1' });
+    it("Wrap, Strength and Knock Off keep the main games' hit, and none is a by-name branch", () => {
+        for (const [name, basePower] of [['Wrap', 15], ['Strength', 80], ['Knock Off', 65]] as const) {
+            expect(getPMDMove(name), name).toMatchObject({ category: 'Physical', basePower, range: 'front-1' });
         }
-        expect(getMoveMechanics('Wrap').trap).toEqual({ kind: 'wrap', chance: 1, turns: [2, 4] });
+        expect(getMoveMechanics('Wrap').trap).toEqual({ kind: 'bind', chance: 1, turns: [2, 4] });
         expect(getMoveMechanics('Knock Off').heldItem).toBe('knock');
         expect(['Thief', 'Covet'].map(m => getMoveMechanics(m).heldItem)).toEqual(['steal', 'steal']);
         expect(['Bug Bite', 'Pluck'].map(m => getMoveMechanics(m).heldItem)).toEqual(['eat', 'eat']);

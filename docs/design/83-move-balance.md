@@ -802,9 +802,9 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     for `CONSTRICTION_TURN_RANGE`, **3 to 5** turns. Each is a `'bind'`: the
     binder squeezes it and walking off frees the victim, as before.
   - Wrap (`DoMoveWrap`) always wraps, for `WRAP_TURN_RANGE`, **2 to 4**.
-    It deals no damage of its own and holds its user too (below, "Wrap's two
-    halves"). Until 2026-12-25 this game kept the dex's power and held only
-    the target.
+    EoS's Wrap deals no damage of its own and holds the user too; this game
+    keeps the dex's power and holds only the target (owner, 2026-12-25: keep
+    it so).
   - Mean Look and Spider Web (`DoMoveShadowHold`) and Block (`DoMoveBlock`)
     always lay a Shadow Hold, `'hold'` (no author), for the range
     `TryInflictShadowHoldStatus` reads, **2 to 4**.
@@ -838,25 +838,6 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   ticket this branch kept its own one-turn grace beside it; one rule now
   has one guard.)
   `trapping-moves.spec.ts` pins all of it through the real resolver.
-- **Wrap's two halves, as built (#7910, 2026-12-25).** Wrap is a status move
-  (`PMD_MOVE_OVERRIDES`), and its `trap` is a third kind, `'wrap'`. A landed
-  use lays `wrapped` on the target and `wrapping` on the user, each naming
-  the other, for one roll of 2 to 4 turns (`StatusEngine.layWrap`). Neither
-  can act: both are turn takers in `STATUS_ACTIONS`, where a Bind stops
-  walking only.
-  - Whatever ends one half ends the other: the count, a cure, a knockout, or
-    either body moved off its tile. `canAct` asks first, so a partner that
-    fell this round costs nobody another turn.
-  - The user squeezes the target on a Bind's cadence.
-  - All or nothing: a boss target (`bossBlocked`) or a body already in
-    either state refuses, and then nobody is held.
-  - It takes §5.1's guard with every other hold (`HOLD_RECOVERY`): a body
-    just let go refuses a wrap and a hold until it has had a turn.
-  - **Behavior (decided):** `wrapping` is the user's own price, so no cure
-    takes it off and nothing reads it as an affliction.
-  - **Known limit.** A co-op body hears of a state by name alone, so when a
-    teammate player is one of the two, its half runs on its own roll of 2 to
-    4 and is not squeezed, as a Bind on one is not.
 - **Rapid Spin, as built (#7910, 2026-12-25).** `freesUser` in the same
   file: a hit that dealt damage, a knockout included, takes Leech Seed, a
   hold or squeeze and Ingrain off its user (EoS's `DoMoveRapidSpin`).
@@ -1602,10 +1583,11 @@ mechanically.
   change of its own (Surf would stop being a room move) and is left for its
   own ticket.
 
-### 3.18 Items and bodies moved by a move (rider)
+### 3.18 Items moved by a move (rider)
 
 Built 2026-12-25 (#7910, owner 2026-12-24: each move does what Explorers of
-Sky does). The facts are pret's decompilation of the move handlers, under
+Sky does; owner 2026-12-25: Knock Off keeps the main games' hit as well). The
+facts are pret's decompilation of the move handlers, under
 pmdsky-debug's names.
 
 - **What each does** is the profile's `heldItem` (`move-rules/held-item.ts`):
@@ -1613,7 +1595,7 @@ pmdsky-debug's names.
   | Move | EoS handler | Here |
   |---|---|---|
   | Thief, Covet | `DoMoveDamageStealItem` | damage, then the target's item moves into the user's empty hands |
-  | Knock Off | `DoMoveKnockOff` | no damage; the item lands past the target; fails on empty hands |
+  | Knock Off | `DoMoveKnockOff` | damage, then the item lands past the target; with nothing held, only the hit |
   | Bug Bite, Pluck | `DoMoveDamageEatItem` | damage, then the user eats the helpful food the target carries |
 
 - **One door.** `TurnEngine.moveHeldItem` moves every one of them, on the
@@ -1640,15 +1622,13 @@ pmdsky-debug's names.
     game, as the hit reaches it, through the drop the leader's bag uses.
   - A foe's Thief, Covet, Bug Bite and Pluck deal their damage to a teammate
     player and take nothing.
-- **Strength is Fling** (EoS runs both through `DoMoveHurl`): `resolveHurl`,
-  10 HP to the one thrown and the one it hits. With no other foe to throw at,
-  Strength throws its target clear, beside one of the user's side in sight or
-  onto a free tile of the room, and nobody is hurt (`TryHurl`). Fling still
-  fails there.
-- **The AI.** Knock Off is worth a turn only on a foe holding something that
-  comes off, and Strength only with a second foe to throw at. The Colosseum's
-  pit has neither a floor for an item nor room to throw, so its fighters are
-  never dealt either (`COLOSSEUM_IDLE_MOVES`).
+- **Knock Off is not EoS's.** `DoMoveKnockOff` deals no damage and fails on
+  empty hands. The owner kept the hit, so it works like Thief: the item comes
+  loose from a target the hit hurt and left standing. A wild the hit knocks
+  out drops its item where it falls.
+- **Strength is not EoS's either.** There it is Fling (both run
+  `DoMoveHurl`). The owner kept the main games' hit (2026-12-25), so only
+  Fling throws.
 - **Tests.** `eos-item-and-hold-moves.spec.ts` drives all ten moves through
   the real resolver and turn engine, the party hand-offs included.
 
@@ -1967,5 +1947,6 @@ check found.
   dealt, at least 1, as EoS's `DoMoveJumpKick` and `DoMoveHiJumpKick` do;
   Axe Kick and Supercell Slam take the same half (§4.8).
 - #7910 done **Moves that ignored items, holds and positions** (§3.9, §3.14,
-  §3.18): Wrap, Strength, Knock Off, Thief, Covet, Bug Bite, Pluck, Rapid
-  Spin, Feint and Shadow Force.
+  §3.18): Knock Off, Thief, Covet, Bug Bite, Pluck, Rapid Spin, Feint and
+  Shadow Force. Wrap and Strength keep the main games' hit by the owner's
+  call.

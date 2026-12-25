@@ -8486,8 +8486,6 @@
                 "recharging": "Pierde este turno.",
                 "petrified": "No puede hacer nada.",
                 "immobilized": "No puede alejarse.",
-                "wrapped": "Lo estrujan y no puede actuar en absoluto.",
-                "wrapping": "No puede actuar mientras sujeta a su objetivo.",
                 "protect": "Bloquea todo el daño y cualquier estado que fuera a causar un movimiento.",
                 "reflect": "Daño físico recibido ×{{scalar}}.",
                 "lightScreen": "Daño especial recibido ×{{scalar}}.",
@@ -20291,15 +20289,6 @@
                     "applied": "¡{{name}} quedó inmovilizado!",
                     "expired": "¡{{name}} se liberó!"
                 },
-                "wrapped": {
-                    "blocked": "¡{{name}} está atrapado y no puede actuar!",
-                    "applied": "¡{{name}} quedó atrapado!",
-                    "expired": "¡{{name}} se liberó!"
-                },
-                "wrapping": {
-                    "blocked": "¡{{name}} sujeta a su objetivo y no puede actuar!",
-                    "applied": "¡{{name}} se enroscó en su objetivo!"
-                },
                 "petrified": {
                     "blocked": "¡{{name}} está petrificado y no puede actuar!",
                     "applied": "¡{{name}} quedó petrificado!",
@@ -21316,8 +21305,6 @@
                 "recharging": "Recarga",
                 "petrified": "Petrificado",
                 "immobilized": "Inmovilizado",
-                "wrapped": "Atrapado",
-                "wrapping": "Sujetando",
                 "protect": "Protección",
                 "reflect": "Reflejo",
                 "lightScreen": "Pantalla de Luz",

@@ -103,8 +103,8 @@
             "reason": "internal 1: Error.message for crash reports (reportRejection); the player sees keyed notices"
         },
         "src/app/features/colosseum/config/colosseum.config.ts": {
-            "count": 3,
-            "reason": "internal 3: move ids in COLOSSEUM_IDLE_MOVES (AI filter set), never rendered"
+            "count": 2,
+            "reason": "internal 2: move ids in COLOSSEUM_IDLE_MOVES (AI filter set), never rendered"
         },
         "src/app/features/colosseum/lib/colosseum-fingerprint.ts": {
             "count": 39,

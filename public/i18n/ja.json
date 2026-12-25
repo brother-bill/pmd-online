@@ -8486,8 +8486,6 @@
                 "recharging": "この ターンは こうどう できない。",
                 "petrified": "まったく こうどう できない。",
                 "immobilized": "その ばから うごけない。",
-                "wrapped": "しめつけられて まったく こうどう できない。",
-                "wrapping": "あいてを しめつけている あいだ こうどう できない。",
                 "protect": "わざの ダメージも じょうたいいじょうも すべて ふせぐ。",
                 "reflect": "うける ぶつりダメージ ×{{scalar}}。",
                 "lightScreen": "うける とくしゅダメージ ×{{scalar}}。",
@@ -20291,15 +20289,6 @@
                     "applied": "{{name}}は しばられて うごけなくなった！",
                     "expired": "{{name}}は じゆうに なった！"
                 },
-                "wrapped": {
-                    "blocked": "{{name}}は まきつかれて うごけない！",
-                    "applied": "{{name}}は まきつかれた！",
-                    "expired": "{{name}}は じゆうに なった！"
-                },
-                "wrapping": {
-                    "blocked": "{{name}}は あいてを しめつけていて うごけない！",
-                    "applied": "{{name}}は あいてに まきついた！"
-                },
                 "petrified": {
                     "blocked": "{{name}}は かなしばりで うごけない！",
                     "applied": "{{name}}は かなしばりに なった！",
@@ -21316,8 +21305,6 @@
                 "recharging": "はんどう",
                 "petrified": "こうちょく",
                 "immobilized": "そくばく",
-                "wrapped": "まきつかれ",
-                "wrapping": "まきつき",
                 "protect": "まもる",
                 "reflect": "リフレクター",
                 "lightScreen": "ひかりのかべ",

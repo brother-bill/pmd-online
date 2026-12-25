@@ -10346,8 +10346,6 @@
                 "recharging": "Loses this turn.",
                 "petrified": "Cannot act at all.",
                 "immobilized": "Cannot move away.",
-                "wrapped": "Squeezed, and can't act at all.",
-                "wrapping": "Can't act while it holds its target.",
                 "protect": "Blocks all damage and any status a move would inflict.",
                 "reflect": "Physical damage taken x{{scalar}}.",
                 "lightScreen": "Special damage taken x{{scalar}}.",
@@ -20858,15 +20856,6 @@
                     "applied": "{{name}} was immobilized!",
                     "expired": "{{name}} broke free!"
                 },
-                "wrapped": {
-                    "blocked": "{{name}} is wrapped up and can't act!",
-                    "applied": "{{name}} was wrapped up!",
-                    "expired": "{{name}} broke free!"
-                },
-                "wrapping": {
-                    "blocked": "{{name}} is holding its target and can't act!",
-                    "applied": "{{name}} is wrapped around its target!"
-                },
                 "petrified": {
                     "blocked": "{{name}} is petrified and can't act!",
                     "applied": "{{name}} was petrified!",
@@ -21883,8 +21872,6 @@
                 "recharging": "Recharging",
                 "petrified": "Petrified",
                 "immobilized": "Immobilized",
-                "wrapped": "Wrapped",
-                "wrapping": "Wrapping",
                 "protect": "Protect",
                 "reflect": "Reflect",
                 "lightScreen": "Light Screen",

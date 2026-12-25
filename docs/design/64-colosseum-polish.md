@@ -190,8 +190,7 @@ again, and the reference player now wins 70, 63, 61, 60, 57 and 47% of bouts
 because of the 100 Poké fee, not the levels. The owner dropped that target the
 same day, and the check passes. The levels were tuned again on 2026-12-24,
 for the chosen move ranges (§9.8), for room moves that reach the whole pit
-(§9.9) and for 2-tile moves passing teammates (§9.10), and on 2026-12-25 for
-ten moves that took Explorers' effects (§9.11).
+(§9.9) and for 2-tile moves passing teammates (§9.10).
 
 **Guard built 2026-12-24** (`retune-guard`): a unit test now fails when the
 opponent file changes and the check has not been run on it

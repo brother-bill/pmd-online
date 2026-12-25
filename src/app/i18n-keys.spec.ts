@@ -297,7 +297,7 @@ const STATUS_WEATHERS = members<StatusWeather>()([
 ]);
 const STATUS_TYPES = members<StatusType>()([
     'sleep', 'poison', 'badPoison', 'burn', 'paralysis', 'freeze', 'confusion',
-    'yawn', 'cringe', 'recharging', 'petrified', 'immobilized', 'wrapped', 'wrapping', 'protect',
+    'yawn', 'cringe', 'recharging', 'petrified', 'immobilized', 'protect',
     'reflect', 'lightScreen', 'safeguard', 'mist', 'leechSeed', 'curse', 'taunt',
     'encore', 'infatuation', 'ingrain', 'perishSong', 'torment', 'disable',
     'napping', 'nightmare', 'blinker', 'terrified', 'muzzled', 'exposed',

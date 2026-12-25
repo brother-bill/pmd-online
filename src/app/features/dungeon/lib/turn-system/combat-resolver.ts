@@ -100,7 +100,6 @@ import {
     statusNameLine,
     statusUnaffectedMessage,
     wideOpenScalarFor,
-    StatusEngine,
 } from './status-engine';
 import { sealOneMove } from './seal-move';
 import { DEFEAT_SOURCE } from './defeat-report';
@@ -190,8 +189,7 @@ import {
     DECOY_MOVE,
     DEFOG_CLEARS,
     DEFOG_MOVE,
-    HURL_MOVES,
-    hurlsAlone,
+    FLING_MOVE,
     FLOOR_CONDITION_MOVES,
     DEFENSIVE_STATUS_MOVES,
     GRUDGE_MOVE,
@@ -321,9 +319,6 @@ export { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 
 /** A stat stage with nothing on it, on the PMD 0–20 scale. */
 const NEUTRAL_STAGE = 10;
-
-/** `getRoomIndex` of a tile that is in no room. */
-const HALLWAY = 0xff;
 
 /** The top of the PMD 0–20 stage scale. */
 const MAX_STAGE = 20;
@@ -796,8 +791,8 @@ export class CombatResolver {
         if (moveName === BEAT_UP_MOVE) {
             return [this.resolveBeatUp(attacker, moveData, context)];
         }
-        if (HURL_MOVES.has(moveName)) {
-            return this.resolveHurl(attacker, action, moveName, moveData, context);
+        if (moveName === FLING_MOVE) {
+            return this.resolveFling(attacker, action, moveData, context);
         }
 
         // Dungeon moves 2/2's by-name moves that are not a hit on the tiles
@@ -1294,9 +1289,10 @@ export class CombatResolver {
                 messages.push(recovered(target, hit.heal));
             }
         }
-        // Knock Off reached our own leader: the item is ours to let go of, on
-        // this board, and the drop tells the party (`knockOffItem`).
-        if (real && target.stats.hp > 0 && getMoveMechanics(moveName).heldItem === 'knock') {
+        // Knock Off hurt our own leader and left it standing: the item is ours
+        // to let go of, on this board, and the drop tells the party
+        // (`knockOffItem`).
+        if (real && hit.damage > 0 && target.stats.hp > 0 && getMoveMechanics(moveName).heldItem === 'knock') {
             context.moveHeldItem?.('knock', attacker, target);
         }
         // The forme the hit left our own body's ability in (a busted
@@ -4056,10 +4052,10 @@ export class CombatResolver {
             );
             // Poison Puppeteer: a target this strike poisoned is confused too.
             this.puppeteerConfuses(attacker, target, secondaries.statusApplied, context, line => context.addMessage(line));
-            // Thief, Covet, Bug Bite, Pluck (EoS): the hit dealt its damage and
-            // the target still stands, so its item is taken, or its food
-            // eaten, through the turn engine's one door. Before Magician,
-            // which finds full hands after a theft.
+            // Thief, Covet, Knock Off, Bug Bite, Pluck: the hit dealt its
+            // damage and the target still stands, so its item is taken or
+            // knocked loose, or its food eaten, through the turn engine's one
+            // door. Before Magician, which finds full hands after a theft.
             if (mechanics.heldItem && !typeless && hpLost > 0 && attacker.id !== target.id) {
                 context.moveHeldItem?.(mechanics.heldItem, attacker, target);
             }
@@ -4418,27 +4414,6 @@ export class CombatResolver {
                     this.applyStageSteps(context, target, MOVE_BOOSTS[STOCKPILE_MOVE], messages, attacker),
                 );
             } else {
-                messages.push(logLine('dungeon.log.combat.failed'));
-            }
-        } else if (mechanics.trap?.kind === 'wrap') {
-            // Wrap (EoS): both bodies held, for the target's one roll of
-            // turns, or neither. The user's half goes out to a foe's copies
-            // on its own, as a hit reports only its target.
-            attempted = true;
-            const laid = StatusEngine.layWrap(attacker, target, mechanics.trap.turns, (body, type, partner, turns) =>
-                context.applyStatusToEntity?.(body, type, partner, undefined, { turns }) ?? false,
-            );
-            if (laid) {
-                statusApplied.push('wrapped');
-                if (isFoeBody(attacker)) context.reportEnemyItemEffect?.(attacker.id, ['wrapping']);
-            } else if (hasStatus(attacker, 'wrapping') || hasStatus(attacker, 'wrapped')) {
-                messages.push(logLine('dungeon.log.combat.failed'));
-            }
-        } else if (mechanics.heldItem === 'knock') {
-            // Knock Off (EoS): the item and nothing else, so a target with
-            // nothing to lose makes it fail.
-            attempted = true;
-            if (!context.moveHeldItem?.('knock', attacker, target)) {
                 messages.push(logLine('dungeon.log.combat.failed'));
             }
         } else if (mechanics.volatileStatus) {
@@ -5810,19 +5785,14 @@ export class CombatResolver {
      * What cannot be thrown is refused with a reason: a boss, a calm
      * shopkeeper, a decoy, a body behind Protect, and an anchored body
      * (Ingrain, Suction Cups — "cannot be thrown wildly").
-     *
-     * Strength is the same throw (EoS's `DoMoveHurl` is both), with EoS's
-     * answer to a room with nobody to throw at as well (`tossAside`): the
-     * Pokémon is thrown clear and nobody is hurt.
      */
-    private static resolveHurl(
+    private static resolveFling(
         attacker: DungeonEntity,
         action: EntityAction,
-        moveName: string,
         moveData: PMDMove | null,
         context: TurnEngineContext,
     ): CombatResult[] {
-        context.addMessage(usedMove(attacker, moveName));
+        context.addMessage(usedMove(attacker, FLING_MOVE));
         const base: CombatResult = {
             hit: false,
             damage: 0,
@@ -5864,13 +5834,7 @@ export class CombatResolver {
                 chebyshev(attacker.position, a.position) - chebyshev(attacker.position, b.position) ||
                 (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
             )[0];
-        if (!struck) {
-            const clear = hurlsAlone(moveName) ? this.tossAside(attacker, thrown, context) : null;
-            if (!clear || !context.placeEntity?.(thrown, clear, { quiet: true })) return fail();
-            const tossed = logLine('dungeon.log.combat.blown-away', { name: who(thrown) });
-            context.addMessage(tossed);
-            return [{ ...base, hit: true, messages: [tossed], targetId: thrown.id, targetPosition: { ...thrown.position } }];
-        }
+        if (!struck) return fail();
 
         const flung = logLine('dungeon.log.combat.flung', {
             name: who(attacker),
@@ -5882,49 +5846,11 @@ export class CombatResolver {
         if (landing) context.placeEntity?.(thrown, landing, { quiet: true });
 
         const results = [
-            this.landFlatHit(attacker, thrown, moveName, BALANCE.flingDamage, moveData, context),
-            this.landFlatHit(attacker, struck, moveName, BALANCE.flingDamage, moveData, context),
+            this.landFlatHit(attacker, thrown, FLING_MOVE, BALANCE.flingDamage, moveData, context),
+            this.landFlatHit(attacker, struck, FLING_MOVE, BALANCE.flingDamage, moveData, context),
         ];
         results[0].messages.unshift(flung);
         return results;
-    }
-
-    /**
-     * Where Strength throws a Pokémon when there is no other foe to throw it
-     * at (EoS's `TryHurl`): beside one of the user's own side in sight, else
-     * any free tile of the user's room (the tiles around it, in a corridor).
-     * One draw; null when there is nowhere it could stand.
-     */
-    private static tossAside(
-        attacker: DungeonEntity,
-        thrown: DungeonEntity,
-        context: TurnEngineContext,
-    ): { x: number; y: number } | null {
-        const free = (pos: { x: number; y: number }): boolean =>
-            !context.getEntityAt(pos) && context.isWalkable(pos) && (context.isWalkableFor?.(thrown, pos) ?? true);
-        const reach = BALANCE.flingRangeTiles;
-        const beside = (context.getFloorBodies?.() ?? [])
-            .filter(mate =>
-                mate.id !== attacker.id &&
-                mate.id !== thrown.id &&
-                !areHostile(attacker, mate) &&
-                chebyshev(attacker.position, mate.position) <= reach,
-            )
-            .flatMap(mate => DIR_ORDER.map(dir => ({
-                x: mate.position.x + DIRECTION_OFFSETS[dir].x,
-                y: mate.position.y + DIRECTION_OFFSETS[dir].y,
-            })))
-            .filter(free);
-        if (beside.length > 0) return pick(beside);
-        const room = context.getRoomIndex?.(attacker.position) ?? HALLWAY;
-        const span = room === HALLWAY ? 2 : reach;
-        const tiles: { x: number; y: number }[] = [];
-        for (let y = attacker.position.y - span; y <= attacker.position.y + span; y++) {
-            for (let x = attacker.position.x - span; x <= attacker.position.x + span; x++) {
-                if ((context.getRoomIndex?.({ x, y }) ?? HALLWAY) === room && free({ x, y })) tiles.push({ x, y });
-            }
-        }
-        return tiles.length > 0 ? pick(tiles) : null;
     }
 
     /**

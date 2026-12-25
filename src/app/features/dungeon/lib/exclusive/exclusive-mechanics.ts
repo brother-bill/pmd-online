@@ -198,7 +198,7 @@ export const SELF_LAID_STATUSES: readonly StatusType[] = ['recharging', 'wideOpe
  */
 export const EXCLUSIVE_ALL_STATUSES: readonly StatusType[] = [
     'sleep', 'poison', 'badPoison', 'burn', 'paralysis', 'freeze', 'confusion', 'yawn', 'cringe',
-    'petrified', 'immobilized', 'wrapped', 'leechSeed', 'curse', 'taunt', 'encore', 'infatuation', 'perishSong',
+    'petrified', 'immobilized', 'leechSeed', 'curse', 'taunt', 'encore', 'infatuation', 'perishSong',
     'torment', 'disable', 'nightmare', 'blinker', 'terrified', 'muzzled', 'exposed', 'whiffer',
     'sleepless', 'embargo', 'paused', 'healBlock', 'gastroAcid', 'destinyBond', 'dropeye', 'throatChop',
     'grounded', 'soaked', 'magicPowdered', 'forestCursed', 'trickOrTreated',

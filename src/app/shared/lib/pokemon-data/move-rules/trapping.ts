@@ -38,7 +38,8 @@ export const INFLICTED_IMMOBILIZE_MOVE_IDS: readonly string[] = ['block', 'meanl
  * no volatile the dungeon maps), so the profile names them. All are moves
  * EoS never had; the hold they lay is a Shadow Hold, because mainline's
  * version only stops the target leaving and nobody squeezes it. Jaw Lock's
- * main-series lock holds its user too; here it holds the target alone.
+ * main-series lock holds its user too; here it holds the target alone, as
+ * this game's Wrap does.
  */
 export const DEX_ONHIT_TRAP_MOVE_IDS: readonly string[] = ['spiritshackle', 'anchorshot', 'jawlock'];
 
@@ -67,10 +68,9 @@ export const EOS_SHADOW_HOLD_TURNS: readonly [number, number] = [2, 4];
  *   `DungeonRandOutcomeUserTargetInteraction` and, on a hit, call
  *   `TryInflictConstrictionStatus`. The dex's trap on every hit is
  *   mainline's.
- * - `DoMoveWrap` calls `TryInflictWrappedStatus` with no roll, and nothing
- *   else: a landed Wrap always wraps, deals no damage of its own, and holds
- *   its user as well as its target (`'wrap'`). `PMD_MOVE_OVERRIDES` makes it
- *   the status move it is in EoS.
+ * - `DoMoveWrap` calls `TryInflictWrappedStatus` with no roll: a landed Wrap
+ *   always wraps. (EoS's Wrap deals no damage of its own and holds the user
+ *   too; this game keeps the dex's power and holds the target only.)
  * - `DoMoveBlock` and `DoMoveShadowHold` (Mean Look, Spider Web) call
  *   `TryInflictShadowHoldStatus` with no roll.
  *
@@ -94,7 +94,7 @@ export const EOS_TRAPS: Readonly<Record<string, MoveTrap>> = {
     whirlpool: { kind: 'bind', chance: 0.1, turns: EOS_CONSTRICTION_TURNS },
     sandtomb: { kind: 'bind', chance: 0.1, turns: EOS_CONSTRICTION_TURNS },
     magmastorm: { kind: 'bind', chance: 0.1, turns: EOS_CONSTRICTION_TURNS },
-    wrap: { kind: 'wrap', chance: 1, turns: EOS_WRAP_TURNS },
+    wrap: { kind: 'bind', chance: 1, turns: EOS_WRAP_TURNS },
     meanlook: { kind: 'hold', chance: 1, turns: EOS_SHADOW_HOLD_TURNS },
     block: { kind: 'hold', chance: 1, turns: EOS_SHADOW_HOLD_TURNS },
     spiderweb: { kind: 'hold', chance: 1, turns: EOS_SHADOW_HOLD_TURNS },

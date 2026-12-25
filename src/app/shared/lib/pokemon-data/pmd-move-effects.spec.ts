@@ -254,8 +254,6 @@ const EFFECTS: readonly EffectRow[] = [
     ['Covet', 'melee', 'Thief_Hit'],
     ['Skull Bash', 'melee', 'Head_Smash'],
     ['Strength', 'melee', 'Superpower'],
-    ['Knock Off', 'melee', 'Knock_Off'],
-    ['Wrap', 'melee', 'Wrap'],
     ['Thrash', 'melee', 'Rage'],
     ['Fake Out', 'melee', 'Feint_Hit'],
     ['Sleep Talk', 'status', 'Sleep_Z'],

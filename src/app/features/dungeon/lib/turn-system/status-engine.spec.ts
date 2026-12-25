@@ -367,8 +367,6 @@ describe('StatusEngine', () => {
                 'recharging',
                 'petrified',
                 'immobilized',
-                // Wrap's hold (doc 83 §3.9): timed, and a foe's doing.
-                'wrapped',
                 'curse',
                 'taunt',
                 'encore',
@@ -424,8 +422,6 @@ describe('StatusEngine', () => {
                 'poison',
                 'badPoison',
                 'burn',
-                // Wrap's user, held by its own move: the price, not a harm
-                'wrapping',
                 // boons the holder put on ITSELF: a tile that stripped these
                 // would be a hazard wearing a boon's sprite
                 'protect',

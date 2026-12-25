@@ -15,8 +15,10 @@ import type { MoveHeldItemEffect } from './mechanics-types';
  * - `DoMoveDamageStealItem` (Thief, Covet): damage, and then a target left
  *   standing loses its item to a user whose hands are empty. Sticky Hold
  *   and Shield Dust keep it.
- * - `DoMoveKnockOff`: no damage at all. The item flies off and lands past
- *   the target. Sticky Hold keeps it, and empty hands fail the move.
+ * - `DoMoveKnockOff`: the item flies off and lands past the target. Sticky
+ *   Hold keeps it. EoS's deals no damage and fails on empty hands; this
+ *   game's keeps the main games' hit, so with nothing held it is only that
+ *   hit (owner, 2026-12-25).
  * - `DoMoveDamageEatItem` (Bug Bite, Pluck): damage, and then the user eats
  *   the helpful food the target carries (`TryEatItem`). Sticky Hold keeps
  *   it.

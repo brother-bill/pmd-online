@@ -405,7 +405,7 @@ None today.
 | Karate Chop | ✓ |   | range eos | E6 |   |   |   |   |
 | Kinesis | ✓ | stat-stages | stages eos, range eos | L3 |   |   |   |   |
 | King's Shield |  | protection | range eos, guard rule | L2 |   |   |   |   |
-| Knock Off | ✓ |   | range eos, damage rule override, held item eos | L63 E49 TM | Absol, Bellsprout, Bombirdier +20; boss: Deoxys-Attack, Deoxys-Defense +1 | Machop |   | same |
+| Knock Off | ✓ |   | range eos, held item eos | L63 E49 TM | Absol, Bellsprout, Bombirdier +20; boss: Deoxys-Attack, Deoxys-Defense +1 | Machop |   | same |
 | Kowtow Cleave |  |   |   | L1 |   |   |   |   |
 | Land's Wrath |  | range | range eos | L3 | boss: Zygarde |   | wall room | same |
 | Laser Focus |  | status-chance |   | L4 | Bunnelby |   |   | same |
@@ -694,7 +694,7 @@ None today.
 | Stored Power |  | fixed-damage | damage rule override | L20 E2 TM | Chimecho, Clefable, Munna +2; boss: Chimecho, Latias +1 |   |   | same |
 | Storm Throw |  |   |   | L3 E2 | Pinsir |   |   | same |
 | Strange Steam |  | status-chance | range override | L1 |   |   |   |   |
-| Strength | ✓ |   | range eos, damage rule override | L13 E3 TM | Machoke, Mudbray, Pinsir +1 |   |   | same |
+| Strength | ✓ |   | range eos | L13 E3 TM | Machoke, Mudbray, Pinsir +1 |   |   | same |
 | Strength Sap |  |   |   | L9 E2 | Sinistcha |   |   | same |
 | String Shot | ✓ | stat-stages | stages eos, range eos | L23 E2 | Caterpie, Grubbin, Joltik +8 |   |   | same |
 | Struggle Bug |  | stat-stages | range eos, side stages rule | L34 E5 TM | Blipbug, Combee, Dottler +9 |   |   | same |
@@ -806,7 +806,7 @@ None today.
 | Wood Hammer | ✓ | recoil-drain | recoil eos, range eos | L30 E1 | Abomasnow, Chesnaught, Chespin +10; boss: Ogerpon, Tapu Bulu |   | KO 53% HP | same |
 | Work Up |  | stat-stages | stages rule, range eos | L49 E1 TM | Darumaka, Fidough, Hakamo-o +7 | Riolu |   | same |
 | Worry Seed | ✓ |   | range eos | L33 E38 | Breloom, Budew, Bulbasaur +8 |   |   | same |
-| Wrap | ✓ | trapping | range eos, damage rule override, trap eos | L43 E1 | Bellsprout, Chingling, Dragonair +14 | Snivy | chain wrapped | same |
+| Wrap | ✓ | trapping | range eos, trap eos | L43 E1 | Bellsprout, Chingling, Dragonair +14 | Snivy | chain immobilized | same |
 | Wring Out | ✓ | fixed-damage | range eos, damage rule override | L1 E7 | Carnivine |   | KO 53% HP | same |
 | X-Scissor | ✓ |   | range eos | L57 TM | Anorith, Armaldo, Charjabug +15; boss: Genesect, Kartana |   |   | same |
 | Yawn | ✓ | status-chance | accuracy eos, range eos | L54 E52 | Camerupt, Chingling, Crocalor +15 |   | chain yawn | same |

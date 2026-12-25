@@ -413,7 +413,7 @@ export function shippedSources(): MoveSources {
  * could chain: cringe, sleep (Yawn's drowsiness ends in it), paralysis's
  * skipped turn, immobilize and Perish Song's count.
  */
-const TURN_COSTING: ReadonlySet<StatusType> = new Set<StatusType>(['cringe', 'sleep', 'yawn', 'paralysis', 'immobilized', 'wrapped', 'perishSong']);
+const TURN_COSTING: ReadonlySet<StatusType> = new Set<StatusType>(['cringe', 'sleep', 'yawn', 'paralysis', 'immobilized', 'perishSong']);
 
 /** The levels the "over half a same-level target's HP" check is run at. */
 export const REFERENCE_LEVELS: readonly number[] = [10, 30, 50, 80];
@@ -531,9 +531,7 @@ function laidOnOthers(name: string, mechanics: MoveMechanics, target: PMDMoveTar
         if (effect.laysOneOf) laid.push(...effect.laysOneOf);
     }
     if (target !== 'self' && target !== 'party' && target !== 'ally' && target !== 'allies-only') {
-        // Wrap's own state is its trap's, below, not the volatile it shares with Bind.
-        const volatile = mechanics.trap?.kind === 'wrap' ? null : mechanics.volatileStatus;
-        for (const id of [mechanics.status, volatile]) {
+        for (const id of [mechanics.status, mechanics.volatileStatus]) {
             const mapped = id ? mapDexStatus(id) : null;
             if (mapped) laid.push(mapped);
         }
@@ -541,7 +539,7 @@ function laidOnOthers(name: string, mechanics: MoveMechanics, target: PMDMoveTar
         if (inflicted) laid.push(inflicted);
         // The hold a trapping move lays (`move-rules/trapping.ts`), Spirit
         // Shackle's and Anchor Shot's included, which no dex field names.
-        if (mechanics.trap && mechanics.trap.chance > 0) laid.push(mechanics.trap.kind === 'wrap' ? 'wrapped' : 'immobilized');
+        if (mechanics.trap && mechanics.trap.chance > 0) laid.push('immobilized');
     }
     return laid;
 }

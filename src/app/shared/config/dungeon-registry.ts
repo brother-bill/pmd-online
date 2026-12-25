@@ -158,8 +158,8 @@ export function bossAttackKit(
 
 /**
  * What a body fighting with its row's `attackKit` deals, as a factor on the
- * boss damage scalar (`BALANCE.attackKitDamageScale`): Deoxys's formes are
- * eased, and every other body, or one off its kit (a Pit trial), is 1.
+ * boss damage scalar (`BALANCE.attackKitDamageScale`): Deoxys's Attack Forme
+ * is eased, and every other body, or one off its kit (a Pit trial), is 1.
  */
 export function bossAttackKitDamageScale(...args: Parameters<typeof bossAttackKit>): number {
     return bossAttackKit(...args) ? BALANCE.attackKitDamageScale[args[1]] ?? 1 : 1;
@@ -824,10 +824,9 @@ export const COSMOG_LINE_BOSS_KIT: readonly string[] = ['Psychic', 'Moonblast', 
 /**
  * What all three Deoxys formes fight with at Meteor Cave (`attackKit`'s
  * list; owner 2026-12-24: "Let it use its two strong attacks"). They are the
- * only attacks its level-up list has taught it by its Lv 28, over the boss
- * cap of 60 at that depth, so it swung the Tackle fallback. Knock Off deals
- * no damage since 2026-12-25 (doc 83 §3.18): it is for a target that holds
- * an item, and Psyshock (80) is the hit. Its Pit trial, past every cap, keeps the guardian kit (Hyper
+ * only attacks its level-up list has taught it by its Lv 28, at 65 and 80
+ * power, and the boss cap at that depth is 60, so it swung the Tackle
+ * fallback. Its Pit trial, past every cap, keeps the guardian kit (Hyper
  * Beam, Extreme Speed).
  */
 export const DEOXYS_BOSS_KIT: readonly string[] = ['Knock Off', 'Psyshock'];

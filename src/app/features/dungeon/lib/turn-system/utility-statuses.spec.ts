@@ -740,13 +740,13 @@ describe('Bind / Wrap constriction', () => {
         return { binder, victim, ...makeContext([binder, victim]) };
     }
 
-    it("each half of Wrap remembers the other", () => {
+    it("Wrap's immobilize remembers its binder", () => {
         const { binder, victim, context } = boundPair();
         // Pinned low so the accuracy roll can only hit.
         setGameplayRng(() => 0.01);
         cast(binder, 'Wrap', context);
-        expect(statusData(victim, 'wrapped')?.sourceId).toBe(binder.id);
-        expect(statusData(binder, 'wrapping')?.sourceId).toBe(victim.id);
+        expect(hasStatus(victim, 'immobilized')).toBe(true);
+        expect(statusData(victim, 'immobilized')?.sourceId).toBe(binder.id);
     });
 
     it('squeezes for a share of max HP every bindEveryTurns while the binder stays close', () => {

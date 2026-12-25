@@ -208,28 +208,13 @@ export const UPROAR_MOVE = 'Uproar';
  * the resolver and the AI agree on which moves they are.
  *
  *  - **Beat Up** summons the user's team to surround it (no damage).
- *  - **Fling** and **Strength** throw the foe in front at another foe.
+ *  - **Fling** throws the foe in front at another foe.
  *
  * The Bide wait (Bide, Revenge, Avalanche) and Comeuppance's payback are the
  * counter rule's (`counterEffect` in `move-rules/counter.ts`), not names here.
  */
 export const BEAT_UP_MOVE = 'Beat Up';
 export const FLING_MOVE = 'Fling';
-export const STRENGTH_MOVE = 'Strength';
-
-/**
- * The moves that throw the Pokémon in front (EoS's `DoMoveHurl`, whose
- * relevant moves are Strength and Fling): `CombatResolver.resolveHurl`.
- */
-export const HURL_MOVES: ReadonlySet<string> = new Set([FLING_MOVE, STRENGTH_MOVE]);
-
-/**
- * With no second foe to throw at, does this hurl still throw its target
- * clear (EoS's `TryHurl`)? Fling, which fails there, keeps the rule it has.
- */
-export function hurlsAlone(moveName: string): boolean {
-    return moveName !== FLING_MOVE;
-}
 
 /**
  * Dungeon moves 1/2: the self and team moves whose effect the dex keeps in
