@@ -162,13 +162,33 @@ const MiB = 1024 ** 2;
  * Both rules hold with the numbers below unchanged (7.75 ≥ 6.57). What still
  * grows with every spec is the trees, ~0.5 MiB a spec.
  *
+ * Re-split 2026-12-25, the sum unchanged. The nightly's standalone job ran
+ * this suite in a 12 GiB cgroup with no swap, and both nights it was red
+ * (2026-12-23 and -24) the line read `3 worker(s): … 11.6 GiB memory (4 GiB
+ * free in the cgroup + 7.6 GiB this run's)`. The memory the build still held
+ * counted as room for workers, at 1 GiB each. In the first two minutes, while
+ * main held it and the three workers ran the suite's heaviest files, a test
+ * that takes 0.1 s alone took 10-33 s, in all three workers at once, a
+ * different few each night: eight ran out of time, and two more failed on
+ * what a timed-out neighbor was still doing. The rest of the
+ * suite ran at its usual pace. What a worker really holds, PSS every 2 s over
+ * a full run of 3040 files at 2 workers in an 8 GiB cgroup: 0.9 GiB the median
+ * sample, 1.8 the 90th percentile, 2.2 within the first minute, 3.7 the most
+ * (one file, at the end). Main held 3.2 while testing, the build 6.4, the tree
+ * 8.0 at its peak.
+ *
+ * So a worker is charged 2.5 GiB and main 5.25. The smallest run is 7.75 GiB
+ * as before, so nothing is refused that was not, and one worker still covers
+ * the build (7.75 ≥ 6.57). Two are 10.25 (≥ 7.97), and a 12 GiB cgroup gets
+ * two, where it got three.
+ *
  * Not a cost to chase: the summary's "environment" figure (~350–410 s on a
  * ~65 s run). Under `isolate: false` jsdom is set up once per WORKER, but
  * vitest books that worker's ~0.5 s against every file it runs, so 800-odd
  * files sum to minutes that were really ~1.5 s (timing report PU-5,
  * `guidelines/workflow/test-and-deploy-timing-2026-10.md`).
  */
-const SUITE_MEMORY = { mainBytes: 6912 * MiB, workerBytes: 1024 * MiB };
+const SUITE_MEMORY = { mainBytes: 5376 * MiB, workerBytes: 2560 * MiB };
 
 /**
  * `VITEST_PROFILE=<file>`: also record every file's heap and every test's

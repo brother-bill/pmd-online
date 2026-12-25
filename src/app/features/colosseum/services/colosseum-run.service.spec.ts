@@ -720,11 +720,11 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             const service = await started();
             expect(granted).toEqual([]);
             await fightTo(service, 'red');
-            expect(TestBed.inject(ColosseumRenownService).gain()).toEqual({ points: 1, opened: 'sash' });
+            expect(TestBed.inject(ColosseumRenownService).gain()).toEqual({ points: 1, opened: 'medal' });
             expect(readRenown(profile.settings)).toEqual({ points: 40, flags: 'teal', fans: false });
-            expect(granted).toEqual(['colosseum-sash']);
+            expect(granted).toEqual(['colosseum-medal']);
             await reloaded();
-            expect(granted).toEqual(['colosseum-sash', 'colosseum-sash']);
+            expect(granted).toEqual(['colosseum-medal', 'colosseum-medal']);
         });
 
         it('earns, grants and writes nothing with the switch off', async () => {

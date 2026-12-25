@@ -21,9 +21,12 @@
  * `--sos` takes idea 4 instead: the rescue board, with two guildmates' calls
  * for help above two other teams'.
  *
+ * `--lamps` takes idea 2: the hall with the week's lamps and the pennants
+ * hanging, and the top of the Guild's card, which says who lit them.
+ *
  * Options: --base <url> (default http://localhost:4201), --out <dir>
- * (default docs/design/previews/guild-corner, guild-homes with --homes, or
- * guild-sos with --sos).
+ * (default docs/design/previews/guild-corner, guild-homes with --homes,
+ * guild-sos with --sos or guild-lamps with --lamps).
  * Not a spec: it prints what each card says, and asserts nothing.
  */
 const path = require('node:path');
@@ -40,7 +43,8 @@ function option(name, fallback) {
 const BASE = option('base', 'http://localhost:4201');
 const HOMES = process.argv.includes('--homes');
 const SOS = process.argv.includes('--sos');
-const OUT = path.resolve(APP, option('out', `docs/design/previews/guild-${HOMES ? 'homes' : SOS ? 'sos' : 'corner'}`));
+const LAMPS = process.argv.includes('--lamps');
+const OUT = path.resolve(APP, option('out', `docs/design/previews/guild-${LAMPS ? 'lamps' : HOMES ? 'homes' : SOS ? 'sos' : 'corner'}`));
 const SCREENS = [
     { tag: 'desktop', width: 1440, height: 810, touch: {} },
     { tag: 'phone-upright', width: 390, height: 844, touch: { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
@@ -82,18 +86,35 @@ const CALLS = [
     sos(4, 'Team Tidepool', 'Totodile', 2, { fromGuildmate: true, rescuersOnTheWay: 1 }),
 ];
 
+/** Idea 2, in the shapes of `guild-lamps.contract.ts`: three of five lamps lit, five pennants. The rest of the row is the player's to light. */
+function lampParts() {
+    const C = require('@singularity/pmd-contracts');
+    const weekKey = C.gameWeekKey(new Date());
+    const past = C.RAID_SCHEDULE.filter(raid => raid.boss !== C.raidForWeekKey(weekKey).boss).slice(0, 5);
+    return {
+        lamps: { weekKey, size: 5, mayLight: true, lit: [{ deed: 'rescue', userId: 2 }, { deed: 'raid', userId: 5 }, { deed: 'board', userId: 4 }] },
+        pennants: past.map(({ boss, dexNo }, i) => ({ boss, dexNo, weekKey: `2026-W${40 + i}` })),
+    };
+}
+
 /** The reply to one GET, or null for the 404 every other path gets. */
 function answer(method, pathname) {
     const C = require('@singularity/pmd-contracts');
     if (pathname === '/auth/current-user') return { id: ME, email: 'me@example.test' };
     if (method !== 'GET') return null;
     if (pathname === '/pmd/guilds/mine') {
-        return C.MyGuildResponseSchema.parse({
+        const mine = C.MyGuildResponseSchema.parse({
             membership: { guild: GUILD, role: 'leader', joinedAt: JOINED, renameAvailableAt: null, applications: [] },
             invites: [], applications: [], rejoinAvailableAt: null,
         });
+        if (LAMPS) {
+            const { lamps, pennants } = lampParts();
+            mine.membership.lamps = lamps;
+            mine.membership.guild.pennants = pennants;
+        }
+        return mine;
     }
-    if (pathname === `/pmd/guilds/${GUILD.id}`) return C.GuildCardSchema.parse(GUILD);
+    if (pathname === `/pmd/guilds/${GUILD.id}`) return { ...C.GuildCardSchema.parse(GUILD), ...(LAMPS ? { pennants: lampParts().pennants } : {}) };
     // The shape of `GuildHomesResponseSchema` (`guild-homes.route.ts`). Bo's door is open to friends only.
     if (HOMES && pathname === '/pmd/guilds/mine/homes') {
         return {
@@ -168,6 +189,23 @@ async function shootSos(page, screen) {
     await page.screenshot({ path: path.join(OUT, `${screen.tag}.png`) });
 }
 
+/** Idea 2: the wall, then the card the banner opens, scrolled to the lamps. */
+async function shootLamps(page, screen) {
+    await page.evaluate(at => window.__pmdTestApi.placeWalker(at.x, at.y), UNDER_BANNER);
+    await page.waitForFunction(() => window.__pmdTestApi.districtStations()?.prompt?.endsWith(':guild-banner'), undefined, { timeout: 30_000 });
+    const key = await page.evaluate(() => window.__pmdTestApi.districtStations().prompt);
+    await page.waitForTimeout(2_500);
+    await page.screenshot({ path: path.join(OUT, `${screen.tag}-corner.png`) });
+    if (screen.tag === 'desktop') await page.keyboard.press('e');
+    else await page.evaluate(at => void window.__pmdTestApi.openDistrictStation(at), key);
+    const lamps = page.locator('app-guild-lamps');
+    await lamps.locator('.lamp-art').first().waitFor({ timeout: 15_000 });
+    await lamps.locator('.sub-title').first().evaluate(heading => heading.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(500);
+    console.log(screen.tag, key, (await lamps.innerText()).replace(/\s+/g, ' '));
+    await page.screenshot({ path: path.join(OUT, `${screen.tag}-card.png`) });
+}
+
 async function shoot(browser, screen) {
     const context = await browser.newContext({
         baseURL: BASE, viewport: { width: screen.width, height: screen.height }, locale: 'en-US', timezoneId: 'UTC', ...screen.touch,
@@ -195,8 +233,8 @@ async function shoot(browser, screen) {
     await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'GuildHallScene', undefined, { timeout: 30_000 });
     await page.waitForFunction(() => window.__pmdTestApi.districtStations()?.promptReady === true, undefined, { timeout: 30_000 });
     await page.mouse.move(0, 0);
-    if (HOMES) {
-        await shootHomes(page, screen);
+    if (HOMES || LAMPS) {
+        await (LAMPS ? shootLamps : shootHomes)(page, screen);
         await context.close();
         return;
     }

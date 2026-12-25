@@ -205,6 +205,8 @@ describe("Illusion's guise on a teammate's ghost (#6486, part 19)", () => {
         expect(ghostLook(peer({ species: 'Zoroark', il: 'Eevee', fm: '', mega: '' })).species).toBe('Eevee');
         expect(ghostLook(peer({ species: 'Zoroark', il: '' })).species).toBe('Zoroark');
         expect(ghostLook(peer({ species: 'Zoroark', il: 'Unknown' })).species).toBe('Zoroark');
+        // The leader's own look and spots say nothing about the guise.
+        expect(ghostLook(peer({ species: 'Zoroark', il: 'Bulbasaur', lk: 1 }))).toMatchObject({ lk: 0, sp: 0 });
     });
 
     it("loads the guise's sprite for the ghost", () => {
@@ -281,6 +283,47 @@ describe('reconciling ghosts with the teammates on this floor', () => {
         } finally {
             vi.restoreAllMocks();
         }
+    });
+
+    /** Ghosts standing after `presences` arrive and their loads land. */
+    async function landedGhosts(presences: readonly GhostPresence[]) {
+        const { host, loadPokemon } = makeHost();
+        loadPokemon.mockResolvedValue({});
+        vi.spyOn(PMDAnimationDriver.prototype, 'setShadowTone').mockImplementation(() => undefined);
+        vi.spyOn(PMDAnimationDriver.prototype, 'initSprites').mockImplementation(
+            () => ({ sprite: fakeSprite(), shadow: fakeSprite() }) as unknown as ReturnType<PMDAnimationDriver['initSprites']>,
+        );
+        vi.spyOn(PMDAnimationDriver.prototype, 'ensureAnimations').mockImplementation(() => undefined);
+        vi.spyOn(PMDAnimationDriver.prototype, 'setIdle').mockImplementation(() => undefined);
+        vi.spyOn(PMDAnimationDriver.prototype, 'setAccessories').mockImplementation(() => []);
+        try {
+            const presence = new PartyPresence(host);
+            // Two ticks, as a scene runs them: the second must find the ghost
+            // standing, not ask for its sprite again.
+            for (let tick = 0; tick < 2; tick++) {
+                presence.reconcile(presences);
+                await new Promise(resolve => setTimeout(resolve, 0));
+            }
+            return { ghosts: presence.ghosts, loadPokemon };
+        } finally {
+            vi.restoreAllMocks();
+        }
+    }
+
+    // Player report 2026-12-25 ("I can't see my friend"): the coat a load was
+    // started in was compared with one rebuilt without the look and the
+    // spots, so these loads were always thrown away, once a tick, in silence.
+    it.each([
+        ['in its usual colors', peer({ species: 'Bulbasaur' }), {}],
+        ['in a look', peer({ species: 'Bulbasaur', lk: 1 }), { look: '0001' }],
+        ["with a Spinda's own spots", peer({ species: 'Spinda', sp: 123 }), { spots: 123 }],
+        ['shiny', peer({ species: 'Bulbasaur', shiny: 1 }), { shiny: true }],
+        ['as a Mega', peer({ species: 'Lucario', mega: 'Mega' }), { mega: 'Mega' }],
+    ] as const)('draws a teammate %s, from one load', async (_name, teammate, coat) => {
+        const { ghosts, loadPokemon } = await landedGhosts([teammate]);
+        expect(ghosts.has('peer-a')).toBe(true);
+        expect(loadPokemon).toHaveBeenCalledOnce();
+        expect((loadPokemon.mock.calls as unknown[][])[0]?.[3]).toMatchObject(coat);
     });
 
     it("rebuilds a ghost in its forme's art when a move changes its forme, and back", () => {
