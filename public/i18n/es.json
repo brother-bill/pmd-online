@@ -7200,6 +7200,17 @@
                 "town": "Usable",
                 "town_aria": "se puede usar en el pueblo",
                 "held_by": "Lo lleva {{name}}"
+            },
+            "limit": {
+                "stack": "{{max}} por pila",
+                "locked": "Bloqueados por almacén lleno: {{count}}.",
+                "moved": {
+                    "title": "Objetos de más, al almacén",
+                    "intro": "A tu bolsa no le quedan huecos. Esto ya está en el almacén:",
+                    "set-out": "A una mazmorra solo entra una pila de cada objeto. Esto ya está en el almacén:",
+                    "row": "{{item}} ×{{count}}",
+                    "continue": "Continuar"
+                }
             }
         },
         "shop": {
@@ -7409,7 +7420,8 @@
                 "bought": "¡Has comprado: {{item}}!",
                 "bought_bundle": "¡Has comprado: {{item}} ×{{count}}!",
                 "sold": "Has vendido: {{item}} por {{price}} Pokés.",
-                "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a tus manos por {{price}} Pokés.»"
+                "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a tus manos por {{price}} Pokés.»",
+                "to_storage": "Tu bolsa está llena. Al almacén: {{count}}."
             },
             "buyback": {
                 "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"

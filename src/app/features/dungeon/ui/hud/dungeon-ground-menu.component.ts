@@ -103,6 +103,7 @@ import {
     teamHelpedBy,
 } from '../../../../shared/lib/items/exclusive-team-helps';
 import { itemNameLine, itemNameText } from '../../../../shared/lib/items/item-name';
+import { bagLimitNote } from '../../../../shared/lib/items/bag-limit-note';
 import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import { moveRankAria, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
@@ -474,6 +475,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                                 [count]="item.count"
                                 [sticky]="!!item.sticky"
                                 [holder]="item.heldBy ?? null"
+                                [inBag]="!item.heldBy"
                                 [artPx]="bagArtPx">
                                 <!-- In a quick slot (owner playtest 2026-12-10):
                                      the slot's number in words on a chip, never
@@ -596,6 +598,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 [itemId]="key"
                 [name]="getItemName(key)"
                 [description]="describeItem(key)"
+                [inBag]="true"
                 [helps]="boxHelps()"
                 [learners]="boxLearners()"
                 [notice]="boxNotice()" />
@@ -1251,11 +1254,12 @@ export class DungeonGroundMenuComponent {
         return tmLearnersSentence(names satisfies TmLearnerNames, t);
     });
 
-    /** The bag row's accessible name: `itemAriaLabel`'s words, then a TM's type. */
+    /** The bag row's accessible name: `itemAriaLabel`'s words, a TM's type, then how many go to a stack. */
     protected bagRowLabel(item: BagListRow): string {
+        const limit = item.heldBy ? null : bagLimitNote(item.itemKey);
         return bagRowAriaLabel(
             this.itemAriaLabel(item),
-            { tmType: bagTmFacts(item.itemKey)?.type ?? null },
+            { tmType: bagTmFacts(item.itemKey)?.type ?? null, limit: limit && this.t(limit.key, limit.params) },
             (key, params) => this.t(key, params),
         );
     }
