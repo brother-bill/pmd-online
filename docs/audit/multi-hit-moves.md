@@ -1,6 +1,49 @@
-# Multi-hit and multi-turn moves at one scale
+# Multi-hit and multi-turn moves at one scale: Outrage against Rollout
 
-Draft: the measured tables. The report text is being written.
+**On `main` today, no: Outrage is far stronger than Rollout, at 4.4 times the HP per use and per PP (61.6 against 14.1), 2.6 times per turn over ten turns (37.3 against 14.3), and 1.9 times over a full PP bar (370 against 197).**
+**With PR #3623, yes: Outrage becomes the weaker one, by 9% per use and per PP (61.6 against 67.6), 45% per turn over ten turns (37.3 against 67.4), and 61% over a full PP bar (370 against 946), and it is the only one of the two that confuses its user.**
+
+Report only, 2026-12-25: no move was changed. It answers the owner's question on row w319 about Rollout and Ice Ball in PR #3623 and PR #3625. Measured on `main` at 56c027afa and on PR #3623 at 2abda52df (both unmerged that day). PR #3625 changes neither move.
+
+## What to do
+
+1. **Leave the rampage moves alone.** Outrage, Petal Dance, Raging Fury and Thrash fit the rule below as they are.
+2. **Lower Rollout and Ice Ball in PR #3623** from 30 to 20 power a strike before it merges. A use then averages 46.8 HP instead of 67.6.
+3. **Fix a bug this report found.** Thirteen moves that always strike two or three times deal two or three times the damage they should. Surging Strikes averages 170 HP a use, 4.4 times Slash. See [the bug](#the-bug-thirteen-moves-count-their-strikes-twice).
+4. **Trim Scale Shot and Triple Axel** slightly.
+
+## Was Outrage nerfed?
+
+Its damage was not, but its price went up.
+
+| Outrage | HP per use | HP per turn, 10 turns | After it |
+|---|---|---|---|
+| Before 2026-12-21: one strike at 120 power | 59.8 | 59.9 | nothing |
+| Draft that never reached `main`: 2 to 5 strikes at 120 | 188.2 | 114.0 | confusion |
+| Now: 2 to 5 strikes at 38 | 61.6 | 37.3 | confusion |
+
+- **The rule then:** the owner asked for "2 to 5 weaker hits" on 2026-12-21. Each strike is the move's listed power times 0.32 (`BALANCE.rampageStrikePowerFactor`), one over the average of 3.1 strikes, so a use adds up to about one hit at the listed power. Thrash strikes three times. The user is confused once a strike has landed.
+- **Where it landed:** PR #3084, merged through #3245. PR #3241 was the batch before it and has no rampage change.
+- **Why Rollout differs:** Rollout and Ice Ball got Explorers of Sky's five rising strikes in PR #3623, but each strike kept its full 30 power. The "weaker hits" rule was never applied to them.
+- The first row is Double-Edge's measurement, which has the same power and accuracy as the old Outrage. The second is today's code with the strike power set to 120.
+
+## How it was measured
+
+- The real `CombatResolver`, 2,000 seeded uses a move, the same seeds for every move. The ten-turn column is 400 seeded fights with the real confusion rolls. Every average is good to within 1.6 HP, and most to well under 1.
+- A Lv 30 Sandshrew hits a Lv 30 Meowth with 68 HP, the pair PR #3623 used. **Slash averages 38.4 HP**, the 38 HP yardstick.
+- To compare moves and not users, both bodies are typeless with no ability, and special moves use the same attack and defense numbers as physical ones. So every move is neutral with no same-type bonus.
+- The foe is given enough HP to take the whole use, so a percentage above 100 is a knockout with damage to spare. Side effects on the foe (poison, stat drops) are switched off.
+- The comparison holds at other levels. At Lv 10, 30, 50 and 80, Outrage is 1.56 to 1.69 times Slash, and PR #3623's Rollout 1.57 to 1.74 times.
+- The harness is [`multi-hit-measure.spec.ts.txt`](multi-hit-measure.spec.ts.txt).
+
+How to read the tables:
+
+- **Accuracy:** "each" means one roll per strike, and a miss does not end the use. Only PR #3623's Rollout and Ice Ball stop at a miss.
+- **HP per PP** is the average per use, since every use costs 1 PP. The full-bar column is that times the move's PP.
+- **Turns locked** is 0 everywhere: no move here holds its user, so a use is always one turn.
+- **Learners** counts species by level-up, then by egg, and says if there is a TM.
+
+### Rampages, Rollout, Ice Ball and Uproar
 
 | Move | Type | Learners | Strikes per use (landed) | Accuracy | Average HP | Median HP | 95th percentile | × Slash | HP per turn, 10 turns | PP | HP per full PP bar | Turns locked / after it |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -13,6 +56,14 @@ Draft: the measured tables. The report text is being written.
 | Ice Ball, `main` | Ice | 0 + 8 egg | 1 (0.9) | 90 | 14.1 (21%) | 15 (22%) | 22 (32%) | 0.37 | 14.3 | 15 | 212 | 0 / none |
 | Ice Ball, PR #3623 | Ice | 0 + 8 egg | up to 5, ends at a miss (3.7) | 90, each | 67.6 (99%) | 86 (126%) | 104 (153%) | 1.76 | 67.4 | 15 | 1013 | 0 / none |
 | Uproar | Normal | 46 + 28 egg, TM | none: a status move | sure hit | 0 | 0 | 0 | 0 | 0 | 17 | 0 | 0 / none |
+
+Uproar deals no damage here: it keeps the team awake, as in Explorers of Sky.
+
+PR #3623's Rollout is also the less steady one. It does nothing on 11% of uses, but its median use (86 HP) is well above Outrage's (57), and 64% of uses would knock out this Meowth from full HP, against 35%.
+
+**Rollout also comes much earlier.** Of the 64 Pokémon and forms that learn it by level, 55 have it by Lv 15 (median Lv 8). Outrage's median is Lv 67. At Lv 10, PR #3623's Rollout averages 23.6 of this Meowth's 29 HP, where Slash averages 15.0.
+
+### Two to five strikes
 
 | Move | Type | Learners | Strikes per use (landed) | Accuracy | Average HP | Median HP | 95th percentile | × Slash | HP per turn, 10 turns | PP | HP per full PP bar | Turns locked / after it |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -31,6 +82,10 @@ Draft: the measured tables. The report text is being written.
 | Spike Cannon | Normal | 0 | 2 to 5 (3.1) | 100, each | 35.0 (51%) | 32 (47%) | 58 (85%) | 0.91 | 34.4 | 10 | 350 | 0 / none |
 | Tail Slap | Normal | 5 + 2 egg | 2 to 5 (2.7) | 85, each | 34.1 (50%) | 34 (50%) | 60 (88%) | 0.89 | 33.6 | 10 | 341 | 0 / none |
 | Water Shuriken | Water | 2 | 2 to 5 (3.1) | 100, each | 25.2 (37%) | 23 (34%) | 42 (62%) | 0.66 | 24.8 | 20 | 504 | 0 / none |
+
+### Always two, three or five strikes
+
+‡ These numbers include [the bug](#the-bug-thirteen-moves-count-their-strikes-twice).
 
 | Move | Type | Learners | Strikes per use (landed) | Accuracy | Average HP | Median HP | 95th percentile | × Slash | HP per turn, 10 turns | PP | HP per full PP bar | Turns locked / after it |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -52,6 +107,8 @@ Draft: the measured tables. The report text is being written.
 | Twin Beam ‡ | Psychic | 2 | 2 (2.0) | 100, each | 84.6 (124%) | 81 (119%) | 106 (156%) | 2.20 | 84.1 | 10 | 846 | 0 / none |
 | Twineedle ‡ | Bug | 1 + 4 egg | 2 (2.0) | 100, each | 52.0 (76%) | 50 (74%) | 66 (97%) | 1.35 | 52.1 | 10 | 520 | 0 / none |
 
+### Plain hits, for scale
+
 | Move | Type | Learners | Strikes per use (landed) | Accuracy | Average HP | Median HP | 95th percentile | × Slash | HP per turn, 10 turns | PP | HP per full PP bar | Turns locked / after it |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Slash | Normal | 100 + 19 egg | 1 (1.0) | 100 | 38.4 (56%) | 35 (51%) | 55 (81%) | 1.00 | 38.3 | 11 | 423 | 0 / none |
@@ -59,6 +116,52 @@ Draft: the measured tables. The report text is being written.
 | Dragon Claw | Dragon | 31 + 3 egg, TM | 1 (1.0) | 100 | 40.2 (59%) | 38 (56%) | 58 (85%) | 1.05 | 40.3 | 10 | 402 | 0 / none |
 | Rock Slide | Rock | 60 + 48 egg, TM | 1 (0.9) | 90 | 33.3 (49%) | 35 (51%) | 53 (78%) | 0.87 | 33.8 | 13 | 433 | 0 / none |
 | Tackle | Normal | 333 | 1 (1.0) | 100 | 20.7 (30%) | 20 (29%) | 30 (44%) | 0.54 | 20.7 | 30 | 621 | 0 / none |
+
+### With real users
+
+Lv 30 on a Lv 30 Snorlax (140 HP), with the user's own stats and same-type bonus.
+
+| User and move | HP per use | HP per turn, 10 turns |
+|---|---|---|
+| Dragonite, Outrage | 91.7 | 55.6 |
+| Dragonite, Dragon Claw | 61.8 | 61.9 |
+| Golem, Rollout on `main` | 19.8 | 20.1 |
+| Golem, Rollout in PR #3623 | 95.6 | 95.4 |
+| Golem, Rock Blast | 50.7 | 49.8 |
+| Golem, Rock Slide | 47.0 | 47.7 |
+| Miltank, Rollout in PR #3623 | 41.6 | 41.5 |
+| Miltank, Rollout on `main` | 8.9 | 9.0 |
+
+## The bug: thirteen moves count their strikes twice
+
+Combat asks the damage library for one strike at a time (`hitsOverride: 1` in `pmd-damage.ts`). `@smogon/calc` ignores that request when the dex gives a fixed strike count, and returns the whole use. Combat then strikes two or three times with it. A two-strike move deals double and a three-strike move triple.
+
+- **Hit by it:** Bonemerang, Double Hit, Double Iron Bash, Double Kick, Dragon Darts, Dual Chop, Dual Wingbeat, Gear Grind, Surging Strikes, Tachyon Cutter, Triple Dive, Twin Beam and Twineedle.
+- **Not hit:** every 2 to 5 strike move, the rampages, Rollout, Ice Ball, Fury Cutter, Population Bomb, Triple Kick and Triple Axel.
+- **It reaches wild Pokémon and bosses too**, since they strike through the same code. The partner's move choice and the wiki's damage calculator use the same damage call.
+- **Fix tried in a throwaway checkout:** pass `multihit: 1` in the move's overrides when one strike is asked for. The thirteen fell to the numbers in the next table, and every other move's numbers stayed the same.
+- **Players will feel it.** Double Kick (45 species by level-up) and Double Hit (35) lose half their damage.
+
+## One rule for the family
+
+"A plain hit of the same PP" is the median of the game's adjacent, single-strike damaging moves in that PP range, measured the same way:
+
+| PP | Plain hit, HP per use | Moves measured |
+|---|---|---|
+| 1 to 7 | 50.2 | 21 |
+| 8 to 11 | 40.1 | 91 |
+| 12 to 15 | 35.6 | 79 |
+| 16 and up | 25.4 | 68 |
+
+**The rule:**
+
+1. **Average per use, misses included: 0.5 to 1.3 times a plain hit of the same PP.**
+2. **A move that confuses its user may go up to 1.7 times.** Confusion costs the user about 40% of its damage over ten turns, so 1.7 up front is still less than 1.3 without it.
+3. **No more than one use in twenty above 150% of a same-level target's HP**, on this Meowth. That is where Head Smash sits, one of the hardest plain hits (150 power, 151%).
+
+These limits were chosen after seeing the numbers. 1.3 and 1.7 are set so that moves nobody has complained about stay put, and 0.5 so that the weak early moves do. Outrage and Petal Dance sit right at the 150% limit, so they have no room to grow.
+
+**17 moves change and 21 do not.** Uproar is left out, since it deals no damage. The rule's numbers for the changed moves were measured in the engine, with the bug fixed.
 
 | Move | PP | Plain hit | Today | Today ÷ plain | Rule | Rule ÷ plain | 95th percentile under the rule | Change |
 |---|---|---|---|---|---|---|---|---|
@@ -101,6 +204,16 @@ Draft: the measured tables. The report text is being written.
 | Triple Kick | 15 | 35.6 | 31.7 | 0.89 | 31.7 | 0.89 | 43 (63%) | none |
 | Water Shuriken | 20 | 25.4 | 25.2 | 0.99 | 25.2 | 0.99 | 42 (62%) | none |
 
+- **Rollout and Ice Ball** fail both ways: too weak on `main` (0.40) and too strong in the PR (1.90). Damage moves in steps at this level: 19 power gives 41.6 HP and 20 gives 46.8, which is 1.31 and counts as 1.3.
+- **Triple Axel** ignores a lower strike power, because the damage library sets its power by name. Its rising steps have to change instead.
+- **After the change**, Outrage deals 1.3 times Rollout's HP per use, and Rollout wins over a long fight (46.7 HP a turn against 37.3) because it does not confuse. Over a full bar Rollout deals 655 HP to Outrage's 370, because it has 14 PP to Outrage's 6.
+
+### If the weak moves should come up too
+
+A floor of 0.75 instead of 0.5 would also raise eight moves: Arm Thrust, Barrage, Comet Punch, Double Slap, Fury Attack, Fury Cutter, Fury Swipes and Twineedle. I recommend 0.5. The common ones are early moves: Fury Cutter, Fury Attack and Fury Swipes are learned at a median of Lv 1, 12 and 14. Raising them would make early wild Pokémon hit harder too.
+
 ## Open items
 
-- none (draft, being written)
+- #7915 Rollout and Ice Ball: lower the strike power from 30 to 20 in PR #3623, if the owner takes the rule.
+- none (no ticket yet, proposed in this job's report): fix the thirteen moves that count their strikes twice.
+- none (no ticket yet, proposed in this job's report): the owner's answer on the rule, then Scale Shot, Triple Axel and a spec that holds the whole family to it.
