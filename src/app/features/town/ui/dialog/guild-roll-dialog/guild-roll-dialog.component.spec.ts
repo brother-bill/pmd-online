@@ -1,7 +1,7 @@
 import { Subject } from 'rxjs';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Friend, GuildCard, GuildRequest, GuildRollPage, GuildSummary, MyGuildResponse } from '@singularity/pmd-contracts';
@@ -15,6 +15,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { RANK_TIERS } from '../../../../../shared/config/rank.config';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
+import { GuildHomesService, type GuildHomesView } from '../../../services/guild-roll/guild-homes.service';
 import { GuildRollService, type GuildRead } from '../../../services/guild-roll/guild-roll.service';
 import type { GuildOutcome } from '../../../services/guild-roll/guild-roll.model';
 import { GuildRollDialogComponent, GUILD_FOUND_CHARTER_BEAT } from './guild-roll-dialog.component';
@@ -78,6 +79,9 @@ interface Options {
     friends?: Friend[];
     confirm?: boolean;
     device?: InputDevice;
+    /** The guild the dialog opens on, as the hall's banner asks. */
+    guildId?: number;
+    homes?: GuildHomesView | null;
 }
 
 interface Claim {
@@ -116,6 +120,8 @@ async function render(opts: Options = {}) {
         demote: write(),
         report: vi.fn(async () => 'sent' as const),
     };
+    const homes = { view: signal<GuildHomesView | null>(opts.homes ?? null), load: vi.fn(async () => undefined), visit: vi.fn(async () => undefined) };
+    const close = vi.fn();
     const claims: Claim[] = [];
     const walkFocus = vi.fn();
     const confirm = vi.fn(async () => opts.confirm ?? true);
@@ -127,7 +133,9 @@ async function render(opts: Options = {}) {
     TestBed.configureTestingModule({
         imports: [GuildRollDialogComponent],
         providers: [
-            { provide: DialogRef, useValue: { close: vi.fn(), disableClose: false } },
+            { provide: DialogRef, useValue: { close, disableClose: false } },
+            { provide: DIALOG_DATA, useValue: { guildId: opts.guildId } },
+            { provide: GuildHomesService, useValue: homes },
             { provide: TranslationService, useValue: transStub },
             { provide: GuildRollService, useValue: guilds },
             { provide: PmdAuthService, useValue: { isSignedIn: signedIn, user: signal({ id: opts.me ?? 13 }) } },
@@ -178,7 +186,7 @@ async function render(opts: Options = {}) {
         await settle();
     };
     const notice = () => el.querySelector('.notice')!.textContent!.trim();
-    return { fixture, el, guilds, claims, confirm, walkFocus, openSignIn, friends, signedIn, settle, buttons, button, press, notice };
+    return { fixture, el, guilds, homes, close, claims, confirm, walkFocus, openSignIn, friends, signedIn, settle, buttons, button, press, notice };
 }
 
 describe('GuildRollDialogComponent (doc 87 §6)', () => {
@@ -685,5 +693,56 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         await settle();
         expect(el.querySelector('.view-title')!.textContent!.trim()).toBe(text('story.guild_roll.outcome.guild-gone'));
         expect(button(text('story.guild_roll.retry'))).toBeTruthy();
+    });
+
+    describe('the home of the week and the open homes (doc 102 §4 idea 6)', () => {
+        const membership = { guild: guildCard(LAMPS), role: 'member' as const, joinedAt: LAMPS.foundedAt, renameAvailableAt: null, applications: [] };
+        const mine: MyGuildResponse = { ...NONE, membership };
+        const row = (userId: number, alias: string, changed = false) => ({ player: player(userId, alias), changed });
+        const HOMES: GuildHomesView = { week: { ...row(12, 'Bo'), own: false }, others: [row(11, 'Ada', true)] };
+        const words = (el: HTMLElement) => el.querySelector('app-guild-homes')?.textContent ?? '';
+
+        it('opens on the Guild the banner names, without reading the roll first', async () => {
+            const { el, guilds } = await render({ mine, guildId: 7, homes: HOMES });
+            expect(el.querySelector('.view-title')!.textContent!.trim()).toBe('Lamp Bearers [LAMP]');
+            expect(guilds.loadRoll).not.toHaveBeenCalled();
+        });
+
+        it('offers the week\'s home and lists the others, each Visit named for whose home it is', async () => {
+            const { el, homes, close } = await render({ mine, guildId: 7, homes: HOMES });
+            expect(homes.load).toHaveBeenCalledOnce();
+            const visits = [...el.querySelectorAll<HTMLButtonElement>('.visit')];
+            expect(visits.map(visit => visit.getAttribute('aria-label'))).toEqual([
+                text('story.player-card.visit-home.name', { name: 'Bo' }),
+                text('story.player-card.visit-home.name', { name: 'Ada' }),
+            ]);
+            expect(el.querySelector('.week')!.textContent).toContain(text('story.guild_roll.homes.week', { player: 'Bo' }));
+            expect(el.querySelector('.week')!.textContent).not.toContain(text('story.guild_roll.homes.changed'));
+            expect(el.querySelector('.homes')!.textContent).toContain(text('story.guild_roll.homes.changed'));
+            visits[0]!.click();
+            expect(close).toHaveBeenCalledOnce();
+            expect(homes.visit).toHaveBeenCalledWith(HOMES.week!.player);
+        });
+
+        it('says it is the player\'s own week, with nothing to visit', async () => {
+            const { el } = await render({ mine, guildId: 7, homes: { week: { ...row(13, 'Cy'), own: true }, others: [] } });
+            expect(words(el)).toContain(text('story.guild_roll.homes.week-own'));
+            expect(el.querySelector('.visit')).toBeNull();
+            expect(el.querySelector('.homes')).toBeNull();
+        });
+
+        it('says so when no home is open to everyone, and nothing before the homes are read', async () => {
+            const none = await render({ mine, guildId: 7, homes: { week: null, others: [] } });
+            expect(words(none.el)).toContain(text('story.guild_roll.homes.week-none'));
+            const unread = await render({ mine, guildId: 7 });
+            expect(words(unread.el).trim()).toBe('');
+        });
+
+        it('is on no other Guild\'s card', async () => {
+            const { el, homes } = await render({ mine, guildId: 8, homes: HOMES });
+            expect(el.querySelector('.view-title')!.textContent!.trim()).toBe('Ember Watch [EMB]');
+            expect(el.querySelector('app-guild-homes')).toBeNull();
+            expect(homes.load).not.toHaveBeenCalled();
+        });
     });
 });

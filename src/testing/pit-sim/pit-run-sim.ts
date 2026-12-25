@@ -18,6 +18,12 @@
  * With `miniBoss` it answers the same question for the mini bosses (doc 103):
  * the same run, with and without one guarding the stairs of every tenth floor.
  *
+ * With `bagLimits` and `restockEvery` it answers it for the bag limits and the
+ * restock (doc 104): the bag stops at each item's limit, and on a restock
+ * floor it is filled back up to what the team set out with, from a storage
+ * that never runs out. The sim's bag holds only what its fights use, so the
+ * bag's slots never fill.
+ *
  * A Max Elixir in the bag is drunk on arrival by whoever has under a fifth of
  * their PP, which the opening sim's short dungeons never needed.
  *
@@ -26,6 +32,7 @@
  * rest-floor rows are the most those floors can give.
  */
 import { mulberry32 } from '@singularity/pmd-contracts';
+import { bagLimitFor } from '../../app/shared/config/bag-limits.config';
 import { BALANCE, getEnemyBpCap } from '../../app/shared/config/balance.config';
 import { bossAttackKit, type SpawnEntry } from '../../app/shared/config/dungeon-registry';
 import {
@@ -33,6 +40,7 @@ import {
     isPitBossFloor,
     isPitMiniBossFloor,
     isPitRestFloor,
+    isPitRestockFloor,
     pitBossLevel,
     pitDungeonLevel,
     pitEnemyLevel,
@@ -54,7 +62,7 @@ import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrant
 import { getPMDMove } from '../../app/shared/lib/pokemon-data';
 import { floorSeedFrom } from '../../app/shared/lib/util/rng';
 import { experienceCatchUp } from '../../app/shared/lib/xp-engine/xp-engine';
-import { makeBody, OpeningRunSim, type SimPlayer } from '../opening-sim/opening-run-sim';
+import { makeBody, OpeningRunSim, type SimPlayer, type Team } from '../opening-sim/opening-run-sim';
 
 /** What a team does on a rest floor. */
 export type RestFloorUse =
@@ -95,6 +103,10 @@ export interface PitSimOptions {
     rest: { rule: PitRestRule; use: RestFloorUse; sales?: PitSimSales } | null;
     /** Null or absent: the Pit without mini bosses. */
     miniBoss?: PitSimMiniBoss | null;
+    /** The bag takes no more of a find than `bagLimitFor` says, whatever `BALANCE.bagLimits.enabled` says. */
+    bagLimits?: boolean;
+    /** A restock on the first rest floor after every this many floors (`isPitRestockFloor`). Absent: none. */
+    restockEvery?: number;
     /** Never picks a move: enters with the default kit and turns down every move past the fourth. */
     careless?: boolean;
     /** The run stops, unbeaten, past this floor. */
@@ -111,6 +123,7 @@ export interface PitSimRun {
     turnsRested: number;
     /** Moves bought on rest floors. */
     bought: number;
+    restocks: number;
     /** The leader's level when the run ended. */
     level: number;
     /** Mini bosses met, and whether the run ended on one. */
@@ -133,6 +146,7 @@ export class PitRunSim extends OpeningRunSim {
     private restFloors = 0;
     private turnsRested = 0;
     private bought = 0;
+    private restocks = 0;
     private miniBosses = 0;
     private fellToMiniBoss = false;
 
@@ -155,6 +169,8 @@ export class PitRunSim extends OpeningRunSim {
             this.drinkElixirs();
             if (this.pit.rest && isPitRestFloor(this.pit.seed, floor, this.pit.rest.rule, this.mini)) {
                 await this.restFloor(this.pit.rest.use);
+                const every = this.pit.restockEvery;
+                if (every && isPitRestockFloor(this.pit.seed, floor, every, this.pit.rest.rule, this.mini)) this.restock();
                 continue;
             }
             this.rollLoot();
@@ -168,7 +184,7 @@ export class PitRunSim extends OpeningRunSim {
         }
         const { endLevels, leaderFaints, met, metAsleep } = this.finish();
         return {
-            reached, restFloors: this.restFloors, turnsRested: this.turnsRested, bought: this.bought,
+            reached, restFloors: this.restFloors, turnsRested: this.turnsRested, bought: this.bought, restocks: this.restocks,
             level: endLevels[0] ?? 0, miniBosses: this.miniBosses, fellToMiniBoss: this.fellToMiniBoss, faints: leaderFaints, met, metAsleep,
         };
     }
@@ -208,10 +224,22 @@ export class PitRunSim extends OpeningRunSim {
         }
         if (what.item) {
             const { itemId, qty } = pitMiniBossItem({ runSeed: this.pit.seed, coatSalt: 0 }, floor, this.dl);
-            const bag = this.teams[0]!.bag;
-            bag[itemId] = (bag[itemId] ?? 0) + qty;
+            this.pickUp(this.teams[0]!, itemId, qty);
         }
         return true;
+    }
+
+    protected override pickUp(team: Team, item: string, qty: number): void {
+        const limit = (this.pit.bagLimits ? bagLimitFor(item) : undefined) ?? Infinity;
+        super.pickUp(team, item, Math.min(qty, Math.max(0, limit - (team.bag[item] ?? 0))));
+    }
+
+    /** Every item the team set out with, back up to as many as it set out with. */
+    private restock(): void {
+        this.restocks++;
+        for (const [i, { bag }] of this.teams.entries()) {
+            for (const [item, packed] of Object.entries(this.pit.players[i]!.bag ?? {})) bag[item] = Math.max(bag[item] ?? 0, packed);
+        }
     }
 
     private drinkElixirs(): void {

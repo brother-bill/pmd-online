@@ -25,6 +25,14 @@ import type {
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { afterSplit, landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
 import { copiesReceived, hasReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
+import {
+    pitRestockHolds,
+    pitRestockReceipt,
+    runHoldsRestock,
+    type PitRestockHold,
+    type PitRestockRef,
+    type RestockItem,
+} from './pit-restock';
 import { giftMoneyFlag } from '../grant/gift-rules';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import type { PrizeSource, UnlockRunRef } from '@singularity/pmd-contracts';
@@ -105,7 +113,7 @@ import {
     type StoragePool,
     type StorageUsage,
 } from '../../../shared/lib/items/storage-pools';
-import { rankForRp } from '../../../shared/lib/rank/rank-engine';
+import { rankForRp, shopTheftRpPenalty } from '../../../shared/lib/rank/rank-engine';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import {
     OLD_GOLD_GIFT,
@@ -332,6 +340,14 @@ export interface ReturnedLoot {
     toBag: { itemId: string; qty: number }[];
     toStorage: { itemId: string; qty: number }[];
     owed: { itemId: string; qty: number }[];
+}
+
+/** What a finished run took from the save (`SaveService.payFinishedRun`), for the results screen. */
+interface RunCost {
+    /** The purse's share a collapse takes. */
+    moneyLost: number;
+    /** The rank points a theft cost. */
+    rpLost: number;
 }
 
 /** The parked row a bag comes home from. The seed matters only to a played run's (`settleRunBag`). */
@@ -2909,15 +2925,18 @@ export class SaveService {
 
     // ─── Kangaskhan storage and home storage (doc 08 §4 / doc 09 §1 / doc 57) ───
 
-    async getStorage(): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean> }[]> {
+    /** `restocks`: each row also names what a Pit restock has out of it, for the cloud copy (`storageWithRestocksBack`). */
+    async getStorage(opts: { restocks?: boolean } = {}): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean>; restocks?: PitRestockHold[] }[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdStorage.find().exec();
         // An `egg` row is never a storage row (doc 91 §3.4): the Egg waits in
         // the Eggs tab, which is its record, and every door here sends it
         // there (`keepEggInStorage`). A row a door missed is listed nowhere
         // and counts against no limit.
-        return docs.filter(d => (d.qty > 0 || (d.lockedQty ?? 0) > 0) && !isEggItem(d.itemId)).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
-            ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}) }));
+        const out = (d: { tutorialSkipReceipts?: Record<string, boolean> }) => (opts.restocks ? pitRestockHolds(d.tutorialSkipReceipts) : []);
+        return docs.filter(d => (d.qty > 0 || (d.lockedQty ?? 0) > 0 || out(d).length > 0) && !isEggItem(d.itemId)).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
+            ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}),
+            ...(out(d).length > 0 ? { restocks: out(d) } : {}) }));
     }
 
     /**
@@ -2977,6 +2996,7 @@ export class SaveService {
     }
 
     private async normalizeStorageOverflowOwned(): Promise<void> {
+        await this.settlePitRestocksOwned();
         const collections = await this.db.collections();
         const [docs, caps] = await Promise.all([
             collections.pmdStorage.find().exec(),
@@ -3824,13 +3844,16 @@ export class SaveService {
      * home; after, `finishBagReturns` brings home exactly what is missing.
      *
      * `round` names the run on its seed, for what has no room
-     * (`runLootRound`). Answers where every copy went.
+     * (`runLootRound`). `pay` is what the run earned: its Poké, and the value
+     * of what it stole, which costs rank points. It rides in the same row, so
+     * it is settled once too (`payFinishedRun`). Answers where every copy
+     * went, and what the run cost.
      */
     async settleRunBag(
         run: Pick<PmdRunState, 'dungeonId' | 'runSeed' | 'floorNumber' | 'belly'>,
         inventory: readonly BagRowInput[],
-        way: { to: 'bag' | 'storage'; round: number },
-    ): Promise<ReturnedLoot> {
+        way: { to: 'bag' | 'storage'; round: number; pay?: { money: number; stolenValue: number } },
+    ): Promise<ReturnedLoot & RunCost> {
         const split = await this.storageMutation(async () => {
             // An earlier run's return, still waiting under this id, is not written over
             for (const row of await this.homewardRuns(run.dungeonId)) await this.finishBagReturn(row);
@@ -3849,8 +3872,8 @@ export class SaveService {
                     ];
                 }),
                 status: 'active',
-                // The run's Poké is the caller's to credit
-                money: 0,
+                money: way.pay?.money ?? 0,
+                shopTheftValue: way.pay?.stolenValue ?? 0,
                 // Never the parked row's own stamp, which the mark would then speak for
                 updatedAt: new Date(Math.max(Date.now(), parked ? (Date.parse(parked.updatedAt) || 0) + 1 : 0)).toISOString(),
             };
@@ -3858,7 +3881,7 @@ export class SaveService {
             await this.db.writeSettlingRun(row);
             return this.finishBagReturn(row);
         });
-        return split ?? { toBag: [], toStorage: [], owed: [] };
+        return split ?? { toBag: [], toStorage: [], owed: [], moneyLost: 0, rpLost: 0 };
     }
 
     /**
@@ -3886,15 +3909,43 @@ export class SaveService {
     }
 
     /** What is left of one row's return, then the row; the caller holds the save queue. */
-    private async finishBagReturn(row: PmdRunState): Promise<ReturnedLoot> {
+    private async finishBagReturn(row: PmdRunState): Promise<ReturnedLoot & RunCost> {
         const way = bagWayHome((await this.getProfile()).storyFlags, row) ?? { to: 'bag', round: null };
+        const cost = way.round === null ? { moneyLost: 0, rpLost: 0 } : await this.payFinishedRun(row, way.to === 'storage');
         const split = await this.bringBagHome(row, way);
         await this.creditParkedRunMoney(row);
         await this.db.clearRunState(row.dungeonId);
         if (way.round !== null) {
             await this.mutateProfile(({ storyFlags }) => ({ patch: { storyFlags: withoutBagReturn(storyFlags, row) }, result: null }));
         }
-        return split;
+        return { ...split, ...cost };
+    }
+
+    /**
+     * What a run played to its end pays and costs, from its settling row
+     * (`settleRunBag`): its Poké, the rank points of a theft, and on a
+     * collapse the purse's share (doc 03 §4). ONE profile commit holds all of
+     * it and the receipt (`parkedRunMoneyFlag`), which goes with the row's
+     * other marks. An SOS wallet still in the row is `creditParkedRunMoney`'s.
+     */
+    private payFinishedRun(row: PmdRunState, collapsed: boolean): Promise<RunCost> {
+        const receipt = parkedRunMoneyFlag(row);
+        const earned = Math.max(0, row.money ?? 0);
+        return this.mutateProfile(current => {
+            const moneyLost = collapsed ? Math.floor(current.money * BALANCE.collapseMoneyLossPct) : 0;
+            const { rpLost, patch } = rankPointsDocked(current, shopTheftRpPenalty(row.shopTheftValue ?? 0));
+            if (current.storyFlags[receipt] === true || (earned === 0 && moneyLost === 0 && rpLost === 0)) {
+                return { patch: {}, result: { moneyLost: 0, rpLost: 0 } };
+            }
+            return {
+                patch: {
+                    ...patch,
+                    money: current.money - moneyLost + earned,
+                    storyFlags: { ...current.storyFlags, ...patch.storyFlags, [receipt]: true },
+                },
+                result: { moneyLost, rpLost },
+            };
+        });
     }
 
     /** Every copy of a parked row's bag, each once; the caller holds the save queue. */
@@ -3978,6 +4029,94 @@ export class SaveService {
             return { patch: { storyFlags }, result: null };
         });
         return round;
+    }
+
+    /**
+     * The first half of a Pit restock (doc 104 §6): take `picks` out of the
+     * player's own storage, each item's receipt in the write that takes it.
+     * The copies are the run's once the parked row says so
+     * (`save/pit-restock.ts`); the caller writes that row next and then asks
+     * `settlePitRestock`, whatever happened.
+     *
+     * Answers what came out, which is less than asked for when storage holds
+     * less. Locked copies stay. Null when nothing was taken because this
+     * restock is used or already under way, or the save was replaced.
+     */
+    async takeForPitRestock(ref: PitRestockRef, picks: readonly RestockItem[]): Promise<RestockItem[] | null> {
+        const receipt = pitRestockReceipt(ref);
+        return this.storageMutation(async () => {
+            // What an earlier try left out of storage goes back first
+            await this.settlePitRestocksOwned();
+            const { pmdStorage, pmdRunState } = await this.db.collections();
+            if (this.liveRestocks.has(receipt)) return null;
+            if (runHoldsRestock(await pmdRunState.find().exec(), ref)) return null;
+            this.liveRestocks.add(receipt);
+            const taken: RestockItem[] = [];
+            for (const { itemId, qty } of picks) {
+                const doc = await pmdStorage.findOne(itemId).exec();
+                if (!doc || isEggItem(itemId)) continue;
+                let out = 0;
+                await doc.incrementalModify(current => {
+                    out = Math.max(0, Math.min(Math.floor(qty), current.qty));
+                    if (out === 0) return current;
+                    const before = copiesReceived(current.tutorialSkipReceipts, receipt, 0);
+                    return {
+                        ...current,
+                        qty: current.qty - out,
+                        // No total: a hold is always counted, never "all of it"
+                        tutorialSkipReceipts: withCopiesReceived(current.tutorialSkipReceipts, receipt, before + out, Infinity),
+                    };
+                });
+                if (out > 0) taken.push({ itemId, qty: out });
+            }
+            return taken;
+        });
+    }
+
+    /**
+     * End a restock `takeForPitRestock` began. `'joined'`: the parked run holds
+     * the items, and the receipts are dropped. `'returned'`: it does not, and
+     * the items are back in storage. Null when the save was replaced under it.
+     */
+    async settlePitRestock(ref: PitRestockRef): Promise<'joined' | 'returned' | null> {
+        this.liveRestocks.delete(pitRestockReceipt(ref));
+        return this.storageMutation(async () => {
+            const { pmdRunState } = await this.db.collections();
+            const joined = runHoldsRestock(await pmdRunState.find().exec(), ref);
+            await this.settlePitRestocksOwned();
+            return joined ? ('joined' as const) : ('returned' as const);
+        });
+    }
+
+    /** Restocks this page is in the middle of: a sweep must not hand their items back. */
+    private readonly liveRestocks = new Set<string>();
+
+    /**
+     * Settle every restock a closed tab left half done; the caller holds the
+     * save queue. Runs with the storage rebalance (so on the way into town)
+     * and before a new restock. The copies and their receipt go in one write,
+     * so a sweep that stops goes on from there.
+     */
+    private async settlePitRestocksOwned(): Promise<void> {
+        const { pmdStorage, pmdRunState } = await this.db.collections();
+        const ended = (book: Record<string, boolean> | undefined) =>
+            pitRestockHolds(book).filter(hold => !this.liveRestocks.has(pitRestockReceipt(hold)));
+        const docs = (await pmdStorage.find().exec()).filter(doc => ended(doc.tutorialSkipReceipts).length > 0);
+        if (docs.length === 0) return;
+        const runs = await pmdRunState.find().exec();
+        for (const doc of docs) {
+            await doc.incrementalModify(current => {
+                const holds = ended(current.tutorialSkipReceipts);
+                return {
+                    ...current,
+                    qty: holds.reduce((qty, hold) => (runHoldsRestock(runs, hold) ? qty : qty + hold.qty), current.qty),
+                    tutorialSkipReceipts: holds.reduce<Record<string, boolean>>(
+                        (book, hold) => withoutReceipt(book, pitRestockReceipt(hold)),
+                        current.tutorialSkipReceipts ?? {},
+                    ),
+                };
+            });
+        }
     }
 
     /** Take a settled receipt off the item rows that carry it; the caller holds the save queue. */
@@ -4773,16 +4912,8 @@ export class SaveService {
     async penalizeRp(amount: number): Promise<number> {
         if (amount <= 0) return 0;
         return this.mutateProfile(current => {
-            const lost = Math.min(current.rankPoints, Math.floor(amount));
-            if (lost <= 0) return { patch: {}, result: 0 };
-            const held = unrecordedHeldTierFlags(current.rankPoints, current.storyFlags);
-            return {
-                patch: {
-                    rankPoints: current.rankPoints - lost,
-                    ...(Object.keys(held).length > 0 ? { storyFlags: { ...current.storyFlags, ...held } } : {}),
-                },
-                result: lost,
-            };
+            const { rpLost, patch } = rankPointsDocked(current, amount);
+            return { patch, result: rpLost };
         });
     }
 
@@ -5560,6 +5691,23 @@ export class SaveService {
 /** The story flag an owed payment leaves in the profile while its ledger row still stands (`creditOwedPoke`). */
 export function owedPokeFlag(id: string): string {
     return `owed.poke.${id}`;
+}
+
+/** Rank points taken off a team, never below none, with every tier it held recorded as paid (`SaveService.penalizeRp`). */
+function rankPointsDocked(
+    current: PmdProfile,
+    amount: number,
+): { rpLost: number; patch: Partial<Pick<PmdProfile, 'rankPoints' | 'storyFlags'>> } {
+    const rpLost = Math.min(current.rankPoints, Math.floor(amount));
+    if (rpLost <= 0) return { rpLost: 0, patch: {} };
+    const held = unrecordedHeldTierFlags(current.rankPoints, current.storyFlags);
+    return {
+        rpLost,
+        patch: {
+            rankPoints: current.rankPoints - rpLost,
+            ...(Object.keys(held).length > 0 ? { storyFlags: { ...current.storyFlags, ...held } } : {}),
+        },
+    };
 }
 
 /** What a pay-once claim's profile commit hands `finishRankAward`. */

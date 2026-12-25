@@ -5,6 +5,7 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
 import { GuildCornerService } from './guild-corner.service';
+import { GuildHomesService, type GuildHomesView } from './guild-homes.service';
 import { GuildRollService } from './guild-roll.service';
 
 /** The hall's Guild corner reads "my guild" and hides whoever the player hides (doc 102 §4 idea 1). */
@@ -32,17 +33,20 @@ function setup() {
     const signedIn = signal(true);
     const loadMine = vi.fn(async () => ({ ok: true, data: MINE }));
     const refreshBlocks = vi.fn(async () => undefined);
+    const homes = signal<GuildHomesView | null>(null);
+    const loadHomes = vi.fn(async () => undefined);
     TestBed.configureTestingModule({
         providers: [
             { provide: GuildRollService, useValue: { mine, signedIn, loadMine } },
             { provide: FriendsService, useValue: { blocks, refreshBlocks } },
             { provide: ChatService, useValue: { mutesKey: mutes, isMuted: (name: string) => mutes().has(name) } },
+            { provide: GuildHomesService, useValue: { view: homes, load: loadHomes } },
             { provide: PmdAuthService, useValue: { user: signal({ id: 1 }) } },
         ],
     });
     const corner = TestBed.inject(GuildCornerService);
     const shown = () => corner.view(DAY)?.guildmates.map(mate => mate.player.userId).sort();
-    return { corner, mine, blocks, mutes, signedIn, loadMine, refreshBlocks, shown };
+    return { corner, mine, blocks, mutes, signedIn, loadMine, refreshBlocks, homes, loadHomes, shown };
 }
 
 describe('GuildCornerService', () => {
@@ -84,8 +88,19 @@ describe('GuildCornerService', () => {
         await h.corner.load();
         expect(h.loadMine).toHaveBeenCalledOnce();
         expect(h.refreshBlocks).toHaveBeenCalledOnce();
+        expect(h.loadHomes).toHaveBeenCalledOnce();
         h.signedIn.set(false);
         await h.corner.load();
+        expect(h.loadHomes).toHaveBeenCalledOnce();
         expect(h.loadMine).toHaveBeenCalledOnce();
+    });
+
+    it('names the home of the week once the Guild\'s homes are read', () => {
+        const h = setup();
+        expect(h.corner.view(DAY)?.weekHome).toBeNull();
+        const week = { player: card(3), changed: false, own: false };
+        h.homes.set({ week, others: [] });
+        expect(h.corner.view(DAY)?.weekHome).toBe(week);
+        expect(h.corner.view(DAY)).toBe(h.corner.view(DAY));
     });
 });

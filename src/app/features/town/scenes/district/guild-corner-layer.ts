@@ -9,7 +9,7 @@ import type { CornerGuildmate } from '../../lib/guild-corner/guild-corner';
 import type { GuildCornerView } from '../../services/guild-roll/guild-corner.service';
 import { GUILD_BANNER_SIZE, guildBannerCanvas, guildBannerKey } from '../../ui/guild-emblem/guild-banner';
 import type { GuildEmblemSheetService } from '../../ui/guild-emblem/guild-emblem-sheet.service';
-import { GUILD_CORNER_BANNER, GUILD_CORNER_SPOTS, GUILD_HALL_DESCRIPTOR, type GuildHallStationKey } from './guild-hall-stations';
+import { GUILD_CORNER_BANNER, GUILD_CORNER_SPOTS, GUILD_HALL_DESCRIPTOR } from './guild-hall-stations';
 
 /** What the corner asks of the hall it stands in. `Body` is whatever the hall draws a Pokémon as. */
 export interface GuildCornerHost<Body> {
@@ -39,14 +39,17 @@ interface Stand<Body> {
  * called every frame with what should stand there and changes only what
  * differs, so a Guild left, a member muted or one who walks in shows at once.
  *
- * The banner walks up to the Guild Roll under the Guild's name and tag, which
- * is what its picture means in words. A guildmate walks up to their player
- * card (`card`). No sprite, no banner art: that part is simply not there.
+ * The banner walks up to the Guild's own card under whose home is the home of
+ * the week (idea 6), or, while none is known, under the Guild's name and tag.
+ * A guildmate walks up to their player card. Both are `card` responses, and
+ * the hall says whose. No sprite, no banner art: that part is simply not there.
  */
 export class GuildCornerLayer<Body> {
     private readonly stands = new Map<string, Stand<Body>>();
     /** `drawn`: its picture was asked for, whether or not it could be made. */
-    private banner: { key: string; words: string; drawn: boolean; image: Phaser.GameObjects.Image | null } | null = null;
+    private banner: { key: string; drawn: boolean; image: Phaser.GameObjects.Image | null } | null = null;
+    /** What the banner's walk-up says now, as one string; null while it has none. */
+    private bannerWords: string | null = null;
 
     constructor(
         private readonly scene: Phaser.Scene,
@@ -101,23 +104,13 @@ export class GuildCornerLayer<Body> {
     private syncBanner(view: GuildCornerView | null): void {
         const guild = view?.guild;
         const key = guild ? guildBannerKey(guild.emblem) : null;
-        const words = guild ? `${guild.name}|${guild.tag}` : '';
-        if (this.banner && (this.banner.key !== key || this.banner.words !== words)) {
+        if (this.banner && this.banner.key !== key) {
             this.banner.image?.destroy();
             this.banner = null;
-            this.host.removeInteractable(GUILD_BANNER_POI);
         }
+        this.syncBannerWalkUp(view);
         if (!guild || !key) return;
-        if (!this.banner) {
-            this.banner = { key, words, drawn: false, image: null };
-            this.host.addInteractable({
-                key: GUILD_BANNER_POI,
-                ...GUILD_CORNER_BANNER.foot,
-                labelLiftPx: GUILD_CORNER_BANNER.labelLiftPx,
-                label: { key: 'story.guild_roll.guild-label', params: { name: guild.name, tag: guild.tag } },
-                response: { kind: 'service', station: 'guildRoll' satisfies GuildHallStationKey },
-            });
-        }
+        this.banner ??= { key, drawn: false, image: null };
         // The emblem's strips land once an app, some frames after they were asked for.
         if (this.banner.drawn || !this.sheet.ready()) return;
         this.banner.drawn = true;
@@ -135,4 +128,25 @@ export class GuildCornerLayer<Body> {
         // The town clock keeps off it (`HubClockComponent`), until it comes down or the visit ends.
         image.once('destroy', claimHudClearance(this.scene, () => ({ left, top, ...GUILD_BANNER_SIZE }), 'sight'));
     }
+    private syncBannerWalkUp(view: GuildCornerView | null): void {
+        const label = view && bannerLabel(view);
+        const words = label && JSON.stringify(label);
+        if (words === this.bannerWords) return;
+        if (this.bannerWords !== null) this.host.removeInteractable(GUILD_BANNER_POI);
+        this.bannerWords = words;
+        if (!label) return;
+        this.host.addInteractable({
+            key: GUILD_BANNER_POI,
+            ...GUILD_CORNER_BANNER.foot,
+            labelLiftPx: GUILD_CORNER_BANNER.labelLiftPx,
+            label,
+            response: { kind: 'card' },
+        });
+    }
+}
+
+function bannerLabel({ guild, weekHome }: GuildCornerView): DistrictInteractable['label'] {
+    if (weekHome?.own) return { key: 'story.guild-corner.week-home-own' };
+    if (weekHome) return { key: 'story.guild-corner.week-home', params: { player: weekHome.player.alias } };
+    return { key: 'story.guild_roll.guild-label', params: { name: guild.name, tag: guild.tag } };
 }

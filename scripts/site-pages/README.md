@@ -24,7 +24,7 @@ build's. The e2e and community builds do not run the generator.
 | `core/page.ts` | The page contract (`SitePage`, `SiteContext`) |
 | `core/html.ts` | The `html` tagged template (escapes every hole) and `raw()` |
 | `core/head.ts` | The `<head>` and the JSON-LD builders (`itemListNode`, `articleNode`, `faqPageNode`, …) |
-| `core/layout.ts` | Skip link, header nav and search form, breadcrumbs, `<main>`, footer |
+| `core/layout.ts` | Skip link, header nav (from the table of groups) and search form, breadcrumbs, `<main>`, footer |
 | `core/tables.ts` | The box around every table: it scrolls sideways inside it on a phone |
 | `core/search-index.ts` | The search index, read from every rendered page and written as `/static/search-index.<hash>.json` |
 | `core/sitemap.ts` | `sitemap.xml` |
@@ -39,7 +39,8 @@ build's. The e2e and community builds do not run the generator.
 | `core/built-site.ts` | `builtSite()`: the whole site built and checked once for every spec that reads it (over a minute, 2 GB). A page's spec asks for this, never `buildSite` |
 | `core/spec-fixtures.ts` | What the core's specs share (a valid page, a throwaway build) |
 | `data/` | Snapshots the pages read so the build stays offline (`species-portraits.json`, `pnpm run generate:site-portraits`) |
-| `pages/<name>/` | One page module each. `pages/contents/` is `/wiki/contents/` |
+| `pages/contents/` | `/wiki/contents/`, the wiki's start page: tiles for the things to look up, Moves first, then seven short groups, drawn from `src/app/features/wiki/wiki-groups.ts` (doc 101 §4) |
+| `pages/<name>/` | One page module each |
 
 ## Adding a page
 
@@ -70,10 +71,13 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
    - `parent`: the path of the page above, for the breadcrumbs and their
      BreadcrumbList. A parent that does not exist yet just ends the trail.
      Hubs usually sit under `/wiki/contents/`.
-   - `hub: { label, order }`: listed on `/wiki/contents/`, grouped under
-     the nearest hub above it.
-   - `nav: { label, order }`: linked from every page's header. Keep it to a
-     few top-level pages.
+   - `hub: { label, order }`: listed on `/wiki/contents/` under that name.
+     A page that sits under another hub (`parent`) follows it there, by
+     `order`. Any other needs a place in the table of groups,
+     `src/app/features/wiki/wiki-groups.ts`, or `pages/contents/page.spec.ts`
+     fails. The header is that table's entries marked `header`.
+   - `ownSearch: true`: the page has a search form in its body, so its header
+     has none. The start page has it.
    - `ogType: 'article'`, `image: { url, alt }` (absolute https; the CDN is
      allowed by the CSP), and `jsonLd` (nodes or `site => nodes`). Use the
      builders in `core/head.ts`. The core already writes the WebPage node
@@ -132,7 +136,7 @@ output, so a new page is searchable the day it lands.
   today; when one does, it stays out of the search until the search page
   can tell the languages apart.
 - **The search page** (`pages/search/`). Without its script it lists every
-  page, grouped as `/wiki/contents/` groups its hubs, so it reads whole.
+  page, in the groups of `/wiki/contents/`, so it reads whole.
   With it, it reads `?q=`, keeps the query in the field, fetches the index
   (same origin: the CSP's `connect-src 'self'`) and ranks: every term is
   required, at the start of a word, with case and accents folded
