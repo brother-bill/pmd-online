@@ -483,11 +483,111 @@ describe('RosterRowsService', () => {
         await vi.waitFor(async () => expect(await level('Pikachu')).toBe(30));
         expect(await named('Pikachu')).toMatchObject({ moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] });
 
-        // Reordered there: the linked pair stands one slot down.
-        server.put({ ...older(), level: 31, moves: ['Quick Attack', 'Growl', 'Thunder Shock'] });
+        // Reordered there by an older build: the linked pair stands one slot down.
+        server.put({ ...older(server.entry(id)!), level: 31, moves: ['Quick Attack', 'Growl', 'Thunder Shock'] });
         await save().updateRosterEntry(id, { xp: 5 });
         await vi.waitFor(async () => expect(await level('Pikachu')).toBe(31));
         expect(await named('Pikachu')).toMatchObject({ moveLinks: [false, true], iqSkillsOff: ['Item Catcher'] });
+        // The server hears of them with the same push, before any pull.
+        expect(server.entry(id)).toMatchObject({ level: 31, moveLinks: [false, true], iqSkillsOff: ['Item Catcher'] });
+        expect(server.pulls).toHaveLength(1);
+    });
+
+    /** `entry` as a build from before the contract carried links and switched-off IQ skills wrote it. */
+    function older({ moveLinks: _links, iqSkillsOff: _off, ...entry }: PmdSaveBlob['roster'][number]): PmdSaveBlob['roster'][number] {
+        return entry;
+    }
+
+    /** The Pikachu's next change here goes up as one change the server takes. */
+    async function nextChangeLands(id: string): Promise<void> {
+        await flushed();
+        const sent = server.changes.length;
+        await save().updateRosterEntry(id, { xp: 77 });
+        await flushed();
+        expect(server.changes).toHaveLength(sent + 1);
+        expect(server.entry(id)).toMatchObject({ xp: 77, moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] });
+        expect(await named('Pikachu')).toMatchObject({ xp: 77, moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] });
+    }
+
+    describe('links and IQ switches the rows do not have yet', () => {
+        /** The first start after an update: the server's rows were written before the fields. */
+        async function firstStart(change: (entry: PmdSaveBlob['roster'][number]) => PmdSaveBlob['roster'][number]): Promise<string> {
+            const id = await arranged();
+            const held = await roster();
+            const theirs = held.map(entry => (entry.id === id ? change(older(entry)) : entry));
+            server.storeWhole(theirs);
+            rows().serverSaid(ACCOUNT, { rosterRows: server.said });
+            rows().agreed({ account: ACCOUNT, server: theirs, device: held, since: server.seq });
+            await vi.waitFor(() => expect(server.entry(id)).toMatchObject({ moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] }));
+            return id;
+        }
+
+        it('go up at the first start, against the row the server has, with no conflict', async () => {
+            const id = await firstStart(entry => entry);
+            expect(server.changes).toEqual([
+                { op: 'upsert', id, baseHash: expect.stringMatching(/^[0-9a-f]{64}$/), entry: wireEntry(await named('Pikachu')) },
+            ]);
+            await nextChangeLands(id);
+        });
+
+        it("go up on top of the server's row where that one won", async () => {
+            const id = await firstStart(entry => ({ ...entry, level: 50 }));
+            await flushed();
+            // The change the row won over, then that row with what it left out.
+            expect(server.changes.map(change => change.baseHash === null)).toEqual([true, false]);
+            expect(server.entry(id)).toMatchObject({ level: 50 });
+            expect(await named('Pikachu')).toMatchObject({ level: 50, moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] });
+            await nextChangeLands(id);
+        });
+
+        it('go up again after an older build wrote the row, and the pull takes the rest of it', async () => {
+            const id = await arranged();
+            await begin();
+            server.put({ ...older(server.entry(id)!), level: 30 });
+            answered();
+            await vi.waitFor(async () => expect(await level('Pikachu')).toBe(30));
+            expect(server.entry(id)).toMatchObject({ level: 30, moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] });
+            expect(server.changes).toHaveLength(1);
+            await nextChangeLands(id);
+        });
+
+        it('go up at the next try when the answer to them is lost', async () => {
+            const id = await arranged();
+            await begin();
+            server.put({ ...older(server.entry(id)!), level: 30 });
+            server.refuse.push('offline');
+            answered();
+            await vi.waitFor(async () => expect(await level('Pikachu')).toBe(30));
+            expect(server.entry(id)).toMatchObject({ level: 30, moveLinks: [true, false] });
+            await nextChangeLands(id);
+        });
+    });
+
+    it("takes another device's links and IQ switches over its own, everything back on included", async () => {
+        const id = await arranged();
+        await begin();
+        server.put({ ...server.entry(id)!, moveLinks: [false, true], iqSkillsOff: ['Gap Prober'] });
+        answered();
+        await vi.waitFor(async () => expect(await named('Pikachu')).toMatchObject({ moveLinks: [false, true], iqSkillsOff: ['Gap Prober'] }));
+        server.put({ ...server.entry(id)!, moveLinks: [false, false], iqSkillsOff: [] });
+        // …over a change of its own too, which the server refuses.
+        await save().updateRosterEntry(id, { level: 6, moveLinks: [true, true] });
+        await vi.waitFor(async () => expect(await named('Pikachu')).toMatchObject({ level: 5, moveLinks: [false, false], iqSkillsOff: [] }));
+        await flushed();
+        expect(server.changes).toHaveLength(1);
+    });
+
+    it('starts over from a record of a build whose contract had other fields', async () => {
+        await begin();
+        const { wire: _wire, ...before } = readRosterRows()!;
+        rows().pause();
+        for (const record of [before, { ...before, wire: 1 }]) {
+            localStorage.setItem(rosterRowsKey(), JSON.stringify(record));
+            rows().serverSaid(ACCOUNT, { rosterRows: server.said });
+            // The PUT goes whole, and the server makes its rows from it.
+            expect(await rows().beforePut(ACCOUNT, false)).toBeUndefined();
+            rows().afterPut('answered');
+        }
     });
 
     it('goes on from its checkpoint on the next page', async () => {

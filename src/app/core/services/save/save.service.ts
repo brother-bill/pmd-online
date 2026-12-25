@@ -164,7 +164,7 @@ import { countActiveRescues, isPlayerRescueMissionId } from '../../../shared/lib
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
 import { hasSpotPattern, isSpotSeed, rollSpotSeed, spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
-import { rosterEntryDoc, withRosterLocal, type RosterLocalRow } from './roster-entry-doc';
+import { filledIn, rosterEntryDoc, withRosterLocal, type RosterLocalRow } from './roster-entry-doc';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
@@ -266,10 +266,11 @@ export interface ImportBlobOptions {
      */
     readonly acceptedRuns?: ReadonlySet<string>;
     /**
-     * Give the restored roster what no blob carries (`RosterLocalRow`: move
-     * links, switched-off IQ skills): from the roster being replaced
-     * (`'device'`, only for the same account's snapshot), or from the rows
-     * kept beside a parked save.
+     * Give the restored roster what the blob does not say (`RosterLocalRow`:
+     * the quiz nature, and the move links and switched-off IQ skills of an
+     * entry saved without them): from the roster being replaced (`'device'`,
+     * only for the same account's snapshot), or from the rows kept beside a
+     * parked save.
      */
     readonly rosterLocal?: 'device' | readonly RosterLocalRow[];
 }
@@ -282,6 +283,8 @@ export interface ImportBlobResult {
     readonly playtimeRaised: boolean;
     /** Device runs the import kept that the blob did not carry (0 without `keepSuspendedRuns`). */
     readonly runsKept: number;
+    /** Present when `rosterLocal` gave a Pokémon move links or switched-off IQ skills the blob left out. */
+    readonly rosterFilled?: true;
 }
 
 /** Older docs predate a queue: read every list as present-and-empty. */
@@ -2451,15 +2454,16 @@ export class SaveService {
 
     /**
      * Switch one of a Pokémon's IQ skills on or off (schema v15, owner
-     * 2026-12-10). Off adds the name to `iqSkillsOff`; on takes it out, and
-     * the key is DELETED when nothing is left off, so a Pokémon with every
-     * skill on carries nothing, as one saved before v15 does. The list is
-     * kept through `normalizeIqSkillsOff`, so a name the IQ table does not
-     * have is never stored. Whether the skill is learned is not checked: a
-     * skill switched off stays off if the Pokémon loses and regains it.
-     * False when the member is not on the roster or the name is no IQ
-     * skill. The caller marks the save dirty for sync, as every roster
-     * write does.
+     * 2026-12-10). Off adds the name to `iqSkillsOff`; on takes it out. When
+     * the last one comes back on the EMPTY list stays, because another device
+     * has to be told: an entry with no list says nothing about its skills
+     * (`RosterLocalRow`), and the skill would stay off there. A Pokémon whose
+     * skills were never touched has no list. The list is kept through
+     * `normalizeIqSkillsOff`, so a name the IQ table does not have is never
+     * stored. Whether the skill is learned is not checked: a skill switched
+     * off stays off if the Pokémon loses and regains it. False when the
+     * member is not on the roster or the name is no IQ skill. The caller
+     * marks the save dirty for sync, as every roster write does.
      */
     async setIqSkillOn(id: string, skill: string, on: boolean): Promise<boolean> {
         if (normalizeIqSkillsOff([skill]).length === 0) return false;
@@ -2471,7 +2475,7 @@ export class SaveService {
             const { iqSkillsOff: former, ...rest } = current;
             const kept = normalizeIqSkillsOff(former).filter(name => name !== skill);
             const off = on ? kept : normalizeIqSkillsOff([...kept, skill]);
-            return off.length > 0 ? { ...rest, iqSkillsOff: off } : rest;
+            return former || off.length > 0 ? { ...rest, iqSkillsOff: off } : rest;
         });
         return true;
     }
@@ -5140,7 +5144,7 @@ export class SaveService {
             await wipe(collections.pmdProfile);
             await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
         });
-        await this.replaceRoster(collections.pmdRoster, blob.roster, options.rosterLocal ?? []);
+        const rosterFilled = await this.replaceRoster(collections.pmdRoster, blob.roster, options.rosterLocal ?? []);
         await wipe(collections.pmdBag);
         await wipe(collections.pmdStorage);
         await wipe(collections.pmdProgress);
@@ -5211,28 +5215,30 @@ export class SaveService {
         // (taken before doc 57, or at a higher rank or home tier), and its
         // rows are balanced like any other save's.
         await this.normalizeStorageOverflowOwned();
-        return { recipesKept, playtimeRaised, runsKept };
+        return { recipesKept, playtimeRaised, runsKept, ...(rosterFilled ? { rosterFilled } : {}) };
     }
 
     /**
      * The import's roster: every Pokémon off, then the blob's in, one write
      * each. A thousand of them one by one was a thousand transactions, and as
-     * many places for a closed tab to stop between.
+     * many places for a closed tab to stop between. True when `rosterLocal`
+     * filled in what the blob left out (`filledIn`).
      */
     private async replaceRoster(
         collection: Awaited<ReturnType<DatabaseService['collections']>>['pmdRoster'],
         roster: PmdSaveBlob['roster'],
         rosterLocal: 'device' | readonly RosterLocalRow[],
-    ): Promise<void> {
+    ): Promise<boolean> {
         const replaced = await collection.find().exec();
         const local = new Map((rosterLocal === 'device' ? replaced.map(doc => doc.toJSON() as PmdRosterEntry) : rosterLocal).map(row => [row.id, row]));
         // One document an id: a second one would refuse the whole insert,
         // with the old roster already gone.
-        const incoming = [...new Map(roster.map(entry => [entry.id, withRosterLocal(rosterEntryDoc(entry), local.get(entry.id))])).values()];
+        const incoming = new Map(roster.map(entry => [entry.id, withRosterLocal(rosterEntryDoc(entry), local.get(entry.id))]));
         const removed = await collection.bulkRemove(replaced);
-        const inserted = removed.error.length > 0 ? null : await collection.bulkInsert(incoming);
+        const inserted = removed.error.length > 0 ? null : await collection.bulkInsert([...incoming.values()]);
         const [refused] = inserted?.error ?? removed.error;
         if (refused) throw new Error(`The save's roster was not replaced: ${refused.documentId} (${refused.status})`);
+        return roster.some(entry => filledIn(entry, incoming.get(entry.id)!));
     }
 
     /**

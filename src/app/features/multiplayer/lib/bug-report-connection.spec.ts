@@ -349,7 +349,10 @@ describe('buildBugReportConnection (#6942)', () => {
         expect(worstRoute(section)).toBe('relayed');
     });
 
-    it.each([['consent-required', 'consent-required'], ['banned', 'error']] as const)('reports TURN refused as %s as %s', (turn, reported) => {
+    it.each([
+        ['consent-required', 'consent-required'],
+        ['banned', 'error'],
+    ] as const)('reports TURN refused as %s as %s, a word the contract has', (turn, reported) => {
         const input = partyOnFloor();
         const attempts = (input.attempts ?? []).map(attempt => ({ ...attempt, turn }));
         const summary = buildIssueReportSummary({ ...input, attempts });

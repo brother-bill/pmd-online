@@ -929,7 +929,7 @@ function reportAttempt(attempt: IssueReportAttempt): BugReportAttempt {
         measuredAt: reportInstant(attempt.measuredAt),
         sockets: attempt.sockets ? attempt.sockets.slice(0, L.connectionsMax) : null,
         // Not in the report's contract, and an api-time without it would refuse
-        // the whole report. The log's `turn-creds` line still says it.
+        // the whole report. The log's `turn-creds` line still says which it was.
         turn: attempt.turn === 'banned' ? 'error' : attempt.turn,
         connectedPeers: safeCount(attempt.connectedPeers),
         failure: attempt.failure,

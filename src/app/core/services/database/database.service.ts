@@ -174,6 +174,10 @@ export interface PmdRosterEntry {
      * on one turn. Absent = nothing linked. Never trusted raw: every reader
      * goes through `normalizeMoveLinks`, which trims it to the moveset it
      * actually has and cuts any chain past `BALANCE.maxLinkedMoves`.
+     *
+     * Travels with the cloud save, by the rule of `iqSkillsOff` below: links
+     * that arrive win, all false included, and an entry without any leaves
+     * this device's alone (`withRosterLocal`).
      */
     moveLinks?: boolean[];
     heldItem?: string | null;
@@ -281,13 +285,14 @@ export interface PmdRosterEntry {
      * The IQ skills the player switched off for it (schema v15, owner
      * 2026-12-10; Discord asked for Gap Prober and Item Catcher above all):
      * still learned and still listed, no effect in a dungeon (or at the
-     * Kecleon counter, for Haggler) until switched back on. Absent = every
-     * skill on, never an empty list (`SaveService.setIqSkillOn` deletes the
-     * key when the last one comes back on). Read through
+     * Kecleon counter, for Haggler) until switched back on. Absent or empty =
+     * every skill on: absent when none was ever switched, empty once the last
+     * one came back on (`SaveService.setIqSkillOn`). Read through
      * `normalizeIqSkillsOff`, never raw.
      *
-     * Local for now: `PmdRosterEntrySchema` does not declare it, so a cloud
-     * push strips it and a restore on another device has every skill on.
+     * Travels with the cloud save: `PmdRosterEntrySchema` declares it, and a
+     * list that arrives, empty or not, replaces this device's. An entry that
+     * arrives without one leaves it alone (`withRosterLocal`).
      */
     iqSkillsOff?: string[];
     /**

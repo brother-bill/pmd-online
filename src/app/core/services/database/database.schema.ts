@@ -314,9 +314,9 @@ export const pmdRosterSchema = {
          * v15: the IQ skills the player switched off for it at the team
          * desk (owner 2026-12-10): still learned, no effect in a dungeon
          * until switched back on. Names from the IQ table, at most one per
-         * skill (`IQ_SKILLS_OFF_MAX`). Absent = every skill on, which is
-         * every Pokémon saved before this and the default for every new
-         * one. Read through `normalizeIqSkillsOff`, never raw.
+         * skill (`IQ_SKILLS_OFF_MAX`). Absent or empty = every skill on;
+         * absent is every Pokémon saved before this and the default for
+         * every new one. Read through `normalizeIqSkillsOff`, never raw.
          */
         iqSkillsOff: {
             type: 'array',
