@@ -7,7 +7,6 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../services/home-terrain.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import { BALANCE } from '../../../../../shared/config/balance.config';
 import { usePacks } from '../../../../../shared/config/pack-assets';
 import { CAMPS, CAMP_IDS } from '../../../../../shared/config/terrain-registry';
 import { campYardLimit } from '../../../../../shared/config/home/yard-plots.config';
@@ -169,20 +168,24 @@ describe('a camp that holds a smaller yard (#6142)', () => {
     const grand = { w: 19, h: 19, placed: [pot('pot-1', 0, 0), pot('pot-2', 9, 10), pot('pot-3', 18, 18)] };
     const holdsGrand = (id: BaseTerrainId) => campYardLimit(id).id === 'grand';
 
-    it('says so on every other camp that holds less, with both sizes and the pieces it would hide', async () => {
+    it('says so on every other camp that holds less, with how many pieces it would hide', async () => {
         const { component } = setup({ yard: grand });
         await Promise.resolve();
         const forest = component.rows().find(row => row.id === 'forest')!;
         // The camp the base stands on is not a move: it says nothing.
         expect(forest.yard).toBe('');
         for (const row of component.rows().filter(candidate => candidate.id !== 'forest')) {
-            // A camp that holds the 19×19 too is no smaller: it says nothing.
-            const side = String(campYardLimit(row.id).w);
+            // A camp that holds the 19×19 too hides nothing: it says nothing.
             expect(row.yard, row.id).toBe(holdsGrand(row.id) ? '' :
-                `story.home.terrain.yard-smaller ${JSON.stringify({ lw: side, lh: side, w: '19', h: '19', hidden: '2' })}`);
+                `story.home.terrain.yard-smaller ${JSON.stringify({ hidden: '2' })}`);
         }
         expect(component.rows().filter(row => holdsGrand(row.id)).length).toBeGreaterThan(0);
-        expect(component.rows().find(row => row.id === 'spring')!.yard).toContain('"lw":"17"');
+    });
+
+    it('says nothing on a smaller camp that hides no piece', async () => {
+        const { component } = setup({ yard: { ...grand, placed: [pot('pot-2', 9, 10)] } });
+        await Promise.resolve();
+        expect(component.rows().every(row => row.yard === '')).toBe(true);
     });
 
     it('says nothing where every camp holds the yard', async () => {
@@ -198,14 +201,14 @@ describe('a camp that holds a smaller yard (#6142)', () => {
             .toEqual(CAMPS.map(camp => camp.id !== 'forest' && !holdsGrand(camp.id)));
     });
 
-    it.each([['en', EN], ['es', ES], ['ja', JA]] as const)('%s carries every size and the count', (_language, locale) => {
+    it.each([['en', EN], ['es', ES], ['ja', JA]] as const)('%s carries the count', (_language, locale) => {
         const line = translated(locale, 'story.home.terrain.yard-smaller');
-        for (const hole of ['{{lw}}', '{{lh}}', '{{w}}', '{{h}}', '{{hidden}}']) expect(line, hole).toContain(hole);
+        expect(line).toContain('{{hidden}}');
     });
 });
 
 describe('the window every save meets once (owner 2026-12-25)', () => {
-    it('is free, and says what a later move costs', async () => {
+    it('is free, and says who moves you later', async () => {
         const { component, choose, spendMoney } = setup({ welcome: 'first', price: 500, locale: EN });
         expect(component.price).toBe(0);
         expect(component.title).toBe(EN.story.home.terrain['title-welcome']);
@@ -220,11 +223,6 @@ describe('the window every save meets once (owner 2026-12-25)', () => {
         expect(setup({ welcome: 'again' }).component.intro()).toBe('story.home.terrain.intro.again');
     });
 
-    it('names the price as the shop does', () => {
-        const { component } = setup({ welcome: 'first' });
-        expect(component.notice()).toContain(BALANCE.terrainRepickPrice.toLocaleString('en-US'));
-    });
-
     it('takes the camp the base stands on as a pick', async () => {
         const { fixture, choose, close } = await render({ welcome: 'again', current: 'cavestop' });
         const here = document.activeElement as HTMLButtonElement;
@@ -234,6 +232,14 @@ describe('the window every save meets once (owner 2026-12-25)', () => {
         await settle(fixture);
         expect(choose).toHaveBeenCalledExactlyOnceWith('cavestop');
         expect(close).toHaveBeenCalledExactlyOnceWith('cavestop');
+    });
+
+    it('says a picture and a name each, and no more', async () => {
+        const { host } = await render({ welcome: 'first', current: 'cliff', locale: EN });
+        const words = Array.from(groundList(host).querySelectorAll('button.card'), card =>
+            Array.from(card.querySelectorAll('span'), span => span.textContent!.trim()).join(' '));
+        const names = EN.story.home.terrain;
+        expect(words).toEqual([names.forest.name, `${names.cliff.name} ${names.here}`, names.cavestop.name, names.spring.name]);
     });
 
     it('shows each camp in its season, and words alone where a picture does not load', async () => {
@@ -358,14 +364,12 @@ describe.each([['en', EN], ['es', ES], ['ja', JA]] as const)('the %s picker', (_
     });
 
     it.each(CAMPS.map(terrain => [terrain.id, terrain] as const))(
-        '%s has a translated name and blurb and is selectable',
+        '%s has a translated name and is selectable',
         async (id, terrain) => {
             const { component, choose, close } = setup({ locale, current: id === 'forest' ? 'cliff' : 'forest' });
             const row = component.rows().find(candidate => candidate.id === id)!;
             expect(row.name).toBe(translated(locale, terrain.nameKey));
             expect(row.name).not.toBe(terrain.nameKey);
-            expect(row.blurb).toBe(translated(locale, terrain.blurbKey));
-            expect(row.blurb).not.toBe(terrain.blurbKey);
             expect(row.current).toBe(false);
             await component.pick(row);
             expect(choose).toHaveBeenCalledExactlyOnceWith(id);

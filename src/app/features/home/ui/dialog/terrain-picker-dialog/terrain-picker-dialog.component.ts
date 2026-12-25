@@ -17,7 +17,6 @@ import { HomeTerrainService } from '../../../services/home-terrain.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { BALANCE } from '../../../../../shared/config/balance.config';
 import { campPicture } from '../../../../../shared/config/pack-seasons.config';
 import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
 import { campYardLimit } from '../../../../../shared/config/home/yard-plots.config';
@@ -38,10 +37,11 @@ import type { RoomLayout } from '../../../../../shared/lib/home-layout/placement
  *
  * ## Four cards, all in view
  *
- * A pick of one out of four is made by looking from one to the other, so all
- * four stand side by side with a picture each (two by two on an upright
+ * A picture and a name each, and nothing more (owner 2026-12-25). A pick of
+ * one out of four is made by looking from one to the other, so all
+ * four stand side by side (two by two on an upright
  * phone), and nothing is paged. The picture is the camp in this week's
- * season (`campPicture`); a card whose picture does not load is its words
+ * season (`campPicture`); a card whose picture does not load is its name
  * alone. Arrows and the pad walk the cards as in every dialog
  * (`DialogService`). It opens with the current camp focused; where staying is
  * not a pick, that card is `aria-disabled` rather than `disabled` so it CAN
@@ -52,8 +52,7 @@ import type { RoomLayout } from '../../../../../shared/lib/home-layout/placement
  * A yard keeps its saved size wherever the base goes, so a 19×19 yard moved
  * onto a camp that holds 15×15 is refused past the camp's square and the
  * pieces out there are kept out of sight (`camp-yard-limit.ts`). Such a card
- * says so before the move, in words: both sizes and how many pieces would
- * be hidden.
+ * says so before the move, in words: how many pieces would be hidden.
  */
 
 export interface TerrainPickerData {
@@ -82,7 +81,6 @@ export interface TerrainPickerData {
 interface TerrainRow {
     id: BaseTerrainId;
     name: string;
-    blurb: string;
     /** The smaller-yard note (#6142); empty when this camp holds the yard. */
     yard: string;
     current: boolean;
@@ -114,7 +112,7 @@ interface TerrainRow {
                         [attr.aria-disabled]="row.current && !welcome ? 'true' : null"
                         [attr.aria-current]="row.current ? 'true' : null"
                         (click)="pick(row)">
-                        <!-- Decorative: the line under it says what the place is like. -->
+                        <!-- Decorative: the camp's name is under it. -->
                         @if (row.picture; as picture) {
                         <img class="card-picture" [src]="picture" alt="" width="480" height="285" (error)="lost(row.id)" />
                         }
@@ -122,7 +120,6 @@ interface TerrainRow {
                         @if (row.current) {
                         <span class="here">{{ t('story.home.terrain.here') }}</span>
                         }
-                        <span class="card-blurb">{{ row.blurb }}</span>
                         @if (row.yard) {
                         <span class="card-yard">{{ row.yard }}</span>
                         }
@@ -211,7 +208,6 @@ interface TerrainRow {
                 color: var(--pmd-gold);
             }
 
-            .card-blurb,
             .card-yard {
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
@@ -266,7 +262,6 @@ export class TerrainPickerDialogComponent {
         return this.terrains.options().map(terrain => ({
             id: terrain.id as BaseTerrainId,
             name: this.t(terrain.nameKey),
-            blurb: this.t(terrain.blurbKey),
             yard: terrain.id === here ? '' : this.yardNote(terrain.id as BaseTerrainId),
             current: terrain.id === here,
             picture: this.noPicture().has(terrain.id) ? null : campPicture(terrain.id, this.today),
@@ -286,7 +281,7 @@ export class TerrainPickerDialogComponent {
     });
 
     readonly notice = computed(() => this.message() ?? (this.welcome
-        ? this.t('story.home.terrain.later', { price: BALANCE.terrainRepickPrice.toLocaleString('en-US') })
+        ? this.t('story.home.terrain.later')
         : this.intro()));
 
     constructor() {
@@ -311,14 +306,8 @@ export class TerrainPickerDialogComponent {
         const yard = this.yard();
         if (!yard) return '';
         const limit = campYardLimit(id);
-        if (!yardPastLimit(yard, limit)) return '';
-        return this.t('story.home.terrain.yard-smaller', {
-            lw: String(limit.w),
-            lh: String(limit.h),
-            w: String(yard.w),
-            h: String(yard.h),
-            hidden: String(piecesPastLimit(yard, limit).length),
-        });
+        const hidden = yardPastLimit(yard, limit) ? piecesPastLimit(yard, limit).length : 0;
+        return hidden > 0 ? this.t('story.home.terrain.yard-smaller', { hidden: String(hidden) }) : '';
     }
 
     /** This camp's picture did not load. */
