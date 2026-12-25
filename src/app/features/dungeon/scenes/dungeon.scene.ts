@@ -1718,6 +1718,7 @@ export class DungeonScene extends BaseScene {
             seedFloorSyncEnemies: () => scene.seedFloorSyncEnemies(),
             noteBossTaken: (taken, member) => scene.noteBossTaken(taken, member),
             joinBossOnce: (recruit, member) => scene.joinBossOnce(recruit, member),
+            bossReceipt: (boss, member) => scene.bossReceiptWanted(boss, member)?.ask,
             bossTaken: slot => scene.bossTaken(slot),
             sayNoAccount: async () => { if (BALANCE.recruitReceipts) await scene.registerList.sayNoAccount(); },
             sayPrizeRegisters: species => scene.sayPrizeRegisters(species),
@@ -11313,10 +11314,10 @@ export class DungeonScene extends BaseScene {
         };
     }
 
-    /** The same for this floor's boss, or its Pit trial's prize. */
-    private bossReceiptWanted({ species, shiny }: RecruitJoin, member?: BossGroupMember): ReceiptWanted | undefined {
+    /** The same for this floor's boss, or its Pit trial's prize. One the save has no name for is not kept, so it gets none. */
+    private bossReceiptWanted({ species, shiny }: Pick<RecruitJoin, 'species' | 'shiny'>, member?: BossGroupMember): ReceiptWanted | undefined {
         const open = this.acquisitionRun;
-        if (!open || open.runId !== this.run.runInstanceId()) return undefined;
+        if (!open || open.runId !== this.run.runInstanceId() || !this.bossMet(member?.slot)) return undefined;
         const ask = bossReceiptAsk(open.ask, {
             species,
             shiny: shiny === true,
@@ -11447,7 +11448,7 @@ export class DungeonScene extends BaseScene {
         return {
             title: t(shiny ? 'story.dungeon.recruit.title-shiny' : 'story.dungeon.recruit.title'),
             body: t(shiny ? 'story.dungeon.recruit.body-shiny' : 'story.dungeon.recruit.body'),
-            note: BALANCE.recruitReceipts ? this.registerList.askLine(this.receiptWanted(recruit) !== undefined) : undefined,
+            note: BALANCE.recruitReceipts ? this.registerList.askLine(this.receiptWanted(recruit)?.ask) : undefined,
             confirmLabel: t('story.dungeon.recruit.accept'),
             cancelLabel: t('story.dungeon.recruit.decline'),
         };

@@ -5565,7 +5565,10 @@
                 "yes_one": "Can be registered after the run. 1 place left today.",
                 "yes_other": "Can be registered after the run. {{count}} places left today.",
                 "tomorrow": "Can be registered from tomorrow. No places left today.",
-                "no": "This Pokémon can't be registered."
+                "no": "This Pokémon can't be registered.",
+                "boss_one": "Can be registered after the run. 1 boss place left today.",
+                "boss_other": "Can be registered after the run. {{count}} boss places left today.",
+                "boss_tomorrow": "Can be registered from tomorrow. No boss places left today."
             }
         },
         "yard": {

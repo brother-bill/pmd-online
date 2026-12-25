@@ -1,7 +1,7 @@
 import type { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../core/services/dialog/dialog.service';
 import type { SaveService } from '../../../core/services/save/save.service';
-import type { RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
+import type { ReceiptAsk, RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { RegisterListService } from '../services/register-list/register-list.service';
 import { getDefaultMoveset, type DungeonTurnStore } from '../lib/turn-system';
@@ -22,6 +22,8 @@ export interface AskingBoss {
     /** The level it fought at, and joins at. */
     level: number;
     shiny: boolean;
+    /** The receipt it would get (`bossReceiptAsk`); absent where the Guild Register files none. */
+    receipt?: ReceiptAsk;
     /** How it joins: into storage, and under which id. Absent, it takes a free place in the party and an id is made up. */
     joinsAs?: { id: string; toStorage: true };
     /** Runs the hand-over so that no reload can have it twice (`BossFloor.payBossOnce`); `recruit` is what it hands over. */
@@ -58,8 +60,7 @@ export async function offerBossRecruit(host: BossOfferHost, boss: AskingBoss): P
                 ? text('story.dungeon.recruit.title-shiny', { name: species })
                 : text('story.dungeon.boss.recruit.title', { species }),
             body: text('story.dungeon.boss.recruit.body', { species }),
-            // No boss has a receipt yet, so none can be registered (doc 28 §3.1.17)
-            note: host.registerList.askLine(false),
+            note: host.registerList.askLine(boss.receipt),
             confirmLabel: text('story.dungeon.recruit.accept'),
             cancelLabel: text('story.colosseum.finalBet.cancel'),
         },

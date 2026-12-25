@@ -4,11 +4,12 @@ import { firstValueFrom } from 'rxjs';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { OpenReceiptsService } from '../../../../core/services/registry/open-receipts.service';
+import { OpenReceiptsService, isOrdinaryBoss, placesFor } from '../../../../core/services/registry/open-receipts.service';
 import { RecruitReceiptsService } from '../../../../core/services/registry/recruit-receipts.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
+import type { ReceiptAsk } from '../../../../shared/lib/registry/waiting-receipts';
 import { STORY_DIALOG_BACKDROP } from '../../scenes/story-dialog-backdrop';
 
 /** Set in the profile's settings bag once `sayNoAccount` was read. */
@@ -58,22 +59,30 @@ export class RegisterListService {
 
     /**
      * The one line under a Pokémon's question to join: can this one be
-     * registered, and how many places are left today. Undefined where there is
+     * registered, and how many places are left today. `receipt` is the one it
+     * would get, and undefined for one that can't be registered. A boss that
+     * is not shiny is told its own places (`placesFor`). Undefined where there is
      * nothing to say: no account (`sayNoAccount` says that, once), or a build
      * with no server.
      *
      * The question never waits for the register: a number that is not today's
      * is left out, and asked for in the background for the next one.
      */
-    askLine(canRegister: boolean): string | undefined {
+    askLine(receipt: ReceiptAsk | undefined): string | undefined {
         if (!BALANCE.recruitReceipts || !this.online || this.auth.accountId() === null) return undefined;
-        if (!canRegister) return this.t('story.register.ask.no');
-        const left = this.open.placesToday()?.left;
-        if (left === undefined) {
+        if (!receipt) return this.t('story.register.ask.no');
+        const places = this.open.placesToday();
+        if (!places) {
             void this.readPlaces();
             return this.t('story.register.ask.yes');
         }
-        if (left === 0) return this.t('story.register.ask.tomorrow');
+        if (places.left === 0) return this.t('story.register.ask.tomorrow');
+        const joins = { kind: receipt.kind, shiny: receipt.kind === 'boss' && receipt.shiny };
+        const left = placesFor(joins, places);
+        if (isOrdinaryBoss(joins)) {
+            if (left === 0) return this.t('story.register.ask.boss_tomorrow');
+            return this.t(left === 1 ? 'story.register.ask.boss_one' : 'story.register.ask.boss_other', { count: left });
+        }
         return this.t(left === 1 ? 'story.register.ask.yes_one' : 'story.register.ask.yes_other', { count: left });
     }
 

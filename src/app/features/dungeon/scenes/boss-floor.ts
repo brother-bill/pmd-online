@@ -147,7 +147,7 @@ import type { PhoneLayoutService } from '../services/phone-layout/phone-layout.s
 import type { ProgressService } from '../../../core/services/progress/progress.service';
 import type { RegistryService } from '../../../core/services/registry/registry.service';
 import type { RegisterListService } from '../services/register-list/register-list.service';
-import type { RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
+import type { ReceiptAsk, RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
 import type { SaveService } from '../../../core/services/save/save.service';
 import type { StoryDirectorService } from '../../story/services/story-director.service';
 import type { StoryStateService } from '../../story/services/story-state.service';
@@ -303,6 +303,8 @@ export interface BossFloorHost {
      * answers true. False, having done nothing, everywhere else.
      */
     joinBossOnce(recruit: RecruitJoin, member?: BossGroupMember): Promise<boolean>;
+    /** The receipt this floor's boss gets if it joins, or undefined where the Guild Register files none. */
+    bossReceipt(boss: Pick<RecruitJoin, 'species' | 'shiny'>, member?: BossGroupMember): ReceiptAsk | undefined;
     /** Did this floor's boss (or, of a group boss, the member in `slot`) already join on this run, or its Pit trial already pay? */
     bossTaken(slot?: number): Promise<boolean>;
     /** With no account, what that means for a Pokémon that joined, once per save (`RegisterListService.sayNoAccount`). */
@@ -3842,6 +3844,7 @@ export class BossFloor {
             species: def.boss.species,
             level: this.host.run.bossLevel(),
             shiny,
+            receipt: this.host.bossReceipt({ species: def.boss.species, shiny }, member),
             once: (handOver, recruit) => this.payBossOnce(handOver, recruit, member),
         });
         if (answer !== 'joined') return answer;

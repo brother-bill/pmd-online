@@ -3716,7 +3716,10 @@
                 "yes_one": "Se podrá registrar tras la expedición. Hoy queda 1 plaza.",
                 "yes_other": "Se podrá registrar tras la expedición. Hoy quedan {{count}} plazas.",
                 "tomorrow": "Se podrá registrar a partir de mañana. Hoy no quedan plazas.",
-                "no": "Este Pokémon no se puede registrar."
+                "no": "Este Pokémon no se puede registrar.",
+                "boss_one": "Se podrá registrar tras la expedición. Hoy queda 1 plaza de jefe.",
+                "boss_other": "Se podrá registrar tras la expedición. Hoy quedan {{count}} plazas de jefe.",
+                "boss_tomorrow": "Se podrá registrar a partir de mañana. Hoy no quedan plazas de jefe."
             }
         },
         "yard": {

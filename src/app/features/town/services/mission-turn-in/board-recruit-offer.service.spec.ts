@@ -48,7 +48,7 @@ describe('BoardRecruitOfferService', () => {
                         },
                     },
                 },
-                { provide: RegisterListService, useValue: { askLine: (canRegister: boolean) => `can register: ${canRegister}` } },
+                { provide: RegisterListService, useValue: { askLine: (receipt?: object) => `can register: ${receipt !== undefined}` } },
                 { provide: TranslationService, useValue: { instant: (key: string, params?: Record<string, unknown>) => enInstant(key, params) } },
             ],
         });

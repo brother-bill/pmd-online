@@ -733,9 +733,11 @@ on the list, or leaves it when it is final. Any other answer keeps the pick.
 (`RegisterListService.askLine`, `story.register.ask.*`): can this Pokémon be
 registered after the run, and how many places are left today.
 
-- The yes or no is `receiptWanted`, the rule its receipt is asked under. A
-  boss, a rescued Pokémon that asks in town and a shiny of the Pit get no
-  receipt, so the line says no and leaves the number out.
+- The yes or no is the rule its receipt is asked under: `receiptWanted` for a
+  wild one, `bossReceiptAsk` for a boss. A rescued Pokémon that asks in town
+  and a wild shiny or a mini boss of the Pit get no receipt, so the line says
+  no and leaves the number out.
+- A boss that is not shiny is told the boss places left (`placesFor`).
 - The number is the one the open list came with (`OpenReceiptsService.placesToday`),
   read in town or as the run opens. The question never waits for it: one
   from another game day, or never heard, is left out, and asked for behind

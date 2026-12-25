@@ -54,7 +54,7 @@ export class BoardRecruitOfferService {
             title: this.t('story.dungeon.recruit.title', params),
             body: this.t('story.dungeon.recruit.body', params),
             // It joins in town, on no expedition: it gets no receipt
-            note: this.registerList.askLine(false),
+            note: this.registerList.askLine(undefined),
             confirmLabel: this.t('story.dungeon.recruit.accept'),
             cancelLabel: this.t('story.dungeon.recruit.decline'),
         });
