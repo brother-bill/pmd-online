@@ -93,6 +93,25 @@ guild feel dead.
 | **An emblem is for life** | The tag, the emblem and "Open to new players" are set when founding, and no route changes them | One server route and an Edit page. No migration |
 | **An admin cannot reset a tag** | An admin's reset covers the name only. A bad tag can only be answered by disbanding the guild | The same reset for the tag. **This has to come before idea 5** |
 
+**As built (the first three, game half, 2026-12-25;
+[pictures](previews/guild-repairs/README.md)):**
+
+- **The line.** On entering the square, for a signed-in player who can reach
+  the hall: an invite, a request to join (its leader and officers), or the
+  answer to the player's own request. One line at a time, an answer first;
+  several invites or requests share one. While another notice is up it keeps
+  for the next entry, and what the player read at the Guild Roll is not said
+  again. Players they blocked or muted are never named.
+- **An answer is worked out here.** The server names what is pending, not
+  what was answered, so the game remembers the requests it saw waiting. A
+  request that is gone is a yes if the player is in that Guild, and a no if
+  they are in none. What was said is kept in the save, so another device does
+  not repeat it.
+- **Rename and Edit** are on the leader's own Guild's card, with the founding
+  form's fields. In the week after a rename, the card says the day it can be
+  renamed again in place of the button. Saving with nothing changed sends
+  nothing, so it never spends the week's rename.
+
 ## §4 The ideas, best first
 
 **What holds for all eight:**
@@ -101,7 +120,9 @@ guild feel dead.
   shop. A player with no guild misses company and decoration, never strength.
 - **No contest.** No idea ranks guilds, or members inside one.
 - **No blame.** The game never says who did not take part, or how long
-  somebody has been away.
+  somebody has been away. One exception (owner, 2026-12-24, asked for by a
+  player): the member list on a Guild's own card says when each member was
+  last online, to its members only.
 - **Small guilds count.** Every goal fits the guild's own size.
 
 ### 1. Your Guild's corner in the hall
@@ -255,6 +276,26 @@ names.
 **Size:** M. **Server:** yes: the player card, and a stamped mark in the
 town ticket. **Migration:** no.
 
+**As built (game half, 2026-12-25):**
+
+- By a name in town: the emblem, then "Noor [WMCW]", and "Guildmate" at the
+  end for one of your own Guild. In the square, the districts, the regions,
+  the café and the Stadium.
+- On another player's card the Guild is a button: it opens that Guild's own
+  card on the Guild Roll, where one asks to join. In town, a click on the
+  player opens their card, as before. The emblem over a head is too small to
+  be a target of its own.
+- The switch is on your own player card, "Show my Guild to other players". It
+  is on until a member turns it off, and it covers the card and the name
+  together. Your own card names your Guild either way.
+- Only the server puts a mark on anybody. The game never sends its own, and it
+  reads none off what a party-mate's game says: a party-mate shows theirs
+  while both are in Zosma.
+- In Zosma a changed mark needs a new town session, as a new display name
+  does. The game takes one by itself at the next safe spot.
+- Hiding the mark and being in no Guild look the same to everybody else.
+- Until the server sends the mark, nothing shows and there is no switch.
+
 ### 6. The home of the week
 
 **What a member sees and does.** Each week one member's home is the guild's
@@ -369,9 +410,10 @@ The owner approved all of these on 2026-12-24.
 - #7806, #7807 (idea 2; one migration): five lamps a week. The game half is built. It shows nothing until api-time sends `lamps` and `pennants`. `guild-lamps.contract.ts` goes when this app's `libs/pmd-shared` pin reaches `37c743e`.
 - #7813, #7808 (idea 3; after Friends chat, #7144): a Guild channel, and who is around. The game half is built, against pmd-shared `3b92792c`. It shows nothing until the town server and api-time have their halves.
 - #7804, #7805 (idea 4): guildmates' calls for help first.
-- #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town.
+- #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town. The game half is built. It shows nothing until the player card carries `guild`, the relay stamps presence `gm` from the town ticket, and `GET /pmd/guilds/mine` says `markShown`. `guild-mark.contract.ts` goes once the pin has the library's own.
 - #7814 (idea 6): the home of the week. The game half is built. It shows nothing until api-time answers `GET /pmd/guilds/mine/homes`, and the banner at the home's gate waits for the 3D homes work.
 - #7810 (idea 7; one migration): Guild night. The game half is built, against pmd-shared `55358fc`. It shows nothing until api-time sends `night`.
 - #7811 (idea 8): the Guild's book.
-- #7802, #7812 (§3): the four small repairs.
-- #7816, #7817 (owner, from a player, 2026-12-24): when each guildmate was last online.
+- #7802 (§3): the server's half of the repairs. Until api-time answers `PATCH /pmd/guilds/mine/settings`, saving the Edit page says the Guild Roll is not available right now.
+- #7812 done (§3): the line in the square, Rename and Edit.
+- #7816, #7817 done (owner, from a player, 2026-12-24): when each guildmate was last online, beside the team name on the Guild's own card. It shows nothing until api-time sends the times.

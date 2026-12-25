@@ -15,6 +15,7 @@ import {
     type GuildSummary,
     type MyGuildResponse,
     type SetGuildNightRequest,
+    type UpdateGuildSettingsRequest,
 } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -163,6 +164,21 @@ export class GuildRollService {
     /** `POST /pmd/guilds/mine/members/{userId}/demote`. */
     demote(userId: number): Promise<GuildOutcome> {
         return this.write(pmdRouteSend(this.http, pmdGuilds.pmdDemoteGuildMember, { params: { userId: String(userId) } }));
+    }
+
+    /** `PUT /pmd/guilds/mine/name`: the leader, once a week. */
+    rename(name: string): Promise<GuildOutcome> {
+        return this.write(pmdRouteSend(this.http, pmdGuilds.pmdRenameGuild, { body: { name } }));
+    }
+
+    /** `PATCH /pmd/guilds/mine/settings`: the leader; a setting left out stays as it is. */
+    updateSettings(change: UpdateGuildSettingsRequest): Promise<GuildOutcome> {
+        return this.write(pmdRouteSend(this.http, pmdGuilds.pmdUpdateGuildSettings, { body: change }));
+    }
+
+    /** `PUT /pmd/guilds/mine/mark`: whether other players see the caller's guild on them. */
+    setMarkShown(shown: boolean): Promise<GuildOutcome> {
+        return this.write(pmdRouteSend(this.http, pmdGuilds.pmdSetGuildMark, { body: { shown } }));
     }
 
     /** `PUT /pmd/guilds/mine/night`: pick the guild's evening and what to do on it. */

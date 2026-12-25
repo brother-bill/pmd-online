@@ -166,8 +166,8 @@ import { GuildSectionComponent } from './guild-section.component';
 
             .lib-game-btn.small {
                 font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                min-height: max(28px, calc(44 * var(--ui-real-px, 1px)));
                 padding: 6px 10px;
-                min-height: 44px;
             }
         `,
     ],

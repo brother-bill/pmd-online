@@ -934,6 +934,32 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             });
         });
 
+        it('puts a Guild by a name only on the relay’s word, a party-mate’s off their world copy (doc 102 §4 idea 5)', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            const gm = '7:LAMP:shield:beacon:navy:gold';
+            await h.enterWorld([
+                { id: 'w-bob', d: { ...worldRecord('Brave Charizard #4821'), gm } },
+                { id: 'w-eve', d: { ...worldRecord('Calm Oddish #0007'), gm } },
+                { id: 'w-sam', d: { ...worldRecord('Quick Pidgey #3310'), gm: '' } },
+            ]);
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+            // A party-mate who names a Guild themselves, with no world copy to back it.
+            h.deliver('presence', { ...MATE, name: 'Team Cinder', gm, guildMark: { id: 7 } }, 'p-ann');
+            const marks = Object.fromEntries(
+                visibleTownPeers(h.session, 'hub', nobodyMuted).map(peer => [peer.peerId, h.session.guildMarkOf(peer)?.tag ?? null]),
+            );
+            expect(marks).toEqual({ 'p-bob': 'LAMP', 'p-ann': null, 'w-eve': 'LAMP', 'w-sam': null });
+
+            const eve = visibleTownPeers(h.session, 'hub', nobodyMuted).find(peer => peer.peerId === 'w-eve')!;
+            const { tag, emblem } = h.session.guildMarkOf(eve)!;
+            expect(townGhostLabel(h.session, eve, 'your party', { tag, emblem, note: 'Guildmate' })).toEqual({
+                text: 'Calm Oddish #0007 [LAMP] · Guildmate',
+                colour: PMD_INFO,
+                emblem: { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' },
+            });
+        });
+
         it('leaves a party-only session’s labels exactly as they were', async () => {
             const h = harness();
             await h.session.joinParty('ABCDEF');
