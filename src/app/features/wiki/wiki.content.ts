@@ -1578,6 +1578,21 @@ export const PIT_KEEPER_BULLETS: readonly string[] = BALANCE.pitRest.enabled
     : [];
 
 /**
+ * The Pit's restock, and what a resumed run leaves in town (doc 104 §6): how
+ * often, never which floor. None while the bag limits are off.
+ */
+export function pitRestockBullets(): string[] {
+    if (!BALANCE.bagLimits.enabled) return [];
+    const every = BALANCE.pitRest.restockEveryFloors;
+    return [
+        ...(BALANCE.pitRest.enabled
+            ? [`Past floor ${every} there is one restock in every ${every} floors. On one of the rest floors there, Kangaskhan stands beside Electivire and lets each player fill each item back up to one stack from their own storage, the most a new run sets out with, and put in as much as storage holds. A bag that has found more than a stack keeps it all, and only gets no more. What you store frees bag slots for what you take. You pick everything first and confirm once.`]
+            : []),
+        'If you rest and leave a Pit run, it keeps the bag it had. A resumed Pit run does not bring in what is in your town bag.',
+    ];
+}
+
+/**
  * The Pit's mini bosses (doc 103 §2), opening on the panel's own line. None
  * while they are off.
  */
@@ -2416,7 +2431,7 @@ export const SHINY_TABLE: WikiTable = {
     headings: ['Where', 'Odds', 'Can you keep it?'],
     rows: [
         ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
-            'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
+            'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. In the Pit, only a shiny one asks: it goes to your storage, at the level of the dungeon that floor copies.'],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
             'Yes. A shiny boss you beat always asks to join, and it stays shiny, even if you already have that boss. In a party, a teammate who already has it is not asked. In a group boss, only the shiny ones ask.'],
         ['A legendary or mythical Pokémon in a dungeon, wild or as its boss', oneIn(BALANCE.legendaryShinyChance),
@@ -2597,6 +2612,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...PIT_PICKER_BULLETS,
                 ...PIT_REST_BULLETS,
                 ...PIT_KEEPER_BULLETS,
+                ...pitRestockBullets(),
                 ...pitMiniBossBullets(),
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
@@ -3125,7 +3141,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Only your leader’s held item counts. A Friend Bow on your partner does nothing for recruiting.',
                 `${listAnd([...RECRUIT_ALWAYS])} always join.`,
                 ...RECRUIT_FLAT.length > 0 ? [`${listAnd(RECRUIT_FLAT.map(row => row.species))} join at a flat ${listOr([...new Set(RECRUIT_FLAT.map(row => percent(row.rate)))])} that no bonus changes.`] : [],
-                `No Pokémon asks to join in the ${PIT_NAME}, the dojo or the tutorial, or while your roster holds ${commas(BALANCE.rosterCap)} Pokémon.`,
+                `In the ${PIT_NAME}, only a shiny wild Pokémon asks to join. It goes to your storage, at the level of the dungeon that floor copies, or the level you met it at if that is lower.`,
+                `No Pokémon asks to join in the dojo or the tutorial, or while your roster holds ${commas(BALANCE.rosterCap)} Pokémon.`,
             ], table: RECRUIT_FACTOR_TABLE, links: [RECRUIT_EOS_SOURCE] },
             { title: 'Gummis and IQ', paragraphs: [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',

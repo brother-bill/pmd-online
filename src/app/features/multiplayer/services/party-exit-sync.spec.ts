@@ -251,6 +251,67 @@ describe('leaving a Pit floor on the host’s word', () => {
         expect(told).toHaveBeenCalled();
     });
 
+    describe('Kangaskhan’s restock (doc 104 §8)', () => {
+        const restocks = (client: NetClient, of: string) => client.sync.peerRestocks(of);
+
+        it('holds the party as a move does, and everybody knows which of the two it is', async () => {
+            const [a, b, c] = party('aaa', 'bbb', 'ccc');
+            b.sync.setMoveDecision(true, true);
+            c.sync.setMoveDecision(true);
+            await deliver();
+            a.sync.askToLeave(0);
+            await deliver();
+            for (const client of [a, b, c]) {
+                expect(deciding(client)).toEqual(['bbb', 'ccc']);
+                expect([restocks(client, 'bbb'), restocks(client, 'ccc')]).toEqual([true, false]);
+            }
+            // Straight from her to Electivire: still deciding, about something else
+            b.sync.setMoveDecision(true);
+            await deliver();
+            expect([a, b, c].map(client => restocks(client, 'bbb'))).toEqual([false, false, false]);
+            c.sync.setMoveDecision(false);
+            await deliver();
+            expect([a, b, c].map(left)).toEqual([false, false, false]);
+            b.sync.setMoveDecision(false);
+            await deliver();
+            expect([a, b, c].map(left)).toEqual([true, true, true]);
+            healthy();
+        });
+
+        it('is in the floor a late joiner gets', async () => {
+            const [a, b] = party('aaa', 'bbb');
+            b.sync.setMoveDecision(true, true);
+            await deliver();
+            const c = net.add('ccc', FLOOR);
+            net.start([c], true);
+            await deliver();
+            expect(deciding(c)).toEqual(['bbb']);
+            expect([a, c].map(client => restocks(client, 'bbb'))).toEqual([true, true]);
+        });
+
+        it.each([['the host', 0], ['a guest', 1]] as const)('%s on a build from before it waits all the same, and nobody freezes', async (_who, oldAt) => {
+            const [a, b, c] = ['aaa', 'bbb', 'ccc'].map((id, i) => net.add(id, FLOOR, i === oldAt ? 'restock' : false));
+            net.start();
+            c.sync.setMoveDecision(true, true);
+            await deliver();
+            b.sync.askToLeave(0);
+            await deliver();
+            await vi.advanceTimersByTimeAsync(BALANCE.floorHashIntervalMs * 3);
+            await deliver();
+            for (const client of [a, b, c]) expect(deciding(client)).toEqual(['ccc']);
+            expect([a, b, c].map(left)).toEqual([false, false, false]);
+            // It reads as a move there, and everywhere when the old build is the host
+            expect(restocks(oldAt === 0 ? b : a, 'ccc')).toBe(oldAt !== 0);
+            b.sync.reportMove({ x: 4, y: 3 }, 0);
+            await deliver();
+            for (const client of [a, b, c]) expect(client.sync.peerSharedPos('bbb')).toEqual({ x: 4, y: 3 });
+            c.sync.setMoveDecision(false);
+            await deliver();
+            expect([a, b, c].map(left)).toEqual([true, true, true]);
+            healthy();
+        });
+    });
+
     describe('a build from before the wait', () => {
         const mixed = (oldAt: number) => {
             const clients = ['aaa', 'bbb', 'ccc'].map((id, i) => net.add(id, FLOOR, i === oldAt));

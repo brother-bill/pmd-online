@@ -322,6 +322,9 @@ an open move decision.
   Neither side freezes. Reloading fixes it. Any change to how a floor is built has this risk in the hours
   after a deploy.
 
+- **Kangaskhan's restock** (doc 104 §12) holds the party the same way, through
+  the same flag, with lines of its own.
+
 ## §6 What else moves
 
 - **Depth.** The Pit is meant to be hard, and rest floors must not make it

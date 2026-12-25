@@ -9,7 +9,7 @@ import type { FloorSyncService } from '../../multiplayer/services/floor-sync.ser
 export interface PitPartyWaitHost {
     readonly sync: Pick<
         FloorSyncService,
-        'partyExit' | 'partyLeavesTogether' | 'dropsActions' | 'setMoveDecision' | 'askToLeave' | 'noteMoveWait'
+        'partyExit' | 'peerRestocks' | 'partyLeavesTogether' | 'dropsActions' | 'setMoveDecision' | 'askToLeave' | 'noteMoveWait'
     >;
     /** A Pit run with the party's session live: the only place the rule holds. */
     applies(): boolean;
@@ -32,8 +32,9 @@ export interface PitPartyWaitHost {
  * are open on THIS screen, says who is being waited on, and tells the scene
  * when to go.
  *
- * - `decide` wraps every such decision: Electivire's counter and the
- *   question of which move to forget.
+ * - `decide` wraps every such decision: Electivire's counter, the question
+ *   of which move to forget, and Kangaskhan's restock (doc 104 §8), which is
+ *   no move but holds the party the same way in words of its own.
  * - `hold` takes over from the stairs vote once its countdown is over (or
  *   everybody is ready). From there the party leaves on the host's one
  *   ordered word, given the moment nobody is deciding, so everybody goes or
@@ -52,7 +53,7 @@ export interface PitPartyWaitHost {
  */
 export class PitPartyWait {
     /** The decisions open on this screen, and how to take each away. */
-    private readonly open = new Map<symbol, () => void>();
+    private readonly open = new Map<symbol, { readonly withdraw: () => void; readonly restock: boolean }>();
     /** Players this wait has named already: once each, never on a timer. */
     private readonly named = new Set<string>();
     /** The stairs our own finished vote was for, while we wait for the word. */
@@ -75,13 +76,14 @@ export class PitPartyWait {
     /**
      * A move decision, from its first moment to its answer. `withdraw` takes
      * it away unanswered, which must cost nothing: the party has left.
+     * `restock`: what is being decided is Kangaskhan's restock.
      */
-    async decide<T>(ask: () => Promise<T>, withdraw: () => void): Promise<T> {
+    async decide<T>(ask: () => Promise<T>, withdraw: () => void, restock = false): Promise<T> {
         const decision = Symbol('move decision');
-        this.open.set(decision, withdraw);
+        this.open.set(decision, { withdraw, restock });
         clearTimeout(this.settling);
         this.settling = undefined;
-        this.host.sync.setMoveDecision(true);
+        this.host.sync.setMoveDecision(true, this.restocking());
         this.review();
         try {
             const answer = ask();
@@ -95,6 +97,11 @@ export class PitPartyWait {
                 this.settle();
             }
         }
+    }
+
+    /** Is all that is open here Kangaskhan's restock? */
+    private restocking(): boolean {
+        return this.open.size > 0 && [...this.open.values()].every(({ restock }) => restock);
     }
 
     /** Is the party's vote over here, and the word not in yet? */
@@ -151,7 +158,7 @@ export class PitPartyWait {
     hear(peerId: string, note: MoveWaitNote): void {
         if (this.gone || !this.host.applies()) return;
         this.named.add(peerId);
-        this.host.say(partyNoteLine(note, this.host.nameOf(peerId)));
+        this.host.say(partyNoteLine(note, this.host.nameOf(peerId), this.host.sync.peerRestocks(peerId)));
     }
 
     /** The party waits for us: tell everybody how it stands, and close the choice if nobody is here. */
@@ -168,19 +175,19 @@ export class PitPartyWait {
     }
 
     private sayOwn(note: MoveWaitNote): void {
-        const line = ownNoteLine(note);
+        const line = ownNoteLine(note, this.restocking());
         this.host.say(line);
         this.host.showChooser(line);
     }
 
     /** The party left: whatever is still being asked here goes, unanswered. */
     withdrawAll(): void {
-        for (const withdraw of [...this.open.values()]) withdraw();
+        for (const { withdraw } of [...this.open.values()]) withdraw();
     }
 
     /** A floor's shared state was started: it knows nothing of a decision already open. */
     floorStarted(): void {
-        if (this.open.size > 0) this.host.sync.setMoveDecision(true);
+        if (this.open.size > 0) this.host.sync.setMoveDecision(true, this.restocking());
     }
 
     /** The floor is going, or this build of it (`sameFloor`: a decision open on it stays open). */
@@ -222,7 +229,11 @@ export class PitPartyWait {
         for (const peerId of news) this.named.add(peerId);
         if (ownNews) this.named.add(self);
         if (ownNews) this.sayOwn(NOTE_WAITING);
-        const [first, ...rest] = news.map(peerId => this.host.nameOf(peerId));
-        if (first !== undefined) this.host.say(partyWaitLine([first, ...rest]));
+        for (const restock of [false, true]) {
+            const [first, ...rest] = news
+                .filter(peerId => this.host.sync.peerRestocks(peerId) === restock)
+                .map(peerId => this.host.nameOf(peerId));
+            if (first !== undefined) this.host.say(partyWaitLine([first, ...rest], restock));
+        }
     }
 }
