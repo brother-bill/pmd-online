@@ -4,8 +4,8 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { initKitchen } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { DONENESS_LOOKS } from '../../config/restaurant/doneness-look';
-import { dishChain, hudChefs, hudTickets, hudUpgrades, hudWatching, ticketChain } from './restaurant-hud.model';
-import type { RestaurantHudFeed } from './restaurant-hud.model';
+import { dishChain, hudChefs, hudTickets, hudUpgrades, hudWatching, ticketChain, wholeSlips } from './restaurant-hud.model';
+import type { HudTicket, RestaurantHudFeed } from './restaurant-hud.model';
 
 /** The watching banner (doc 45 §3.6): who is only watching, and until when. */
 
@@ -171,5 +171,28 @@ describe('ticket chains', () => {
         expect(crate('oran_stew')).toEqual({ key: 'story.restaurant.station.crateOf', params: { item: { ingredient: 'apple_red' } } });
         add(s, { kind: 'ing', itemId: 'apple_red', via: ['chop'] });
         expect(crate('oran_stew')).toEqual({ key: 'story.restaurant.station.tag.crate' });
+    });
+});
+
+describe('wholeSlips: every open order is on the rail', () => {
+    const orders = (n: number, critic?: number) =>
+        Array.from({ length: n }, (_, i) => ({ id: i + 1, critic: i + 1 === critic }) as HudTicket);
+
+    it('all whole while they fit, then the oldest, with one line each for the rest', () => {
+        expect([0, 1, 2, 3, 4, 5, 6, 8, 12].map(n => [...wholeSlips(orders(n))])).toEqual([
+            [], [1], [1, 2], [1, 2], [1], [1], [], [], [],
+        ]);
+    });
+
+    it('up to eight fit the rail whatever is whole', () => {
+        for (let n = 1; n <= 8; n++) {
+            const whole = wholeSlips(orders(n)).size;
+            expect(whole * 346 + (n - whole) * 102, `${n} orders`).toBeLessThanOrEqual(816);
+        }
+    });
+
+    it('the critic’s is whole before an older one', () => {
+        expect([...wholeSlips(orders(4, 3))]).toEqual([3]);
+        expect([...wholeSlips(orders(3, 3))]).toEqual([3, 1]);
     });
 });
