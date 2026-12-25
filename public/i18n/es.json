@@ -20730,7 +20730,6 @@
                 "stuck": "Está bien pegado a tu bolsa.",
                 "sold": "Swalot se quedó {{item}} por {{amount}} Poké.",
                 "no-swap": "Swalot aparta la cabeza.",
-                "swap-no-room": "Swalot se tragó {{item}}… y en tu bolsa no hay sitio para lo que salió.",
                 "swap-in": "Swalot se tragó {{item}}…",
                 "swap-out": "…¡y sacó {{item}}!"
             },
