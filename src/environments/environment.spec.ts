@@ -77,6 +77,11 @@ describe('environments', () => {
         for (const env of [dev, e2e, community, communityE2e]) expect(env.furnitureConversion).toBe(false);
     });
 
+    it('only dev furnishes the yard with the packs\' pieces, until visitors see them (#7720)', () => {
+        expect(dev.yardPieces).toBe(true);
+        for (const env of [prod, e2e, community, communityE2e]) expect(env.yardPieces).toBe(false);
+    });
+
     it('only the shipped build registers the service worker', () => {
         // Dev would serve stale code between edits, and the e2e suite must
         // boot the build it just made, not a cached shell (angular.json gives

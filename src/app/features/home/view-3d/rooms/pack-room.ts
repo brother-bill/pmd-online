@@ -1,5 +1,5 @@
 import { PACKS_URL } from '../../../../shared/config/pack-assets';
-import { HOME_PLAN_START, homePart, makeRoom, type HomePlan, type HomeSide } from './home-plan';
+import { HOME_PLAN_START, homePart, type HomePlan, type HomeSide } from './home-plan';
 import type { DecorPiece } from './pack-room-decor';
 import type { RoomEffect } from './pack-set-effect';
 import type { SharedRoomStage } from './pack-room-together';
@@ -43,7 +43,7 @@ export interface PackRoomPart {
     readonly stock?: Readonly<Record<number, number>>;
     /** The pieces a home comes with, each where it stands. */
     readonly placed?: readonly DecorPiece[];
-    /** Whoever keeps the shop stands at a counter in this room, the file's own. */
+    /** Whoever keeps the shop stands at a counter in this room, the file's own; with whoever helps there. */
     readonly keeper?: { readonly room: number; readonly file: number; readonly register: string };
     /** The ground outside, in place of a file. */
     readonly yard?: YardPlot;
@@ -139,14 +139,11 @@ export const PACK_ROOM_SETS: readonly PackRoomSet[] = [
 ];
 
 /**
- * A player's own two rooms to try furniture out in (owner ask 2026-12-21):
- * one room each, of any size, seen by nobody else, with every piece there is
- * to use, whether it is owned or not.
+ * A player's template house (owner 2026-12-21, one house since 2026-12-24):
+ * a whole house to try things out in, seen by nobody else, with every piece
+ * there is to use, whether it is owned or not.
  */
-export const DESIGN_ROOMS: readonly PackRoomSet[] = [1, 2].map(number => ({
-    id: `design-${number}`, labelKey: `packRooms.design.${number}`,
-    parts: [homePart({ rooms: [makeRoom(1, 0, 0, 5, 5, number === 1 ? 'livingRoom' : 'bedroom', number === 1 ? 155 : 163)], ways: {} })],
-}));
+export const DESIGN_ROOMS: readonly PackRoomSet[] = [{ id: 'design-1', labelKey: 'packRooms.design.1', parts: [homePart(HOME_PLAN_START)] }];
 
 /** The home a player builds room by room (`home-plan.ts`). */
 export const BIG_HOME: PackRoomSet = { id: 'home-1', labelKey: 'packRooms.home.name', parts: [homePart(HOME_PLAN_START)] };
@@ -219,7 +216,10 @@ export type RoomSpot =
     /** `room` and `side` are the face that was met; `key` its stretch. */
     | { readonly kind: 'wall'; readonly key: string; readonly room: number; readonly side: HomeSide }
     | { readonly kind: 'floor'; readonly room: number }
-    | { readonly kind: 'keeper' };
+    | { readonly kind: 'keeper'; readonly who: Keeper };
+
+/** Who keeps the shop: Sudowoodo at the counter, and Bonsly, who helps (owner 2026-12-24). */
+export type Keeper = 'keeper' | 'helper';
 
 /** A Pokémon as a room draws it. */
 export interface RoomBody {
@@ -257,7 +257,7 @@ export interface PackRoomStage extends SharedRoomStage {
     decorate(act: PackRoomDecorAct): void;
     /** Small steps for every nudge and turn. */
     setFine(on: boolean): void;
-    /** Look at the furniture instead of using it: a press only chooses, nothing moves. */
+    /** Look at the furniture instead of using it: a press takes a copy of a piece up to be turned, and nothing in the room moves. */
     setBrowsing(on: boolean): void;
     /** Choose a piece of the room by its name in the pack, and bring the camera to it; false when it is not there. */
     showPiece(file: number, name: string): boolean;
@@ -267,8 +267,8 @@ export interface PackRoomStage extends SharedRoomStage {
     dropIdea(): void;
     /** Build the home again to another plan, its furniture put where `refit` says, or as `exactly` has it; false when it could not be. */
     reshape(set: PackRoomSet, refit: (pieces: readonly DecorPiece[]) => readonly DecorPiece[], exactly?: readonly DecorPiece[]): Promise<boolean>;
-    /** Say what each piece costs, on a tag over it, or take the tags off; `keeper` is the tag of who keeps the shop. */
-    setPrices(priceOf: ((file: number, name: string) => string | null) | null, keeper?: string): void;
+    /** Say what each piece costs, on a tag over it, or take the tags off; `keepers` are the tags of who keeps the shop. */
+    setPrices(priceOf: ((file: number, name: string) => string | null) | null, keepers?: Readonly<Record<Keeper, string>>): void;
     /** What stands where, now. */
     pieces(): readonly DecorPiece[];
     /** The same with whatever is in hand where it is held: only a look, it puts nothing down. */

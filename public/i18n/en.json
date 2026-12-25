@@ -22980,8 +22980,8 @@
         "home": {
             "plot": "Unlock the plot (campsite)",
             "deeds": "Buy every home deed (→ yard)",
-            "furniture": "Grant every furniture piece",
-            "swatches": "Grant starter wall / floor swatches",
+            "furniture": "Grant every OLD furniture piece (to test the conversion)",
+            "swatches": "Grant OLD wall / floor swatches",
             "gardenKit": "Grant flower beds + watering can",
             "craftingKit": "Grant the Crafting Table, tools, recipes and materials",
             "plant": "Plant a starter garden (needs the plot open)",
@@ -22993,7 +22993,8 @@
             "furniture3d": "Furniture in 3D",
             "modelViewer": "Model viewer (any 3D model by name)",
             "modelViewerHint": "Every model in the registry by name and kind. Nothing loads until you choose one, and then only that one.",
-            "exclusiveItems": "Grant a test set of exclusive items"
+            "exclusiveItems": "Grant a test set of exclusive items",
+            "everyPiece": "Furnish with every piece, wall and floor (inside and out)"
         },
         "cafe": {
             "unlock": "Unlock everything (top level, every dish, layout, record and cosmetic)",
@@ -23082,7 +23083,9 @@
         "session": {
             "reload": "Reload page (apply resets)",
             "wipe": "Wipe save",
-            "wipeArmed": "Press again to WIPE SAVE"
+            "wipeArmed": "Press again to WIPE SAVE",
+            "resetTeam": "Reset everything but my Pokémon",
+            "resetTeamArmed": "Press again to RESET everything but your Pokémon"
         },
         "refusal": {
             "gate": "Dev tools are closed.",
@@ -23334,7 +23337,7 @@
         },
         "season": {
             "label": "Season",
-            "calendar": "Calendar",
+            "calendar": "By the week",
             "spring": "Spring",
             "summer": "Summer",
             "autumn": "Fall",
@@ -23556,7 +23559,7 @@
             "hint": "How the furniture pack could be sold: flip through its rooms, choose anything in them for its price, and see any piece in the room it belongs to. Nothing can be bought here.",
             "title": "Sudowoodo Wares",
             "next": "Next piece",
-            "keys": "Click the floor to walk, or a piece to see it. Arrows or WASD walk, N or Enter goes to the next piece, comma and period turn it, Q and E turn the view, - and + zoom.",
+            "keys": "Click the floor to walk, or a piece to pick it up and turn it. Hold Shift to run. Arrows or WASD walk, N or Enter goes to the next piece, comma and period turn it, Q and E turn the view, - and + zoom.",
             "details": "The chosen piece",
             "shelves": "What to browse",
             "shelf": {
@@ -23603,7 +23606,13 @@
             "inDays": "In {{days}} d",
             "roomsOnly": "Only to look at",
             "prize": "Prize",
-            "crafted": "Must be crafted"
+            "crafted": "Must be crafted",
+            "back": "Back to the shop",
+            "putBack": "Put it back",
+            "desk": {
+                "keeper": "Sudowoodo: today's shop",
+                "helper": "Bonsly: showrooms"
+            }
         },
         "panel": {
             "label": "The side panel",
@@ -23664,9 +23673,8 @@
             "here": "This room"
         },
         "design": {
-            "1": "My design room 1",
-            "2": "My design room 2",
-            "note": "Only you see this room. Every piece the shop has is free to use here: mark the ones you want, and the shop shows them."
+            "1": "Template house",
+            "note": "Only you see this house. Every piece the shop has is free to use here: mark the ones you want, and the shop shows them."
         },
         "allKinds": "All rooms",
         "kindCount": "{{kind}} ({{count}})",
@@ -23862,7 +23870,10 @@
             "old": "The old rooms",
             "left": "{{count}} left",
             "bare": "You have no furniture to put here. Sudowoodo Wares at the camp sells it.",
-            "unread": "Your home could not be read from the save. Leave and come in again."
+            "unread": "Your home could not be read from the save. Leave and come in again.",
+            "decorate": "Decorate",
+            "finish": "Done decorating",
+            "keys": "Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Shift runs, Enter uses what is in front, Q and E turn the view, plus and minus zoom. F opens the editor."
         },
         "sets": {
             "title": "Furniture sets",

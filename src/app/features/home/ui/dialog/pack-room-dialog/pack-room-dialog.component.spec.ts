@@ -422,10 +422,52 @@ describe('the player\'s own home', () => {
         expect(stage.setBodies).toHaveBeenCalledWith(LEADER, [HOUSEMATE]);
         expect(attach).toHaveBeenCalledExactlyOnceWith(stage, 'me');
         expect(root.querySelector('h2')?.textContent).toBe('Your home');
+        // Walking round, with nothing of the editor.
+        expect(stage.setDecorating).toHaveBeenLastCalledWith(false);
+        expect(stage.setFollow).toHaveBeenLastCalledWith(true);
+        expect(root.querySelector('app-room-switcher')).toBeNull();
+        expect(root.querySelector('.split')!.classList).toContain('shut');
+    });
+
+    it('opens the editor by its button or F, and closing that goes back to walking, not out', async () => {
+        const { root, fixture, stage, settle, click, close, create, answers } = await mount(true, SHOWN, stay(), saved());
+        const dialog = fixture.componentInstance;
+        await click('[data-stay="decorate"]');
+        expect(stage.setDecorating).toHaveBeenLastCalledWith(true);
+        expect(root.querySelector('app-room-switcher')).not.toBeNull();
+        create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, unsaved: true });
+        await settle();
+        expect(dialog.mayClose()).toBe(false);
+        answers.next('save');
+        await settle();
+        expect(stage.decorate).toHaveBeenLastCalledWith('save');
+        expect(stage.setDecorating).toHaveBeenLastCalledWith(false);
+        expect(root.querySelector('[data-testid="home-acts"]')).not.toBeNull();
+        expect(close).not.toHaveBeenCalled();
+        create.mock.calls[0][0].onDecor(DECOR_IDLE);
+        await settle();
+        root.querySelector('[data-testid="pack-room-walk"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
+        await settle();
+        expect(stage.setDecorating).toHaveBeenLastCalledWith(true);
+        await click('[data-testid="home-finish"]');
+        expect(dialog.mayClose()).toBe(true);
+    });
+
+    it('has one template house to try things in, and comes home from it', async () => {
+        const { stage, click } = await mount(true, SHOWN, stay(), saved());
+        await click('[data-stay="template"]');
+        const shown = () => (stage.show.mock.lastCall as unknown as [PackRoomSet])[0];
+        expect(DESIGN_ROOMS).toHaveLength(1);
+        expect(shown().id).toBe(DESIGN_ROOMS[0].id);
+        expect(planOf(shown())!.rooms.length).toBeGreaterThan(1);
+        await click('[data-testid="home-finish"]');
+        expect(shown().id).toBe(BIG_HOME.id);
     });
 
     it('counts the furniture sets of each room, and brings a finished one to life', async () => {
-        const { root, stage, settle, create } = await mount(true, SHOWN, stay(), saved());
+        const { root, stage, settle, create, click, tab } = await mount(true, SHOWN, stay(), saved());
+        await click('[data-stay="decorate"]');
+        await tab('Furniture sets');
         const change = async (pieces: readonly DecorPiece[]): Promise<void> => {
             stage.standing.mockReturnValue(pieces);
             (create.mock.calls[0][0] as unknown as { onDecor(state: DecorState): void }).onDecor({ ...DECOR_IDLE });
@@ -447,7 +489,8 @@ describe('the player\'s own home', () => {
     });
 
     it('lists only what they own and have not put out, and says how many are left', async () => {
-        const { root, tab, stage, settle, create } = await mount(true, SHOWN, stay(), saved());
+        const { root, tab, stage, settle, create, click } = await mount(true, SHOWN, stay(), saved());
+        await click('[data-stay="decorate"]');
         await tab('Furniture');
         const text = () => root.querySelector('app-ware-aisles')?.textContent ?? '';
         expect(text()).toContain('2 left');
@@ -607,7 +650,8 @@ describe('the player\'s own home', () => {
 
     it('on a phone, does the same in the rooms, and keeps Decorate for me in the panel', async () => {
         onPhone = true;
-        const { root, create, settle } = await mount(true, SHOWN, stay(), saved());
+        const { root, create, settle, click } = await mount(true, SHOWN, stay(), saved());
+        await click('[data-stay="decorate"]');
         expect(root.querySelector('[data-testid="pack-room-shuffle"]')).not.toBeNull();
         expect(root.querySelector('[data-act="save"]')).toBeNull();
         create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, unsaved: true });
@@ -623,6 +667,7 @@ describe('the player\'s own home', () => {
         const mine = () => saved({ owned: { '1/R1_Chair_1': 2, '2/R2_Painting_1': 1 }, rooms: { [BIG_HOME.id]: { pieces: [CHAIR] } } });
         listed = [...CATALOG, PAINTING];
         const home = await mount(true, SHOWN, stay(), mine());
+        await home.click('[data-stay="decorate"]');
         await home.tab('Furniture');
         expect(home.root.querySelector('[data-piece="R2_Painting_1"]')).not.toBeNull();
         TestBed.resetTestingModule();

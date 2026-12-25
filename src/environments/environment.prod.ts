@@ -45,6 +45,7 @@ export const environment = {
      * It does nothing until `packsUrl` is set, for what players are given would have no art before.
      */
     furnitureConversion: true,
+    yardPieces: false,
     // Always the published PMD_REGISTRY_PUBLIC_KEY: a production build never
     // reads this (registryPublicKeyFor), and environment.spec.ts keeps it empty.
     registryPublicKey: '',

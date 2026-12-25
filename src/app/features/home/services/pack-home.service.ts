@@ -1,4 +1,5 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, isDevMode, signal } from '@angular/core';
+import { LIB_STORAGE } from '@singularity/ngx-utils';
 
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
@@ -9,6 +10,9 @@ import { takePrize } from '../lib/furniture-conversion';
 import { PACK_HOME_MOST, emptyPackHome, readPackHome, type KeptRoom, type PackHome } from '../view-3d/rooms/pack-home';
 import { BIG_HOME } from '../view-3d/rooms/pack-room';
 import { HomeService } from './home.service';
+
+/** Whether a developer furnishes with everything there is, on this browser. */
+const EVERY_PIECE_KEY = 'pmd.devTools.everyPiece.v1';
 
 /**
  * The home of the art packs as it is saved: the rooms the player built, what
@@ -27,14 +31,45 @@ export class PackHomeService {
     private writing = 0;
 
     readonly home = this.record.asReadonly();
-    readonly owned = computed(() => this.record().owned);
+    /** What the player has to furnish with; for a developer who asked for it, all there is (`useEveryPiece`). */
+    readonly owned = computed<Readonly<Record<string, number>>>(() => ({ ...this.every(), ...this.record().owned }));
+    private readonly storage = inject(LIB_STORAGE);
+    private readonly every = signal<Readonly<Record<string, number>> | null>(null);
 
     async load(): Promise<PackHome> {
         const { placed } = await this.save.getHome();
         const home = readPackHome(placed);
         if (!this.writing) this.record.set(home);
+        if (isDevMode() && !this.every() && this.storage.getItem(EVERY_PIECE_KEY)) {
+            try {
+                await this.useEveryPiece(true);
+            } catch (error) {
+                this.crashes.reportRejection('PackHomeService.everyPiece')(error);
+            }
+        }
         return home;
     }
+
+    /**
+     * Dev tools (owner 2026-12-24: "grant all the furniture, walls,
+     * decorations"): furnish with every piece, wall and floor there is, on
+     * this browser until it is switched off. Thousands of them would not fit
+     * a save, so none is written to it. Answers how many there are.
+     */
+    async useEveryPiece(on: boolean): Promise<number> {
+        if (!on || !isDevMode()) {
+            this.storage.removeItem?.(EVERY_PIECE_KEY);
+            this.every.set(null);
+            return 0;
+        }
+        const { everyPiece } = await import('./every-piece');
+        const all = await everyPiece();
+        this.storage.setItem(EVERY_PIECE_KEY, '1');
+        this.every.set(all);
+        return Object.keys(all).length;
+    }
+
+    readonly hasEveryPiece = computed(() => this.every() !== null);
 
     /**
      * Change it, here at once and in the save behind every write before it.
@@ -89,7 +124,7 @@ export class PackHomeService {
     }
 
     count(ware: string): number {
-        return this.record().owned[ware] ?? 0;
+        return this.owned()[ware] ?? 0;
     }
 
     /** Take a prize of the packs home (`PACK_PRIZES`), once however often it is asked. */

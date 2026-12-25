@@ -42,6 +42,7 @@ export const environment = {
      */
     packsUrl: '',
     furnitureConversion: false,
+    yardPieces: false,
     // A production build: always the published key (environment.ts says more).
     registryPublicKey: '',
 };

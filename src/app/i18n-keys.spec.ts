@@ -1,4 +1,4 @@
-import { DESIGN_ROOMS, PACK_ROOM_ACTIONS, PACK_ROOM_DECOR_ACTS, PACK_ROOM_HOMES, PACK_ROOM_KINDS } from './features/home/view-3d/rooms/pack-room';
+import { PACK_ROOM_ACTIONS, PACK_ROOM_DECOR_ACTS, PACK_ROOM_HOMES, PACK_ROOM_KINDS } from './features/home/view-3d/rooms/pack-room';
 import { ROOM_CONTROLS } from './features/home/ui/rooms/room-controls/room-controls.component';
 import { PACK_ROOM_EXTRA_NAMES } from './features/home/view-3d/rooms/pack-room-extras';
 import { HOME_KINDS, HOME_SIDES, HOME_WAYS } from './features/home/view-3d/rooms/home-plan';
@@ -350,7 +350,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'packRooms.menu.act.*': one(['open', 'close', 'turn', 'sit', 'lie', 'rise', 'seated', 'face', 'talk', 'lightOn', 'lightOff']),
     'packRooms.home.nth.*': one(['wall', 'floor']),
     'packRooms.aisles.*': one(WARES_DEPARTMENTS),
-    'packRooms.design.*': one(DESIGN_ROOMS.map(({ labelKey }) => labelKey.slice(-1))),
     'packRooms.decor.act.*': one(PACK_ROOM_DECOR_ACTS),
     // The lantern wall (doc 92, `lib/lantern-wall.ts`): the closed vocabulary's
     // words, every one listed in pmd-contracts (retired ones still read), the

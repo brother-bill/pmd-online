@@ -30,7 +30,7 @@ export interface ChosenWare {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, RoomIconComponent],
     template: `
-        <section class="bar" [attr.aria-label]="t('packRooms.wares.details')" data-testid="wares-card">
+        <section class="bar" [class.card]="card()" [attr.aria-label]="t('packRooms.wares.details')" data-testid="wares-card">
             <span class="picture">
                 @if (piece(); as ware) {
                     <img alt="" width="64" height="64" [src]="pictureOf(ware)" />
@@ -52,6 +52,9 @@ export interface ChosenWare {
                 <button type="button" libGameBtn class="buy" data-testid="wares-buy" [attr.aria-disabled]="!canBuy() || null" (click)="canBuy() && bought.emit()"><app-room-icon name="buy" />{{ t('packRooms.wares.buy') }}</button>
                 <button type="button" libGameBtn variant="secondary" data-testid="piece-track" [attr.aria-pressed]="tracking()" [attr.aria-disabled]="!piece() || null" (click)="track()"><app-room-icon name="track" />{{ t('packRooms.wares.track') }}</button>
                 <button type="button" libGameBtn variant="secondary" data-testid="wares-alike" [attr.aria-disabled]="!piece() || null" (click)="piece() && alike.emit()">{{ t('packRooms.wares.alike') }}</button>
+                @if (card()) {
+                    <button type="button" libGameBtn variant="secondary" data-testid="wares-put-back" (click)="left.emit()">{{ t('packRooms.wares.putBack') }}</button>
+                }
             </div>
         </section>
     `,
@@ -73,6 +76,13 @@ export interface ChosenWare {
             .does { flex: none; display: flex; gap: 5px; --room-icon-size: 15px; --lib-game-btn-padding: 5px 10px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-btn-gap: 5px; --lib-game-btn-display: inline-flex; }
             .does button { font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .buy { min-width: 84px; justify-content: center; }
+            /* Over the picture while the buyer walks round: narrow, and dark enough to be read on any room. */
+            .card { flex-wrap: wrap; gap: 4px 8px; background-color: rgb(8 14 34 / 0.94); }
+            .card .money { flex-basis: 100%; flex-direction: row; gap: 8px; text-align: start; order: 1; }
+            .card .money .line:first-child { flex: 1 1 auto; }
+            .card .money .line:last-child { flex: none; }
+            .card .does { flex: 1 1 100%; flex-wrap: wrap; order: 2; }
+            .card .does button { flex: 1 1 auto; justify-content: center; }
             @media (max-aspect-ratio: 1/1) {
                 .bar { flex-wrap: wrap; gap: 4px 8px; }
                 .money { flex-basis: 100%; flex-direction: row; gap: 8px; text-align: start; order: 1; }
@@ -96,6 +106,9 @@ export class WareBarComponent {
     /** Whether `notice` says that nothing was bought. */
     readonly failed = input(false);
     readonly purse = input('');
+    /** A small card over the picture, which can be put away, in place of the bar along the foot. */
+    readonly card = input(false);
+    readonly left = output<void>();
     readonly bought = output<void>();
     readonly alike = output<void>();
 

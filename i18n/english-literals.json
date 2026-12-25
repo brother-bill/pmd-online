@@ -163,7 +163,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/ui/debug-menu/debug-menu.component.ts": {
-            "count": 25,
+            "count": 27,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/ui/debug-menu/debug-zone-browser.component.ts": {

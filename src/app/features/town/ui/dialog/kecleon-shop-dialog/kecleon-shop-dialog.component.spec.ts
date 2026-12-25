@@ -39,11 +39,14 @@ import { SWATCH_LIST } from '../../../../../shared/config/swatch-registry';
 import type { SwatchFitTable } from '../../../../../shared/config/swatch-fit.config';
 import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
+import { ModelPictureService } from '../../../../../shared/components/item-icon/model-picture.service';
+import { FLOWER_ROW_SEED_GENES, flowerColour, flowerSpeciesOf } from '../../../../../shared/config/flower-genetics';
 import { DailyCycleService } from '../../../../../core/services/daily-cycle/daily-cycle.service';
 import {
     SHOP_PRICING,
     WARES_CATEGORIES,
     dailyShopStock,
+    flowerSeedShelf,
     scrollWareId,
     scrollWareRecipe,
     wardrobeWareAccessory,
@@ -2542,6 +2545,21 @@ describe('KecleonShopDialogComponent — the planting guide after a watering can
     const cells = (el: HTMLElement): HTMLButtonElement[] => [
         ...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button'),
     ];
+
+    it('shows the flower a bed of seeds grows into, in its own color, and nothing for a can', async () => {
+        const flower = vi.spyOn(TestBed.inject(ModelPictureService), 'flower').mockResolvedValue('blob:flower');
+        const el = await openPlants();
+        const press = async (name: string) => {
+            cells(el).find(cell => cell.getAttribute('aria-label')!.startsWith(name))!.click();
+            await settle();
+        };
+        const [seeds] = flowerSeedShelf(DAY), species = flowerSpeciesOf(seeds.itemKey)!;
+        await press(seeds.name);
+        expect(el.querySelector('[data-testid="seed-preview"] img')?.getAttribute('src')).toBe('blob:flower');
+        expect(flower).toHaveBeenLastCalledWith(species, flowerColour(species, FLOWER_ROW_SEED_GENES[seeds.itemKey]));
+        await press(ITEM_CONFIGS[WATERING_CAN_ID]?.name ?? getItemDef(WATERING_CAN_ID)!.name);
+        expect(el.querySelector('[data-testid="seed-preview"]')).toBeNull();
+    });
 
     it('asks for the guide once a watering can is bought, after focus is back on the shelf', async () => {
         const el = await openPlants();

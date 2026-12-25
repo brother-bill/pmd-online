@@ -75,6 +75,8 @@ export const environment = {
     packsUrl: 'http://localhost:8098/',
     /** Turn the furniture players own into the packs' (`furniture-swaps.config.ts`). Production's is on; here Dev tools can switch it on. */
     furnitureConversion: false,
+    /** The yard furnished with the packs' pieces. Production's stays off until whoever visits a camp is shown them too (#7720); there, and wherever the packs are, Dev tools can switch it on. */
+    yardPieces: true,
     /**
      * The public half of the key a LOCAL api-time signs attestations with
      * (base64 of the raw 32 bytes); empty = the published

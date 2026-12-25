@@ -21,8 +21,8 @@ export async function openPackRoom(dialogs: DialogService, tools: Pick<DebugTool
 /** Open the pack as Sudowoodo's Wares would sell it (Dev tools → Previews → Rooms), or refuse, by the same gate. */
 export async function openWaresPreview(dialogs: DialogService, tools: Pick<DebugToolsService, 'canUseDevTools'>): Promise<boolean> {
     if (!tools.canUseDevTools()) return false;
-    const { WaresShopDialogComponent } = await import('../../town/ui/dialog/wares-shop-dialog/wares-shop-dialog.component');
+    const { WARES_SHOP_DIALOG, WaresShopDialogComponent } = await import('../../town/ui/dialog/wares-shop-dialog/wares-shop-dialog.component');
     if (!tools.canUseDevTools()) return false;
-    dialogs.open(WaresShopDialogComponent);
+    dialogs.open(WaresShopDialogComponent, WARES_SHOP_DIALOG);
     return true;
 }

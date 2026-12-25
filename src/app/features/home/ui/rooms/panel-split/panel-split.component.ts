@@ -31,8 +31,8 @@ const LARGE_STEP = 0.1;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective],
     template: `
-        <div #box class="split" [class.alone]="share() === 0" [class.covered]="share() === 1" [style.--panel-share]="css()" [style.--panel-under]="under()">
-            <div class="stage" [attr.inert]="share() === 1 ? '' : null"><ng-content select="[splitStage]" /></div>
+        <div #box class="split" [class.shut]="shut()" [class.alone]="share() === 0" [class.covered]="share() === 1" [style.--panel-share]="css()" [style.--panel-under]="under()">
+            <div class="stage" [attr.inert]="share() === 1 && !shut() ? '' : null"><ng-content select="[splitStage]" /></div>
             <button
                 type="button"
                 libGameBtn
@@ -76,7 +76,8 @@ const LARGE_STEP = 0.1;
             .grip { position: absolute; left: calc(50% - 2px); top: calc(50% - 18px); width: 4px; height: 36px; border-radius: 2px; background: currentColor; opacity: 0.6; }
             .lit::before { opacity: 0.6; }
             .lit .grip { background: var(--pmd-gold); opacity: 1; }
-            .alone .panel { display: none; }
+            .alone .panel, .shut .panel, .shut .line { display: none; }
+            .shut .stage { flex: 1 1 0; visibility: visible; }
             .covered .stage { flex: 0 0 0; visibility: hidden; overflow: hidden; }
             .covered .panel { flex: 1 1 0; }
             /* A phone held sideways: the panel is one scroll, wider. */
@@ -96,6 +97,9 @@ const LARGE_STEP = 0.1;
 export class PanelSplitComponent {
     /** Which screen's split this is: each keeps its own. */
     readonly place = input.required<string>();
+
+    /** Nothing but the picture, whatever the player's own split is. */
+    readonly shut = input(false);
 
     /** The panel's usual part of the space where it is under the picture: a picture with nothing else around it may have more. */
     readonly under = input<number>(USUAL.under);

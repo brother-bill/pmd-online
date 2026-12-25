@@ -18,6 +18,8 @@ import { ParticleLoaderService } from '../../../../dungeon/lib/particle/particle
 import { AssetService } from '../../../../../core/services/asset.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { HeldInputService } from '../../../../../core/services/input/held-input.service';
+import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PageOwnerService } from '../../../../../core/services/input/page-owner.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
@@ -234,6 +236,7 @@ export class RoomViewComponent {
 
     private readonly assets = inject(AssetService);
     private readonly graphics = inject(GraphicsSettingsService);
+    private readonly holds = inject(HeldInputService);
     private readonly particles = inject(ParticleLoaderService);
     private readonly ui = inject(UiSettingsService);
     protected readonly still = this.ui.reduceMotion();
@@ -355,6 +358,7 @@ export class RoomViewComponent {
             },
             onRoom: room => this.entered.emit(room),
             kept: this.kept(),
+            running: pad => this.holds.isHeld(INPUT_ACTIONS.SPRINT, pad),
             pad: () => (this.dialogs.inputPane()?.contains(host) ? activeGamepad() : null),
         });
         this.stage = stage;

@@ -19,4 +19,5 @@ export const environment = {
      */
     packsUrl: '',
     furnitureConversion: false,
+    yardPieces: false,
 };

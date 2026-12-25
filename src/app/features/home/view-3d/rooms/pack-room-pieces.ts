@@ -209,6 +209,19 @@ export class PackPieces {
         return shell.filter(({ name }) => /wi[nm]dow|doorway|column/i.test(name)).map(node => new THREE.Box3().setFromObject(node, true).translate(new THREE.Vector3(x, 0, z)));
     }
 
+    /** A copy of one piece, its middle at 0; the file's own shapes and pictures, for nobody to free. */
+    single(file: number, name: string): THREE.Group | null {
+        const source = this.source(file, name);
+        if (!source) return null;
+        const copy = source.node.clone(true);
+        source.node.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
+        const out = new THREE.Group();
+        out.add(copy);
+        out.updateMatrixWorld(true);
+        copy.position.sub(new THREE.Box3().setFromObject(copy, true).getCenter(new THREE.Vector3()));
+        return out;
+    }
+
     /** How a piece is held up, and how it stands to the wall behind it. */
     ways(piece: Pick<DecorPiece, 'file' | 'name'>): Pick<Source, 'mount' | 'faces' | 'standoff'> & { readonly high: number } {
         const { mount, faces, standoff, anchor } = this.source(piece.file, piece.name)!;

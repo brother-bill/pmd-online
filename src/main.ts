@@ -16,7 +16,7 @@ captureBrowserAuthCallback();
 const devTools = readDevToolToggles(devToolStorage());
 if (environment.packsUrl && !devTools.classicCamp) usePacks();
 if (environment.furnitureConversion || (environment.packsUrl && devTools.convertFurniture)) convertFurniture();
-if (environment.packsUrl && devTools.yardPieces) useYardPieces();
+if (environment.packsUrl && (environment.yardPieces || devTools.yardPieces)) useYardPieces();
 
 // The app is dynamic-imported so the heavy chunks (Phaser, game code, CDN
 // asset loading) stay out of the first script. The pre-bootstrap password gate

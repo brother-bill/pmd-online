@@ -14,7 +14,6 @@ import {
     viewChild,
 } from '@angular/core';
 import { cropOf } from '../../../../../shared/config/crops.config';
-import { isFlowerRow } from '../../../../../shared/config/flower-genetics';
 import { packsOn } from '../../../../../shared/config/pack-assets';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslateService } from '@ngx-translate/core';
@@ -124,6 +123,8 @@ import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/l
 import { LibGameButtonDirective, LibGamepadButton, LibToolTipDirective } from '@singularity/ngx-ui';
 import { EmotePreviewComponent } from '../../../../multiplayer/ui/emote-preview/emote-preview.component';
 import { FurniturePictureComponent } from '../../../../../shared/components/item-icon/furniture-picture.component';
+import { FlowerPictureComponent } from '../../../../../shared/components/item-icon/flower-picture.component';
+import { FLOWER_ROW_SEED_GENES, flowerColour, flowerSpeciesOf, isFlowerRow, type FlowerColour, type FlowerSpecies } from '../../../../../shared/config/flower-genetics';
 import { pictureModelId } from '../../../../../shared/components/item-icon/model-picture.service';
 import { WornPreviewComponent } from '../../worn-preview/worn-preview.component';
 import type { EmotePreviewSpeaker } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
@@ -519,6 +520,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
         EmotePreviewComponent,
         WornPreviewComponent,
         FurniturePictureComponent,
+        FlowerPictureComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title" size="full" fillBody="rest" [scroll]="closedShort() ? 'body' : 'none'">
@@ -728,6 +730,9 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                         mode="stage"
                         [emoteId]="row.key"
                         [speaker]="shownOn()" />
+                    } @else if (flowerOf(row.key); as flower) {
+                    <!-- A seed shows what it grows into. -->
+                    <app-flower-picture class="stage-preview furniture" data-testid="seed-preview" [species]="flower.species" [colour]="flower.colour" />
                     } @else if (isPictured(row.key)) {
                     <app-furniture-picture class="stage-preview furniture" [itemId]="row.key" (failed)="iconFailed(row.key)" />
                     } @else if (pieceFor(row.key); as piece) {
@@ -2273,10 +2278,16 @@ export class KecleonShopDialogComponent {
         return this.kind === 'wares' && !this.brokenIcons().has(key) && pictureModelId(key) !== null;
     }
 
+    /** The flower a bed of seeds grows into, in the color it blooms (owner, 2026-12-24); null for any other ware. */
+    protected flowerOf(key: string): { readonly species: FlowerSpecies; readonly colour: FlowerColour } | null {
+        const species = flowerSpeciesOf(key), genes = FLOWER_ROW_SEED_GENES[key];
+        return species && genes ? { species, colour: flowerColour(species, genes) } : null;
+    }
+
     /** The cursor is on a ware the Buy panel shows large: on your Pokémon, or as its model (`[pmdShelfPreview]`). */
     protected readonly selectedHasStage = computed(() => {
         const row = this.selected();
-        return !!row && (this.isEmote(row.key) || !!this.pieceFor(row.key) || this.isPictured(row.key));
+        return !!row && (this.isEmote(row.key) || !!this.pieceFor(row.key) || !!this.flowerOf(row.key) || this.isPictured(row.key));
     });
 
     /** "Pikachu's face" for a face emote, which is sold per Pokémon; nothing for any other ware. */

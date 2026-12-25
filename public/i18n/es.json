@@ -22694,7 +22694,7 @@
         "home": {
             "advanceDay": "Avanzar el huerto un día",
             "deeds": "Comprar todas las escrituras de casa (→ jardín)",
-            "furniture": "Dar todos los muebles",
+            "furniture": "Dar todos los muebles ANTIGUOS (para probar la conversión)",
             "furniture3d": "Muebles en 3D",
             "gardenGrewHours": "Han crecido {{beds}} bancal(es) {{hours}} h de tiempo del servidor",
             "gardenGrowHours": "Crecer +{{hours}} h",
@@ -22706,8 +22706,9 @@
             "plant": "Plantar un huerto inicial (necesita la parcela abierta)",
             "plot": "Desbloquear la parcela (campamento)",
             "sleep": "Dormir una noche (una vez por día real)",
-            "swatches": "Dar muestras iniciales de pared / suelo",
-            "exclusiveItems": "Dar un lote de prueba de objetos exclusivos"
+            "swatches": "Dar muestras ANTIGUAS de pared / suelo",
+            "exclusiveItems": "Dar un lote de prueba de objetos exclusivos",
+            "everyPiece": "Amueblar con todas las piezas, paredes y suelos (dentro y fuera)"
         },
         "hotkey": "Atajo {{key}}",
         "mapBrowser": {
@@ -22882,7 +22883,9 @@
         "session": {
             "reload": "Recargar la página (aplicar reinicios)",
             "wipe": "Borrar la partida",
-            "wipeArmed": "Pulsa otra vez para BORRAR LA PARTIDA"
+            "wipeArmed": "Pulsa otra vez para BORRAR LA PARTIDA",
+            "resetTeam": "Reiniciar todo menos mis Pokémon",
+            "resetTeamArmed": "Pulsa otra vez para REINICIAR todo menos tus Pokémon"
         },
         "story": {
             "browser": "Explorador de la historia: salta a cualquier escena",
@@ -22963,7 +22966,7 @@
         },
         "season": {
             "label": "Estación",
-            "calendar": "Calendario",
+            "calendar": "Por semanas",
             "spring": "Primavera",
             "summer": "Verano",
             "autumn": "Otoño",
@@ -23185,7 +23188,7 @@
             "hint": "Cómo podría venderse el paquete de muebles: recorre sus salas, elige cualquier cosa para ver su precio y mira cada pieza en la sala a la que pertenece. Aquí no se puede comprar nada.",
             "title": "Bazar de Sudowoodo",
             "next": "Siguiente pieza",
-            "keys": "Haz clic en el suelo para andar o en una pieza para verla. Las flechas o WASD andan, N o Intro pasa a la pieza siguiente, la coma y el punto la giran, Q y E giran la vista, - y + acercan o alejan.",
+            "keys": "Haz clic en el suelo para andar o en una pieza para cogerla y girarla. Mantén Mayús para correr. Las flechas o WASD andan, N o Intro pasa a la pieza siguiente, la coma y el punto la giran, Q y E giran la vista, - y + acercan o alejan.",
             "details": "La pieza elegida",
             "shelves": "Qué ver",
             "shelf": {
@@ -23232,7 +23235,13 @@
             "inDays": "En {{days}} d",
             "roomsOnly": "Solo para mirar",
             "prize": "Premio",
-            "crafted": "Hay que fabricarlo"
+            "crafted": "Hay que fabricarlo",
+            "back": "Volver a la tienda",
+            "putBack": "Dejarlo en su sitio",
+            "desk": {
+                "keeper": "Sudowoodo: la tienda de hoy",
+                "helper": "Bonsly: exposición"
+            }
         },
         "panel": {
             "label": "El panel lateral",
@@ -23293,9 +23302,8 @@
             "here": "Esta sala"
         },
         "design": {
-            "1": "Mi sala de diseño 1",
-            "2": "Mi sala de diseño 2",
-            "note": "Solo tú ves esta sala. Aquí puedes usar gratis todo lo que hay en la tienda: marca lo que quieras y la tienda te lo mostrará."
+            "1": "Casa de prueba",
+            "note": "Solo tú ves esta casa. Aquí puedes usar gratis todo lo que hay en la tienda: marca lo que quieras y la tienda te lo mostrará."
         },
         "allKinds": "Todas las salas",
         "kindCount": "{{kind}} ({{count}})",
@@ -23491,7 +23499,10 @@
             "old": "Las salas antiguas",
             "left": "Quedan {{count}}",
             "bare": "No tienes muebles que colocar aquí. Los venden en el Bazar de Sudowoodo, en el campamento.",
-            "unread": "No se pudo leer tu casa de la partida. Sal y vuelve a entrar."
+            "unread": "No se pudo leer tu casa de la partida. Sal y vuelve a entrar.",
+            "decorate": "Decorar",
+            "finish": "Terminar de decorar",
+            "keys": "Haz clic en el suelo para caminar hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: flechas o WASD caminan, Mayús corre, Intro usa lo que hay delante, Q y E giran la vista, más y menos acercan o alejan. F abre el editor."
         },
         "sets": {
             "title": "Conjuntos de muebles",

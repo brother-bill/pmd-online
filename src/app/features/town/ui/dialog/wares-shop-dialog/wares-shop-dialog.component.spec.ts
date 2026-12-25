@@ -93,41 +93,80 @@ async function mount(allowed = true, save = homeSave()) {
         await settle();
     };
     const text = (id: string) => root.querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const talk = (who: 'keeper' | 'helper'): Promise<void> => click(`[data-desk="${who}"]`);
     const tab = async (name: string): Promise<void> => {
         [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find(each => each.textContent?.includes(name))!.click();
         await settle();
     };
-    return { shop, tab, open, root, stage, create, load, settle, click, text };
+    return { shop, talk, tab, open, root, stage, create, load, settle, click, text };
 }
 
 describe('the Sudowoodo Wares preview', () => {
     const shownRoom = (stage: { show: { mock: { lastCall?: unknown[] } } }) => (stage.show.mock.lastCall as [PackRoomSet])[0];
     const listed = (root: HTMLElement) => [...root.querySelectorAll('[data-piece]')].map(each => each.getAttribute('data-piece'));
 
+    const choose = (create: Awaited<ReturnType<typeof mount>>['create']) =>
+        create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, chosen: 'Sofa', piece: { id: 'x', file: SOFA.file, name: SOFA.name } });
+
     it('opens in today\'s shop to walk round, and changes nothing in it', async () => {
-        const { stage, create, root, text } = await mount();
+        const { stage, create, root } = await mount();
         expect(stage.setBrowsing).toHaveBeenCalledWith(true);
         expect(stage.setFollow).toHaveBeenLastCalledWith(true);
         expect(create.mock.calls[0][0].kept.read('room-1')).toBeNull();
         expect(shownRoom(stage).id).toBe(SHOP);
         expect(Object.values(shownRoom(stage).parts[0].stock!)).toEqual(SOLD);
+        // Nothing but the shop: no list, no card.
+        expect(root.querySelector('.split')!.classList).toContain('shut');
+        for (const none of ['app-room-switcher', 'app-ware-bar']) expect(root.querySelector(none)).toBeNull();
+    });
+
+    it('has today\'s list with Sudowoodo and the rest with Bonsly, and closes one step at a time', async () => {
+        const { shop, root, create, stage, settle, text } = await mount();
+        const press = async (who: 'keeper' | 'helper') => {
+            create.mock.calls[0][0].onSpot({ kind: 'keeper', who }, { x: 5, y: 5 }, false);
+            await settle();
+        };
+        const tabs = () => [...root.querySelectorAll('[role="tab"]')].map(each => each.textContent!.trim());
+        await press('keeper');
         expect(text('wares-about')).toContain('All of this is for sale');
-        expect(root.querySelector('app-room-switcher')).toBeNull();
+        expect(tabs()).toEqual([]);
+        expect(document.activeElement).toBe(root.querySelector('[data-testid="wares-back"]'));
+        expect(shop.mayClose()).toBe(false);
+        await settle();
+        expect(root.querySelector('.split')!.classList).toContain('shut');
+
+        await press('helper');
+        expect(tabs()).toEqual(['Showrooms', 'Tracked']);
+        expect(shownRoom(stage)).toBe(WARES_ROOMS[0]);
+        expect(shop.mayClose()).toBe(false);
+        await settle();
+        expect(shownRoom(stage).id).toBe(SHOP);
+
+        // A piece taken up is put back first.
+        choose(create);
+        await settle();
+        expect(root.querySelector('app-ware-bar.card')).not.toBeNull();
+        expect(shop.mayClose()).toBe(false);
+        expect(stage.choosePiece).toHaveBeenLastCalledWith(null);
+        create.mock.calls[0][0].onDecor(DECOR_IDLE);
+        await settle();
+        expect(root.querySelector('app-ware-bar')).toBeNull();
+        expect(shop.mayClose()).toBe(true);
     });
 
     it('shows the other rooms one by one, only to look at, and the shop again on its tab', async () => {
-        const { root, stage, click, tab, text } = await mount();
-        await tab('Showrooms');
+        const { root, stage, click, talk, text } = await mount();
+        await talk('helper');
         expect(shownRoom(stage)).toBe(WARES_ROOMS[0]);
         // A room alone is seen whole.
         expect(stage.setFollow).toHaveBeenLastCalledWith(false);
         expect(text('wares-about')).toContain('Only to look at');
         await click('[data-testid="room-on"]');
         expect(shownRoom(stage)).toBe(WARES_ROOMS[1]);
-        await tab('Today\'s shop');
+        await click('[data-testid="wares-back"]');
         expect(shownRoom(stage).id).toBe(SHOP);
         // The rooms open where they were left.
-        await tab('Showrooms');
+        await talk('helper');
         expect(shownRoom(stage)).toBe(WARES_ROOMS[1]);
         expect(root.querySelector('[data-testid="wares-ask"]')).toBeNull();
     });
@@ -141,10 +180,12 @@ describe('the Sudowoodo Wares preview', () => {
     });
 
     it('lists what is for sale with its price, and the rest with when it is', async () => {
-        const { root, tab, click } = await mount();
+        const { root, talk, click } = await mount();
+        await talk('keeper');
         expect(listed(root)).toEqual([SOFA.name]);
         expect(root.querySelector('[data-piece]')!.textContent).toContain(warePrice(SOFA).toLocaleString('en'));
-        await tab('Showrooms');
+        await click('[data-testid="wares-back"]');
+        await talk('helper');
         await click('[data-aisle="all"]');
         const couch = root.querySelector(`[data-piece="${COUCH.name}"]`)!;
         expect(couch.textContent).toMatch(/In \d+ d/);
@@ -153,7 +194,8 @@ describe('the Sudowoodo Wares preview', () => {
     });
 
     it('says so when the shop has no such piece today, and looks in the showrooms', async () => {
-        const { shop, root, settle, click } = await mount();
+        const { shop, root, settle, click, talk } = await mount();
+        await talk('keeper');
         (shop as unknown as { search(query: string): void }).search('couch');
         await settle();
         expect(listed(root)).toEqual([]);
@@ -161,16 +203,12 @@ describe('the Sudowoodo Wares preview', () => {
         expect(listed(root)).toEqual([COUCH.name]);
     });
 
-    it('talks to Sudowoodo, who sells the emotes, by a press on them or the button', async () => {
-        const { create, click, open } = await mount();
-        create.mock.calls[0][0].onSpot({ kind: 'keeper' }, { x: 5, y: 5 }, false);
-        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(expect.anything(), { data: { kind: 'wares', tab: 'emotes' } }), 20_000);
+    it('has the emotes with Sudowoodo', async () => {
+        const { talk, click, open } = await mount();
+        await talk('keeper');
         await click('[data-testid="wares-ask"]');
-        await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2), 20_000);
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(expect.anything(), { data: { kind: 'wares', tab: 'emotes' } }), 20_000);
     }, 45_000);
-
-    const choose = (create: Awaited<ReturnType<typeof mount>>['create']) =>
-        create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, chosen: 'Sofa', piece: { id: 'x', file: SOFA.file, name: SOFA.name } });
 
     it('sells what is for sale today: paid once however often it is pressed, and then it is owned', async () => {
         const save = homeSave({ money: warePrice(SOFA) * 2 });
@@ -234,7 +272,8 @@ describe('the Sudowoodo Wares preview', () => {
     });
 
     it('keeps Buy in its place whatever is chosen, and says in words why a piece cannot be bought', async () => {
-        const { root, create, settle, text } = await mount(true, homeSave({ money: 1_000_000 }));
+        const { root, create, settle, text, talk } = await mount(true, homeSave({ money: 1_000_000 }));
+        await talk('keeper');
         const buttons = () => [...root.querySelectorAll('[data-testid="wares-card"] button')].map(each => each.getAttribute('data-testid'));
         const before = buttons();
         const buy = root.querySelector<HTMLElement>('[data-testid="wares-buy"]')!;
@@ -252,7 +291,8 @@ describe('the Sudowoodo Wares preview', () => {
     });
 
     it('tries a wall and a floor on the room the buyer is in', async () => {
-        const { stage, create, settle, click, text } = await mount();
+        const { stage, create, settle, click, text, talk } = await mount();
+        await talk('keeper');
         create.mock.calls[0][0].onRoom!(3);
         await settle();
         await click('[data-aisle="looks"]');
@@ -266,7 +306,8 @@ describe('the Sudowoodo Wares preview', () => {
     });
 
     it('tells a chosen piece\'s name, price, set and size', async () => {
-        const { create, settle, text } = await mount();
+        const { create, settle, text, talk } = await mount();
+        await talk('keeper');
         expect(text('wares-card')).toContain('Choose a piece');
         create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, chosen: 'Sofa', piece: { id: 'x', file: SOFA.file, name: SOFA.name } });
         await settle();
@@ -286,23 +327,24 @@ describe('the Sudowoodo Wares preview', () => {
     });
 
     it('lists its pieces by department, and nothing that is only on show', async () => {
-        const { root, stage, click, tab } = await mount();
-        await tab('Showrooms');
+        const { root, stage, click, talk } = await mount();
+        await talk('helper');
         await click('[data-aisle="seats"]');
         expect([...root.querySelectorAll('[data-piece]')].map(each => each.getAttribute('data-piece')).sort()).toEqual([SOFA.name, COUCH.name].sort());
         await click(`[data-piece="${COUCH.name}"]`);
         expect(stage.showPiece).toHaveBeenLastCalledWith(OTHER, COUCH.name);
     });
 
-    it('counts what the player tracks on its tab, and on the shop while it is for sale', async () => {
-        const { root, create, settle, click } = await mount();
+    it('counts what the player tracks on its tab', async () => {
+        const { root, create, settle, click, talk } = await mount();
+        await talk('helper');
         const tab = (name: string) => [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find(each => each.textContent?.includes(name))!;
         const count = (name: string) => tab(name).textContent!.replace(/\D/g, '');
         expect(count('Tracked')).toBe('');
         create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, chosen: 'Sofa', piece: { id: 'x', file: SOFA.file, name: SOFA.name } });
         await settle();
         await click('[data-testid="piece-track"]');
-        expect([count('Tracked'), count('Today')]).toEqual(['1', '1']);
+        expect(count('Tracked')).toBe('1');
         tab('Tracked').click();
         await settle();
         expect(root.querySelectorAll('[data-piece]')).toHaveLength(1);
@@ -312,10 +354,9 @@ describe('the Sudowoodo Wares preview', () => {
     });
 
     it('tracks a whole room, and says how much of it is for sale today', async () => {
-        const { root, create, settle, click } = await mount();
+        const { root, create, settle, click, talk } = await mount();
         const tab = (name: string) => [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find(each => each.textContent?.includes(name))!;
-        tab('Showrooms').click();
-        await settle();
+        await talk('helper');
         await click('[data-testid="room-all"]');
         await click(`[data-room="${waresRoom(SOFA.file)!.id}"]`);
         await click('[data-testid="wares-track-room"]');

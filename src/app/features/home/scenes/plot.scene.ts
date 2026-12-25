@@ -123,7 +123,7 @@ import { coveredCells, takenGround } from '../view-3d/rooms/pack-yard';
 import type { YardPiece, YardPlot } from '../view-3d/rooms/pack-yard-plot';
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
-import { packsOn, yardPiecesOn } from '../../../shared/config/pack-assets';
+import { furnitureConverts, packsOn, yardPiecesOn } from '../../../shared/config/pack-assets';
 import { WARES_SHOP } from '../../../core/dialogs/wares-shop';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
@@ -5171,7 +5171,8 @@ export class PlotScene extends DistrictScene {
                     { key: 'storage', label: this.storyText('packRooms.stay.storage'), icon: 'save', run: async () => { await over(this.dialogService.openDialog(STORAGE_DIALOG, { data: { scope: 'home' } })); } },
                     { key: 'log', label: this.storyText('packRooms.stay.log'), icon: 'track', run: async () => { await over(this.dialogService.open(TeamLogDialogComponent)); } },
                     { key: 'residents', label: this.storyText('packRooms.stay.residents'), icon: 'talk', run: async () => { await over(this.dialogService.open(HomeResidentsDialogComponent)); return others(); } },
-                    { key: 'old', label: this.storyText('packRooms.stay.old'), icon: 'kind' },
+                    // Nothing is left in them once the old furniture is turned into the packs'.
+                    ...(furnitureConverts() ? [] : [{ key: 'old', label: this.storyText('packRooms.stay.old'), icon: 'kind' as const }]),
                 ],
             };
             const left = await over(this.dialogService.open(PackRoomDialogComponent, {

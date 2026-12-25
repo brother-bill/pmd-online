@@ -24,6 +24,7 @@ import {
     filesOfKind,
     planOf,
     type FloorPoint,
+    type Keeper,
     type PackRoomAction,
     type PackRoomDecorAct,
     type PackRoomPart,
@@ -43,6 +44,7 @@ import { carry, normalTurn, parseDecor, type DecorPiece, type DecorState } from 
 import { PackRoomEditor } from './pack-room-editor';
 import { PackRoomGizmo, gizmoSize, handleDrag, handleSpot, isAxis, type GizmoHandle, type GizmoPoint } from './pack-room-gizmo';
 import { RoomGuests } from './pack-room-guests';
+import { PieceInspect, overRoom } from './pack-room-inspect';
 import { PackPieces, yardGround } from './pack-room-pieces';
 import { PackFiles } from './pack-files';
 import type { YardScenery } from './pack-yard-plot';
@@ -83,6 +85,8 @@ export interface PackRoomStageDeps {
     readonly onRoom?: (room: number | null) => void;
     /** A room's kept arrangement, read back, and written (null forgets it). */
     readonly kept: { read(id: string): unknown; write(id: string, pieces: readonly DecorPiece[] | null): void };
+    /** Whether the run key, or the pad's button for it, is held. */
+    readonly running?: (pad: Gamepad | null) => boolean;
     /** The pad, while this view's dialog is the one it drives. */
     readonly pad?: () => Gamepad | null;
     /** The game's own particle sheets, for what a finished set brings. */
@@ -103,14 +107,12 @@ export const createPackRoomStage: PackRoomStageFactory = deps => new LivePackRoo
 /** The hour each light choice stands for, on the town's own clock. */
 const HOURS: Readonly<Record<StageTime, number>> = { day: 13, golden: 19, night: 23 };
 const WALK_SPEED = 3;
+/** Running is this many times a walk; a way longer than this many meters is run by itself, for a finger has no key to hold. */
+const RUN = { times: 1.8, far: 4.5 } as const;
 /** The Pokémon start at least this far from each other. */
 const APART = 2.2;
 /** How near a thing must be to be used without walking to it, and by the Use key. */
 const AT_HAND = 0.95;
-/** The buyer this near the counter can talk to who keeps it. */
-const TALK = 4;
-/** A piece on show turns this much with a drag across it, degrees a CSS px. */
-const SPIN = 0.7;
 /** The ring of a piece that does not fit where it is held. */
 const BLOCKED = '#ff3b30';
 /** A press that moves less than this is a click, CSS px. */
@@ -125,8 +127,11 @@ const REACH = { mouse: 9, touch: 24 } as const;
 const STICK = { piece: 1.4, dead: 0.2 } as const;
 const R3 = 11;
 const TURN_STEP = Math.PI / 6;
-/** Who keeps the shop. */
-const KEEPER: RoomBody = { species: 'Sudowoodo', variant: {} };
+/** Who keeps the shop, and how near a buyer must be to talk to them: Sudowoodo has a counter before him. */
+const KEEPERS: Readonly<Record<Keeper, { readonly body: RoomBody; readonly reach: number; readonly high: number; /** Where their sign hangs, m: clear of the face. */ readonly sign: number }>> = {
+    keeper: { body: { species: 'Sudowoodo', variant: {} }, reach: 4, high: 1.9, sign: 2 },
+    helper: { body: { species: 'Bonsly', variant: {} }, reach: 1.8, high: 1.2, sign: 1.75 },
+};
 /** Shares of the room, from its middle, that whoever lives there stands near. */
 const PLACES = [[0.3, -0.25], [-0.3, 0.4], [-0.35, -0.3], [0.35, 0.35], [0, -0.35], [0.1, 0.1], [-0.4, 0.05], [0.4, 0.05]] as const;
 /** Where a finished set's petals or sparkles hang in its room, shares of its floor. */
@@ -170,7 +175,7 @@ class LivePackRoomStage implements PackRoomStage {
     private decorating = false;
     private browsing = false;
     /** The chosen piece, or one of its handles, under a held pointer: once it has moved, the piece goes with it. */
-    private drag: { readonly id: number; readonly x: number; readonly y: number; readonly grip: HandleGrip | null; readonly spins: boolean; moved: boolean } | null = null;
+    private drag: { readonly id: number; readonly x: number; readonly y: number; readonly grip: HandleGrip | null; readonly spins: boolean; moved: boolean; last: { x: number; y: number } } | null = null;
     private readonly gizmo = new PackRoomGizmo();
     private kit: Promise<HomeKit> | null = null;
     /** The rooms each room was furnished after lately, so the next idea is another; and whether one is being fetched. */
@@ -180,8 +185,11 @@ class LivePackRoomStage implements PackRoomStage {
     private priceOf: ((file: number, name: string) => string | null) | null = null;
     private tagged = '';
     /** Whoever keeps the shop on show, and where. */
-    private keeper: FloorPoint | null = null;
-    private keeperTag = '';
+    private keepers: readonly { readonly who: Keeper; readonly at: FloorPoint }[] = [];
+    private keeperTags: Readonly<Record<Keeper, string>> | null = null;
+    /** The piece of the shop that was taken up to be looked at. */
+    private readonly inspect = new PieceInspect();
+    private runs = false;
     private wall: string | null = null;
     private lit: GizmoHandle | null = null;
     private anchor = '';
@@ -269,7 +277,8 @@ class LivePackRoomStage implements PackRoomStage {
                 if (!taken) return;
                 event.stopImmediatePropagation();
                 this.press = null;
-                this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, grip: taken.grip, spins: this.browsing, moved: false };
+                this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, grip: taken.grip, spins: this.browsing, moved: false, last: { x: event.clientX, y: event.clientY } };
+                if (this.browsing) this.inspect.hold(true);
                 canvas.setPointerCapture?.(event.pointerId);
                 return;
             }
@@ -396,7 +405,7 @@ class LivePackRoomStage implements PackRoomStage {
         // The same rooms shown anew, as a visitor sees them when their owner saves a change: whoever is in there stays where they are.
         const stays = !this.decorating && this.set && this.shown === set.id ? next.floor.nearest(this.leader.x, this.leader.z) : null;
         this.leader = stays ?? (first ? next.floor.nearest((first.minX + first.maxX) / 2, keeper ? first.maxZ - 1 : (first.minZ + first.maxZ) / 2) : placed ? next.floor.nearest(next.width * 0.3, next.depth * 0.3, [], 0, 1) : next.floor.nearest(0, next.depth * 0.2, [], 0, 1)) ?? { x: 0, z: 0 };
-        this.keeper = counter?.keeper ?? null;
+        this.keepers = counter?.keepers.flatMap(({ who, at }) => { const spot = who === 'keeper' ? at : next.floor.nearest(at.x, at.z); return spot ? [{ who, at: spot }] : []; }) ?? [];
         this.tagged = '';
         this.stop();
         this.rest = null;
@@ -404,7 +413,7 @@ class LivePackRoomStage implements PackRoomStage {
         this.pointed = null;
         this.drag = null;
         // A buyer looks at the furniture: nobody else stands in front of it.
-        this.others = this.keeper ? [this.keeper] : this.browsing || placed ? [] : this.places(next);
+        this.others = this.keepers.length ? this.keepers.map(({ at }) => at) : this.browsing || placed ? [] : this.places(next);
         try {
             this.ensureScene().showRoom(this.layout, FLAT_ART, set.id);
         } catch (error) {
@@ -573,7 +582,6 @@ class LivePackRoomStage implements PackRoomStage {
     setBrowsing(on: boolean): void {
         this.setDecorating(on);
         this.browsing = on;
-        this.editor.loose = on;
     }
 
     showPiece(file: number, name: string): boolean {
@@ -595,7 +603,7 @@ class LivePackRoomStage implements PackRoomStage {
         goal.polar = polar;
         goal.dist = dist;
         // In the shop the buyer goes along to look at it, and stands out of the way.
-        if (this.keeper) this.standBy(set, middle, Math.hypot(size.x, size.z) / 2 + 0.6, az);
+        if (this.keepers.length) this.standBy(set, middle, Math.hypot(size.x, size.z) / 2 + 0.6, az);
         return true;
     }
 
@@ -783,8 +791,8 @@ class LivePackRoomStage implements PackRoomStage {
         return true;
     }
 
-    setPrices(priceOf: ((file: number, name: string) => string | null) | null, keeper = ''): void {
-        this.keeperTag = keeper;
+    setPrices(priceOf: ((file: number, name: string) => string | null) | null, keepers: Readonly<Record<Keeper, string>> | null = null): void {
+        this.keeperTags = keepers;
         this.priceOf = priceOf;
         this.tagged = '';
     }
@@ -801,9 +809,9 @@ class LivePackRoomStage implements PackRoomStage {
         if (key !== this.tagged) {
             this.tagged = key;
             this.deps.onRoom?.(room);
-            const { keeper } = this;
-            const kept = keeper && this.keeperTag && set.homeRoomAt(keeper.x, keeper.z) === room
-                ? [{ id: 'keeper', price: this.keeperTag, always: true, box: new THREE.Box3(new THREE.Vector3(keeper.x, 0, keeper.z), new THREE.Vector3(keeper.x, 1.9, keeper.z)) }] : [];
+            const { keepers, keeperTags } = this;
+            const kept = keepers.flatMap(({ who, at: { x, z } }) => (keeperTags && set.homeRoomAt(x, z) === room
+                ? [{ id: who, price: keeperTags[who], always: true, box: new THREE.Box3(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, KEEPERS[who].sign, z)) }] : []));
             this.tags.show([...kept, ...this.editor.arranged.flatMap(({ id, file, name, x, z, on }) => {
                 if (on !== null || (room !== null && set.homeRoomAt(x, z) !== room)) return [];
                 const price = priceOf(file, name);
@@ -826,11 +834,10 @@ class LivePackRoomStage implements PackRoomStage {
         const { set } = this;
         if (!set || !this.aim(clientX, clientY)) return null;
         const [hit] = set.struck(this.ray);
-        if (this.keeper) {
-            const { x, z } = this.keeper;
-            const body = new THREE.Box3(new THREE.Vector3(x - 0.5, 0, z - 0.5), new THREE.Vector3(x + 0.5, 1.9, z + 0.5)).translate(set.group.position);
+        for (const { who, at: { x, z } } of this.keepers) {
+            const body = new THREE.Box3(new THREE.Vector3(x - 0.5, 0, z - 0.5), new THREE.Vector3(x + 0.5, KEEPERS[who].high, z + 0.5)).translate(set.group.position);
             const met = this.ray.ray.intersectBox(body, new THREE.Vector3());
-            if (met && (!hit || met.distanceTo(this.ray.ray.origin) < hit.point.clone().add(set.group.position).distanceTo(this.ray.ray.origin) + 0.9)) return { kind: 'keeper' };
+            if (met && (!hit || met.distanceTo(this.ray.ray.origin) < hit.point.clone().add(set.group.position).distanceTo(this.ray.ray.origin) + 0.9)) return { kind: 'keeper', who };
         }
         if (!hit) return null;
         const piece = hit.id && this.editor.arranged.find(({ id }) => id === hit.id);
@@ -907,6 +914,10 @@ class LivePackRoomStage implements PackRoomStage {
         if (act !== 'next' && act !== 'save') this.getUp();
         // A button takes the piece out of the pointer's hand: it stays where the button leaves it.
         this.pointer = null;
+        if (this.browsing && act !== 'next') {
+            this.inspect.turn(act === 'turnLeft' ? -1 : 1);
+            return;
+        }
         switch (act) {
             case 'take': return editor.holding ? void editor.putDown() : editor.current ? editor.take(editor.current) : undefined;
             case 'next': return editor.next(this.leader);
@@ -960,7 +971,7 @@ class LivePackRoomStage implements PackRoomStage {
         // The nearest whole turn, so a camera that went round several times does not unwind.
         goal.az = START.az + Math.round((goal.az - START.az) / (Math.PI * 2)) * Math.PI * 2;
         // A shop's room is seen whole and from higher up, over the walls between.
-        const shop = this.follow && this.keeper;
+        const shop = this.follow && this.keepers.length > 0;
         goal.polar = shop ? SHOP_VIEW.polar : START.polar;
         goal.dist = shop ? SHOP_VIEW.dist : this.follow ? 6.5 : this.fitDistance();
     }
@@ -997,7 +1008,7 @@ class LivePackRoomStage implements PackRoomStage {
     private inShop(): FloorPoint | null {
         const { set, leader } = this;
         const home = set?.home;
-        const id = this.keeper && set?.homeRoomAt(leader.x, leader.z);
+        const id = this.keepers.length ? set?.homeRoomAt(leader.x, leader.z) : null;
         const room = home && typeof id === 'number' ? roomById(home, id) : undefined;
         if (!home || !room) return null;
         const { minX, maxX, minZ, maxZ } = floorOf(home, room);
@@ -1012,9 +1023,10 @@ class LivePackRoomStage implements PackRoomStage {
 
     resize(width: number, height: number, dpr: number): void {
         this.size = { w: width, h: height, dpr };
+        // A canvas given another size is wiped: it is drawn in the same frame, or a drag of the panel's edge flashes black.
+        this.resized = this.scene !== null;
         this.lens.aspect = width / Math.max(1, height);
         this.lens.updateProjectionMatrix();
-        this.scene?.resize(width, height, dpr);
         const share = tagShare(height / dpr, Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-magnification')) || 1);
         this.tags.size(share);
         this.guests.size(share);
@@ -1035,6 +1047,7 @@ class LivePackRoomStage implements PackRoomStage {
         this.pack?.roots().forEach(freeTree);
         this.pack = null;
         this.gizmo.dispose();
+        this.inspect.dispose();
         this.tags.dispose();
         this.sharing = null;
         this.guests.dispose();
@@ -1127,6 +1140,7 @@ class LivePackRoomStage implements PackRoomStage {
                     this.walk(Math.min(dt, 0.1));
                     this.set?.step(dt, this.deps.reducedMotion);
                     if (this.decorating) this.editor.step(dt);
+                    this.fitCanvas();
                     this.turnTaken();
                     if (this.set) this.guests.step(dt, this.set, this.deps.reducedMotion);
                     for (const old of this.spent) if (--old.frames <= 0) old.set.dispose();
@@ -1155,6 +1169,13 @@ class LivePackRoomStage implements PackRoomStage {
         this.scene = scene;
         if (this.size) scene.resize(this.size.w, this.size.h, this.size.dpr);
         return scene;
+    }
+
+    private resized = false;
+    private fitCanvas(): void {
+        if (!this.resized || !this.size) return;
+        this.resized = false;
+        this.scene?.resize(this.size.w, this.size.h, this.size.dpr);
     }
 
     /** The keys the walk and the turn take; `-`, `+` go on to the camera, and the rest stay the dialog's. */
@@ -1212,6 +1233,8 @@ class LivePackRoomStage implements PackRoomStage {
         this.orbit.turn(((held.has('turnRight') ? 1 : 0) - (held.has('turnLeft') ? 1 : 0)) * 1.8 * dt, 0);
         const floor = this.set?.floor;
         const { x: fromX, z: fromZ } = this.leader;
+        this.runs = !!this.deps.running?.(this.deps.pad?.() ?? null) || (this.runs && this.way.length > 0) || this.wayLength() > RUN.far;
+        const pace = WALK_SPEED * (this.runs ? RUN.times : 1);
         if (floor) {
             const across = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0) || this.stick.x;
             const along = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0) || -this.stick.y;
@@ -1219,11 +1242,11 @@ class LivePackRoomStage implements PackRoomStage {
                 const { az } = this.orbit.goal;
                 const x = across * Math.cos(az) - along * Math.sin(az);
                 const z = -across * Math.sin(az) - along * Math.cos(az);
-                const step = (WALK_SPEED * dt) / Math.max(1, Math.hypot(across, along));
+                const step = (pace * dt) / Math.max(1, Math.hypot(across, along));
                 if (this.rest) this.turnTo(x, z);
                 else this.leader = floor.slide(this.leader, x * step, z * step);
             } else {
-                this.leader = this.followWay(WALK_SPEED * dt);
+                this.leader = this.followWay(pace * dt);
                 if (this.errand && !this.way.length) this.arrive(this.errand);
             }
         }
@@ -1288,7 +1311,16 @@ class LivePackRoomStage implements PackRoomStage {
 
     /** Who else is here. */
     private company(): readonly RoomBody[] {
-        return this.keeper ? [KEEPER] : this.housemates ?? PACK_ROOM_SPECIES.filter(species => species !== this.body.species).map(species => ({ species, variant: {} }));
+        return this.keepers.length ? this.keepers.map(({ who }) => KEEPERS[who].body) : this.housemates ?? PACK_ROOM_SPECIES.filter(species => species !== this.body.species).map(species => ({ species, variant: {} }));
+    }
+
+    private wayLength(): number {
+        let [at, all] = [this.leader, 0];
+        for (const next of this.way) {
+            all += Math.hypot(next.x - at.x, next.z - at.z);
+            at = next;
+        }
+        return all;
     }
 
     private followWay(distance: number): FloorPoint {
@@ -1318,8 +1350,9 @@ class LivePackRoomStage implements PackRoomStage {
             this.getUp();
             return;
         }
-        if (this.atCounter()) {
-            this.talk();
+        const met = this.keeperNear();
+        if (met) {
+            this.talk(met);
             return;
         }
         const use = set.inReach(this.leader, this.face, AT_HAND);
@@ -1327,18 +1360,21 @@ class LivePackRoomStage implements PackRoomStage {
         else if (this.decorating) editor.next(this.leader);
     }
 
-    private atCounter(): boolean {
-        const { keeper, leader } = this;
-        return !!keeper && Math.hypot(keeper.x - leader.x, keeper.z - leader.z) < TALK;
+    /** Who of the shop's is near enough to talk to; between two, the nearer for their reach. */
+    private keeperNear(): Keeper | null {
+        const { x, z } = this.leader;
+        const near = this.keepers.map(({ who, at }) => ({ who, far: Math.hypot(at.x - x, at.z - z) / KEEPERS[who].reach })).filter(({ far }) => far < 1);
+        return near.sort((a, b) => a.far - b.far)[0]?.who ?? null;
     }
 
     /** As a press on the keeper, from the keys. */
-    private talk(): void {
-        const { keeper, set } = this;
+    private talk(who: Keeper): void {
+        const { set } = this;
+        const keeper = this.keepers.find(each => each.who === who)?.at;
         if (!keeper || !set || !this.aim(0, 0)) return;
         const rect = this.deps.canvas.getBoundingClientRect();
         const at = new THREE.Vector3(keeper.x, 1.2, keeper.z).add(set.group.position).project(this.lens);
-        this.deps.onSpot({ kind: 'keeper' }, { x: rect.left + ((at.x + 1) / 2) * rect.width, y: rect.top + ((1 - at.y) / 2) * rect.height }, false);
+        this.deps.onSpot({ kind: 'keeper', who }, { x: rect.left + ((at.x + 1) / 2) * rect.width, y: rect.top + ((1 - at.y) / 2) * rect.height }, false);
     }
 
     /** Does a pointer going down take hold of the chosen piece, or of a handle on it? */
@@ -1346,7 +1382,8 @@ class LivePackRoomStage implements PackRoomStage {
         if (!this.decorating || this.drag || !this.set) return null;
         if (event.pointerType === 'mouse' && (event.button !== 0 || event.shiftKey)) return null;
         if (!this.aim(event.clientX, event.clientY)) return null;
-        const handle = this.editor.holding || this.browsing ? null : this.handleAt(event, event.pointerType === 'mouse' ? REACH.mouse : REACH.touch);
+        if (this.browsing) return this.inspect.isHit(this.ray.ray) ? { grip: null } : null;
+        const handle = this.editor.holding ? null : this.handleAt(event, event.pointerType === 'mouse' ? REACH.mouse : REACH.touch);
         if (handle) {
             const at = this.middle();
             return at && { grip: { handle, at, from: handleSpot(handle, at, this.ray.ray) } };
@@ -1376,12 +1413,13 @@ class LivePackRoomStage implements PackRoomStage {
         if (!drag.moved) {
             if (Math.hypot(clientX - drag.x, clientY - drag.y) < CLICK || !this.aim(drag.x, drag.y)) return;
             drag.moved = true;
-            this.getUp();
-            if (drag.grip || drag.spins) editor.hold();
-            else editor.grab(this.ray);
+            if (!drag.spins) this.getUp();
+            if (drag.grip) editor.hold();
+            else if (!drag.spins) editor.grab(this.ray);
         }
         if (drag.spins) {
-            editor.turnBy((clientX - drag.x) * SPIN);
+            this.inspect.drag(clientX - drag.last.x, clientY - drag.last.y);
+            drag.last = { x: clientX, y: clientY };
             return;
         }
         if (!drag.grip) {
@@ -1400,6 +1438,10 @@ class LivePackRoomStage implements PackRoomStage {
         this.drag = null;
         this.pointer = null;
         if (!drag) return;
+        if (drag.spins) {
+            this.inspect.hold(false);
+            return;
+        }
         if (!drag.moved) {
             if (drag.grip && type === 'pointerup') this.tapHandle(drag.grip.handle);
             return;
@@ -1408,7 +1450,7 @@ class LivePackRoomStage implements PackRoomStage {
             editor.cancel();
             return;
         }
-        if (!drag.grip && !drag.spins && this.aim(clientX, clientY)) editor.place(this.ray);
+        if (!drag.grip && this.aim(clientX, clientY)) editor.place(this.ray);
         editor.drop();
     }
 
@@ -1424,10 +1466,13 @@ class LivePackRoomStage implements PackRoomStage {
     }
 
     /** Stand the handles on the chosen piece, or put them away. */
-    private showHandles(set: PackSet): void {
+    private showHandles(set: PackSet, dt: number): void {
         const { editor, gizmo, drag } = this;
-        // On show, a piece is turned by a drag across it: only its outline says it is chosen.
-        const at = this.decorating && !this.browsing && (!editor.holding || drag?.grip) ? this.middle() : null;
+        if (this.browsing) {
+            this.hangUp(set, dt);
+            return;
+        }
+        const at = this.decorating && (!editor.holding || drag?.grip) ? this.middle() : null;
         if (!at || !this.aim(0, 0)) {
             set.showTools(null);
             return;
@@ -1435,6 +1480,24 @@ class LivePackRoomStage implements PackRoomStage {
         const { width, height } = this.deps.canvas.getBoundingClientRect();
         gizmo.place(at.sub(set.group.position), set.group.position, 'free', this.lens, gizmoSize(width, height), height, drag?.grip?.handle ?? this.lit);
         set.showTools(gizmo.group);
+    }
+
+    /** The chosen piece of the shop, turning before the lens. */
+    private hangUp(set: PackSet, dt: number): void {
+        const { inspect, editor, pack } = this;
+        const id = editor.current;
+        if (inspect.shown !== id) {
+            const piece = id === null ? undefined : editor.arranged.find(each => each.id === id);
+            const copy = piece ? pack?.single(piece.file, piece.name) ?? null : null;
+            if (copy) overRoom(copy);
+            inspect.show(id, copy);
+        }
+        if (id === null || !this.aim(0, 0)) {
+            set.showTools(null);
+            return;
+        }
+        inspect.step(dt, this.lens, set.group.position, this.deps.reducedMotion);
+        set.showTools(inspect.group);
     }
 
     /** A click on something to use walks there and uses it; anywhere else walks to the floor there. */
@@ -1508,7 +1571,7 @@ class LivePackRoomStage implements PackRoomStage {
         this.aim(0, 0);
         set.keepInSight(this.follow && (!this.decorating || this.browsing || !this.editor.current) ? { ...this.leader, y: seat } : null, this.lens.position, dt, this.deps.reducedMotion);
         if (this.decorating) this.lookToDecorate(set);
-        this.showHandles(set);
+        this.showHandles(set, dt);
         this.showPrices(set);
         this.tellAnchor(set);
         if (this.decorating) {
@@ -1536,7 +1599,7 @@ class LivePackRoomStage implements PackRoomStage {
     private nearHint(set: PackSet): PackRoomAction | null {
         if (this.rest) return this.rest.lying ? 'rise' : 'seated';
         if (this.moving) return null;
-        return this.atCounter() ? 'talk' : set.inReach(this.leader, this.face, AT_HAND)?.action() ?? null;
+        return this.keeperNear() ? 'talk' : set.inReach(this.leader, this.face, AT_HAND)?.action() ?? null;
     }
 
     private lookToDecorate(set: PackSet): void {
@@ -1551,7 +1614,7 @@ class LivePackRoomStage implements PackRoomStage {
                 this.pointHint = this.lit === 'turn' ? 'spin' : 'slide';
             } else {
                 const id = editor.at(this.ray);
-                const drags = editor.isOnChosen(this.ray);
+                const drags = this.browsing ? this.inspect.isHit(this.ray.ray) : editor.isOnChosen(this.ray);
                 set.ringed = id && id !== editor.current && !drags ? set.shapeOf(id) : null;
                 this.deps.canvas.style.cursor = drags ? (this.browsing ? 'ew-resize' : 'move') : id ? 'pointer' : '';
                 this.pointHint = drags ? (this.browsing ? 'spin' : 'drag') : id ? (this.browsing ? 'look' : 'pick') : null;
@@ -1654,7 +1717,7 @@ class LivePackRoomStage implements PackRoomStage {
         const rest = this.company();
         return {
             roomId: this.layout.id,
-            leader: { ...this.body, ...place(this.leader), dir: this.dir, moving: this.moving, running: false, sitting: false, anim: this.rest?.lying ? 'Sleep' : undefined },
+            leader: { ...this.body, ...place(this.leader), dir: this.dir, moving: this.moving, running: this.moving && this.runs, sitting: false, anim: this.rest?.lying ? 'Sleep' : undefined },
             ghosts: this.guests.frames(place),
             residents: this.others.map((point, i) => ({
                 id: `${rest[i].species}-${i}`, ...rest[i], ...place(point), dir: 'down' as const, moving: false, ...(this.dozes(point) && { anim: 'Sleep' }),
@@ -1708,19 +1771,20 @@ function stocked(pack: PackPieces, home: HomePlan, stock: Readonly<Record<number
 }
 
 /** The shop's counter with all that is on it, in the back left of its room, and the place behind it. */
-function counterOf(pack: PackPieces, home: HomePlan, { room, file, register }: NonNullable<PackRoomPart['keeper']>): { readonly pieces: DecorPiece[]; readonly keeper: FloorPoint } | null {
+function counterOf(pack: PackPieces, home: HomePlan, { room, file, register }: NonNullable<PackRoomPart['keeper']>): { readonly pieces: DecorPiece[]; readonly keepers: readonly { readonly who: Keeper; readonly at: FloorPoint }[] } | null {
     const its = pack.furnished(file)?.pieces ?? [];
     const till = its.find(({ name }) => name === register);
     const under = its.find(({ id }) => id === till?.on) ?? till;
     if (!under) return null;
-    const { minX, minZ } = floorOf(home, roomById(home, room)!);
+    const { minX, minZ, maxX, maxZ } = floorOf(home, roomById(home, room)!);
     const [x, z] = [minX + 1.7, minZ + 1.9];
     // Its front, which the pack has away from its wall, to whoever comes in.
     const turn = under.faces === 90 ? -90 : 0;
     const angle = THREE.MathUtils.degToRad(turn);
     const family = its.filter(({ id, on }) => id === under.id || on === under.id);
     return {
-        keeper: { x, z: z - 1 },
+        // The helper by the way in, clear of the doorways.
+        keepers: [{ who: 'keeper', at: { x, z: z - 1 } }, { who: 'helper', at: { x: maxX - 1.3, z: maxZ - 1.5 } }],
         pieces: family.map(piece => {
             const [dx, dz] = [piece.x - under.x, piece.z - under.z];
             return {

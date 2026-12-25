@@ -4989,7 +4989,30 @@ export class SaveService {
         return this.db.replaceSave(() => this.resetLocalSave());
     }
 
-    private async resetLocalSave(): Promise<void> {
+    /**
+     * Dev tools (owner 2026-12-24): start over with the Pokémon there are.
+     * The roster stays, with who leads and who partners, the team's name,
+     * the quiz's answer and the settings; everything else goes as in
+     * `resetSave`.
+     */
+    resetAllButTeam(): Promise<void> {
+        return this.db.replaceSave(async () => {
+            const { teamName, quizCompletedAt, quizNature, heroRosterId, partnerRosterId, settings } = await this.queueProfileWrite(() => this.readOrCreateProfile());
+            await this.resetLocalSave(['pmdRoster']);
+            await this.queueProfileWrite(async () => {
+                const collections = await this.db.collections();
+                await this.readOrCreateProfile();
+                const kept = { teamName, quizCompletedAt, quizNature, heroRosterId, partnerRosterId, settings };
+                // The document may not hold a field at undefined.
+                await (await collections.pmdProfile.findOne(PROFILE_ID).exec())?.incrementalPatch({
+                    ...Object.fromEntries(Object.entries(kept).filter(([, value]) => value !== undefined)),
+                    updatedAt: new Date().toISOString(),
+                });
+            });
+        });
+    }
+
+    private async resetLocalSave(keep: readonly string[] = []): Promise<void> {
         const collections = (await this.db.collections()) as unknown as Record<
             string,
             { find(): { exec(): Promise<{ remove(): Promise<unknown> }[]> } } | undefined
@@ -5024,7 +5047,7 @@ export class SaveService {
             'pmdHome',
             'pmdTownRecords',
         ]) {
-            await wipe(name);
+            if (!keep.includes(name)) await wipe(name);
         }
         for (const kind of RESET_WIPES_LOCAL_KINDS) await wipeKind(kind);
     }

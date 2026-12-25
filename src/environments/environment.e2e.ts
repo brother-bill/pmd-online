@@ -48,6 +48,7 @@ export const environment = {
      */
     packsUrl: '',
     furnitureConversion: false,
+    yardPieces: false,
     // The published key; dojo-seal.spec.ts hands over its own per-run key
     // through __pmdTestApi.useRegistryKey (environment.ts says more).
     registryPublicKey: '',
