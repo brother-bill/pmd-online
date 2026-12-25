@@ -5594,6 +5594,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
         this.run.setResume({ ...parkedRunResume(state, state.floorNumber), pitParty: state.pitParty });
+        await this.settleTrialPaid(state.floorNumber);
+        this.run.returnToTrial();
         await this.settleFloorBoosts({ parked: state });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
@@ -5601,9 +5603,30 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 floor: state.floorNumber,
                 ...this.floorExtras(),
                 ...floorTakenExtra(this.run, state.floorNumber),
+                // The trial it is still owed: everybody builds its arena
+                ...(this.run.arrivesInArena() ? { arena: true as const } : {}),
             });
         }
         void this.changeScene();
+    }
+
+    /**
+     * The save's word on a trial the parked row does not say paid: the row's
+     * mark is written after it (`DungeonScene.joinBossOnce`), and a trial that
+     * paid is not fought again for nothing. A read that fails leaves the
+     * trial, which asks the save again before it pays (`BossFloor`).
+     */
+    private async settleTrialPaid(floor: number): Promise<void> {
+        if (!this.run.owesTrial(floor)) return;
+        const coatSalt = this.run.coatSalt();
+        if (coatSalt === null) return;
+        const paid = await this.save
+            .wasBossTaken({ dungeonId: PIT_ID, runSeed: this.run.runSeed(), coatSalt, floor })
+            .catch((error: unknown) => {
+                this.crashReports.reportRejection('hub/trial-paid')(error);
+                return false;
+            });
+        if (paid) this.run.noteBossTaken(floor);
     }
 
     /**

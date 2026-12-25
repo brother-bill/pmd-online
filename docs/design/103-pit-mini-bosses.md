@@ -261,6 +261,7 @@ the raid's legendaries without a seal, which gives a party a reason to go.
 | Someone joins after it fell | The stairs are open, and they get nothing from it |
 | A reload during the fight | The floor starts over, mini boss included, as any Pit floor does |
 | A reload after it fell | The run is saved the moment it falls: it stays gone, the stairs stay open, and nothing is given twice |
+| A reload on a trial's floor (50, 100, ...) | Back to the trial, its boss at full HP, alone or with the party. Once it has paid, the run resumes on an ordinary floor of that number, whose stairs lead on |
 | The registered prize | Each player's own, one of their own 8 that day |
 
 **The Daily Descent and the Weekly Trial do not change.** They borrow the Pit's

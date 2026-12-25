@@ -4238,7 +4238,7 @@ export class DungeonScene extends BaseScene {
         // dug open holds no buried item any more.
         this.player.runStopAt = tile => this.dungeonState.hasBuriedItemAt(tile.x, tile.y);
 
-        /** The visit opens in the boss arena, beside a party already there. */
+        /** The visit opens in the boss arena: a party's, or the Pit trial our own run was parked in. */
         let joinsArena = false;
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
@@ -4301,7 +4301,8 @@ export class DungeonScene extends BaseScene {
                     restoredRunBag(resume.inventory),
                     resume.turnCount ?? 0,
                     resume.money ?? 0,
-                    resume.shopHostile ?? false,
+                    // The arena has no shop: a row from an ordinary floor of its number may
+                    !joinsArena && (resume.shopHostile ?? false),
                     resume.shopTheftValue ?? 0,
                 );
                 // The apples' max-belly raise is the run's, so it comes back
@@ -9566,7 +9567,8 @@ export class DungeonScene extends BaseScene {
         // What the floor card announces — the store is still on the PREVIOUS
         // floor at this point (advanceFloor moves it after the rebuild).
         this.builtFloorNumber = floorNumber;
-        // A party found in the boss arena is joined there; every other floor
+        // A party found in the boss arena is joined there, and a Pit run parked
+        // on a trial it is still owed comes back to it; every other floor
         // built here is no arena, whatever the floor before it (or the last
         // visit's: Phaser reuses the scene instance) was.
         const intoArena = entry && this.run.arrivesInArena?.() === true;
