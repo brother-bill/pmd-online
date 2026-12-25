@@ -27,7 +27,7 @@ test('one page per shown species (spawn tables, bosses, partners), plus the hub'
     const [hub, ...rest] = pokemon;
     assert.equal(hub.path, POKEMON_PATH);
     assert.equal(hub.parent, '/wiki/contents/');
-    assert.ok(hub.hub && hub.nav);
+    assert.ok(hub.hub);
     const shown = wikiData().species;
     assert.deepEqual(new Set(shown.map(s => s.name)), new Set(siteSpecies()));
     assert.deepEqual(rest.map(p => p.path), shown.map(s => s.path));

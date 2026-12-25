@@ -4,7 +4,9 @@
 shows the same page inside the game. The page renders typed plain content
 from `wiki.content.ts` (shapes in `wiki.models.ts`), with no Markdown parser
 and no trusted HTML. Add a `WikiSection` to `WIKI_SECTIONS` to get a section
-and a nav link. Keep section ids stable: `/wiki#id` links, the Journal and
+and a nav link, and give it a place in `wiki-groups.ts`, the table of groups the
+public wiki's start page and header are drawn from (doc 101 §4); a section in
+no group fails `wiki-groups.spec.ts`. Keep section ids stable: `/wiki#id` links, the Journal and
 the Colosseum HUD open them.
 
 ## What the page says

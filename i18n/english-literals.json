@@ -638,6 +638,10 @@
             "count": 41,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/wiki-groups.ts": {
+            "count": 7,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/wiki-patch-notes/patch-note-markdown.ts": {
             "count": 2,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
