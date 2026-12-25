@@ -375,7 +375,17 @@ English only today, and this plan does not change that.
   on that move, and the dungeon menu has a Wiki row before Options, as the town
   menu does. The wiki opens over the screen it was opened from, which waits on
   the same row. It takes no turn, and in a party the turn clock runs on)
-- none (ticket 9: the owner said yes to Q3)
+- none (ticket 9 is built: `scripts/site-pages/pages/move/mystery-dungeon.ts`
+  has the hand-written list, and each of the 757 pages says one of four things
+  under "Compared with Mystery Dungeon". 347 moves: Explorers of Sky has it and
+  we know of no difference. 87: it has it, and here is the difference. 140:
+  it never had it, and the range follows a later game, which is named. 183: no
+  Mystery Dungeon game we know of has it. The 434 moves Explorers has were
+  checked against its rows on Bulbapedia on 2026-12-25, and each difference by
+  using the move in the game's own combat code)
+- #7910 done: 24 Explorers moves lacked an effect their own description
+  promises, found while building ticket 9. #7915 and #7916 built them, or the
+  owner kept them, and the sentences follow the moves as they play now
 - #7321 done: the Discuss links on every move row of the type pages, every
   ability row, every open-moves row and each move page (`body` in
   `pages/move/page.ts`)
