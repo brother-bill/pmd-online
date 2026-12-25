@@ -1522,6 +1522,47 @@ pmd-online doc 87 §10.2 (#7234), approved by the owner 2026-12-20 (Q-W1). One n
 FLEET_TICKET_END
 ```
 
+### §10.10 The client as built (fleet job 11691, 2026-12-24)
+
+- **The gate.** Set Out Exploring reads `GET /pmd/seeded/weekly-reward` as it
+  opens (`SeededAttemptsService.readWeeklyReward`), after sending any end the
+  save still owes, so an attempt that ended offline is settled in the answer.
+  The weekly's row and panel say where the reward stands
+  (`SeededRewardStand`, `seeded-gate.ts`): ready, in play, "Practice only"
+  with the seal it reached, or, for a guest, to sign in for it. An api-time
+  without the route answers 404, and the gate then says nothing of a reward.
+- **Enter asks.** While the reward is unspent, Enter on the weekly opens a
+  small question with two buttons, Rewarded attempt and Practice
+  (`SeededChoiceDialogComponent`), and the rewarded one confirms, its focus
+  on Not yet. It is not `DialogService.confirm`, whose No is an answer: here
+  both answers start a run, so the X, Escape and B are the way to start
+  neither. An attempt in play is resumed without a question. When the read
+  got no answer, Enter says so and offers Try again or Practice.
+- **The open is never lost.** The rewarded open's `Idempotency-Key` is kept
+  on the device, for one account and one game week, from before it is sent
+  until the attempt is in the save (`seeded-reward-open.ts`). An open whose
+  answer was lost, or a tab closed before the save was written, is asked for
+  again under the same key and gets the same attempt back, and until then the
+  gate still offers it. A 422 on that key (an update changed the generator in
+  between) reads as spent.
+- **No silent fallback** (§10.3). A rewarded ask that gets no answer, or a
+  ticket the server did not mark `rewarded`, starts nothing: the square
+  offers Try again or Practice offline. Practice offline plays the week's
+  released seed when the gate has read it, unrecorded, and waits on no
+  server. A spent reward offers Practice.
+- **The run.** An accepted checkpoint that reaches a new seal logs it, with
+  the running total now waiting at the Post. A checkpoint that was lost costs
+  nothing: the next accepted floor names the seal. A reload does not repeat
+  the seals above its floor.
+- **The result screen** shows the grant line by line, or, on a practice
+  attempt, what the table pays at that depth. With no grant in yet (the end
+  is owed or was refused, or the Post could not take the credit) it gives no
+  figure and says the server pays by the deepest floor it recorded.
+- **The boards.** A Seal column, in words with an icon, on the friends board
+  and the public weekly board. It is there only when the server sent seals,
+  so the daily has none.
+- **The badges** are four rows of `PLAYER_BADGE_VIEWS`.
+
 ## §11 Repeat Weekly Trial attempts (decided: d) (fleet job 10661, 2026-12-20, #7234)
 
 _Provenance: the owner asked on 2026-12-19 (decision page #7145): "can
@@ -1809,6 +1850,8 @@ What that settles, from §11.3's row for (d):
   after the owner approved §10.8; the board assigns the ids): the rewarded
   Weekly Trial attempt, as weekly-reward-contracts, weekly-reward-api,
   weekly-reward-client, weekly-reward-egg and weekly-reward-laurel (§10.9).
+  The contracts are merged and the client is built (§10.10); the Egg's walk
+  and the Laurel are still to build.
 - none (part of the proposed weekly-reward-api ticket, §10.9): the pace rule
   (`paceMsPerFloor`, 15 s a floor) is still the acquisition run's guess. Once
   seals pay, it is the only bound on a forged depth (§10.4), so it should be
