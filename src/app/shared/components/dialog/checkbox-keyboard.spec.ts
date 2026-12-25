@@ -245,6 +245,8 @@ describe('checkbox keyboard operability', () => {
                             resetScale: () => undefined,
                             chatLayout: signal(undefined).asReadonly(),
                             resetChatLayout: () => undefined,
+                            panelsChosen: signal(false).asReadonly(),
+                            resetPanels: () => undefined,
                             onScreenControls: signal('auto').asReadonly(),
                             setOnScreenControls: () => undefined,
                             touchFaceLayout: signal('nintendo').asReadonly(),
