@@ -8901,6 +8901,10 @@
                     "none": "Nadie de tu equipo puede aprenderlo."
                 },
                 "link": "Enlace a este movimiento"
+            },
+            "readMore": {
+                "button": "Más información en la Wiki",
+                "about": "Wiki: más información sobre {{move}}"
             }
         },
         "restaurant": {

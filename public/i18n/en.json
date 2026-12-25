@@ -10760,6 +10760,10 @@
                     "none": "Nobody on your team can learn it."
                 },
                 "link": "Link to this move"
+            },
+            "readMore": {
+                "button": "Read more in the Wiki",
+                "about": "Wiki: read more about {{move}}"
             }
         },
         "restaurant": {

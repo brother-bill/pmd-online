@@ -360,6 +360,11 @@ English only today, and this plan does not change that.
   the moves a TM teaches it and its egg moves, by type and with nothing folded.
   Those, the level-up moves and each TM on `/wiki/items/tm/` open the move's
   page. A withheld level-up move has no page, so it still opens its row)
-- none (tickets 9 and 13: the owner said yes to Q3 and Q5)
+- none (ticket 13 is built: Electivire's counter, a TM in the bag (in town and
+  on a floor) and each move on the Team box's Info panel open the game's wiki
+  on that move, and the dungeon menu has a Wiki row before Options, as the town
+  menu does. The wiki opens over the screen it was opened from, which waits on
+  the same row. It takes no turn, and in a party the turn clock runs on)
+- none (ticket 9: the owner said yes to Q3)
 - #7321 the Discuss links, which had not landed when ticket 8 was built, so
   #7321 adds one to each move page (`body` in `pages/move/page.ts`)

@@ -72,7 +72,7 @@ function render(
                 setGroundMenuOpen, onShopCarpet: signal(false), shopHostile: signal(false),
             } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false, openDialog, open: openComponent } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, openDialog, open: openComponent } },
             { provide: ONLINE_FEATURES, useValue: opts.online ?? true },
             { provide: FLOOR_CHAT, useValue: { menuOffered: chatOffered, unread: () => opts.chat?.unread ?? 0, openComposer } },
             { provide: DungeonRunService, useValue: {
@@ -196,14 +196,16 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
 
     // Owner, 2026-12-17 (#6942): Party reads Team, and Co-op folded into
     // it as the Team page's Connection row (`dungeon-ground-menu-party.spec`).
-    it('is Moves, Items, Team, Options, Report a bug: no Co-op, Wait, Throw, Status or Unstuck', () => {
+    // Wiki stands before Options, as in the town menu (doc 101 §8, ticket 13).
+    it('is Moves, Items, Team, Wiki, Options, Report a bug: no Co-op, Wait, Throw, Status or Unstuck', () => {
         const view = render();
         view.key('Escape');
         const rows = labels(view);
-        expect(rows.slice(0, 5)).toEqual([
+        expect(rows.slice(0, 6)).toEqual([
             'dungeon.hud.menu.moves',
             'dungeon.hud.menu.items',
             'story.party.menu.title',
+            'story.hub_menu.wiki',
             'dungeon.hud.menu.options',
             'bugReport.menu.label',
         ]);
@@ -233,7 +235,7 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
     it('still ends on Rest when a run can be parked', () => {
         const view = render({ canRest: true });
         view.key('Escape');
-        expect(labels(view)[5]).toBe('dungeon.hud.menu.rest');
+        expect(labels(view)[6]).toBe('dungeon.hud.menu.rest');
         expect(labels(view)).not.toContain('story.tutorial.skip.label');
     });
 
@@ -248,9 +250,9 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
         const rows = labels(view);
         expect(rows).not.toContain('dungeon.hud.menu.rest');
         expect(rows.at(-1)).toBe('story.tutorial.skip.label');
-        // Five fixed rows and the skip: Rest leaves no placeholder behind,
+        // Six fixed rows and the skip: Rest leaves no placeholder behind,
         // so the cursor's order (and the list's set size) is just one shorter.
-        expect(view.rows()).toHaveLength(6);
+        expect(view.rows()).toHaveLength(7);
 
         // A skip that is working keeps Rest away too (no flicker back).
         skip.write.available(false);
@@ -261,7 +263,7 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
         // The tutorial gone (its registration disposed), Rest is back.
         skip.write.working(false);
         view.fixture.detectChanges();
-        expect(labels(view)[5]).toBe('dungeon.hud.menu.rest');
+        expect(labels(view)[6]).toBe('dungeon.hud.menu.rest');
     });
 
     it('greys Items out while the bag is empty (Throw lives in the item submenu now)', () => {
@@ -297,7 +299,7 @@ describe('the main page\'s Report a bug row (#6342)', () => {
         view.key('Escape');
         const rows = labels(view);
         expect(rows).not.toContain('bugReport.menu.label');
-        expect(rows.slice(3, 5)).toEqual(['dungeon.hud.menu.options', 'dungeon.hud.menu.rest']);
+        expect(rows.slice(4, 6)).toEqual(['dungeon.hud.menu.options', 'dungeon.hud.menu.rest']);
     });
 
     for (const key of ['Enter', ' '] as const) {
@@ -320,7 +322,7 @@ describe('the main page\'s Report a bug row (#6342)', () => {
         const view = render();
         view.press('dungeonGroundMenuToggle');
         await settle(view);
-        for (let i = 0; i < 4; i++) view.press('dungeonGroundMenuDown');
+        for (let i = 0; i < 5; i++) view.press('dungeonGroundMenuDown');
         await settle(view);
         expect(document.activeElement).toBe(reportRow(view));
         view.press('dungeonGroundMenuConfirm');
@@ -344,11 +346,12 @@ describe('the main page\'s Chat row (owner 2026-12-22)', () => {
     it('follows Team while the chat panel is the log only, and is not listed otherwise', () => {
         const solo = render({ chat: { offered: true } });
         solo.key('Escape');
-        expect(labels(solo).slice(0, 5)).toEqual([
+        expect(labels(solo).slice(0, 6)).toEqual([
             'dungeon.hud.menu.moves',
             'dungeon.hud.menu.items',
             'story.party.menu.title',
             'story.chat.pill',
+            'story.hub_menu.wiki',
             'dungeon.hud.menu.options',
         ]);
         const other = render({ chat: { offered: false } });
