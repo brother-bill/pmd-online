@@ -306,6 +306,10 @@
             "count": 16,
             "reason": "dev-only: dungeon generator dialog"
         },
+        "src/app/features/dungeon/ui/dialog/pit-restock-dialog/pit-restock-dialog.component.ts": {
+            "count": 1,
+            "reason": "TODO: classify"
+        },
         "src/app/features/dungeon/ui/gummi-qty/gummi-qty.component.ts": {
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
@@ -655,7 +659,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1577,
+            "count": 1579,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

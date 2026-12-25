@@ -1578,6 +1578,21 @@ export const PIT_KEEPER_BULLETS: readonly string[] = BALANCE.pitRest.enabled
     : [];
 
 /**
+ * The Pit's restock, and what a resumed run leaves in town (doc 104 §6): how
+ * often, never which floor. None while the bag limits are off.
+ */
+export function pitRestockBullets(): string[] {
+    if (!BALANCE.bagLimits.enabled) return [];
+    const every = BALANCE.pitRest.restockEveryFloors;
+    return [
+        ...(BALANCE.pitRest.enabled
+            ? [`Past floor ${every} there is one restock in every ${every} floors. On one of the rest floors there, Kangaskhan stands beside Electivire and lets each player fill each item back up to one stack from their own storage, the most a new run sets out with, and put in as much as storage holds. A bag that has found more than a stack keeps it all, and only gets no more. What you store frees bag slots for what you take. You pick everything first and confirm once.`]
+            : []),
+        'If you rest and leave a Pit run, it keeps the bag it had. A resumed Pit run does not bring in what is in your town bag.',
+    ];
+}
+
+/**
  * The Pit's mini bosses (doc 103 §2), opening on the panel's own line. None
  * while they are off.
  */
@@ -2597,6 +2612,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...PIT_PICKER_BULLETS,
                 ...PIT_REST_BULLETS,
                 ...PIT_KEEPER_BULLETS,
+                ...pitRestockBullets(),
                 ...pitMiniBossBullets(),
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
