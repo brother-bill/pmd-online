@@ -1,5 +1,6 @@
 import {
     DAILY_BOARD_MAX_MISSIONS,
+    IQ_SKILLS_OFF_LIMIT,
     REGISTER_CONFIG,
     SAVE_LIMITS,
     gameDayKey,
@@ -10,6 +11,7 @@ import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { REGIONS } from '../../../shared/config/regions/regions.config';
+import { IQ_SKILLS } from '../../../shared/lib/pokemon-data';
 import {
     CLAIMED_BOARD_JOB_KEEP_DAYS,
     staleClaimedBoardJobs,
@@ -60,6 +62,11 @@ describe('save list keepers (PMD-ONLINE-CV)', () => {
             expect(dungeonIds.size).toBe(DUNGEON_REGISTRY.length);
             expect(dungeonIds.size * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.dungeonIdsMax);
             expect(REGIONS.length * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.dungeonIdsMax);
+        });
+
+        it('switched-off IQ skills: every skill off at once is at most half of what one Pokémon may name', () => {
+            expect(IQ_SKILLS.length).toBeGreaterThan(50);
+            expect(IQ_SKILLS.length * HEADROOM).toBeLessThanOrEqual(IQ_SKILLS_OFF_LIMIT);
         });
 
         it('starred dungeons: every dungeon starred at once is at most half of one setting’s value', () => {
