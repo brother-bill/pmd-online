@@ -1054,6 +1054,12 @@ export function bagSlotSentence(): string {
         : `A stackable item fills a slot up to ${BALANCE.itemStackCap}.`;
 }
 
+/** How Kangaskhan counts a stack. The bag counts another way once its limits are on, so only the opening changes. */
+export function storageStackSentence(): string {
+    const counts = BALANCE.bagLimits.enabled ? 'In storage' : 'She counts the way the bag does:';
+    return `${counts} a stack of up to ${BALANCE.itemStackCap} takes one space`;
+}
+
 export function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTable {
     // A retired item is sold and found nowhere, so no page lists it.
     // A lookalike is in `LOOKALIKE_TABLE` instead: in a category table
@@ -2964,7 +2970,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Items thrown at a teammate go into the bag, unless they have a thrown effect. Straight throws stop at walls; rocks fly over them.',
             ] } },
             { title: 'Storage limits', bullets: [
-                `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces of dungeon items, by team rank. She counts the way the bag does: a stack of up to ${BALANCE.itemStackCap} takes one space, and an item that does not stack takes one per copy. The item tables on this page mark each item that does not stack.`,
+                `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces of dungeon items, by team rank. ${storageStackSentence()}, and an item that does not stack takes one per copy. The item tables on this page mark each item that does not stack.`,
                 `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
                 `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',

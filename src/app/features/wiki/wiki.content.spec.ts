@@ -12,7 +12,7 @@ import {
     COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE, CRAFT_WEARABLE_NAMES,
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
-    bagSlotSentence, itemTable, lookalikeTable,
+    bagSlotSentence, itemTable, lookalikeTable, storageStackSentence,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
@@ -814,12 +814,18 @@ describe('player wiki derived tables', () => {
         it('says each item has a limit, and no longer that a slot takes 99', () => {
             expect(bagSlotSentence()).toBe('Each item has a limit, and all copies of it share one slot. The item tables show the limits.');
         });
+
+        it('no longer says storage counts the way the bag does', () => {
+            expect(storageStackSentence()).toBe('In storage a stack of up to 99 takes one space');
+        });
     });
 
     it('says a slot takes 99 while bag limits are off, and shows no limits', () => {
         expect(BALANCE.bagLimits.enabled).toBe(false);
         expect(bagSlotSentence()).toBe(`A stackable item fills a slot up to ${BALANCE.itemStackCap}.`);
         expect(prose('items')).toContain(bagSlotSentence());
+        expect(storageStackSentence()).toBe('She counts the way the bag does: a stack of up to 99 takes one space');
+        expect(prose('items')).toContain(`${storageStackSentence()}, and an item that does not stack takes one per copy.`);
         expect(SEED_ORB_TABLE.headings).toEqual(['Item', 'What it does']);
     });
 

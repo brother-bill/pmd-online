@@ -413,11 +413,18 @@ All of them wait behind the switch (`town-and-text`, §10). The numbers in
 
 - The item tables get a last column, "Bag limit", with the number, or "None"
   for an item that does not stack.
-- **One line that exists changes, and needs the owner's yes.** "A stackable
-  item fills a slot up to 99." becomes "Each item has a limit, and all copies
-  of it share one slot. The item tables show the limits." The sentence after
-  it stays: "Held items, TMs, tools and furniture never stack."
-- The sentences about storage's 99 stay as they are.
+- **Two lines that exist change, and need the owner's yes.** The words around
+  them stay:
+
+| Where | Now | With the limits on |
+|---|---|---|
+| The bag | A stackable item fills a slot up to 99. | Each item has a limit, and all copies of it share one slot. The item tables show the limits. |
+| Storage limits | She counts the way the bag does: a stack of up to 99 takes one space | In storage a stack of up to 99 takes one space |
+
+**Pictures**, from a test build with the switch on:
+[the town message](previews/104-bag-limits/1-town-message-desktop.jpg),
+[the town Bag](previews/104-bag-limits/2-town-bag-desktop.jpg) and
+[the town Bag on an upright phone](previews/104-bag-limits/3-town-bag-phone.jpg).
 
 **How it reads:**
 
