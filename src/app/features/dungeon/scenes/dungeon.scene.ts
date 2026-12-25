@@ -1229,6 +1229,8 @@ export class DungeonScene extends BaseScene {
      * longer that visit, and the advance stops (PMD-ONLINE 7878969271).
      */
     private sceneVisit = {};
+    /** This visit's bus handlers are wired (`wireEventHandlers`). */
+    private eventHandlersWired = false;
     /**
      * How this visit's run came in (`dungeon-load-recovery.ts`), read in
      * `onPreload` before the resume is consumed: what Return to town does
@@ -2149,6 +2151,7 @@ export class DungeonScene extends BaseScene {
 
     override onInit() {
         this.sceneVisit = {};
+        this.eventHandlersWired = false;
         // The scene object is reused across visits, and `onCreate` draws the
         // leader before `initTurnSystem` runs its fresh-entry reset, so the
         // last run's Mega has to be gone by here, or the new run's sprite is
@@ -2359,7 +2362,9 @@ export class DungeonScene extends BaseScene {
         // party that left at once, read it here, the town's chat being gone.
         for (const line of this.run.isPit?.() ? this.pitGate.takeClosed() : []) this.dungeonTurnStore.addMessage(line);
 
-        this.setupEventHandlers();
+        // Wired already when the turns started; a build that ended before
+        // that (a boss passed without a fight) still needs its way home.
+        this.wireEventHandlers();
 
         // Party presence sync + ghost reconciliation (throttled)
         this.onFrame('update', () => this.syncPartyPresence());
@@ -5860,6 +5865,9 @@ export class DungeonScene extends BaseScene {
             };
         }
         engine.onRoundHeld = () => this.reportHeldRound(engine);
+        // What a floor does as it begins (Pickup, Honey Gather) runs inside
+        // this call, before it returns: its events need their listeners now.
+        this.wireEventHandlers();
         engine.run().catch(error => {
             this.crashReports.reportRejection('dungeon/turn-loop')(error);
             if (this.turnEngine === engine && this.session.isActive()) {
@@ -7088,6 +7096,19 @@ export class DungeonScene extends BaseScene {
         if (now - this.zoomRefusedAt < BALANCE.dungeonZoomRefusalCooldownMs) return;
         this.zoomRefusedAt = now;
         this.dungeonTurnStore.showFloorBanner('story.dungeon.specs.zoom-locked');
+    }
+
+    /**
+     * `setupEventHandlers`, once a visit, before the first floor's turns
+     * start. It used to run after `initTurnSystem`, so whatever an ability
+     * did as floor 1 began went unheard: an ally's Pickup left its item
+     * drawn on an empty tile and unclaimed in a party, and a Honey Gather
+     * find was not saved (player report 2026-12-25).
+     */
+    private wireEventHandlers(): void {
+        if (this.eventHandlersWired) return;
+        this.eventHandlersWired = true;
+        this.setupEventHandlers();
     }
 
     private setupEventHandlers() {
@@ -18706,8 +18727,8 @@ export class DungeonScene extends BaseScene {
      * The prompt is the fact to wait on, not the store's phase. The store
      * reads `dungeonActive` and `phase === 'player'` from `startDungeon`
      * on, which is early in `initTurnSystem`, through the whole floor-card
-     * hold (`BALANCE.floorCardHoldMs`), while `setupEventHandlers`, which
-     * wires `FLOOR_ADVANCED`, runs only after `initTurnSystem` returns. A
+     * hold (`BALANCE.floorCardHoldMs`), while `wireEventHandlers`, which
+     * wires `FLOOR_ADVANCED`, runs only as the turns start. A
      * `FLOOR_ADVANCED` raised in that window had no listener: the store said
      * floor 2 and the scene stood on floor 1, and the story browser's A1-5
      * (the graypatch room, Mt. Thunder floor 3) played nothing (2026-11-01).
