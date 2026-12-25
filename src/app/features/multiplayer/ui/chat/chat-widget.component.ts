@@ -2891,15 +2891,20 @@ export class ChatWidgetComponent {
         // A click or tap anywhere outside the open panel puts the composer
         // away (owner playtest 2026-11-14: "when I click out of the chat log,
         // it doesn't unexpand back to the normal view"). Capture phase, so a
-        // canvas or a control that stops the event still counts.
-        document.addEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
+        // canvas or a control that stops the event still counts, and on
+        // window, not document: the touch deck's stick claims its press on
+        // window and stops it there, so a document listener never heard the
+        // player go back to walking, and a log left with focus held the
+        // walker still until some other button was pressed (in-game report
+        // 2026-12-25).
+        window.addEventListener('pointerdown', this.onAnyPointerDown, { capture: true });
 
         this.destroyRef.onDestroy(() => {
             this.composerSizer.destroy();
             this.unwatchPlacement();
             if (this.placementFrame !== null) cancelAnimationFrame(this.placementFrame);
             clearTimeout(this.announceTimer);
-            document.removeEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
+            window.removeEventListener('pointerdown', this.onAnyPointerDown, { capture: true });
             clearTimeout(this.idleTimer);
             this.chat.selectToggleLive.set(false);
             this.chat.menuOffered.set(false);
@@ -4042,7 +4047,7 @@ export class ChatWidgetComponent {
      * away: Phaser cancels the canvas's mousedown, so the browser moves focus
      * nowhere, and the gate stayed up until Escape.
      */
-    private readonly onDocumentPointerDown = (event: PointerEvent): void => {
+    private readonly onAnyPointerDown = (event: PointerEvent): void => {
         if (this.dialogService.hasOpenDialogs()) return;
         const target = event.composedPath()[0] ?? event.target;
         if (!(target instanceof Node)) return;
