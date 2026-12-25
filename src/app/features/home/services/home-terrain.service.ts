@@ -19,6 +19,9 @@ import { EXTERIOR_ID, savedSize, yardShape } from '../../../shared/lib/home-layo
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
+/** The story flag that says this save has picked its camp. */
+export const CAMP_PICKED_FLAG = 'home-camp-picked';
+
 /**
  * Which ground the base stands on (design doc 33 §3, W5a).
  *
@@ -44,11 +47,16 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * home-zone maps, and the plot grant put new saves on the partner's friend
  * area, so saves out there still say a zone. Those are not rewritten on
  * read: `load()` stands them on the nearest camp (`sanitizeBaseTerrain`) and
- * raises `stale`, and the plot offers ONE free Change of Ground for it
- * (`PlotScene.maybeOfferNewGround`). Picking writes the camp; leaving the
- * picker writes the camp it stood on (`settleStale`). Either way the stored
- * zone is gone after that one offer, so it is offered once. No schema bump:
- * the stored value that is not a camp IS the record that the offer is owed.
+ * raises `stale`, and the camp window says why the base moved. Picking a camp
+ * writes it in the zone's place. No schema bump: the stored value that is
+ * not a camp IS the record that the pick is owed.
+ *
+ * ## Every save picks once (owner 2026-12-25)
+ *
+ * The first time a player, new or old, stands in their own camp, the plot
+ * asks which of the four they want to live in, free
+ * (`PlotScene.maybeAskForCamp`, `pickOwed`). Any pick, there, at the deed or
+ * at Wares, answers it (`CAMP_PICKED_FLAG`).
  */
 @Injectable({ providedIn: 'root' })
 export class HomeTerrainService {
@@ -91,8 +99,8 @@ export class HomeTerrainService {
 
     /**
      * Does the save still name a ground that is not a camp? Then the base is
-     * standing on the nearest camp in its place, and one free Change of
-     * Ground is owed (see the class comment).
+     * standing on the nearest camp in its place, and a free pick is owed
+     * (see the class comment).
      */
     private readonly _stale = signal(false);
     readonly stale = this._stale.asReadonly();
@@ -149,6 +157,9 @@ export class HomeTerrainService {
     async choose(id: BaseTerrainId): Promise<BaseTerrainId> {
         const terrain = sanitizeBaseTerrain(id);
         await this.save.updateHome({ terrain });
+        // Before the signals: moving the base restages the plot, and the new
+        // stage reads this. Unwritten, the player is asked once more.
+        await this.save.setStoryFlag(CAMP_PICKED_FLAG).catch(() => undefined);
         this._terrain.set(terrain);
         this._chosen.set(true);
         this._stale.set(false);
@@ -177,17 +188,12 @@ export class HomeTerrainService {
     }
 
     /**
-     * The free re-pick was offered and left: write the camp the base has been
-     * standing on in the zone's place, so it is not offered again. A save
-     * that is no longer stale (a pick landed in between) is left alone.
+     * Has this save never been asked where it wants to live? Every save is,
+     * once, on arriving at its own camp (owner 2026-12-25). A save standing on
+     * a ground no longer offered is asked again.
      */
-    async settleStale(): Promise<void> {
-        const home = await this.save.getHome();
-        if (!isStaleBaseTerrain(home.terrain)) {
-            this._stale.set(false);
-            return;
-        }
-        await this.choose(sanitizeBaseTerrain(home.terrain));
+    async pickOwed(): Promise<boolean> {
+        return this._stale() || !(await this.save.getStoryFlag(CAMP_PICKED_FLAG));
     }
 
     /**

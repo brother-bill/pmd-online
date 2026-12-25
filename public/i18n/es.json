@@ -5089,15 +5089,19 @@
             },
             "terrain": {
                 "title": "¿Qué terreno?",
+                "title-welcome": "Elige tu campamento",
+                "later": "Para mudarte otra vez más adelante, habla con Sudowoodo en tu campamento. Cuesta {{price}} Pokés.",
                 "list": "Campamentos",
                 "intro": {
+                    "first": "¿Dónde quieres montar tu primer campamento? Elige cualquiera de los cuatro. Es gratis.",
+                    "again": "Elige el campamento donde quieres vivir. Tu casa y todo lo que has colocado se van contigo. Esta vez es gratis.",
                     "free": "Persian: «La escritura está firmada, miau. Ahora… ¿dónde lo quieres? La primera elección corre de mi cuenta».",
                     "paid": "Sudowoodo: «¿Mudar la base entera? {{price}} Pokés, y estará en pie por la mañana. Con raíces y todo».",
                     "moved": "Sudowoodo: «Ahora las bases van en cuatro campamentos, amigo. Moví la tuya a {{camp}}. Elige el campamento que quieras, gratis por esta vez»."
                 },
                 "here": "(estás aquí)",
                 "close": "Dejarlo donde está",
-                "pond-elsewhere": "Aquí no hay agua. Whiscash conserva su muelle en el Embarcadero.",
+                "pond-elsewhere": "Aquí no hay estanque. Whiscash conserva su muelle en el Embarcadero.",
                 "too-poor": "Sudowoodo: «¡Te faltan unos cuantos Pokés, amigo!»",
                 "failed": "Algo salió mal. Tu base sigue exactamente donde estaba.",
                 "yard-smaller": "Admite un jardín de {{lw}} por {{lh}} casillas; el tuyo mide {{w}} por {{h}}. Piezas que aquí quedarían ocultas: {{hidden}}. Siguen guardadas y vuelven en un campamento que las admita.",

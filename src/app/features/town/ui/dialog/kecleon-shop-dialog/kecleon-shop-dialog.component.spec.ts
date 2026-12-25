@@ -589,7 +589,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
                     provide: HomeTerrainService,
-                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow', pickOwed: async () => false },
                 },
             ],
         }).compileComponents();
@@ -661,6 +661,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
             pending = action.run() as Promise<void>;
         }
         fixture.detectChanges();
+        await vi.waitFor(() => expect(open).toHaveBeenCalled());
         // No card, ever, and a second F while the picker is up does nothing.
         expect(hover.isOpen()).toBe(false);
         hover.runPrimary();
@@ -696,6 +697,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         // Exercise the shared async action wrapper, not only buyGround():
         // it previously registered afterNextRender after this view died.
         hover.runPrimary();
+        await vi.waitFor(() => expect(TestBed.inject(DialogService).open).toHaveBeenCalled());
         fixture.destroy();
         await new Promise(resolve => setTimeout(resolve, 0));
         await new Promise(resolve => setTimeout(resolve, 0));
@@ -1058,7 +1060,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
                     provide: HomeTerrainService,
-                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow', pickOwed: async () => false },
                 },
             ],
         }).compileComponents();
@@ -1218,7 +1220,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
                     provide: HomeTerrainService,
-                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow', pickOwed: async () => false },
                 },
             ],
         }).compileComponents();
@@ -1633,7 +1635,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
                     provide: HomeTerrainService,
-                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow', pickOwed: async () => false },
                 },
             ],
         }).compileComponents();
@@ -2235,7 +2237,7 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
                     provide: HomeTerrainService,
-                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow', pickOwed: async () => false },
                 },
                 {
                     provide: EmotePreviewArtService,
@@ -2517,7 +2519,7 @@ describe('KecleonShopDialogComponent — the planting guide after a watering can
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
                     provide: HomeTerrainService,
-                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow', pickOwed: async () => false },
                 },
                 { provide: PlantingGuideService, useValue: { maybeShow } },
             ],

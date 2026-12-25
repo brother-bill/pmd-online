@@ -2,7 +2,7 @@ import { isDevMode } from '@angular/core';
 
 import { environment } from '../../../environments/environment';
 import { devToolStorage } from '../../core/services/dev-state/dev-tool-toggles';
-import { packsOn } from './pack-assets';
+import { PACKS_URL, packsOn } from './pack-assets';
 import { CAMP_SEASONS, seasonOfDay, type CampSeason } from './week-season';
 
 /**
@@ -44,4 +44,10 @@ export function campSeasonFor(terrain: string, day: string): CampSeason | null {
     if (!packsOn() || !SEASON_CAMPS.has(terrain)) return null;
     const dev = isDevMode() || environment.debugHooks;
     return (dev ? pinnedSeason() : null) ?? seasonOfDay(day);
+}
+
+/** A picture of the camp as it looks on `day`, for choosing between camps; null where it wears no season. */
+export function campPicture(terrain: string, day: string): string | null {
+    const season = campSeasonFor(terrain, day);
+    return season ? `${PACKS_URL}nature/season/camps/${terrain}_${season}.webp` : null;
 }

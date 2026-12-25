@@ -19,6 +19,9 @@ import { HomeTerrainService } from '../../../services/home-terrain.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { campPicture } from '../../../../../shared/config/pack-seasons.config';
+import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
 import { campYardLimit } from '../../../../../shared/config/home/yard-plots.config';
 import { piecesPastLimit, yardPastLimit } from '../../../../../shared/lib/home-layout/camp-yard-limit';
 import type { RoomLayout } from '../../../../../shared/lib/home-layout/placement';
@@ -92,6 +95,12 @@ export interface TerrainPickerData {
      * is asking. Free, whatever `price` says.
      */
     moved?: boolean;
+    /**
+     * The window every save meets once in its own camp (owner 2026-12-25):
+     * free, and the camp the base stands on is a pick too. `first` for a
+     * player who has just arrived, `again` for one who already lived there.
+     */
+    welcome?: 'first' | 'again';
 }
 
 /** One ground, as a card. */
@@ -104,6 +113,8 @@ interface TerrainRow {
     /** The smaller-yard note (#6142); empty when this camp holds the yard. */
     yard: string;
     current: boolean;
+    /** The camp in this week's season; null where there is no picture. */
+    picture: string | null;
 }
 
 @Component({
@@ -120,8 +131,8 @@ interface TerrainRow {
         <!-- No role/aria-label here: the CDK container carries both, and a
              nested dialog role is the bug dialog-accessible-name.spec audits
              for. The frame's own label input is what hands the name up. -->
-        <app-pmd-dialog-frame [label]="t('story.home.terrain.title')" scroll="none">
-            <h2 class="title" pmdDialogHeader>{{ t('story.home.terrain.title') }}</h2>
+        <app-pmd-dialog-frame [label]="title" scroll="none">
+            <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <p class="intro" pmdDialogHeader role="note">{{ intro() }}</p>
 
             <div class="pane">
@@ -139,12 +150,17 @@ interface TerrainRow {
                             libGameBtn variant="secondary" class="card"
                             [class.current]="row.current"
                             [disabled]="busy()"
-                            [attr.aria-disabled]="row.current ? 'true' : null"
+                            [attr.aria-disabled]="row.current && !welcome ? 'true' : null"
                             [attr.aria-current]="row.current ? 'true' : null"
                             [attr.tabindex]="slot.active ? 0 : -1"
                             (pointerenter)="groundList.pointTo(slot.index)"
                             (focus)="groundList.pointTo(slot.index)"
                             (click)="pick(row)">
+                            <!-- Decorative: the line beside it says what the place is like. -->
+                            @if (row.picture; as picture) {
+                            <img class="card-picture" [src]="picture" alt="" width="480" height="285" (error)="lost(row.id)" />
+                            }
+                            <span class="card-words">
                             <span class="card-name">
                                 {{ row.name }}
                                 @if (row.current) {
@@ -160,6 +176,7 @@ interface TerrainRow {
                             @if (yardLines()) {
                             <span class="card-yard">{{ row.yard || blankLine }}</span>
                             }
+                            </span>
                         </button>
                     </li>
                     }
@@ -175,7 +192,7 @@ interface TerrainRow {
     styles: [
         `
             app-pmd-dialog-frame {
-                width: 560px;
+                width: 600px;
                 max-width: calc(min(94dvw, var(--pmd-dialog-room-w, 94dvw)) * var(--ui-dialog-zoom-inv, 0.3333));
                 max-height: calc(min(85dvh, var(--pmd-dialog-room-h, 85dvh)) * var(--ui-dialog-zoom-inv, 0.3333));
             }
@@ -196,8 +213,8 @@ interface TerrainRow {
                 display: flex;
                 flex-direction: column;
                 min-width: 0;
-                height: calc(260px * var(--ui-font-scale, 1));
-                max-height: calc(48dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(392px * var(--ui-font-scale, 1));
+                max-height: calc(58dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .rows {
@@ -216,11 +233,27 @@ interface TerrainRow {
             /* Overrides only — the chrome is the global .lib-game-btn's. */
             .card {
                 display: flex;
-                flex-direction: column;
-                gap: 2px;
+                align-items: center;
+                gap: 10px;
                 width: 100%;
                 text-align: left;
                 padding: 6px 8px;
+            }
+
+            .card-picture {
+                flex: none;
+                width: 134px;
+                height: 80px;
+                object-fit: cover;
+                border-radius: 4px;
+            }
+
+            .card-words {
+                flex: 1;
+                min-width: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
             }
 
             .card[aria-disabled='true'] {
@@ -287,7 +320,13 @@ export class TerrainPickerDialogComponent {
     readonly blankLine = BLANK_LINE;
 
     private readonly moved = this.data?.moved === true;
-    readonly price = this.moved ? 0 : this.data?.price ?? 0;
+    readonly welcome = this.data?.welcome;
+    readonly price = this.moved || this.welcome ? 0 : this.data?.price ?? 0;
+    readonly title = this.t(this.welcome ? 'story.home.terrain.title-welcome' : 'story.home.terrain.title');
+
+    private readonly today = inject(GAME_CLOCK).gameDay();
+    /** Pictures that did not load: those cards are words alone. */
+    private readonly noPicture = signal<ReadonlySet<string>>(new Set());
 
     /** Every camp on offer, in the registry's order. */
     readonly rows = computed<TerrainRow[]>(() => {
@@ -301,6 +340,7 @@ export class TerrainPickerDialogComponent {
                 : this.t('story.home.terrain.pond-elsewhere'),
             yard: terrain.id === here ? '' : this.yardNote(terrain.id as BaseTerrainId),
             current: terrain.id === here,
+            picture: this.noPicture().has(terrain.id) ? null : campPicture(terrain.id, this.today),
         }));
     });
 
@@ -312,12 +352,16 @@ export class TerrainPickerDialogComponent {
             const here = this.terrains.options().find(terrain => terrain.id === this.picked());
             return this.t('story.home.terrain.intro.moved', { camp: here ? this.t(here.nameKey) : '' });
         }
+        if (this.welcome === 'first') return this.t('story.home.terrain.intro.first');
+        if (this.welcome) return this.t('story.home.terrain.intro.again');
         return this.price > 0
             ? this.t('story.home.terrain.intro.paid', { price: String(this.price) })
             : this.t('story.home.terrain.intro.free');
     });
 
-    readonly notice = computed(() => this.message() ?? this.intro());
+    readonly notice = computed(() => this.message() ?? (this.welcome
+        ? this.t('story.home.terrain.later', { price: BALANCE.terrainRepickPrice.toLocaleString('en-US') })
+        : this.intro()));
 
     /** Set once focus is parked on the list box, so the card effect runs again. */
     private readonly parked = signal(false);
@@ -375,6 +419,11 @@ export class TerrainPickerDialogComponent {
         });
     }
 
+    /** This camp's picture did not load. */
+    lost(id: string): void {
+        this.noPicture.update(lost => new Set([...lost, id]));
+    }
+
     t(key: string, params?: Record<string, string>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
@@ -386,7 +435,7 @@ export class TerrainPickerDialogComponent {
      * bases for free (`HomeDeedsService.buy` states the same rule).
      */
     async pick(row: TerrainRow): Promise<void> {
-        if (this.busy() || row.current) return;
+        if (this.busy() || (row.current && !this.welcome)) return;
         this.busy.set(true);
         try {
             if (this.price > 0 && !(await this.save.spendMoney(this.price))) {

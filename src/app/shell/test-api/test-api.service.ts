@@ -111,7 +111,7 @@ import { HomeService } from '../../features/home/services/home.service';
 import { HomeVisitStore } from '../../features/home/services/home-visit.store';
 import { GardenService } from '../../features/home/services/garden.service';
 import { HomeEditorStore } from '../../features/home/services/home-editor.store';
-import { HomeTerrainService } from '../../features/home/services/home-terrain.service';
+import { CAMP_PICKED_FLAG, HomeTerrainService } from '../../features/home/services/home-terrain.service';
 import { HomeDeedsService } from '../../features/home/services/home-deeds.service';
 import { isCampId } from '../../shared/config/terrain-registry';
 import { getHouse } from '../../shared/config/home/house-registry';
@@ -705,6 +705,9 @@ export class TestApiService implements TestApiHookSink {
         await this.progress.reset();
         await this.storyState.resetStory();
         for (const beat of opts?.beats ?? []) await this.storyState.markBeat(beat);
+        // Its camp is picked: the window that asks would cover every spec's
+        // first walk home. `oweCampPick` puts the question back.
+        await this.save.setStoryFlag(CAMP_PICKED_FLAG);
         // Learn what those beats teach now: the hub's "Learned: …" notice would
         // otherwise cover the next test's view and take its first Escape.
         await this.crafting.learnTaught();
@@ -3949,12 +3952,15 @@ export class TestApiService implements TestApiHookSink {
              * Write `pmdHome.terrain` raw, with no clamp — the way a build
              * from before 2026-11-05 left a save standing on a home zone
              * (or the plot grant left it on the partner's friend area). For
-             * the specs that prove such a save lands on a camp and is offered
-             * one free Change of Ground. The next `terrains.load()` reads it.
+             * the specs that prove such a save lands on a camp and is asked
+             * where it wants to live. The next `terrains.load()` reads it.
              */
             seedSavedTerrain: async (raw: string) => {
                 await this.save.updateHome({ terrain: raw });
             },
+
+            /** Make this a save that was never asked which camp it wants to live in: its next arrival home asks. */
+            oweCampPick: () => this.save.setStoryFlag(CAMP_PICKED_FLAG, false),
 
             /**
              * What the interact key would do where the player is pointing

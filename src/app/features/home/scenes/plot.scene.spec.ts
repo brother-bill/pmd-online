@@ -164,6 +164,8 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
             crashReports: { reportRejection },
             // The arrival's last step (#4607); its own spec is plot-garden-verbs'.
             plantingGuide: { maybeShow: vi.fn(async () => false) },
+            // Its camp is picked: `plot-ground-offer.spec.ts` asks.
+            maybeAskForCamp: async () => true,
             loadShadowArt: vi.fn(async () => undefined),
             loadSparkleArt: vi.fn(async () => undefined),
             rollGardenDay: vi.fn(async () => undefined),

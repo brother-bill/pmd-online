@@ -172,7 +172,7 @@ describe('PlotScene tutorial thank-you', () => {
     it('holds the home welcome behind an unfinished thank-you', async () => {
         const { scene, s, beginVisit } = setup();
         const welcome = vi.fn(async () => undefined);
-        Object.assign(scene, { maybeWelcomeHome: welcome });
+        Object.assign(scene, { maybeWelcomeHome: welcome, maybeAskForCamp: async () => true });
         s.sayStory.mockImplementationOnce(async () => { beginVisit(); return {}; });
         const story = (stage: object) => Reflect.apply(Reflect.get(PlotScene.prototype, 'playHomeStory') as (stage: object) => Promise<void>, scene, [stage]);
         await story({ generation: 1, owner: 0 });

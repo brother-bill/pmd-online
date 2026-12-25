@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { HomeTerrainService } from './home-terrain.service';
+import { CAMP_PICKED_FLAG, HomeTerrainService } from './home-terrain.service';
 import { HomeService } from './home.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
@@ -16,11 +16,13 @@ describe('HomeTerrainService — the starter tent', () => {
     let castFails: boolean;
     let terrain: string | undefined;
     let patches: Record<string, unknown>[];
+    let flags: Record<string, boolean>;
     let service: HomeTerrainService;
 
     beforeEach(() => {
         terrain = undefined;
         patches = [];
+        flags = {};
         heroSpecies = 'Charizard';
         castFails = false;
         TestBed.configureTestingModule({
@@ -28,7 +30,9 @@ describe('HomeTerrainService — the starter tent', () => {
                 {
                     provide: SaveService,
                     useValue: { getHome: async () => ({ id: 'main', tier: 0, house: 'house', terrain }),
-                        updateHome: async (patch: { terrain: string }) => { patches.push(patch); terrain = patch.terrain; } },
+                        updateHome: async (patch: { terrain: string }) => { patches.push(patch); terrain = patch.terrain; },
+                        getStoryFlag: async (flag: string) => flags[flag] === true,
+                        setStoryFlag: async (flag: string, value = true) => { flags[flag] = value; } },
                 },
                 { provide: SyncService, useValue: { markDirty: () => {} } },
                 { provide: HomeService, useValue: { markDirty: () => {} } },
@@ -88,15 +92,16 @@ describe('HomeTerrainService — the starter tent', () => {
         // Reading it does not rewrite it: the zone in the save IS the owed offer.
         expect(patches).toEqual([]);
 
-        // The offer left: the camp it stood on is written, and nothing else.
-        await service.settleStale();
+        expect(await service.pickOwed()).toBe(true);
+
+        // Keeping the camp it stands on writes that camp, and nothing else.
+        await service.choose(camp);
         expect(patches).toEqual([{ terrain: camp }]);
         expect(service.stale()).toBe(false);
-        // …so the next visit offers nothing.
+        // …so the next visit asks nothing.
         expect(await service.load()).toBe(camp);
         expect(service.stale()).toBe(false);
-        await service.settleStale();
-        expect(patches).toHaveLength(1);
+        expect(await service.pickOwed()).toBe(false);
     });
 
     it.each(Object.entries(RETIRED_CAMPS))('a save on the removed %s camp loads onto %s and owes one free re-pick', async (id, camp) => {
@@ -105,10 +110,39 @@ describe('HomeTerrainService — the starter tent', () => {
         expect(await service.load()).toBe(camp);
         expect(service.stale()).toBe(true);
         expect(patches).toEqual([]);
-        await service.settleStale();
+        await service.choose(camp);
         expect(patches).toEqual([{ terrain: camp }]);
         expect(await service.load()).toBe(camp);
         expect(service.stale()).toBe(false);
+    });
+
+    it('asks every save once which camp it wants, a new one and one that lives on a camp alike', async () => {
+        for (const saved of [undefined, 'cliff']) {
+            terrain = saved;
+            flags = {};
+            await service.load();
+            expect(await service.pickOwed(), String(saved)).toBe(true);
+            await service.choose('cliff');
+            expect(await service.pickOwed(), String(saved)).toBe(false);
+        }
+        expect(flags).toEqual({ [CAMP_PICKED_FLAG]: true });
+    });
+
+    it('has written the answer before the camp on screen can change', async () => {
+        await service.load();
+        const seen: string[] = [];
+        const save = TestBed.inject(SaveService);
+        vi.spyOn(save, 'setStoryFlag').mockImplementation(async () => { seen.push(service.terrain()); });
+        await service.choose('spring');
+        expect(seen).toEqual(['forest']);
+        expect(service.terrain()).toBe('spring');
+    });
+
+    it('moves the base even where the answer cannot be written: it is asked once more', async () => {
+        await service.load();
+        vi.spyOn(TestBed.inject(SaveService), 'setStoryFlag').mockRejectedValue(new Error('no write'));
+        expect(await service.choose('spring')).toBe('spring');
+        expect(await service.pickOwed()).toBe(true);
     });
 
     it('picking during the offer spends it on the pick', async () => {
@@ -117,9 +151,6 @@ describe('HomeTerrainService — the starter tent', () => {
         expect(service.stale()).toBe(true);
         expect(await service.choose('spring')).toBe('spring');
         expect(service.stale()).toBe(false);
-        expect(patches).toEqual([{ terrain: 'spring' }]);
-        // A settle that races in after the pick leaves the pick alone.
-        await service.settleStale();
         expect(patches).toEqual([{ terrain: 'spring' }]);
         expect(await service.load()).toBe('spring');
         expect(service.stale()).toBe(false);
@@ -221,6 +252,7 @@ describe('HomeTerrainService — the saved yard', () => {
                     useValue: {
                         getHome: async () => home,
                         updateHome: async (patch: Record<string, unknown>) => { patches.push(patch); home = { ...home, ...patch }; },
+                        setStoryFlag: async () => undefined,
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: () => {} } },

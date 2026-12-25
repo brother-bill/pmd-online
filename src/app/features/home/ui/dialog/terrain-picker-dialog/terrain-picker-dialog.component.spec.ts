@@ -7,6 +7,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../services/home-terrain.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { usePacks } from '../../../../../shared/config/pack-assets';
 import { CAMPS, CAMP_IDS } from '../../../../../shared/config/terrain-registry';
 import { campYardLimit } from '../../../../../shared/config/home/yard-plots.config';
 import { FRIEND_AREA_SLUGS } from '../../../../../shared/lib/camp-housing/camps.config';
@@ -30,6 +32,7 @@ function translated(locale: object, key: string): string {
 interface Options {
     price?: number;
     moved?: boolean;
+    welcome?: 'first' | 'again';
     canPay?: boolean;
     locale?: object;
     current?: BaseTerrainId;
@@ -41,6 +44,7 @@ interface Options {
 function configure({
     price = 0,
     moved,
+    welcome,
     canPay = true,
     locale,
     current = 'forest',
@@ -52,7 +56,7 @@ function configure({
     const close = vi.fn();
     TestBed.configureTestingModule({
         providers: [
-            { provide: DIALOG_DATA, useValue: { price, moved } },
+            { provide: DIALOG_DATA, useValue: { price, moved, welcome } },
             { provide: DialogRef, useValue: { close } },
             {
                 provide: TranslationService,
@@ -217,6 +221,56 @@ describe('a camp that holds a smaller yard (#6142)', () => {
     });
 });
 
+describe('the window every save meets once (owner 2026-12-25)', () => {
+    it('is free, and says what a later move costs', async () => {
+        const { component, choose, spendMoney } = setup({ welcome: 'first', price: 500, locale: EN });
+        expect(component.price).toBe(0);
+        expect(component.title).toBe(EN.story.home.terrain['title-welcome']);
+        expect(component.intro()).toBe(EN.story.home.terrain.intro.first);
+        expect(component.notice()).toBe(EN.story.home.terrain.later);
+        await component.pick(component.rows().find(row => row.id === 'cliff')!);
+        expect(spendMoney).not.toHaveBeenCalled();
+        expect(choose).toHaveBeenCalledExactlyOnceWith('cliff');
+    });
+
+    it('tells a player who already lives here that their home comes along', () => {
+        expect(setup({ welcome: 'again' }).component.intro()).toBe('story.home.terrain.intro.again');
+    });
+
+    it('names the price as the shop does', () => {
+        const { component } = setup({ welcome: 'first' });
+        expect(component.notice()).toContain(BALANCE.terrainRepickPrice.toLocaleString('en-US'));
+    });
+
+    it('takes the camp the base stands on as a pick', async () => {
+        const { fixture, choose, close } = await render({ welcome: 'again', current: 'cavestop' });
+        const here = document.activeElement as HTMLButtonElement;
+        expect(here.getAttribute('aria-current')).toBe('true');
+        expect(here.getAttribute('aria-disabled')).toBeNull();
+        here.click();
+        await settle(fixture);
+        expect(choose).toHaveBeenCalledExactlyOnceWith('cavestop');
+        expect(close).toHaveBeenCalledExactlyOnceWith('cavestop');
+    });
+
+    it('shows each camp in its season, and words alone where a picture does not load', async () => {
+        usePacks();
+        try {
+            const { fixture, host } = await render({ welcome: 'first' });
+            const pictures = () => Array.from(host.querySelectorAll<HTMLImageElement>('img.card-picture'));
+            const before = pictures().length;
+            expect(before).toBeGreaterThan(0);
+            expect(pictures()[0].src).toMatch(/season\/camps\/forest_(spring|summer|autumn|winter)\.webp$/);
+            expect(pictures().every(picture => picture.alt === '')).toBe(true);
+            pictures()[0].dispatchEvent(new Event('error'));
+            await settle(fixture);
+            expect(pictures()).toHaveLength(before - 1);
+        } finally {
+            usePacks(false);
+        }
+    });
+});
+
 describe('the terrain picker keyboard', () => {
     it('opens with the current ground focused, marked current and disabled', async () => {
         const { host } = await render({ current: 'cliff' });
@@ -320,7 +374,10 @@ describe('the terrain picker pick', () => {
 
 describe.each([['en', EN], ['es', ES], ['ja', JA]] as const)('the %s picker', (_language, locale) => {
     it('names the list and the free re-pick', () => {
-        for (const key of ['story.home.terrain.list', 'story.home.terrain.intro.moved']) {
+        for (const key of [
+            'story.home.terrain.list', 'story.home.terrain.intro.moved', 'story.home.terrain.title-welcome',
+            'story.home.terrain.intro.first', 'story.home.terrain.intro.again', 'story.home.terrain.later',
+        ]) {
             expect(translated(locale, key), key).not.toBe(key);
         }
         expect(translated(locale, 'story.home.terrain.intro.moved')).toContain('{{camp}}');

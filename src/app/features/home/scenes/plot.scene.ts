@@ -561,7 +561,9 @@ export class PlotScene extends DistrictScene {
     private narration?: object;
     private homeWelcome?: object;
     private rescueThanks?: object;
-    private groundOffer?: object;
+    private campAsk?: object;
+    /** The save whose camp window was closed without a pick, until the game is started again. */
+    private campAskPutOff?: number;
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly tutorialReward = inject(TutorialRewardService);
     private readonly battleSfx = inject(BattleSfxService);
@@ -1381,15 +1383,19 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * The first arrival's two scenes, in order: the family's thank-you while
+     * The camp window while a pick is owed (`maybeAskForCamp`), then the first
+     * arrival's two scenes, in order: the family's thank-you while
      * it is owed, then the Partner's welcome. The welcome waits for a
      * thank-you that did not finish, so the next arrival plays them in the
-     * same order again. After both, the free Change of Ground a save on an
-     * old ground is owed (`maybeOfferNewGround`), and last the planting
-     * guide for a save that has a watering can and has never seen it
+     * same order again. Last the planting guide for a save that has a watering can and has never seen it
      * (`maybeShowPlantingGuide`, #4607).
      */
     private async playHomeStory(stage: StagingTicket): Promise<void> {
+        const stays = await this.maybeAskForCamp(stage).catch((error: unknown) => {
+            this.crashReports.reportRejection('PlotScene.askForCamp')(error);
+            return true;
+        });
+        if (!stays) return;
         try {
             if (!(await this.maybeThankForRescue(stage))) return;
         } catch (error) {
@@ -1400,7 +1406,6 @@ export class PlotScene extends DistrictScene {
             if (error instanceof SceneLoadCancelled) return;
             this.crashReports.reportRejection('PlotScene.homeArrival')(error);
         });
-        await this.maybeOfferNewGround(stage).catch(this.crashReports.reportRejection('PlotScene.offerNewGround'));
         await this.maybeShowPlantingGuide(stage).catch(this.crashReports.reportRejection('PlotScene.plantingGuide'));
     }
 
@@ -1418,36 +1423,42 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * A save that still stands on a ground no longer offered — a friend area,
-     * from before only the four camps were (owner 2026-11-05) — arrives on
-     * the camp nearest it (`HomeTerrainService.stale`). Here, on the owner's
-     * own plot and after the arrival scenes, it is offered ONE free Change
-     * of Ground. Picking moves the base, and the yard watcher restages the
-     * plot on the new camp; leaving the picker writes the camp it is
-     * standing on. Either way the old ground is gone from the save, so the
-     * offer is never made twice. The yard layout is not touched by either
-     * (`HomeTerrainService.choose`).
+     * "Choose your camp": every save is asked once, free, which of the four
+     * camps it wants to live in (owner 2026-12-25), the first time its player
+     * stands on their own plot. Before the arrival scenes, so the tutorial's
+     * thank-you and the welcome play on the camp that was picked: picking
+     * another camp restages the plot on it, and that stage plays them.
+     *
+     * Closing the window picks nothing. It is asked again the next time the
+     * game is started, not on every walk home.
+     *
+     * Resolves false when the plot is about to be restaged, so this stage
+     * plays nothing more.
      */
-    private async maybeOfferNewGround(stage: StagingTicket): Promise<void> {
-        if (this.groundOffer) return;
+    private async maybeAskForCamp(stage: StagingTicket): Promise<boolean> {
+        if (this.campAsk) return false;
         const attempt = {};
-        this.groundOffer = attempt;
+        this.campAsk = attempt;
         try {
+            const generation = this.interactionDb.saveGeneration;
             // No picker in 2D-only mode (`View2dOnlyService.camp`): the camp is not customizable there.
-            const owned = () => this.groundOffer === attempt && this.stageOwns(stage) && !this.roomScene &&
-                !this.visits.readOnly() && !this.mapPreview.active() && !this.roomIn3d() && !this.view2d.camp();
-            if (!owned() || !this.terrains.stale()) return;
-            const data: TerrainPickerData = { moved: true };
+            const owned = () => this.campAsk === attempt && this.stageOwns(stage) && !this.roomScene &&
+                !this.visits.readOnly() && !this.mapPreview.active() && !this.roomIn3d() && !this.view2d.camp() &&
+                generation === this.interactionDb.saveGeneration;
+            if (!owned() || this.campAskPutOff === generation) return true;
+            if (!(await this.terrains.pickOwed())) return true;
+            const lived = await this.storyState.hasBeat(HOME_ARRIVAL_BEAT);
+            if (!owned()) return true;
+            const data: TerrainPickerData = { welcome: lived ? 'again' : 'first', moved: this.terrains.stale() };
             const ref = this.dialogService.open<TerrainPickerDialogComponent, TerrainPickerData, BaseTerrainId | undefined>(
                 TerrainPickerDialogComponent,
                 { data, backdropClass: 'cdk-overlay-transparent-backdrop' },
             );
-            await firstValueFrom(ref.closed, { defaultValue: undefined });
-            // The offer was made, so it is spent whether or not this stage
-            // still owns the plot: a no-op once a pick has landed.
-            if (this.terrains.stale()) await this.terrains.settleStale();
+            const picked = await firstValueFrom(ref.closed, { defaultValue: undefined });
+            if (!picked) this.campAskPutOff = generation;
+            return !picked || picked === this.terrain.id;
         } finally {
-            if (this.groundOffer === attempt) this.groundOffer = undefined;
+            if (this.campAsk === attempt) this.campAsk = undefined;
         }
     }
 

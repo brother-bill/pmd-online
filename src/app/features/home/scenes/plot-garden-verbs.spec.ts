@@ -338,7 +338,7 @@ describe('the roll\'s v2 lines', () => {
 });
 
 describe('the planting guide on arriving home (#4607)', () => {
-    function arrive(opts: { readOnly?: boolean; roomScene?: boolean; preview?: boolean; owns?: boolean; thanked?: boolean } = {}) {
+    function arrive(opts: { readOnly?: boolean; roomScene?: boolean; preview?: boolean; owns?: boolean; thanked?: boolean; stays?: boolean } = {}) {
         const maybeShow = vi.fn(async () => true);
         const order: string[] = [];
         const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
@@ -350,7 +350,7 @@ describe('the planting guide on arriving home (#4607)', () => {
             crashReports: { reportRejection: () => () => undefined },
             maybeThankForRescue: vi.fn(async () => { order.push('thanks'); return opts.thanked ?? true; }),
             maybeWelcomeHome: vi.fn(async () => { order.push('welcome'); }),
-            maybeOfferNewGround: vi.fn(async () => { order.push('ground'); }),
+            maybeAskForCamp: vi.fn(async () => { order.push('camp'); return opts.stays ?? true; }),
         });
         const story = () => Reflect.apply(Reflect.get(PlotScene.prototype, 'playHomeStory') as (stage: object) => Promise<void>, scene, [{ generation: 1, owner: 0 }]);
         return { story, maybeShow, order };
@@ -360,7 +360,13 @@ describe('the planting guide on arriving home (#4607)', () => {
         const a = arrive();
         await a.story();
         expect(a.maybeShow).toHaveBeenCalledOnce();
-        expect(a.order).toEqual(['thanks', 'welcome', 'ground', 'guide']);
+        expect(a.order).toEqual(['camp', 'thanks', 'welcome', 'guide']);
+    });
+
+    it('leaves the scenes to the new stage when another camp was picked', async () => {
+        const a = arrive({ stays: false });
+        await a.story();
+        expect(a.order).toEqual(['camp']);
     });
 
     it('never asks for a visitor, a room, a map preview or a stage that moved on', async () => {

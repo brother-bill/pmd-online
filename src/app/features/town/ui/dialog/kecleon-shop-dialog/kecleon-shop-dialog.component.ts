@@ -2672,7 +2672,11 @@ export class KecleonShopDialogComponent {
         this.terrainPickerOpen.set(true);
         try {
             const before = this.terrains.terrain();
-            const data: TerrainPickerData = { price: BALANCE.terrainRepickPrice };
+            // A player who closed the camp window without a pick still has the free one.
+            const data: TerrainPickerData = await this.terrains.pickOwed()
+                ? { welcome: 'again' }
+                : { price: BALANCE.terrainRepickPrice };
+            if (this.destroyRef.destroyed) return;
             const ref = this.dialogs.open<TerrainPickerDialogComponent, unknown>(
                 TerrainPickerDialogComponent,
                 { data, backdropClass: 'cdk-overlay-transparent-backdrop' },
