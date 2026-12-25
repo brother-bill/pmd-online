@@ -22,9 +22,11 @@ import {
 } from '../../../../core/services/database/database.schema';
 import { DatabaseService, type PmdRunState } from '../../../../core/services/database/database.service';
 import { validatedSaveStorage } from '../../../../core/services/database/save-validation';
+import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PendingGrantStore } from '../../../../core/services/grant/pending-grant.store';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { parkedRunItemsFlag, parkedRunMoneyFlag } from '../../../../core/services/save/suspended-runs';
+import { useBagLimits } from '../../../../../testing/bag-limits-switch';
 import { DungeonScene } from '../../../dungeon/scenes/dungeon.scene';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
@@ -354,6 +356,39 @@ describe("a parked run's bag comes home once", () => {
         await h.returnUnresumable(state);
         expect(await h.goods()).toEqual({ bag: {}, storage: {} });
         expect((await h.grants.queued()).map(grant => [grant.itemId, grant.qty])).toEqual([['oran_berry', qty]]);
+    });
+
+    describe('with bag limits on (doc 104 §7)', () => {
+        useBagLimits(true);
+
+        it('one item divides between the bag and storage, and a stop between the two loses nothing', async () => {
+            const h = await harness();
+            const state = await h.park(7, FOUND, [{ itemKey: 'reviver_seed', count: 15 }]);
+            const { pmdStorage } = await h.db.collections();
+            const stopped = new Error('write refused');
+            const refuse = vi.spyOn(pmdStorage, 'insert').mockRejectedValueOnce(stopped);
+            await expect(h.returnUnresumable(state)).rejects.toBe(stopped);
+            refuse.mockRestore();
+            expect(await h.goods()).toEqual({ bag: { reviver_seed: 10 }, storage: {} });
+
+            await h.returnUnresumable(state);
+            expect(await h.goods()).toEqual({ bag: { reviver_seed: 10 }, storage: { reviver_seed: 5 } });
+            expect(await h.receipts()).toEqual([]);
+        });
+
+        it('a grant, a purchase and a haul divide the same way on the real schemas', async () => {
+            const h = await harness();
+            const grants = TestBed.inject(ItemGrantService);
+            expect(await grants.grant({ id: 'g', itemId: 'reviver_seed', qty: 15 })).toBe('storage');
+            expect(await h.save.deliverToBag('oran_berry', 25)).toEqual({ toBag: 20, toStorage: 5, locked: 0 });
+            await h.save.returnLootToBag([{ itemId: 'escape_orb', qty: 4, stickyQty: 1 }], 'tiny-woods:7');
+            expect(await h.goods()).toEqual({
+                bag: { reviver_seed: 10, oran_berry: 20, escape_orb: 3 },
+                storage: { reviver_seed: 5, oran_berry: 5, escape_orb: 1 },
+            });
+            expect(await h.receipts()).toEqual([]);
+            expect(await h.grants.queued()).toEqual([]);
+        });
     });
 
     it('banks past the storage limit into the locked bin, once', async () => {

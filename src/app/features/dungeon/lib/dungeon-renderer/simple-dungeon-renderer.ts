@@ -40,6 +40,24 @@ export class SimpleDungeonRenderer {
         return this.drawnFrom;
     }
 
+    /**
+     * Every drawn cell, with the still frame it shows and whether it is open
+     * floor: what a recolored copy of the floor is painted from
+     * (`arena-paint.ts`).
+     */
+    drawnCells(): { x: number; y: number; floor: boolean; frame: Phaser.Textures.Frame }[] {
+        return [...this.tiles].map(([key, { base }]) => {
+            const [x, y] = key.split(',').map(Number);
+            const terrain = this.drawnFrom?.[x]?.[y]?.terrain_flags.terrain_type;
+            return { x, y, floor: terrain === TerrainType.TERRAIN_NORMAL, frame: base.frame };
+        });
+    }
+
+    /** Lay `picture` over the tiles and under everything that stands on them. It goes with the renderer. */
+    layOver(picture: Phaser.GameObjects.Image): void {
+        this.container.add(picture);
+    }
+
     constructor(scene: Scene, width: number, height: number, mapName: string, atlasKey?: string) {
         // <-- NEW param
         this.width = width;

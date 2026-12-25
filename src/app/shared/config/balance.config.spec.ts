@@ -157,6 +157,12 @@ describe('balance.config', () => {
             );
         });
 
+        it('puts a boss body\'s own factor on the boss scalar, and on no other', () => {
+            expect(applyEnemyDamageTuning(100, { range: 'front-1', isBoss: true, bossDamageScale: 0.5 })).toBe(Math.round(100 * BALANCE.bossDamageScalar * 0.5));
+            expect(applyEnemyDamageTuning(100, { range: 'front-1', isBoss: true })).toBe(Math.round(100 * BALANCE.bossDamageScalar));
+            expect(applyEnemyDamageTuning(100, { range: 'front-1', bossDamageScale: 0.5 })).toBe(Math.round(100 * enemyDamageScalarFor(1)));
+        });
+
         it('reads the regular enemy scalar off the attacker level (enemyDamageScalarByLevel)', () => {
             const rows = BALANCE.enemyDamageScalarByLevel;
             // Absent level reads as the first row, the opening dungeons' one.

@@ -96,3 +96,43 @@ describe('DungeonPlayer under a turned view', () => {
         expect(reads.readRawDirection()).toEqual({ dx: 0, dy: 0 });
     });
 });
+
+describe('DungeonPlayer\'s Face grid look', () => {
+    function gridPlayer(rotationLocked: boolean) {
+        const lines: number[][] = [];
+        const styles: number[][] = [];
+        const grid = {
+            clear: () => { lines.length = 0; return grid; },
+            lineStyle: (...style: number[]) => styles.push(style),
+            lineBetween: (...line: number[]) => lines.push(line),
+            beginPath: () => undefined, moveTo: () => undefined, lineTo: () => undefined, strokePath: () => undefined,
+        };
+        const player = Object.assign(Object.create(DungeonPlayer.prototype) as object, {
+            gridLook: null, rotationLocked, rotationGrid: grid, TILE_SIZE: 24,
+        }) as unknown as DungeonPlayer;
+        return { player, lines, styles };
+    }
+    const LOOK = { color: 0xffffff, alpha: 0.35, tiles: { left: 4, top: 3, right: 5, bottom: 3 } };
+
+    it('rules only the look\'s tiles, in its color, and goes back to the usual grid', () => {
+        const { player, lines, styles } = gridPlayer(true);
+        player.setRotationGridLook(LOOK);
+        expect(styles).toEqual([[1, 0xffffff, 0.35]]);
+        // Two tiles by one: three uprights and two across.
+        expect(lines).toEqual([
+            [96, 72, 96, 96], [120, 72, 120, 96], [144, 72, 144, 96],
+            [96, 72, 144, 72], [96, 96, 144, 96],
+        ]);
+        player.setRotationGridLook(LOOK);
+        expect(styles).toHaveLength(1);
+        player.setRotationGridLook(null);
+        expect(styles[1]).toEqual([1, 0xff0000, 0.2]);
+        expect(lines).toEqual([]);
+    });
+
+    it('draws nothing while no Face hold is up', () => {
+        const { player, styles } = gridPlayer(false);
+        player.setRotationGridLook(LOOK);
+        expect(styles).toEqual([]);
+    });
+});

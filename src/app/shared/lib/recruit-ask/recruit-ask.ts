@@ -8,8 +8,8 @@ export interface ShinyCoat {
 }
 
 /**
- * A beaten shiny whose question ("wants to join") has no answer yet, as the
- * parked run keeps it (`PmdRunState.recruitAsks`): who asks, as it stood when
+ * A beaten shiny, or a mini boss of the Pit (`PIT_MINI_BOSS_DRAW`), whose
+ * question ("wants to join") has no answer yet, as the parked run keeps it (`PmdRunState.recruitAsks`): who asks, as it stood when
  * it fell, and the tile it fell on. Written in the same write that marks the
  * shiny as knocked out, and taken off once the player has answered, so a
  * page that closes in between asks again on the resume.
@@ -23,6 +23,13 @@ export interface PmdRecruitAsk extends ShinyCoat {
     /** A wild Spinda's spot seed: the recruit keeps its spots. */
     spotSeed?: number;
 }
+
+/**
+ * The `draw` that names the Pit's mini boss of a floor (doc 103 §2.3), whose
+ * coat is no draw of the floor's: the highest a parked row holds, which no
+ * floor's own spawns reach. Its question is any boss's, in either coat.
+ */
+export const PIT_MINI_BOSS_DRAW = 100000;
 
 /** The most open questions a parked row holds (`pmdRunStateSchema.recruitAsks`). */
 export const RUN_RECRUIT_ASKS_MAX = 16;

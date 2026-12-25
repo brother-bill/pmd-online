@@ -14,6 +14,7 @@ import { renderScaleOf } from './device-pixel-canvas';
 import { claimHudClearance } from './hud-clearance';
 import { inkCentredTop, textInkRows } from './ink-bounds';
 import type { RenderScale } from './device-pixel-canvas';
+import { turnTo } from '../pokemon-sprite/view-turn';
 import { isCanvasRenderer } from '../rendering/canvas-renderer';
 import {
     bubbleShift,
@@ -271,7 +272,8 @@ export interface SpeechBubbleMetrics {
 }
 
 export interface SpeechBubble {
-    setPosition(x: number, y: number): void;
+    /** `rotation` stands the bubble upright under a turned view; absent, it is straight. */
+    setPosition(x: number, y: number, rotation?: number): void;
     /**
      * The frame's size above the tail tip, tail included, in world px — the
      * box grows UP from the anchor, so this is everything it covers.
@@ -587,7 +589,7 @@ export function createSpeechBubble(
     });
     container.once?.('destroy', releaseClearance);
     return {
-        setPosition(x: number, y: number): void {
+        setPosition(x: number, y: number, rotation = 0): void {
             if (destroyed) return;
             camera = liveCamera(scene, zoom);
             const nextSizing = sizingFor(camera);
@@ -606,7 +608,8 @@ export function createSpeechBubble(
                 // readouts, kept current for `metrics()`.
                 sizing = nextSizing;
             }
-            const shift = shiftFor(x, camera.view);
+            // The slide is along the board's x, which a turned view does not run along.
+            const shift = rotation ? 0 : shiftFor(x, camera.view);
             if (shift !== shiftUnits) {
                 shiftUnits = shift;
                 layout();
@@ -614,6 +617,7 @@ export function createSpeechBubble(
             // Where the renderer draws the followed sprite: its own x — (4)
             position = { x, y };
             container.setPosition(position.x, position.y);
+            turnTo(container, rotation);
         },
         extent(): { width: number; height: number } {
             return { width: boxW(), height: TAIL_HEIGHT * sizing.unit + boxH() };

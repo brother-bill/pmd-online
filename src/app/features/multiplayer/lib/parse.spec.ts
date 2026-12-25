@@ -959,6 +959,13 @@ describe('parse gate — runStart', () => {
         }
     });
 
+    it('passes that the Pit floor\'s mini boss is down, a real true or nothing (doc 103 §6)', () => {
+        const parse = (miniBossDown?: unknown) => parseRunStart({ dungeonId: 'the-pit', runSeed: 1, floor: 10, ...(miniBossDown === undefined ? {} : { miniBossDown }) });
+        expect(parse(true)?.miniBossDown).toBe(true);
+        for (const silent of [undefined, false]) expect(parse(silent)).not.toHaveProperty('miniBossDown');
+        for (const bad of ['yes', 1, null]) expect(parse(bad)).toBeNull();
+    });
+
     it('passes what a resumed run took on its floor, whole or not at all (owner 2026-12-23)', () => {
         const parse = (floorTaken: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, floor: 3, floorTaken });
         const taken = { lootedTiles: ['4,7', 'shelf:0', 'room@3,3'], trapUses: { '9,3': 2 } };

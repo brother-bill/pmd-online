@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
+import type { OverheadPoint } from './chat/bubble-anchor';
 
 /**
  * The co-op turn clock over a player's sprite (owner report 2026-09-30:
@@ -83,7 +84,8 @@ export class TurnClockAnnouncer {
 
 /** The slice of a speech bubble the layer drives. */
 export interface TurnClockBubble {
-    setPosition(x: number, y: number): void;
+    /** `rotation` only under a turned view (`OverheadPoint`). */
+    setPosition(x: number, y: number, rotation?: number): void;
     destroy(): void;
 }
 
@@ -103,7 +105,7 @@ export class TurnClockLayer {
      */
     sync(
         views: readonly { key: string; seconds: number }[],
-        anchor: (key: string) => { x: number; y: number } | null,
+        anchor: (key: string) => OverheadPoint | null,
     ): void {
         const wanted = new Set<string>();
         for (const view of views) {
@@ -120,7 +122,8 @@ export class TurnClockLayer {
                 clock = { bubble: this.createBubble(label), label };
                 this.clocks.set(view.key, clock);
             }
-            clock.bubble.setPosition(at.x, at.y);
+            if (at.rotation) clock.bubble.setPosition(at.x, at.y, at.rotation);
+            else clock.bubble.setPosition(at.x, at.y);
         }
         for (const [key, clock] of this.clocks) {
             if (wanted.has(key)) continue;

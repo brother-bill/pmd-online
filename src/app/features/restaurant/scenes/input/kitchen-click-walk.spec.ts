@@ -299,6 +299,65 @@ describe('KitchenClickWalk on the real machine', () => {
     });
 });
 
+/**
+ * A slow device: the scene steers once every `frameTicks` machine ticks, and
+ * the chef holds the last direction in between. A stop out of reach walks the
+ * rest, twice at most, as `KitchenClickControl.settle` does. Ticks until the
+ * chef stands in reach of the station, or -1.
+ */
+function walkOnSlowFrames(s0: KitchenState, cell: number, frameTicks: number, sprint: boolean): number {
+    let s = s0;
+    let q = 0;
+    let ticks = 0;
+    const grid = gridOf(s);
+    const send = (i: KitchenIntent) => {
+        s = stepKitchen(s, [{ c: 0, q: ++q, i }]);
+        ticks += 1;
+    };
+    for (let tries = 0; tries <= 2; tries++) {
+        const clicks = new KitchenClickWalk();
+        if (!clicks.start(grid, s.chefs[0], { kind: 'station', cell })) return -1;
+        for (let frame = 0; frame < 120; frame++) {
+            const step = clicks.steer(s.chefs[0], slack(sprint), ticks * 50);
+            const d = step?.kind === 'walk' ? step.dir : 0;
+            send({ kind: 'mv', d, x: 0, y: 0, ...(sprint && d !== 0 ? { r: 1 as const } : {}) });
+            if (step?.kind !== 'walk') break;
+            for (let t = 1; t < frameTicks; t++) {
+                s = stepKitchen(s, []);
+                ticks += 1;
+            }
+        }
+        if (cellChebyshev(grid, chefCell(grid, s.chefs[0]), cell) <= BALANCE.restaurant.reachCells) return ticks;
+    }
+    return -1;
+}
+
+describe('KitchenClickWalk on a slow device', () => {
+    // batch 77's browser run, 2026-12-24: a six-cell walk took half a minute,
+    // the chef stepping over each corner and turning back for it.
+    it.each([2, 3, 4])('one frame every %i ticks still reaches every station, without pacing back and forth', frameTicks => {
+        const failed: string[] = [];
+        for (const blueprint of BLUEPRINTS) {
+            const base = kitchen(blueprint.id);
+            const grid = gridOf(base);
+            const s0 = { ...base, customers: [], orders: [] };
+            for (const spawn of grid.chefSpawns.slice(0, 2)) {
+                for (const station of grid.stations) {
+                    const plan = planKitchenWalk(grid, spawn, { kind: 'station', cell: station.c });
+                    if (!plan) continue;
+                    for (const sprint of [false, true]) {
+                        const ticks = walkOnSlowFrames(stand(s0, spawn), station.c, frameTicks, sprint);
+                        // A cell is two ticks at a walk; the rest is frames and turns.
+                        const limit = plan.cells.length * 6 + frameTicks * 12;
+                        if (ticks < 0 || ticks > limit) failed.push(`${blueprint.id} ${spawn} → ${station.kind} ${station.c}, sprint ${sprint}: ${ticks} of ${limit}`);
+                    }
+                }
+            }
+        }
+        expect(failed).toEqual([]);
+    });
+});
+
 describe('KitchenPointer → KitchenInputMachine (a click presses as a key would)', () => {
     const idle = { interactKeyPresses: 0, interactPad: false, workKey: false, workPad: false, captured: false };
 

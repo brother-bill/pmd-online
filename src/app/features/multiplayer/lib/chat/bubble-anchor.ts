@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { standingAt } from '../../../../shared/lib/pokemon-sprite/view-turn';
 
 /**
  * Where a chat bubble's tail tip goes over a speaking Pokémon (doc 23 §2):
@@ -83,7 +84,16 @@ export interface BubbleAnchorSprite {
     height: number;
     displayOriginY: number;
     scaleY: number;
+    /** Not 0 while the body stands upright under a turned view (`view-turn.ts`). */
+    rotation?: number;
     texture?: MeasurableTexture | null;
+}
+
+/** A place over a body's head, and the turn that stands what goes there upright (absent on a straight view). */
+export interface OverheadPoint {
+    x: number;
+    y: number;
+    rotation?: number;
 }
 
 /** RGBA pixels of one whole source image, row 0 at the top. */
@@ -110,13 +120,20 @@ const drawnTops = new WeakMap<object, number | null>();
 export function chatBubbleAnchor(
     sprite: BubbleAnchorSprite,
     readAlpha: ReadAlpha = readCanvasAlpha,
-): { x: number; y: number } {
+): OverheadPoint {
     const aboveCentre = drawnTopAboveCentre(sprite.texture, readAlpha) ?? sprite.height / 2;
     // Row of the drawn top inside the displayed frame, then up to it from
     // the sprite's origin (which is not always the frame centre).
     const topRow = sprite.height / 2 - aboveCentre;
     const rise = Math.round((sprite.displayOriginY - topRow) * sprite.scaleY);
-    return { x: sprite.x, y: sprite.y - rise - BALANCE.chatBubbleHeadGapPx };
+    return raisedPoint(sprite, rise + BALANCE.chatBubbleHeadGapPx);
+}
+
+/** `rise` px over `point`, up the way a body there stands. */
+export function raisedPoint(point: OverheadPoint, rise: number): OverheadPoint {
+    const { rotation } = point;
+    if (!rotation) return { x: point.x, y: point.y - rise };
+    return { ...standingAt(point, rotation, 0, -rise), rotation };
 }
 
 /**

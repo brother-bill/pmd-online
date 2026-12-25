@@ -728,11 +728,11 @@ None today.
 | Take Down | ✓ | recoil-drain | recoil eos, range eos | L192 E43 TM | Aerodactyl, Aggron, Altaria +74; boss: Cobalion, Glastrier +3 |   |   | same |
 | Take Heart |  |   |   | L2 |   |   |   |   |
 | Tar Shot |  | stat-stages | stages rule, range override | L2 |   |   |   |   |
-| Taunt | ✓ | status-chance | range eos | L96 TM | Absol, Axew, Clobbopus +29; boss: Deoxys-Attack, Deoxys-Defense +1 | Axew, Chimchar, Meowth |   | same |
+| Taunt | ✓ | status-chance | range eos | L96 TM | Absol, Axew, Clobbopus +29 | Axew, Chimchar, Meowth |   | same |
 | Tearful Look |  | stat-stages | stages rule | L15 E6 | Drizzile, Wishiwashi |   |   | same |
 | Techno Blast |  |   | range eos | L5 |   |   | KO 53% HP | same |
 | Teeter Dance | ✓ | status-chance, range | range eos | L19 E6 | Bounsweet, Mime Jr., Mr. Mime +3 |   | wall room | same |
-| Teleport | ✓ |   | accuracy eos, range eos | L23 E2 | Abra, Elgyem, Gallade +1; boss: Deoxys-Attack, Deoxys-Defense +1 |   |   | same |
+| Teleport | ✓ |   | accuracy eos, range eos | L23 E2 | Abra, Elgyem, Gallade +1 |   |   | same |
 | Temper Flare |  | fixed-damage | damage rule override | TM |   |   |   |   |
 | Tera Blast |  |   |   | TM |   |   |   |   |
 | Tera Starstorm |  |   |   | L3 | boss: Terapagos |   | KO 53% HP | same |

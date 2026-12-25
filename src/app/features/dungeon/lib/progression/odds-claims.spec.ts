@@ -376,8 +376,8 @@ describe('boss recruitment (doc 03 §2, boss-floor.ts maybeRecruitBoss)', () => 
         expect(gate).toBeGreaterThan(owned);
         expect(offer).toBeGreaterThan(gate);
         // The roster cap is asked per offer, before the question
-        const asked = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'private async offerBoss('));
-        expect(asked.indexOf('if (!(await this.host.saveService.canAddToRoster()))')).toBeGreaterThan(-1);
+        const asked = flat(source('features/dungeon/scenes/boss-recruit-offer.ts'));
+        expect(asked.indexOf('if (!(await host.saveService.canAddToRoster()))')).toBeGreaterThan(-1);
         expect(asked.indexOf('dialogService.confirm(')).toBeGreaterThan(asked.indexOf('canAddToRoster()'));
         expect(bossOfferOpen({ owned: true, inParty: false })).toBe(true);
         expect(bossOfferOpen({ owned: true, inParty: true })).toBe(false);
@@ -387,8 +387,10 @@ describe('boss recruitment (doc 03 §2, boss-floor.ts maybeRecruitBoss)', () => 
         expect(BALANCE.dungeonBossLevelOffset).toBe(5);
         expect(bossLevel(dungeonLevel(10))).toBe(dungeonLevel(10) + 5);
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'private async offerBoss('));
-        expect(recruit).toContain('const level = this.host.run.bossLevel();');
-        expect(recruit).toContain('this.payBossOnce(() => this.host.saveService.addToRoster(def.boss.species, level, { moves, isBossRecruit: true, ...(shiny ? { shiny: true } : {}), origin: \'boss\', }), member);');
+        expect(recruit).toContain('level: this.host.run.bossLevel(), shiny, once: handOver => this.payBossOnce(handOver, member),');
+        expect(flat(source('features/dungeon/scenes/boss-recruit-offer.ts'))).toContain(
+            'boss.once(() => host.saveService.addToRoster(species, level, { moves, isBossRecruit: true, ...(shiny ? { shiny: true } : {}), ...boss.joinsAs, origin: \'boss\', }));',
+        );
     });
 });
 
@@ -524,7 +526,7 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
     it('a beaten shiny boss always asks and joins shiny (wiki SHINY_TABLE, #5810), and Pit wilds never join', () => {
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
         expect(recruit).toContain('if (!shiny && bossRecruitRoll(this.host.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;');
-        expect(flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'private async offerBoss('))).toContain('...(shiny ? { shiny: true } : {}),');
+        expect(flat(source('features/dungeon/scenes/boss-recruit-offer.ts'))).toContain('...(shiny ? { shiny: true } : {}),');
         // The coat it reads is the one the arena stood the guardian up in
         expect(recruit).toContain('const shiny = this.guardianShiny;');
         expect(flat(source('features/dungeon/scenes/boss-floor.ts'))).toContain('if (!isSwarm && i === 0) this.shinySlots = bossShiny ? [0] : [];');

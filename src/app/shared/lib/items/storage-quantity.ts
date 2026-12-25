@@ -1,4 +1,4 @@
-import { rowSlotsUsed, stackCapFor, type SlotRow } from './item-stacking';
+import { bagSlotDepth, limitRoomBeside, rowSlotsUsed, type SlotRow } from './item-stacking';
 
 /**
  * The arithmetic behind Kangaskhan's quantity picker and the whole-bag
@@ -9,7 +9,8 @@ import { rowSlotsUsed, stackCapFor, type SlotRow } from './item-stacking';
 
 /**
  * How many more of an item the bag can take under `cap` slots: the room in
- * its partial CLEAN stack, plus a full stack per free slot. The inverse of
+ * its partial CLEAN stack, plus a full stack per free slot, and never past the
+ * item's own limit when bag limits are on (doc 103). The inverse of
  * `rowsFit` — every qty up to this answer fits, and one more does not — so
  * the picker can never offer a withdrawal `addToBag` then refuses.
  */
@@ -20,9 +21,11 @@ export function bagRoomFor(rows: readonly SlotRow[], itemId: string, cap: number
     if (used > cap) return 0;
     const row = rows.find(r => r.itemId === itemId);
     const clean = row ? Math.max(0, row.qty - (row.stickyQty ?? 0)) : 0;
-    const stackCap = stackCapFor(itemId);
+    const stackCap = bagSlotDepth(itemId);
     const roomInPartial = clean % stackCap === 0 ? 0 : stackCap - (clean % stackCap);
-    return roomInPartial + (cap - used) * stackCap;
+    // A limited item's slot has no depth, and no free slots times Infinity is NaN
+    const roomInNew = cap > used ? (cap - used) * stackCap : 0;
+    return Math.min(roomInPartial + roomInNew, limitRoomBeside(itemId, row?.qty ?? 0));
 }
 
 /**

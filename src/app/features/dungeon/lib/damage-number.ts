@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { addWorldText, worldTextRasterOf } from '../../../shared/lib/canvas-text/canvas-text';
 import { makeWorldTextReadable, readableGrowth } from '../../../shared/lib/canvas-text/screen-text-size';
+import { standingAt, turnTo } from '../../../shared/lib/pokemon-sprite/view-turn';
 
 /**
  * The floating damage number (doc 07 UX): "-X" pops in over the hit body,
@@ -141,6 +142,12 @@ export interface DamageNumberFloat {
     crit?: boolean;
     /** No pop and no drift: it appears, holds and fades in place. */
     reducedMotion?: boolean;
+    /**
+     * Stand the number upright over `pivot` (the hit body's tile) under a
+     * turned view (`view-turn.ts`): `rotation` is read every frame, since
+     * the view may turn while it floats.
+     */
+    stand?: { readonly pivot: { readonly x: number; readonly y: number }; rotation(): number };
 }
 
 /**
@@ -163,12 +170,20 @@ export function floatDamageNumber(
     const y = baseY - stacked * DAMAGE_NUMBER.stackPx * growth;
     const size = opts.crit ? DAMAGE_NUMBER.critScale : 1;
     const still = !!opts.reducedMotion;
+    const x = label.x;
     const draw = (progress: number): void => {
         const t = progress * DAMAGE_NUMBER.durationMs;
         setSizeMultiplier(label, size * (still ? 1 : damageNumberPop(t)));
         // Cubic out: quick off the body, settling as it fades.
         const lift = still ? 0 : 1 - (1 - progress) ** 3;
-        label.y = Math.round(y - DAMAGE_NUMBER.risePx * growth * lift);
+        const drawnY = Math.round(y - DAMAGE_NUMBER.risePx * growth * lift);
+        const rotation = opts.stand?.rotation() ?? 0;
+        if (opts.stand && (rotation || label.rotation)) {
+            const { pivot } = opts.stand;
+            const at = standingAt(pivot, rotation, x - pivot.x, drawnY - pivot.y);
+            label.setPosition(at.x, at.y);
+            turnTo(label, rotation);
+        } else label.y = drawnY;
         label.setAlpha(damageNumberAlpha(progress));
     };
     draw(0);

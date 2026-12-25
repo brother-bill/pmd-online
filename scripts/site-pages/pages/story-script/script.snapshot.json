@@ -3441,7 +3441,7 @@
             {"kind":"condition","depth":0,"text":"Rascal-report = report"},
             {"kind":"line","depth":1,"speaker":"Magnemite","key":"story.act3.oath.report.1"}
         ]},
-        {"id": "act3-giratina", "title": "Giratina", "where": "World Abyss boss floor (A3-4d, key scene; yveltal-question). The fight is on Giratina's inverted arena: its colors turned negative, the view turned 90° at two thirds of Giratina's HP and 180° at one third and back on the last hit (the keys turn with it), a door and three paper lanterns hanging in the walls' dark (inverted-arena.config.ts). Under Reduce motion only the colors change. The kite, the teapot and the swing are only in the lines.", "rows": [
+        {"id": "act3-giratina", "title": "Giratina", "where": "World Abyss boss floor (A3-4d, key scene; yveltal-question). The fight is on Giratina's inverted arena: a violet floor in dark inverted walls, the fighters in their own colors, the view turned 90° at two thirds of Giratina's HP and 180° at one third and back on the last hit (the keys turn with it, the fighters stay upright), a door and three paper lanterns hanging in the walls' dark (inverted-arena.config.ts). Under Reduce motion only the colors change. The kite, the teapot and the swing are only in the lines.", "rows": [
             {"kind":"direction","depth":0,"text":"Giratina arrives (solemn)."},
             {"kind":"direction","depth":0,"text":"Black screen, the inverted-world painting in it."},
             {"kind":"direction","depth":0,"text":"Giratina appears in the painting."},

@@ -8,6 +8,7 @@ vi.mock('phaser', async () =>
 );
 
 import { TerrainType } from '../../../../shared/lib/floor-generator';
+import { bagLimitFor } from '../../../../shared/config/bag-limits.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     BAZAAR_STALLS,
@@ -24,6 +25,7 @@ import type { BazaarParty, BazaarPartyPp } from '../secret-bazaar';
 import { DungeonStateManager } from '../dungeon-state';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { resetGameplayRng } from '../../../../shared/lib/util/rng';
+import { useBagLimits } from '../../../../../testing/bag-limits-switch';
 import { logTexts } from '../../../../../testing/log-text';
 import { TestBed } from '@angular/core/testing';
 import { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
@@ -401,6 +403,7 @@ describe('applyBazaarOffer — buying it', () => {
                 slot.count -= count;
                 return { itemKey: slot.itemKey, count };
             }),
+            hasRoomForSwap: () => true,
             restoreBelly: vi.fn(),
             /** The real store's per-floor ledger of rows Ursaring has sold. */
             sold,
@@ -597,6 +600,74 @@ describe('applyBazaarOffer — buying it', () => {
         expect(inventory[0].count).toBe(1);
         // Named in the log, so a player can see what the gamble paid
         expect(logTexts(result.messages).join(' ')).toContain(getItemDef(expected!)!.name);
+    });
+
+    // The real run store: a full bag is its slot rules, which the harness fakes.
+    describe.each([false, true])("Swalot's swap never destroys an item (bag limits %s)", limitsOn => {
+        useBagLimits(limitsOn);
+        const back = bazaarTradeReturn(SEED, 'oran_berry', 1)!;
+        const FILLER = { itemKey: 'power_band', count: 1 };
+
+        function swapFirstSlot(bag: { itemKey: string; count: number; sticky?: boolean }[], bagCap = bag.length) {
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({});
+            const store = TestBed.inject(DungeonTurnStore);
+            store.startDungeon();
+            store.setBagCap(bagCap);
+            for (const { itemKey, count, sticky } of bag) {
+                expect(store.addInventoryStack(itemKey, count, sticky)).toBe(true);
+            }
+            const before = store.inventory();
+            const result = applyBazaarOffer('trade', 'swap:0', store, harness().party, SEED, DL);
+            return { result, before, after: store.inventory() };
+        }
+
+        it('refuses one off a stack in a full bag, with the bag untouched', () => {
+            const { result, before, after } = swapFirstSlot([{ itemKey: 'oran_berry', count: 5 }, FILLER]);
+            expect(result.ok).toBe(false);
+            expect(logTexts(result.messages)).toEqual(['Swalot turns his head away.']);
+            expect(after).toEqual(before);
+        });
+
+        it('refuses when the only pile of the return is stuck: nothing joins it', () => {
+            const { result, before, after } = swapFirstSlot([
+                { itemKey: 'oran_berry', count: 5 },
+                { itemKey: back, count: 1, sticky: true },
+            ]);
+            expect(result.ok).toBe(false);
+            expect(after).toEqual(before);
+        });
+
+        it('takes the last of a pile in a full bag: it empties the slot', () => {
+            const { result, after } = swapFirstSlot([{ itemKey: 'oran_berry', count: 1 }, FILLER]);
+            expect(result.ok).toBe(true);
+            expect(after).toEqual([FILLER, { itemKey: back, count: 1 }]);
+        });
+
+        it('takes one off a stack in a full bag when the return joins a pile', () => {
+            const { result, after } = swapFirstSlot([
+                { itemKey: 'oran_berry', count: 5 },
+                { itemKey: back, count: 1 },
+            ]);
+            expect(result.ok).toBe(true);
+            expect(after).toEqual([{ itemKey: 'oran_berry', count: 4 }, { itemKey: back, count: 2 }]);
+        });
+
+        it('refuses a return at its bag limit, even with slots free', () => {
+            const limit = bagLimitFor(back)!;
+            const { result, before, after } = swapFirstSlot([
+                { itemKey: 'oran_berry', count: 5 },
+                { itemKey: back, count: limit },
+            ], 10);
+            expect(result.ok).toBe(!limitsOn);
+            if (limitsOn) expect(after).toEqual(before);
+        });
+
+        it('takes one off a stack when a slot is free', () => {
+            const { result, after } = swapFirstSlot([{ itemKey: 'oran_berry', count: 5 }], 2);
+            expect(result.ok).toBe(true);
+            expect(after).toEqual([{ itemKey: 'oran_berry', count: 4 }, { itemKey: back, count: 1 }]);
+        });
     });
 
     it('will not take a stuck pile, however the id arrives', () => {

@@ -7,6 +7,7 @@ import type { SheetLoaderService } from '../../../../core/services/sheet-loader/
 import type { EntityStatus } from '../turn-system/entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import { STATUS_META } from '../turn-system/status-engine';
+import { standingAt, turnTo } from '../../../../shared/lib/pokemon-sprite/view-turn';
 import { badgeSheets } from './badge-sheets';
 import {
     AGGRO_MARKER_ICONS,
@@ -86,7 +87,10 @@ export type BadgeAnchor = Pick<
     Phaser.GameObjects.Sprite,
     'x' | 'y' | 'alpha' | 'depth' | 'scene' | 'visible' |
     'height' | 'displayOriginY' | 'scaleY' | 'texture'
->;
+> & {
+    /** Not 0 while the body stands upright under a turned view (`view-turn.ts`). */
+    readonly rotation?: number;
+};
 
 export interface StatusBadgeRigOptions {
     /** Presence-fed ghosts announce applications from ordered events. */
@@ -402,14 +406,19 @@ export class StatusBadgeRig {
         // and a target that steps away should leave its arrow behind.
         this.loose.add(sprite);
         const head = this.head();
-        sprite.setPosition(head.x + this.slotOffset(index, count), head.y);
+        const turn = this.turn;
+        const from = standingAt(head, turn, this.slotOffset(index, count), 0);
+        sprite.setPosition(from.x, from.y);
+        turnTo(sprite, turn);
+        const to = standingAt(from, turn, 0, this.reducedMotion ? 0 : -BALANCE.statStageArrowRisePx);
 
         const anim = this.anim(key, BALANCE.statusBadgeFlashFps, 0);
         if (anim && !this.reducedMotion) sprite.play(anim);
 
         this.scene.tweens.add({
             targets: sprite,
-            y: head.y - (this.reducedMotion ? 0 : BALANCE.statStageArrowRisePx),
+            ...(turn ? { x: to.x } : {}),
+            y: to.y,
             alpha: 0,
             duration: BALANCE.statStageArrowMs,
             onComplete: () => {
@@ -472,19 +481,27 @@ export class StatusBadgeRig {
         stack.show(this, height, rowVisible);
         const row = rowVisible ? stack.position(this) : head;
         this.badges.forEach((badge, index) => {
-            const x = badge.flashing ? row.x : row.x + this.slotOffset(index, count);
-            badge.sprite.setPosition(Math.round(x), Math.round(row.y));
+            const at = standingAt(row, this.turn, badge.flashing ? 0 : this.slotOffset(index, count), 0);
+            badge.sprite.setPosition(Math.round(at.x), Math.round(at.y));
+            turnTo(badge.sprite, this.turn);
             badge.sprite.setAlpha(this.anchor.alpha);
             badge.sprite.setVisible(visible);
         });
         for (const sprite of this.glued) {
             sprite.setPosition(head.x, head.y);
+            turnTo(sprite, this.turn);
             sprite.setVisible(this.visible);
         }
     }
 
     private head(): { x: number; y: number } {
-        return { x: Math.round(this.anchor.x), y: Math.round(this.anchor.y - this.offsetY) };
+        const { x, y } = standingAt(this.anchor, this.turn, 0, -this.offsetY);
+        return { x: Math.round(x), y: Math.round(y) };
+    }
+
+    /** The turn that stands the row upright: the body's own (`view-turn.ts`), 0 on a straight view. */
+    private get turn(): number {
+        return this.anchor.rotation ?? 0;
     }
 
     /** Horizontal offset of slot `index` in a centred row of `count`. */

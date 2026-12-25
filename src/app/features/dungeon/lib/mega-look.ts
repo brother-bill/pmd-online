@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { standingAt, turnTo } from '../../../shared/lib/pokemon-sprite/view-turn';
 
 /**
  * The Mega Evolution's look on a dungeon floor (owner 2026-12-21, "Yes,
@@ -49,6 +50,8 @@ export interface MegaLookBody {
     readonly depth?: number;
     readonly visible?: boolean;
     readonly alpha?: number;
+    /** Not 0 while the body stands upright under a turned view (`view-turn.ts`). */
+    readonly rotation?: number;
 }
 
 /**
@@ -57,7 +60,7 @@ export interface MegaLookBody {
  * Pokémon in it, so the middle is a quarter of the frame up.
  */
 export function megaLookCenter(body: MegaLookBody): { x: number; y: number } {
-    return { x: body.x, y: body.y - (body.displayHeight ?? 24) * 0.25 };
+    return standingAt(body, body.rotation ?? 0, 0, -(body.displayHeight ?? 24) * 0.25);
 }
 
 /** The radius, px, the glow and burst are sized from: a share of the body's frame height. */
@@ -143,6 +146,7 @@ export class MegaGlow {
             .setDepth(megaGlowDepth(body))
             .setVisible(visible)
             .setAlpha(megaGlowAlpha(now - this.born, still) * (body.alpha ?? 1));
+        turnTo(this.graphic, body.rotation ?? 0);
     }
 
     /** False once its scene has torn it down (a scene shutdown destroys every game object). */

@@ -65,6 +65,22 @@ export const SITE_HEADERS = join(dirname(fileURLToPath(import.meta.url)), '../..
 export const E2E_PORT = 4201;
 
 /**
+ * `PMD_E2E_PORT=4301`: another port for a local run of the suite, so it never
+ * meets a dev server, or another checkout's game, on 4201. Playwright's config
+ * reads it too.
+ */
+export const E2E_PORT_ENV = 'PMD_E2E_PORT';
+
+/** The suite's port: `PMD_E2E_PORT`, or 4201 when it is not set. Throws on anything that is not a port. */
+export function e2ePort(env = process.env) {
+    const raw = env[E2E_PORT_ENV];
+    if (!raw) return E2E_PORT;
+    const port = Number(raw);
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error(`${E2E_PORT_ENV}=${raw}: not a port from 1024 to 65535.`);
+    return port;
+}
+
+/**
  * `--community`'s port: the community build (`e2e/tests/community-build.spec.ts`,
  * which starts this script as a child process) beside the suite's 4201.
  */
@@ -178,7 +194,7 @@ function main(argv) {
     // `--community`: the community-e2e build on its own port (the spec's server).
     const community = argv.includes('--community');
     const root = community ? COMMUNITY_E2E_DIST : E2E_DIST;
-    const port = community ? COMMUNITY_PORT : E2E_PORT;
+    const port = community ? COMMUNITY_PORT : e2ePort();
     const build = community ? 'pnpm run e2e:build:community' : 'pnpm run e2e:build';
     if (checkBuilt({ dist: root, build }) !== 0) return 1;
     let csp = null;

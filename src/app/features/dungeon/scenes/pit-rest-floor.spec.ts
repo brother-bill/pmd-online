@@ -36,8 +36,12 @@ interface Room { width: number; height: number; spawn: GridPosition; stairs: Gri
 describe('a Pit rest floor in the scene (doc 97 §2)', () => {
     let run: DungeonRunService;
     let store: DungeonTurnStore;
+    // The tens are a mini boss's with its switch on, and `EVERY_TEN` rests there
+    const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
+    const shippedMini = miniSwitch.enabled;
 
     beforeEach(() => {
+        miniSwitch.enabled = false;
         TestBed.configureTestingModule({});
         run = TestBed.inject(DungeonRunService);
         store = TestBed.inject(DungeonTurnStore);
@@ -45,6 +49,7 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
         vi.spyOn(console, 'info').mockImplementation(() => undefined);
     });
     afterEach(() => {
+        miniSwitch.enabled = shippedMini;
         vi.restoreAllMocks();
         resetGameplayRng();
     });

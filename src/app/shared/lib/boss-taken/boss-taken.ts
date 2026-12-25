@@ -43,7 +43,7 @@ export type RunMet = Pick<BossMet, 'dungeonId' | 'runSeed' | 'coatSalt'>;
 /** A wild shiny met on one run: which floor, and which coat draw there. */
 export type ShinyMet = RunMet & ShinyCoat;
 
-/** The most marks kept. A Pit run leaves one a trial; a mark only matters while its run can be resumed. */
+/** The most marks kept. A Pit run leaves one a trial and one a mini boss; a mark only matters while its run can be resumed. */
 export const BOSS_MARKS_MAX = 64;
 
 function markOf({ dungeonId, runSeed, coatSalt, floor, slot }: BossMet): string {

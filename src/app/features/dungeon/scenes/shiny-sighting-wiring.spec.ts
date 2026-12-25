@@ -222,6 +222,14 @@ describe('DungeonScene — a shiny boss is announced as the fight opens', () => 
         expect(f.sightings().hasSeen('boss-0')).toBe(false);
     });
 
+    it('a mini boss of the Pit has no intro to wait for', () => {
+        const mini = enemy('boss-pit-mini-10', { isShiny: true, isBoss: true });
+        const f = floor([mini]);
+        f.see([mini]);
+        f.frame();
+        expect(f.play).toHaveBeenCalledOnce();
+    });
+
     it('its next forme is the same Pokémon: no second cue', () => {
         const boss = enemy('boss-0', { isShiny: true, isBoss: true });
         const f = floor([boss]);

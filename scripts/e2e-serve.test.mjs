@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { CSP_REPORT_PATH } from './e2e-csp.mjs';
-import { SERVED_METHODS, createE2eServer } from './e2e-serve.mjs';
+import { E2E_PORT, SERVED_METHODS, createE2eServer, e2ePort } from './e2e-serve.mjs';
 
 const INDEX = '<!doctype html><title>pmd e2e</title>';
 const SCRIPT = 'console.log("main");';
@@ -185,4 +185,11 @@ test('with an asset upstream, /assets-local is fetched from it with no Origin, a
     } finally {
         assetServer.close();
     }
+});
+
+test('PMD_E2E_PORT moves the suite off 4201, and refuses what is not a port', () => {
+    assert.equal(e2ePort({}), E2E_PORT);
+    assert.equal(e2ePort({ PMD_E2E_PORT: '' }), E2E_PORT);
+    assert.equal(e2ePort({ PMD_E2E_PORT: '4301' }), 4301);
+    for (const bad of ['80', '70000', '4301.5', 'abc']) assert.throws(() => e2ePort({ PMD_E2E_PORT: bad }), /not a port/);
 });

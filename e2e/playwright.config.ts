@@ -40,6 +40,9 @@ const CI_WORKERS = Number(process.env['PMD_E2E_WORKERS'] ?? '1') || 1;
  */
 const ENFORCE_CSP = process.env[E2E_CSP_ENV] === E2E_CSP_ENFORCE;
 
+/** `PMD_E2E_PORT` runs the suite beside whatever holds 4201 (`scripts/e2e-serve.mjs` reads it too). */
+const E2E_URL = `http://localhost:${process.env['PMD_E2E_PORT'] || 4201}`;
+
 export default defineConfig({
     testDir: './tests',
     globalSetup: ENFORCE_CSP ? './helpers/csp-enforced-run.ts' : undefined,
@@ -101,7 +104,7 @@ export default defineConfig({
 
     use: {
         // Base URL for the frontend app
-        baseURL: 'http://localhost:4201',
+        baseURL: E2E_URL,
         /*
          * `sources: false` drops the copy of every spec file Playwright
          * otherwise packs into each trace. The viewer keeps its filmstrip,
@@ -192,8 +195,9 @@ export default defineConfig({
      */
     webServer: {
         command: 'npm run e2e:serve',
-        url: 'http://localhost:4201',
-        reuseExistingServer: !CI,
+        url: E2E_URL,
+        // A run that names its own port never reuses what already answers there.
+        reuseExistingServer: !CI && !process.env['PMD_E2E_PORT'],
         timeout: 60 * 1000,
         stdout: 'pipe',
         stderr: 'pipe',

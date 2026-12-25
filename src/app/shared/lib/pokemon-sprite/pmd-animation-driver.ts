@@ -33,6 +33,7 @@ import { drawsMegaArt } from '../sprites/sprite-variant';
 import type { PortraitCoat } from '../portraits/portrait-face';
 import { shadowSizeOf, type ShadowSize, type ShadowTone } from '../../config/entity-shadow.config';
 import { drawShadowFrame, onSheetFrame } from './shadow-art';
+import { seenDirection, seenFeetY, turnTo, viewTurnOf } from './view-turn';
 
 const outdoorTints = new WeakMap<GameObjects.Sprite, LightingRegistration>();
 
@@ -467,12 +468,28 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * Keep the body at its feet's depth (`dungeonActorDepth`) for as long as
      * it lives. Every frame, not once per step: a walk is a tween, and a body
      * crossing a row has to change places with its neighbours mid-step.
+     *
+     * The same pass keeps the body upright under a turned camera
+     * (`view-turn.ts`), before the accessory rig copies its rotation.
      */
     private startDepthSort(body: GameObjects.Sprite): void {
         const events = this.scene.events;
+        let quarters = viewTurnOf(this.scene).quarters;
+        let upright = 0;
         const sort = () => {
-            if (this.depthPinned || !body.scene) return;
-            const depth = dungeonActorDepth(body.y);
+            if (!body.scene) return;
+            const turn = viewTurnOf(this.scene);
+            if (turn.radians || upright) {
+                upright = -turn.radians || 0;
+                turnTo(body, upright);
+                if (this.shadow?.scene) turnTo(this.shadow, upright);
+            }
+            if (turn.quarters !== quarters) {
+                quarters = turn.quarters;
+                this.faceTurnedView();
+            }
+            if (this.depthPinned) return;
+            const depth = dungeonActorDepth(seenFeetY(body, turn.radians));
             if (body.depth !== depth) body.setDepth(depth);
         };
         let released = false;
@@ -486,6 +503,18 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         body.once?.('destroy', release);
         this.releaseDepthSort = release;
         sort();
+    }
+
+    /**
+     * The view turned a quarter under this body: draw its rest or its walk in
+     * the row it faces on the screen now. A swing, an emote or a held frame
+     * keeps the row it began in; each ends in a rest, which asks again.
+     */
+    private faceTurnedView(): void {
+        if (!this.spritesAlive() || this.emoteHeld() || this.playingOneShot()) return;
+        const { currentAnim, isPlaying, timeScale } = this.sprite.anims;
+        if (isPlaying && currentAnim?.key === this.walkKey) this.playWalk(this.currentDirection, timeScale);
+        else this.setIdle(this.currentDirection);
     }
 
     getAccessories(): string[] {
@@ -1583,6 +1612,10 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * within 45° of it. An atlas that is not in yet has no rows to choose
      * from, so it answers `direction` itself and the caller's guards skip
      * the play, as before.
+     *
+     * `direction` is the way the body faces on the board; the row is the way
+     * it faces on the screen, the same thing until the view turns
+     * (`view-turn.ts`).
      */
     private resolveDrawn(
         manager: PokemonSpriteManager,
@@ -1590,9 +1623,10 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         direction: Direction8,
         walkStill = false,
     ): DrawnDirection {
+        const seen = seenDirection(direction, viewTurnOf(this.scene).quarters);
         const atlas = manager._getAnimAtlasKey(animName);
-        if (!atlas || !this.scene.textures.exists(atlas)) return { kind: 'sheet', direction };
-        return drawnDirection(direction, d => this.rowPlayable(manager, animName, d), {
+        if (!atlas || !this.scene.textures.exists(atlas)) return { kind: 'sheet', direction: seen };
+        return drawnDirection(seen, d => this.rowPlayable(manager, animName, d), {
             walkHas: walkStill ? d => this.rowPlayable(manager, 'Walk', d) : undefined,
         });
     }
@@ -1616,7 +1650,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * resort, a row facing elsewhere, turns it.
      */
     private facingAfter(drawn: DrawnDirection, direction: Direction8): Direction8 {
-        return drawn.kind === 'other' ? drawn.direction : direction;
+        return drawn.kind === 'other' ? seenDirection(drawn.direction, 4 - viewTurnOf(this.scene).quarters) : direction;
     }
 
     /**

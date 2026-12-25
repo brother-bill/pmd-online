@@ -1,7 +1,10 @@
 /**
  * Giratina's world, drawn over its fight (doc 70 §14 item 11, the inverted
- * graypatch): a palette inversion over the arena, the view turned 90° and
- * then 180° as the fight goes on, and props hanging on nothing.
+ * graypatch): a violet floor in dark inverted walls, the view turned 90° and
+ * then 180° as the fight goes on, and props hanging on nothing. The fighters
+ * keep their own colors and stay upright (owner 2026-12-24, version C of
+ * `docs/design/previews/giratina-arena/README.md`; until then the whole
+ * picture was turned negative, fighters and shadows too).
  * `InvertedArena` (`lib/boss/inverted-arena.ts`) reads these rows; one per
  * boss arena that has it, keyed by registry dungeon id. Every other arena
  * mounts nothing.
@@ -16,7 +19,7 @@
  * `docs/art/orders/2026-12-16-inverted-arena-swing.md`), and the door is
  * `Door_Dusk.None` (`STORY_PROPS.doorDusk`).
  *
- * Timings (one quarter turn, the inversion's fade, the props' sway) are
+ * Timings (one quarter turn, the colors' fade, the props' sway) are
  * `BALANCE.invertedArena`.
  */
 
@@ -40,6 +43,18 @@ export interface InvertedArenaProp {
     swayPhase: number;
 }
 
+/**
+ * A recoloring of drawn art: each channel becomes `rgb * (offset + scale *
+ * value)`, 0 to 1, on the pixel's color drawn `saturation` of the way out from
+ * its gray. A negative `scale` inverts.
+ */
+export interface ArenaTone {
+    scale: number;
+    offset: number;
+    saturation: number;
+    rgb: readonly [number, number, number];
+}
+
 export interface InvertedArenaRow {
     /**
      * The boss's remaining HP share at or below which the view has taken
@@ -49,11 +64,26 @@ export interface InvertedArenaRow {
      */
     quarterTurnAt: readonly number[];
     props: readonly InvertedArenaProp[];
+    /** The open floor: calm and mid-dark, so a yellow circle and a black shadow both stand out on it. */
+    floor: ArenaTone;
+    /** The walls round it, and everything past them. */
+    wall: ArenaTone;
+    /** What hangs in the walls' dark: a little brighter than they are. */
+    hanging: ArenaTone;
+    /** The line round the floor, just outside it, `width` world px wide. */
+    edge: { color: number; width: number };
+    /** The Face hold's grid, over the floor's tiles only. */
+    grid: { color: number; alpha: number };
 }
 
 export const INVERTED_ARENAS: Readonly<Record<string, InvertedArenaRow>> = {
     'world-abyss': {
         quarterTurnAt: [0.66, 0.33],
+        floor: { scale: 0.45, offset: 0.33, saturation: 0.35, rgb: [0.92, 0.8, 1.3] },
+        wall: { scale: -0.3, offset: 0.3, saturation: 0.8, rgb: [1, 1, 1] },
+        hanging: { scale: -0.55, offset: 0.62, saturation: 0.7, rgb: [1, 1, 1] },
+        edge: { color: 0xf4e9b0, width: 2 },
+        grid: { color: 0xffffff, alpha: 0.35 },
         props: [
             { art: 'door', tile: { x: 1, y: 6 }, scale: 1, swayPhase: 0 },
             { art: 'lantern', tile: { x: 19, y: 4 }, scale: 1.5, swayPhase: 0.3 },

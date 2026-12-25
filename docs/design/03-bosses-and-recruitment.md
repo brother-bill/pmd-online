@@ -49,8 +49,33 @@ combat starts on the same turn engine.
   Moonblast is the tile in front since 2026-12-24 (doc 83, the owner's 40
   ranges). Their levels and stats are unchanged, and
   one that joins the team keeps its own moves. `boss-level-kit.spec.ts` holds
-  every story boss and Pit trial to an attack its AI uses, bar the one listed
-  under Open items.
+  every story boss and Pit trial to an attack its AI uses.
+- **Deoxys fights with its two strong attacks** (owner 2026-12-24: "Let it
+  use its two strong attacks"). At Meteor Cave all three formes fight with
+  `DEOXYS_BOSS_KIT`: Knock Off (65) and Psyshock (80). A boss at that depth
+  may pick nothing above 60, so it only swung the Tackle fallback. A boss
+  whose row names an `attackKit` is exempt from the cap
+  (`DungeonEntity.ignoresPowerCap`, set by the boss floor); the cap stands
+  for every other boss. Its Pit trial keeps the guardian kit (Hyper Beam,
+  Extreme Speed), and one that joins the team keeps its own moves.
+  - **Only its Attack Forme is eased** (owner 2026-12-24):
+    `BALANCE.attackKitDamageScale` puts ×0.69 on its hits
+    (`DungeonEntity.bossDamageScale`), at Meteor Cave only. The table is the
+    average share of a usual team member's max HP one landed hit takes: the
+    19 quiz starters, evolved as far as level allows, at the dungeon's
+    recommended level, over the attacks the AI picks and every damage roll,
+    no critical hits. `boss-level-kit.spec.ts` holds the Attack Forme to 55%.
+
+    | Boss | Average hit | Share of max HP |
+    |---|---|---|
+    | Rayquaza (Lv 26 against 21) | 22 | 39% |
+    | Jirachi (27 against 22) | 18 | 31% |
+    | Deoxys, Defense Forme (28 against 23) | 22 | 36% |
+    | Deoxys, Attack Forme | 34 (49 before) | 55% (80% before) |
+    | Deoxys, Speed Forme | 28 | 45% |
+    | Uxie (29 against 24) | 14 | 21% |
+    | Mesprit (30 against 25) | 19 | 29% |
+    | Azelf (31 against 26) | 40 | 58% |
 - **Which scene plays** (owner brief 2026-10-13) is a keyed table,
   `BOSS_ENCOUNTERS` in `features/dungeon/config/boss-encounters.config.ts`:
   dungeon id → `{ first, revisit }`, each an encounter script (an `intro`
@@ -389,6 +414,3 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - none (built: every box in the Definition of done shipped,
   and the 2026-12-03 odds audit, #5448, holds §2, §3 and §5 to the code in
   `odds-claims.spec.ts`)
-- none (proposed in the handoff of PR #3483, no ticket filed): Meteor Cave's
-  Deoxys has no attack its AI uses. Each forme's attacks, Knock Off (65) and
-  Psyshock (80), are over the 60-power cap at that depth.

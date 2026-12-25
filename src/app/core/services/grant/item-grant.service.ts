@@ -5,7 +5,8 @@ import { DialogService } from '../dialog/dialog.service';
 import { DatabaseService, tutorialSkipGrantOwner } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PendingGrantStore } from './pending-grant.store';
-import { grantDestination, readGrantSpace } from './grant-space';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { grantDestination, landedAt, readGrantSpace, type GrantSplit } from './grant-space';
 import { OLD_GOLD_GIFT, oldGoldGiftState, rankQuestFlag } from '../../../shared/lib/rank/rank-rewards';
 import type { PmdPendingGrant } from '../database/database.service';
 import {
@@ -16,9 +17,10 @@ import {
 } from '../../../shared/components/dialog/make-room-dialog/make-room-dialog.component';
 
 /**
- * - `bag` / `storage` — delivered, and where.
+ * - `bag` / `storage` — delivered, and where. With bag limits on (doc 104 §7)
+ *                       a delivery can be in both, and answers `storage`.
  * - `declined`        — the player chose to leave it behind.
- * - `pending`         — no room and nobody asked (or the player closed the
+ * - `pending`         — no room for some of it and nobody asked (or the player closed the
  *                       panel without deciding). Still owed; the next drain
  *                       offers it again.
  * - `already-granted` — this grant id was settled before. The reason the
@@ -26,7 +28,17 @@ import {
  */
 export type GrantResult = 'bag' | 'storage' | 'declined' | 'pending' | 'already-granted';
 
-/** One owed item a drain just placed, and where — for a "it arrived" line. */
+/** One request's answer, with the copies this call placed on each side. */
+interface GrantDelivery {
+    result: GrantResult;
+    toBag: number;
+    toStorage: number;
+}
+
+/**
+ * What a drain just placed of one owed item, and where — for a "it arrived"
+ * line. A grant divided between the bag and storage is one entry for each.
+ */
 export interface DeliveredGrant {
     id: string;
     itemId: string;
@@ -108,7 +120,7 @@ export class ItemGrantService {
      * the confirm-spam guard: the second press awaits the first delivery
      * instead of starting its own.
      */
-    private readonly inFlight = new Map<string, Promise<GrantResult>>();
+    private readonly inFlight = new Map<string, Promise<GrantDelivery>>();
 
     /** Set while a make-room panel is open — only ever one at a time. */
     private asking = false;
@@ -117,7 +129,11 @@ export class ItemGrantService {
      * Owe the player an item, then deliver it if it fits (or if the caller
      * allows the interruption, ask them to make room).
      */
-    grant(request: GrantRequest): Promise<GrantResult> {
+    async grant(request: GrantRequest): Promise<GrantResult> {
+        return (await this.deliver(request)).result;
+    }
+
+    private deliver(request: GrantRequest): Promise<GrantDelivery> {
         const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
         const key = tutorialSkipGrantOwner(request.id) === null ? request.id : `${generation}:${account}:${signedIn}:${request.id}`;
         const running = this.inFlight.get(key);
@@ -157,15 +173,10 @@ export class ItemGrantService {
         await this.save.settleSpareThanks();
         const delivered: DeliveredGrant[] = [];
         for (const owed of await this.deliverable()) {
-            const placed = await this.grant({
-                id: owed.id,
-                itemId: owed.itemId,
-                qty: owed.qty,
-                source: owed.source,
-            });
-            if (placed === 'bag' || placed === 'storage') {
-                delivered.push({ id: owed.id, itemId: owed.itemId, qty: owed.qty, destination: placed });
-            }
+            const { id, itemId } = owed;
+            const placed = await this.deliver({ id, itemId, qty: owed.qty, source: owed.source });
+            if (placed.toBag > 0) delivered.push({ id, itemId, qty: placed.toBag, destination: 'bag' });
+            if (placed.toStorage > 0) delivered.push({ id, itemId, qty: placed.toStorage, destination: 'storage' });
         }
         await this.oldGoldGiftToQuest();
         if (opts.interactive) await this.resolveHomeless();
@@ -251,6 +262,10 @@ export class ItemGrantService {
         // homeless stays owed rather than being quietly binned.
         for (const owed of await this.deliverable()) {
             if (!active()) continue;
+            if (this.splits(owed.id)) {
+                await this.save.deliverGrant(owed.id, generation, active);
+                continue;
+            }
             const placed = await this.place(owed.id, owed.itemId, owed.qty, generation, active);
             if (placed) await this.store.settle(owed.id, placed, active);
         }
@@ -296,13 +311,28 @@ export class ItemGrantService {
         }));
     }
 
-    private async run(request: GrantRequest, generation: number, active: () => boolean): Promise<GrantResult> {
+    /**
+     * Whether this grant may be divided between the bag and storage: every one
+     * but the tutorial skip's, which the save service places whole.
+     */
+    private splits(id: string): boolean {
+        return BALANCE.bagLimits.enabled && tutorialSkipGrantOwner(id) === null;
+    }
+
+    private async run(request: GrantRequest, generation: number, active: () => boolean): Promise<GrantDelivery> {
         const qty = Math.max(1, Math.floor(request.qty ?? 1));
+        const placedNow: Pick<GrantSplit, 'toBag' | 'toStorage'> = { toBag: 0, toStorage: 0 };
+        const answer = (result: GrantResult): GrantDelivery => ({ result, ...placedNow });
+        const whole = (result: GrantResult): GrantDelivery => ({
+            result,
+            toBag: result === 'bag' ? qty : 0,
+            toStorage: result === 'storage' ? qty : 0,
+        });
         // Every write below is for the save this grant was owed in. A reset
         // or restore since (`saveGeneration`) means that save is gone: write
         // nothing into the one that replaced it (a won run's teardown kept
         // patching its haul rows into a wiped save, RxError CONFLICT).
-        if (!active()) return 'pending';
+        if (!active()) return answer('pending');
         // The ledger write comes FIRST and is the once-bound: past this
         // line the item is owed even if the tab dies on the next statement.
         const queued = await this.store.enqueue({
@@ -311,33 +341,46 @@ export class ItemGrantService {
             qty,
             source: request.source,
         }, active);
-        if (!active()) return 'pending';
-        if (queued === 'settled') return 'already-granted';
+        if (!active()) return answer('pending');
+        if (queued === 'settled') return answer('already-granted');
 
         if (tutorialSkipGrantOwner(request.id) !== null) {
-            if (!active()) return 'pending';
+            if (!active()) return answer('pending');
             const placed = await this.save.deliverTutorialSkipGrant(request.id, generation, active);
-            if (placed) return placed;
+            if (placed) return whole(placed);
             if (request.interactive && active()) await this.resolveHomeless();
-            const row = await this.store.get(request.id);
-            return row?.status === 'settled' ? (row.outcome ?? 'pending') : 'pending';
+            return whole(await this.settledOutcome(request.id));
         }
 
         // A row left mid-delivery by a dead tab: resolve which side of the
         // item write it died on before touching anything.
         const resumed = await this.resumeInterrupted(request.id, active);
-        if (resumed) return resumed;
+        if (resumed) return whole(resumed);
 
-        const placed = await this.place(request.id, request.itemId, qty, generation, active);
-        if (!active()) return 'pending';
-        if (placed) return (await this.store.settle(request.id, placed, active)) ? placed : 'already-granted';
+        if (this.splits(request.id)) {
+            const split = await this.save.deliverGrant(request.id, generation, active);
+            if (split) Object.assign(placedNow, { toBag: split.toBag, toStorage: split.toStorage });
+            if (!active()) return answer('pending');
+            const landed = split && landedAt(split);
+            if (landed) return answer(landed);
+        } else {
+            const placed = await this.place(request.id, request.itemId, qty, generation, active);
+            if (!active()) return answer('pending');
+            if (placed) return (await this.store.settle(request.id, placed, active)) ? whole(placed) : answer('already-granted');
+        }
 
-        // No room. The item is owed and stays owed; the panel is opened by
-        // `drain`, which can show the whole arrival at once rather than
-        // ambushing the player once per item.
-        if (!request.interactive) return 'pending';
+        // No room, or not for all of it. The rest is owed and stays owed; the
+        // panel is opened by `drain`, which can show the whole arrival at once
+        // rather than ambushing the player once per item.
+        if (!request.interactive) return answer('pending');
         await this.resolveHomeless();
-        const row = await this.store.get(request.id);
+        const outcome = await this.settledOutcome(request.id);
+        return this.splits(request.id) ? answer(outcome) : whole(outcome);
+    }
+
+    /** How a row was settled, `pending` while it is still owed. */
+    private async settledOutcome(id: string): Promise<GrantResult> {
+        const row = await this.store.get(id);
         return row?.status === 'settled' ? (row.outcome ?? 'pending') : 'pending';
     }
 
@@ -349,6 +392,9 @@ export class ItemGrantService {
      * The row is claimed with the expected post-write stack size BEFORE the
      * item is written, so a tab that dies between the two writes leaves
      * behind a fact rather than a guess — see `resumeInterrupted`.
+     *
+     * Whole, to one side: with bag limits on `SaveService.deliverGrant` places
+     * a grant instead.
      */
     private async place(
         id: string,

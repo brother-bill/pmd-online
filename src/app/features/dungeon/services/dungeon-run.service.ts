@@ -56,6 +56,7 @@ import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
     isPitBossFloor,
+    isPitMiniBossFloor,
     isPitRestFloor,
     pitDungeonLevel,
     pitBossLevel,
@@ -863,6 +864,7 @@ export class DungeonRunService implements RunInPlay {
         // taken since is in the host's floor snapshot.
         const taken = this.floorTakenOn(inArena ? this.floorBehindArena(floor) : floor);
         if (taken) payload.floorTaken = taken;
+        if (!inArena && this.miniBossDown(floor)) payload.miniBossDown = true;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         // A run set out on solo agreed no plan: its jobs, in its own order.
         else if (this._runMissions) payload.missions = [...this._runMissions];
@@ -1155,12 +1157,12 @@ export class DungeonRunService implements RunInPlay {
         if (this._coatsTaken.draws.size < RUN_COATS_TAKEN_MAX) this._coatsTaken.draws.add(draw);
     }
 
-    /** The boss on `floor` joined this save, or its Pit trial paid; `taken` false takes it back. */
+    /** The boss on `floor` joined this save, its Pit trial paid, or its mini boss fell; `taken` false takes it back. */
     noteBossTaken(floor: number, taken = true): void {
         this._bossTakenFloor = taken ? floor : null;
     }
 
-    /** Has the boss on `floor` already joined this save, or its Pit trial already paid, on this run? */
+    /** Has the boss on `floor` already joined this save, its Pit trial paid, or its mini boss fallen, on this run? */
     bossTakenOn(floor: number): boolean {
         return this._bossTakenFloor === floor;
     }
@@ -1906,6 +1908,23 @@ export class DungeonRunService implements RunInPlay {
      */
     isRestFloor(floor: number, rule: PitRestRule = BALANCE.pitRest): boolean {
         return this.isPit() && isPitRestFloor(this._runSeed(), floor, rule);
+    }
+
+    /**
+     * Whether a mini boss guards the stairs of `floor` (doc 103 §2,
+     * `isPitMiniBossFloor`): the Pit's alone, as the rest floors are. Off
+     * while `BALANCE.pitMiniBoss.enabled` is.
+     */
+    isMiniBossFloor(floor: number): boolean {
+        return this.isPit() && isPitMiniBossFloor(floor);
+    }
+
+    /**
+     * Has the mini boss of `floor` fallen on this run (`bossTakenFloor`)?
+     * What a member who joins there is told (`RunStartPayload.miniBossDown`).
+     */
+    miniBossDown(floor: number): boolean {
+        return this.isMiniBossFloor(floor) && this.bossTakenOn(floor);
     }
 
     /** How many times over `floor` is stocked with wild Pokémon: more than once only in the Pit, below a rest floor (`pitFoeScale`). */

@@ -1,20 +1,24 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
+import { setViewTurn } from '../../../../shared/lib/pokemon-sprite/view-turn';
 import { loadStoryImage, STORY_PROPS, storyPropTextureKey } from '../../../story/scenes/story-backdrops';
 import { LANTERN_ART } from '../../../story/scenes/story-lantern-art';
 import type { InvertedArenaPropArt, InvertedArenaRow } from '../../config/inverted-arena.config';
+import type { RotationGridLook } from '../dungeon-player/dungeon-player';
+import { floorRect, paintArena, paintProp, type ArenaTiles } from './arena-paint';
 
 /**
  * Giratina's world over its fight (doc 70 §14 item 11): the inverted
  * graypatch. Three things, all on this client's screen and nowhere else:
  *
- * - **The colors go negative.** A Phaser 4 camera ColorMatrix set to
- *   `negative()` on the main camera's internal filter list, as
- *   `graypatch-wash.ts` builds its grayscale, faded in by its `alpha`. Under
- *   the Canvas renderer, or the jsdom Phaser mock, it falls back to a flat
- *   wash as the graypatch does: a screen rectangle of
- *   `INVERTED_ARENA_WASH_COLOR` at `0.45 x` the inversion.
+ * - **The place changes color, the fighters do not** (owner 2026-12-24; until
+ *   then a camera filter turned everything negative, so the team's yellow
+ *   circles were blue and a foe's black shadow white). The floor's tiles are
+ *   painted again in the row's tones, violet floor in dark inverted walls
+ *   with a line round it (`arena-paint.ts`), and laid over the real ones,
+ *   under everything that stands there. It fades in as the fight opens.
+ *   Where a picture cannot be painted, the floor stays as it was.
  * - **The view turns.** The main camera turns in quarter steps by the boss's
  *   remaining HP share (`quarterTurnAt` in `inverted-arena.config.ts`):
  *   90°, then 180°, eased at one quarter turn per
@@ -25,16 +29,19 @@ import type { InvertedArenaPropArt, InvertedArenaRow } from '../../config/invert
  *   around its viewport's center at render time; its scroll, zoom, bounds
  *   and world point stay world-space, so the dungeon's follow, its room
  *   clamp and `BossSceneCamera`'s framing work unchanged under it, and a
- *   click walk's target (`getWorldPoint`) already undoes the turn.
+ *   click walk's target (`getWorldPoint`) already undoes the turn. The
+ *   scene is told the turn (`setViewTurn`), and the bodies in it stay
+ *   upright, with what hangs over their heads.
  * - **Props hang on nothing.** The door, the paper lanterns, the kite, the
  *   teapot (those three from the furniture pack's objects sheet) and the
  *   swing (`Swing_Rope.None`, painted for it), loaded through
- *   `loadStoryImage`, hung from tiles in the walls' dark, swinging slowly
- *   from their top edge (held still under Reduce motion).
+ *   `loadStoryImage`, dimmed to the walls' dark, hung from tiles in it and
+ *   swinging slowly from their top edge (held still under Reduce motion).
  *
- * Each frame the leader's input is told how many quarter turns the view
- * shows (`InvertedArenaHost.turnInput`, `DungeonPlayer.setViewQuarterTurns`),
- * so "up" walks up the screen. It switches at the halfway point of a turn.
+ * Each frame the leader is told how many quarter turns the view shows
+ * (`InvertedArenaHost.turnInput`, `DungeonPlayer.setViewQuarterTurns`), so
+ * "up" walks up the screen, switching at the halfway point of a turn, and
+ * how its Face grid is drawn here (`gridLook`).
  *
  * Pure presentation: no state, no RNG, no wire. A co-op party's clients each
  * turn their own view from the HP their own board shows.
@@ -53,13 +60,18 @@ export interface InvertedArenaHost {
     reducedMotion(): boolean;
     /** The quarter turns the view shows now, every frame: the leader's input follows them. */
     turnInput(quarterTurns: number): void;
+    /** The floor's drawn tiles now, or null between a rebuild's teardown and its redraw. */
+    tiles(): ArenaTiles | null;
+    /** How the leader's Face grid is drawn, every frame; null once the arena is gone. */
+    gridLook(look: RotationGridLook | null): void;
 }
 
 /** What the diagnostics and the specs read: primitives only. */
 export interface InvertedArenaSnapshot {
     active: boolean;
-    mode: 'filter' | 'overlay';
-    /** 0 (true colors) to 1 (all negative). */
+    /** Is the arena's own floor painted over the tiles? */
+    painted: boolean;
+    /** 0 (the plain floor) to 1 (the arena's own colors). */
     inversion: number;
     /** The quarter turns the view is headed for. */
     targetTurns: number;
@@ -72,16 +84,9 @@ export interface InvertedArenaSnapshot {
     ending: boolean;
 }
 
-type FilterList = Phaser.GameObjects.Components.FilterList;
 const QUARTER = Math.PI / 2;
 /** Above every floor tile (0 and 1), under every body. */
 const PROP_DEPTH = 2;
-/** The fallback wash's color: the Distortion World's cold violet. */
-export const INVERTED_ARENA_WASH_COLOR = 0x3a2a5c;
-/** The fallback wash's alpha at full inversion. */
-const OVERLAY_ALPHA_AT_FULL = 0.45;
-/** The fallback wash: over the whole world, as the graypatch's is. */
-const OVERLAY_DEPTH = 8990;
 const PROP_LOAD_TIMEOUT_MS = 6000;
 
 /** The texture and CDN path each prop's art is loaded under. */
@@ -102,30 +107,19 @@ export function quarterTurnsForShare(row: Pick<InvertedArenaRow, 'quarterTurnAt'
     return row.quarterTurnAt.filter(at => share <= at).length;
 }
 
-/**
- * The main camera's internal filter list, when filters will actually render
- * (WebGL), as `graypatch-wash.ts` reads it.
- */
-function cameraFilters(scene: Phaser.Scene): FilterList | null {
-    const renderer = (scene as { renderer?: { gl?: unknown } }).renderer;
-    const internal = scene.cameras?.main?.filters?.internal;
-    if (!renderer?.gl || !internal || typeof internal.addColorMatrix !== 'function') return null;
-    return internal;
-}
-
 interface HungProp {
     image: Phaser.GameObjects.Image;
     swayPhase: number;
 }
 
 export class InvertedArena {
-    readonly mode: 'filter' | 'overlay';
     /** Resolves once every prop has loaded (or failed to): for the specs and the diagnostics. */
     readonly propsHung: Promise<void>;
 
-    private readonly filters: FilterList | null;
-    private colorMatrix?: Phaser.Filters.ColorMatrix;
-    private overlay?: Phaser.GameObjects.Rectangle;
+    /** The tiles last painted over, and the picture laid on them (null: it could not be painted). */
+    private tiles: ArenaTiles | null = null;
+    private picture: Phaser.GameObjects.Image | null = null;
+    private grid: RotationGridLook | null = null;
     private readonly props: HungProp[] = [];
 
     /** 0 to 1, eased toward 1 (or 0 once ending) over `invertMs`. */
@@ -147,9 +141,7 @@ export class InvertedArena {
         private readonly row: InvertedArenaRow,
         private readonly host: InvertedArenaHost,
     ) {
-        this.filters = cameraFilters(scene);
-        this.mode = this.filters ? 'filter' : 'overlay';
-        this.mountInversion();
+        this.paintFloor();
         this.applyInversion();
         this.propsHung = this.hangProps();
         scene.events?.on('update', this.onUpdate);
@@ -163,7 +155,7 @@ export class InvertedArena {
     snapshot(): InvertedArenaSnapshot {
         return {
             active: this.active,
-            mode: this.mode,
+            painted: !!this.picture,
             inversion: this.inversion,
             targetTurns: this.targetTurns(),
             turns: this.angle / QUARTER,
@@ -193,7 +185,10 @@ export class InvertedArena {
         this.angle = 0;
         this.setCameraRotation(0);
         this.host.turnInput(0);
-        this.unmountInversion();
+        this.host.gridLook(null);
+        this.picture?.destroy();
+        this.picture = null;
+        this.tiles = null;
         for (const prop of this.props) prop.image.destroy();
         this.props.length = 0;
     }
@@ -205,6 +200,7 @@ export class InvertedArena {
         const dt = Math.max(0, deltaMs);
         this.elapsedMs += dt;
         this.readBoss();
+        this.paintFloor();
         const reduced = this.host.reducedMotion();
 
         const towardInversion = this.ending ? 0 : 1;
@@ -215,6 +211,7 @@ export class InvertedArena {
         this.angle = reduced ? targetAngle : approach(this.angle, targetAngle, (dt / Math.max(1, tuning.quarterTurnMs)) * QUARTER);
         this.setCameraRotation(this.angle);
         this.host.turnInput(this.inputTurns());
+        this.host.gridLook(this.grid);
 
         this.swing(reduced);
 
@@ -247,6 +244,7 @@ export class InvertedArena {
     private setCameraRotation(radians: number): void {
         const camera = this.scene.cameras?.main;
         if (typeof camera?.setRotation === 'function') camera.setRotation(radians);
+        setViewTurn(this.scene, radians);
     }
 
     private swing(reduced: boolean): void {
@@ -257,36 +255,20 @@ export class InvertedArena {
         }
     }
 
-    private mountInversion(): void {
-        if (this.filters) {
-            this.colorMatrix = this.filters.addColorMatrix();
-            this.colorMatrix.colorMatrix.negative();
-            return;
-        }
-        const camera = this.scene.cameras?.main;
-        if (!camera || typeof this.scene.add?.rectangle !== 'function') return;
-        // A square twice the long side, on the viewport's center: it still
-        // covers the view whichever way the camera has turned.
-        const side = Math.max(camera.width, camera.height) * 2;
-        this.overlay = this.scene.add
-            .rectangle(camera.width / 2, camera.height / 2, side, side, INVERTED_ARENA_WASH_COLOR)
-            .setScrollFactor(0)
-            .setDepth(OVERLAY_DEPTH);
+    /** Paint the floor drawn now, once for each time it is drawn (a rebuild draws a new one). */
+    private paintFloor(): void {
+        const tiles = this.host.tiles();
+        if (!tiles || tiles === this.tiles) return;
+        this.tiles = tiles;
+        this.picture?.destroy();
+        this.picture = paintArena(this.scene, tiles, this.row);
+        const rect = floorRect(tiles.drawnCells());
+        this.grid = rect && { ...this.row.grid, tiles: rect };
     }
 
     private applyInversion(): void {
-        if (this.colorMatrix) this.colorMatrix.colorMatrix.alpha = this.inversion;
-        this.overlay?.setAlpha(this.inversion * OVERLAY_ALPHA_AT_FULL);
-    }
-
-    private unmountInversion(): void {
-        const filters = this.filters;
-        // A camera torn down first (scene shutdown order) has a null list
-        const live = !!filters && Array.isArray((filters as { list?: unknown }).list);
-        if (this.colorMatrix && live) filters.remove(this.colorMatrix);
-        this.overlay?.destroy();
-        this.colorMatrix = undefined;
-        this.overlay = undefined;
+        this.picture?.setAlpha(this.inversion);
+        for (const { image } of this.props) image.setAlpha(this.inversion);
     }
 
     private async hangProps(): Promise<void> {
@@ -295,10 +277,11 @@ export class InvertedArena {
             const loaded = await loadStoryImage(this.scene, art.key, art.path, PROP_LOAD_TIMEOUT_MS);
             if (!loaded || this.destroyed || this.ending) return;
             const image = this.scene.add
-                .image(tileToWorld(prop.tile.x), tileToWorld(prop.tile.y), art.key)
+                .image(tileToWorld(prop.tile.x), tileToWorld(prop.tile.y), paintProp(this.scene, art.key, this.row.hanging))
                 .setOrigin(0.5, 0)
                 .setScale(prop.scale)
-                .setDepth(PROP_DEPTH);
+                .setDepth(PROP_DEPTH)
+                .setAlpha(this.inversion);
             this.props.push({ image, swayPhase: prop.swayPhase });
         }));
         this.swing(this.host.reducedMotion());

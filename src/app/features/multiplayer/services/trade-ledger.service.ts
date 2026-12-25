@@ -4,6 +4,7 @@ import { localRows } from '../../../core/services/database/local-rows';
 import { SaveService } from '../../../core/services/save/save.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { PartyGoodsService } from '../../../core/services/party-goods/party-goods.service';
 import {
     isExpiredTradeRow,
@@ -14,6 +15,7 @@ import {
 } from '../lib/trade/trade-machine';
 import {
     tradeGrantId,
+    tradePutBackId,
     tradeRefundGrantId,
     type ExpectOut,
     type PartnerLedgerDraft,
@@ -329,25 +331,51 @@ export class TradeLedgerService {
      * reload, or a put-back that died half way) and counts as taken, so a
      * refusal puts it back too. `outTaken` is written once all have landed,
      * because the grants that follow may lift one of these stacks again.
+     *
+     * With bag limits on (doc 104 §7) a put-back past the item's limit goes to
+     * storage, where the bag's stack no longer tells that it happened. So each
+     * is delivered under an id of its own, and a row with one has been refused.
      */
     private async takeOut(row: TradeLedgerRow): Promise<boolean> {
         if (row.out.length === 0 || (await this.outTaken(row.id))) return true;
         const taken: TradeRow[] = [];
+        const back = await this.putBack(row);
+        let refused = back.size > 0;
         for (const [itemId, qty] of row.out) {
+            if (back.has(itemId)) continue;
             const stack = (await this.bagCounts()).get(itemId) ?? 0;
             const landed = itemId in row.expectOut && stack <= row.expectOut[itemId];
-            if (landed || (await this.save.removeFromBag(itemId, qty))) {
+            if (landed || (!refused && (await this.save.removeFromBag(itemId, qty)))) {
                 taken.push([itemId, qty]);
                 continue;
             }
+            refused = true;
+            break;
+        }
+        if (refused) {
             // Straight back to the bag, not through a grant: these copies
             // left it a moment ago, so there is room, and they were never
             // anyone else's.
-            for (const [backId, backQty] of taken) await this.save.addToBag(backId, backQty);
+            for (const [itemId, qty] of taken) {
+                if (BALANCE.bagLimits.enabled) await this.save.deliverToBag(itemId, qty, tradePutBackId(row.id, itemId));
+                else await this.save.addToBag(itemId, qty);
+            }
             return false;
         }
         await this.patch(row.id, { outTaken: true });
         return true;
+    }
+
+    /** The items an earlier, interrupted refusal of this trade already put back (limits on only). */
+    private async putBack(row: TradeLedgerRow): Promise<ReadonlySet<string>> {
+        const back = new Set<string>();
+        if (!BALANCE.bagLimits.enabled) return back;
+        const owed = new Set((await this.grants.owed()).map(grant => grant.id));
+        for (const [itemId] of row.out) {
+            const id = tradePutBackId(row.id, itemId);
+            if (owed.has(id) || (await this.grants.outcomeOf(id)) !== null) back.add(itemId);
+        }
+        return back;
     }
 
     private async resolveEscrow(

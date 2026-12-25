@@ -10,6 +10,7 @@ import { PMDAnimationDriver, setPokemonBaseTint } from './pmd-animation-driver';
 import { SHADOW_TEXTURE } from './shadow-art';
 import { tileToWorld } from '../../config/dungeon-grid/dungeon.config';
 import { dungeonActorDepth, dungeonPropDepth, enableDungeonYSort } from './dungeon-depth';
+import { setViewTurn } from './view-turn';
 import type { Direction8 } from '../../types/grid';
 
 // Measured from assets.tahatime.com/sprites/0025/0000/{Idle,Walk,Attack}-Shadow.json
@@ -345,6 +346,69 @@ describe('PMDAnimationDriver dungeon y-sort', () => {
     });
 });
 
+
+// Giratina's turned arena (owner 2026-12-24): the camera turns, the fighters stay upright.
+describe('PMDAnimationDriver under a turned view', () => {
+    const turned = async (quarters: number) => {
+        const h = await setup(undefined, { ySorted: true });
+        h.driver.setIdle('up');
+        setViewTurn(h.fake.scene, quarters * (Math.PI / 2));
+        h.fake.fireSceneEvent('postupdate');
+        return h;
+    };
+
+    it('turns the body and its shadow back, and draws the way it faces on the screen', async () => {
+        const { fake, driver, sprite, shadow } = await turned(1);
+        expect(sprite.rotation).toBeCloseTo(-Math.PI / 2, 9);
+        expect(shadow.rotation).toBeCloseTo(-Math.PI / 2, 9);
+        // Facing up the board is facing right on the screen: row 2.
+        expect(sprite.frame.name).toBe('Idle-Anim_002_000.png');
+        expect(sheetFrame(shadow)).toBe('Idle-Shadow_002_000.png');
+        // The facing the game reads is still the board's.
+        expect(driver.facing).toBe('up');
+        driver.playWalk('left');
+        expect(sprite.frame.name).toMatch(/^Walk-Anim_004_/);
+        driver.playAttack('up');
+        expect(sprite.frame.name).toBe('Attack-Anim_002_000.png');
+
+        setViewTurn(fake.scene, 0);
+        driver.setIdle('up');
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.rotation).toBe(0);
+        expect(shadow.rotation).toBe(0);
+        expect(sprite.frame.name).toBe('Idle-Anim_004_000.png');
+    });
+
+    it('carries a walk on in its new row, and lets a swing finish in the one it began in', async () => {
+        const { fake, driver, sprite } = await setup(undefined, { ySorted: true });
+        driver.playWalk('up', 2.5);
+        setViewTurn(fake.scene, Math.PI);
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.frame.name).toMatch(/^Walk-Anim_000_/);
+        expect(sprite.anims.timeScale).toBe(2.5);
+        driver.playAttack('up');
+        setViewTurn(fake.scene, 0);
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.frame.name).toBe('Attack-Anim_000_000.png');
+    });
+
+    it('sorts by who is nearer the bottom of the screen', async () => {
+        const { fake, sprite } = await turned(2);
+        const at = (y: number) => {
+            sprite.y = y;
+            fake.fireSceneEvent('postupdate');
+            return sprite.depth;
+        };
+        expect(at(200)).toBeGreaterThan(at(224));
+    });
+
+    it('leaves a turn somebody else gave the body alone on a straight view', async () => {
+        const { fake, sprite } = await setup(undefined, { ySorted: true });
+        sprite.rotation = 0.3;
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.rotation).toBe(0.3);
+    });
+});
 
 describe('intended-only body readiness', () => {
     it('starts hidden despite initialized atlases, then reveals actual idle, walk and named frames', async () => {

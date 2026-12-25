@@ -2504,7 +2504,7 @@ export class KecleonShopDialogComponent {
             this.notice.set(this.say('story.shop.refresh.short'));
             return;
         }
-        await this.save.addToBag(entry.itemKey, bundle);
+        await this.handOver(entry.itemKey, bundle);
         if (isWateringCan(entry.itemKey)) this.plantingGuideDue = true;
         // Only the day's STOCK is ledgered (a Kecleon roll, or the Wares'
         // furniture from api-time). The garden, workshop, swatch, emote and
@@ -2534,6 +2534,22 @@ export class KecleonShopDialogComponent {
                 : this.t('story.shop.notice.bought', { item }),
         );
         await this.refresh();
+    }
+
+    /**
+     * How many copies of the last purchase or buyback went to storage, because
+     * the bag holds no more of the item (doc 104 §7). The counter has no line
+     * for it yet: its wording comes with the bag limits' other new text.
+     */
+    protected readonly sentToStorage = signal(0);
+
+    /** What was paid for, to the player: the bag up to the item's limit, the rest to storage. */
+    private async handOver(itemId: string, qty: number): Promise<void> {
+        if (!BALANCE.bagLimits.enabled) {
+            await this.save.addToBag(itemId, qty);
+            return;
+        }
+        this.sentToStorage.set((await this.save.deliverToBag(itemId, qty)).toStorage);
     }
 
     /**
@@ -2864,7 +2880,7 @@ export class KecleonShopDialogComponent {
             this.notice.set(this.say('story.shop.refresh.short'));
             return;
         }
-        await this.save.addToBag(row.itemId, 1);
+        await this.handOver(row.itemId, 1);
         const day = this.buybackDay;
         const kind = this.kind;
         await this.save.mutateTownRecords(current => {

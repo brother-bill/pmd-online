@@ -28,6 +28,17 @@ describe('overhead arrival order', () => {
         expect(stack.position(bubble).y).toBe(100);
     });
 
+    it('stacks up the screen over a body that stands upright under a turned view', () => {
+        const stack = new OverheadStack(() => ({ x: 20, y: 100, rotation: -Math.PI / 2 }), true, () => 0);
+        stack.show(prompt, 8);
+        stack.show(bubble, 12);
+        const at = stack.position(bubble);
+        // The camera at 90°: up the screen is west on the board.
+        expect(at.x).toBeCloseTo(10, 9);
+        expect(at.y).toBeCloseTo(100, 9);
+        expect(at.rotation).toBe(-Math.PI / 2);
+    });
+
     it('eases down after removal and snaps with reduced motion', () => {
         for (const reduced of [false, true]) {
             const { stack, tick } = setup(reduced);

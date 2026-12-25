@@ -15,6 +15,9 @@
  * and a better attack whenever a level-up offers one. `careless` turns both
  * off, for the player a relearner has the most to offer.
  *
+ * With `miniBoss` it answers the same question for the mini bosses (doc 103):
+ * the same run, with and without one guarding the stairs of every tenth floor.
+ *
  * A Max Elixir in the bag is drunk on arrival by whoever has under a fifth of
  * their PP, which the opening sim's short dungeons never needed.
  *
@@ -28,19 +31,23 @@ import { bossAttackKit, type SpawnEntry } from '../../app/shared/config/dungeon-
 import {
     PIT_ENTRY_LEVEL,
     isPitBossFloor,
+    isPitMiniBossFloor,
     isPitRestFloor,
     pitBossLevel,
     pitDungeonLevel,
     pitEnemyLevel,
     pitFloorInBand,
     pitFoeScale,
+    pitMiniBossLevel,
     pitSegmentDef,
     pitSegmentSlot,
+    type PitMiniBossRule,
     type PitRestRule,
 } from '../../app/shared/config/pit-config';
 import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-spawn-tables.generated';
 import { relearnableMoves } from '../../app/features/dungeon/lib/progression/move-learn';
 import { tutorMovePower } from '../../app/features/dungeon/lib/progression/pit-tutor';
+import { pitMiniBossItem, pitMiniBossSpecies } from '../../app/features/dungeon/lib/pit-mini-boss';
 import { getBossMoveset, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
@@ -72,11 +79,22 @@ export interface PitSimSales {
     fromRest: number;
 }
 
+/** The mini bosses of doc 103, as shipped or a what-if. */
+export interface PitSimMiniBoss {
+    rule: PitMiniBossRule;
+    hpMultiplier: number;
+    hpPerExtraMember: number;
+    /** Each one beaten gives its item (`pitMiniBossItem`). */
+    item: boolean;
+}
+
 export interface PitSimOptions {
     seed: number;
     players: readonly Omit<SimPlayer, 'level'>[];
     /** Null: the Pit without rest floors. */
     rest: { rule: PitRestRule; use: RestFloorUse; sales?: PitSimSales } | null;
+    /** Null or absent: the Pit without mini bosses. */
+    miniBoss?: PitSimMiniBoss | null;
     /** Never picks a move: enters with the default kit and turns down every move past the fourth. */
     careless?: boolean;
     /** The run stops, unbeaten, past this floor. */
@@ -95,6 +113,9 @@ export interface PitSimRun {
     bought: number;
     /** The leader's level when the run ended. */
     level: number;
+    /** Mini bosses met, and whether the run ended on one. */
+    miniBosses: number;
+    fellToMiniBoss: boolean;
     /** Leader faints, wild Pokémon met and how many of them were asleep (`SimRun`). */
     faints: number;
     met: number;
@@ -103,6 +124,8 @@ export interface PitSimRun {
 
 /** The share of its PP a member drinks a Max Elixir under. */
 const DRINK_AT = 0.2;
+/** No mini bosses at all, whatever `BALANCE.pitMiniBoss.enabled` says. */
+const NO_MINI_BOSSES: PitMiniBossRule = { ...BALANCE.pitMiniBoss, enabled: false };
 /** Steps from a rest floor's entrance to its stairs. */
 const CROSSING = BALANCE.pitRest.roomWidth - 3;
 
@@ -110,6 +133,8 @@ export class PitRunSim extends OpeningRunSim {
     private restFloors = 0;
     private turnsRested = 0;
     private bought = 0;
+    private miniBosses = 0;
+    private fellToMiniBoss = false;
 
     constructor(private readonly pit: PitSimOptions) {
         super({
@@ -128,12 +153,14 @@ export class PitRunSim extends OpeningRunSim {
             this.enter(floor);
             this.arriveOnFloor();
             this.drinkElixirs();
-            if (this.pit.rest && isPitRestFloor(this.pit.seed, floor, this.pit.rest.rule)) {
+            if (this.pit.rest && isPitRestFloor(this.pit.seed, floor, this.pit.rest.rule, this.mini)) {
                 await this.restFloor(this.pit.rest.use);
                 continue;
             }
             this.rollLoot();
-            const survived = isPitBossFloor(floor) ? this.encounter(await this.bossGroup()) : await this.fightFloor(floor);
+            const survived = isPitBossFloor(floor)
+                ? this.encounter(await this.bossGroup())
+                : (await this.fightFloor(floor)) && (await this.pastMiniBoss(floor));
             if (!survived) {
                 reached = floor;
                 break;
@@ -142,7 +169,7 @@ export class PitRunSim extends OpeningRunSim {
         const { endLevels, leaderFaints, met, metAsleep } = this.finish();
         return {
             reached, restFloors: this.restFloors, turnsRested: this.turnsRested, bought: this.bought,
-            level: endLevels[0] ?? 0, faints: leaderFaints, met, metAsleep,
+            level: endLevels[0] ?? 0, miniBosses: this.miniBosses, fellToMiniBoss: this.fellToMiniBoss, faints: leaderFaints, met, metAsleep,
         };
     }
 
@@ -151,6 +178,40 @@ export class PitRunSim extends OpeningRunSim {
         this.def = pitSegmentDef(floor);
         this.dl = pitDungeonLevel(floor);
         this.stream = mulberry32(floorSeedFrom(this.pit.seed, floor));
+    }
+
+    private get mini(): PitMiniBossRule {
+        return this.pit.miniBoss?.rule ?? NO_MINI_BOSSES;
+    }
+
+    /**
+     * The mini boss by the stairs, after the floor's own foes and the walk and
+     * rest `fightFloor` ends on: nobody leaves without beating it. Its item
+     * goes in the bag, where the ones the sim uses (berries, elixirs) are used.
+     */
+    private async pastMiniBoss(floor: number): Promise<boolean> {
+        const what = this.pit.miniBoss;
+        if (!what || !isPitMiniBossFloor(floor, what.rule)) return true;
+        const species = pitMiniBossSpecies(this.pit.seed, floor, this.poolOn(floor).map(entry => entry.species));
+        if (!species) return true;
+        const level = pitMiniBossLevel(floor);
+        const boss = await makeBody(`boss-pit-mini-${floor}`, species, level, 'wild', false);
+        boss.moves = await getDefaultMoveset(species, level);
+        boss.isBoss = true;
+        const extraMembers = this.teamBodies().length - 1;
+        boss.stats.maxHp = Math.round(boss.stats.maxHp * (what.hpMultiplier + what.hpPerExtraMember * extraMembers));
+        boss.stats.hp = boss.stats.maxHp;
+        this.miniBosses++;
+        if (!this.encounter([boss])) {
+            this.fellToMiniBoss = true;
+            return false;
+        }
+        if (what.item) {
+            const { itemId, qty } = pitMiniBossItem({ runSeed: this.pit.seed, coatSalt: 0 }, floor, this.dl);
+            const bag = this.teams[0]!.bag;
+            bag[itemId] = (bag[itemId] ?? 0) + qty;
+        }
+        return true;
     }
 
     private drinkElixirs(): void {
@@ -227,12 +288,12 @@ export class PitRunSim extends OpeningRunSim {
 
     /** A floor stocked twice over is met twice over. */
     protected override metOn(floor: number): number {
-        const scale = this.pit.rest ? pitFoeScale(this.pit.seed, floor, this.pit.rest.rule) : 1;
+        const scale = this.pit.rest ? pitFoeScale(this.pit.seed, floor, this.pit.rest.rule, this.mini) : 1;
         return Math.round(super.metOn(floor) * scale);
     }
 
     protected override poolOn(floor: number): SpawnEntry[] {
-        const slot = this.pit.rest ? pitSegmentSlot(this.pit.seed, floor, this.pit.rest.rule) : undefined;
+        const slot = this.pit.rest ? pitSegmentSlot(this.pit.seed, floor, this.pit.rest.rule, this.mini) : undefined;
         return (DUNGEON_SPAWN_TABLES[this.def.id] ?? []).filter(e => pitFloorInBand(floor, e.floors, this.def.floors, slot));
     }
 
@@ -251,7 +312,7 @@ export class PitRunSim extends OpeningRunSim {
         const level = pitBossLevel(this.floor);
         const isSwarm = count > 1;
         const scale = bossHpMultiplier({ extraMembers: this.teamBodies().length - 1, isSwarm, isRaid: false });
-        const moves = bossAttackKit(this.def.boss, species) ?? (isSwarm
+        const moves = bossAttackKit(this.def.boss, species, { pit: true }) ?? (isSwarm
             ? await getDefaultMoveset(species, level)
             : await getBossMoveset(species, level, 9, Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.dl))));
         const out: DungeonEntity[] = [];
