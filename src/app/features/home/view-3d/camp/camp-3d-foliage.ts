@@ -46,7 +46,8 @@ export interface FoliageDetail {
      * and a palette and nothing of the camp, so a spec that builds a scene a
      * test hands in ones that grow each shape once and give out copies.
      */
-    readonly trees?: { readonly oak: typeof oak; readonly conifer: typeof conifer };
+    readonly oak?: typeof oak;
+    readonly conifer?: typeof conifer;
 }
 
 export const FULL_FOLIAGE: FoliageDetail = { cover: 1, reach: CAMP_3D.forest.reach };
@@ -933,10 +934,9 @@ export class CampFoliage {
         const world = this.world;
         const oakPalettes = palettesOf(forest.palettes?.oaks) ?? OAK_PALETTES;
         const coniferPalettes = palettesOf(forest.palettes?.conifers) ?? CONIFER_PALETTES;
-        const grow = detail.trees ?? { oak, conifer };
         const variants: TreeGeometry[] = [
-            ...oakPalettes.slice(0, forest.variants.oaks).map((pal, i) => grow.oak(101 + i * 7, pal)),
-            ...coniferPalettes.slice(0, forest.variants.conifers).map((pal, i) => grow.conifer(301 + i * 11, pal, forest.roundConifers ?? false)),
+            ...oakPalettes.slice(0, forest.variants.oaks).map((pal, i) => (detail.oak ?? oak)(101 + i * 7, pal)),
+            ...coniferPalettes.slice(0, forest.variants.conifers).map((pal, i) => (detail.conifer ?? conifer)(301 + i * 11, pal, forest.roundConifers)),
         ];
         const oaks = forest.variants.oaks;
         const conifers = forest.variants.conifers;

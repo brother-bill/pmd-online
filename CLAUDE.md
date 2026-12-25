@@ -600,14 +600,16 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   - **…and to the memory left on the box** (2026-10-05). Fleet jobs #2098
     and #2102 died with exit 134 (V8 out of memory) in this suite, on a box
     with no CPU quota: 23 workers. `vitest.config.ts` passes the suite's
-    measured cost (`SUITE_MEMORY`: 6.75 GiB main, which covers `ng test`'s
-    build peak with one worker beside it, and 1 GiB a worker; re-measured
-    2026-11-03 as PSS with `node scripts/measure-suite-memory.mjs 1 2 3 4`,
-    the table and both rules beside it), and the helper caps the workers
+    measured cost (`SUITE_MEMORY`: 5.25 GiB main, which covers `ng test`'s
+    build peak with one worker beside it, and 2.5 GiB a worker; split again
+    2026-12-25, after 3 workers in a 12 GiB cgroup with no swap stalled
+    0.1 s tests for 20 s on two nightlies; measured as PSS with
+    `node scripts/measure-suite-memory.mjs 1 2 3 4`, the tables and both
+    rules beside it), and the helper caps the workers
     to what fits in the tighter of the host's free memory and the cgroup's
     (`memory.max` / `memory.limit_in_bytes`) plus what `ng test` already
     holds when it reads the config, keeping 1 GiB spare. An 8 GiB container
-    gets 1, an idle 32 GB box ~22. **Exit 134 or a "Fatal process out of
+    gets 1, a 12 GiB one 2, an idle 32 GB box ~9. **Exit 134 or a "Fatal process out of
     memory" → read the line's memory figure first**, and re-measure
     `SUITE_MEMORY` (that script) after an Angular or esbuild bump or if the
     suite has grown. `VITEST_MAX_WORKERS=N` overrides

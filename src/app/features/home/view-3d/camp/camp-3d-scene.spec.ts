@@ -155,13 +155,13 @@ function grownOnce<Rest extends readonly unknown[]>(grow: (seed: number, pal: Pa
     };
 }
 
-const TREES = { oak: grownOnce(oak), conifer: grownOnce(conifer) } satisfies FoliageDetail['trees'];
+const TREES = { oak: grownOnce(oak), conifer: grownOnce(conifer) } satisfies Partial<FoliageDetail>;
 
 /** A sliver of the world, so a spec builds in milliseconds: a small ground and a twentieth of the cover. */
-const SLIVER = { foliage: { cover: 0.05, reach: 24, trees: TREES }, ground: { size: 48, coarseStep: 3 } } as const;
+const SLIVER = { foliage: { cover: 0.05, reach: 24, ...TREES }, ground: { size: 48, coarseStep: 3 } } as const;
 
 /** All of the world, its trees still grown once. */
-const WHOLE = { foliage: { ...FULL_FOLIAGE, trees: TREES }, ground: CAMP_3D.world } as const;
+const WHOLE = { foliage: { ...FULL_FOLIAGE, ...TREES }, ground: CAMP_3D.world } as const;
 
 /**
  * The camp scene (ticket #3303): terrain, house, yard pieces, sign and
