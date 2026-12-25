@@ -4311,7 +4311,8 @@ export class DungeonScene extends BaseScene {
             // items MOVE with the team, under the rank's slot cap
             // (`stockRunBag`). A resume carries it too, on top of the parked
             // bag: what was taken out of storage while the run was parked
-            // comes along. A dojo bout takes no bag (and never resumes): a
+            // comes along. The Pit's resume leaves it in town while bag limits
+            // are on (`carryCustodyFor`). A dojo bout takes no bag (and never resumes): a
             // fixed kit, or on the open mat a COPY that is never written
             // back (`stockDojoBag`).
             // A seeded run leaves the bag in town (doc 87 §4.1): the run
@@ -14420,7 +14421,7 @@ export class DungeonScene extends BaseScene {
         return this.carriedBag.carryIn(
             this.saveService,
             this.dungeonTurnStore,
-            carryCustodyFor(this.run),
+            carryCustodyFor(this.run, this.runResumed),
             () => this.quicksaveRun(entrySaveVitals(this.pendingVitalsRestore, this.turnsOnFloorCarry)),
         );
     }
@@ -14439,6 +14440,9 @@ export class DungeonScene extends BaseScene {
             // What the run has bought of the relearner, on the leader's row
             const tutorMoves = this.run.tutorMovesBought?.() ?? 0;
             if (pitParty[0] && tutorMoves > 0) pitParty[0].tutorMoves = tutorMoves;
+            // …and its last refill from storage, beside the bag it went into
+            const restockFloor = this.run.restockedFloor?.() ?? 0;
+            if (pitParty[0] && restockFloor > 0) pitParty[0].restockFloor = restockFloor;
             return { pitParty };
         }
         return this.pitResumeParty ? { pitParty: this.pitResumeParty } : {};
