@@ -22,6 +22,7 @@ import {
 import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
 import { isHeldForClient } from '../../../../shared/lib/items/stays-in-bag';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
+import { foldedMessages } from '../../../../shared/lib/log-line/fold-ticks';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { splitCarriedSpend } from '../carried-money';
 import { CARRIED_WALLET } from '../carried-wallet';
@@ -1604,7 +1605,7 @@ export const DungeonTurnStore = signalStore(
                 mapWalkRequest: null,
                 phase: 'idle' as TurnPhase,
                 defeatMessages: store.endReason() === 'defeat'
-                    ? store.messages().slice(-BALANCE.defeatLogLines).map(message => ({ ...message }))
+                    ? foldedMessages(store.messages()).slice(-BALANCE.defeatLogLines)
                     : [],
             });
         },

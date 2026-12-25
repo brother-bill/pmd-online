@@ -8,7 +8,7 @@ import { tmMoves, tmTutorMoves } from '../../town/lib/tm-tutor';
 import { liveSpawnIndex } from '../spawn-finder/spawn-finder-data';
 import { BLOCKED_MOVES, MOVE_SUPPORT } from '../wiki.content';
 import {
-    accuracyText, learnedMoves, MOVE_TYPES, moveAnchor, moveByName, moveFacts, moveLearners, speciesMoves, typeMoves,
+    accuracyText, learnedMoves, MOVE_TYPES, moveAnchor, moveByName, moveFacts, moveLearners, speciesMoves, typeMoves, unlearnedText,
     type HowLearned, type MoveLearner, type SpeciesMove,
 } from './move-facts';
 
@@ -55,6 +55,14 @@ describe('the facts of a move', () => {
             expect(move.withheldReason, move.name).toBe(move.implemented ? undefined : listed.get(move.name));
             expect(listed.has(move.name), move.name).toBe(!move.implemented);
         }
+    });
+
+    it('says why nobody learns a move: a Max Move, a Z-Move, Struggle, or nothing more', () => {
+        const why = (name: string) => unlearnedText(moveByName(name)!);
+        expect(why('Max Flare')).toBe('No Pokémon learns it here: it is a Max Move');
+        expect(why('Inferno Overdrive')).toBe('No Pokémon learns it here: it is a Z-Move');
+        expect(why('Struggle')).toBe('No Pokémon learns it here: it is what a Pokémon does with no PP left');
+        expect(why('Heart Stamp')).toBe('No Pokémon learns it here');
     });
 });
 

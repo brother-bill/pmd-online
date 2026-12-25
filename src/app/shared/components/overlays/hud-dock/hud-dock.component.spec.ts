@@ -219,6 +219,34 @@ describe('the start lane\'s reach — the docked chat, and the chat floating (#6
     });
 });
 
+describe('the start lane is measured again when it alone changes size (#7763)', () => {
+    it('watches the lane while it is there, and lets it go with it', async () => {
+        const watched = new Set<Element>();
+        vi.stubGlobal('ResizeObserver', class {
+            observe(el: Element): void { watched.add(el); }
+            unobserve(el: Element): void { watched.delete(el); }
+            disconnect(): void { watched.clear(); }
+        });
+        try {
+            const ui = setup();
+            await ui.fixture.whenStable();
+            const lane = () => ui.dock.querySelector('.hud-dock-start');
+            expect([...watched].some(el => el.matches('.hud-dock-start'))).toBe(false);
+            ui.host.chatSide.set('start');
+            ui.detect();
+            await ui.fixture.whenStable();
+            expect(lane()).not.toBeNull();
+            expect(watched.has(lane()!)).toBe(true);
+            ui.host.chatSide.set('end');
+            ui.detect();
+            await ui.fixture.whenStable();
+            expect([...watched].some(el => el.matches('.hud-dock-start'))).toBe(false);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+});
+
 describe('hudDockFloorReach — a start item at its floor, which the dungeon bar keeps clear of', () => {
     const box = { left: 0, right: 1280 };
 

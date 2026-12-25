@@ -205,7 +205,9 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import {
     peerSpriteIdentity,
     peerSpriteVariant,
+    spriteVariantFor,
 } from '../../../../shared/lib/sprites/sprite-variant';
+import { portraitCoatKey, portraitCoatOf } from '../../../../shared/lib/portraits/portrait-face';
 import { getPMDSpriteInfo, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
@@ -3879,11 +3881,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             const habitat = habitatOf(recruit.species);
             const camp = String(this.trans.instant(friendAreaNameKey(habitat)));
             const leader = await this.save.getLeader();
+            // Its own face: its coat, and its form's portrait.
+            const coat = portraitCoatOf(spriteVariantFor(recruit));
             const speaker = {
                 dexNo: recruit.dexNo,
                 name: this.storyState.speciesName(recruit.species),
                 emotion: 'Worried',
-                ...(recruit.shiny ? { variant: { shiny: true } } : {}),
+                ...(portraitCoatKey(coat) ? { variant: coat } : {}),
             };
             const params = {
                 name: recruit.species,

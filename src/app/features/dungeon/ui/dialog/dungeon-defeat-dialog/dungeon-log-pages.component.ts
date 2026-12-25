@@ -13,6 +13,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
 import { aprilFoolsTranslate } from '../../../../../shared/lib/april-fools/april-fools';
 import { translateLine } from '../../../../../shared/lib/log-line/log-line';
+import { timesSuffix } from '../../../../../shared/lib/log-line/fold-ticks';
 import type { TurnMessage } from '../../../../../shared/types/turn-message';
 import type { PmdCursorRailHost } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -103,7 +104,7 @@ export class DungeonLogPagesComponent {
             .slice(this.page() * size, (this.page() + 1) * size)
             .map(line => ({
                 turn: this.t('story.dungeon.logPages.turn', { turn: line.turn }),
-                text: translateLine(line, translate),
+                text: translateLine(line, translate) + timesSuffix(line.times),
             }));
     });
 

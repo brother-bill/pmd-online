@@ -1,9 +1,14 @@
 import { DialogRef } from '@angular/cdk/dialog';
+import { signal } from '@angular/core';
+import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { UI_DIALOG_FILL_QUERY } from '../../../../shared/config/ui-scale.config';
+import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { RestaurantPlanningService } from '../../services/restaurant-planning.service';
 import { PLANNING_TABS, PLANNING_TAB_KEYS } from '../../services/restaurant-planning';
 import type { PlanningTab } from '../../services/restaurant-planning';
@@ -68,7 +73,12 @@ interface Rendered {
     rows(): HTMLButtonElement[];
 }
 
-function render(host = true, upgrades: string[] = [], instant: (key: string) => string = key => key): Rendered {
+function render(
+    host = true,
+    upgrades: string[] = [],
+    instant: (key: string) => string = key => key,
+    providers: Provider[] = [],
+): Rendered {
     TestBed.configureTestingModule({
         imports: [RestaurantPlanningComponent],
         providers: [
@@ -87,6 +97,7 @@ function render(host = true, upgrades: string[] = [], instant: (key: string) => 
             },
             { provide: RestaurantRecordsService, useValue: { renameCafe: vi.fn(async () => undefined) } },
             { provide: DialogRef, useValue: { close: vi.fn(), disableClose: false } },
+            ...providers,
         ],
     });
     const planning = TestBed.inject(RestaurantPlanningService);
@@ -227,6 +238,16 @@ describe('RestaurantPlanningComponent: ngx-ui controls (PMD-08)', () => {
         expect(current().map(row => row.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
     });
 
+    it('one filled button, Open the doors, and Close the café last', () => {
+        const view = render();
+        const footer = Array.from(view.root.querySelectorAll('.actions button'));
+        expect(footer.map(button => [button.textContent!.trim().split('.').pop(), button.getAttribute('data-variant')])).toEqual([
+            ['open', 'primary'],
+            ['walk', 'secondary'],
+            ['retire', 'secondary'],
+        ]);
+    });
+
     it('a guest’s rows are greyed out with aria-disabled, never `disabled`: still focusable, and inert', () => {
         const view = render(false);
         for (const tab of ['upgrades', 'menu', 'radio'] as const) {
@@ -303,6 +324,34 @@ describe('RestaurantPlanningComponent: the compact edit strip', () => {
         expect(labels.some(l => l.includes('story.restaurant.planning.layout.discard'))).toBe(true);
         expect(toggle(view).getAttribute('aria-expanded')).toBe('false');
         expect(toggle(view).textContent).toContain('story.restaurant.planning.layout.expand');
+        view.planning.stopEditing();
+    });
+
+    it('a phone keeps the strip instead of filling its screen, and a finger gets the tools on it', () => {
+        const touch = signal<'touch' | 'keyboard'>('keyboard');
+        const media = new FakeMediaMatcher({ [UI_DIALOG_FILL_QUERY]: true });
+        const view = render(true, ['extra_table'], key => key, [
+            media.provider(),
+            { provide: InputDeviceService, useValue: { device: touch, binding: () => 'E', spokenBinding: () => 'E' } },
+        ]);
+        const frame = view.root.querySelector('app-pmd-dialog-frame')!;
+        expect(frame.classList).toContain('pmd-frame-fill');
+        startDraft(view);
+        // The room is under it, in view: the panel is a strip there too.
+        expect(frame.classList).not.toContain('pmd-frame-fill');
+        expect(view.root.querySelector('.tools')).toBeNull();
+        touch.set('touch');
+        view.fixture.detectChanges();
+        expect(view.root.querySelectorAll('.tools button')).toHaveLength(3);
+
+        // Open, it fills the screen; a piece taken off the palette folds it back to the room.
+        toggle(view).click();
+        view.fixture.detectChanges();
+        expect(frame.classList).toContain('pmd-frame-fill');
+        view.root.querySelector<HTMLButtonElement>('.palette button')!.click();
+        view.fixture.detectChanges();
+        expect(view.planning.draft()!.held).toBeTruthy();
+        expect(frame.classList).not.toContain('pmd-frame-fill');
         view.planning.stopEditing();
     });
 

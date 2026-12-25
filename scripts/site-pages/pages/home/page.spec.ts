@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { cpSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -11,11 +11,10 @@ import { FURNITURE_REGISTRY } from '../../../../src/app/shared/config/furniture-
 import { CAMPS } from '../../../../src/app/shared/config/terrain-registry.ts';
 import { itemIconChain } from '../../../../src/app/shared/lib/items/item-icon.ts';
 import { environment } from '../../../../src/environments/environment.prod.ts';
-import { buildSite } from '../../core/build.ts';
+import { builtSite } from '../../core/built-site.ts';
 import { parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
-import { APP_ROOT, PAGES_DIR, spaLinkTargets } from '../../core/site.ts';
-import { fixtureBuild } from '../../core/spec-fixtures.ts';
+import { spaLinkTargets } from '../../core/site.ts';
 import { pages as contentsPages } from '../contents/page.ts';
 import { EN_PACK, pages as sectionPages } from '../wiki-sections/page.ts';
 import {
@@ -170,9 +169,7 @@ test('the camps registry says nothing about unlocking: a new field on a camp row
 });
 
 test('the build writes both pages, nests them under Home on the contents page, and its check passes', async () => {
-    const outDir = fixtureBuild();
-    cpSync(join(APP_ROOT, 'public/asset-attribution'), join(outDir, 'asset-attribution'), { recursive: true });
-    const result = await buildSite({ outDir, pagesDir: PAGES_DIR, sitemapSeed: null });
+    const { outDir, result } = await builtSite();
     assert.deepEqual(result.problems, []);
     for (const path of [FURNITURE_PATH, CAMPS_PATH]) {
         assert.ok(result.written.includes(`${path}index.html`), path);

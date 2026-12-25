@@ -89,6 +89,7 @@ import type { RewardSceneHost } from '../../../story/services/reward-scene.servi
 import type { MapStageHold, MapStageHost } from './map-stage-host';
 import type { CutsceneDirectorSfx } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import type { CutsceneAnimationDecl, StageActorFrame } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { leaderStandIn } from '../../../story/lib/leader-stand-in';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryMoment } from '../../../story/lib/campaign';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
@@ -183,9 +184,10 @@ import {
 import type { DrawnGhost } from './peer-ghosts';
 import type { GhostBox } from './peer-ghosts';
 import { PlayerCardService, type PlayerCardOpenedBy, type PlayerCardOpenOptions } from '../../services/player-card/player-card.service';
-import { ownCardTargetOf, playerCardTargetOf } from '../../services/player-card/player-card-target';
+import { ownCardTargetOf, playerCardTargetOf, type PlayerCardTarget } from '../../services/player-card/player-card-target';
 import { snapshotFigure } from '../../../../shared/lib/pokemon-sprite/figure-snapshot';
 import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import { portraitLooksOf } from '../../../../shared/lib/portraits/species-portrait';
 import { formatAccessoryLook } from '../../../../shared/config/accessories.config';
 import { roomBoxToClient } from '../../../home/lib/piece-toolbar-anchor-2d';
 import { townGhostLabel, visibleTownPeers } from './town-peers';
@@ -364,12 +366,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly playerCard = inject(PlayerCardService);
     /**
      * The card THIS map opened, by its opening number, and whose it is: a
-     * peer's, or the player's own (`own`, with the leader it was opened
-     * for); null with none. `footprint` is the body's box as first drawn
+     * peer's, the player's own (`own`, with the leader it was opened
+     * for), or a guildmate's over the body standing in for them (`body`, its
+     * interactable key); null with none. `footprint` is the body's box as first drawn
      * for this opening, measured from its position (`ghostFootprint`): the
      * card's anchor, carried with the body.
      */
-    private peerCard: { opening: number; peerId: string; own?: { rosterId: string }; footprint?: GhostBox } | null = null;
+    private peerCard: { opening: number; peerId: string; own?: { rosterId: string }; body?: string; footprint?: GhostBox } | null = null;
     /** Takes this visit's own-card opener back off the Tab menu (`HubMenuService.setOwnCardOpener`). */
     private releaseOwnCardOpener?: () => void;
     /** Releases this map's peer cards from the chat line menu's View profile (`HubMenuService.setPeerCardOpener`). */
@@ -1350,30 +1353,45 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         alive: () => boolean,
     ): Promise<DistrictInteractableBody | null> {
         const { npc, x, y } = placed;
+        return this.standBody({ x, y }, { spriteId: String(npc.dexNo).padStart(4, '0'), species: npc.species, facing: npc.facing }, alive);
+    }
+
+    /**
+     * Stand a Pokémon at `at` for this visit, as `standPoiNpc` says. It
+     * steps out for a cutscene with the townsfolk; `removeBody` takes it down
+     * before the visit ends.
+     */
+    protected async standBody(
+        at: MapPoint,
+        who: { spriteId: string; species: string; facing: Direction8 },
+        alive: () => boolean,
+    ): Promise<DistrictInteractableBody | null> {
         try {
-            const manager = await this.pokemonLoader.loadPokemon(
-                this,
-                String(npc.dexNo).padStart(4, '0'),
-                npc.species,
-                { animations: HUB_STATION_ANIMATIONS },
-            );
+            const manager = await this.pokemonLoader.loadPokemon(this, who.spriteId, who.species, { animations: HUB_STATION_ANIMATIONS });
             if (!manager || !alive()) return null;
             const driver = new PMDAnimationDriver(this, manager);
-            const sprites = driver.initSprites(x, y);
+            const sprites = driver.initSprites(at.x, at.y);
             driver.ensureAnimations();
-            driver.setIdle(npc.facing);
+            driver.setIdle(who.facing);
             sortMonByFeet(sprites.sprite, sprites.shadow);
             // Arriving mid-cutscene, they wait in the wings with the sitters.
             if (this.cutsceneActive) {
                 sprites.sprite.setVisible(false);
                 sprites.shadow.setVisible(false);
             }
-            const body = { ...sprites, driver, facing: npc.facing };
+            const body = { ...sprites, driver, facing: who.facing };
             this.poiNpcs.push(body);
             return body;
         } catch {
             return null;
         }
+    }
+
+    /** Take a `standBody` body down mid-visit. */
+    protected removeBody(body: DistrictInteractableBody): void {
+        this.poiNpcs = this.poiNpcs.filter(other => other !== body);
+        body.sprite.destroy();
+        body.shadow.destroy();
     }
 
     /** Input handlers and extra update listeners, just before the fade-in. */
@@ -2176,7 +2194,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 if (!def) return;
                 this.interactableEmoteStage().perform(key, def, this.storyText(emoteNameKey(emoteId)));
             },
+            openCard: key => this.openInteractableCard(key),
         };
+    }
+
+    /** The player card a `card` interactable opens (`openBodyCard`); a map with such a row says whose. */
+    protected openInteractableCard(_key: string): boolean {
+        return false;
     }
 
     /** Turn a body to the leader; the returned call turns it back. */
@@ -3512,6 +3536,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             nickname: leader.nickname,
             species: leader.species,
             shiny: leader.shiny === true,
+            looks: portraitLooksOf(leader),
             origin: leader.origin,
         });
         const variant = spriteVariantFor(leader, 'held-stone');
@@ -3615,6 +3640,22 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /**
+     * Put up `target`'s card over the interactable body `key` that stands in
+     * for them (a guildmate in the hall's corner). The figure is the body's
+     * own species. False with no body there.
+     */
+    protected openBodyCard(key: string, target: PlayerCardTarget): boolean {
+        if (!this.interactables.bodyOf(key)?.sprite.active) return false;
+        this.clickWalk.cancel();
+        const { species } = target.presence;
+        const opening = this.playerCard.open(target, 'key', (accessories, fit) =>
+            snapshotFigure(this, this.pokemonLoader, { species, accessories, fit }));
+        this.peerCard = { opening, peerId: target.peerId, body: key };
+        this.publishPeerCardAnchor();
+        return true;
+    }
+
+    /**
      * Every frame while this map's card is up: closed when that peer is no
      * longer standing here (they left, the party and the world both ended)
      * or we muted them, re-anchored on their ghost otherwise. A card the
@@ -3633,6 +3674,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         // is no longer the one walking (a swap at the desk, a rebuild).
         if (card.own) {
             if (this.leader?.id !== card.own.rosterId || !this.player?.sprite) this.closePeerCard();
+            else this.publishPeerCardAnchor();
+            return;
+        }
+        // A stand-in's card goes with its body (a mute or a block takes it down).
+        if (card.body !== undefined) {
+            if (!this.interactables.bodyOf(card.body)?.sprite.active) this.closePeerCard();
             else this.publishPeerCardAnchor();
             return;
         }
@@ -3663,9 +3710,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private publishPeerCardAnchor(): void {
         const card = this.peerCard;
         if (!card || this.handingOff) return;
-        const walker = this.player?.sprite;
-        const drawn = card.own ? (walker ? drawnGhostBox(walker) : null) : this.peerGhostBox(card.peerId);
-        const body = !drawn ? undefined : card.own ? walker : this.peerGhostsStanding().find(ghost => ghost.peerId === card.peerId);
+        // Our own walker, or the body standing in for a guildmate; else a peer's ghost.
+        const walker = card.body !== undefined ? this.interactables.bodyOf(card.body)?.sprite : this.player?.sprite;
+        const local = !!card.own || card.body !== undefined;
+        const drawn = local ? (walker ? drawnGhostBox(walker) : null) : this.peerGhostBox(card.peerId);
+        const body = !drawn ? undefined : local ? walker : this.peerGhostsStanding().find(ghost => ghost.peerId === card.peerId);
         if (drawn && body && !card.footprint) card.footprint = ghostFootprint(drawn, body);
         const box = drawn && body && card.footprint ? placeGhostFootprint(card.footprint, body) : null;
         const camera = this.cameras?.main;
@@ -3946,13 +3995,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected async buildLeaderStandInScript(): Promise<StoryScript | null> {
         const leader = await this.save.getLeader();
         if (!leader) return null;
-        const stand = {
-            rosterId: leader.id,
-            species: leader.species,
-            dexNo: leader.dexNo,
-            name: this.storyState.memberName(leader),
-            shiny: leader.shiny === true,
-        };
+        const stand = leaderStandIn(leader, this.storyState.memberName(leader));
         return new StoryScript(this.trans, { hero: stand, partner: stand }, await this.storyState.storyParams());
     }
 

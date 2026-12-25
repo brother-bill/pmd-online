@@ -1,0 +1,91 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { BlockedPlayer, MyGuildResponse, PlayerCard } from '@singularity/pmd-contracts';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { ChatService } from '../../../multiplayer/services/chat.service';
+import { FriendsService } from '../../../multiplayer/services/friends.service';
+import { GuildCornerService } from './guild-corner.service';
+import { GuildRollService } from './guild-roll.service';
+
+/** The hall's Guild corner reads "my guild" and hides whoever the player hides (doc 102 §4 idea 1). */
+
+const DAY = '2026-12-24';
+const card = (userId: number): PlayerCard =>
+    ({ userId, teamName: `Team ${userId}`, alias: `Player ${userId}`, aliasAvatar: 'Eevee', leaderSpecies: 'Pikachu', rankTier: 1 });
+const MINE: MyGuildResponse = {
+    membership: {
+        guild: {
+            id: 7, name: 'Lamp Bearers', tag: 'LAMP', emblem: { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' },
+            memberCount: 4, openToNewPlayers: true, foundedAt: '2026-12-01T00:00:00.000Z',
+            members: [1, 2, 3, 4].map(id => ({ player: card(id), role: id === 1 ? 'leader' as const : 'member' as const, joinedAt: '2026-12-01T00:00:00.000Z' })),
+            stats: { membersByBadge: [], confirmedRescues: 0, raidClaims: 0 },
+        },
+        role: 'leader', joinedAt: '2026-12-01T00:00:00.000Z', renameAvailableAt: null, applications: [],
+    },
+    invites: [], applications: [], rejoinAvailableAt: null,
+};
+
+function setup() {
+    const mine = signal<MyGuildResponse | null>(MINE);
+    const blocks = signal<BlockedPlayer[] | null>([]);
+    const mutes = signal<ReadonlySet<string>>(new Set());
+    const signedIn = signal(true);
+    const loadMine = vi.fn(async () => ({ ok: true, data: MINE }));
+    const refreshBlocks = vi.fn(async () => undefined);
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: GuildRollService, useValue: { mine, signedIn, loadMine } },
+            { provide: FriendsService, useValue: { blocks, refreshBlocks } },
+            { provide: ChatService, useValue: { mutesKey: mutes, isMuted: (name: string) => mutes().has(name) } },
+            { provide: PmdAuthService, useValue: { user: signal({ id: 1 }) } },
+        ],
+    });
+    const corner = TestBed.inject(GuildCornerService);
+    const shown = () => corner.view(DAY)?.guildmates.map(mate => mate.player.userId).sort();
+    return { corner, mine, blocks, mutes, signedIn, loadMine, refreshBlocks, shown };
+}
+
+describe('GuildCornerService', () => {
+    it('shows the player\'s own Guild and their guildmates, the same object until something changes', () => {
+        const h = setup();
+        expect(h.corner.view(DAY)?.guild.name).toBe('Lamp Bearers');
+        expect(h.shown()).toEqual([2, 3, 4]);
+        expect(h.corner.view(DAY)).toBe(h.corner.view(DAY));
+    });
+
+    it('is empty with no Guild', () => {
+        const h = setup();
+        h.mine.set({ ...MINE, membership: null });
+        expect(h.corner.view(DAY)).toBeNull();
+        h.mine.set(null);
+        expect(h.corner.view(DAY)).toBeNull();
+    });
+
+    it('never shows a blocked player, and nobody until the block list is read', () => {
+        const h = setup();
+        h.blocks.set(null);
+        expect(h.shown()).toEqual([]);
+        expect(h.corner.view(DAY)?.guild.id).toBe(7);
+        h.blocks.set([{ ...card(3), since: '2026-12-02T00:00:00.000Z' }]);
+        expect(h.shown()).toEqual([2, 4]);
+    });
+
+    it('never shows a muted player, by their pseudonym or their team name, from the moment of the mute', () => {
+        const h = setup();
+        expect(h.shown()).toEqual([2, 3, 4]);
+        h.mutes.set(new Set(['Player 2']));
+        expect(h.shown()).toEqual([3, 4]);
+        h.mutes.set(new Set(['Player 2', 'Team 4']));
+        expect(h.shown()).toEqual([3]);
+    });
+
+    it('reads the Guild and the block list on arrival, and asks nothing for a guest', async () => {
+        const h = setup();
+        await h.corner.load();
+        expect(h.loadMine).toHaveBeenCalledOnce();
+        expect(h.refreshBlocks).toHaveBeenCalledOnce();
+        h.signedIn.set(false);
+        await h.corner.load();
+        expect(h.loadMine).toHaveBeenCalledOnce();
+    });
+});

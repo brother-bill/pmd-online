@@ -1,6 +1,7 @@
-import type { AccessoryFit } from '@singularity/pmd-contracts';
+import type { AccessoryFit, PlayerCard } from '@singularity/pmd-contracts';
 import type { RosterOrigin } from '../../../../core/services/database/database.service';
 import { parseAccessoryLook } from '../../../../shared/config/accessories.config';
+import { portraitLooksOf, type PortraitLooks } from '../../../../shared/lib/portraits/species-portrait';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 
 /**
@@ -16,6 +17,11 @@ export interface PlayerCardPresence {
     name: string;
     species: string;
     shiny: boolean;
+    /**
+     * The leader's look, spots and (on the own card, off the roster) the form
+     * it arrived as, for the portrait. A peer's arrived form is not sent.
+     */
+    looks?: PortraitLooks;
     /** What they wear, through `parseAccessoryLook` (the wire string never reaches the card). */
     accessories: readonly string[];
     /**
@@ -68,6 +74,13 @@ export interface PlayerCardTarget {
      * save.
      */
     own?: PlayerCardOwn;
+    /**
+     * Set on a guildmate's card opened over the Pokémon standing in for them
+     * in the hall's Guild corner (doc 102 §4 idea 1): their card as "my
+     * guild" answered it. They are not on this map, so there is no peer id
+     * to act on; what the card offers goes by this account.
+     */
+    guildmate?: Readonly<PlayerCard>;
 }
 
 /** Whose card it is, when it is the player's own. */
@@ -94,6 +107,7 @@ export interface PlayerCardSessionSource {
 
 /** A peer's card, figure not drawn yet: the presence row read once, through its parsers. */
 export function playerCardTargetOf(session: PlayerCardSessionSource, peer: PeerPresence): PlayerCardTarget {
+    const looks = portraitLooksOf({ species: peer.species, lk: peer.lk, sp: peer.sp });
     return {
         peerId: peer.peerId,
         worldPeerId: worldPeerIdOf(session, peer),
@@ -102,6 +116,7 @@ export function playerCardTargetOf(session: PlayerCardSessionSource, peer: PeerP
             name: peer.name,
             species: peer.species,
             shiny: peer.shiny === 1,
+            ...(looks ? { looks } : {}),
             ...lookOf(peer.accessories),
             badge: peer.badge,
             rankTier: wholeOrNull(peer.rankTier),
@@ -117,12 +132,12 @@ export function playerCardTargetOf(session: PlayerCardSessionSource, peer: PeerP
  * own presence row: the name over their walker, their rank and level, and
  * what they wear. `species` and `shiny` are the leader's, read off the
  * roster rather than presence, so the card names the body on screen even
- * before a presence tick has carried a new leader. No world id: nothing on
+ * before a presence tick has carried a new leader; so are `looks`. No world id: nothing on
  * the server is asked for about yourself, and no friend action is offered.
  */
 export function ownCardTargetOf(
     self: PeerPresence,
-    leader: { rosterId: string; nickname?: string; species: string; shiny: boolean; origin?: RosterOrigin },
+    leader: { rosterId: string; nickname?: string; species: string; shiny: boolean; looks?: PortraitLooks; origin?: RosterOrigin },
 ): PlayerCardTarget {
     return {
         peerId: self.peerId,
@@ -132,6 +147,7 @@ export function ownCardTargetOf(
             name: self.name,
             species: leader.species,
             shiny: leader.shiny,
+            ...(leader.looks ? { looks: leader.looks } : {}),
             ...lookOf(self.accessories),
             badge: self.badge,
             rankTier: wholeOrNull(self.rankTier),
@@ -140,6 +156,32 @@ export function ownCardTargetOf(
         },
         figure: null,
         own: { rosterId: leader.rosterId, origin: leader.origin ?? null, ...(leader.nickname ? { nickname: leader.nickname } : {}) },
+    };
+}
+
+/**
+ * A guildmate's card, from the Guild's roster (`PlayerCardTarget.guildmate`),
+ * under the pseudonym the Guild Roll lists them by. Their Pokémon is its
+ * plain form: the roster names a species and nothing it wears.
+ */
+export function guildmateCardTargetOf(player: Readonly<PlayerCard> & { readonly leaderSpecies: string }): PlayerCardTarget {
+    return {
+        peerId: `guildmate:${player.userId}`,
+        worldPeerId: null,
+        partyMate: false,
+        presence: {
+            name: player.alias,
+            species: player.leaderSpecies,
+            shiny: false,
+            accessories: [],
+            fit: {},
+            badge: '',
+            rankTier: player.rankTier,
+            level: null,
+            helper: false,
+        },
+        figure: null,
+        guildmate: player,
     };
 }
 

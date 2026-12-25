@@ -19,6 +19,8 @@ import { WikiSpawnFinderComponent } from './spawn-finder/spawn-finder.component'
 import { PlantingTimelapseComponent } from '../home/ui/planting-timelapse/planting-timelapse.component';
 import { DamageCalculatorComponent } from './damage-calculator/damage-calculator.component';
 import { fragmentSectionId } from './damage-calculator/calculator-link';
+import { WikiMoveListComponent } from './move-list/move-list.component';
+import { linkedMove, MOVES_SECTION_ID } from './move-list/move-link';
 
 /** How many search results the reader lists at once; the status line says when there are more. */
 export const WIKI_SEARCH_LIMIT = 20;
@@ -31,6 +33,7 @@ export const WIKI_SEARCH_LIMIT = 20;
         PlantingTimelapseComponent,
         WikiArtComponent,
         WikiDiscussionComponent,
+        WikiMoveListComponent,
         WikiPlantingGuideButtonComponent,
         WikiSpawnFinderComponent,
     ],
@@ -132,10 +135,13 @@ export class WikiComponent implements OnInit {
 
     /**
      * Focus names the destination; only the reader's declared owner scrolls.
-     * A calculator link (`damage-calculator?a=…`) names its section.
+     * A calculator link (`damage-calculator?a=…`) names its section, and so
+     * does a move's (`moves?move=…`), which the move list then opens.
      */
     private scrollTo(fragment: string): void {
         const id = fragmentSectionId(fragment);
+        const move = linkedMove(fragment);
+        if (move) this.moveLink.set({ move });
         const host = this.element.nativeElement;
         const target = [...host.querySelectorAll<HTMLElement>('[id]')].find(node => node.id === id)
             ?? host.querySelector<HTMLElement>('#wiki-title');
@@ -146,6 +152,17 @@ export class WikiComponent implements OnInit {
         const rendered = target.getBoundingClientRect().top - owner.getBoundingClientRect().top;
         owner.scrollTop = Math.max(0, owner.scrollTop + rendered / this.renderedScaleY(owner)
             - owner.clientTop - padding);
+    }
+
+    /** The move the last move link asked for (`move-list/`). */
+    protected readonly moveLink = signal<{ readonly move: string } | null>(null);
+
+    /**
+     * The list has opened the linked move: go to it, unless the reader has
+     * left the heading the link landed on while the list was loading.
+     */
+    protected showLinkedMove(buttonId: string): void {
+        if (this.document.activeElement?.id === MOVES_SECTION_ID) this.scrollTo(buttonId);
     }
 
     /**

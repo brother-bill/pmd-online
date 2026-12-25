@@ -8,6 +8,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { TownFaceHoldService } from '../../../../core/services/input/town-face-hold.service';
+import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -212,6 +213,69 @@ describe('TouchControlsComponent floating stick', () => {
         } finally {
             release();
         }
+    });
+
+    describe('held aside (TouchDeckYieldService.holdStick)', () => {
+        /** The deck measured on a screen this size: the hold is the landscape deck's. */
+        const screen = (width: number, height: number) => {
+            vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width);
+            vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(height);
+            window.dispatchEvent(new Event('resize'));
+            fixture.detectChanges();
+        };
+        const hold = (held: boolean) => {
+            TestBed.inject(TouchDeckYieldService).holdStick('test', held);
+            fixture.detectChanges();
+        };
+        /** What the canvas hears of a finger at a spot in the zone's box. */
+        const canvasHears = () => {
+            const heard: string[] = [];
+            const listen = (event: Event) => heard.push(event.type);
+            for (const type of ['pointerdown', 'touchstart']) canvas.addEventListener(type, listen);
+            const down = pointer('pointerdown', canvas, 100, 500);
+            const start = new Event('touchstart', { bubbles: true, cancelable: true });
+            Object.defineProperty(start, 'changedTouches', { value: [{ identifier: 9, target: canvas, clientX: 100, clientY: 500 }] });
+            canvas.dispatchEvent(start);
+            pointer('pointerup', canvas, 100, 500);
+            const end = new Event('touchend', { bubbles: true, cancelable: true });
+            Object.defineProperty(end, 'changedTouches', { value: [{ identifier: 9, target: canvas, clientX: 100, clientY: 500 }] });
+            canvas.dispatchEvent(end);
+            for (const type of ['pointerdown', 'touchstart']) canvas.removeEventListener(type, listen);
+            return { heard, prevented: down.defaultPrevented };
+        };
+
+        afterEach(() => vi.restoreAllMocks());
+
+        it.each(['stick', 'dpad'] as const)('leaves a tap on the bare canvas to the game while held, and claims it again after: %s', pad => {
+            screen(844, 390);
+            TestBed.inject(UiSettingsService).setTouchPad(pad);
+            // The D-pad's own box, round the tap.
+            vi.spyOn(base, 'getBoundingClientRect').mockReturnValue(new DOMRect(50, 450, STICK, STICK));
+            fixture.detectChanges();
+            expect(canvasHears()).toEqual({ heard: [], prevented: true });
+            hold(true);
+            expect(canvasHears()).toEqual({ heard: ['pointerdown', 'touchstart'], prevented: false });
+            expect(base.classList.contains('planted')).toBe(false);
+            hold(false);
+            expect(canvasHears()).toEqual({ heard: [], prevented: true });
+        });
+
+        it('lets go of a stick already under a thumb', () => {
+            screen(844, 390);
+            pointer('pointerdown', canvas, 100, 500);
+            pointer('pointermove', canvas, 150, 500);
+            expect(axes().x).toBeCloseTo(1);
+            hold(true);
+            expect(axes()).toEqual({ x: 0, y: 0 });
+            expect(base.classList.contains('planted')).toBe(false);
+        });
+
+        it('changes nothing upright, where the stick is still drawn', () => {
+            screen(390, 844);
+            hold(true);
+            expect(pointer('pointerdown', zone, 120, 420).defaultPrevented).toBe(true);
+            expect(base.classList.contains('planted')).toBe(true);
+        });
     });
 
     describe('on a dungeon floor: eight notches (owner, dec7 review 2026-12-06)', () => {
@@ -502,6 +566,36 @@ describe('TouchControlsComponent story band', () => {
         fixture.destroy();
         expect(html.style.getPropertyValue('--pmd-story-inset-top')).toBe('');
         expect(html.style.getPropertyValue('--pmd-story-inset-bottom')).toBe('');
+    });
+
+    it('gives the left side back while the stick and L are held aside, and takes it again after', async () => {
+        const html = document.documentElement;
+        vi.spyOn(html, 'clientWidth', 'get').mockReturnValue(844);
+        vi.spyOn(html, 'clientHeight', 'get').mockReturnValue(390);
+        const fixture = create();
+        const host = fixture.nativeElement as HTMLElement;
+        const sideways: Record<string, [number, number, number, number]> = {
+            '.shoulder-l': [43, 174, 72, 44],
+            '.stick-base': [24, 268, 110, 110],
+            '.diamond': [672, 230, 148, 148],
+        };
+        for (const [selector, [x, y, width, height]] of Object.entries(sideways)) {
+            vi.spyOn(host.querySelector(selector)!, 'getBoundingClientRect').mockReturnValue(new DOMRect(x, y, width, height));
+        }
+        fixture.detectChanges();
+        await fixture.whenStable();
+        window.dispatchEvent(new Event('resize'));
+        TestBed.tick();
+        const sides = () => ['left', 'right'].map(side => html.style.getPropertyValue(`--pmd-touch-bar-${side}`));
+        expect(sides()).toEqual(['142px', '180px']);
+        const deck = TestBed.inject(TouchDeckYieldService);
+        deck.holdStick('test', true);
+        TestBed.tick();
+        expect(sides()).toEqual(['0px', '180px']);
+        deck.holdStick('test', false);
+        TestBed.tick();
+        expect(sides()).toEqual(['142px', '180px']);
+        fixture.destroy();
     });
 });
 

@@ -10,6 +10,7 @@ import { playOneShot } from '../../../shared/lib/cutscene-stage/one-shot';
 import { hideSilhouette, showSilhouette } from '../../../shared/lib/cutscene-stage/silhouette';
 import { TalkStaging, stageActorTalkBody, type TalkBody } from '../../../shared/lib/cutscene-stage/talk-staging';
 import { LIGHT_ASCEND } from '../../../shared/lib/cutscene-stage/light-ascend';
+import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { Direction8 } from '../../../shared/types/grid';
 import { SCENE_PACK_DIRECTIONS } from '@singularity/pmd-contracts';
 import { KEEPER_REVEAL_CUES } from '../../dungeon/scenes/boss-reveal';
@@ -69,7 +70,8 @@ import type { PackStage } from './scene-pack-player';
 /** The look and coat of the hero or the Partner, from the reader's cast (a display read). */
 export interface PaintedLead {
     readonly species: string;
-    readonly shiny?: boolean;
+    /** The coat its body is drawn in (`spriteVariantFor`); absent = the base coat. */
+    readonly variant?: SpriteVariant;
 }
 
 export interface PaintedStageDeps {
@@ -441,10 +443,10 @@ export class PaintedPackStage implements PackStage {
         const lead = who === 'hero' || who === 'partner' ? this.deps.leads[who] : null;
         if (!lead && (!member || member.offstage)) return;
         const species = lead?.species ?? member!.species;
-        const shiny = lead ? lead.shiny === true : member!.shiny === true;
+        const variant = lead ? lead.variant : member!.shiny === true ? { shiny: true } : undefined;
         const place: PaintedPlace = lead ? PAINTED_LEAD_PLACES[who as 'hero' | 'partner'] : (member!.place ?? PAINTED_DEFAULT_PLACE);
         const at = paintedPoint(place) ?? paintedPoint(PAINTED_DEFAULT_PLACE)!;
-        const actor = await bounded(this.deps.cast.spawn(species, { x: 0, y: 0 }, { footing: 'air', ...(shiny ? { variant: { shiny: true } } : {}) }).catch(() => null));
+        const actor = await bounded(this.deps.cast.spawn(species, { x: 0, y: 0 }, { footing: 'air', ...(variant ? { variant } : {}) }).catch(() => null));
         if (!actor) return;
         if (!this.deps.isActive() || this.stage !== stage || this.placed.has(who)) {
             actor.destroy();

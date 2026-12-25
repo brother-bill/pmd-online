@@ -30,8 +30,9 @@ import { ColosseumHudComponent } from './colosseum-hud.component';
  * the pick has a seat for one, the roster opens over the picker and takes
  * its input, the one chosen joins the offers already picked, and nothing is
  * spent before Confirm. The same on the starter and on a recruit, by
- * keyboard, by pad, and on a phone held upright. The switch ships off, so
- * each run here opens it with the service's test override.
+ * keyboard, by pad, and on a phone held upright. The switch is as
+ * shipped, on; the one test of it off closes it with the service's test
+ * override.
  */
 
 const EN = JSON.parse(
@@ -138,7 +139,7 @@ async function mount(opts: { open?: boolean; daily?: boolean; extra?: unknown[] 
     translate.setTranslation('en', EN);
     translate.use('en');
     const run = TestBed.inject(ColosseumRunService);
-    if (opts.open !== false) run.useTestOwn(true);
+    if (opts.open === false) run.useTestOwn(false);
     await run.enter();
     expect(await (opts.daily ? run.startDaily() : run.start())).toBe(true);
     const store = TestBed.inject(ColosseumHudStore);
@@ -207,7 +208,6 @@ describe('ColosseumHudComponent: Bring your own (doc 64 §15.4)', () => {
 
     it('is not there with the switch off, and the roster is never read', async () => {
         const m = await mount({ open: false });
-        expect(BALANCE.colosseum.ownPokemonOpen).toBe(false);
         expect(offers()).toEqual(['o0', 'o1', 'o2']);
         expect(q('army-picker-own')).toBeNull();
         await toRecruit(m);

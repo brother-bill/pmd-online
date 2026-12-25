@@ -96,6 +96,15 @@ class FixedDialogComponent {
     readonly line = signal('one');
 }
 
+/** Fills the screen or keeps its own size, as the café's planning panel does when an edit starts on a phone. */
+@Component({
+    imports: [PmdDialogFrameComponent],
+    template: `<app-pmd-dialog-frame title="Planning" [size]="size()"><p>rows</p></app-pmd-dialog-frame>`,
+})
+class ReshapedDialogComponent {
+    readonly size = signal<'auto' | 'screen'>('screen');
+}
+
 describe('PmdDialogFrameComponent — height changes are held, then eased once', () => {
     /** What the frame's content would make it, in its own CSS px. */
     let natural = 400;
@@ -289,6 +298,18 @@ describe('PmdDialogFrameComponent — height changes are held, then eased once',
         wait(DIALOG_RESIZE.shrinkHoldMs + DIALOG_RESIZE.durationMs);
         expect(held).toEqual(['560px']);
         expect(frame.style.transition).toBe('');
+    });
+
+    it('snaps when it stops filling the screen: the old shape is not held over what it uncovers', () => {
+        natural = 844;
+        const { fixture, frame, held } = mount(ReshapedDialogComponent);
+        expect(held).toEqual(['844px']);
+        natural = 250;
+        (fixture.componentInstance as ReshapedDialogComponent).size.set('auto');
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(frame.style.height).toBe('250px');
+        expect(frame.style.transition).toBe('none');
     });
 
     it('snaps, without a transition, when the viewport resizes', () => {

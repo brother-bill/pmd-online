@@ -51,7 +51,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
         DungeonHudPortraitComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { '[class.compact]': 'compact()' },
+    host: { '[class.compact]': 'compact() || line()', '[class.line]': 'line()' },
     template: `
         <section class="leader-block" [attr.aria-label]="t('dungeon.hud.leader.aria', { name: name() })">
             @if (player(); as leader) {
@@ -76,6 +76,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
                     [species]="leader.speciesName"
                     [forme]="leader.formeSpecies"
                     [shiny]="!!leader.isShiny"
+                    [looks]="leader.looks"
                     [down]="hp() <= 0" />
                 @if (earnsExp()) {
                 <app-dungeon-hud-exp-ring id="dhud-leader-exp" [exp]="exp()" [label]="expLabel()" />
@@ -166,6 +167,14 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1;
                 font-variant-numeric: tabular-nums;
+                /* One line at any number: "1951 EXP to Lv 26" on a phone */
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            :host-context(.phone) .exp {
+                font-size: calc(9px * var(--ui-font-scale, 1));
             }
 
             /* Compact (the panel collapsed): the face alone. The name
@@ -179,6 +188,12 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
             :host(.compact) .face-box {
                 width: chrome.$member-face-compact-lead;
                 height: chrome.$member-face-compact-lead;
+            }
+
+            :host(.line) .face-box {
+                $face: max(#{chrome.$member-face-line}, var(--ui-target-min, 24px));
+                width: $face;
+                height: $face;
             }
 
             :host(.compact) .facts {
@@ -198,6 +213,8 @@ export class DungeonStatusPanelComponent {
 
     /** The party panel is collapsed to its compact column. */
     readonly compact = input(false);
+    /** The panel's head is one line (`party-fit.ts`): the face alone, as small as a finger allows. */
+    readonly line = input(false);
     /** False where nothing pays EXP (a dojo bout): no ring and no number. */
     readonly earnsExp = input(true);
     /**
