@@ -1,6 +1,5 @@
 import type Phaser from 'phaser';
 import type { GuildEmblem } from '@singularity/pmd-contracts';
-import * as canvas from '../../ui/guild-emblem/guild-emblem-canvas';
 import { GhostNameplate } from './ghost-nameplate';
 
 const EMBLEM: GuildEmblem = { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' };
@@ -28,15 +27,13 @@ function setup(options: { ready?: boolean; art?: boolean } = {}) {
     });
     const scene = { add: { image }, textures: { exists: () => false, addCanvas: vi.fn() } };
     const sheet = { ready: () => options.ready ?? true, cell: () => null };
-    const drawn = vi.spyOn(canvas, 'guildEmblemCanvas').mockReturnValue(options.art === false ? null : document.createElement('canvas'));
+    const drawn = vi.fn(() => options.art === false ? null : document.createElement('canvas'));
     const plate = (emblem?: GuildEmblem) =>
-        new GhostNameplate(scene as unknown as Phaser.Scene, words as unknown as Phaser.GameObjects.Text, sheet, emblem);
+        new GhostNameplate(scene as unknown as Phaser.Scene, words as unknown as Phaser.GameObjects.Text, sheet, emblem, drawn);
     return { words, pictures, image, sheet, drawn, plate };
 }
 
 describe('GhostNameplate (doc 102 §4 idea 5)', () => {
-    afterEach(() => vi.restoreAllMocks());
-
     it('is the words alone, where the room put them, with no Guild', () => {
         const h = setup();
         h.plate().setPosition(70, 30);

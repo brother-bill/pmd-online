@@ -152,10 +152,10 @@ describe('the square entry: where the turn-in step sits', () => {
         expect(order).toContain('beat');
     });
 
-    it('the Guild line comes last, once the stairs to the Guild Roll are lit, and one that throws is reported', async () => {
+    it('the Guild line comes after all but the register list, once the stairs to the Guild Roll are lit, and one that throws is reported', async () => {
         const lit = entry({ stairsLit: true });
         await lit.run();
-        expect(lit.order.at(-1)).toBe('guild-news');
+        expect(lit.order.slice(-2)).toEqual(['guild-news', 'register-list']);
         const dark = entry();
         await dark.run();
         expect(dark.order).not.toContain('guild-news');

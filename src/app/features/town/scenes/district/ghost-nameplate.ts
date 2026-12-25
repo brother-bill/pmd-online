@@ -32,6 +32,8 @@ export class GhostNameplate implements GhostLabel {
         private readonly words: Phaser.GameObjects.Text,
         private readonly sheet: Pick<GuildEmblemSheetService, 'cell'> & { ready(): boolean },
         emblem?: GuildEmblem | null,
+        /** What draws the emblem's pixels: a spec has no art to read. */
+        private readonly drawEmblem: typeof guildEmblemCanvas = guildEmblemCanvas,
     ) {
         this.x = words.x;
         this.setEmblem(emblem ?? null);
@@ -107,7 +109,7 @@ export class GhostNameplate implements GhostLabel {
         if (!this.sheet.ready()) return null;
         const key = guildEmblemKey(emblem);
         if (!this.scene.textures.exists(key)) {
-            const canvas = guildEmblemCanvas(this.sheet, emblem);
+            const canvas = this.drawEmblem(this.sheet, emblem);
             if (!canvas) {
                 // It will not come: the words say the tag without it.
                 this.emblem = null;
