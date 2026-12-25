@@ -1421,6 +1421,7 @@ export class DungeonRunService implements RunInPlay {
             ...(state.cafeMeal ? { cafeMeal: state.cafeMeal } : {}),
             ...(state.pitParty ? { pitParty: state.pitParty } : {}),
         });
+        this.returnToTrial();
     }
 
     /** Is a resume armed for the next build (`setResume`), not yet consumed? */
@@ -1915,9 +1916,10 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
-     * This visit's first floor is the party's boss arena (a rejoin or a late
-     * join, `RunStartPayload.arena`): the scene builds the arena there, never
-     * a generated floor of the same number.
+     * This visit's first floor is the boss arena: the party's (a rejoin or a
+     * late join, `RunStartPayload.arena`), or the one our own Pit run was
+     * parked in (`returnToTrial`). The scene builds the arena there, never a
+     * generated floor of the same number.
      */
     private _arrivesInArena = false;
 
@@ -1934,6 +1936,25 @@ export class DungeonRunService implements RunInPlay {
         if (this._coatsTaken?.floor === arena) this._coatsTaken = { ...this._coatsTaken, floor: behind };
     }
 
+    /**
+     * Does the Pit's `floor` still owe this run its trial? Not once it paid:
+     * the resume then stands on an ordinary floor of that number, whose stairs
+     * are the way on, since the arena has none.
+     */
+    owesTrial(floor: number): boolean {
+        return this.isPit() && isPitBossFloor(floor) && !this.bossTakenOn(floor);
+    }
+
+    /**
+     * Our own parked run comes back (`setResume` first): one parked on a trial
+     * it is still owed comes back to the trial, its boss at full HP, or a
+     * reload in the fight would cost the prize for good. Never for a run we
+     * follow, whose party says where it stands (`RunStartPayload.arena`).
+     */
+    returnToTrial(): void {
+        if (this.owesTrial(this.peekResumeFloor())) this.arriveInArena();
+    }
+
     arrivesInArena(): boolean {
         return this._arrivesInArena;
     }
@@ -1947,8 +1968,8 @@ export class DungeonRunService implements RunInPlay {
 
     /**
      * Is `floor` the arena by its number alone? One past the last regular
-     * floor. Never in the Pit, whose resume stands on an ordinary floor of the
-     * trial's number, nor in a run with no arena.
+     * floor. Never in the Pit, where a run whose trial has paid can stand on an
+     * ordinary floor of the trial's number, nor in a run with no arena.
      */
     isArenaFloor(floor: number): boolean {
         if (!this.isActive() || this.isPit() || this.isDojo() || this.isTutorial() || this.isSeeded()) return false;

@@ -73,7 +73,7 @@ describe('shop state across save/resume', () => {
         store.holdForPurchase({ itemKey: 'apple', count: 1, price: 180, from: { x: 1, y: 1 } });
         store.commitShopTheft();
         const state = await save(true);
-        const hub = {
+        const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
             run,
             session: { isActive: () => false },
             packForRun: vi.fn(async () => undefined),
@@ -83,7 +83,7 @@ describe('shop state across save/resume', () => {
             storyDirector: { bossBeatAt: async () => null },
             signalCarriedRescues: vi.fn(),
             changeScene: vi.fn(),
-        } as unknown as HubWorldScene;
+        }) as unknown as HubWorldScene;
         if (mode === 'story') {
             await HubWorldScene.prototype['launchFrozenRun'].call(hub, dungeon, state);
         } else if (mode === 'pit') {

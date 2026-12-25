@@ -101,9 +101,10 @@ export interface RunStartPayload {
     /** Resume floor — followers must land where the resumer parked (doc 05 §4). */
     floor?: number;
     /**
-     * A whereabouts answer only: the party stands in the boss arena, and
-     * `floor` is the arena's number. The number alone does not say so (a
-     * resumed Pit run stands on an ordinary floor of the same number), and a
+     * The party stands in the boss arena, and `floor` is the arena's number: a
+     * whereabouts answer, or the resume of a Pit run parked on a trial it is
+     * still owed. The number alone does not say so (a Pit run whose trial has
+     * paid resumes on an ordinary floor of the same number), and a
      * rejoiner who built an ordinary floor there took the whole party out of
      * the fight by its stairs (player report 2026-12-24). `floorTaken` is then
      * the floor BEHIND the arena's, the one a park in it comes back on. Never
