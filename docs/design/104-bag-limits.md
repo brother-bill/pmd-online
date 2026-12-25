@@ -50,7 +50,7 @@ the build:
 | Q1 | Is the limit for the whole bag, or for each slot? | **For each slot** (changed 2026-12-25). An 11th Reviver Seed opens a second slot while one is free. The bag's slots are what runs out. A team sets out with one stack of each item (above). | The whole bag, "10 at most", which the owner chose first. A player with room to spare had to leave a seed on the floor. |
 | Q2 | Are the limits in §3 right? | **Yes:** 10 Reviver Seeds, 10 Max Elixirs, 20 Oran and 20 Sitrus Berries, 3 Escape Orbs, 5 Keys. | Change any row. Reviver Seeds matter most (§5). |
 | Q3 | Are the new bag sizes in §4 right? | **Yes:** 28 slots at Normal (16 today), and the same 56 at Guildmaster. | 24 at Normal. |
-| Q4 | How often does the Pit restock? | **Once every 100 floors, without end:** on the first rest floor after floor 100, 200, 300 and so on. | Every 50 floors. The owner looks at this again with §5's table. |
+| Q4 | How often does the Pit restock? | **Once every 100 floors, without end:** on the first rest floor after floor 100, 200, 300 and so on. | Every 50 or every 75 floors. The owner looked at this again with §5's table and kept 100 (2026-12-25, w331). |
 | Q5 | Should resuming a parked Pit run stop bringing in the town bag? | **Yes, in the Pit only.** Today a player can Save & leave on any floor, fill the bag in town and resume. With that open, a restock every 100 floors changes nothing. | Leave it open, and skip the restock floor. |
 | Q6 | What happens to a run parked with a bag that is now too big? | **It keeps every item.** While its stacks need more slots than the bag has, it takes nothing new. | Send the extra to storage when the run is resumed. |
 
@@ -186,7 +186,8 @@ stopped at floor 300, with rest floors on and healed to full. Measured
 2026-12-25. A slot holds §3's limit, the bag has the last rank's 56 slots, and
 the restock is on the real floor (§6).
 
-**For the owner: how often should the Pit restock?** Every run now sets out
+**Decided: the Pit restock stays at every 100 floors** (owner, 2026-12-25, page
+row w331), with the table below in hand. Every run now sets out
 with one stack of each item (§1), so the first row of each block here is the
 start every player gets: 20 Oran Berries, 20 Sitrus Berries, 10 Reviver Seeds
 and 10 Max Elixirs. A restock fills the bag from storage while slots are free
@@ -214,10 +215,8 @@ items go back up to one stack in every row:
   runs, and every 50 reaches 48.
 - **How much a player may take matters as much as how often.** At every 50,
   one stack ends at 122 on average and five stacks at 220.
-- **What that suggests:** every 75, filled back up to one stack, as on the way
-  in (105 on average). That gives half the runs a restock, and 5% reach floor
-  300. Every 100 stays the right answer if the Pit should be about what a team
-  brought. Every 50 only fits together with a limit of one stack.
+- **What every 100 means:** the Pit is about what a team brought. The restock is
+  for the few runs that get past floor 100.
 
 **The same with more stacks at the start.** No run can start with these since
 "one stack in". They stay here to show what each stack is worth. Every bag has 20 Oran
@@ -592,7 +591,7 @@ and [a full bag on a floor](previews/104-bag-limits/3-full-bag-floor-desktop.jpg
 ## Open items
 
 - #7745 done: one limit a stack, on a dungeon floor, in town and in the words, and one stack in (§7, §11).
-- #7902: the restock room (§6). A player refills while slots are free. For the owner before it opens: how often (§5), and whether a restock also stops at one stack.
+- #7902: the restock room (§6). A player refills while slots are free. Every 100 floors is decided (§5). For the owner before it opens: whether a restock also stops at one stack.
 - none (approved, partly built: §10's ten tickets were proposed on 2026-12-24 with this doc, and each replaces its part of this line with its number when it lands)
 - none (outside this plan, proposed as a ticket of its own: a Pit run parked past floor 999 is left out when a cloud save is restored, bag included, because `RUN_LOADOUT_LIMITS.maxFloor` is 999)
 - #7533: a follow-up for after the runs parked before the change have ended.
