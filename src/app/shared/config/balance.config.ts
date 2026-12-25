@@ -9100,7 +9100,7 @@ export const BALANCE = {
     chatComposerObstacleGapPx: 16,
     /**
      * The desktop chat moved or resized by its handles (#6128 items 1 and 2,
-     * `chat-panel-geometry.ts`).
+     * `floating-panel/panel-geometry.ts`).
      *
      * - `minWidthEm` / `minHeightEm`: the smallest panel, in the widget's own
      *   `em` (12px times the UI magnification), so it holds the footer (Quick
