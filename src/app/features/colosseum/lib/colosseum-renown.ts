@@ -17,12 +17,12 @@ import type { ArmySettled } from './colosseum-army-receipt';
 export const COLOSSEUM_RENOWN_KEY = 'colosseum.renown.v1'; // gitleaks:allow (a settings key's name)
 
 /** The looks, in the order they open. */
-export const RENOWN_LOOKS = ['flags', 'sash', 'fans', 'laurel'] as const;
+export const RENOWN_LOOKS = ['flags', 'medal', 'fans', 'laurel'] as const;
 export type RenownLook = (typeof RENOWN_LOOKS)[number];
 
 /** The two looks that are worn, and the wardrobe milestone each one is earned by. */
 export const RENOWN_MILESTONES: Readonly<Partial<Record<RenownLook, string>>> = {
-    sash: 'colosseum-sash',
+    medal: 'colosseum-medal',
     laurel: 'colosseum-laurel',
 };
 

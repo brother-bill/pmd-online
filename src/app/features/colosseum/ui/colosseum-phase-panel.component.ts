@@ -578,7 +578,7 @@ export class ColosseumPhasePanelComponent {
         return this.t(`story.colosseum.end.${r.run.endReason}`, { amount: this.fmt(r.run.payout ?? 0) });
     });
 
-    /** "Renown 37. Arena Sash at 40.", or only the number once every look is open. */
+    /** "Renown 37. Arena Medal at 40.", or only the number once every look is open. */
     protected readonly renownLine = computed(() => {
         if (this.renown.unreadable()) return this.t('story.colosseum.renown.lineUnreadable');
         const points = this.renown.points();

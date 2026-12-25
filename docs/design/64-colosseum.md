@@ -3178,8 +3178,8 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 4. Roster mode (v1 §5, the Grand Exhibition at 20 species owned) fits v2 as
    "your own Pokémon in the draft". That is a later lane, not #3120.
    *Designed 2026-12-22, built and open since 2026-12-24* (§15).
-5. Renown (v1 §1.5: cosmetics only, never power) is unbuilt and stays
-   so until the owner answers §17.2. *Designed 2026-12-22* (§17).
+5. Renown (v1 §1.5: cosmetics only, never power). *Designed 2026-12-22,
+   built and open since 2026-12-25* (§17).
 
 ## §15 Your own Pokémon in the draft (roster mode)
 
@@ -3984,11 +3984,10 @@ A hundred letters put into the Bouts column left the table's width as it was.
 ## §17 Renown
 
 _Planned 2026-12-22 for #6471 by fleet job 11247, after the owner unfroze it
-that day ("unfrozen, go ahead. Plan it"). The core (§17.7), the arena's looks
-(§17.8) and the screen (§17.9) are built and switched off, so nothing shows yet. §17.2 holds
-the owner's questions; the rest is written to the recommended answers, and an
-answer that differs wins over the text. §16 is kept for the Daily Card
-(#6469), written on a branch of its own._
+that day ("unfrozen, go ahead. Plan it"). Built, and open to players since
+2026-12-25 (§17.7 to §17.10). §17.2 holds the questions the owner answered,
+all as recommended; the owner later changed the neck piece from a sash to a
+medal (§17.10). §16 is the Daily Card (#6469)._
 
 v1 §1.5's rule stands: Renown unlocks looks, **never power and never Poké**.
 
@@ -4004,7 +4003,7 @@ v1 §1.5's rule stands: Renown unlocks looks, **never power and never Poké**.
 | Renown | Look | Where it shows |
 |---|---|---|
 | 10 | **Flag colors**: pick the color of the flags along the arena's rim | your arena |
-| 40 | **Arena Sash**, a neck piece | worn, wherever your Pokémon is |
+| 40 | **Arena Medal**, a neck piece | worn, wherever your Pokémon is |
 | 100 | **Your starter's fans**: a block of its species in the front seats | your arena |
 | 250 | **Champion's Laurel**, a hat | worn, wherever your Pokémon is |
 
@@ -4062,7 +4061,7 @@ Decided by this plan, given the recommended answers:
   Renown is added, and the Renown dialog says it cannot be read. Writing over
   it would throw the player's points away.
 - **The two worn pieces** are ordinary earned wardrobe pieces
-  (`earnedBy: 'colosseum-sash'` and `'colosseum-laurel'`), drawn in code like
+  (`earnedBy: 'colosseum-medal'` and `'colosseum-laurel'`), drawn in code like
   the café's hats. The wardrobe is a second document, so a crash can fall
   between the two writes. Each visit to the arena therefore grants again
   whatever the points say is owed; `grantMilestone` writes nothing when the
@@ -4078,8 +4077,8 @@ Decided by this plan, given the recommended answers:
 - **The numbers** are `BALANCE.colosseum.renownPerBout` ([1, 2, 3, 4, 5, 10])
   and `renownSteps`. After launch a step may go down but not up: raising one
   would close a look somebody already has.
-- **The switch** is `BALANCE.colosseum.renownOpen`, `false` until the launch
-  ticket. While it is off nothing is earned, nothing shows, and the two
+- **The switch** is `BALANCE.colosseum.renownOpen`, on since the launch
+  (§17.10). While it is off nothing is earned, nothing shows, and the two
   pieces are not in the wardrobe.
 
 **The pace**, worked out from `steady`'s win shares and the 2 hearts (§9.6),
@@ -4094,11 +4093,11 @@ not simulated:
 
 ### §17.4 The screen
 
-- **The start panel** gains one line, "Renown 37. Arena Sash at 40.", and a
+- **The start panel** gains one line, "Renown 37. Arena Medal at 40.", and a
   **Renown** button (`libGameBtn variant="secondary"`). With all four open it
   says only the number. Start stays the primary action and keeps the focus.
 - **The result card** gains "+3 Renown" under the prize, and "New: Arena
-  Sash" when the win opened a look. The Final says it too. The HUD's live
+  Medal" when the win opened a look. The Final says it too. The HUD's live
   region reads both.
 - **The dialog** (`ui/dialog/renown-dialog/`, on `PmdDialogFrameComponent`)
   lists the four looks in order. An open one says so in words; a closed one
@@ -4117,7 +4116,7 @@ not simulated:
 | 1. Core | the record, earning it at the settle, and the choices, switched off | the answers to §17.2 |
 | 2. Screen | the start panel's line, the result's line, the dialog, and every string | 1 |
 | 3. Arena | the flag colors and the starter's fans, 2D and 3D | 1 |
-| 4. Wardrobe | the Arena Sash and the Champion's Laurel | 1 |
+| 4. Wardrobe | the Arena Medal and the Champion's Laurel | 1 |
 | 5. Launch | the switch, the item manifest and the manual | 2, 3, 4 |
 
 Tickets 2, 3 and 4 share no file, so they can run side by side.
@@ -4197,11 +4196,27 @@ Quilava's fans in the Final's pit](previews/renown-arena/final-3d.png).
 - The dialog opens with the focus on the flag color in use, or on Close while
   the flags are closed. The buttons of a closed look are drawn and disabled,
   so the player sees what is coming. A choice that could not be saved says so.
-- The two worn pieces go by their wardrobe names (`story.wardrobe.arena-sash`,
+- The two worn pieces go by their wardrobe names (`story.wardrobe.arena-medal`,
   `story.wardrobe.champion-laurel`), and every string of the feature is in,
   the wardrobe's four rows included.
-- Pictures: `docs/design/previews/colosseum-renown/`, taken with the switch
-  turned on in the served build only.
+- Pictures: `docs/design/previews/colosseum-renown/`. The first three were
+  taken again at the launch, with the medal, and the fifth shows it worn.
+
+### §17.10 As built: the launch (2026-12-25)
+
+- `BALANCE.colosseum.renownOpen` is `true`. Everyone starts at 0 (RN-6), and
+  the next bout won earns the first Renown.
+- **The neck piece is a medal, not a sash** (owner, 2026-12-25): gold on a
+  violet ribbon, `arena-medal`, earned by `colosseum-medal`, in the same slot
+  and at the same 40 Renown. Renown had never been live, so no save named the
+  sash, and it was renamed with no alias.
+- Both worn pieces are in `ACCESSORIES`, the wardrobe and the item manifest. The
+  wardrobe says what a locked one needs.
+- The manual's Colosseum section has a Renown topic: what earns it, that it is
+  never lost or spent, the four looks with their numbers, and that it gives no
+  power and no Poké. Its numbers are read from `BALANCE`, and the topic goes
+  if the switch does.
+- `e2e/tests/colosseum-solo.spec.ts` asserts that a won bout says its Renown.
 
 ---
 
@@ -4230,10 +4245,10 @@ Checked against the code on 2026-12-12. The #3120 children are built
   designed 2026-12-22; the owner approved every recommended answer in §15.2
   that day. Built, measured (§15.5) and open to players since 2026-12-24
   (§15.7–§15.10).
-- #6471 **Renown**, cosmetics only, never power (§14 call 5, v1
-  §1.5). Unfrozen by the owner and designed 2026-12-22 (§17); the
-  owner approved every recommended answer in §17.2 that day. The arena
-  looks are built (§17.8).
+- #6471 done **Renown**, cosmetics only, never power (§14 call 5, v1
+  §1.5). Unfrozen by the owner and designed 2026-12-22 (§17). Built and open
+  to players since 2026-12-25, with a medal in place of the sash
+  (§17.7–§17.10).
 - none (dropped, #6472) **Watching a party member's run** (§8 M2). The owner
   said no on 2026-12-22: no player asked for it, and the Colosseum gets polish
   first.

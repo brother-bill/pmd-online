@@ -12,17 +12,17 @@ import walkOffsets from '../../../testing/fixtures/sprite-0025-walk-offsets.json
 
 /**
  * The two worn Renown looks (doc 64 §17). They are read from
- * `RENOWN_ACCESSORIES`, not the catalogue, which leaves them out until
- * `BALANCE.colosseum.renownOpen` is on.
+ * `RENOWN_ACCESSORIES`, not the catalogue, which leaves them out while
+ * `BALANCE.colosseum.renownOpen` is off.
  */
 describe('the Colosseum Renown pieces (doc 64 §17)', () => {
     const facings = (def: AccessoryDefinition, animation = 'Walk') =>
         walkOffsets.map(row =>
             resolveAccessoryPose(def, { ...accessoryFrame(`Walk-Anim_00${row.direction}_000.png`)!, animation }, walkOffsets));
 
-    it('are the sash and the laurel, each earned by its own milestone', () => {
+    it('are the medal and the laurel, each earned by its own milestone', () => {
         expect(RENOWN_ACCESSORIES.map(({ id, slot, anchor, unlock, earnedBy }) => ({ id, slot, anchor, unlock, earnedBy }))).toEqual([
-            { id: 'arena-sash', slot: 'neck', anchor: 'body', unlock: 'earned', earnedBy: 'colosseum-sash' },
+            { id: 'arena-medal', slot: 'neck', anchor: 'body', unlock: 'earned', earnedBy: 'colosseum-medal' },
             { id: 'champion-laurel', slot: 'hat', anchor: 'head', unlock: 'earned', earnedBy: 'colosseum-laurel' },
         ]);
         for (const def of RENOWN_ACCESSORIES) {
