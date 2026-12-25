@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { initKitchen } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
+import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { AssetService } from '../../../../core/services/asset.service';
 import { esInstant } from '../../../../../testing/en-pack';
 import { RestaurantCompactHudComponent } from './restaurant-compact-hud.component';
@@ -28,11 +29,12 @@ describe('RestaurantCompactHudComponent', () => {
         return s;
     }
 
-    function render(compact: boolean, pausable = true, instant: (key: string, params?: Record<string, unknown>) => string = key => key) {
+    function render(compact: boolean, pausable = true, instant: (key: string, params?: Record<string, unknown>) => string = key => key, narrow = false) {
         TestBed.configureTestingModule({
             imports: [RestaurantCompactHudComponent],
             providers: [
                 { provide: TranslationService, useValue: { instant } },
+                new FakeMediaMatcher({ '(max-width: 500px)': narrow }).provider(),
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
             ],
         });
@@ -60,6 +62,13 @@ describe('RestaurantCompactHudComponent', () => {
         expect(chips[0].querySelector<HTMLImageElement>('img.dish')?.src).toMatch(/^https:\/\/cdn\.test\/item\/Dish_/);
         // The deck's dock moves under the bar while it is up.
         expect(document.documentElement.style.getPropertyValue('--pmd-hud-top-reserve')).toBe('56px');
+        expect(host.classList).not.toContain('two-rows');
+    });
+
+    it('held upright, gives the orders a row of their own and keeps the dock under both', () => {
+        const { host } = render(true, true, key => key, true);
+        expect(host.classList).toContain('two-rows');
+        expect(document.documentElement.style.getPropertyValue('--pmd-hud-top-reserve')).toBe('104px');
     });
 
     it('opens the order’s whole ticket on a tap, and closes it on a second tap or Escape', () => {
