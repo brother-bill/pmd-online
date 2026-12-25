@@ -160,7 +160,7 @@ one gets no lamps, only a line about inviting a friend.
 
 **As built (game half, 2026-12-25; [pictures](previews/guild-lamps/README.md)):**
 
-- The lamps are the first thing under the Guild's name on its own card: who
+- The lamps stand near the top of the Guild's own card, under guild night: who
   lit each one and with what, then how to light yours. A dark lamp says only
   "Not lit". The list of ways goes once your lamp is lit or the row is full.
 - Only members see the lamps. The pennants are on every Guild's card, each
@@ -194,6 +194,32 @@ server would sign one more fact, the guild a player is in.
 
 **Size:** L. **Server:** yes, api-time and the town server. **Migration:**
 no, since no message is stored. It starts after Friends chat is live.
+
+**As built (game half, 2026-12-25):**
+
+- **The channel** is off until the player turns on "Guild channel" in
+  Settings, under Friends chat. It is the switch's last option, and is there
+  only for a member of a Guild in Zosma, once the town server has said who is
+  around. Its lines go in the one transcript under the word Guild, with no
+  bubble, since words over a Pokémon read as said to the square. Nothing is
+  kept, on the server or the device.
+- **Names** come from the Guild's roster, which is read again for a sender it
+  does not have. Somebody the roster still does not name is not shown.
+- **A line nobody heard** says "No guildmate was around to hear this." under
+  it, and never why.
+- **When the channel goes away** with Guild picked, nothing is sent until the
+  player picks another, as for Friends.
+- **A press on a guildmate's line** offers Mute, Report line and Block. A block
+  works at once on this device, both ways once the server has the new list.
+- **The roster says one thing about each member,** in the member list of the
+  player's own Guild: where they are ("In the square", "In town", "Out
+  exploring", "Around now"), else "Played this week", else when they were last
+  online. The first two are known only between members who both have the
+  channel on. A member nothing is known about has no line, and none says that
+  somebody has not played.
+- With the channel off, a line under the roster says where to turn it on.
+- On a phone held upright, all four channels at once take the room of the
+  panel's title.
 
 ### 4. Guildmates' calls for help come first
 
@@ -249,7 +275,8 @@ emblem.
 
 **As built (game half, 2026-12-25; [pictures](previews/guild-homes/README.md)):**
 
-- The hall's banner says "Home of the week: Kit" and opens the Guild's own
+- The hall's banner says "Home of the week: Kit" while the Guild has no night
+  (idea 7), and opens the Guild's own
   card, where Visit home stands beside Kit's name with the other open homes
   below. Until the homes are known the banner says the Guild's name.
 - Only homes open to **everyone** take a turn, so every member is shown the
@@ -281,6 +308,30 @@ hold eight, so a bigger night splits into several.
 
 **Size:** M. **Server:** yes, the evening and who is coming. **Migration:**
 yes, one small table.
+
+**As built (game half, 2026-12-25):**
+
+- Guild night is the first section of the Guild's own card: the day and time
+  in the player's own time zone, what the guild will do, the portraits and
+  names of who is coming, and one button, "I'll come" or "I can't come after
+  all". It names nobody else and counts nothing. With no night a member sees
+  no section.
+- The leader and officers pick it on a page of its own: a weekday, a time on
+  a quarter hour and one of the five things to do. It starts on Friday at
+  20:00, or on the night the guild has. Changing only what to do keeps the
+  evening, and everybody who said they are coming.
+- After a change, Pick and Stop stay in reach and say when the next change
+  may be. Stop asks first, because it takes the day's one change.
+- The hall's banner says "Guild night: Friday at 8:00 PM" in place of the home
+  of the week, which stays on the card.
+- **On the day** (the player's own calendar day), entering the square says
+  what tonight is, once a night, to every member.
+- **At the hour**, whoever said "I'll come" sees that it has started, wherever
+  they are in the game. Entering the square while it is on says it too, if
+  they have not seen it. Nobody else hears that it has started.
+- Both lines wait for another notice to go, and the second for a tab somebody
+  is looking at. What was said is remembered on the device.
+- A weekday a week or more ahead carries its date.
 
 ### 8. The Guild's book
 
@@ -316,11 +367,11 @@ The owner approved all of these on 2026-12-24.
 
 - #7803 done (idea 1): the Guild's corner in the hall.
 - #7806, #7807 (idea 2; one migration): five lamps a week. The game half is built. It shows nothing until api-time sends `lamps` and `pennants`. `guild-lamps.contract.ts` goes when this app's `libs/pmd-shared` pin reaches `37c743e`.
-- #7813, #7808 (idea 3; after Friends chat, #7144): a Guild channel, and who is around.
+- #7813, #7808 (idea 3; after Friends chat, #7144): a Guild channel, and who is around. The game half is built, against pmd-shared `3b92792c`. It shows nothing until the town server and api-time have their halves.
 - #7804, #7805 (idea 4): guildmates' calls for help first.
 - #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town.
 - #7814 (idea 6): the home of the week. The game half is built. It shows nothing until api-time answers `GET /pmd/guilds/mine/homes`, and the banner at the home's gate waits for the 3D homes work.
-- #7810 (idea 7; one migration): Guild night.
+- #7810 (idea 7; one migration): Guild night. The game half is built, against pmd-shared `55358fc`. It shows nothing until api-time sends `night`.
 - #7811 (idea 8): the Guild's book.
 - #7802, #7812 (§3): the four small repairs.
 - #7816, #7817 (owner, from a player, 2026-12-24): when each guildmate was last online.

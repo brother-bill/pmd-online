@@ -192,6 +192,10 @@
     // and always double underlined as well, never color alone.
     // ui-colours.config.spec.ts holds it to AA on the story box's panel.
     --pmd-buyer: #f2b8ff;
+    // The Guild channel's word on a chat line (doc 102 §4, idea 3): a light
+    // violet, apart from Team's green, Town's blue and Friends' gold. The word
+    // says the channel; ui-colours.config.spec.ts holds it to AA on the log.
+    --pmd-guild: #cdb4ff;
 
     // THE panel surface: every menu, notice and HUD panel the game draws
     // over its canvas paints from this one set (owner 2026-11-23, after the

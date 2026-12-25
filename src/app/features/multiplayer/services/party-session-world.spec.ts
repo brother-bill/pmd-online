@@ -1110,19 +1110,42 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
         });
     });
 
+    describe('the Guild channel (doc 102 §4, idea 3)', () => {
+        it('passes lines and who is around through, and forgets them with the world', async () => {
+            const h = harness();
+            const quick = { k: 'q' as const, p: 'greet.hello', t: '', ts: 1, seq: 1 };
+            const heard: string[] = [];
+            let unheard = 0;
+            h.session.onWorldGuild = from => heard.push(from);
+            h.session.onWorldGuildUnheard = () => unheard++;
+            expect(h.session.sendWorldGuild(quick)).toBe(false);
+            await h.enterWorld();
+            expect(h.session.sendWorldGuild(quick), 'before the relay has answered').toBe(false);
+            h.socket().frame({ t: 'guildAround', mates: [{ id: '42', at: 'square' }] });
+            expect(h.session.worldGuildAround()).toEqual([{ id: '42', at: 'square' }]);
+            expect(h.session.sendWorldGuild(quick)).toBe(true);
+            h.socket().frame({ t: 'guild', from: '42', d: quick });
+            h.socket().frame({ t: 'guildRe', r: 'unheard' });
+            expect([heard, unheard]).toEqual([['42'], 1]);
+            expect(h.party.sent.map(sent => sent.name), 'never party traffic').not.toContain('guild');
+            h.session.leaveWorld();
+            expect(h.session.worldGuildAround()).toBeNull();
+        });
+    });
+
     describe('Friends chat (doc 84 §4)', () => {
         it('passes the friends token, direct messages and a DM report through to the world room, and nothing without one', async () => {
             const h = harness();
             const quick = { k: 'q' as const, p: 'greet.hello', t: '', ts: 1, seq: 1 };
-            expect(h.session.sendWorldFriends('f.tok.en', true)).toBe(false);
+            expect(h.session.sendWorldFriends('f.tok.en', true, false)).toBe(false);
             expect(h.session.sendWorldDm('42', quick)).toBe(false);
-            expect(h.session.reportWorldDm('42', 'mean words')).toBe(false);
+            expect(h.session.reportWorldAccount('42', 'mean words')).toBe(false);
 
             await h.enterWorld();
-            expect(h.session.sendWorldFriends('f.tok.en', true)).toBe(true);
+            expect(h.session.sendWorldFriends('f.tok.en', true, false)).toBe(true);
             expect(h.session.sendWorldDm('42', quick)).toBe(true);
-            expect(h.session.reportWorldDm('42', 'mean words')).toBe(true);
-            expect(h.socket().framesOf('friends')).toEqual([{ t: 'friends', token: 'f.tok.en', open: 1 }]);
+            expect(h.session.reportWorldAccount('42', 'mean words')).toBe(true);
+            expect(h.socket().framesOf('friends')).toEqual([{ t: 'friends', token: 'f.tok.en', open: 1, guild: 0 }]);
             expect(h.socket().framesOf('dm')).toEqual([{ t: 'dm', to: '42', d: quick }]);
             expect(h.socket().framesOf('report')).toEqual([{ t: 'report', from: '42', line: 'mean words' }]);
             // A direct message is never party traffic.

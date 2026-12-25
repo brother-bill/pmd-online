@@ -114,4 +114,20 @@ describe('GuildCornerService', () => {
         expect(h.corner.view(DAY)?.weekHome).toBe(week);
         expect(h.corner.view(DAY)).toBe(h.corner.view(DAY));
     });
+
+    it('says the Guild\'s next night in the player\'s own time, and none that is over or that nobody sent (idea 7)', () => {
+        const h = setup();
+        expect(h.corner.view(DAY)?.night).toBeNull();
+        const night = (startsAt: Date) => h.mine.set({
+            ...MINE, membership: { ...MINE.membership!, night: { next: { startsAt: startsAt.toISOString(), activity: 'raid', coming: [] }, changeAvailableAt: null } },
+        } as LampGuildResponse);
+        const now = new Date();
+        const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 20);
+        night(tomorrow);
+        expect(h.corner.view(DAY)?.night?.day).toBe(new Intl.DateTimeFormat('en', { weekday: 'long' }).format(tomorrow));
+        expect(h.corner.view(DAY)?.night?.time.replace(/\s/g, ' ')).toBe('8:00 PM');
+        expect(h.corner.view(DAY)).toBe(h.corner.view(DAY));
+        night(new Date(now.getTime() - 4 * 3_600_000));
+        expect(h.corner.view(DAY)?.night).toBeNull();
+    });
 });

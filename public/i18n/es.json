@@ -5853,7 +5853,9 @@
                 "pick": "Hablar con: {{channel}}",
                 "nowTownAlone": "Pueblo: todos los que están aquí oyen lo que dices.",
                 "nowFriends": "Amigos: solo {{name}} oye lo que dices.",
-                "nowFriendsPick": "Amigos: solo oye lo que dices la persona que elijas."
+                "nowFriendsPick": "Amigos: solo oye lo que dices la persona que elijas.",
+                "guild": "Gremio",
+                "nowGuild": "Gremio: te oyen los compañeros de Gremio que están en Zosma y tienen este canal activado."
             },
             "emptyTeamChannel": "Aún no hay mensajes. En Equipo, solo tu grupo ve lo que dices.",
             "ui": {
@@ -5925,6 +5927,14 @@
                 "notSent": "Esa línea no se envió. Puedes enviarla de nuevo.",
                 "toYou": "{{name}} a ti",
                 "youTo": "Tú a {{name}}"
+            },
+            "guild": {
+                "label": "Canal del Gremio",
+                "hint": "Habla con tu Gremio desde cualquier lugar de Zosma. Mientras esté activado, los compañeros que también lo tengan activado ven dónde estás, con palabras como «En la plaza» o «Explorando», y nadie más. Desactivado, no envías ni recibes nada y no ves a nadie. Nada de lo que digas aquí se guarda.",
+                "placeholder": "Escribe a tu Gremio…",
+                "empty": "Aún no hay mensajes. En Gremio, tus compañeros en cualquier lugar de Zosma ven lo que dices.",
+                "unheard": "No había ningún compañero de Gremio cerca para oír esto.",
+                "lost": "El canal del Gremio no está disponible ahora. Tu línea se queda aquí y no se envía."
             }
         },
         "party": {
@@ -17837,6 +17847,22 @@
                 "raid-veteran": {
                     "name": "Veterano de incursiones",
                     "about": "Ha superado la incursión semanal en diez semanas distintas."
+                },
+                "trial-explorer": {
+                    "name": "Explorador de la Prueba",
+                    "about": "Llegó a S25 en un intento con premio de la Prueba semanal."
+                },
+                "trial-expert": {
+                    "name": "Experto de la Prueba",
+                    "about": "Llegó a S50 en un intento con premio de la Prueba semanal."
+                },
+                "trial-master": {
+                    "name": "Maestro de la Prueba",
+                    "about": "Superó los 99 pisos en un intento con premio de la Prueba semanal."
+                },
+                "trial-veteran": {
+                    "name": "Veterano de la Prueba",
+                    "about": "Llegó a S25 en el intento con premio de la Prueba semanal en diez semanas distintas."
                 }
             },
             "guild": "Gremio: {{guild}}",
@@ -18077,6 +18103,19 @@
                 "raids": "Recompensas de incursión",
                 "roster": "Miembros",
                 "team": "Equipo {{team}}",
+                "online-recently": "En línea hace poco",
+                "last-online": "Última vez en línea: {{when}}",
+                "last-online-over": "Última vez en línea: hace más de {{days}} días",
+                "actions": "Acciones para {{player}}",
+                "last-online-while": "Última vez en línea: hace tiempo",
+                "around": {
+                    "square": "En la plaza",
+                    "town": "En el pueblo",
+                    "out": "Explorando",
+                    "around": "Por aquí ahora"
+                },
+                "played-this-week": "Ha jugado esta semana",
+                "channel-off": "Para ver quién anda por aquí y hablar con tu Gremio, activa el canal del Gremio en Ajustes ▸ Chat.",
                 "make-leader": "Hacer líder",
                 "make-officer": "Hacer oficial",
                 "make-member": "Hacer miembro",
@@ -18199,6 +18238,9 @@
                 "declined-for-good": "Pidieron que no se les vuelva a preguntar.",
                 "rejoin-wait": "Dejaste un Gremio hace menos de un día. Vuelve a intentarlo más tarde.",
                 "rename-cooldown": "Un Gremio solo puede cambiar de nombre una vez por semana.",
+                "night-out-of-range": "La noche de Gremio solo se puede fijar para los próximos días. Elige otra.",
+                "night-change-wait": "La noche de Gremio puede cambiar una vez al día.",
+                "night-changed": "La noche de Gremio ha cambiado. Esta es la nueva.",
                 "leader-must-hand-over": "Haz líder a un oficial antes de irte.",
                 "role-unchanged": "Ya tiene ese rol.",
                 "rate-limited": "Demasiadas peticiones a la vez. Vuelve a intentarlo en un momento.",
@@ -18246,6 +18288,37 @@
                 "none-alone": "Para una fila de faroles hacen falta al menos dos. Invita a un amigo y la vuestra se colgará el lunes siguiente.",
                 "none-yet": "Los faroles de tu Gremio se cuelgan el lunes.",
                 "pennants": "Banderines"
+            },
+            "night": {
+                "heading": "Noche de Gremio",
+                "line": "Noche de Gremio: {{day}} a las {{time}}",
+                "when": "El {{day}} a las {{time}}",
+                "activity": {
+                    "raid": "La incursión",
+                    "cafe": "El Café de Spinda",
+                    "fishing": "Pescar",
+                    "colosseum": "El Coliseo",
+                    "home-visit": "Visitar una casa"
+                },
+                "come": "Iré",
+                "not-come": "Al final no puedo ir",
+                "coming": "Vendrán: {{names}}",
+                "today": "Hoy hay noche de Gremio: {{activity}}, a las {{time}}.",
+                "started": "La noche de Gremio ha empezado en la plaza.",
+                "dismiss": "OK",
+                "pick": "Elegir la noche de Gremio",
+                "stop": "Quitar la noche de Gremio",
+                "wait": "La noche de Gremio puede cambiar una vez al día. Podrás cambiarla de nuevo {{when}}.",
+                "wait-today": "hoy a las {{time}}",
+                "wait-tomorrow": "mañana a las {{time}}",
+                "stop-body": "La noche de Gremio puede cambiar una vez al día, así que podrás elegir otra mañana.",
+                "stopped": "Ya no hay noche de Gremio.",
+                "form": {
+                    "hint": "Se repite cada semana y cada uno la ve en su hora local. Puede cambiar una vez al día.",
+                    "day": "Día",
+                    "time": "Hora",
+                    "activity": "Qué hacer"
+                }
             }
         },
         "playerStories": {

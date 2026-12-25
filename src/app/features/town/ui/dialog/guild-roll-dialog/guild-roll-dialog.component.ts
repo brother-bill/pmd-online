@@ -21,6 +21,7 @@ import {
     type GuildCard,
     type GuildEmblem,
     type GuildMember,
+    type GuildMembership,
     type GuildRequest,
     type GuildRole,
     type GuildRollPage,
@@ -28,6 +29,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -40,6 +42,7 @@ import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
 import { PLAYER_BADGE_VIEWS, type PlayerBadgeView } from '../../../../../shared/lib/player-badges/player-badges';
 import { rankForRp } from '../../../../../shared/lib/rank/rank-engine';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
+import { GuildMessagesService } from '../../../../multiplayer/services/guild-messages.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
 import {
@@ -49,21 +52,23 @@ import {
     GUILD_ROLE_KEYS,
     LAMPKEEPERS_EMBLEM,
     LAMPKEEPERS_EMBLEM_LABEL_KEY,
-    canDemote,
     canManage,
-    canPromote,
-    canRemove,
     foundBlock,
     foundRefusalField,
     type FoundRefusal,
     type GuildOutcome,
 } from '../../../services/guild-roll/guild-roll.model';
+import { statusByMember, type GuildmateStatus } from '../../../lib/guild-last-online/guildmate-status';
 import type { PennantGuildCard } from '../../../lib/guild-corner/guild-lamps.contract';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
 import { emblemLabel, guildLabel } from '../../guild-emblem/guild-emblem-text';
+import { guildGround } from '../../guild-emblem/guild-ground';
 import { GuildFoundFormComponent } from './guild-found-form.component';
 import { GuildHomesComponent } from './guild-homes.component';
 import { GuildLampsComponent } from './guild-lamps.component';
+import { GuildNightComponent } from './guild-night.component';
+import { GuildNightFormComponent } from './guild-night-form.component';
+import { GuildRosterComponent, type GuildMemberAction } from './guild-roster.component';
 import { rollTileStep } from './roll-tile-step';
 
 /** The beat that says the Lampkeepers' Guild's Charter is recovered: founding waits for it. */
@@ -74,7 +79,8 @@ export type GuildRollView =
     | { readonly kind: 'roll' }
     | { readonly kind: 'guild'; readonly id: number }
     | { readonly kind: 'found' }
-    | { readonly kind: 'invite' };
+    | { readonly kind: 'invite' }
+    | { readonly kind: 'night' };
 
 /** What the dialog opens on: a guild's card, or with none the roll. */
 export interface GuildRollDialogData {
@@ -88,7 +94,7 @@ type LoadState = 'loading' | 'ready' | 'error';
  * Lampkeepers' hall, where every player guild is registered (owner,
  * 2026-12-09: there is no separate guild hall).
  *
- * Four pages in one dialog, each a section with its own heading, which takes
+ * Five pages in one dialog, each a section with its own heading, which takes
  * focus when the page changes:
  *
  *  - **The roll.** The caller's own guild, their invites (join, decline,
@@ -98,15 +104,18 @@ type LoadState = 'loading' | 'ready' | 'error';
  *    for a young account (api-time's order): a grid of tiles, as many columns
  *    as fit.
  *  - **A guild's card.** Its emblem, name and tag, its server facts (members
- *    by badge, confirmed rescues, raid claims), its pennants and its roster.
+ *    by badge, confirmed rescues, raid claims), its pennants and its roster
+ *    (`GuildRosterComponent`), which in the caller's own guild says who is
+ *    around or when they were last online.
  *    Apply, or Report its name, tag or emblem; in the caller's own guild,
- *    the week's lamps (`GuildLampsComponent`), the home of the week and its
+ *    guild night (`GuildNightComponent`), the week's lamps (`GuildLampsComponent`), the home of the week and its
  *    open homes (`GuildHomesComponent`), Leave, and
  *    for its leader and officers the applications to answer, Invite a
  *    friend, and Promote, Demote and Remove on each member their role may
  *    act on.
  *  - **Found a Guild**, the form (`GuildFoundFormComponent`).
  *  - **Invite a friend**: the caller's mutual friends (`FriendsService`).
+ *  - **Pick guild night** (`GuildNightFormComponent`), for the leader and officers.
  *
  * The hall's banner opens it on the caller's own guild's card
  * (`GuildRollDialogData`), the board on the roll.
@@ -127,7 +136,7 @@ type LoadState = 'loading' | 'ready' | 'error';
     selector: 'app-guild-roll-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective, GuildEmblemComponent, GuildFoundFormComponent, GuildHomesComponent, GuildLampsComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective, GuildEmblemComponent, GuildFoundFormComponent, GuildHomesComponent, GuildLampsComponent, GuildNightComponent, GuildNightFormComponent, GuildRosterComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.guild_roll.title')" [quietFooter]="!paging()">
             <!-- The board hangs in the Lampkeepers' hall, so its heading carries
@@ -264,6 +273,9 @@ type LoadState = 'loading' | 'ready' | 'error';
                     </div>
                 </div>
 
+                @if (ownMembership(guild); as membership) {
+                <app-guild-night [style.--guild-strip]="strip(guild)" [membership]="membership" (picked)="go({ kind: 'night' })" />
+                }
                 <app-guild-lamps [guild]="guild" [lamps]="isOwnGuild(guild) ? mine()?.membership?.lamps : undefined" />
 
                 @if (isOwnGuild(guild)) {
@@ -280,39 +292,11 @@ type LoadState = 'loading' | 'ready' | 'error';
                 </dl>
                 <p class="note rescues-note">{{ t('story.guild_roll.card.rescues-note') }}</p>
 
-                <h4 class="sub-title">{{ t('story.guild_roll.card.roster') }}</h4>
-                <ul class="roster">
-                    @for (member of guild.members; track member.player.userId) {
-                    <li class="member">
-                        <p class="member-text">
-                            <span class="member-name">{{ member.player.alias }}</span>
-                            <span class="member-role">{{ t(roleKey(member.role)) }}</span>
-                            @if (member.player.teamName) {
-                            <span class="member-team">{{ t('story.guild_roll.card.team', { team: member.player.teamName }) }}</span>
-                            }
-                        </p>
-                        @if (isOwnGuild(guild)) {
-                        <div class="row-actions">
-                            @if (mayPromote(member)) {
-                            <button type="button" libGameBtn variant="secondary" class="small promote" (click)="promote(member)">
-                                {{ t(member.role === 'officer' ? 'story.guild_roll.card.make-leader' : 'story.guild_roll.card.make-officer') }}
-                            </button>
-                            }
-                            @if (mayDemote(member)) {
-                            <button type="button" libGameBtn variant="secondary" class="small demote" (click)="demote(member)">
-                                {{ t('story.guild_roll.card.make-member') }}
-                            </button>
-                            }
-                            @if (mayRemove(member)) {
-                            <button type="button" libGameBtn variant="secondary" class="small remove" (click)="remove(member)">
-                                {{ t('story.guild_roll.card.remove') }}
-                            </button>
-                            }
-                        </div>
-                        }
-                    </li>
-                    }
-                </ul>
+                <app-guild-roster [style.--guild-strip]="strip(guild)" [guild]="guild" [role]="isOwnGuild(guild) ? myRole() : null"
+                    [status]="isOwnGuild(guild) ? status() : unknown" (acted)="onMember($event)" />
+                @if (isOwnGuild(guild) && !guildMessages.enabled()) {
+                <p class="note channel-off">{{ t('story.guild_roll.card.channel-off') }}</p>
+                }
 
                 @if (isOwnGuild(guild) && manages()) {
                 <h4 class="sub-title">{{ t('story.guild_roll.applications.heading') }}</h4>
@@ -397,6 +381,18 @@ type LoadState = 'loading' | 'ready' | 'error';
                 }
             </section>
             }
+
+            @case ('night') {
+            <section #subview class="view night-view" [attr.aria-labelledby]="ids.heading">
+                <div class="actions start">
+                    <button type="button" libGameBtn variant="secondary" class="small back" (click)="backToOwnGuild()">{{ t('story.guild_roll.back') }}</button>
+                </div>
+                <h3 #viewHeading class="view-title" tabindex="-1" data-lib-focus-target [id]="ids.heading">{{ t('story.guild_roll.night.pick') }}</h3>
+                @if (mine()?.membership?.night; as board) {
+                <app-guild-night-form [board]="board" (done)="nightPicked()" (cancelled)="backToOwnGuild()" />
+                }
+            </section>
+            }
             }
             }
             <!-- The page rail, in the footer: in reach however long the list,
@@ -427,7 +423,6 @@ type LoadState = 'loading' | 'ready' | 'error';
             .sign-in-line,
             .yours-text,
             .request-text,
-            .member-text,
             .card-line {
                 margin: 0;
                 font-size: calc(13px * var(--ui-font-scale, 1));
@@ -478,7 +473,6 @@ type LoadState = 'loading' | 'ready' | 'error';
 
             .yours,
             .request,
-            .member,
             .card-head {
                 display: flex;
                 flex-wrap: wrap;
@@ -486,8 +480,7 @@ type LoadState = 'loading' | 'ready' | 'error';
                 gap: 8px;
             }
 
-            .requests,
-            .roster {
+            .requests {
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
@@ -497,24 +490,11 @@ type LoadState = 'loading' | 'ready' | 'error';
             }
 
             .request-text,
-            .member-text,
             .yours-text {
                 flex: 1 1 12em;
                 overflow-wrap: anywhere;
             }
 
-            .member-text {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 2px 10px;
-            }
-
-            .member-name {
-                font-weight: bold;
-            }
-
-            .member-role,
-            .member-team,
             .roll-meta,
             .roll-open {
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -638,6 +618,7 @@ export class GuildRollDialogComponent {
     private readonly story = inject(StoryStateService);
     private readonly crashReports = inject(CrashReportService);
     private readonly soundFx = inject(LibSoundFxService);
+    private readonly clock = inject(ServerClock);
     private readonly injector = inject(Injector);
     private readonly document = inject(DOCUMENT);
     private readonly data = inject<GuildRollDialogData | null>(DIALOG_DATA, { optional: true });
@@ -694,7 +675,13 @@ export class GuildRollDialogComponent {
     private readonly rankTier = signal<number | null>(null);
 
     protected readonly mine = this.guilds.mine;
-    private readonly myRole = computed<GuildRole | null>(() => this.mine()?.membership?.role ?? null);
+    protected readonly guildMessages = inject(GuildMessagesService);
+    /** Another guild's roster says nothing of where its members are. */
+    protected readonly unknown: ReadonlyMap<number, GuildmateStatus> = new Map();
+    /** Who in the caller's own guild is around, and when the others were last online as of the read that said so. */
+    protected readonly status = computed(() =>
+        statusByMember(this.mine()?.membership?.guild.members ?? [], this.guildMessages.around(), this.clock.now().getTime()));
+    protected readonly myRole = computed<GuildRole | null>(() => this.mine()?.membership?.role ?? null);
     protected readonly manages = computed(() => canManage(this.myRole()));
     protected readonly applications = computed<readonly GuildRequest[]>(() => this.mine()?.membership?.applications ?? []);
 
@@ -778,6 +765,11 @@ export class GuildRollDialogComponent {
         return emblemLabel(this.trans, emblem);
     }
 
+    /** A section's heading strip on a guild's card, in the guild's own color. */
+    protected strip(guild: GuildSummary): string {
+        return guildGround(guild.emblem.primary).strip;
+    }
+
     protected roleKey(role: GuildRole): string {
         return GUILD_ROLE_KEYS[role];
     }
@@ -810,6 +802,11 @@ export class GuildRollDialogComponent {
         return this.mine()?.membership?.guild.id === guild.id;
     }
 
+    /** The caller's place in `guild`, when it is theirs. */
+    protected ownMembership(guild: GuildSummary): GuildMembership | null {
+        return this.isOwnGuild(guild) ? this.mine()?.membership ?? null : null;
+    }
+
     protected hasApplied(guild: GuildSummary): boolean {
         return this.mine()?.applications.some(application => application.guild.id === guild.id) ?? false;
     }
@@ -818,22 +815,6 @@ export class GuildRollDialogComponent {
     protected mayApply(): boolean {
         const mine = this.mine();
         return mine !== null && mine.membership === null;
-    }
-
-    private isSelf(member: GuildMember): boolean {
-        return member.player.userId === this.auth.user()?.id;
-    }
-
-    protected mayPromote(member: GuildMember): boolean {
-        return canPromote(this.myRole(), member.role, this.isSelf(member));
-    }
-
-    protected mayDemote(member: GuildMember): boolean {
-        return canDemote(this.myRole(), member.role, this.isSelf(member));
-    }
-
-    protected mayRemove(member: GuildMember): boolean {
-        return canRemove(this.myRole(), member.role, this.isSelf(member));
     }
 
     // ── navigation ──
@@ -861,10 +842,10 @@ export class GuildRollDialogComponent {
         this.openedTile = id;
     }
 
-    /** B or Back on a page: the invite list goes back to the guild's card, anything else to the roll. */
+    /** B or Back on a page: the invite list and guild night go back to the guild's card, anything else to the roll. */
     back(): void {
         const from = this.view().kind;
-        if (from === 'invite') return this.backToOwnGuild();
+        if (from === 'invite' || from === 'night') return this.backToOwnGuild();
         this.go({ kind: 'roll' });
         if (from === 'guild') this.returnToTile = this.openedTile;
     }
@@ -911,6 +892,12 @@ export class GuildRollDialogComponent {
     protected backToOwnGuild(): void {
         const own = this.mine()?.membership?.guild.id;
         this.go(own === undefined ? { kind: 'roll' } : { kind: 'guild', id: own });
+    }
+
+    /** The card says the new evening; the live line says it was taken. */
+    protected nightPicked(): void {
+        this.backToOwnGuild();
+        this.say('story.guild_roll.outcome.ok');
     }
 
     protected signIn(): void {
@@ -1104,7 +1091,13 @@ export class GuildRollDialogComponent {
         }
     }
 
-    protected async remove(member: GuildMember): Promise<void> {
+    protected async onMember({ action, member }: { action: GuildMemberAction; member: GuildMember }): Promise<void> {
+        if (action === 'promote') return this.promote(member);
+        if (action === 'demote') return this.demote(member);
+        return this.remove(member);
+    }
+
+    private async remove(member: GuildMember): Promise<void> {
         const sure = await this.dialogs.confirm({
             title: this.t('story.guild_roll.card.remove'),
             body: this.t('story.guild_roll.remove.body', { player: member.player.alias }),
@@ -1119,7 +1112,7 @@ export class GuildRollDialogComponent {
         if (done) this.reloadGuild();
     }
 
-    protected async promote(member: GuildMember): Promise<void> {
+    private async promote(member: GuildMember): Promise<void> {
         const toLeader = member.role === 'officer';
         if (toLeader) {
             const sure = await this.dialogs.confirm({
@@ -1140,7 +1133,7 @@ export class GuildRollDialogComponent {
         if (done) this.reloadGuild();
     }
 
-    protected async demote(member: GuildMember): Promise<void> {
+    private async demote(member: GuildMember): Promise<void> {
         const done = await this.act(`member:${member.player.userId}`, () => this.guilds.demote(member.player.userId), 'story.guild_roll.demote.done', {
             player: member.player.alias,
         });

@@ -50,6 +50,7 @@ import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { EggHatchService } from '../../services/egg-hatch.service';
 import { BagExtrasService } from '../../services/bag-extras.service';
+import { GuildNightService } from '../../services/guild-roll/guild-night.service';
 import { RosterCapNoticeService } from '../../services/roster-cap-notice.service';
 import { TaughtRecipesNoticeService } from '../../services/taught-recipes-notice.service';
 import { GatheringLineService } from '../../services/gathering-line.service';
@@ -541,6 +542,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly eggHatch = inject(EggHatchService);
     private readonly rosterCapNotice = inject(RosterCapNoticeService);
     private readonly taughtRecipesNotice = inject(TaughtRecipesNoticeService);
+    private readonly guildNight = inject(GuildNightService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
     private readonly missionPlanAnswer = inject(MissionPlanAnswerService);
@@ -3731,6 +3733,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.crashReports.reportRejection('hub/roster-cap-notice')(error);
         }
         if (!alive()) return;
+        // Tonight's guild night (doc 102 §4 idea 7). Last, since it waits for
+        // the notices above to go, and nothing here waits for its read.
+        void this.guildNight.enteredSquare(alive);
         // The Old Well stands before the entry's scene plays, so a scene that
         // walks past it or frames its corner (the walk to the gate, the Return,
         // Two seats at the stone beside it) finds it there (owner playtest

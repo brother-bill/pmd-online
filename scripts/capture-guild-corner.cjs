@@ -21,9 +21,14 @@
  * `--lamps` takes idea 2: the hall with the week's lamps and the pennants
  * hanging, and the top of the Guild's card, which says who lit them.
  *
+ * `--night` takes idea 7: the square's line on the day of the night, the banner
+ * naming it, the Guild's card before and after "I'll come", the page it is
+ * picked on, and (desktop) the line at the hour, with the game's clock wound
+ * on. The stub keeps the night the presses leave.
+ *
  * Options: --base <url> (default http://localhost:4201), --out <dir>
- * (default docs/design/previews/guild-corner, guild-homes with --homes or guild-lamps
- * with --lamps).
+ * (default docs/design/previews/guild-corner, guild-homes with --homes, guild-lamps
+ * with --lamps or guild-night with --night).
  * Not a spec: it prints what each card says, and asserts nothing.
  */
 const path = require('node:path');
@@ -40,7 +45,8 @@ function option(name, fallback) {
 const BASE = option('base', 'http://localhost:4201');
 const HOMES = process.argv.includes('--homes');
 const LAMPS = process.argv.includes('--lamps');
-const OUT = path.resolve(APP, option('out', `docs/design/previews/guild-${LAMPS ? 'lamps' : HOMES ? 'homes' : 'corner'}`));
+const NIGHT = process.argv.includes('--night');
+const OUT = path.resolve(APP, option('out', `docs/design/previews/guild-${NIGHT ? 'night' : LAMPS ? 'lamps' : HOMES ? 'homes' : 'corner'}`));
 const SCREENS = [
     { tag: 'desktop', width: 1440, height: 810, touch: {} },
     { tag: 'phone-upright', width: 390, height: 844, touch: { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
@@ -81,9 +87,38 @@ function lampParts() {
     };
 }
 
-/** The reply to one GET, or null for the 404 every other path gets. */
-function answer(method, pathname) {
+/** Idea 7: a zone where it is about noon now, so tonight at 20:00 is always still to come. */
+function noonZone() {
+    const ahead = 12 - new Date().getUTCHours();
+    return ahead === 0 ? 'UTC' : `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`;
+}
+
+/** Tonight at 20:00 in `noonZone`, as an instant: eight hours on from its noon. */
+const tonight = () => new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 + 8 * 3_600_000).toISOString();
+
+/** The night routes, on this page's own `state.night`. */
+function answerNight(method, pathname, state, body) {
     const C = require('@singularity/pmd-contracts');
+    if (method === 'PUT' && pathname === '/pmd/guilds/mine/night/coming') {
+        const { coming } = C.GuildNightComingRequestSchema.parse(body);
+        const others = state.night.next.coming.filter(id => id !== ME);
+        state.night = { ...state.night, next: { ...state.night.next, coming: coming ? [ME, ...others] : others } };
+    } else if (method === 'PUT' && pathname === '/pmd/guilds/mine/night') {
+        const { startsAt, activity } = C.SetGuildNightRequestSchema.parse(body);
+        const same = startsAt === state.night.next.startsAt;
+        state.night = {
+            next: { startsAt, activity, coming: same ? state.night.next.coming : [] },
+            changeAvailableAt: new Date(Date.now() + C.GUILD_NIGHT.changeWaitHours * 3_600_000).toISOString(),
+        };
+    } else return null;
+    return C.GuildNightBoardSchema.parse(state.night);
+}
+
+/** The reply to one request, or null for the 404 every other path gets. */
+function answer(method, pathname, state, body) {
+    const C = require('@singularity/pmd-contracts');
+    const night = NIGHT ? answerNight(method, pathname, state, body) : null;
+    if (night) return night;
     if (pathname === '/auth/current-user') return { id: ME, email: 'me@example.test' };
     if (method !== 'GET') return null;
     if (pathname === '/pmd/guilds/mine') {
@@ -96,6 +131,7 @@ function answer(method, pathname) {
             mine.membership.lamps = lamps;
             mine.membership.guild.pennants = pennants;
         }
+        if (NIGHT) mine.membership.night = C.GuildNightBoardSchema.parse(state.night);
         return mine;
     }
     if (pathname === `/pmd/guilds/${GUILD.id}`) return { ...C.GuildCardSchema.parse(GUILD), ...(LAMPS ? { pennants: lampParts().pennants } : {}) };
@@ -172,17 +208,71 @@ async function shootLamps(page, screen) {
     await page.screenshot({ path: path.join(OUT, `${screen.tag}-card.png`) });
 }
 
+/** Idea 7: the square's line, taken before the walk to the hall. */
+async function shootNightLine(page, screen, name) {
+    const notice = page.locator('app-screen-notice');
+    await notice.locator('.text', { hasText: 'uild night' }).waitFor({ timeout: 40_000 });
+    console.log(screen.tag, name, (await notice.locator('.text').innerText()).replace(/\s+/g, ' '));
+    await page.screenshot({ path: path.join(OUT, `${screen.tag}-${name}.png`) });
+}
+
+/** Idea 7: the banner, the card it opens, "I'll come", the picker, and the hour. */
+async function shootNight(page, screen) {
+    const words = require('../public/i18n/en.json').story.guild_roll.night;
+    await page.evaluate(at => window.__pmdTestApi.placeWalker(at.x, at.y), UNDER_BANNER);
+    await page.waitForFunction(() => window.__pmdTestApi.districtStations()?.prompt?.endsWith(':guild-banner'), undefined, { timeout: 30_000 });
+    const key = await page.evaluate(() => window.__pmdTestApi.districtStations().prompt);
+    await page.waitForTimeout(2_500);
+    await page.screenshot({ path: path.join(OUT, `${screen.tag}-corner.png`) });
+    if (screen.tag === 'desktop') await page.keyboard.press('e');
+    else await page.evaluate(at => void window.__pmdTestApi.openDistrictStation(at), key);
+    const section = page.locator('app-guild-night');
+    await section.getByRole('button', { name: words.come }).waitFor({ timeout: 15_000 });
+    await section.evaluate(element => element.scrollIntoView({ block: 'start' }));
+    console.log(screen.tag, 'card', (await section.innerText()).replace(/\s+/g, ' '));
+    await section.getByRole('button', { name: words.come }).click();
+    await section.getByRole('button', { name: words['not-come'] }).waitFor({ timeout: 15_000 });
+    await page.waitForFunction(() => [...document.querySelectorAll('app-guild-night app-guild-face')].every(face => face.querySelector('img')?.complete), undefined, { timeout: 15_000 });
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(500);
+    console.log(screen.tag, 'coming', (await section.innerText()).replace(/\s+/g, ' '));
+    await page.screenshot({ path: path.join(OUT, `${screen.tag}-card.png`) });
+    await section.getByRole('button', { name: words.pick }).click();
+    const form = page.locator('app-guild-night-form');
+    await form.waitFor({ timeout: 15_000 });
+    await form.evaluate(element => element.scrollIntoView({ block: 'start' }));
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(OUT, `${screen.tag}-pick.png`) });
+    if (screen.tag !== 'desktop') return;
+    // By keyboard: Right changes a row's choice, Down is the next row, which is the button that sends the form.
+    await form.getByRole('radio', { checked: true }).last().focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await section.locator('.wait').waitFor({ timeout: 15_000 });
+    await section.evaluate(element => element.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(500);
+    console.log(screen.tag, 'picked', (await section.innerText()).replace(/\s+/g, ' '));
+    await page.screenshot({ path: path.join(OUT, `${screen.tag}-card-wait.png`) });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.__pmdTestApi.serverClock({ offsetMs: 9 * 3_600_000, trusted: true }));
+    await shootNightLine(page, screen, 'started');
+}
+
 async function shoot(browser, screen) {
     const context = await browser.newContext({
-        baseURL: BASE, viewport: { width: screen.width, height: screen.height }, locale: 'en-US', timezoneId: 'UTC', ...screen.touch,
+        baseURL: BASE, viewport: { width: screen.width, height: screen.height }, locale: 'en-US', timezoneId: NIGHT ? noonZone() : 'UTC', ...screen.touch,
     });
+    const state = { night: { next: { startsAt: tonight(), activity: 'cafe', coming: [2, 4] }, changeAvailableAt: null } };
     await context.addInitScript(({ id, visits }) => {
         localStorage.setItem('pmd-auth-last-user', JSON.stringify({ id }));
         localStorage.setItem(`pmd.guild.homeVisits.${id}`, JSON.stringify(visits));
     }, { id: ME, visits: VISITS });
     await context.route('**/api/**', route => {
         const request = route.request();
-        const body = answer(request.method(), new URL(request.url()).pathname.replace(/^.*?\/api(?=\/)/, ''));
+        const body = answer(request.method(), new URL(request.url()).pathname.replace(/^.*?\/api(?=\/)/, ''), state, request.postDataJSON());
         return route.fulfill({ status: body ? 200 : 404, contentType: 'application/json', body: JSON.stringify(body ?? {}) });
     });
     const auto = require('@singularity/pmd-capture/automation');
@@ -190,12 +280,13 @@ async function shoot(browser, screen) {
     page.on('pageerror', error => console.log(screen.tag, 'pageerror', error.message));
     await auto.bootToHub(page, { beats: [...auto.HUB_ENTRY_BEATS, 'act1.lugia', 'act1.alakazam-sighting'] });
     await page.waitForFunction(() => window.__pmdTestApi.districtStations()?.promptReady === true, undefined, { timeout: 30_000 });
+    if (NIGHT) await shootNightLine(page, screen, 'square');
     await page.evaluate(() => void window.__pmdTestApi.openDistrictStation('stairs'));
     await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'GuildHallScene', undefined, { timeout: 30_000 });
     await page.waitForFunction(() => window.__pmdTestApi.districtStations()?.promptReady === true, undefined, { timeout: 30_000 });
     await page.mouse.move(0, 0);
-    if (HOMES || LAMPS) {
-        await (LAMPS ? shootLamps : shootHomes)(page, screen);
+    if (HOMES || LAMPS || NIGHT) {
+        await (NIGHT ? shootNight : LAMPS ? shootLamps : shootHomes)(page, screen);
         await context.close();
         return;
     }

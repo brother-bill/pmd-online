@@ -7,21 +7,25 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { Friend, GuildCard, GuildRequest, GuildRollPage, GuildSummary, MyGuildResponse } from '@singularity/pmd-contracts';
 import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import type { InputDevice } from '../../../../../core/services/input/input-device.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { RANK_TIERS } from '../../../../../shared/config/rank.config';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
+import { GuildMessagesService } from '../../../../multiplayer/services/guild-messages.service';
 import { RaidScheduleService } from '../../../../dungeon/services/raid-schedule.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { GuildHomesService, type GuildHomesView } from '../../../services/guild-roll/guild-homes.service';
 import { GuildRollService, type GuildRead } from '../../../services/guild-roll/guild-roll.service';
-import type { LampGuildResponse, PennantGuildCard } from '../../../lib/guild-corner/guild-lamps.contract';
+import type { PennantGuildCard } from '../../../lib/guild-corner/guild-lamps.contract';
 import type { GuildOutcome } from '../../../services/guild-roll/guild-roll.model';
 import { GuildRollDialogComponent, GUILD_FOUND_CHARTER_BEAT } from './guild-roll-dialog.component';
 import { enText } from '../../../../../../testing/en-pack';
+import { FakeGuildMessages } from '../../../../../../testing/fake-guild-messages';
 import { fakeInputDevice } from '../../../../../../testing/input-device-drive';
 
 /**
@@ -74,7 +78,7 @@ const NONE: MyGuildResponse = { membership: null, invites: [], applications: [],
 interface Options {
     signedIn?: boolean;
     me?: number;
-    mine?: LampGuildResponse;
+    mine?: MyGuildResponse;
     charter?: boolean;
     rankTier?: number;
     pages?: Record<string, GuildRollPage>;
@@ -93,7 +97,7 @@ interface Claim {
 
 async function render(opts: Options = {}) {
     const signedIn = signal(opts.signedIn ?? true);
-    const mine = signal<LampGuildResponse | null>(null);
+    const mine = signal<MyGuildResponse | null>(null);
     const standing = opts.mine ?? NONE;
     const pages = opts.pages ?? { first: { items: [LAMPS, EMBERS], nextCursor: 'c2', hasMore: true }, c2: { items: [summary(9, 'Last Light', 'LL')], nextCursor: null, hasMore: false } };
     const cards = new Map<number, GuildCard>([LAMPS, EMBERS, summary(9, 'Last Light', 'LL')].map(guild => [guild.id, guildCard(guild)]));
@@ -102,7 +106,7 @@ async function render(opts: Options = {}) {
         mine,
         myGuild: computed(() => mine()?.membership?.guild ?? null),
         signedIn: () => signedIn(),
-        loadMine: vi.fn(async (): Promise<GuildRead<LampGuildResponse>> => {
+        loadMine: vi.fn(async (): Promise<GuildRead<MyGuildResponse>> => {
             mine.set(standing);
             return { ok: true, data: standing };
         }),
@@ -122,6 +126,7 @@ async function render(opts: Options = {}) {
         demote: write(),
         report: vi.fn(async () => 'sent' as const),
     };
+    const messages = new FakeGuildMessages();
     const homes = { view: signal<GuildHomesView | null>(opts.homes ?? null), load: vi.fn(async () => undefined), visit: vi.fn(async () => undefined) };
     const close = vi.fn();
     const claims: Claim[] = [];
@@ -144,6 +149,9 @@ async function render(opts: Options = {}) {
             { provide: PmdAuthService, useValue: { isSignedIn: signedIn, user: signal({ id: opts.me ?? 13 }) } },
             { provide: AuthFlowHostService, useValue: { openSignIn } },
             { provide: FriendsService, useValue: friends },
+            { provide: GuildMessagesService, useValue: messages },
+            { provide: ServerClock, useValue: { now: () => new Date('2026-12-24T12:30:00Z') } },
+            { provide: PortraitLoaderService, useValue: { getManifest: async () => null } },
             { provide: SaveService, useValue: { getProfile: async () => ({ rankPoints: tier.rpNeeded }) } },
             { provide: StoryStateService, useValue: { hasBeat } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
@@ -189,7 +197,25 @@ async function render(opts: Options = {}) {
         await settle();
     };
     const notice = () => el.querySelector('.notice')!.textContent!.trim();
-    return { fixture, el, guilds, homes, close, claims, confirm, walkFocus, openSignIn, friends, signedIn, settle, buttons, button, press, notice };
+    return { fixture, el, guilds, homes, messages, close, claims, confirm, walkFocus, openSignIn, friends, signedIn, settle, buttons, button, press, notice };
+}
+
+/** The button on a member's row that opens its actions; null when their row has none. */
+function menuButton(el: HTMLElement, alias: string): HTMLButtonElement | null {
+    const row = [...el.querySelectorAll('.member')].find(member => member.querySelector('.member-name')!.textContent!.trim() === alias)!;
+    return row.querySelector<HTMLButtonElement>('button');
+}
+
+/** The open menu's items, wherever its overlay put them. */
+const menuItems = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+
+/** Open a member's menu and read what it offers. */
+async function actions(el: HTMLElement, settle: () => Promise<void>, alias: string): Promise<string[]> {
+    const button = menuButton(el, alias)!;
+    expect(button.getAttribute('aria-label')).toBe(text('story.guild_roll.card.actions', { player: alias }));
+    button.click();
+    await settle();
+    return menuItems().map(item => item.textContent!.trim());
 }
 
 describe('GuildRollDialogComponent (doc 87 §6)', () => {
@@ -416,7 +442,7 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         expect(el.textContent).not.toContain('from-the-future');
         expect([...el.querySelectorAll('.member-name')].map(node => node.textContent!.trim())).toEqual(['Ada', 'Bo', 'Cy']);
         // Not their guild: no member actions, no Leave.
-        expect(el.querySelector('.promote, .demote, .remove, .leave')).toBeNull();
+        expect(el.querySelector('.member-menu, .leave')).toBeNull();
 
         await press(text('story.guild_roll.card.apply'));
         expect(guilds.apply).toHaveBeenCalledWith(7);
@@ -455,30 +481,55 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         };
 
         it('lets the leader promote, demote and remove the others, never themselves', async () => {
-            const { el, press } = await render({ me: 11, mine: asLeader });
+            const { el, press, settle } = await render({ me: 11, mine: asLeader });
             await press(text('story.guild_roll.open-yours'));
-            const actions = (alias: string) => {
-                const row = [...el.querySelectorAll('.member')].find(member => member.querySelector('.member-name')!.textContent!.trim() === alias)!;
-                return [...row.querySelectorAll('button')].map(b => b.textContent!.trim());
-            };
-            expect(actions('Ada')).toEqual([]);
-            expect(actions('Bo')).toEqual([text('story.guild_roll.card.make-leader'), text('story.guild_roll.card.make-member'), text('story.guild_roll.card.remove')]);
-            expect(actions('Cy')).toEqual([text('story.guild_roll.card.make-officer'), text('story.guild_roll.card.remove')]);
+            expect(menuButton(el, 'Ada')).toBeNull();
+            expect(await actions(el, settle, 'Bo')).toEqual([text('story.guild_roll.card.make-leader'), text('story.guild_roll.card.make-member'), text('story.guild_roll.card.remove')]);
+            expect(await actions(el, settle, 'Cy')).toEqual([text('story.guild_roll.card.make-officer'), text('story.guild_roll.card.remove')]);
         });
 
         it('lets an officer remove members only', async () => {
             const asOfficer: MyGuildResponse = { ...asLeader, membership: { ...asLeader.membership!, role: 'officer' } };
-            const { el, press } = await render({ me: 12, mine: asOfficer });
+            const { el, press, settle } = await render({ me: 12, mine: asOfficer });
             await press(text('story.guild_roll.open-yours'));
-            expect(el.querySelectorAll('.promote, .demote')).toHaveLength(0);
-            expect(el.querySelectorAll('.remove')).toHaveLength(1);
+            expect(['Ada', 'Bo'].map(alias => menuButton(el, alias))).toEqual([null, null]);
+            expect(await actions(el, settle, 'Cy')).toEqual([text('story.guild_roll.card.remove')]);
+        });
+
+        it('says one thing about each member: where they are, that they played this week, or when they were last online', async () => {
+            const lastOnlineAt = '2026-12-24T09:00:00.000Z';
+            const [ada, bo, cy] = guildCard(LAMPS).members;
+            const members = [{ ...ada!, lastOnlineAt }, { ...bo!, lastOnlineAt, playedThisWeek: true as const }, { ...cy!, lastOnlineAt }];
+            const mine = { ...asLeader, membership: { ...asLeader.membership!, guild: { ...guildCard(LAMPS), members } } };
+            const { el, messages, press, settle } = await render({ me: 11, mine });
+            messages.around.set(new Map([[13, 'out']]));
+            await press(text('story.guild_roll.open-yours'));
+            const lines = () => [...el.querySelectorAll('.member')].map(row => row.querySelector('.member-seen')?.textContent!.trim());
+            expect(lines()).toEqual(['Last online 3 hours ago', 'Played this week', 'Out exploring']);
+            // The relay's word moves while the card is up.
+            messages.around.set(new Map([[12, 'square'], [13, 'town']]));
+            await settle();
+            expect(lines()).toEqual(['Last online 3 hours ago', 'In the square', 'In town']);
+        });
+
+        it('says how to see who is around while the channel is off, on their own Guild\'s card only', async () => {
+            const { el, messages, press, settle } = await render({ me: 11, mine: asLeader });
+            await press(text('story.guild_roll.open-yours'));
+            expect(el.querySelector('.channel-off')!.textContent!.trim()).toBe(text('story.guild_roll.card.channel-off'));
+            messages.enabled.set(true);
+            await settle();
+            expect(el.querySelector('.channel-off')).toBeNull();
+            const elsewhere = await render({ me: 11, mine: asLeader, guildId: 8 });
+            expect(elsewhere.el.querySelector('.member')).not.toBeNull();
+            expect(elsewhere.el.querySelector('.channel-off, .member-seen')).toBeNull();
         });
 
         it('hands leadership over only after asking', async () => {
             const { el, guilds, confirm, settle } = await render({ me: 11, mine: asLeader });
             el.querySelector<HTMLButtonElement>('.open-yours')!.click();
             await settle();
-            el.querySelector<HTMLButtonElement>('.promote')!.click();
+            await actions(el, settle, 'Bo');
+            menuItems()[0]!.click();
             await settle();
             expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ body: text('story.guild_roll.promote.leader-body', { player: 'Bo' }) }));
             expect(guilds.promote).toHaveBeenCalledWith(12);
@@ -698,8 +749,25 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         expect(button(text('story.guild_roll.retry'))).toBeTruthy();
     });
 
+    it('has guild night on the caller\'s own guild\'s card, and a page to pick it on that B leaves for the card (doc 102 §4 idea 7)', async () => {
+        const night = { next: null, changeAvailableAt: null };
+        const mine: MyGuildResponse = {
+            ...NONE, membership: { guild: guildCard(LAMPS), role: 'leader', joinedAt: LAMPS.foundedAt, renameAvailableAt: null, applications: [], night },
+        };
+        const other = await render({ me: 11, mine, guildId: EMBERS.id });
+        expect(other.el.querySelector('app-guild-night')).toBeNull();
+        const h = await render({ me: 11, mine, guildId: LAMPS.id });
+        await h.press(text('story.guild_roll.night.pick'));
+        expect(h.el.querySelector('app-guild-night-form')).not.toBeNull();
+        expect(h.el.querySelector('.night-view .view-title')!.textContent).toBe(text('story.guild_roll.night.pick'));
+        h.claims.at(-1)!.cancel();
+        await h.settle();
+        expect(h.el.querySelector('app-guild-night-form')).toBeNull();
+        expect(h.el.querySelector('app-guild-night')).not.toBeNull();
+    });
+
     it('shows this week\'s lamps on the caller\'s own guild\'s card only (doc 102 §4 idea 2)', async () => {
-        const mine: LampGuildResponse = {
+        const mine: MyGuildResponse = {
             ...NONE,
             membership: {
                 guild: guildCard(LAMPS), role: 'member', joinedAt: LAMPS.foundedAt, renameAvailableAt: null, applications: [],
