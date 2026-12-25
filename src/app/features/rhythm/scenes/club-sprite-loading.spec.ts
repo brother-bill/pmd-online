@@ -287,6 +287,7 @@ describe('club actors use intended frames within one visit', () => {
         const { scene, load, manager } = await stage();
         Object.assign(scene, {
             session: { isPartyPeer: () => false, inWorld: () => false },
+            guildMarks: { of: () => null, nameplate: (_scene: unknown, words: unknown) => words },
             trans: { instant: () => '' },
         });
         const layer = scene.ghosts();

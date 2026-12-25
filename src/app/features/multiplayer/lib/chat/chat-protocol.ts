@@ -66,15 +66,17 @@ export type ChatPayload = ChatPayloadFields & {
 /**
  * Which conversation a log line belongs to (doc 84): `team` = only the party
  * heard it, `town` = it reached a Zosma world room too, so people outside the
- * party could hear it, `friends` = a direct message to or from one friend.
+ * party could hear it, `friends` = a direct message to or from one friend,
+ * `guild` = a line to the player's Guild, wherever its members are (doc 102).
  */
-export type ChatChannel = 'team' | 'town' | 'friends';
+export type ChatChannel = 'team' | 'town' | 'friends' | 'guild';
 
 /** The visible tag on a line, and the channel switch's words (`story.chat.channel.*`). */
 export const CHAT_CHANNEL_KEYS: Readonly<Record<ChatChannel, string>> = {
     team: 'story.chat.channel.team',
     town: 'story.chat.channel.town',
     friends: 'story.chat.channel.friends',
+    guild: 'story.chat.channel.guild',
 };
 
 /** A direct message's other half (doc 84 §4): who it is with, and how it went. */
@@ -95,6 +97,19 @@ export interface ChatDirect {
  */
 export function directPeerId(friend: number): string {
     return `dm:${friend}`;
+}
+
+/** A Guild line's other half (doc 102 §4, idea 3): who said it, and how it went. */
+export interface ChatGuildLine {
+    /** The guildmate's account id; null for our own. */
+    from: number | null;
+    /** Ours, and the relay answered that it reached nobody. */
+    unheard: boolean;
+}
+
+/** The log key of a guildmate's Guild lines, for `directPeerId`'s reason. */
+export function guildPeerId(member: number): string {
+    return `guild:${member}`;
 }
 
 /** Phrase ids are config keys, never free text — keep them short and sane. */
@@ -160,6 +175,8 @@ export interface ChatEntry {
     seq: number;
     /** Set on the Friends channel's lines, and only there. */
     direct?: ChatDirect;
+    /** Set on the Guild channel's lines, and only there. */
+    guild?: ChatGuildLine;
 }
 
 /**

@@ -20,6 +20,7 @@ import {
     GUILD_OUTCOME_KEYS,
     GUILD_ROLE_KEYS,
     canDemote,
+    canEdit,
     canManage,
     canPromote,
     canRemove,
@@ -28,6 +29,7 @@ import {
     foundBlock,
     guildOutcomeOf,
     guildReportOutcomeOf,
+    guildSettingsChange,
     type FoundFacts,
     type GuildRollErrorCode,
 } from './guild-roll.model';
@@ -121,7 +123,34 @@ describe('the name and tag the form sends', () => {
     });
 });
 
+describe('guildSettingsChange', () => {
+    const now = { tag: 'LAMP', emblem: DEFAULT_GUILD_EMBLEM, openToNewPlayers: true };
+
+    it('is null when nothing differs, an equal emblem included', () => {
+        expect(guildSettingsChange(now, { ...now, emblem: { ...DEFAULT_GUILD_EMBLEM } })).toBeNull();
+    });
+
+    it('names only what differs, and the emblem whole', () => {
+        expect(guildSettingsChange(now, { ...now, tag: 'LITE' })).toEqual({ tag: 'LITE' });
+        expect(guildSettingsChange(now, { ...now, openToNewPlayers: false })).toEqual({ openToNewPlayers: false });
+        const emblem = { ...DEFAULT_GUILD_EMBLEM, symbol: 'moon' as const };
+        expect(guildSettingsChange(now, { ...now, emblem })).toEqual({ emblem });
+        const asks = { ...now, joinWithoutAsking: false };
+        expect(guildSettingsChange(asks, { ...asks, joinWithoutAsking: true })).toEqual({ joinWithoutAsking: true });
+    });
+
+    it('never names joining without asking when the form did not offer it', () => {
+        expect(guildSettingsChange(now, now)).toBeNull();
+        expect(guildSettingsChange({ ...now, joinWithoutAsking: true }, { ...now, tag: 'LITE' })).toEqual({ tag: 'LITE' });
+    });
+});
+
 describe('what each role may do', () => {
+    it('lets only the leader rename and edit', () => {
+        expect(canEdit('leader')).toBe(true);
+        for (const role of ['officer', 'member', null] as const) expect(canEdit(role)).toBe(false);
+    });
+
     it('lets a leader or an officer manage, never a member', () => {
         expect(canManage('leader')).toBe(true);
         expect(canManage('officer')).toBe(true);

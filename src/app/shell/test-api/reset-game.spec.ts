@@ -51,6 +51,7 @@ function setup() {
     const scene = hub as unknown as Record<string, unknown>;
     Object.assign(scene, {
         taughtRecipesNotice: { noticeIfTaught: vi.fn(async () => false) },
+        guildNight: { enteredSquare: vi.fn(async () => undefined) },
         scene: { key: Scenes.HubWorld, isActive: () => true },
         mapPreview: { active: () => false },
         lightingVisit: new DistrictLightingVisit(),

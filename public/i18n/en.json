@@ -7828,7 +7828,9 @@
                 "pick": "Talk to: {{channel}}",
                 "nowTownAlone": "Town: everyone standing here hears what you say.",
                 "nowFriends": "Friends: only {{name}} hears what you say.",
-                "nowFriendsPick": "Friends: only the friend you pick hears what you say."
+                "nowFriendsPick": "Friends: only the friend you pick hears what you say.",
+                "guild": "Guild",
+                "nowGuild": "Guild: guildmates in Zosma who have this channel on hear what you say."
             },
             "emptyTeamChannel": "No messages yet. On Team, only your party sees what you say.",
             "ui": {
@@ -7900,6 +7902,14 @@
                 "notSent": "That line was not sent. You can send it again.",
                 "toYou": "{{name}} to you",
                 "youTo": "You to {{name}}"
+            },
+            "guild": {
+                "label": "Guild channel",
+                "hint": "Talk with your Guild from anywhere in Zosma. While it is on, guildmates who have it on too see where you are, in words such as “In the square” or “Out exploring”, and nobody else does. Off, you send nothing, receive nothing and see nobody. Nothing you say here is saved.",
+                "placeholder": "Message your Guild…",
+                "empty": "No messages yet. On Guild, guildmates anywhere in Zosma see what you say.",
+                "unheard": "No guildmate was around to hear this.",
+                "lost": "The Guild channel is not available right now. Your line stays here and is not sent."
             }
         },
         "party": {
@@ -18976,6 +18986,8 @@
                 }
             },
             "guild": "Guild: {{guild}}",
+            "guildmate": "Guildmate",
+            "guild-mark": "Show my Guild to other players",
             "visit-home": {
                 "label": "Visit home",
                 "name": "Visit {{name}}'s home"
@@ -19520,6 +19532,43 @@
             "week-home": "Home of the week: {{player}}",
             "week-home-own": "Home of the week: yours"
         },
+        "guild_book": {
+            "title": "The Guild's Book",
+            "this-week": "This week",
+            "week": "Week of {{date}}",
+            "founded": "{{names}} founded the Guild.",
+            "joined": {
+                "one": "{{names}} joined.",
+                "many": "{{names}} joined."
+            },
+            "rescues": {
+                "one": "{{names}} answered a call for help.",
+                "many": "{{names}} answered {{count}} calls for help."
+            },
+            "raid": {
+                "one": "{{names}} cleared the raid: {{boss}}.",
+                "many": "{{names}} cleared the raid: {{boss}}."
+            },
+            "lamps": {
+                "2": "Both lamps were lit.",
+                "3": "All three lamps were lit.",
+                "4": "All four lamps were lit.",
+                "5": "All five lamps were lit."
+            },
+            "number": {
+                "2": "two",
+                "3": "three",
+                "4": "four",
+                "5": "five",
+                "6": "six",
+                "7": "seven",
+                "8": "eight",
+                "9": "nine"
+            },
+            "blank": "This page is blank.",
+            "reading": "Turning the page…",
+            "unreadable": "This page can't be read right now."
+        },
         "guild_roll": {
             "title": "Guild Roll",
             "intro": "Every player Guild is registered here, in the hall of the Lampkeepers' Guild. Read the roll, ask to join a Guild, or found your own.",
@@ -19613,6 +19662,19 @@
                 "raids": "Raid rewards claimed",
                 "roster": "Members",
                 "team": "Team {{team}}",
+                "online-recently": "Online recently",
+                "last-online": "Last online {{when}}",
+                "last-online-over": "Last online over {{days}} days ago",
+                "actions": "Actions for {{player}}",
+                "last-online-while": "Last online a while ago",
+                "around": {
+                    "square": "In the square",
+                    "town": "In town",
+                    "out": "Out exploring",
+                    "around": "Around now"
+                },
+                "played-this-week": "Played this week",
+                "channel-off": "To see who is around and talk with your Guild, turn on the Guild channel in Settings ▸ Chat.",
                 "make-leader": "Make leader",
                 "make-officer": "Make officer",
                 "make-member": "Make member",
@@ -19621,7 +19683,9 @@
                 "apply": "Ask to join",
                 "applied": "You asked to join. The Guild's leader or an officer will answer.",
                 "applied-now": "You asked to join {{guild}}.",
-                "rescues-note": "Rescues: every SOS from the board a member was paid for, even from before they joined. Rescue codes are not counted."
+                "rescues-note": "Rescues: every SOS from the board a member was paid for, even from before they joined. Rescue codes are not counted.",
+                "join-freely": "You can join without asking",
+                "join": "Join"
             },
             "applications": {
                 "heading": "Asking to join",
@@ -19735,6 +19799,9 @@
                 "declined-for-good": "They asked not to be asked again.",
                 "rejoin-wait": "You left a Guild less than a day ago. Please try again later.",
                 "rename-cooldown": "A Guild can be renamed once a week.",
+                "night-out-of-range": "Guild night can only be set for the next few days. Please pick another evening.",
+                "night-change-wait": "Guild night can change once a day.",
+                "night-changed": "Guild night has changed. Here is the new one.",
                 "leader-must-hand-over": "Make an officer the leader before you leave.",
                 "role-unchanged": "They already have that role.",
                 "rate-limited": "Too many requests at once. Please try again in a moment.",
@@ -19754,6 +19821,33 @@
                 "note": "Homes open to everyone take turns, one a week. The road sign by your home is where you open your door.",
                 "list": "Guildmates' open homes",
                 "changed": "Changed since your last visit"
+            },
+            "rename": {
+                "open": "Rename",
+                "heading": "Rename the Guild",
+                "intro": "A Guild can be renamed once a week.",
+                "done": "The Guild is called {{guild}} now.",
+                "wait": "You can rename the Guild again on {{date}}."
+            },
+            "edit": {
+                "open": "Edit",
+                "heading": "Edit the Guild",
+                "intro": "Change your Guild's tag, its emblem, and whether it is open to new players.",
+                "done": "Your changes are saved.",
+                "join-freely": "Anyone can join without asking",
+                "join-freely-hint": "Players join at once while there is room. Someone your Guild declined or removed still has to ask."
+            },
+            "save": "Save",
+            "saving": "Saving…",
+            "unchanged": "Nothing was changed.",
+            "news": {
+                "invite": "{{guild}} invited you to join. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "invites": "{{count}} Guilds invited you to join. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "request": "{{player}} wants to join your Guild. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "requests": "{{count}} players want to join your Guild. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "accepted": "{{guild}} said yes. You're a member now!",
+                "declined": "Your request to join {{guild}} wasn't accepted.",
+                "dismiss": "OK"
             },
             "lamps": {
                 "heading": "This week's lamps",
@@ -19782,6 +19876,37 @@
                 "none-alone": "A row of lamps takes two or more. Invite a friend, and yours goes up on the next Monday.",
                 "none-yet": "Your Guild's lamps go up on Monday.",
                 "pennants": "Pennants"
+            },
+            "night": {
+                "heading": "Guild night",
+                "line": "Guild night: {{day}} at {{time}}",
+                "when": "{{day}} at {{time}}",
+                "activity": {
+                    "raid": "The raid",
+                    "cafe": "Spinda's Café",
+                    "fishing": "Fishing",
+                    "colosseum": "The Colosseum",
+                    "home-visit": "A home visit"
+                },
+                "come": "I'll come",
+                "not-come": "I can't come after all",
+                "coming": "Coming: {{names}}",
+                "today": "Tonight is guild night: {{activity}}, at {{time}}.",
+                "started": "Guild night has started in the square.",
+                "dismiss": "OK",
+                "pick": "Pick guild night",
+                "stop": "Stop guild night",
+                "wait": "Guild night can change once a day. You can change it again {{when}}.",
+                "wait-today": "today at {{time}}",
+                "wait-tomorrow": "tomorrow at {{time}}",
+                "stop-body": "Guild night can change once a day, so you can pick a new one tomorrow.",
+                "stopped": "Guild night has been stopped.",
+                "form": {
+                    "hint": "It comes round every week, and everyone sees it in their own local time. It can change once a day.",
+                    "day": "Day",
+                    "time": "Time",
+                    "activity": "What to do"
+                }
             }
         },
         "playerStories": {

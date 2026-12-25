@@ -378,22 +378,22 @@ describe('WorldRoom (doc 50 §7)', () => {
     });
 
     describe('Friends chat (doc 84 §4)', () => {
-        it('sends the friends token with the open bit, past WORLD_MAX_FRAME_BYTES up to the friends frame cap', async () => {
+        it('sends the friends token with both switches, past WORLD_MAX_FRAME_BYTES up to the friends frame cap', async () => {
             const h = harness();
             await h.openIn('hub');
-            expect(h.room.sendFriends('f.tok.en', true)).toBe(true);
-            expect(h.room.sendFriends('f.tok.en', false)).toBe(true);
+            expect(h.room.sendFriends('f.tok.en', true, false)).toBe(true);
+            expect(h.room.sendFriends('f.tok.en', false, true)).toBe(true);
             expect(h.socket().framesOf('friends')).toEqual([
-                { t: 'friends', token: 'f.tok.en', open: 1 },
-                { t: 'friends', token: 'f.tok.en', open: 0 },
+                { t: 'friends', token: 'f.tok.en', open: 1, guild: 0 },
+                { t: 'friends', token: 'f.tok.en', open: 0, guild: 1 },
             ]);
             // A full token (every friend and every block) does not fit an ordinary frame.
             const widest = 'x'.repeat(WORLD_FRIENDS_TOKEN_MAX_CHARS);
-            expect(h.room.sendFriends(widest, true)).toBe(true);
-            expect(h.socket().framesOf('friends').at(-1)).toEqual({ t: 'friends', token: widest, open: 1 });
+            expect(h.room.sendFriends(widest, true, false)).toBe(true);
+            expect(h.socket().framesOf('friends').at(-1)).toEqual({ t: 'friends', token: widest, open: 1, guild: 0 });
             // One the contract refuses never leaves.
-            expect(h.room.sendFriends('', true)).toBe(false);
-            expect(h.room.sendFriends(`${widest}x`, true)).toBe(false);
+            expect(h.room.sendFriends('', true, false)).toBe(false);
+            expect(h.room.sendFriends(`${widest}x`, true, false)).toBe(false);
             expect(h.socket().framesOf('friends')).toHaveLength(3);
         });
 
@@ -417,11 +417,11 @@ describe('WorldRoom (doc 50 §7)', () => {
             const h = harness();
             await vi.advanceTimersByTimeAsync(0);
             h.socket().open();
-            expect(h.room.sendFriends('f.tok.en', true)).toBe(false);
+            expect(h.room.sendFriends('f.tok.en', true, false)).toBe(false);
             expect(h.room.sendDm('42', { k: 'q', p: 'greet.hello', t: '', ts: 1, seq: 1 })).toBe(false);
             h.socket().frame(WELCOME);
             await h.room.leave();
-            expect(h.room.sendFriends('f.tok.en', true)).toBe(false);
+            expect(h.room.sendFriends('f.tok.en', true, false)).toBe(false);
             expect(h.room.sendDm('42', { k: 'q', p: 'greet.hello', t: '', ts: 1, seq: 1 })).toBe(false);
             expect(h.sockets[0].framesOf('friends')).toEqual([]);
             expect(h.sockets[0].framesOf('dm')).toEqual([]);
@@ -483,6 +483,47 @@ describe('WorldRoom (doc 50 §7)', () => {
             expect(h.room.friendsOnline()).toEqual(['44']);
             await h.room.leave();
             expect(h.room.friendsOnline()).toEqual([]);
+        });
+    });
+
+    describe('the Guild channel (doc 102 §4, idea 3)', () => {
+        const text = { k: 't', p: '', t: 'raid tonight?', ts: 1, seq: 1 };
+
+        it('sends no Guild line before the relay has said who is around: an older one would strike it', async () => {
+            const h = harness();
+            await h.openIn(null);
+            expect(h.room.guildAround()).toBeNull();
+            expect(h.room.sendGuild(text)).toBe(false);
+            h.socket().frame({ t: 'guildAround', mates: [] });
+            expect(h.room.sendGuild(text)).toBe(true);
+            expect(h.room.sendGuild({ ...text, k: 'e', p: 'wave' }), 'an emote is not a line').toBe(false);
+            expect(h.socket().framesOf('guild')).toEqual([{ t: 'guild', d: text }]);
+        });
+
+        it('hands on a line, a guildRe and who is around, and forgets who with the socket', async () => {
+            const h = harness();
+            const lines: [string, unknown][] = [];
+            const around: unknown[] = [];
+            let unheard = 0;
+            h.room.onGuild = (from, d) => lines.push([from, d]);
+            h.room.onGuildUnheard = () => unheard++;
+            h.room.onGuildAround = mates => around.push(mates);
+            await h.openIn('hub');
+            h.socket().frame({ t: 'guildAround', mates: [{ id: '42', at: 'out' }, { id: '43', at: 'the moon' }] });
+            h.socket().frame({ t: 'guild', from: '42', d: text });
+            h.socket().frame({ t: 'guildRe', r: 'unheard' });
+            expect(lines).toEqual([['42', text]]);
+            expect(unheard).toBe(1);
+            const mates = [{ id: '42', at: 'out' }, { id: '43', at: 'around' }];
+            expect(h.room.guildAround(), 'a place from a newer relay reads as around').toEqual(mates);
+
+            h.socket().drop();
+            expect(h.room.guildAround()).toBeNull();
+            expect(around).toEqual([mates, null]);
+            await vi.advanceTimersByTimeAsync(longestWait);
+            h.socket().open();
+            h.socket().frame(WELCOME);
+            expect(h.room.sendGuild(text), 'a new session waits for its own answer').toBe(false);
         });
     });
 

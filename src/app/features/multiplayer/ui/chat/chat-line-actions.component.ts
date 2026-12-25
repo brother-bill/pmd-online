@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameMenuComponent, type LibGameMenuSelectEvent } from '@singularity/ngx-ui';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -13,8 +14,9 @@ import { chatLineActionOptions, type ChatLineAction } from './chat-line-actions'
 
 /**
  * The menu a press on another player's chat line opens (owner 2026-12-10,
- * Discord sync, epic #84): View profile, Add friend, Mute and Report, each
- * only where it can act (`chatLineActionOptions`). It replaced the row that
+ * Discord sync, epic #84): View profile, Add friend, Mute, Report and, on a
+ * guildmate's Guild line, Block, each only where it can act
+ * (`chatLineActionOptions`). It replaced the row that
  * WAS a mute toggle, with Report beside it, which a thumb on a phone hit by
  * accident: now nothing happens to anyone until a row of this menu is
  * chosen.
@@ -81,6 +83,7 @@ export class ChatLineActionsComponent {
     private readonly profiles = inject(PlayerProfileService);
     private readonly friends = inject(FriendsService);
     private readonly trans = inject(TranslationService);
+    private readonly announcer = inject(LiveAnnouncer);
     protected readonly dialogs = inject(DialogService);
 
     /** The line the menu is about: another player's, never our own. */
@@ -95,6 +98,7 @@ export class ChatLineActionsComponent {
     protected readonly activeIndex = signal(0);
     /** A friend request from this menu is out; a second press says so instead of sending again. */
     private readonly friendBusy = signal(false);
+    private readonly blockBusy = signal(false);
     private destroyed = false;
 
     constructor() {
@@ -114,6 +118,8 @@ export class ChatLineActionsComponent {
                 muted: this.chat.isMuted(entry.name),
                 canReport: this.chat.canReport(entry),
                 reported: this.chat.isReported(entry),
+                canBlock: this.auth.isSignedIn() && !!entry.guild?.from,
+                blockBusy: this.blockBusy(),
             },
             entry.name,
             (key, params) => this.t(key, params),
@@ -148,6 +154,45 @@ export class ChatLineActionsComponent {
                 this.announce.emit(this.t(key, { name: entry.name }));
                 return;
             }
+            case 'block':
+                if (this.blockBusy()) this.announce.emit(this.t('story.friends.action.reason.busy'));
+                else void this.block(entry);
+                return;
+        }
+    }
+
+    /**
+     * Block a guildmate, after saying what that ends, as their player card
+     * does (doc 84 §4.2): by account, with the mute that hides them in Zosma.
+     * Their Guild lines go with them, so the menu does too.
+     */
+    private async block(entry: ChatEntry): Promise<void> {
+        const userId = entry.guild?.from;
+        if (!userId) return;
+        const account = this.auth.accountVersion;
+        this.blockBusy.set(true);
+        try {
+            const friend = this.friends.friends()?.some(row => row.userId === userId) ?? false;
+            const confirmed = await this.dialogs.confirm({
+                title: this.t('story.friends.block.title', { team: entry.name }),
+                body: this.t(friend ? 'story.friends.block.body' : 'story.friends.block.body-stranger', { team: entry.name }),
+                confirmLabel: this.t('story.friends.block.confirm'),
+                cancelLabel: this.t('story.friends.block.cancel'),
+                defaultTo: 'cancel',
+            });
+            // The answer was about the account that was asked.
+            if (!confirmed || this.auth.accountVersion !== account) return;
+            const result = await this.friends.block(userId);
+            if (result.code === 'stale') return;
+            if (result.code === 'success') this.chat.mute(entry.name);
+            // To the page's own live region: chat may have closed under the question.
+            void this.announcer.announce(
+                result.code === 'success' ? this.t('story.friends.block.done', { team: entry.name }) : this.t(result.key),
+                'polite',
+            );
+            if (result.code === 'success' && !this.destroyed) this.back.emit();
+        } finally {
+            if (!this.destroyed) this.blockBusy.set(false);
         }
     }
 
