@@ -428,6 +428,7 @@ import type { DojoArena } from '../lib/dojo/dojo-arena-builder';
 import { buildSecretRoom } from '../lib/secret-room/secret-room-builder';
 import type { SecretRoom } from '../lib/secret-room/secret-room-builder';
 import { buildRestFloor } from '../lib/secret-room/rest-floor-builder';
+import { buildPitMiniArena, type PitMiniArena } from '../lib/boss/pit-mini-arena';
 import { exclusiveChamberItems, exclusiveChamberTiles } from '../lib/secret-room/exclusive-chamber';
 import { buildSecretBazaar } from '../lib/secret-room/secret-bazaar-builder';
 import type { BazaarStallPlacement } from '../lib/secret-room/secret-bazaar-builder';
@@ -485,7 +486,7 @@ import { deltaToDir, dirToDelta, rotateStepQuarterTurns } from '../../../shared/
 import { dungeonTalkReach, facedTarget, isStairsSpot, stairsSpot, talkMove, talkSpot } from './dungeon-talk-prompt';
 import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE, getSecondaryTerrainDensity } from '../../../shared/config/balance.config';
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
 import { parkedBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
 import { parkedMoveRankPoints, type MoveRankLedger } from '../lib/progression/move-rank-ledger';
@@ -512,7 +513,6 @@ import {
 import type { KecleonSellOffer } from '../ui/dialog/kecleon-counter-dialog/kecleon-counter-dialog.component';
 import {
     TRAP_TEXTURE_LOADS,
-    TrapType,
     trapBandForDl,
     trapBlocksWayOut,
     trapObjectKey,
@@ -1273,7 +1273,8 @@ export class DungeonScene extends BaseScene {
      * one rectangular room with an exit staircase, so all three are a
      * `SecretRoom`. Set on the build, cleared when its exit staircase
      * advances the run. A Pit rest floor (doc 97 §2) is one too, on a floor
-     * number of its own (`onRestFloor`).
+     * number of its own (`onRestFloor`), and so is a mini boss's arena
+     * (`onMiniBossFloor`).
      */
     private secretRoom?: SecretRoom;
     /**
@@ -1542,7 +1543,8 @@ export class DungeonScene extends BaseScene {
                 scene.session.isActive() ? scene.session.peers() : null,
             ),
             partyRoster: () => (scene.session.isActive() ? scene.floorSync.sharedEnemyRoster() : null),
-            pickTile: () => scene.floorEncounterTile(),
+            tile: () => scene.miniArena()?.boss ?? null,
+            drawStairs: () => scene.placeStairSprites(),
             running: () => scene.run.isActive() && store.dungeonActive() && store.endReason() === null,
             alreadyDown: () => scene.bossTaken(),
             markDown: () => scene.run.noteBossTaken(store.floorNumber()),
@@ -1556,6 +1558,9 @@ export class DungeonScene extends BaseScene {
                 scene.pickupSfx.pickedUp(itemId);
                 return true;
             },
+            // Into what the run carries: the save written now holds it beside
+            // the mark, which is its receipt
+            earn: poke => store.earnRunMoney(poke),
             oweItem: (id, itemId, qty) => {
                 scene.grants.grant({ id, itemId, qty, source: 'boss' })
                     .catch(scene.crashReports.reportRejection('dungeon/pit-mini-boss-item'));
@@ -1567,8 +1572,8 @@ export class DungeonScene extends BaseScene {
             openAsk: ask => scene.run.openRecruitAsk(ask, true),
             raiseAsk: () => scene.askCaughtUpRecruits(),
             park: () => {
-                // The row first, whole: the item, the mark and an open
-                // question to join in one write.
+                // The row first, whole: the items, the Poké, the mark and an
+                // open question to join in one write.
                 // Then the mark that outlives it, of the floor it fell on: a
                 // party can be a floor further by the time the row is down.
                 const boss = scene.bossMet();
@@ -4717,6 +4722,18 @@ export class DungeonScene extends BaseScene {
             const opponents = keepSpawns(dojoBout ? await this.spawnDojoOpponents(dojoBout) : []);
             if (!opponents) return;
             this.enemies = opponents;
+        } else if (this.onMiniBossFloor()) {
+            // The mini boss alone (`PitMiniBoss.arm`, below), and no spawner
+            // context: nobody else comes. A leader switch carries it over.
+            const carried = this.enemyCarry && keepSpawns(await EnemySpawner.respawnCarried(
+                this,
+                this.entityGrid,
+                this.pokemonLoader,
+                this.enemyCarry,
+            ));
+            if (this.enemyCarry && !carried) return;
+            this.enemies = carried ?? [];
+            this.enemyCarry = null;
         } else if (this.secretRoom) {
             // The secret room is the one safe room in the game (doc 30
             // §1.3): nothing is spawned and no spawner context is set, so
@@ -4796,7 +4813,8 @@ export class DungeonScene extends BaseScene {
         // turnLimit — the wind on top of that would be a second way to lose
         // a fight that already has one. Nor a rest floor (doc 97 §2.1): the
         // belly is what ends a stay there. Everywhere else it is EoS's 1000,
-        // and the Pit's shorter sprint.
+        // and the Pit's shorter sprint, a mini boss's arena included: it has
+        // stairs, and nobody else on it to disturb a rest after the fight.
         //
         // Set AFTER the spawn branch on purpose: setSpawnerContext restarts
         // the clock, so a carried count has to land on the far side of it.
@@ -4820,10 +4838,8 @@ export class DungeonScene extends BaseScene {
             await this.maybeArmGraypatch(bossFloor, { x: _playerSpawnX, y: _playerSpawnY });
             if (superseded()) return;
         }
-        // The Pit's mini boss by the stairs (doc 103 §2), after the floor's own
-        // foes. A trial's number is never one of its floors, and a room off
-        // the floor's stairs shares the number and not the guard.
-        if (!this.secretRoom && this.run.isMiniBossFloor?.(this.dungeonTurnStore.floorNumber())) {
+        // The Pit's mini boss before the stairs of its arena (doc 103 §2)
+        if (this.onMiniBossFloor()) {
             this.pitMiniBoss ??= new PitMiniBoss(DungeonScene.pitMiniBossHost(this));
             await this.pitMiniBoss.arm(enemyPool.map(entry => entry.name), continuesFloor);
             if (superseded()) return;
@@ -9280,6 +9296,16 @@ export class DungeonScene extends BaseScene {
         return !!this.secretRoom && this.run.isRestFloor?.(this.dungeonTurnStore.floorNumber()) === true;
     }
 
+    /** The arena of the Pit's mini boss, while it is what was built (doc 103 §2.1). */
+    private miniArena(): PitMiniArena | null {
+        return this.secretRoom && 'boss' in this.secretRoom ? (this.secretRoom as PitMiniArena) : null;
+    }
+
+    /** Standing in a mini boss's arena. The room as well as the number, as `onRestFloor`. */
+    private onMiniBossFloor(): boolean {
+        return !!this.miniArena() && this.run.isMiniBossFloor?.(this.dungeonTurnStore.floorNumber()) === true;
+    }
+
     /**
      * The tileset a floor is built on: its own, or a stand-in. When nothing
      * loads (the network dropped while the floor was loading; read from the
@@ -9425,6 +9451,11 @@ export class DungeonScene extends BaseScene {
             await this.buildRestFloor(mapName, floorNumber);
             return;
         }
+        // …and a mini boss's is its arena (doc 103 §2.1).
+        if (this.run.isMiniBossFloor?.(floorNumber)) {
+            await this.buildMiniBossFloor(mapName, floorNumber);
+            return;
+        }
 
         // Seeded runs are fully deterministic per floor (doc 10 §2):
         // layout AND every gameplay roll replay from the same run seed,
@@ -9454,8 +9485,7 @@ export class DungeonScene extends BaseScene {
                     BALANCE.trapBandMidDl,
                     BALANCE.trapBandLateDl,
                 ),
-                // No way down past a mini boss (doc 103 §2.1)
-            ).filter(trap => trap !== TrapType.Pitfall || !this.run.isMiniBossFloor?.(floorNumber)),
+            ),
         );
 
         // (Re)generate dungeon data — registry runs scale the floor footprint
@@ -9631,13 +9661,15 @@ export class DungeonScene extends BaseScene {
         this.objectManager.clear();
         for (const stair of this.dungeonState.getStairLocations()) {
             if (stair.hidden && !stair.seen) continue;
-            if (stair.sealed && this.textures.exists(SEALED_STAIRS_TEXTURE)) {
+            // Shut under a standing mini boss: the same locked staircase
+            const shut = stair.sealed || (this.onMiniBossFloor() && this.pitMiniBoss?.stands());
+            if (shut && this.textures.exists(SEALED_STAIRS_TEXTURE)) {
                 this.objectManager.createObjectFromConfig(stair.x, stair.y, 'stairs_sealed');
                 continue;
             }
             const sprite = this.objectManager.placeStairs(stair.x, stair.y, stair.direction);
             if (stair.hidden) sprite?.setTint(HIDDEN_STAIRS_TINT);
-            else if (stair.sealed) sprite?.setTint(SEALED_STAIRS_TINT);
+            else if (shut) sprite?.setTint(SEALED_STAIRS_TINT);
         }
     }
 
@@ -9840,6 +9872,21 @@ export class DungeonScene extends BaseScene {
         this.bazaarStalls = [room.keeper];
         this.layHandBuiltRoom(mapName, floorNumber, room);
         this.standKeepers();
+        await this.dressHandBuiltRoom(mapName);
+    }
+
+    /**
+     * Build the arena of a Pit mini boss (doc 103 §2.1, `pit-mini-arena.ts`)
+     * in the tileset the floors above it wore, with that dungeon's water, lava
+     * or chasm where a floor this deep has any. The mini boss stands up with
+     * the turn system.
+     */
+    private async buildMiniBossFloor(mapName: string, floorNumber: number): Promise<void> {
+        const room = buildPitMiniArena(this.run.floorSeed(floorNumber), {
+            pools: getSecondaryTerrainDensity(this.run.dl()) > 0,
+        });
+        this.secretRoom = room;
+        this.layHandBuiltRoom(mapName, floorNumber, room);
         await this.dressHandBuiltRoom(mapName);
     }
 
@@ -12959,9 +13006,9 @@ export class DungeonScene extends BaseScene {
     /**
      * Every kind of foe this floor can hold, each at the highest level it can
      * stand at here: the spawn table, this floor's outlaws, a Kecleon shop's
-     * own, a story mini-boss, the Pit's, and on a boss floor the fight's bodies (with
+     * own, a story mini-boss, and on a boss floor the fight's bodies (with
      * the table only where the boss calls for help). A detour or rest room
-     * holds none of them.
+     * holds none of them, and a mini boss's arena only the mini boss.
      */
     private floorFoes(): FloorFoe[] {
         const floor = this.dungeonTurnStore.floorNumber();
@@ -12972,7 +13019,10 @@ export class DungeonScene extends BaseScene {
             if (this.bossFloor.callsForHelp()) foes.push(...this.floorWilds);
             return foes;
         }
-        if (this.secretRoom) return foes;
+        if (this.secretRoom) {
+            const miniBoss = this.onMiniBossFloor() ? this.pitMiniBoss?.foe() : null;
+            return miniBoss ? [miniBoss] : foes;
+        }
         foes.push(...this.floorWilds);
         const level = outlawLevel(this.run.enemyLevelFor(floor));
         for (const { mission } of this.activeMissions) {
@@ -12985,8 +13035,6 @@ export class DungeonScene extends BaseScene {
             foes.push({ species: KECLEON_SPECIES, level: BALANCE.kecleonStats.level });
         }
         if (this.storyFoe) foes.push(this.storyFoe);
-        const miniBoss = this.run.isMiniBossFloor?.(floor) ? this.pitMiniBoss?.foe() : null;
-        if (miniBoss) foes.push(miniBoss);
         return foes;
     }
 

@@ -1918,17 +1918,22 @@ describe('rescues spelled out (#6139 audit)', () => {
     it('tells who guards the stairs every ten floors of the Pit, only while they are switched on (doc 103 §2)', () => {
         const rule = BALANCE.pitMiniBoss;
         expect(pitMiniBossBullets({ ...rule, enabled: false })).toEqual([]);
-        const [who, shut, rest] = pitMiniBossBullets({ ...rule, enabled: true });
-        // The panel's own line, word for word, then the trials it leaves out.
-        const panel = enText('dungeon_select.info.pit_rule.mini_boss').replace('{{interval}}', String(rule.intervalFloors));
-        expect(who.startsWith(panel.replace(/\.$/, ', except on every 50th floor'))).toBe(true);
+        const lines = pitMiniBossBullets({ ...rule, enabled: true });
+        const [where, who, shut, joins, rest] = lines;
+        // The panel's first sentence, word for word, then the trials it leaves out.
+        const [panel, pays] = enText('dungeon_select.info.pit_rule.mini_boss')
+            .replace('{{interval}}', String(rule.intervalFloors)).replace('{{poke}}', String(rule.poke)).split('. ');
+        expect(where.startsWith(`${panel}, except on every 50th floor`)).toBe(true);
         expect(isPitMiniBossFloor(PIT_BOSS_INTERVAL, { ...rule, enabled: true })).toBe(false);
         expect(who).toContain(`up to ${pitMiniBossLevel(10) - pitEnemyLevel(10)} levels above the others`);
         expect(shut).toContain('shut until the mini boss is beaten');
-        expect(shut).toContain('never asks to join');
+        // Both name what one pays: "an item" is one draw (`BALANCE.pitMiniBoss.items`)
+        expect(rule.items).toBe(1);
+        for (const text of [pays, shut]) expect(text).toContain(`${rule.poke} Poké and an item`);
+        expect(joins).toContain('asks to join');
         expect(rest).toContain('skip a mini boss’s floor');
-        const inTopic = (pitTopic().bullets ?? []).filter(line => [who, shut, rest].includes(line));
-        expect(inTopic).toEqual(rule.enabled ? [who, shut, rest] : []);
+        const inTopic = (pitTopic().bullets ?? []).filter(line => lines.includes(line));
+        expect(inTopic).toEqual(rule.enabled ? lines : []);
     });
 
     it("prints the Pit's faint song chance as the 0.25% it is, not a rounded 0.3% or 0%", () => {

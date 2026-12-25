@@ -1536,13 +1536,15 @@ export const PIT_KEEPER_BULLETS: readonly string[] = BALANCE.pitRest.enabled
 
 /**
  * The Pit's mini bosses (doc 103 §2), opening on the panel's own line. None
- * while they are off. One never asks to join until PB-5 (doc 103 §9) lets it.
+ * while they are off.
  */
 export function pitMiniBossBullets(mini: typeof BALANCE.pitMiniBoss = BALANCE.pitMiniBoss): readonly string[] {
     if (!mini.enabled) return [];
     return [
-        `Every ${mini.intervalFloors} floors a mini boss guards the stairs, except on every ${PIT_BOSS_INTERVAL}th floor, where a trial’s shiny legendary waits. It is one of the strongest wild Pokémon of its floor, never a legendary, up to ${mini.levelBonus} levels above the others and with more HP, and more again for each partner or teammate in the run.`,
-        'The stairs are shut until the mini boss is beaten. Then each player on the floor gets an item, in the bag or, with no room there, waiting in town. A mini boss never asks to join, and once beaten it stays gone, after a reload too.',
+        `Every ${mini.intervalFloors} floors a mini boss guards the stairs, on a floor of its own, except on every ${PIT_BOSS_INTERVAL}th floor, where a trial’s shiny legendary waits. The floor is one arena with the look and the weather of the dungeon you have just come through, with no other wild Pokémon and nothing lying on it.`,
+        `The mini boss is one of the strongest wild Pokémon of the floors just above, never a legendary, up to ${mini.levelBonus} levels over what the depth gives and with more HP, and more again for each partner or teammate in the run.`,
+        `The stairs are shut until the mini boss is beaten. Then each player on the floor gets ${commas(mini.poke)} Poké and ${mini.items === 1 ? 'an item' : `${mini.items} items`}. The Poké goes with what you found in the run, and a collapse loses it the same way. An item with no room in the bag waits in town. Once beaten, the mini boss stays gone and pays nothing more, after a reload too.`,
+        'Sometimes a beaten mini boss asks to join you. If you say yes, it goes to storage.',
         'A rest floor is never on a mini boss’s floor. The wild Pokémon that wait after a rest floor skip a mini boss’s floor and stand on the one below it.',
     ];
 }

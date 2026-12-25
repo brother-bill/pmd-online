@@ -360,7 +360,7 @@
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición.",
                 "picked": "Si elegiste movimientos del Pozo para un miembro del equipo, su copia entra con esos movimientos.",
                 "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
-                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras."
+                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras en un piso propio. Cada jugador recibe {{poke}} Poké y un objeto por vencerlo."
             },
             "first_clear": {
                 "rule": "Primera superación: equipo limitado a Nv {{level}}",

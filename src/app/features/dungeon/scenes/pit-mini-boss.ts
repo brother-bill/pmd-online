@@ -3,6 +3,7 @@ import type { LogParams } from '../../../shared/lib/log-line/log-line';
 import { entityRef, logLine } from '../../../shared/lib/log-line/log-line';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { PMDAnimationDriver, sceneStillLive } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { pitMiniBossLevel } from '../../../shared/config/pit-config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import { itemNameLine } from '../../../shared/lib/items/item-name';
@@ -16,7 +17,7 @@ import {
     pitMiniBossAsks,
     pitMiniBossHpScale,
     pitMiniBossId,
-    pitMiniBossItem,
+    pitMiniBossItems,
     pitMiniBossShiny,
     pitMiniBossSpecies,
 } from '../lib/pit-mini-boss';
@@ -43,8 +44,10 @@ export interface PitMiniBossHost {
     crowd(): number;
     /** The party's word on who stands on this floor and who fell, or null solo. */
     partyRoster(): SharedEnemyRoster | null;
-    /** A free tile in the stairs' room, the same on every client. */
-    pickTile(): GridPosition | null;
+    /** Its tile in the arena, before the stairs, or null when this floor is none. */
+    tile(): GridPosition | null;
+    /** The staircase drawn again: locked while it stands, open once it fell. */
+    drawStairs(): void;
     /** The team is still on its feet in the run: nothing is paid into one that ended. */
     running(): boolean;
     /** Did it already fall for this player on this run (`DungeonScene.bossTaken`)? */
@@ -53,6 +56,8 @@ export interface PitMiniBossHost {
     markDown(): void;
     /** Into the run's bag for good, or false when it has no room. */
     keepItem(itemId: string, qty: number): boolean;
+    /** Poké into what the run carries, kept by the next park with the mark beside it. */
+    earn(poke: number): void;
     /** Owed in town instead, once however often it is asked. */
     oweItem(id: string, itemId: string, qty: number): void;
     /** This player's rank and leader's held item, as a boss's recruit roll reads them. */
@@ -78,9 +83,9 @@ interface Guard {
 }
 
 /**
- * The Pit's mini boss, on the floor it guards (doc 103 §2, §6): one more
- * Pokémon by the stairs of an ordinary floor, and every staircase shut until
- * it falls. The rules of who and how strong are `lib/pit-mini-boss.ts`.
+ * The Pit's mini boss, in its arena (doc 103 §2, §6): alone before the
+ * stairs, which are shut until it falls. The rules of who and how strong are
+ * `lib/pit-mini-boss.ts`, and the arena is `lib/boss/pit-mini-arena.ts`.
  *
  * **In a party** the floor host's roster is the word on it, as on any foe: it
  * stands, or is down, for everybody at once, whoever landed the last hit, and
@@ -88,9 +93,10 @@ interface Guard {
  * after the fall finds the stairs open and is paid nothing (`arrivedLate`).
  *
  * **A reload** before the fall starts the floor over, the mini boss with it.
- * The fall saves the run at once with the item in the bag and the floor marked
- * (`PmdRunState.bossTakenFloor`, the mark a trial's prize leaves), so a reload
- * after it finds nobody, open stairs and nothing to be given twice.
+ * The fall saves the run at once: the items in the bag, the Poké and the floor
+ * marked (`PmdRunState.bossTakenFloor`, the mark a trial's prize leaves) are
+ * one write, so a reload after it finds nobody, open stairs and nothing to be
+ * given twice.
  *
  * **It may ask to join** (doc 103 §2.3): the question is opened in that same
  * save and put to the player by `pit-mini-boss-ask.ts`, so a page that closes
@@ -107,6 +113,11 @@ export class PitMiniBoss {
      * body the rebuild carried over.
      */
     async arm(pool: readonly string[], rebuilt = false): Promise<void> {
+        await this.standUp(pool, rebuilt);
+        if (this.stands()) this.host.drawStairs();
+    }
+
+    private async standUp(pool: readonly string[], rebuilt: boolean): Promise<void> {
         const before = this.guard;
         this.guard = null;
         const board = this.host.board();
@@ -138,6 +149,7 @@ export class PitMiniBoss {
         if (!guard || guard.settled || this.host.board() !== guard.board || !this.host.running()) return;
         if (this.fate(guard) !== 'fell') return;
         guard.settled = true;
+        this.host.drawStairs();
         this.pay(guard);
     }
 
@@ -149,6 +161,7 @@ export class PitMiniBoss {
         const guard = this.guard;
         if (!guard || guard.settled || !fallen.includes(pitMiniBossId(guard.floor))) return;
         guard.settled = true;
+        this.host.drawStairs();
         this.host.markDown();
         this.host.park();
     }
@@ -202,17 +215,22 @@ export class PitMiniBoss {
     private pay(guard: Guard): void {
         const { host } = this;
         const run = { runSeed: host.runSeed(), coatSalt: host.coatSalt() };
-        const { itemId, qty } = pitMiniBossItem(run, guard.floor, host.dungeonLevel());
-        // The mark before the item: the one save below holds both
+        const { poke } = BALANCE.pitMiniBoss;
+        // The mark first: the one save below holds it and all that is paid
         host.markDown();
-        const kept = host.keepItem(itemId, qty);
+        const items = pitMiniBossItems(run, guard.floor, host.dungeonLevel())
+            .map(item => ({ ...item, kept: host.keepItem(item.itemId, item.qty) }));
+        host.earn(poke);
         const asks = pitMiniBossAsks(run, guard.floor, host.recruitMods());
         if (asks) host.openAsk(this.question(guard));
         host.park();
-        if (!kept) host.oweItem(`pit-mini:${run.runSeed}:${run.coatSalt}:${guard.floor}`, itemId, qty);
-        host.say(kept ? 'story.gift.items.toBag' : 'story.gift.items.owed', {
-            items: logLine('story.gift.items.row', { item: itemNameLine(itemId), qty }),
-        });
+        if (poke > 0) host.say('dungeon.log.item.pay-day-dropped', { name: entityRef('foe', guard.species), amount: poke });
+        for (const { itemId, qty, kept } of items) {
+            if (!kept) host.oweItem(`pit-mini:${run.runSeed}:${run.coatSalt}:${guard.floor}:${itemId}`, itemId, qty);
+            host.say(kept ? 'story.gift.items.toBag' : 'story.gift.items.owed', {
+                items: logLine('story.gift.items.row', { item: itemNameLine(itemId), qty }),
+            });
+        }
         if (asks) host.raiseAsk();
     }
 
@@ -235,7 +253,7 @@ export class PitMiniBoss {
         // The floor can go while its sprite loads
         if (this.host.board() !== board || this.guard !== guard) return null;
         if (!manager && !sceneStillLive(this.host.stage)) return null;
-        const tile = this.host.pickTile();
+        const tile = this.host.tile();
         if (!tile) return null;
         // Art that will not come is worn by the Substitute, never an unguarded floor
         const driver = manager ? new PMDAnimationDriver(this.host.stage, manager) : PMDAnimationDriver.standIn(this.host.stage, spriteId);

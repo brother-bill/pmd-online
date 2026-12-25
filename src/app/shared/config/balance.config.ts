@@ -1502,9 +1502,10 @@ export const BALANCE = {
         restockEveryFloors: 100,
     },
     /**
-     * The Pit's mini bosses (doc 103 §2 and §3; `isPitMiniBossFloor`): an
-     * ordinary floor with one more Pokémon on it, by the stairs, which stay
-     * shut until it falls.
+     * The Pit's mini bosses (doc 103 §2 and §3; `isPitMiniBossFloor`): a
+     * small arena of its own (`buildPitMiniArena`), in the look of the
+     * dungeon the Pit is wearing there, with the mini boss before the stairs,
+     * which stay shut until it falls.
      *
      * - `enabled`: the launch switch, off until the operator turns it on. Off,
      *   every Pit floor is built as if there were none, and the rest floors
@@ -1519,11 +1520,13 @@ export const BALANCE = {
      *   `bossHpPerExtraMember`.
      * - `strongest`: it is one of this many of the floor's strongest wild
      *   Pokémon (`pitMiniBossSpecies`).
+     * - `items`: how many times each player on the floor draws from its item
+     *   pool (`pitMiniBossItems`), in place of what an ordinary floor has
+     *   lying on it.
+     * - `poke`: the Poké each of them gets with it, into what the run carries.
      *
-     * The HP is the strongest that left a packed team as deep as before, with
-     * an item for every one beaten (doc 103 §3). `PIT_SIM_MINI=1 pnpm sim:pit`
-     * plays the same teams and seeds with and without them: run it again
-     * before changing a number here.
+     * `PIT_SIM_MINI=1 pnpm sim:pit` plays the same teams and seeds with and
+     * without them (doc 103 §3): run it again before changing a number here.
      */
     pitMiniBoss: {
         enabled: false as boolean,
@@ -1532,6 +1535,8 @@ export const BALANCE = {
         hpMultiplier: 1.5,
         hpPerExtraMember: 0.5,
         strongest: 3,
+        items: 1,
+        poke: 500,
     },
     /**
      * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):

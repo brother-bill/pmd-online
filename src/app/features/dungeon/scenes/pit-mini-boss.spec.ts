@@ -12,13 +12,14 @@ import type { SharedEnemyRoster } from '../../multiplayer/lib/enemy-roster';
 import type { DungeonEntity } from '../lib/turn-system/entity-types';
 import type { TurnEngine } from '../lib/turn-system/turn-engine';
 import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
-import { pitMiniBossAsks, pitMiniBossId, pitMiniBossItem, pitMiniBossShiny, pitMiniBossSpecies } from '../lib/pit-mini-boss';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { pitMiniBossAsks, pitMiniBossId, pitMiniBossItems, pitMiniBossShiny, pitMiniBossSpecies } from '../lib/pit-mini-boss';
 import { PIT_MINI_BOSS_DRAW, type PmdRecruitAsk } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { PitMiniBoss, type PitMiniBossHost } from './pit-mini-boss';
 
 /**
  * The Pit's mini boss on its floor (`pit-mini-boss.ts`, doc 103 §2 and §6):
- * the stairs, the item, a reload and a party, over a board that only holds
+ * the stairs, what it pays, a reload and a party, over a board that only holds
  * bodies. The engine's half of shut stairs is `stairs-offer.spec.ts`.
  */
 
@@ -35,7 +36,8 @@ const saltWhere = (asks: boolean, shiny: boolean, floor = FLOOR): number => {
     }
 };
 const SALT = saltWhere(false, false);
-const ITEM = pitMiniBossItem({ runSeed: SEED, coatSalt: SALT }, FLOOR, pitDungeonLevel(FLOOR));
+const ITEMS = pitMiniBossItems({ runSeed: SEED, coatSalt: SALT }, FLOOR, pitDungeonLevel(FLOOR));
+const POKE = `poke:${BALANCE.pitMiniBoss.poke}`;
 
 class Board {
     bodies: DungeonEntity[] = [];
@@ -60,6 +62,8 @@ function floor(over: Partial<PitMiniBossHost> = {}) {
     const state = { board: new Board() as Board | undefined, down: false, room: true, roster: null as SharedEnemyRoster | null, crowd: 0, running: true };
     const calls: string[] = [];
     const said: unknown[][] = [];
+    /** The staircase as each redraw had it. */
+    const drawn: string[] = [];
     const host: PitMiniBossHost = {
         stage: {} as never,
         pokemonLoader: { loadPokemon: async () => ({}) as never },
@@ -70,7 +74,8 @@ function floor(over: Partial<PitMiniBossHost> = {}) {
         coatSalt: () => SALT,
         crowd: () => state.crowd,
         partyRoster: () => state.roster,
-        pickTile: () => ({ x: 4, y: 5 }),
+        tile: () => ({ x: 4, y: 5 }),
+        drawStairs: () => void drawn.push(boss.stands() ? 'locked' : 'open'),
         running: () => state.running,
         alreadyDown: async () => state.down,
         markDown: () => {
@@ -81,6 +86,7 @@ function floor(over: Partial<PitMiniBossHost> = {}) {
             if (state.room) calls.push(`bag:${itemId}x${qty}`);
             return state.room;
         },
+        earn: poke => void calls.push(`poke:${poke}`),
         oweItem: (id, itemId, qty) => void calls.push(`owe:${id}:${itemId}x${qty}`),
         recruitMods: () => ({}),
         openAsk: ask => {
@@ -93,7 +99,7 @@ function floor(over: Partial<PitMiniBossHost> = {}) {
         ...over,
     };
     const boss = new PitMiniBoss(host);
-    return { state, calls, said, asked, boss, host, guard: () => state.board?.stairsGuard?.() ?? null };
+    return { state, calls, said, drawn, asked, boss, host, guard: () => state.board?.stairsGuard?.() ?? null };
 }
 
 const roster = (standing: boolean, defeated: string[] = []): SharedEnemyRoster =>
@@ -160,10 +166,11 @@ describe('standing it up', () => {
 });
 
 describe('its fall, alone', () => {
-    it('opens the stairs, and pays once: the mark, the item and then the one save', async () => {
+    it('opens the stairs, and pays once: the mark, the items, the Poké and then the one save', async () => {
         const f = floor();
         await f.boss.arm(POOL);
         f.boss.poll();
+        expect(f.drawn).toEqual(['locked']);
         const removed = f.state.board!.fell();
         // Still fainting: the stairs stay shut a moment longer
         f.boss.poll();
@@ -173,17 +180,21 @@ describe('its fall, alone', () => {
         expect(f.guard()).toBeNull();
         f.boss.poll();
         f.boss.poll();
-        expect(f.calls).toEqual(['mark', `bag:${ITEM.itemId}x${ITEM.qty}`, 'park']);
-        expect(f.said.at(-1)![0]).toBe('story.gift.items.toBag');
+        expect(f.drawn).toEqual(['locked', 'open']);
+        expect(f.calls).toEqual(['mark', ...ITEMS.map(({ itemId, qty }) => `bag:${itemId}x${qty}`), POKE, 'park']);
+        expect(f.said.slice(1)).toEqual([
+            ['dungeon.log.item.pay-day-dropped', { name: entityRef('foe', SPECIES), amount: BALANCE.pitMiniBoss.poke }],
+            ...ITEMS.map(() => ['story.gift.items.toBag', expect.anything()]),
+        ]);
     });
 
-    it('with a full bag, the item waits in town under a name of its own', async () => {
+    it('with a full bag, each item waits in town under a name of its own', async () => {
         const f = floor();
         f.state.room = false;
         await f.boss.arm(POOL);
         f.state.board!.fell()();
         f.boss.poll();
-        expect(f.calls).toEqual(['mark', 'park', `owe:pit-mini:${SEED}:${SALT}:${FLOOR}:${ITEM.itemId}x${ITEM.qty}`]);
+        expect(f.calls).toEqual(['mark', POKE, 'park', ...ITEMS.map(({ itemId, qty }) => `owe:pit-mini:${SEED}:${SALT}:${FLOOR}:${itemId}:${itemId}x${qty}`)]);
         expect(f.said.at(-1)![0]).toBe('story.gift.items.owed');
     });
 
@@ -203,7 +214,7 @@ describe('its fall, alone', () => {
         f.boss.poll();
         expect(f.state.board!.bodies).toEqual([]);
         expect(f.guard()).toBeNull();
-        expect([f.calls, f.said]).toEqual([[], []]);
+        expect([f.calls, f.said, f.drawn]).toEqual([[], [], []]);
     });
 
     it('a rebuild of the floor keeps the body it carried, or the empty tile, and says nothing twice', async () => {
@@ -292,7 +303,7 @@ describe('it may ask to join (doc 103 §2.3)', () => {
 
     it('its question is in the one save its fall writes, and is put to the player after it, once', async () => {
         const f = await beaten(saltWhere(true, false));
-        expect(f.calls.map(call => call.split(':')[0])).toEqual(['mark', 'bag', 'ask', 'park', 'raise']);
+        expect([...new Set(f.calls.map(call => call.split(':')[0]))]).toEqual(['mark', 'bag', 'poke', 'ask', 'park', 'raise']);
         expect(f.asked).toEqual([
             { floor: FLOOR, draw: PIT_MINI_BOSS_DRAW, species: SPECIES, level: pitEnemyLevel(FLOOR) + 3, moves: [], x: 4, y: 5 },
         ]);

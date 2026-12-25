@@ -5,11 +5,12 @@ import { DungeonScene } from './dungeon.scene';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import { DungeonStateManager } from '../lib/dungeon-state';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
-import type { TurnEngine } from '../lib/turn-system/turn-engine';
+import { TurnEngine } from '../lib/turn-system/turn-engine';
 import { EnemySpawner, isReplicatedEnemyId, type EnemyEntity } from '../lib/turn-system';
+import { DungeonGenerator } from '../lib/dungeon-generator/dungeon-generator';
+import type { PitMiniArena } from '../lib/boss/pit-mini-arena';
 import { pitMiniBossId } from '../lib/pit-mini-boss';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { TrapType } from '../../../shared/config/trap-table';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { GridPosition } from '../../../shared/types/grid';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -63,9 +64,10 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
         while (store.floorNumber() < floor) store.advanceFloor();
         if (opts.down) run.noteBossTaken(floor);
         const state = new DungeonStateManager();
-        const traps = vi.spyOn(state, 'setTrapSalt');
-        vi.spyOn(EnemySpawner, 'spawnEnemies').mockResolvedValue([]);
+        const generate = vi.spyOn(DungeonGenerator, 'generateReachableFloor').mockClear();
+        const wild = vi.spyOn(EnemySpawner, 'spawnEnemies').mockClear().mockResolvedValue([]);
         const lines: string[] = [];
+        const stairs: string[] = [];
         vi.spyOn(store, 'addMessage').mockImplementation(((key: string) => void lines.push(key)) as never);
         const scene: Record<string, unknown> = Object.assign(
             Object.create(DungeonScene.prototype) as object,
@@ -87,7 +89,13 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
                     atlasKey: () => 'atlas',
                     unloadAllExcept: vi.fn(),
                 },
-                placeStairSprites: vi.fn(),
+                // The staircases drawn, by the object each is drawn as
+                textures: { exists: () => true, get: () => ({ getFrameNames: () => [], has: () => true }) },
+                objectManager: {
+                    clear: () => void stairs.splice(0),
+                    createObjectFromConfig: (_x: number, _y: number, key: string) => void stairs.push(key),
+                    placeStairs: () => void stairs.push('stairs_down'),
+                },
                 drawVisibleTraps: vi.fn(),
                 drawShopCarpet: vi.fn(),
                 crashReports: { reportRejection: () => () => undefined },
@@ -125,32 +133,47 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
             spawnBazaarKeepers: vi.fn(async () => undefined),
             rollFloorWeather: vi.fn(),
         });
+        const turnLimit = vi.spyOn(TurnEngine.prototype, 'setFloorTurnLimit');
         await (method('initTurnSystem').call(scene, entrance.x, entrance.y, false) as Promise<void>);
         const engine = scene['turnEngine'] as TurnEngine;
-        const exit = method('floorExitTile').call(scene) as GridPosition;
-        const roomAt = (at: GridPosition) => method('roomIndexAt').call(scene, at) as number;
         return {
-            engine, lines, exit, state,
+            scene, engine, lines, state, stairs, entrance,
+            arena: scene['secretRoom'] as PitMiniArena | undefined,
             boss: engine.getAllEnemies()[0] as EnemyEntity | undefined,
-            besideStairs: (at: GridPosition) => roomAt(at) === roomAt(exit),
-            pitfalls: (traps.mock.lastCall![1] as string[]).includes(TrapType.Pitfall),
+            generated: generate.mock.calls.length,
+            wild: wild.mock.calls.length,
+            weather: (scene['rollFloorWeather'] as ReturnType<typeof vi.fn>).mock.calls.length,
+            turnLimit: turnLimit.mock.lastCall![0],
             foes: method('floorFoes').call(scene) as { species: string }[],
         };
     }
 
-    it('stands one of the floor\'s own by the stairs, which stay shut, and lays no Pitfall', async () => {
+    it('is an arena of its own: nothing generated, lying about or wild on it, in the segment\'s tileset and weather', async () => {
+        const floor = await arrive(10);
+        expect([floor.generated, floor.wild]).toEqual([0, 0]);
+        expect([floor.state.getItemLocations(), floor.state.getTrapLocations()]).toEqual([[], []]);
+        expect(floor.engine.getAllEnemies()).toHaveLength(1);
+        expect(floor.entrance).toEqual(floor.arena!.spawn);
+        // The dungeon of floors 6 to 9, its look and its sky
+        expect(run.floorTileset(10)).toBe(run.dungeon()!.tileset);
+        expect(floor.scene['currentMapName']).toBe(run.dungeon()!.tileset);
+        expect(floor.weather).toBe(1);
+        // The Pit's clock runs, so nobody rests there without end
+        expect(floor.turnLimit).toBe(BALANCE.pitFloorTurnLimit);
+    });
+
+    it('stands one of the floor\'s own before the stairs, which are locked until it falls', async () => {
         const floor = await arrive(10);
         const boss = floor.boss!;
         expect(boss.id).toBe(pitMiniBossId(10));
         expect(isReplicatedEnemyId(boss.id)).toBe(true);
         expect((await run.buildEnemyPool(10)).map(entry => entry.name)).toContain(boss.speciesName);
-        expect(floor.besideStairs(boss.position)).toBe(true);
-        expect(boss.position).not.toEqual(floor.exit);
+        expect(boss.position).toEqual(floor.arena!.boss);
+        expect(floor.stairs).toEqual(['stairs_sealed']);
         expect(floor.engine.stairsGuard?.()).toMatchObject({ name: boss.speciesName });
         expect(floor.lines).toContain('dungeon.log.floor.mini-boss');
-        expect(floor.pitfalls).toBe(false);
-        // …and a teammate's client knows what a kill of it may pay
-        expect(floor.foes.some(foe => foe.species === boss.speciesName)).toBe(true);
+        // A teammate's client knows what a kill of it may pay
+        expect(floor.foes.map(foe => foe.species)).toEqual([boss.speciesName]);
     });
 
     it('is the same Pokémon on the same tile for every client of a run', async () => {
@@ -165,6 +188,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
         const floor = await arrive(10, { down: true });
         expect(floor.boss).toBeUndefined();
         expect(floor.engine.stairsGuard?.() ?? null).toBeNull();
+        expect(floor.stairs).toEqual(['stairs_down']);
         expect(floor.lines).not.toContain('dungeon.log.floor.mini-boss');
     });
 
@@ -174,11 +198,11 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
             const built = await arrive(floor);
             expect(built.boss, `floor ${floor}`).toBeUndefined();
             expect(built.engine.stairsGuard).toBeUndefined();
-            expect(built.pitfalls).toBe(true);
+            expect([built.arena, built.generated, built.wild]).toEqual([undefined, 1, 1]);
         }
     });
 
-    it('its fall is one save: the item stays, the floor is marked, and a resume finds it down (§6)', async () => {
+    it('its fall is one save: the item and the Poké stay, the floor is marked, and a resume finds it down (§6)', async () => {
         const db = new FakeDatabaseService();
         const marked: unknown[] = [];
         store.startDungeon();
@@ -186,6 +210,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
         run.pitAdvanceTo(10);
         while (store.floorNumber() < 10) store.advanceFloor();
         store.addToInventory('oran_berry', 3);
+        store.earnRunMoney(120);
         store.markFloorArrival({ oran_berry: 3 });
         // Found on this floor, so still the stairs' to keep (`floor-gains.ts`)
         store.addToInventory('apple_red', 1);
@@ -200,13 +225,14 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
         expect(host.running()).toBe(true);
         host.markDown();
         expect(host.keepItem('sitrus_berry', 2)).toBe(true);
+        host.earn(500);
         host.park();
         // The party went on before the save was down: the mark is floor 10's
         store.advanceFloor();
         await vi.waitFor(() => expect(marked).toHaveLength(1));
 
         const row = (await db.getRunState(PIT_ID))!;
-        expect(row).toMatchObject({ dungeonId: PIT_ID, floorNumber: 10, bossTakenFloor: 10 });
+        expect(row).toMatchObject({ dungeonId: PIT_ID, floorNumber: 10, bossTakenFloor: 10, money: 620 });
         expect(row.inventory.map(({ itemKey, count }) => [itemKey, count])).toEqual([['oran_berry', 3], ['sitrus_berry', 2]]);
         expect(marked[0]).toEqual([{ dungeonId: PIT_ID, runSeed: run.runSeed(), coatSalt: run.coatSalt(), floor: 10 }, true]);
 
