@@ -15,7 +15,7 @@
  *
  * What it does: imports every `pages/<name>/page.ts` (found by reading the
  * folder, so a page ticket edits nothing here), renders each page through
- * `layout.ts`, writes the hashed stylesheet, any page's hashed module script and `sitemap.xml` (each URL's
+ * `layout.ts`, writes the hashed stylesheet, any page's hashed module script and data file, and `sitemap.xml` (each URL's
  * `lastmod` from `lastmod.ts`'s record, which `--record-dates` updates) and, when a
  * module emits the search page, the search index (`search-index.ts`), then runs
  * `check.ts` over what it wrote (and over the links the app's index.html and
@@ -27,11 +27,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { stripTypeScriptTypes } from 'node:module';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 import { checkSite, pathProblem, type CheckedPage } from './check.ts';
 import { buildDate, pageHash, readPageDates, resolveLastmods, writePageDates } from './lastmod.ts';
 import { createSiteContext, renderPage } from './layout.ts';
-import { budgetProblems, isIndexedPath, searchEntry, searchIndexLogLine, writeSearchIndex, type SearchEntry, type WrittenSearchIndex } from './search-index.ts';
+import { budgetProblems, isIndexedPath, kib, searchEntry, searchIndexLogLine, writeSearchIndex, type SearchEntry, type WrittenSearchIndex } from './search-index.ts';
 import type { PageModule, SitePage } from './page.ts';
 import {
     API_LINK_PREFIX,
@@ -75,6 +76,11 @@ export function pageScriptPath(source: string, js: string): string {
     const hash = createHash('sha256').update(js).digest('hex').slice(0, 12);
     const name = basename(source, extname(source)).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
     return `/${STYLESHEET_DIR}/${name}.${hash}.js`;
+}
+
+/** A page's data file's output path, `/static/<name>.<hash>.json`: hashed like the stylesheet, since everything under `/static/` is served immutable. */
+export function pageDataPath(name: string, json: string): string {
+    return `/${STYLESHEET_DIR}/${name}.${createHash('sha256').update(json).digest('hex').slice(0, 12)}.json`;
 }
 
 /**
@@ -141,6 +147,16 @@ export interface BuildResult {
     problems: string[];
 }
 
+/** Removes every other build of a file `/static/` serves under a hashed name (`site.<hash>.css`), keeping `keep`. */
+function removeStale(outDir: string, name: string, extension: string, keep: string): void {
+    const dir = join(outDir, STYLESHEET_DIR);
+    if (!existsSync(dir)) return;
+    const built = new RegExp(`^${name}\\.[0-9a-f]+\\.${extension}$`);
+    for (const file of readdirSync(dir)) {
+        if (built.test(file) && `/${STYLESHEET_DIR}/${file}` !== keep) rmSync(join(dir, file));
+    }
+}
+
 function write(outDir: string, outputPath: string, text: string, written: string[]): void {
     const file = join(outDir, outputPath);
     mkdirSync(dirname(file), { recursive: true });
@@ -167,12 +183,7 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
 
     const css = readFileSync(STYLESHEET_SOURCE, 'utf8');
     const stylesheet = stylesheetPath(css);
-    const cssDir = join(outDir, STYLESHEET_DIR);
-    if (existsSync(cssDir)) {
-        for (const name of readdirSync(cssDir)) {
-            if (/^site\.[0-9a-f]+\.css$/.test(name) && `/${STYLESHEET_DIR}/${name}` !== stylesheet) rmSync(join(cssDir, name));
-        }
-    }
+    removeStale(outDir, 'site', 'css', stylesheet);
     write(outDir, stylesheet, css, written);
 
     // Each page script once, however many pages load it; an older build of
@@ -184,13 +195,27 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
         const path = pageScriptPath(page.script, js);
         // `/static/<name>.<hash>.js`: the name has no dots, so it is everything before the first.
         const name = path.slice(STYLESHEET_DIR.length + 2).split('.')[0];
-        if (existsSync(cssDir)) {
-            for (const file of readdirSync(cssDir)) {
-                if (new RegExp(`^${name}\\.[0-9a-f]+\\.js$`).test(file) && `/${STYLESHEET_DIR}/${file}` !== path) rmSync(join(cssDir, file));
-            }
-        }
+        removeStale(outDir, name, 'js', path);
         write(outDir, path, js, written);
         scripts.set(page.script, path);
+    }
+
+    // Each page's data file, before the page that names it. Two pages of one
+    // name would each remove the other's file, so a name is one page's.
+    const dataPaths = new Map<SitePage, string>();
+    const dataNames = new Set(['search-index']);
+    for (const { page, source } of emitted) {
+        if (!page.data) continue;
+        const { name } = page.data;
+        if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) throw new Error(`${source}: "${name}" is not a data file name (lowercase letters, digits and hyphens)`);
+        if (dataNames.has(name)) throw new Error(`${source}: the data file name "${name}" is taken`);
+        dataNames.add(name);
+        const json = `${JSON.stringify(await page.data.json())}\n`;
+        const path = pageDataPath(name, json);
+        removeStale(outDir, name, 'json', path);
+        write(outDir, path, json, written);
+        dataPaths.set(page, path);
+        log(`[site-pages] ${path}: ${kib(Buffer.byteLength(json))} raw, ${kib(gzipSync(json, { level: 9 }).length)} gzip`);
     }
 
     // A path the check refuses (`/`, `/x`, `/../`) is never written: `/`
@@ -204,11 +229,12 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
     const entries: SearchEntry[] = [];
     const renderOne = (page: SitePage, context = site): void => {
         rendered.add(page.path);
-        const text = renderPage(page, context, { stylesheet, script: page.script && scripts.get(page.script) });
+        const data = dataPaths.get(page);
+        const text = renderPage(page, data ? { ...context, data } : context, { stylesheet, script: page.script && scripts.get(page.script) });
         hashes[page.path] = pageHash(text);
         if (page.image) images.set(origin + page.path, [page.image.url]);
         write(outDir, `${page.path}index.html`, text, written);
-        if (searchPage && isIndexedPath(page.path, SEARCH_PATH)) entries.push(searchEntry(page.path, text, { rows: page.searchRows }));
+        if (searchPage && isIndexedPath(page.path, SEARCH_PATH)) entries.push(searchEntry(page.path, text, { rows: page.searchRows, byName: page.searchByName }));
     };
     for (const { page } of emitted) {
         if (rendered.has(page.path) || page.path === SEARCH_PATH || pathProblem(page.path)) continue;
@@ -218,11 +244,7 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
     const indexProblems: string[] = [];
     if (searchPage && !pathProblem(searchPage.path)) {
         searchIndex = writeSearchIndex(entries);
-        if (existsSync(cssDir)) {
-            for (const name of readdirSync(cssDir)) {
-                if (/^search-index\.[0-9a-f]+\.json$/.test(name) && `/${STYLESHEET_DIR}/${name}` !== searchIndex.path) rmSync(join(cssDir, name));
-            }
-        }
+        removeStale(outDir, 'search-index', 'json', searchIndex.path);
         write(outDir, searchIndex.path, searchIndex.json, written);
         log(searchIndexLogLine(searchIndex));
         indexProblems.push(...budgetProblems(searchIndex));

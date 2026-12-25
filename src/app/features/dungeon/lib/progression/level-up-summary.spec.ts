@@ -28,6 +28,13 @@ describe('level-up summary', () => {
         }
     });
 
+    it('carries who grew: its coat and its looks, for the face', () => {
+        const looks = { look: 1 };
+        const grown = applyLevelUpsWithSummary({ ...body('p1', 'Bulbasaur', 5), isShiny: true, looks }, 6).summary!;
+        expect(grown).toMatchObject({ shiny: true, looks });
+        expect(applyLevelUpsWithSummary(body('p1', 'Bulbasaur', 5), 6).summary).not.toHaveProperty('looks');
+    });
+
     it('has nothing to show when the level does not rise', () => {
         expect(applyLevelUpsWithSummary(body('p1', 'Pikachu', 6), 6).summary).toBeNull();
     });

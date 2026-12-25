@@ -58,7 +58,7 @@ export const MOVE_TYPES: readonly TypeName[] = [
 export const RANGE_MEANINGS: Readonly<Record<PMDMoveRange, string>> = {
     'front-1': 'the tile in front of the user',
     'front-1-wide': 'the tile in front and the two tiles diagonal to it',
-    'front-2': 'a straight line up to two tiles ahead, stopping at the first Pokémon it reaches',
+    'front-2': 'a straight line up to two tiles ahead, passing through teammates to the first foe in it',
     'front-area': 'a fan of six tiles ahead: the front three and the row behind them',
     'front-10': 'a straight line up to ten tiles ahead, stopping at the first Pokémon it reaches',
     'front-10-piercing': 'a straight line up to ten tiles ahead, through every Pokémon in it',
@@ -97,6 +97,8 @@ export interface MoveFacts {
     implemented: boolean;
     /** Why the game withholds it (`blockedReason`), for a withheld move. */
     withheldReason: string | undefined;
+    /** For a move the main games only lend a Pokémon in battle: what they call it. */
+    lentAs: 'Max Move' | 'Z-Move' | undefined;
 }
 
 /** What the power cell says for a move whose damage follows a rule. */
@@ -162,6 +164,7 @@ export function moveFacts(): readonly MoveFacts[] {
                 description: details.description,
                 implemented,
                 withheldReason: implemented ? undefined : blockedReason(dex),
+                lentAs: dex.isMax ? 'Max Move' : dex.isZ ? 'Z-Move' : undefined,
             };
         })
         .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id));
@@ -183,6 +186,17 @@ export function typeMoves(type: string): MoveFacts[] {
 export function inGameText(move: Pick<MoveFacts, 'implemented' | 'withheldReason'>): string {
     if (move.implemented) return 'Works';
     return `Withheld: ${move.withheldReason ?? 'Something else the engine does not model'}`;
+}
+
+/**
+ * Why a move that works has no page of its own: nobody learns it
+ * (`moveLearners` over every form in the data has no entry for it).
+ */
+export function unlearnedText(move: Pick<MoveFacts, 'id' | 'lentAs'>): string {
+    const nobody = 'No Pokémon learns it here';
+    if (move.lentAs) return `${nobody}: it is a ${move.lentAs}`;
+    if (move.id === 'struggle') return `${nobody}: it is what a Pokémon does with no PP left`;
+    return nobody;
 }
 
 /** What a row says for a move neither description table knows. */

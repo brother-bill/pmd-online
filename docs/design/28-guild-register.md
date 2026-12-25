@@ -591,6 +591,9 @@ recommends that no pond implementation ticket be filed.
   dropped;
 - boss revisit recruits and Pit trial prizes, which stay unsealed. The
   weekly raid stays the one boss rule (§3).
+  (Owner, 2026-12-24: bosses can be registered, and in the Pit the prize on
+  every 100th floor. [Doc 103](103-pit-mini-bosses.md) is the Pit's design,
+  not built.)
 
 #### 3.1.15 Versioning
 

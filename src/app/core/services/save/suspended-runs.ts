@@ -145,6 +145,14 @@ export function suspendedRunNote(row: PmdRunState, keptOnCloudChoice: boolean, e
 /** The RxDB row id is the activity id, and the run-state schema bounds it. */
 const PARKED_ID_MAX = 32;
 
+/**
+ * The deepest floor a carried run reads at, the run-state schema's own bound
+ * on a floor (`bossTakenFloor`). The Pit has no last floor. This is not the
+ * wire's `RUN_LOADOUT_LIMITS.maxFloor`: the server never reads the blob's
+ * `suspendedRuns`, and a row left out here is a run and its bag lost.
+ */
+export const PARKED_FLOOR_MAX = 100_000;
+
 // ── In the save blob (`PmdSaveBlob.suspendedRuns`, job 9023) ────────────────
 
 /**
@@ -286,7 +294,7 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         return null;
     }
     const runSeed = finite(value['runSeed']);
-    const floorNumber = wholeIn(value['floorNumber'], 1, RUN_LOADOUT_LIMITS.maxFloor);
+    const floorNumber = wholeIn(value['floorNumber'], 1, PARKED_FLOOR_MAX);
     const belly = finite(value['belly']);
     const inventory = inventoryOf(value['inventory']);
     const updatedAt = value['updatedAt'];
@@ -322,7 +330,7 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('storyGuest', storyGuestOf(value['storyGuest'])),
         ...optional('coatSalt', wholeIn(value['coatSalt'], 1, 0x7fffffff)),
         ...optional('coatsTaken', coatsTakenOf(value['coatsTaken'])),
-        ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, 100000)),
+        ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
         ...optional('recruitAsks', recruitAsksOf(value['recruitAsks'])),
         updatedAt,
     };
@@ -513,7 +521,7 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         // A record with no seed of its own rebuilds other floors: their coats are new too.
         ...optional('coatSalt', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['coatSalt'], 1, 0x7fffffff)),
         ...optional('coatsTaken', finite(detail['runSeed']) === undefined ? undefined : coatsTakenOf(detail['coatsTaken'])),
-        ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, 100000)),
+        ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
         ...optional('recruitAsks', finite(detail['runSeed']) === undefined ? undefined : recruitAsksOf(detail['recruitAsks'])),
     };
 }

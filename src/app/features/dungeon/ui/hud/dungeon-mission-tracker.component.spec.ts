@@ -27,7 +27,7 @@ function render(objectives: { label: string; done: boolean }[]) {
     TestBed.configureTestingModule({
         imports: [DungeonMissionTrackerComponent],
         providers: [
-            { provide: DungeonTurnStore, useValue: { missionObjectives: signal(objectives) } },
+            { provide: DungeonTurnStore, useValue: { missionObjectives: signal(objectives), dungeonActive: signal(true) } },
             {
                 provide: TranslationService,
                 useValue: { instant: (key: string, params?: Record<string, string | number>) => logText(key, params) },

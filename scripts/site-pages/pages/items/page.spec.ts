@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { cpSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -9,13 +9,14 @@ import { EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../..
 import { describeItem, isLookalike, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
 import { itemIconChain } from '../../../../src/app/shared/lib/items/item-icon.ts';
 import { TRADE_CATEGORY_RULES } from '../../../../src/app/shared/lib/items/item-trade.ts';
-import { buildSite } from '../../core/build.ts';
+import { PENDING_UPLOAD } from '../../../assets/asset-refs.ts';
+import { builtSite } from '../../core/built-site.ts';
 import { parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
-import { APP_ROOT, PAGES_DIR, spaLinkTargets } from '../../core/site.ts';
-import { fixtureBuild } from '../../core/spec-fixtures.ts';
+import { spaLinkTargets } from '../../core/site.ts';
 import { pages as aboutPages } from '../about/page.ts';
 import { pages as contentsPages } from '../contents/page.ts';
+import { pages as movePages } from '../moves/page.ts';
 import { pages as sectionPages, sectionPath } from '../wiki-sections/page.ts';
 import {
     ASSET_BASE,
@@ -32,7 +33,7 @@ import {
 } from './page.ts';
 
 const spa = await spaLinkTargets();
-const all = [...aboutPages(), ...contentsPages(), ...sectionPages(), ...pages()];
+const all = [...aboutPages(), ...contentsPages(), ...sectionPages(), ...movePages(), ...pages()];
 const site = createSiteContext(all, spa);
 const docs = new Map(pages().map(page => [page.path, parseHtml(renderPage(page, site, { stylesheet: '/s.css' }))]));
 const text = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -121,6 +122,25 @@ test('each row is anchored by the item id and shows its name and describeItem, w
     }
 });
 
+test('each TM links its move, once, to the row of that move on its type’s page; no other item has a move link', () => {
+    const typeDocs = new Map(movePages().map(page => [page.path, parseHtml(renderPage(page, site, { stylesheet: '/s.css' }))]));
+    let tms = 0;
+    for (const item of nonFurniture) {
+        const links = [...rowOf(item.id).querySelectorAll('a[href^="/wiki/moves/"]')];
+        if (item.effect.kind !== 'teach-move') {
+            assert.equal(links.length, 0, item.id);
+            continue;
+        }
+        tms++;
+        assert.equal(links.length, 1, item.id);
+        assert.equal(text(links[0]), item.effect.move);
+        const [path, id] = links[0].getAttribute('href')!.split('#');
+        assert.equal(text(typeDocs.get(path)?.getElementById(id)?.querySelector('th')), item.effect.move, item.id);
+    }
+    assert.equal(tms, items.filter(item => item.category === 'tm').length);
+    assert.ok(tms > 100, `${tms} TMs`);
+});
+
 test('rows are in name order on each page', () => {
     for (const doc of docs.values()) {
         const names = [...doc.querySelectorAll('main tbody th')].map(text);
@@ -128,9 +148,9 @@ test('rows are in name order on each page', () => {
     }
 });
 
-test('every icon is itemIconChain’s first link on the CDN, square, sized and with alt text', () => {
+test('every icon is itemIconChain’s first link that is on the CDN, never one waiting on its upload, square, sized and with alt text', () => {
     for (const item of nonFurniture) {
-        const chain = itemIconChain(item.id);
+        const chain = itemIconChain(item.id).filter(icon => !Object.hasOwn(PENDING_UPLOAD, icon.path));
         const img = rowOf(item.id).querySelector('img');
         if (chain.length === 0) {
             assert.equal(img, null, `${item.id} has no icon`);
@@ -217,10 +237,7 @@ test('the ItemList carries every row, in order, with its anchor', () => {
 });
 
 test('the build writes every category page, lists each in sitemap.xml, and its check passes', async () => {
-    const outDir = fixtureBuild();
-    // The wiki's credits page links the attribution records the real build copies from public/.
-    cpSync(join(APP_ROOT, 'public/asset-attribution'), join(outDir, 'asset-attribution'), { recursive: true });
-    const result = await buildSite({ outDir, pagesDir: PAGES_DIR, sitemapSeed: null });
+    const { outDir, result } = await builtSite();
     assert.deepEqual(result.problems, []);
     for (const category of PAGE_CATEGORIES) {
         assert.ok(result.written.includes(`/wiki/items/${category}/index.html`), category);

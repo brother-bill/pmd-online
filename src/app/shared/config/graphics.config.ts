@@ -57,10 +57,18 @@ export const GRAPHICS = {
     maxDevicePixelRatio: 2,
     /**
      * Auto's first guess, from the GPU string and `navigator.deviceMemory`
-     * (GB; browsers that hide it count as `defaultMemoryGb`).
+     * (GB; browsers that hide it count as `defaultMemoryGb`, an iPhone's as
+     * `hiddenIphoneMemoryGb`).
      */
     auto: {
         defaultMemoryGb: 8,
+        /**
+         * What an iPhone whose browser hides its memory counts as (owner,
+         * 2026-12-24): under `mobileMediumMinGb`, so Auto starts it at Low,
+         * without Medium's bloom buffers, and under `probe.stepUpMinGb`, so a
+         * fast phone is not stepped back up to them.
+         */
+        hiddenIphoneMemoryGb: 4,
         /** A phone GPU gets Medium from this much memory, Low below it. */
         mobileMediumMinGb: 6,
         /** A discrete GPU gets Ultra from this much memory, High below it (before `maxPreset`). */

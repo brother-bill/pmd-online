@@ -560,7 +560,8 @@ export function checkSite(input: SiteCheckInput): string[] {
             if (ids) return fragment === null || ids.has(fragment) ? null : `no id "${fragment}" on ${pathname}`;
             if (Object.hasOwn(spaTargets, pathname)) {
                 if (url.search) return `the game's ${pathname} takes no query`;
-                if (fragment === null || spaTargets[pathname].includes(fragment)) return null;
+                // A section may take inputs after a `?` (`#damage-calculator?m=ember`).
+                if (fragment === null || spaTargets[pathname].includes(fragment.split('?', 1)[0])) return null;
                 return `"#${fragment}" is not one of ${pathname}'s sections`;
             }
             if (pathname.split('/').includes('..')) return 'has a dot segment';

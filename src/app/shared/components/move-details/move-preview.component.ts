@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { MoveDetailsComponent } from './move-details.component';
-import { MovePreviewController, placeMovePreview, type PreviewRect } from './move-preview.controller';
+import { MOVE_PREVIEW_AVOID, MovePreviewController, moveListOf, placeMovePreview, type PreviewRect } from './move-preview.controller';
 
 /**
  * The move preview card: the move under the pointer, the focus or the last
@@ -23,6 +23,9 @@ import { MovePreviewController, placeMovePreview, type PreviewRect } from './mov
  * card is placed in that box's own px, read through any transform on it,
  * so it lands beside the move at any UI size. It is kept in the DOM while
  * hidden, so the buttons' `aria-describedby` always resolves.
+ *
+ * Whatever in that box carries `data-move-preview-avoid` the card keeps clear
+ * of: a Confirm it would take the click from, a title it would hide.
  *
  * It holds no control, so the pad's walk and Tab pass over it. The pointer
  * may rest on it (it stays while it does), and a press anywhere but the
@@ -39,6 +42,7 @@ import { MovePreviewController, placeMovePreview, type PreviewRect } from './mov
         'data-testid': 'move-preview',
         '[attr.hidden]': 'controller.active() ? null : ""',
         '[attr.data-move]': 'controller.move()',
+        '(pointerenter)': 'controller.keepHover()',
         '(pointerleave)': 'onPointerLeave($event)',
     },
     template: `<app-move-details [id]="controller.id" [move]="controller.move()" />`,
@@ -107,13 +111,18 @@ export class MovePreviewComponent {
                     width: r.width / scale,
                     height: r.height / scale,
                 });
-                const list = anchor.element.closest<HTMLElement>('[data-move-list]') ?? anchor.element;
+                const avoid = [...box.querySelectorAll(`[${MOVE_PREVIEW_AVOID}]`)]
+                    .map(area => area.getBoundingClientRect())
+                    // Hidden under another panel: nothing to keep clear of.
+                    .filter(area => area.width > 0 && area.height > 0)
+                    .map(local);
                 return placeMovePreview(
                     local(anchor.element.getBoundingClientRect()),
-                    local(list.getBoundingClientRect()),
+                    local(moveListOf(anchor.element).getBoundingClientRect()),
                     { width: this.host.offsetWidth, height: this.host.offsetHeight },
                     { width: box.clientWidth, height: box.clientHeight },
                     anchor.sides(),
+                    avoid,
                 );
             },
             write: placement => {

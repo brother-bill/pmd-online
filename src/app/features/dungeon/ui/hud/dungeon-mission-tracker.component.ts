@@ -122,7 +122,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     (mousedown)="$event.preventDefault()"
                     (keydown)="onFoldKey($event)"
                     (click)="toggle()">
-                    @if (!layout.sideways()) {
+                    @if (!layout.sideways() && !(layout.snug() && scrolls())) {
                     <span class="key" aria-hidden="true">{{ foldKey() }}</span>
                     }
                     <span class="chevron" aria-hidden="true">{{ collapsed() ? '▴' : '▾' }}</span>
@@ -212,6 +212,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
 
             .count {
                 flex: 1 1 auto;
+                white-space: nowrap;
                 font-variant-numeric: tabular-nums;
             }
 
@@ -328,7 +329,7 @@ export class DungeonMissionTrackerComponent {
 
     protected readonly counts = computed(() => requestCounts(this.store.missionObjectives()));
     protected readonly collapsed = computed(
-        () => this.ui.dungeonHudPrefs(this.layout.phone()).requests === 'collapsed',
+        () => this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.snug()).requests === 'collapsed',
     );
 
     protected t(key: string, params?: object): string {
@@ -342,7 +343,7 @@ export class DungeonMissionTrackerComponent {
     }
 
     toggle(): void {
-        this.ui.toggleDungeonHudFold('requests', this.layout.phone());
+        this.ui.toggleDungeonHudFold('requests', this.layout.phone(), this.layout.snug());
     }
 
     private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');

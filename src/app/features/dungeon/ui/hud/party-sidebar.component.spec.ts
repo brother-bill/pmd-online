@@ -16,6 +16,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import type { PeerConnectionView } from '../../../multiplayer/lib/party-status';
 import { By } from '@angular/platform-browser';
 import { PartySidebarComponent } from './party-sidebar.component';
+import { PARTY_FITS } from './party-fit';
 import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.component';
 import { HUD_ICON_PATHS } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { WEATHER_ICONS } from './leader-panel/weather-name';
@@ -683,6 +684,26 @@ describe('the team cards (doc 69 §3 [A])', () => {
             TestBed.inject(UiSettingsService).toggleDungeonHudFold('partyCards', false);
         });
 
+        it('an ally’s carries its looks, and a teammate’s their presence row, which asks for no new face on a tick', () => {
+            const looksOf = (fixture: ComponentFixture<PartySidebarComponent>) =>
+                fixture.debugElement
+                    .queryAll(By.directive(DungeonHudPortraitComponent))
+                    .map(el => (el.componentInstance as DungeonHudPortraitComponent).looks());
+            const looks = { arrivedAs: { name: 'Unown-B' } };
+            expect(looksOf(solo([{ ...ALLY, id: 'ally-u', speciesName: 'Unown', looks }]).fixture)).toEqual([looks]);
+
+            const session = new FakeSession();
+            const row = { ...peer(BO, 'Bo'), species: 'Bulbasaur', lk: 1 };
+            session.peers.set([row]);
+            const { fixture } = render(session, LEADER, undefined, [], 'team');
+            expect(looksOf(fixture)[0]).toMatchObject({ lk: 1 });
+            const getManifest = vi.spyOn(TestBed.inject(PortraitLoaderService), 'getManifest');
+            session.peers.set([{ ...row, hp: 3 }]);
+            fixture.detectChanges();
+            expect(looksOf(fixture)[0]).toMatchObject({ lk: 1 });
+            expect(getManifest).not.toHaveBeenCalled();
+        });
+
         it('a teammate’s carries their presence fm on a floor, and none once they are back in town', () => {
             const session = new FakeSession();
             session.peers.set([{ ...peer(BO, 'Bo'), species: 'Meloetta', fm: 'Meloetta-Pirouette' }]);
@@ -917,5 +938,131 @@ describe('a team card opens that member’s menu (owner 2026-12-06)', () => {
             expect.stringContaining('Bo'),
         ]);
         for (const button of buttons) expect(button.hasAttribute('librovingtoolbaritem')).toBe(true);
+    });
+});
+
+/**
+ * A big party (owner 2026-12-24: "how does it look when doing a coop party
+ * with 8 players?"). The overlay measures the room and hands down the step
+ * (`party-fit.ts`); this is what each step draws. The walk by key and pad is
+ * `hud-input-standard.spec.ts`'s; the layout `capture-party-panel.cjs`'s.
+ */
+describe('a party too big for full cards (party-fit.ts)', () => {
+    afterEach(() => localStorage.removeItem('pmd:ui-settings'));
+
+    const [FULL, SMALL, SHORT, LINE] = PARTY_FITS;
+    const SEVEN = ['Mika', 'Jo', 'Robin', 'Alexandria', 'Sam', 'Marguerite', 'Lee'];
+
+    function party(fit: (typeof PARTY_FITS)[number], part: 'rail' | 'team', change: Partial<PeerPresence> = {}) {
+        const session = new FakeSession();
+        session.peers.set(SEVEN.map((name, i) => ({ ...peer(`p${i}`, name), ...(i === 0 ? change : {}) })));
+        const view = render(session, LEADER, chatStub(), [], part);
+        view.floorSync.hostId.set(SELF);
+        view.fixture.componentRef.setInput('fit', fit);
+        view.fixture.detectChanges();
+        return view;
+    }
+    const spoken = (card: HTMLElement) => card.querySelector('app-dungeon-hud-meter')!.getAttribute('aria-label');
+
+    it('draws every teammate small: face, name, HP bar, and the same button', () => {
+        const { root } = party(SMALL, 'team');
+        const cards = [...root.querySelectorAll<HTMLElement>('.card')];
+        expect(cards).toHaveLength(7);
+        for (const [i, card] of cards.entries()) {
+            expect(card.classList).toContain('small');
+            expect(card.querySelector('app-dungeon-hud-portrait')).not.toBeNull();
+            expect(root.querySelector(`#${card.getAttribute('aria-labelledby')}`)!.textContent).toBe(SEVEN[i]);
+            expect(card.querySelector('.member-hit')!.getAttribute('data-member-id')).toBe(`peer:p${i}`);
+            expect(spoken(card)).toBe(`${SEVEN[i]}, 20 of 30 HP`);
+            expect(card.querySelector('.small-hp')!.textContent).toBe('20/30');
+        }
+        expect(root.querySelector('.peer-detail, .mute-btn')).toBeNull();
+    });
+
+    it('says a small card’s conditions in words under their icons, and counts past three', () => {
+        const { root } = party(SMALL, 'team', { st: 'poison,burn,sleep,confusion' });
+        const [mika, jo] = [...root.querySelectorAll<HTMLElement>('.card')];
+        const icons = mika.querySelector('.card-icons')!;
+        expect(icons.getAttribute('aria-label')).toBe(enText('dungeon.hud.conditions'));
+        expect([...icons.querySelectorAll('li')].map(li => li.textContent!.trim())).toHaveLength(4);
+        expect(icons.textContent).toMatch(/Poison[\s\S]*Burn[\s\S]*Sleep[\s\S]*Confus/);
+        expect([...icons.querySelectorAll('img')].every(img => img.getAttribute('alt') === '')).toBe(true);
+        expect(icons.querySelectorAll('img')).toHaveLength(3);
+        expect(mika.querySelector('.more-icons')!.textContent).toBe('+1');
+        expect(jo.querySelector('.card-icons')).toBeNull();
+    });
+
+    it('says Down on a fainted teammate’s small card, not 0 HP', () => {
+        const { root } = party(SMALL, 'team', { hp: 0 });
+        const mika = root.querySelector<HTMLElement>('.card')!;
+        expect(mika.querySelector('.down-chip')!.textContent).toBe(enText('dungeon.hud.team.down'));
+        expect(mika.querySelector('.small-hp')).toBeNull();
+        expect(spoken(mika)).toBe(enText('dungeon.hud.team.down_aria').replace('{{name}}', 'Mika'));
+    });
+
+    it('an ally’s card is small the same way', () => {
+        const ally = { id: 'ally-1', speciesName: 'Bulbasaur', statuses: [{ type: 'poison', turnsLeft: -1 }], stats: { hp: 13, maxHp: 22, level: 7 } };
+        const alone = new FakeSession();
+        alone.isActive.set(false);
+        const { root, fixture } = render(alone, LEADER, undefined, [ally], 'team');
+        fixture.componentRef.setInput('fit', SMALL);
+        fixture.detectChanges();
+        const card = root.querySelector<HTMLElement>('.ally.card.small')!;
+        expect(spoken(card)).toBe('Bulbasaur, 13 of 22 HP');
+        expect(card.querySelector('.card-icons')!.textContent).toMatch(/Poison/);
+    });
+
+    it('keeps a card’s button, and the focus on it, when the cards turn small', () => {
+        const view = party(FULL, 'team');
+        document.body.append(view.root);
+        const hit = view.root.querySelectorAll<HTMLElement>('.member-hit')[2];
+        hit.focus();
+        view.fixture.componentRef.setInput('fit', SMALL);
+        view.fixture.detectChanges();
+        expect(view.root.querySelectorAll('.member-hit')[2]).toBe(hit);
+        expect(document.activeElement).toBe(hit);
+        view.root.remove();
+    });
+
+    it('scrolls the teammates alone, named as the team, with a drawn bar that is no stop', () => {
+        const { root } = party(SMALL, 'team');
+        const list = root.querySelector<HTMLElement>('app-pmd-scroll-shell > .team-scroll')!;
+        expect(list.querySelector('#dhud-team-cards')).not.toBeNull();
+        expect(root.querySelector(`#${list.getAttribute('aria-labelledby')}`)!.textContent).toBe(enText('dungeon.hud.team.aria'));
+        expect(readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/hud/party-sidebar.component.ts'), 'utf8')).toContain(
+            '<app-pmd-scroll-shell thin fill [barStop]="false">',
+        );
+    });
+
+    it('a short head hands the host line and the buttons to the end of the list, and nothing is lost or doubled', () => {
+        const pieces = (root: HTMLElement) => [
+            root.querySelectorAll('.host-self').length,
+            [...root.querySelectorAll('.rail-actions button')].map(b => b.textContent!.trim()),
+        ];
+        const all = [1, [enText('story.status.open'), enText('dungeon.hud.menu.coop')]];
+        const none = [0, []];
+        for (const fit of [FULL, SMALL]) {
+            expect(pieces(party(fit, 'rail').root), fit.head).toEqual(all);
+            expect(pieces(party(fit, 'team').root), fit.head).toEqual(none);
+        }
+        for (const fit of [SHORT, LINE]) {
+            const head = party(fit, 'rail').root;
+            expect(pieces(head), fit.head).toEqual(none);
+            expect(head.querySelector('.turn-banner')!.textContent).toContain('your move');
+            const team = party(fit, 'team').root;
+            expect(pieces(team), fit.head).toEqual(all);
+            const order = [...team.querySelectorAll('.card, .rail-actions')].map(el => el.classList.contains('card'));
+            expect(order).toEqual([...SEVEN.map(() => true), false]);
+        }
+    });
+
+    it('marks who has moved this round with a glyph', () => {
+        const view = party(SMALL, 'team');
+        view.floorSync.roundPeers.set([
+            { peerId: 'p0', spent: 1, allowance: 1, lastAction: 'Attack', inDanger: true, engaged: true, downed: false },
+            { peerId: 'p1', spent: 0, allowance: 1, lastAction: null, inDanger: true, engaged: true, downed: false },
+        ]);
+        view.fixture.detectChanges();
+        expect([...view.root.querySelectorAll('.round-chip')].map(chip => chip.textContent)).toEqual(['✓', '…']);
     });
 });

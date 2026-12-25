@@ -404,6 +404,10 @@ interface WallLayer {
         `
             @use './dungeon-hud-chrome' as chrome;
 
+            /* MAX_WIDTH and MAX_HEIGHT, above */
+            $max-width: 600px;
+            $max-height: 400px;
+
             /* Design space (inside .overlay-wrapper): raw 1920x1080 px, and
                only the font size takes --ui-font-scale — ui-scale.config.ts */
             :host {
@@ -466,6 +470,23 @@ interface WallLayer {
                 height: auto;
                 max-width: 360px;
                 max-height: 240px;
+            }
+
+            /* Both sizes keep to the room a big text size leaves: the width
+               the HUD publishes (--dhud-map-room), and the height over the
+               requests, the Face strip and the bar. None of these caps is
+               under the map's own size in a 1920x1080 box, the smallest the
+               normal text size has. */
+            :host-context(app-dungeon-hud-overlay:not(.phone)) .minimap-canvas {
+                width: auto;
+                height: auto;
+                max-width: min(#{$max-width}, var(--dhud-map-room, #{$max-width}));
+                max-height: min(#{$max-height}, calc(var(--ui-box-h, 1080px) - 330px));
+            }
+
+            :host-context(app-dungeon-hud-overlay:not(.phone)) .minimap-plate.small .minimap-canvas {
+                max-width: min(360px, 0.25 * var(--ui-box-w, 1920px), var(--dhud-map-room, 360px));
+                max-height: min(240px, 0.28 * var(--ui-box-h, 1080px));
             }
 
             /* Hidden: the plate goes, the Specs and Blinder lines stay (they

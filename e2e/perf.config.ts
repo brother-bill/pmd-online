@@ -6,9 +6,10 @@ import { refuseE2eInFleetAgentJob } from '../config/fleet-e2e-guard.mjs';
 refuseE2eInFleetAgentJob();
 
 /**
- * The client performance probes (`perf/`) and nothing else. Today that is
- * the Zosma crowd probe (#5460 step 1, doc 50 §5.3): one real client in the
- * Square while the relay's own load harness fills it with N walkers.
+ * The client performance probes (`perf/`) and nothing else: the Zosma crowd
+ * probe (#5460 step 1, doc 50 §5.3), one real client in the Square while the
+ * relay's own load harness fills it with N walkers, and the first run's
+ * memory on an iPhone's screen (`first-run-memory.spec.ts`).
  *
  *   pnpm run e2e:build   # from apps/pmd-online/; the webServer only serves
  *   cd e2e && npx playwright test --config=perf.config.ts perf/zosma-crowd.spec.ts

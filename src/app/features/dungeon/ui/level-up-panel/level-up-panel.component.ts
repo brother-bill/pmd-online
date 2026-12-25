@@ -110,7 +110,7 @@ type Phase = 'in' | 'out';
         @let panel = shown.panel;
         <div class="panel" [class.out]="phase() === 'out'" [attr.data-level-up]="panel.id">
             <div class="face-wrap">
-                <app-dungeon-hud-portrait class="face" [species]="panel.species" [shiny]="panel.shiny" />
+                <app-dungeon-hud-portrait class="face" [species]="panel.species" [shiny]="panel.shiny" [looks]="panel.looks" />
                 @if (!reduced()) {
                 <span class="burst b1"></span><span class="burst b2"></span><span class="burst b3"></span>
                 <span class="burst b4"></span>

@@ -13,6 +13,7 @@ import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../lib/turn-system/dungeon-turn.store';
 import { enInstant } from '../../../../../testing/en-pack';
 import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
+import type { PortraitLooks } from '../../../../shared/lib/portraits/species-portrait';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 
 /**
@@ -64,6 +65,8 @@ interface RenderOptions {
     /** The leader's `formeSpecies` (Relic Song's 'Meloetta-Pirouette'). */
     formeSpecies?: string;
     speciesName?: string;
+    /** The leader's `looks`: its arrived form, its look, its spots. */
+    looks?: PortraitLooks;
     /** What the portrait loader is asked for, per dex id. */
     manifests?: Record<string, unknown>;
 }
@@ -81,6 +84,7 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
         earnsExp = true,
         formeSpecies,
         speciesName = 'Charmander',
+        looks,
         manifests = {},
     } = options;
     TestBed.resetTestingModule();
@@ -97,6 +101,7 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
                         ...(formeSpecies ? { formeSpecies } : {}),
                         isPlayer: true,
                         isShiny: shiny,
+                        ...(looks ? { looks } : {}),
                         statuses,
                         stats,
                     }),
@@ -262,6 +267,27 @@ describe('the leader’s face is the forme its body is in', () => {
             'https://cdn.test/portraits/0648/0000/Normal.png',
         );
     });
+
+    const manifestOf = (id: string, ...keys: string[]) => ({
+        [id]: {
+            id,
+            variants: Object.fromEntries(keys.map(key => [key, { traits: ['Normal'], path: key.split('/').join('_') }])),
+        },
+    });
+
+    it('draws the form it arrived as, its alternate colors, and a female forme', async () => {
+        const unown = manifestOf('0201', '0000', '0001');
+        expect(await faceOf({ speciesName: 'Unown', looks: { arrivedAs: { name: 'Unown-B' } }, manifests: unown }))
+            .toBe('https://cdn.test/portraits/0201/0001/Normal.png');
+        const bulbasaur = manifestOf('0001', '0000', '0000/0001', '0001', '0001/0001');
+        expect(await faceOf({ speciesName: 'Bulbasaur', looks: { look: 1 }, manifests: bulbasaur }))
+            .toBe('https://cdn.test/portraits/0001/0001/Normal.png');
+        expect(await faceOf({ speciesName: 'Bulbasaur', looks: { look: 1 }, shiny: true, manifests: bulbasaur }))
+            .toBe('https://cdn.test/portraits/0001/0001_0001/Normal.png');
+        const meowstic = manifestOf('0678', '0000', '0000/0000/0002');
+        expect(await faceOf({ speciesName: 'Meowstic-F', manifests: meowstic }))
+            .toBe('https://cdn.test/portraits/0678/0000_0000_0002/Normal.png');
+    });
 });
 
 describe('the leader block never clips', () => {
@@ -272,7 +298,7 @@ describe('the leader block never clips', () => {
         { type: 'lightScreen', turnsLeft: 5 },
     ];
 
-    it('cuts nothing it shows', () => {
+    it('cuts nothing it shows but a name or an EXP line too long for its row', () => {
         const hud = render(FOUR, { weather: 'hail' });
         const cut = [...hud.host.querySelectorAll<HTMLElement>('*')].filter(el => {
             const style = getComputedStyle(el);
@@ -281,7 +307,13 @@ describe('the leader block never clips', () => {
                 !el.matches('.track, .status-icon, app-dungeon-hud-portrait')
             );
         });
-        expect(cut.map(el => `${el.tagName.toLowerCase()}.${el.className}`)).toEqual([]);
+        expect(cut.map(el => `${el.tagName.toLowerCase()}.${el.className}`)).toEqual(['span.name', 'span.exp']);
+        // The EXP line stays one line (the ring's name has the whole of it).
+        // The name gives way with an ellipsis; the level after it is always
+        // whole (on a phone "Charmander Lv 25" read "Lv 2", 2026-12-24).
+        const [name, level] = ['.name', '.level'].map(part => getComputedStyle(hud.names()[0].querySelector(part)!));
+        expect([name.flexShrink, name.textOverflow]).toEqual(['1', 'ellipsis']);
+        expect(level.flexShrink).toBe('0');
     });
 });
 

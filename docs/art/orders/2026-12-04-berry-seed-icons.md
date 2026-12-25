@@ -34,7 +34,8 @@ of their own name. Reviver (yellow), Blast (red), Sleep (dark blue), Warp
 
 **Bad (15):** rows 1 to 5 are done. The operator made the five berries with
 PixelLab (style ref `Berry_Oran`, the look approved by the owner) and published
-them on 2026-12-07, and the registry wears them the same day. Rows 6 to 15
+them on 2026-12-07, and the registry wears them the same day. Row 15, the
+Life Seed, is made and waits on its upload (2026-12-24, below). Rows 6 to 14
 are still open.
 
 **2026-12-09, rows 11 to 15 off the herbs** (owner: Totter and Violent Seed
@@ -97,10 +98,10 @@ from one seed to another. Each one needs a new 16×16 icon.
 | 9 | `item/Seed_Golden.None.png` | `Seed_Yellow` | The seed in rich gold with two white sparkle pixels, brighter than the Reviver's yellow |
 | 10 | `item/Seed_MaxReviver.None.png` | `Seed_Yellow` | The seed in orange-amber with a white highlight |
 | 11 | `item/Seed_Totter.None.png` | `Seed_Red` | The seed in pastel pink |
-| 12 | `item/Seed_Violent.None.png` | `Seed_Red` | The seed in deep magenta |
+| 12 | `item/Seed_Violent.None.png` | `Seed_Red` | A new color to choose: this order said deep magenta, which is too close to the Life Seed's rose |
 | 13 | `item/Seed_Vile.None.png` | `Seed_Red` | The seed in purple |
 | 14 | `item/Seed_Quick.None.png` | `Seed_Red` | The seed in lime green, clearly yellower than `Seed_Green` |
-| 15 | `item/Seed_Life.None.png` | `Seed_Red` | The seed in teal |
+| 15 | `item/Seed_Life.None.png` | `Seed_Blue` | **Made 2026-12-24, waiting on the upload.** The seed in rose (this order first said teal) |
 | 16 | `item/Seed_Plain.None.png` | `Seed_Red` | The seed in a dull, washed-out beige, plainer than `Seed_Brown` (added 2026-12-15 with the Plain Seed, doc 06 §3.12) |
 
 The lookalike berries and seeds (the Oren Berry, Dough Seed, Reviser Seed
@@ -110,6 +111,47 @@ sprite on purpose, and `berry-seed-icons.spec.ts` audits them as `disguise`.
 Credit: the berries and the recolors derive from PMDODump's item sprites,
 so each lands with the same attribution as the sprite it was drawn from
 (`docs/asset-attribution.md`).
+
+## Row 15, the Life Seed: rose (2026-12-24)
+
+![The Life Seed today, in pink and in three recolors, at 1x, at 3x and in the bag](../../design/previews/life-seed/sheet.png)
+
+**The owner picked D, the rose** (2026-12-24). The file is
+`docs/art/life-seed/cdn/item/Seed_Life.None.png`, and it goes to the CDN as
+`item/Seed_Life.None.png`. The registry row names it as the Life Seed's
+`icon`, ahead of its `texture`, so the bag, the shops and the floor show the
+blue seed until the file is there. The static item pages, which cannot fall
+back, pass over a key on `PENDING_UPLOAD`. After the upload, take the key off
+that list and run `pnpm run audit:asset-refs -- --write`.
+
+What the sheet weighed:
+
+- **Explorers of Sky has no picture of its own for it.** Its item table
+  gives the Life Seed item sprite 14 in palette 13, the look 26 of the 28
+  items drawn as a seed share. Only the Golden Seed (palette 3) and the
+  Cherubi Seed (palette 4) differ.
+- **A, pink** is the one unused color of the seed shape we already have:
+  `item/Seed_Pink.None.png`, online since 2026-12-22. No berry or seed row
+  wears it, but the Cherubi Seed, an exclusive item, does.
+- **B, teal; C, sprout; D, rose** are `Seed_Blue` with its five colors
+  swapped one for one, so the outline and shading are the seed sprite's own.
+  The 16x16 files are in `docs/design/previews/life-seed/`.
+- **What each pick would have cost the rows still open:** pink is close to Totter's
+  pastel pink (row 11), and rose to Violent's deep magenta (row 12). Teal is
+  the color this order gave the Life Seed. Sprout is no other row's.
+
+How far each stands from the seeds it shares a bag with (mean CIE76 color
+difference over the sprite's colored pixels; higher is easier to tell apart,
+and `Seed_Blue` against `Seed_DarkBlue` is 22):
+
+| Choice | Heal (blue) | Closest other seed | Cherubi (pink) |
+|---|---|---|---|
+| A, pink | 52 | 35, Joy | 0, the same file |
+| B, teal | 37 | 33, Joy | 65 |
+| C, sprout | 53 | 32, Joy | 55 |
+| D, rose | 59 | 43, Blast | 23 |
+
+`node scripts/capture-life-seed.cjs` draws the recolors and the sheet again.
 
 ## Wiring, once a row is published
 

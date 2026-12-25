@@ -89,7 +89,7 @@ test('a well-formed site passes', () => {
         path: '/wiki/parent/child/',
         parent: '/wiki/parent/',
         body: raw(
-            '<p id="x"><a href="#x">here</a> <a href="/wiki/parent/">up</a> <a href="/wiki#items">items</a> <a href="/">play</a>' +
+            '<p id="x"><a href="#x">here</a> <a href="/wiki/parent/">up</a> <a href="/wiki#items">items</a> <a href="/wiki#items?m=x">with inputs</a> <a href="/">play</a>' +
                 ' <a href="/status.html#es">status</a> <a href="/robots.txt">robots</a> <a href="https://example.org/a">out</a></p>' +
                 '<img src="https://assets.tahatime.com/a.png" alt="" width="40" height="40">' +
                 '<table><tr><th scope="col">A</th></tr><tr><td>1</td></tr></table>',
@@ -175,6 +175,7 @@ test('internal links and fragments resolve; links are https', () => {
     const body = (markup: string) => check([fixturePage({ body: raw(markup) })]).problems;
     has(body('<a href="/wiki/nowhere/">x</a>'), /"\/wiki\/nowhere\/": is not a generated page/);
     has(body('<a href="/wiki#nope">x</a>'), /"#nope" is not one of \/wiki's sections/);
+    has(body('<a href="/wiki#nope?m=x">x</a>'), /"#nope\?m=x" is not one of \/wiki's sections/);
     has(body('<a href="#nope">x</a>'), /no id "nope" on this page/);
     has(body('<a href="/#play">x</a>'), /"#play" is not one of \/'s sections/);
     has(body('<a href="/status.html#nope">x</a>'), /no id "nope" in \/status.html/);

@@ -33,9 +33,11 @@ build's. The e2e and community builds do not run the generator.
 | `core/site.ts` | The site-wide facts: origin, footer notice, default share image, the game's linkable URLs |
 | `core/site.css` | The one stylesheet, written as `/static/site.<hash>.css` |
 | `pages/story-script/` | The Story script (#5818): every story line by act and scene, read-only; a line is suggested in the game's scene ledger (#6273) |
-| `pages/moves/` | `/wiki/moves/<type>/`, a page for each type, and `move-list.ts`: the list of every move that `pages/wiki-sections/` draws first on `/wiki/moves/`. On a phone its rows are short blocks (`.site-move-list` in `site.css`), not a table to scroll |
+| `pages/move/` | `/wiki/move/<name>/`, a page for each move somebody learns here (doc 101 §8, ticket 8): 757, worked out from `moveLearners`, never listed by hand. Any other move is a row that says why |
+| `pages/moves/` | `/wiki/moves/<type>/`, a page for each type, and `move-list.ts`: the list of every move that `pages/wiki-sections/` draws first on `/wiki/moves/`. `move-filters.ts` is that list's script (filters kept in the address, `?type=fire&learned-by=charmander&how=tm`), and `move-learners.ts` the file it fetches for "Learned by". On a phone its rows are short blocks (`.site-move-list` in `site.css`), not a table to scroll |
 | `pages/open-moves/` | `/wiki/open-moves/` (#7235): the moves and abilities still open, computed from the move and ability audit scripts on every build (never their committed docs); `openTopics()` lists what its rows' Discuss links open |
 | `pages/search/` | `/wiki/search/`: every page listed, and with its script (`search.ts`) the search results |
+| `core/built-site.ts` | `builtSite()`: the whole site built and checked once for every spec that reads it (over a minute, 2 GB). A page's spec asks for this, never `buildSite` |
 | `core/spec-fixtures.ts` | What the core's specs share (a valid page, a throwaway build) |
 | `data/` | Snapshots the pages read so the build stays offline (`species-portraits.json`, `pnpm run generate:site-portraits`) |
 | `pages/<name>/` | One page module each. `pages/contents/` is `/wiki/contents/` |
@@ -63,7 +65,8 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
    function `site => html\`…\``. It renders an `<a>` only when that page
    exists, so your page can name a sibling ticket's page before it lands.
    The game's own URLs a page may link to are `/`, `/wiki` and
-   `/wiki#<section id>` (the in-game wiki's `WIKI_SECTIONS`).
+   `/wiki#<section id>` (the in-game wiki's `WIKI_SECTIONS`), with a section's inputs after a `?`
+   (`/wiki#damage-calculator?m=ember`).
    - A row about a move or an ability has a **Discuss link**,
      `discussLink('move', moveAnchor(name), name)` or
      `discussLink('ability', abilityId(name), name)` from
@@ -77,7 +80,8 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
      script. The link carries `rel="nofollow"` and `public/robots.txt`
      disallows the prefix, so a crawler never creates a post. That prefix
      (`API_LINK_PREFIX`) is the only API path a page may link to. The type
-     pages, `/wiki/open-moves/` and the `/wiki/abilities/` table have the link.
+     pages, `/wiki/open-moves/` and the `/wiki/abilities/` table have the
+     link, and so does each move's own page, on its last line.
 5. Optional fields:
    - `parent`: the path of the page above, for the breadcrumbs and their
      BreadcrumbList. A parent that does not exist yet just ends the trail.
@@ -93,6 +97,8 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
    - `searchRows: true`: every `<tr id>` that starts with a
      `<th scope="row">` is a search result of its own ("Search" below). The
      move type pages have it.
+   - `searchByName: true`: the page is about one move, and is found by its h1
+     the way a row is by its name.
    - `script`: the absolute path of a module the page loads, a `.ts` (types
      stripped) or `.js` file in the page's folder that imports nothing. The
      build writes it once as `/static/<name>.<hash>.js` and the head loads
@@ -100,7 +106,12 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
      site's CSP (`script-src 'self'`, in the superproject's
      `deploy/pages/pmd-online/_headers`) runs it with no hash to keep in
      step; an inline script would need one. The search page has one.
-     The page must still read whole without it.
+     The page must still read whole without it. The move list's filters are
+     the other one (`pages/moves/move-filters.ts`).
+   - `data: { name, json }`: data the script fetches when it needs it. The
+     build writes `json()`'s answer once as `/static/<name>.<hash>.json` and
+     gives the page its path as `site.data` while it renders, for the page to
+     put in an attribute the script reads. A name is one page's alone.
 6. Data comes from the game's own modules: import them with a relative
    path and the `.ts` extension
    (`../../../../src/app/shared/config/dungeon-registry.ts`). They load in
@@ -123,7 +134,8 @@ output, so a new page is searchable the day it lands.
   description, each `<h2 id>` in `<main>` with its text, and the first
   280 characters of `<main>` after the h1 as plain text (no hidden
   element, button or dialog). A page with `searchRows` also gives the id and
-  name of each table row, which is how the search finds all 892 moves
+  name of each table row, except a row whose name links to a page of its
+  own. That is how the search finds all 892 moves, by page or by row
   (`build.spec.ts` searches for every one). It writes them as one
   `/static/search-index.<hash>.json`, hashed like the stylesheet, prints its
   raw and gzip size in the build log, and fails over
@@ -145,7 +157,9 @@ output, so a new page is searchable the day it lands.
   body. A named row is a result too: it is listed by its name, opens the page
   at that row, and says which page it is on. A name typed in full comes
   first, then pages, then the other rows, and spaces and hyphens in it do not
-  count (`uturn` finds U-turn, `flame thrower` Flamethrower). One polite
+  count (`uturn` finds U-turn, `flame thrower` Flamethrower). A move's own page
+  (`searchByName`) matches and ranks as a row does, so `fire` still lists Fire
+  moves before Fire Punch. One polite
   status line counts them ("12 results for friend area").
 - **lastmod:** the form is in the header, outside what `lastmod.ts` hashes
   (title, description, `<main>`), so it moves no page's date.

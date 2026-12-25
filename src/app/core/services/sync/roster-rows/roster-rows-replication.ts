@@ -18,7 +18,7 @@ import { retryAfterDelayMs } from '../../../../shared/lib/http/retry-after';
 import type { PmdRosterEntry } from '../../database/database.service';
 import { isAccountMismatch } from '../save-account';
 import { isSuperseded } from '../save-revision';
-import { rosterEntryDoc } from '../../save/roster-entry-doc';
+import { rosterEntryDoc, withRosterLocal } from '../../save/roster-entry-doc';
 import {
     RosterBases,
     batchChanges,
@@ -498,7 +498,7 @@ export class RosterRowsReplication {
             const own = local && !local._deleted ? wireEntry(local) : null;
             const theirs = wireEntry(settled.doc);
             if (own && theirs && canonicalJson(own) === canonicalJson(theirs)) continue;
-            winners.push({ ...settled.doc, _deleted: false });
+            winners.push({ ...withRosterLocal(settled.doc, local), _deleted: false });
         }
         // Removed through the save, which fills a vacated leader slot; the
         // delete that makes finds a tombstone and changes nothing.
@@ -590,12 +590,13 @@ export class RosterRowsReplication {
         let changed = false;
         for (const row of read.rows.values()) {
             if (row.entry) {
-                const doc = rosterEntryDoc(row.entry);
+                const own = here.get(row.id);
+                // This device's own changes come back here too.
+                const doc = withRosterLocal(rosterEntryDoc(row.entry), own?.toJSON() as PmdRosterEntry | undefined);
                 await this.bases.adopted(doc, row.entry);
                 this.unbacked.delete(row.id);
                 documents.push({ ...doc, _deleted: false });
                 const theirs = wireEntry(doc);
-                const own = here.get(row.id);
                 const ours = own ? wireEntry(own.toJSON()) : null;
                 if (!theirs || (ours && sameText(ours, theirs))) continue;
                 changed = true;

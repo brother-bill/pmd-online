@@ -13,6 +13,8 @@ import type { DungeonEntity, EntityStats, EntityStatus } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { createEntityStats, createKecleonStats, getDefaultMoveset, getWildMoveset } from './entity-stats-factory';
 import { wildMovesetRng } from '../wild-moveset';
+import { drawsWildSleep } from '../wild-sleep';
+import { layWildSleep } from './status-engine';
 import { chance, mixSeed, randInt, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
 import { hasSpotPattern } from '../../../../shared/lib/sprites/spot-seed';
 import { isKecleonShopEnemy } from '../../../../shared/config/shops/kecleon-shop.config';
@@ -86,6 +88,24 @@ export interface SpawnOptions {
      * rule, exactly as before.
      */
     hallucination?: boolean;
+    /**
+     * The percent chance that each OPENING enemy is asleep
+     * (`floorWildSleepPercent`), drawn on its own stream off `movesetSeed`.
+     * Only `spawnEnemies` reads it: a reinforcement, a Monster House wave, a
+     * trap's summons and a boss's add all come in awake. Absent or 0 →
+     * nobody sleeps, exactly as before.
+     */
+    sleepPercent?: number;
+}
+
+/**
+ * Lay an opening enemy asleep if its draw says so (`wild-sleep.ts`). Never
+ * on a Monster House's own tiles: a house wakes as one.
+ */
+function layOpeningSleep(enemy: EnemyEntity, tile: Tile | undefined, options?: SpawnOptions): void {
+    if (options?.movesetSeed === undefined || !options.sleepPercent) return;
+    if (tile?.terrain_flags.f_in_monster_house) return;
+    if (drawsWildSleep(options.movesetSeed, enemy.id, options.sleepPercent)) layWildSleep(enemy);
 }
 
 /**
@@ -566,6 +586,7 @@ export class EnemySpawner {
                 enemy.destroy();
                 continue;
             }
+            layOpeningSleep(enemy, listTiles[pos.x]?.[pos.y], options);
             enemies.push(enemy);
         }
 

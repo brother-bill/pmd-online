@@ -359,6 +359,9 @@ import { GraypatchRoom } from './graypatch-room';
 import { FloorEncounter } from './floor-encounter';
 import { floorExit, storyObjectRoom, storyObjectTiles } from '../lib/story-floor-placement';
 import { contentsShinyRoll } from '../lib/floor-contents';
+import { floorWildSleepPercent } from '../lib/wild-sleep';
+import { STATUS_META } from '../lib/turn-system/status-engine';
+import { BADGE_CATEGORY } from '../lib/badges/status-badge-icons';
 import type { StoryObjectRoom } from '../lib/story-floor-placement';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
 import { readKeeperConditions, WITNESSED_SKIP_OPTIONS, WITNESSED_SKIP_PROMPT_KEY } from './keeper-scene';
@@ -536,6 +539,7 @@ import {
     spriteVariantKey,
 } from '../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import { portraitLooksOf } from '../../../shared/lib/portraits/species-portrait';
 import { leaderSpeciesName } from '../lib/dungeon-player/leader-species-name';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
@@ -2131,6 +2135,13 @@ export class DungeonScene extends BaseScene {
         // constructed in a dozen places that have no injector — this is the
         // one scene-scoped handoff of the loader they all read.
         provideBadgeSheets(this, this.sheetLoader);
+        // A foe may be asleep on arrival (`wild-sleep.ts`), and its badge has
+        // to be there with it. Asked for now, ahead of the spawns: a sheet
+        // lands with the loader's whole batch, and the one after them is the
+        // floor's spawn pool, seconds long on a cold cache.
+        if (this.run.isActive() && floorWildSleepPercent(this.run.dl()) > 0) {
+            void this.sheetLoader.ensureLoaded(this, BADGE_CATEGORY, STATUS_META.sleep.icon, BALANCE.statusBadgeFlashFps, 0);
+        }
 
         // Spawn player at the generated spawn — in MP, offset by party rank
         // so teammates never stack on one tile (they're solid to each other,
@@ -4309,6 +4320,9 @@ export class DungeonScene extends BaseScene {
         adapter.megaForme = leaderMegaForme?.forme;
         adapter.formeSpecies = leaderForme;
         adapter.nickname = this.leaderEntry?.nickname;
+        // Its face's coat, arrived form and look, for the HUD.
+        adapter.isShiny = this.leaderEntry?.shiny === true;
+        adapter.looks = this.leaderEntry ? portraitLooksOf(this.leaderEntry) : undefined;
         // The sprite in hand may be one built before this body (a floor
         // advance and a dungeon switch keep it): redrawn when its coat is
         // not the one this body's forme wants.
@@ -4430,6 +4444,9 @@ export class DungeonScene extends BaseScene {
                   // The Hallucination omen (doc 95 §3): every wild Pokémon
                   // wears a guise off this floor's table.
                   hallucination: this.seededModifier() === 'hallucination',
+                  // Some of the floor's wild Pokémon are asleep when the
+                  // team arrives (`wild-sleep.ts`).
+                  sleepPercent: floorWildSleepPercent(this.run.dl()),
                   // Every run but an authored one rolls its own shiny coats
                   // on the seed's roster (`floor-contents.ts`, owner
                   // 2026-12-06 and 2026-12-10), on the coat salt a resume
@@ -7306,31 +7323,16 @@ export class DungeonScene extends BaseScene {
         // turn, so nothing is submitted to the action service here.
         // A partner's links are arranged the same way (owner 2026-12-06):
         // the ask names it, and no name means the leader.
-        this.onBus(AppEvents.TOGGLE_MOVE_LINK, ({ index, memberId }) => {
-            this.turnEngine?.toggleMoveLink(index, memberId ?? this.playerAdapter?.id);
-        });
+        this.onBus(AppEvents.TOGGLE_MOVE_LINK, ({ index, memberId }) =>
+            this.arrangeMoves(memberId, (engine, id) => engine.toggleMoveLink(index, id)));
 
-        // Reordering (owner 2026-12-04): the same split, and free the same
-        // way. The quick-attack binding follows slot 1, as on floor entry.
-        this.onBus(AppEvents.MOVE_MOVE_SLOT, ({ index, step, memberId }) => {
-            const leaderId = this.playerAdapter?.id;
-            const landed = this.turnEngine?.moveMoveSlot(index, step, memberId ?? leaderId) ?? null;
-            if (landed === null || (memberId !== undefined && memberId !== leaderId)) return;
-            if (this.playerAdapter && this.player) {
-                this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
-            }
-        });
+        // Reordering (owner 2026-12-04): the same split, and free the same way.
+        this.onBus(AppEvents.MOVE_MOVE_SLOT, ({ index, step, memberId }) =>
+            this.arrangeMoves(memberId, (engine, id) => engine.moveMoveSlot(index, step, id)));
 
-        // Linking any two moves (owner 2026-12-10): a join can reorder, so
-        // the quick-attack binding follows slot 1 as after a Reorder step.
-        this.onBus(AppEvents.LINK_MOVES, ({ first, second, memberId }) => {
-            const leaderId = this.playerAdapter?.id;
-            const landed = this.turnEngine?.linkMoves(first, second, memberId ?? leaderId) ?? null;
-            if (landed === null || (memberId !== undefined && memberId !== leaderId)) return;
-            if (this.playerAdapter && this.player) {
-                this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
-            }
-        });
+        // Linking any two moves (owner 2026-12-10): a join can reorder.
+        this.onBus(AppEvents.LINK_MOVES, ({ first, second, memberId }) =>
+            this.arrangeMoves(memberId, (engine, id) => engine.linkMoves(first, second, id)));
 
         // Called off the prototype rather than as `this.returnToHub()`:
         // loot-return.spec and shop-resume.spec drive this handler with a
@@ -11241,6 +11243,7 @@ export class DungeonScene extends BaseScene {
         ally.isAlly = true;
         ally.isRosterMember = true;
         ally.isShiny = entry.shiny === true;
+        ally.looks = portraitLooksOf(entry);
         ally.formeSpecies = forme;
         ally.megaForme = mega?.forme;
         ally.nickname = entry.nickname;
@@ -16767,6 +16770,29 @@ export class DungeonScene extends BaseScene {
             ledger.returnUnbanked(taken);
             scene.crashReports.reportRejection('dungeon/bank-move-ranks')(error);
         });
+    }
+
+    /**
+     * The ground menu links or reorders a member's moves (the leader's with
+     * no `memberId`), and what it changed is the roster's at once, as a
+     * taught move is (`persistTaughtMove`). It used to wait for a checkpoint
+     * (`persistLeader`), which reads the bodies on the board: a member that
+     * fainted before the stairs lost its links and the Link Box spent on them
+     * (player report 2026-12-24), and so did a reload mid-floor.
+     */
+    private arrangeMoves(memberId: string | undefined, arrange: (engine: TurnEngine, id: string) => void): void {
+        const engine = this.turnEngine;
+        const leader = this.playerAdapter;
+        const id = memberId ?? leader?.id;
+        const body = id === undefined ? undefined : engine?.getEntitiesById(id);
+        if (!engine || !body) return;
+        const arranged = () => JSON.stringify([body.moves, engine.getMoveLinks(body.id)]);
+        const before = arranged();
+        arrange(engine, body.id);
+        if (arranged() === before) return;
+        // The quick-attack binding follows slot 1, as on floor entry
+        if (body === leader && this.player) this.player.defaultMoveName = body.moves[0] ?? 'Tackle';
+        void this.persistTaughtMove(body).catch(this.crashReports.reportRejection('dungeon/persist-move-links'));
     }
 
     /**

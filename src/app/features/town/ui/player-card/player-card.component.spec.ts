@@ -37,6 +37,7 @@ import {
     type WorldPeerProfileResult,
 } from '../../../multiplayer/services/player-profile.service';
 import { GuildRollService } from '../../services/guild-roll/guild-roll.service';
+import { GuildmateHomeService } from '../../services/player-card/guildmate-home.service';
 import { OwnLookService } from '../../services/player-card/own-look.service';
 import { PlayerReportService, type PlayerReportOutcome } from '../../services/player-card/player-report.service';
 import {
@@ -45,7 +46,7 @@ import {
     type PlayerCardOpenedBy,
     type PlayerCardOpenOptions,
 } from '../../services/player-card/player-card.service';
-import type { PlayerCardTarget } from '../../services/player-card/player-card-target';
+import { guildmateCardTargetOf, type PlayerCardTarget } from '../../services/player-card/player-card-target';
 import { PlayerCardComponent } from './player-card.component';
 import {
     PLAYER_CARD_FIGURE_MAX_SCALE,
@@ -112,6 +113,8 @@ interface Setup {
     /** My friends list, and who on it a direct message would reach. */
     friends?: readonly Friend[];
     online?: readonly number[];
+    /** Whether the guildmate's home is open to me (`GuildmateHomeService.isOpen`); closed by default. */
+    homeOpen?: boolean;
     /** Names on the chat mute list from the start. */
     muted?: readonly string[];
 }
@@ -127,6 +130,10 @@ async function setup(options: Setup = {}) {
             if (index >= 0) claims.splice(index, 1);
         };
     });
+    const isHomeOpen = vi.fn(async (_player: { userId: number }) => options.homeOpen === true);
+    const visitHome = vi.fn(async (_player: { userId: number }) => undefined);
+    const refreshFriends = vi.fn(async () => undefined);
+    const sendFriend = vi.fn(async (_id: number): Promise<FriendsActionResult> => ({ code: 'success', key: 'story.friends.outcome.success' }));
     const ownedRead = vi.fn(async (): Promise<ReadonlySet<string>> => new Set(options.owned ?? []));
     const wearResults: boolean[] = [];
     const wear = vi.fn(async (_rosterId: string, _ids: readonly string[]) => wearResults.shift() ?? true);
@@ -191,7 +198,7 @@ async function setup(options: Setup = {}) {
     const sendToWorldPeer = vi.fn(async (): Promise<FriendsActionResult> => ({ code: 'success', key: 'story.friends.outcome.success' }));
     const portraits = {
         getManifest: vi.fn(async () =>
-            options.portrait ? { variants: new Proxy({}, { get: () => ({ traits: ['Normal'] }) }) } : null),
+            options.portrait ? { variants: new Proxy({}, { get: (_, key) => ({ traits: ['Normal'], path: String(key) }) }) } : null),
         preloadTraits: vi.fn(async () => undefined),
         buildImageUrl: vi.fn(() => 'https://cdn.test/portrait.png'),
     };
@@ -213,6 +220,7 @@ async function setup(options: Setup = {}) {
             { provide: InputDeviceService, useValue: { device, padGlyph: () => 'Ⓑ' } },
             { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => EMPTY } },
             { provide: OwnLookService, useValue: { owned: ownedRead, wear, settled } },
+            { provide: GuildmateHomeService, useValue: { isOpen: isHomeOpen, visit: visitHome } },
             {
                 provide: GuildRollService,
                 useValue: {
@@ -240,7 +248,7 @@ async function setup(options: Setup = {}) {
                 useValue: {
                     friends: signal(options.friends ?? null), incoming: signal(null), outgoing: signal(null), unknown: signal(true),
                     busy: signal([]), isWorldBusy: () => false, isRequestBusy: () => false,
-                    block, blockWorldPeer, sendToWorldPeer, accept: vi.fn(), decline: vi.fn(), send: vi.fn(),
+                    block, blockWorldPeer, sendToWorldPeer, accept: vi.fn(), decline: vi.fn(), send: sendFriend, refreshIfStale: refreshFriends,
                 },
             },
         ],
@@ -298,6 +306,7 @@ async function setup(options: Setup = {}) {
         report, reportOutcomes, reportedPeers, reportToggle, reasons, sendReport, notice,
         muted, toggleMute, mute, invite, inviteOutcomes, setInvite, announce, inviteButton, muteButton,
         openFriendChat, confirm, accountVersion, block, blockWorldPeer,
+        isHomeOpen, visitHome, refreshFriends, sendFriend,
     };
 }
 
@@ -530,6 +539,66 @@ describe('PlayerCardComponent', () => {
         });
     });
 
+    describe("a guildmate's card, over their stand-in in the hall (doc 102 §4 idea 1)", () => {
+        const LAMPS: GuildSummary = {
+            id: 7, name: 'Lamp Bearers', tag: 'LAMP', emblem: { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' },
+            memberCount: 3, openToNewPlayers: false, foundedAt: '2026-11-03T00:00:00.000Z',
+        };
+        const mate = guildmateCardTargetOf({
+            userId: 12, teamName: 'Team Tide', alias: 'Calm Totodile #0031', aliasAvatar: 'Totodile', leaderSpecies: 'Totodile', rankTier: 3, badges: ['playtester'],
+        });
+        const visit = (h: Awaited<ReturnType<typeof setup>>) => h.popover()!.querySelector<HTMLButtonElement>('button.visit-home');
+
+        it('says who they are off the roster, their Guild included, and asks for no world card', async () => {
+            const h = await setup({ guild: LAMPS });
+            await h.loadMyGuild();
+            await h.open(mate);
+            expect(h.popover()!.querySelector('h2')!.textContent!.trim()).toBe('Calm Totodile #0031');
+            expect(h.text()).toContain('story.player-card.team Team Tide');
+            expect(h.popover()!.querySelector('.guild-name')!.textContent).toContain('Lamp Bearers LAMP');
+            expect(h.popover()!.querySelector('.rank')).not.toBeNull();
+            expect(h.badgeIds()).toEqual(['playtester']);
+            expect(h.load).not.toHaveBeenCalled();
+            // Not on this map: nothing that acts on a peer.
+            expect(h.inviteButton()).toBeNull();
+            expect(h.muteButton()).toBeNull();
+            expect(h.reportToggle()).toBeNull();
+        });
+
+        it('adds them as a friend by account', async () => {
+            const h = await setup({ guild: LAMPS });
+            await h.open(mate);
+            expect(h.refreshFriends).toHaveBeenCalledOnce();
+            h.popover()!.querySelector<HTMLButtonElement>('app-friend-action button')!.click();
+            await h.settle();
+            expect(h.sendFriend).toHaveBeenCalledWith(12);
+            expect(h.notice()).toBe('story.friends.outcome.success');
+        });
+
+        it('offers Visit home when their home is open to me: the card goes and the visit is asked for', async () => {
+            const h = await setup({ guild: LAMPS, homeOpen: true });
+            await h.open(mate);
+            expect(h.isHomeOpen).toHaveBeenCalledWith(mate.guildmate);
+            expect(visit(h)!.getAttribute('aria-label')).toBe('story.player-card.visit-home.name Calm Totodile #0031');
+            visit(h)!.click();
+            await h.settle();
+            expect(h.popover()).toBeNull();
+            expect(h.visitHome).toHaveBeenCalledWith(mate.guildmate);
+        });
+
+        it('offers no visit to a closed home, nor on the next card for the last one\'s answer', async () => {
+            const closed = await setup({ guild: LAMPS });
+            await closed.open(mate);
+            expect(visit(closed)).toBeNull();
+            TestBed.resetTestingModule();
+            const h = await setup({ guild: LAMPS, homeOpen: true });
+            await h.open(mate);
+            h.isHomeOpen.mockResolvedValue(false);
+            await h.open({ ...mate, peerId: 'guildmate:13' });
+            expect(visit(h)).toBeNull();
+        });
+    });
+
     describe('a guest peer, or one with no world between us', () => {
         it('a signed-out answer: their presence alone, no friend control, no records', async () => {
             const h = await setup({ profile: { ok: false, reason: 'signed-out' } });
@@ -716,6 +785,19 @@ describe('PlayerCardComponent', () => {
             expect(img.style.width).toBe('90px');
             await h.open(target({ figure: 'data:image/png;base64,CCCC' }));
             expect(h.popover()!.querySelector('.figure img')!.classList).not.toContain('sized');
+        });
+
+        it('that portrait is their own: the arrived form, the alternate colors, the female forme', async () => {
+            const drawn = async (presence: Partial<PlayerCardTarget['presence']>) => {
+                TestBed.resetTestingModule();
+                const h = await setup({ portrait: true });
+                await h.open(target({}, presence));
+                const [dexId, variant] = h.portraits.preloadTraits.mock.calls.at(-1) as unknown as [string, { path: string }];
+                return `${dexId}/${variant.path}`;
+            };
+            expect(await drawn({ species: 'Unown', looks: { arrivedAs: { name: 'Unown-B' } } })).toBe('0201/0001');
+            expect(await drawn({ species: 'Bulbasaur', looks: { look: 1 } })).toBe('0001/0001');
+            expect(await drawn({ species: 'Meowstic-F' })).toBe('0678/0000/0000/0002');
         });
 
         it('is the species portrait while there is no snapshot', async () => {
@@ -1618,6 +1700,16 @@ describe('PlayerCardComponent', () => {
             await h.settle();
             expect(h.card.isOpen()).toBe(false);
             expect(document.querySelector('.pmd-band-sheet-pane lib-game-popover')).toBeNull();
+        });
+
+        it('states the cursor ring in real px on the card itself, anchored or a sheet, and gives Add friend room for it', () => {
+            const source = readFileSync(join(APP_ROOT, 'src/app/features/town/ui/player-card/player-card.component.ts'), 'utf8');
+            const card = /\n\s*\.player-card\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
+            // Divided by --ui-scale, its dark frame stood behind the words as a black box.
+            expect(card).toContain('--lib-game-ring-strong-width: 3px;');
+            expect(card).toContain('--lib-game-ring-strong-frame: 2px;');
+            const friend = /\n\s*\.friend\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
+            expect(friend).toContain('--lib-game-ring-frame: 0px;');
         });
 
         it('stands the sheet on the screen’s bottom edge, the band its least height and not its box', () => {

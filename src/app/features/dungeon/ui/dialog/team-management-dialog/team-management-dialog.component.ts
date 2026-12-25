@@ -86,6 +86,7 @@ import { StatusSheetComponent } from '../../status-sheet/status-sheet.component'
 import {
     eosAbilities,
     getPMDSpecies,
+    speciesGenders,
     getPMDMove,
     calcPMDTypeEffectiveness,
     getPMDAbilityDesc,
@@ -404,7 +405,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         <span class="rank-progress">
                             {{
                                 t('story.register.rank.progress', {
-                                    into: r.rpIntoTier,
+                                    total: r.rpTotal,
                                     needed: r.rpForNextTier ?? 0,
                                     next: r.nextTier.name,
                                 })
@@ -483,9 +484,10 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <div class="info-name">
                         <h3 class="panel-title">{{ panelTitle() }}</h3>
                         @if (panelMember(); as pm) {
-                        @if (speciesLine(pm); as line) {
-                        <p class="info-species" data-testid="panel-nickname-species">{{ line }}</p>
-                        }
+                        <!-- Beside the button, where there is height to
+                             spare: as a fact of its own it pushed the stats
+                             off the first screen at 1920x1080. -->
+                        <p class="info-species">@if (speciesLine(pm); as line) {<span data-testid="panel-nickname-species">{{ line }}</span> · }<span data-testid="panel-gender">{{ genderLine(pm) }}</span></p>
                         }
                     </div>
                     @if (panelDetails()) {
@@ -2528,6 +2530,26 @@ export class TeamManagementDialogComponent {
      */
     protected formeWords(member: PmdRosterEntry): string {
         return speciesFormeToggle(member.species) ? this.formeName(entryFormeSpecies(member)) : '';
+    }
+
+    /**
+     * "Gender: Female", for the Info panel: in words, never a ♂ or ♀ alone
+     * (owner 2026-12-24). An absent one means one of three things: the
+     * species has none, the species has only one (so that is it), or the
+     * save is from before genders were kept, and then it says so rather
+     * than call a Charmander genderless.
+     */
+    protected genderLine(member: PmdRosterEntry): string {
+        return this.t('story.register.detail.gender', { gender: this.genderWord(member) });
+    }
+
+    private genderWord(member: PmdRosterEntry): string {
+        const possible = speciesGenders(member.species);
+        const gender = member.gender ?? (possible.length === 1 ? possible[0] : undefined);
+        if (gender === 'M') return this.t('story.register.detail.gender-male');
+        if (gender === 'F') return this.t('story.register.detail.gender-female');
+        const genderless = possible.length === 0 && getPMDSpecies(member.species) !== null;
+        return this.t(genderless ? 'story.register.detail.gender-none' : 'story.register.detail.gender-unrecorded');
     }
 
     /** Written by the rail with the id of the description it renders. */
