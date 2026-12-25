@@ -21,8 +21,8 @@ beforeEach(() => {
 });
 
 describe('who may take the pick (ownRefusal)', () => {
-    it('is switched off, one a run, under 340 then 470, as the owner approved', () => {
-        expect(C.ownPokemonOpen).toBe(false);
+    it('is open, one a run, under 340 then 470, as the owner approved', () => {
+        expect(C.ownPokemonOpen).toBe(true);
         expect(C.ownPerRun).toBe(1);
         expect(C.ownSizeBelow).toEqual({ small: 340, mid: 470 });
     });

@@ -1,6 +1,6 @@
 import { SAVE_LIMITS } from '@singularity/pmd-contracts';
-import type { PmdSaveBlob } from '@singularity/pmd-contracts';
-import { slotScopedKey } from '../save-slots/save-slot-pointer';
+import type { PmdSaveBlob, SaveSlotId } from '@singularity/pmd-contracts';
+import { activeSaveSlot, slotScopedKey } from '../save-slots/save-slot-pointer';
 import type { LastSyncedStamp } from './last-synced';
 
 /**
@@ -93,9 +93,9 @@ interface OwnerRecord {
     readonly restoringFor?: number | typeof GUEST_RESTORE;
 }
 
-function readOwnerRecord(): OwnerRecord | null {
+function readOwnerRecord(slot: SaveSlotId): OwnerRecord | null {
     try {
-        const raw = storage()?.getItem(slotScopedKey(SAVE_OWNER_KEY));
+        const raw = storage()?.getItem(slotScopedKey(SAVE_OWNER_KEY, slot));
         if (!raw) return null;
         const parsed = JSON.parse(raw) as { userId?: unknown; restoringFor?: unknown };
         if (typeof parsed !== 'object' || parsed === null) return null;
@@ -116,8 +116,8 @@ function readOwnerRecord(): OwnerRecord | null {
  * and the local database is no longer known to be theirs: read the pending
  * marker first.
  */
-export function readSaveOwner(): number | null {
-    return readOwnerRecord()?.userId ?? null;
+export function readSaveOwner(slot: SaveSlotId = activeSaveSlot()): number | null {
+    return readOwnerRecord(slot)?.userId ?? null;
 }
 
 /**
@@ -163,8 +163,8 @@ export interface PendingRestore {
     readonly from: number | null;
 }
 
-export function readPendingRestore(): PendingRestore | null {
-    const record = readOwnerRecord();
+export function readPendingRestore(slot: SaveSlotId = activeSaveSlot()): PendingRestore | null {
+    const record = readOwnerRecord(slot);
     if (record?.restoringFor === undefined) return null;
     return { userId: record.restoringFor === GUEST_RESTORE ? null : record.restoringFor, from: record.userId };
 }

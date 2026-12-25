@@ -99,6 +99,27 @@ export class GuildEmblemSheetService {
         return drawn;
     }
 
+    /**
+     * One cell's pixels as the strip holds them, in the art's five values,
+     * for a picture that colors them its own way (`guild-banner.ts`); null as
+     * `part` is.
+     */
+    cell(kind: GuildEmblemStripKind, cell: number, size: GuildEmblemArtSize): Uint8ClampedArray | null {
+        const image = this.images.get(`${kind}:${size}`);
+        if (!image || cell < 0 || cell >= GUILD_EMBLEM_STRIP_CELLS[kind]) return null;
+        try {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const context = canvas.getContext('2d');
+            if (!context) return null;
+            context.drawImage(image, cell * size, 0, size, size, 0, 0, size, size);
+            return context.getImageData(0, 0, size, size).data;
+        } catch {
+            return null;
+        }
+    }
+
     private draw(image: HTMLImageElement, cell: number, size: GuildEmblemArtSize, color: GuildEmblemColor): string | null {
         try {
             const canvas = document.createElement('canvas');

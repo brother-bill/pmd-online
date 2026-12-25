@@ -2,6 +2,7 @@ import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
+import { favoriteDungeonsOf, withFavoriteDungeon } from './favorite-dungeons';
 import { FREED_RECORDS_PRUNED_FLAG, dropOrphanRecords, orphanRecordKeys, withoutFreedRecords } from './freed-pokemon-records';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { AcquisitionSlotGrant, ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
@@ -149,7 +150,7 @@ import { countActiveRescues, isPlayerRescueMissionId } from '../../../shared/lib
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
 import { hasSpotPattern, isSpotSeed, rollSpotSeed, spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
-import { rosterEntryDoc } from './roster-entry-doc';
+import { rosterEntryDoc, withRosterLocal, type RosterLocalRow } from './roster-entry-doc';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
@@ -219,6 +220,13 @@ export interface ImportBlobOptions {
      * by default: every keepable device run stays.
      */
     readonly acceptedRuns?: ReadonlySet<string>;
+    /**
+     * Give the restored roster what no blob carries (`RosterLocalRow`: move
+     * links, switched-off IQ skills): from the roster being replaced
+     * (`'device'`, only for the same account's snapshot), or from the rows
+     * kept beside a parked save.
+     */
+    readonly rosterLocal?: 'device' | readonly RosterLocalRow[];
 }
 
 /** What `SaveService.importBlob` kept of the local save it replaced. */
@@ -1345,6 +1353,22 @@ export class SaveService {
             return { patch: { settings }, result: null };
         });
         return true;
+    }
+
+    /** The dungeons starred on Set Out Exploring (`./favorite-dungeons.ts`). */
+    async getFavoriteDungeons(): Promise<ReadonlySet<string>> {
+        return favoriteDungeonsOf(await this.findProfile());
+    }
+
+    /**
+     * Star a dungeon, or take its star off. Writes nothing when it already
+     * is as asked. The caller marks the save dirty for sync.
+     */
+    async setFavoriteDungeon(dungeonId: string, favorite: boolean): Promise<void> {
+        await this.mutateProfile(current => {
+            const settings = withFavoriteDungeon(current, dungeonId, favorite);
+            return { patch: settings ? { settings } : {}, result: null };
+        });
     }
 
     /** How many Pokémon this player owns — the cap meter's numerator. */
@@ -4437,7 +4461,7 @@ export class SaveService {
             await wipe(collections.pmdProfile);
             await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
         });
-        await this.replaceRoster(collections.pmdRoster, blob.roster);
+        await this.replaceRoster(collections.pmdRoster, blob.roster, options.rosterLocal ?? []);
         await wipe(collections.pmdBag);
         await wipe(collections.pmdStorage);
         await wipe(collections.pmdProgress);
@@ -4519,11 +4543,14 @@ export class SaveService {
     private async replaceRoster(
         collection: Awaited<ReturnType<DatabaseService['collections']>>['pmdRoster'],
         roster: PmdSaveBlob['roster'],
+        rosterLocal: 'device' | readonly RosterLocalRow[],
     ): Promise<void> {
+        const replaced = await collection.find().exec();
+        const local = new Map((rosterLocal === 'device' ? replaced.map(doc => doc.toJSON() as PmdRosterEntry) : rosterLocal).map(row => [row.id, row]));
         // One document an id: a second one would refuse the whole insert,
         // with the old roster already gone.
-        const incoming = [...new Map(roster.map(entry => [entry.id, rosterEntryDoc(entry)])).values()];
-        const removed = await collection.bulkRemove(await collection.find().exec());
+        const incoming = [...new Map(roster.map(entry => [entry.id, withRosterLocal(rosterEntryDoc(entry), local.get(entry.id))])).values()];
+        const removed = await collection.bulkRemove(replaced);
         const inserted = removed.error.length > 0 ? null : await collection.bulkInsert(incoming);
         const [refused] = inserted?.error ?? removed.error;
         if (refused) throw new Error(`The save's roster was not replaced: ${refused.documentId} (${refused.status})`);

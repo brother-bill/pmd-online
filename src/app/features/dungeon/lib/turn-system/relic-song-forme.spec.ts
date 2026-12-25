@@ -139,6 +139,16 @@ describe('Relic Song switches a party Meloetta between Aria and Pirouette', () =
         expect(store.syncEntities).toHaveBeenCalled();
     });
 
+    it("the HUD snapshot carries each party body's coat and looks", () => {
+        const looks = { arrivedAs: { name: 'Unown-B' } };
+        const leader = Object.assign(meloettaLeader(), { isShiny: true, looks });
+        const { context, store } = makeEngine(leader, [rattata()]);
+        relicSong(leader, context);
+        const calls = store.syncEntities.mock.calls;
+        const snapshots = calls[calls.length - 1][0] as DungeonEntitySnapshot[];
+        expect(snapshots.find(snapshot => snapshot.id === 'player')).toMatchObject({ isShiny: true, looks });
+    });
+
     // Owner playtest 2026-12-10: the body switched and the HUD's face did
     // not. The HUD draws from the store's snapshot, so the forme rides on it.
     it('the HUD snapshot carries the forme, and drops it back in Aria', () => {

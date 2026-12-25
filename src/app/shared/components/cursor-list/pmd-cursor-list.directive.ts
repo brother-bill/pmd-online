@@ -347,7 +347,13 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         // doesn't carry DOM focus is a move no screen reader hears about.
         afterRenderEffect(() => {
             if (this.focusRequest() === 0) return;
-            untracked(() => this.focusCursorRow());
+            untracked(() => {
+                // Focus already on a control in the cursor's row (the gate's
+                // favorite star) stays there: a re-measure asks for focus too,
+                // with the cursor where it was.
+                for (const row of this.rows) if (row.index() === this.cursor() && row.holdsFocus()) return;
+                this.focusCursorRow();
+            });
         });
 
         // A page owner: PgUp/PgDn and LT/RT reach this list whenever it is
@@ -734,5 +740,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
  */
 export interface PmdCursorRowLike {
     index(): number;
+    /** DOM focus is on the row or on any control in it. */
+    holdsFocus(): boolean;
     focus(): void;
 }

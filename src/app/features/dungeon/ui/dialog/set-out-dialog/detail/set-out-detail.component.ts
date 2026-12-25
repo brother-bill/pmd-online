@@ -41,7 +41,8 @@ export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
  *
  * Local wildlife (G3) is `app-set-out-wildlife`, fed by `gateWildlife`;
  * the crafting materials a clear brings home are `app-set-out-materials`,
- * fed by `gateMaterials`;
+ * fed by `gateMaterials`, under one open line saying what kind of place it is
+ * (`placeKindLine`, owner 2026-12-24);
  * requests for this place (G4) are `requests`, built by `placeRequests`;
  * the selected event's explanation and countdowns are `eventPanel`, built
  * by `event-panel.ts`.
@@ -306,6 +307,11 @@ export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
         </lib-expansion-panel>
         }
 
+        @if (placeKind()) {
+        <!-- Forest, cave ... : what the materials under it depend on. -->
+        <p class="place-kind" data-set-out-place-kind>{{ placeKind() }}</p>
+        }
+
         @if (materials(); as m) {
         <lib-expansion-panel
             class="disclosure"
@@ -488,6 +494,10 @@ export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
                 margin-bottom: var(--ui-space-2);
                 border: 1px solid rgba(255, 255, 255, 0.22);
                 border-radius: var(--ui-radius-sm);
+            }
+
+            .place-kind {
+                margin: var(--ui-space-3) 0 var(--ui-space-2);
             }
 
             .disclosure-title {
@@ -758,6 +768,8 @@ export class SetOutDetailComponent {
     readonly wildlife = input<GateWildlife | null>(null);
     /** What a clear can bring home, decided by `gateMaterials`; null leaves the section out. */
     readonly materials = input<GateMaterials | null>(null);
+    /** What kind of place it is, decided by `placeKindLine`; '' leaves the line out. */
+    readonly placeKind = input('');
     /** The selected event explained (Jirachi's Week, the raid); null leaves it out. */
     readonly eventPanel = input<EventPanel | null>(null);
     /** The event panel's "Read more": the wiki section to open in the handbook. */

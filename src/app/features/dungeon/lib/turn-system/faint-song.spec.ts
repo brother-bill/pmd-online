@@ -21,7 +21,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
  * The Pit's faint song (owner 2026-12-10, epic #84): in the Pit of 104
  * Trials, and only there, a wild Pokémon that faints very rarely sings
  * Perish Song (`BALANCE.pitFaintPerishSongChance`). What is pinned:
- *  - the number is the owner's "very low percent", and the engine's
+ *  - the number is the owner's 0.25%, and the engine's
  *    default is 0, which draws NOTHING (no other dungeon's stream moves);
  *  - one draw per wild faint; only a wild sings (no boss, decoy, calm
  *    shopkeeper or teammate);
@@ -34,7 +34,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 
 /** Under any chance above 0: the song is sung. */
 const SING = 0;
-/** At or over 1%: it is not. */
+/** At or over the Pit's chance: it is not. */
 const QUIET = 0.5;
 
 function body(
@@ -94,9 +94,16 @@ function pinDraws(value: number): { count: () => number } {
 afterEach(() => resetGameplayRng());
 
 describe('the faint song: the number', () => {
-    it('is the owner\'s very low percent, about 1%', () => {
-        expect(BALANCE.pitFaintPerishSongChance).toBeGreaterThan(0);
-        expect(BALANCE.pitFaintPerishSongChance).toBeLessThanOrEqual(0.02);
+    it('is the owner\'s 0.25% (2026-12-24)', () => {
+        expect(BALANCE.pitFaintPerishSongChance).toBe(0.0025);
+    });
+
+    it('sings just under 0.25% and stays quiet at it, so a draw that sang at the old 1% no longer does', () => {
+        for (const [draw, sung] of [[0.0024, true], [0.0025, false], [0.0099, false]] as const) {
+            const { fallen, board } = floor();
+            pinDraws(draw);
+            expect(rollFaintSong(fallen, BALANCE.pitFaintPerishSongChance, board).length > 0, `draw ${draw}`).toBe(sung);
+        }
     });
 });
 

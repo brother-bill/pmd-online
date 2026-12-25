@@ -21,6 +21,8 @@ import { TypeChipComponent } from '../../../../shared/components/type-chip/type-
 import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
+import { joinNames } from '../../../../shared/lib/items/exclusive-team-helps';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import {
     ARMY_PICKER_CARD_COLUMNS,
     ARMY_PICKER_OFFERS_GRID,
@@ -28,6 +30,7 @@ import {
     ARMY_PICKER_OFFER_COLUMNS,
     ARMY_PICKER_SOURCE_KEYS,
     armyPickerColumns,
+    cardFit,
     cardNickname,
     cardPortrait,
     cardTypes,
@@ -35,6 +38,7 @@ import {
     togglePick,
     type ArmyPickerCard,
     type ArmyPickerColumn,
+    type ArmyPickerFit,
     type ArmyPickerOwn,
     type ArmyPickerView,
 } from './colosseum-army-picker.model';
@@ -58,6 +62,10 @@ let nextPickerId = 0;
  *   the copies (an opponent's two of a kind; one of each needs no number).
  *   An offer's card is a `libGameBtn variant="card"` with
  *   `aria-pressed` for picked; the army's and the opponent's are not controls.
+ * - An offer's card says in words which of the next opponent's Pokémon it is
+ *   strong against and weak to, two of each at most and nothing when neither
+ *   is so (`cardFit`; never odds, doc 64 §6). The lines are in the button, so
+ *   they are part of its accessible name.
  * - Bring your own (doc 64 §15.4) is a button under the offers while the pick
  *   has a seat for one (`own`). It only asks (`ownRequested`); the HUD opens
  *   the roster, and the one chosen there comes back as one more offer,
@@ -66,7 +74,8 @@ let nextPickerId = 0;
  * - Each move is its own `libGameBtn` with `appMovePreview`: pointing at
  *   it, focusing it (Tab, the arrows, the pad's walk) or tapping it shows
  *   its details in the move preview card beside its card's move list
- *   (`app-move-preview`, which the HUD mounts over the whole overlay).
+ *   (`app-move-preview`, which the HUD mounts over the whole overlay), and
+ *   never over the bottom row, so a click on Confirm is always Confirm's.
  * - A card's level and copies sit in fixed-width columns of their own, so
  *   they line up down a column (an offer is always one, so it has no copies).
  * - The offers and the side column scroll apart, each with the game's
@@ -162,7 +171,7 @@ let nextPickerId = 0;
             @if (sheet() && refusal()) {
                 <p class="refusal" data-testid="colosseum-refusal">{{ refusal() }}</p>
             }
-            <div class="foot">
+            <div class="foot" data-move-preview-avoid>
                 <p class="status" role="status" data-testid="army-picker-status">
                     @if (busy()) {
                         {{ 'story.colosseum.picker.busy' | translate }}
@@ -313,6 +322,13 @@ let nextPickerId = 0;
                         {{ 'story.colosseum.picker.count' | translate: { count: card.count } }}
                     }
                 </span>
+            } @else if (fits().get(card.id); as fit) {
+                @if (fit.strong.length > 0) {
+                    <span class="fit strong" data-testid="army-picker-strong">{{ 'story.colosseum.picker.fit.strong' | translate: { foes: names(fit.strong) } }}</span>
+                }
+                @if (fit.weak.length > 0) {
+                    <span class="fit weak" data-testid="army-picker-weak">{{ 'story.colosseum.picker.fit.weak' | translate: { foes: names(fit.weak) } }}</span>
+                }
             }
         </ng-template>
 
@@ -494,6 +510,18 @@ let nextPickerId = 0;
             .types {
                 display: inline-flex;
                 gap: 4px;
+            }
+            /* Under the portrait and the name, the card's whole width. */
+            .fit {
+                grid-column: 1 / -1;
+                margin-top: 4px;
+                overflow-wrap: anywhere;
+            }
+            .fit.strong {
+                color: var(--pmd-ok);
+            }
+            .fit.weak {
+                color: var(--pmd-warn);
             }
             .num {
                 text-align: end;
@@ -695,6 +723,12 @@ export class ColosseumArmyPickerComponent {
         },
     });
 
+    /** What each offer's card says of the next fight, by card id; nothing while the opponent is not revealed. */
+    protected readonly fits = computed<ReadonlyMap<string, ArmyPickerFit>>(() => {
+        const opponent = this.view().opponent ?? [];
+        return new Map(this.offers().map(card => [card.id, cardFit(card, opponent)]));
+    });
+
     protected readonly limit = computed(() => pickLimit(this.picks(), this.offers().length));
 
     protected readonly offersKey = computed(() => ARMY_PICKER_OFFERS_KEYS[this.view().mode]);
@@ -734,6 +768,11 @@ export class ColosseumArmyPickerComponent {
 
     protected sourceKey(card: ArmyPickerCard): string {
         return ARMY_PICKER_SOURCE_KEYS[card.source];
+    }
+
+    /** Foes' names as one phrase in the player's language. */
+    protected names(species: readonly string[]): string {
+        return joinNames(species, documentLocale());
     }
 
     protected columnId(column: ArmyPickerColumn): string {

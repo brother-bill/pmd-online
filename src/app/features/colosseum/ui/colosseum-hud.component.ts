@@ -149,7 +149,8 @@ const PAD_HOLDER = 'colosseum-hud';
         @if (store.active()) {
             <div #root class="hud lib-game-focus-strong" data-testid="colosseum-hud" [class.side-open]="columnOpen() && !upright()">
                 <ng-template [appPmdBandSheet]="upright()">
-                <header #bar class="topbar strip"
+                <!-- The move card keeps off it too: Pause and Hand back are here. -->
+                <header #bar class="topbar strip" data-move-preview-avoid
                     [class.colosseum-bar]="upright()"
                     [class.pmd-band-sheet]="upright()"
                     [class.lib-game-focus-strong]="upright()"
@@ -545,9 +546,10 @@ const PAD_HOLDER = 'colosseum-hud';
             .picker-wrap {
                 position: absolute;
                 top: 80px;
-                /* On a phone held sideways the deck's L and stick stay up, so
+                /* On a tablet held sideways the deck's L and stick stay up, so
                    the box stands right of them (touch-deck-band.ts), as far as
-                   three cards still have room for their names. */
+                   three cards still have room for their names. On a phone they
+                   are held aside (padAside), and the box starts at the edge. */
                 left: max(var(--edge), min(calc(var(--pmd-touch-bar-left, 0px) / var(--ui-scale, 1)), calc(100% - var(--edge) - 1000px)));
                 right: var(--edge);
                 max-width: 1760px;
@@ -964,9 +966,10 @@ export class ColosseumHudComponent {
     private readonly championScreen = viewChild(ColosseumChampionComponent);
 
     /**
-     * On a phone held sideways the on-screen pad's R, face buttons, START
-     * and ! lie over this HUD (doc 64 polish, finding 2), so they step aside
-     * while it has anything up. Past loading it always has: a run's panel or
+     * On a phone held sideways the whole on-screen pad lies over this HUD (doc
+     * 64 polish, finding 2), so it steps aside while the HUD has anything up:
+     * every step has buttons of its own, and the placement's grid is walked
+     * by tapping a fighter, then a tile. Past loading it always has: a run's panel or
      * the picker, the placement menu, the bout's scoreboard and prompts, the
      * result. The short walks onto the sand between them count too, so the
      * pad does not blink back for a second under a thumb. While loading only
@@ -1265,6 +1268,7 @@ export class ColosseumHudComponent {
         const holdPad = (held: boolean): void => {
             this.deckYield.holdEnd(PAD_HOLDER, held);
             this.deckYield.holdStart(PAD_HOLDER, held);
+            this.deckYield.holdStick(PAD_HOLDER, held);
         };
         effect(() => {
             const held = this.padAside();

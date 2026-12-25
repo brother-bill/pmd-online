@@ -665,6 +665,10 @@ export const BALANCE = {
      * raise it with that in mind.
      */
     partyMaxPlayers: PARTY_MAX_PLAYERS,
+    /** The dungeon's party panel draws a teammate's full card up to this many teammates, small ones past it (`party-fit.ts`). */
+    partyFullCardsMax: 4,
+    /** The party panel's head gives up room while its list shows fewer teammates than this at once (`party-fit.ts`). */
+    partyListMinRows: 3,
     /**
      * The party cap (`partyMaxPlayers`, enforced in `party-session.service.ts`): how long a
      * joiner counts as ARRIVING after opening the room. An arrival honours a
@@ -1317,8 +1321,10 @@ export const BALANCE = {
      */
     townGhostFrameMs: 1000 / 60,
     /**
-     * A town ghost further than this (world px) from its peer's report is
-     * warped (a scene change, a visit swap): it snaps instead of sliding.
+     * How much further (world px) than a sprint could have covered since the
+     * last report a peer's new one may be before the ghost is warped (a scene
+     * change, a visit swap): it snaps instead of sliding (`GhostTrack`). On
+     * its own, 160 px was a 0.7 s gap in a sprinter's reports (#7826).
      */
     townGhostWarpPx: 160,
     /**
@@ -6253,6 +6259,28 @@ export const BALANCE = {
     // ─── Spawns & enemy AI ───
     maxEnemiesPerFloor: 4,
     /**
+     * The percent chance that each of a floor's opening wild Pokémon is
+     * asleep when the team arrives, by dungeon level (Discord 2026-12-24,
+     * approved by the owner the same day; `wild-sleep.ts`).
+     *
+     * Explorers of Sky gives each SPECIES a chance and no dungeon one: 8%
+     * for 518 of its 600 entries, 8.6% on average (doc 02 §5.2 has the
+     * sources). The last row is that 8%. The first dungeons get a little
+     * more, so a new player meets one early: a sleeper is a free first hit,
+     * or a fight to walk around.
+     *
+     * Asleep until a team member stands next to it or it loses HP. Never a
+     * reinforcement, a Monster House's Pokémon, a trap's summons, a boss, a
+     * mission's Pokémon or a shopkeeper. `pnpm sim:wild-sleep` prices a
+     * change here: on the bots, neither these rows nor 25% everywhere
+     * moved a clear rate past the noise.
+     */
+    wildSleepByDL: [
+        { maxDL: 5, percent: 12 },
+        { maxDL: 14, percent: 10 },
+        { maxDL: 100, percent: 8 },
+    ],
+    /**
      * Turns spent ON A FLOOR between reinforcement spawns ("Something is
      * stirring..."). Counted per floor, never from the run-wide turn number —
      * see the world phase for why that distinction is the whole bug.
@@ -6302,8 +6330,10 @@ export const BALANCE = {
      * faint; when it lands, every foe of the singer on the floor hears it
      * (Protect and Soundproof still hold), with no accuracy roll on top, so
      * this number is the whole rarity. Bosses and decoys never sing.
+     * 1% until 2026-12-24, when players said it only drained resources and
+     * the owner made it rarer ("Make it .25%").
      */
-    pitFaintPerishSongChance: 0.01,
+    pitFaintPerishSongChance: 0.0025,
     /**
      * The level a Daily Descent's team enters at (doc 87 §4.1, SR-2): every
      * member a copy at exactly this level, with that level's learnset
@@ -7086,12 +7116,13 @@ export const BALANCE = {
          * is much higher levels in the beginning … it feels too easy").
          * Tuned with `pnpm sim:colosseum curve` and `runs` so the reference
          * army's win share falls at every bout from the opener to the Final:
-         * 70, 68, 63, 57, 55 and 45% of the bouts `steady` plays (doc 64 v2
-         * §9.8, re-tuned 2026-12-24 on the bank rebuilt for the 40 chosen
-         * move ranges; §9.7 had +1, +1, +3, +6, +11, +6 on the bank before). Uneven because the bank's rows are:
+         * 70, 66, 65, 60, 55 and 44% of the bouts `steady` plays, over 8,000
+         * runs (doc 64 v2 §9.10, re-tuned 2026-12-24 on the `ff55c1c2` bank;
+         * §9.9 had +1, +1, +4, +5, +13, +5 on the bank before). Uneven
+         * because the bank's rows are:
          * bout 5's are hordes of basic forms against an army with its giants.
          */
-        opponentLevelGap: [1, 0, 2, 6, 10, 4],
+        opponentLevelGap: [1, 1, 3, 5, 14, 6],
         /**
          * The opponents those levels were last checked on: the sim's
          * fingerprint and a hash of the bank file. Never edit it by hand:
@@ -7099,7 +7130,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'c6614ebc', bank: 'a3d31e2f' },
+        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '9a3665d9' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
@@ -7174,10 +7205,10 @@ export const BALANCE = {
 
         // ─── The player's own Pokémon in the draft (doc 64 §15), `colosseum-own.ts` ───
         /**
-         * The launch switch (`ColosseumRunService.ownOpen`), off until the
-         * launch ticket. A run that already took one plays on either way.
+         * The launch switch (`ColosseumRunService.ownOpen`), on since
+         * 2026-12-24. A run that already took one plays on either way.
          */
-        ownPokemonOpen: false as boolean,
+        ownPokemonOpen: true as boolean,
         /** How many of their own a run may take (RM-2). Asked at the pick only, so lowering it breaks no run in progress. */
         ownPerRun: 1,
         /**
@@ -8900,6 +8931,13 @@ export const BALANCE = {
      * text-size preference multiplies both.
      */
     canvasTextMinCssPx: 14,
+    /**
+     * How long the move preview card outlives the pointer leaving its move
+     * when the card stands apart from the move list (`placeMovePreview`
+     * stepping past a panel's title): the time to cross the ground between
+     * them, about 110 design px. A card against its list needs none.
+     */
+    movePreviewCrossMs: 300,
     /**
      * How long the viewport meta carries `maximum-scale=1` when a text field
      * a player tapped left the page zoomed in (`provideFocusZoomReset`). iOS

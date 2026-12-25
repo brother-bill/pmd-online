@@ -331,8 +331,8 @@ import {
 import { isGroundAt, spawnRingWalkable, standableNear } from '../lib/party-tiles';
 import { heldBackCopy, heldBackVitals, waitingCarry, type HeldBackAlly } from '../lib/held-back';
 import { spawnRankIds } from '../../multiplayer/lib/run-entrants';
-import type { EscortLiveState, FloorSimState } from '../../multiplayer/lib/floor-state';
-import { participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
+import type { EscortLiveState, FloorSimState, ShopDebtEntry } from '../../multiplayer/lib/floor-state';
+import { ownDefeat, participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
 import { isEmptyRepair, planEnemyRosterRepair } from '../../multiplayer/lib/enemy-roster';
 import type { SharedEnemyRoster } from '../../multiplayer/lib/enemy-roster';
 import { mplog, sid } from '../../multiplayer/lib/mp-debug';
@@ -359,6 +359,9 @@ import { GraypatchRoom } from './graypatch-room';
 import { FloorEncounter } from './floor-encounter';
 import { floorExit, storyObjectRoom, storyObjectTiles } from '../lib/story-floor-placement';
 import { contentsShinyRoll } from '../lib/floor-contents';
+import { floorWildSleepPercent } from '../lib/wild-sleep';
+import { STATUS_META } from '../lib/turn-system/status-engine';
+import { BADGE_CATEGORY } from '../lib/badges/status-badge-icons';
 import type { StoryObjectRoom } from '../lib/story-floor-placement';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
 import { readKeeperConditions, WITNESSED_SKIP_OPTIONS, WITNESSED_SKIP_PROMPT_KEY } from './keeper-scene';
@@ -536,6 +539,7 @@ import {
     spriteVariantKey,
 } from '../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import { portraitLooksOf } from '../../../shared/lib/portraits/species-portrait';
 import { leaderSpeciesName } from '../lib/dungeon-player/leader-species-name';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
@@ -629,6 +633,9 @@ const SEALED_STAIRS_TINT = 0x8899aa;
  * language (doc 30 §1.7).
  */
 const A_TEAMMATE = logLine('dungeon.log.party.a-teammate');
+
+/** A wild our leader beat, as its question to join names it (`DungeonScene.recruitAskOf`). */
+type BeatenFoe = Pick<PmdRecruitAsk, 'species' | 'level' | 'moves' | 'spotSeed'> & { position: GridPosition };
 
 /** One of our strikes waiting on the floor host (`DungeonScene.ownStrikes`). */
 interface OwnStrike {
@@ -1810,6 +1817,9 @@ export class DungeonScene extends BaseScene {
     /** `this.time.now` of the last refused-zoom line, for its cooldown. */
     private zoomRefusedAt = -Infinity;
 
+    /** `zoomUnlocked()`'s last answer from a leader's hand, for a floor being built. */
+    private zoomWasUnlocked = false;
+
     constructor() {
         super(Scenes.Dungeon);
     }
@@ -2125,6 +2135,13 @@ export class DungeonScene extends BaseScene {
         // constructed in a dozen places that have no injector — this is the
         // one scene-scoped handoff of the loader they all read.
         provideBadgeSheets(this, this.sheetLoader);
+        // A foe may be asleep on arrival (`wild-sleep.ts`), and its badge has
+        // to be there with it. Asked for now, ahead of the spawns: a sheet
+        // lands with the loader's whole batch, and the one after them is the
+        // floor's spawn pool, seconds long on a cold cache.
+        if (this.run.isActive() && floorWildSleepPercent(this.run.dl()) > 0) {
+            void this.sheetLoader.ensureLoaded(this, BADGE_CATEGORY, STATUS_META.sleep.icon, BALANCE.statusBadgeFlashFps, 0);
+        }
 
         // Spawn player at the generated spawn — in MP, offset by party rank
         // so teammates never stack on one tile (they're solid to each other,
@@ -2145,6 +2162,7 @@ export class DungeonScene extends BaseScene {
         // camera back on the world-pixel grid, which is the walk judder).
         this.followLeader();
         this.cameras.main.setZoom(BALANCE.dungeonZoom.base);
+        this.zoomWasUnlocked = false;
 
         // Click or tap to walk, the right button held to face (#4540); bound
         // to each leader in `initTurnSystem`.
@@ -2763,6 +2781,39 @@ export class DungeonScene extends BaseScene {
         const peerId = [...this.peerMirrors].find(([, mirror]) => mirror === teammate)?.[0];
         const name = this.session.peers().find(p => p.peerId === peerId)?.name;
         this.dungeonTurnStore.addMessage('dungeon.log.party.swap-bump', { name: name ?? A_TEAMMATE });
+    }
+
+    /**
+     * The host ordered a put-back: the wares lie on Kecleon's shelf again, on
+     * every floor. The returner laid its own at once, but may have lost them
+     * since: until this event the ledger still calls the ware theirs, so
+     * picking it up again is refused as spent, and a snapshot retires it.
+     */
+    private layReturnedWares(peerId: string, items: readonly ShopDebtEntry[]): void {
+        for (const { at, itemKey, count, price } of items) {
+            if (peerId === this.session.selfId && !this.ownReturnIsMissing(at)) continue;
+            this.dungeonState.setShopItemAt(at.x, at.y, itemKey, count, price);
+            EventBus.emit(AppEvents.ITEM_DROPPED, {
+                x: at.x,
+                y: at.y,
+                itemKey,
+                count,
+                replicated: true,
+                shopReturn: true,
+            });
+        }
+    }
+
+    /**
+     * Did the ware we put back on `at` vanish from our floor? Not when
+     * something lies there, nor when we took it again: still held, or
+     * already settled with that newer claim on its way to the host.
+     */
+    private ownReturnIsMissing(at: GridPosition): boolean {
+        const lying = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
+        if (lying && !lying.pickedUp) return false;
+        const held = this.dungeonTurnStore.unpaidItems().some(({ from }) => from.x === at.x && from.y === at.y);
+        return !held && !this.floorSync.claimQueued(at);
     }
 
     /**
@@ -4045,8 +4096,8 @@ export class DungeonScene extends BaseScene {
         // Ground menu OR any open DOM dialog OR a focused chat input owns
         // input (doc 10 input worlds): typing never walks the player
         this.player.isUiCaptured = () => this.isDungeonInputCaptured();
-        // The HUD toolbar's Face-in-place toggle (doc 69 §3 [E]), or the
-        // right button held; and the click walk's hooks (#4540)
+        // The HUD toolbar's Face-in-place toggle (doc 69 §3 [E]); then the
+        // right button held and the click walk's hooks (#4540)
         this.player.isFaceToggled = () => this.dungeonTurnStore.faceInPlaceToggled();
         this.pointerWalk?.bind(this.player);
         // The Egg's walk (doc 91 §2.2): the leader's own landed steps, read
@@ -4269,6 +4320,9 @@ export class DungeonScene extends BaseScene {
         adapter.megaForme = leaderMegaForme?.forme;
         adapter.formeSpecies = leaderForme;
         adapter.nickname = this.leaderEntry?.nickname;
+        // Its face's coat, arrived form and look, for the HUD.
+        adapter.isShiny = this.leaderEntry?.shiny === true;
+        adapter.looks = this.leaderEntry ? portraitLooksOf(this.leaderEntry) : undefined;
         // The sprite in hand may be one built before this body (a floor
         // advance and a dungeon switch keep it): redrawn when its coat is
         // not the one this body's forme wants.
@@ -4390,6 +4444,9 @@ export class DungeonScene extends BaseScene {
                   // The Hallucination omen (doc 95 §3): every wild Pokémon
                   // wears a guise off this floor's table.
                   hallucination: this.seededModifier() === 'hallucination',
+                  // Some of the floor's wild Pokémon are asleep when the
+                  // team arrives (`wild-sleep.ts`).
+                  sleepPercent: floorWildSleepPercent(this.run.dl()),
                   // Every run but an authored one rolls its own shiny coats
                   // on the seed's roster (`floor-contents.ts`, owner
                   // 2026-12-06 and 2026-12-10), on the coat salt a resume
@@ -4701,7 +4758,7 @@ export class DungeonScene extends BaseScene {
         // first, then the 2026-07-21 sight union it was lifted out of. The
         // scene's job here is only to say what a wall is and where the rooms
         // are; that split is what made the rule assertable in a spec.
-        this.player.getVisibleEnemies = () => this.visibleEnemies().map(e => ({ x: e.position.x, y: e.position.y }));
+        this.player.getVisibleEnemies = () => this.visibleEnemies().map(e => ({ id: e.id, x: e.position.x, y: e.position.y }));
         // Wait held (Sprint + attack, `rest-hold.ts`): what the rest watches,
         // and the line when the game ends it rather than the player.
         this.player.restWatch = () => this.restWatch();
@@ -5072,24 +5129,7 @@ export class DungeonScene extends BaseScene {
                 );
             };
             this.floorSync.onShopDebtSettled = (peerId, action, items) => {
-                if (action !== 'returned' || peerId === this.session.selfId) return;
-                for (const item of items) {
-                    this.dungeonState.setShopItemAt(
-                        item.at.x,
-                        item.at.y,
-                        item.itemKey,
-                        item.count,
-                        item.price,
-                    );
-                    EventBus.emit(AppEvents.ITEM_DROPPED, {
-                        x: item.at.x,
-                        y: item.at.y,
-                        itemKey: item.itemKey,
-                        count: item.count,
-                        replicated: true,
-                        shopReturn: true,
-                    });
-                }
+                if (action === 'returned') this.layReturnedWares(peerId, items);
             };
             this.floorSync.onClaimRejected = (at, itemKey, count) => {
                 // Poké piles were banked into run money on pickup — refund
@@ -5675,10 +5715,12 @@ export class DungeonScene extends BaseScene {
             this.pollRequestLeaveOffer();
         };
         // A shiny whose question was still open when the run was parked asks
-        // again, once the floor is up. Alone, before the first turn; in a
-        // party the round goes on around the question, as it does for a kill.
+        // again, once the floor is up, and so does one of ours that the
+        // party's floor told us of while ours was going up. Alone, before the
+        // first turn; in a party the round goes on around the question, as it
+        // does for a kill.
         const engine = this.turnEngine;
-        if (freshEntry && (this.run.recruitAsks?.().length ?? 0) > 0) {
+        if (this.run.hasUnaskedRecruits?.()) {
             engine.onFloorReady = async () => {
                 const answered = this.askOpenRecruits();
                 if (this.mayFieldLocalAllies()) await answered;
@@ -6643,9 +6685,15 @@ export class DungeonScene extends BaseScene {
      * switch), and `playerAdapter` does not exist at all until
      * `initTurnSystem` runs — which is after the camera is wired, so a cached
      * answer would also be wrong for the first frames of every floor.
+     *
+     * Between floors (and in a leader switch) there is no leader to ask: the
+     * last one's answer stands until the next is built. Read as an empty
+     * hand, that gap put the camera back to its resting zoom on every
+     * stairs, Specs or no Specs (Discord 2026-12-24).
      */
     private zoomUnlocked(): boolean {
-        return canZoomDungeon(this.playerAdapter ? workingHeldItem(this.playerAdapter) : null);
+        if (this.playerAdapter) this.zoomWasUnlocked = canZoomDungeon(workingHeldItem(this.playerAdapter));
+        return this.zoomWasUnlocked || canZoomDungeon(null);
     }
 
     /**
@@ -7275,31 +7323,16 @@ export class DungeonScene extends BaseScene {
         // turn, so nothing is submitted to the action service here.
         // A partner's links are arranged the same way (owner 2026-12-06):
         // the ask names it, and no name means the leader.
-        this.onBus(AppEvents.TOGGLE_MOVE_LINK, ({ index, memberId }) => {
-            this.turnEngine?.toggleMoveLink(index, memberId ?? this.playerAdapter?.id);
-        });
+        this.onBus(AppEvents.TOGGLE_MOVE_LINK, ({ index, memberId }) =>
+            this.arrangeMoves(memberId, (engine, id) => engine.toggleMoveLink(index, id)));
 
-        // Reordering (owner 2026-12-04): the same split, and free the same
-        // way. The quick-attack binding follows slot 1, as on floor entry.
-        this.onBus(AppEvents.MOVE_MOVE_SLOT, ({ index, step, memberId }) => {
-            const leaderId = this.playerAdapter?.id;
-            const landed = this.turnEngine?.moveMoveSlot(index, step, memberId ?? leaderId) ?? null;
-            if (landed === null || (memberId !== undefined && memberId !== leaderId)) return;
-            if (this.playerAdapter && this.player) {
-                this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
-            }
-        });
+        // Reordering (owner 2026-12-04): the same split, and free the same way.
+        this.onBus(AppEvents.MOVE_MOVE_SLOT, ({ index, step, memberId }) =>
+            this.arrangeMoves(memberId, (engine, id) => engine.moveMoveSlot(index, step, id)));
 
-        // Linking any two moves (owner 2026-12-10): a join can reorder, so
-        // the quick-attack binding follows slot 1 as after a Reorder step.
-        this.onBus(AppEvents.LINK_MOVES, ({ first, second, memberId }) => {
-            const leaderId = this.playerAdapter?.id;
-            const landed = this.turnEngine?.linkMoves(first, second, memberId ?? leaderId) ?? null;
-            if (landed === null || (memberId !== undefined && memberId !== leaderId)) return;
-            if (this.playerAdapter && this.player) {
-                this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
-            }
-        });
+        // Linking any two moves (owner 2026-12-10): a join can reorder.
+        this.onBus(AppEvents.LINK_MOVES, ({ first, second, memberId }) =>
+            this.arrangeMoves(memberId, (engine, id) => engine.linkMoves(first, second, id)));
 
         // Called off the prototype rather than as `this.returnToHub()`:
         // loot-return.spec and shop-resume.spec drive this handler with a
@@ -7326,10 +7359,13 @@ export class DungeonScene extends BaseScene {
             // Only for a hit WE resolved: a replicated one was reported as an
             // assault by whoever did resolve it (the attacker, or the floor
             // host's `strikeResolved`), and a second report here would name
-            // the wrong thief and print the line twice.
+            // the wrong thief and print the line twice. Nor for the blast of
+            // a trap nobody could see (owner 2026-12-24); one the player
+            // could see still counts.
             if (
                 BALANCE.kecleonAggro.onDamage &&
                 !data.replicated &&
+                !data.hiddenTrap &&
                 data.damage > 0 &&
                 this.shopkeeper?.isPassive &&
                 data.entityId === this.shopkeeper.id
@@ -8558,7 +8594,6 @@ export class DungeonScene extends BaseScene {
                 knownTraps: this.dungeonTurnStore.minimapTraps().length,
                 bellyWarning: bellyWarningLevel(this.dungeonTurnStore.belly()),
             }),
-            faceToggled: () => this.dungeonTurnStore.faceInPlaceToggled(),
             levelUpDismissible: () => this.dungeonTurnStore.levelUpDismissible(),
         };
     }
@@ -10872,14 +10907,16 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Ask again for every beaten shiny the run was parked with unanswered:
-     * the same Pokémon, on the tile it fell on when that is this floor and
-     * still free, otherwise beside the leader. One that did join before the
-     * page closed is settled without a word.
+     * Ask for every beaten shiny whose question this visit has not put yet:
+     * one the run was parked with unanswered, or one of our own knockouts
+     * that only a catch-up told us of (`adoptSharedFloor`). The same Pokémon,
+     * on the tile it fell on when that is this floor and still free,
+     * otherwise beside the leader. One that did join before the page closed
+     * is settled without a word.
      */
     private async askOpenRecruits(): Promise<void> {
         try {
-            for (const ask of [...this.run.recruitAsks()]) {
+            for (const ask of this.run.takeUnaskedRecruits()) {
                 const { species, level, moves, spotSeed, floor, draw } = ask;
                 const met = this.shinyMet(ask);
                 if (met && (await this.saveService.hasShinyJoined(met, species))) {
@@ -11206,6 +11243,7 @@ export class DungeonScene extends BaseScene {
         ally.isAlly = true;
         ally.isRosterMember = true;
         ally.isShiny = entry.shiny === true;
+        ally.looks = portraitLooksOf(entry);
         ally.formeSpecies = forme;
         ally.megaForme = mega?.forme;
         ally.nickname = entry.nickname;
@@ -11454,7 +11492,7 @@ export class DungeonScene extends BaseScene {
         }
         for (const enemyId of state.defeatedEnemies) {
             // Before the body goes, and for one that never stood here at all
-            this.noteShinyKnockedOut(enemyId);
+            this.catchUpOnKnockout(state, enemyId);
             // At any HP: a body zeroed by its KO's HP waits here for a
             // defeat report this snapshot is standing in for
             const enemy = this.turnEngine?.findEnemyBody(enemyId);
@@ -11491,6 +11529,41 @@ export class DungeonScene extends BaseScene {
         const pos = this.playerAdapter?.position;
         if (pos) this.floorSync.reportMove({ x: pos.x, y: pos.y }, this.roomIndexAt(pos));
         this.dungeonTurnStore.addMessage('dungeon.log.party.caught-up');
+        this.askCaughtUpRecruits();
+    }
+
+    /**
+     * A knockout the party's floor lists. A shiny is recorded as knocked out,
+     * whoever landed it (`noteShinyKnockedOut`), and one that was our own, as
+     * this page or as the one before a reload, has its question opened: its
+     * ordered report, which would have asked, is never coming.
+     */
+    private catchUpOnKnockout(state: FloorSimState, enemyId: string): void {
+        const ours = ownDefeat(state, enemyId, [this.session.selfId, ...(recallParty()?.peerIds ?? [])]);
+        const engine = this.turnEngine;
+        const unplaced = ours && !engine?.findEnemyBody(enemyId) ? this.floorSync.announcedReinforcement(enemyId) : undefined;
+        if (!unplaced?.shiny) {
+            this.noteShinyKnockedOut(enemyId, ours, { caughtUp: true });
+            return;
+        }
+        // A reinforcement that never stood on this page: who it was is the
+        // host's announcement, and its moves are rolled as its body's are.
+        const { species, level, at } = unplaced;
+        const seeded = this.sharedSpawnSeed();
+        void this.sharedEnemyMoves(species, level, enemyId, seeded)
+            .then(moves => {
+                if (this.turnEngine !== engine) return;
+                const spotSeed = wildSpotSeed(species, enemyId, seeded);
+                const foe = { species, level, moves, position: at, ...(spotSeed !== undefined ? { spotSeed } : {}) };
+                this.noteShinyKnockedOut(enemyId, true, { caughtUp: true, foe });
+                this.askCaughtUpRecruits();
+            })
+            .catch(this.crashReports.reportRejection('dungeon/caught-up-shiny'));
+    }
+
+    /** Raise what catching up opened, on a floor that is up; the floor build raises it on one that is not yet. */
+    private askCaughtUpRecruits(): void {
+        if (this.run.hasUnaskedRecruits() && this.turnEngine?.isLive()) void this.askOpenRecruits();
     }
 
     /**
@@ -12697,7 +12770,8 @@ export class DungeonScene extends BaseScene {
      * Aftermath splash, which no solo player recruits from either), our copy
      * of the enemy is still on the board (at any HP: the KO's HP landed
      * first), and it was not settled already. `ownKillsSettled` makes it
-     * once per enemy per floor; the snapshot back-stop never comes here.
+     * once per enemy per floor. The snapshot back-stop never comes here: it
+     * opens a shiny's question (`catchUpOnKnockout`) and rolls nothing.
      */
     private ownOrderedKill(
         enemyId: string,
@@ -13616,6 +13690,31 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /** What the host rolled this floor's bodies on, or undefined off a run. */
+    private sharedSpawnSeed(): { movesetSeed: number; hallucination: boolean } | undefined {
+        if (!this.run.isActive()) return undefined;
+        return {
+            movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
+            hallucination: this.seededModifier() === 'hallucination',
+        };
+    }
+
+    /**
+     * The moves of a body the shared roster names, the host's own: it rolled
+     * them off this floor's seed and this id. A mission outlaw is no wild:
+     * it is what `spawnOutlaw` staged.
+     */
+    private sharedEnemyMoves(
+        species: string,
+        level: number,
+        enemyId: string,
+        seeded: { movesetSeed: number } | undefined,
+    ): Promise<string[]> {
+        return enemyId.startsWith('outlaw-')
+            ? getDefaultMoveset(species, level)
+            : spawnMovesetFor(species, level, enemyId, seeded);
+    }
+
     /**
      * Build and place one body the shared roster names: a host-announced
      * reinforcement, or the roster repair's spawn or re-species. A local
@@ -13653,20 +13752,11 @@ export class DungeonScene extends BaseScene {
         this.enemyBodiesLoading.add(spawn.enemyId);
         try {
             const sprite = getPMDSpriteInfo(spawn.species);
-            const seeded = this.run.isActive()
-                ? {
-                      movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
-                      hallucination: this.seededModifier() === 'hallucination',
-                  }
-                : undefined;
+            const seeded = this.sharedSpawnSeed();
             // Same order as the host's own spawn path: moveset first, because
-            // it names the animations this enemy can play. Same moves too:
-            // the host rolled them off this floor's seed and this id. A
-            // mission outlaw is no wild: it is what `spawnOutlaw` staged.
+            // it names the animations this enemy can play.
             const outlaw = spawn.enemyId.startsWith('outlaw-');
-            const moves = outlaw
-                ? await getDefaultMoveset(spawn.species, spawn.level)
-                : await spawnMovesetFor(spawn.species, spawn.level, spawn.enemyId, seeded);
+            const moves = await this.sharedEnemyMoves(spawn.species, spawn.level, spawn.enemyId, seeded);
             const shopEnemy = isKecleonShopEnemy(spawn.enemyId);
             const stats = shopEnemy
                 ? createKecleonStats()
@@ -13793,14 +13883,25 @@ export class DungeonScene extends BaseScene {
      * Its question is written with the mark, in one write, and stays until
      * it is answered (`offerWildRecruit`): a reload before that asks again
      * instead of losing both.
+     *
+     * `caughtUp`: the kill is read off the party's floor, not heard of as it
+     * happened, so no faint raises the question (`askCaughtUpRecruits`). A
+     * shiny this run already has down as knocked out was asked about then,
+     * and a floor taken twice lists it twice: it opens nothing. `foe` stands
+     * in for a body that never stood here.
      */
-    private noteShinyKnockedOut(entityId: string, ours = false): void {
+    private noteShinyKnockedOut(
+        entityId: string,
+        ours = false,
+        { caughtUp = false, foe }: { caughtUp?: boolean; foe?: BeatenFoe } = {},
+    ): void {
         const draw = this.shinyCoatDraw(entityId);
         if (draw === undefined) return;
         const floor = this.dungeonTurnStore.floorNumber();
+        const heardOf = caughtUp && this.run.coatsTakenOn(floor).includes(draw);
         this.run.noteCoatTaken(floor, draw);
-        const ask = ours ? this.recruitAskOf(entityId, { floor, draw }) : null;
-        if (ask) this.run.openRecruitAsk(ask);
+        const ask = ours && !heardOf ? this.recruitAskOf(foe ?? this.beatenFoe(entityId), { floor, draw }) : null;
+        if (ask) this.run.openRecruitAsk(ask, caughtUp);
         const id = this.parkedRowId();
         if (id === null) return;
         this.db
@@ -13808,18 +13909,26 @@ export class DungeonScene extends BaseScene {
             .catch(this.crashReports.reportRejection('dungeon/coat-taken'));
     }
 
-    /** The question a shiny our leader just beat is about to ask, or null where nobody recruits. */
-    private recruitAskOf(entityId: string, coat: ShinyCoat): PmdRecruitAsk | null {
-        const foe = this.turnEngine?.onWildRecruit && this.turnEngine.findEnemyBody(entityId);
+    /** A body we beat, as its question names it, or null for one that never joins (a boss, a decoy). */
+    private beatenFoe(entityId: string): BeatenFoe | null {
+        const foe = this.turnEngine?.findEnemyBody(entityId);
         if (!foe || foe.isBoss || foe.isDecoy) return null;
+        const { speciesName: species, stats, moves, position, spotSeed } = foe;
+        return { species, level: stats.level, moves, position, ...(spotSeed !== undefined ? { spotSeed } : {}) };
+    }
+
+    /** The question a shiny our leader just beat is about to ask, or null where nobody recruits. */
+    private recruitAskOf(foe: BeatenFoe | null, coat: ShinyCoat): PmdRecruitAsk | null {
+        if (!foe || !this.turnEngine?.onWildRecruit) return null;
+        const { species, level, moves, position: { x, y }, spotSeed } = foe;
         return {
             ...coat,
-            species: foe.speciesName,
-            level: Math.min(MAX_LEVEL, foe.stats.level),
-            moves: foe.moves.slice(0, RECRUIT_ASK_MOVES_MAX),
-            x: foe.position.x,
-            y: foe.position.y,
-            ...(foe.spotSeed !== undefined ? { spotSeed: foe.spotSeed } : {}),
+            species,
+            level: Math.min(MAX_LEVEL, level),
+            moves: moves.slice(0, RECRUIT_ASK_MOVES_MAX),
+            x,
+            y,
+            ...(spotSeed !== undefined ? { spotSeed } : {}),
         };
     }
 
@@ -16661,6 +16770,29 @@ export class DungeonScene extends BaseScene {
             ledger.returnUnbanked(taken);
             scene.crashReports.reportRejection('dungeon/bank-move-ranks')(error);
         });
+    }
+
+    /**
+     * The ground menu links or reorders a member's moves (the leader's with
+     * no `memberId`), and what it changed is the roster's at once, as a
+     * taught move is (`persistTaughtMove`). It used to wait for a checkpoint
+     * (`persistLeader`), which reads the bodies on the board: a member that
+     * fainted before the stairs lost its links and the Link Box spent on them
+     * (player report 2026-12-24), and so did a reload mid-floor.
+     */
+    private arrangeMoves(memberId: string | undefined, arrange: (engine: TurnEngine, id: string) => void): void {
+        const engine = this.turnEngine;
+        const leader = this.playerAdapter;
+        const id = memberId ?? leader?.id;
+        const body = id === undefined ? undefined : engine?.getEntitiesById(id);
+        if (!engine || !body) return;
+        const arranged = () => JSON.stringify([body.moves, engine.getMoveLinks(body.id)]);
+        const before = arranged();
+        arrange(engine, body.id);
+        if (arranged() === before) return;
+        // The quick-attack binding follows slot 1, as on floor entry
+        if (body === leader && this.player) this.player.defaultMoveName = body.moves[0] ?? 'Tackle';
+        void this.persistTaughtMove(body).catch(this.crashReports.reportRejection('dungeon/persist-move-links'));
     }
 
     /**

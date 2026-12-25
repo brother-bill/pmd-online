@@ -11,11 +11,19 @@ import { floorMoveReach } from './floor-conditions';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import type { MoveReach } from '../../../../shared/lib/pokemon-data/move-rules/range';
 
-const ROOM_FLOOD_CAP = 100;
+/**
+ * How many tiles a room move takes where the floor names no rooms at all (no
+ * `getRoomIndex`): nothing else bounds that flood. In a room the room index
+ * bounds it and there is no cap, so the far tiles of a large room are hit
+ * like the near ones (owner 2026-12-24).
+ */
+const UNINDEXED_FLOOD_CAP = 100;
 
 /**
  * Ranges that resolve to a LINE and therefore stop at the first body in the
  * way. Everything else is an area — every entity standing inside it is hit.
+ * The one exception: a 2-tile move aimed at a foe passes its user's own side
+ * (`passesOwnSide` in `resolveTargets`).
  */
 const SINGLE_TARGET_RANGES = new Set<PMDMoveRange>([
     'front-1',
@@ -409,6 +417,7 @@ export class RangeResolver {
         // out of this move's reach (in the sky, underground: `hiddenFromMove`)
         // is not in the way, so the line flies past it to the body behind
         // (deferred-moves.spec.ts, "a projectile passes the hidden body").
+        // A 2-tile move passes its user's own side (`passesOwnSide` below).
         const stopsAtFirstBody = !piercing && SINGLE_TARGET_RANGES.has(move.range);
         // Slip Scarf and Virtual Bow (doc 88 §8 EX-6f, `allyPassThrough`): a
         // teammate is not in the way of the holder's line either, and takes
@@ -420,10 +429,17 @@ export class RangeResolver {
             (move.target === 'enemy' || move.target === 'all') &&
             !eitherSide &&
             exclusiveItemOfKind(attacker.stats, 'allyPassThrough') !== undefined;
+        // A 2-tile move aimed at a foe (Quick Attack, Vine Whip) passes a body
+        // on its user's own side, whichever side that is, and takes the foe
+        // behind it, as in the original games (owner 2026-12-24). A confused
+        // user hits the first body it reaches. A calm shopkeeper is on no
+        // one's side, so it still stops the move.
+        const passesOwnSide = move.range === 'front-2' && move.target === 'enemy' && !eitherSide && !confused;
         for (const tile of tiles) {
             const entity = context.getEntityAt(tile);
             if (!entity || entity.id === attacker.id || hiddenFromMove(entity, moveName)) continue;
-            if (passesTeam && isEnemy(entity) === isEnemy(attacker)) continue;
+            const ownSide = isEnemy(entity) === isEnemy(attacker);
+            if (ownSide && (passesTeam || (passesOwnSide && !isNeutralToAi(entity)))) continue;
             if (
                 (this.matchesTarget(attacker, entity, move.target, confused) ||
                     (eitherSide && this.matchesTarget(attacker, entity, 'ally'))) &&
@@ -722,6 +738,7 @@ export class RangeResolver {
         const HALLWAY = 0xff;
         const originRoom = getRoomIndex?.(origin) ?? HALLWAY;
         const inHallway = originRoom === HALLWAY && !!getRoomIndex;
+        const cap = getRoomIndex ? Infinity : UNINDEXED_FLOOD_CAP;
 
         const tiles: GridPosition[] = [];
         // The room's 1-tile ring, the open part of it: a corridor's mouth.
@@ -730,7 +747,7 @@ export class RangeResolver {
         const queue: { pos: GridPosition; depth: number }[] = [{ pos: origin, depth: 0 }];
         visited.add(`${origin.x},${origin.y}`);
 
-        while (queue.length > 0 && tiles.length < ROOM_FLOOD_CAP) {
+        while (queue.length > 0 && tiles.length < cap) {
             const { pos: current, depth } = queue.shift()!;
 
             // Include all walkable tiles except origin

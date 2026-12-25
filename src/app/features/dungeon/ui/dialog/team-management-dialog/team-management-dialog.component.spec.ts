@@ -265,6 +265,8 @@ describe('team & guild register — the party as the first cells of one box of i
 
     /** The roster the save stub reads and writes, for specs that rearrange one Pokémon. */
     let team: PmdRosterEntry[];
+    /** The team's rank points, read once as the register opens. */
+    let rankPoints: number;
     /** What api-time says about Minecraft travel when the travel tab opens. */
     let minecraftList: ReturnType<typeof vi.fn<() => Promise<MinecraftListState>>>;
 
@@ -277,6 +279,7 @@ describe('team & guild register — the party as the first cells of one box of i
         media = new FakeMediaMatcher();
         const entries = roster();
         team = entries;
+        rankPoints = 0;
         const entry = (id: string) => entries.find(e => e.id === id)!;
         // The settings bag the Town look is kept in, written through below.
         const settings: Record<string, string | number | boolean> = {};
@@ -285,7 +288,7 @@ describe('team & guild register — the party as the first cells of one box of i
                 Promise.resolve({
                     heroRosterId: 'mon-0001',
                     partnerRosterId: 'mon-0002',
-                    rankPoints: 0,
+                    rankPoints,
                     settings: { ...settings },
                     // The team's move rank points (doc 87 §5), for the Info
                     // panel's rank meters.
@@ -2216,6 +2219,46 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(row.querySelector(':scope > app-pmd-tab-strip')).not.toBeNull();
         // The rank line is a row of its own, not part of the split one.
         expect(row.querySelector('.cap-meter')).toBeNull();
+    });
+
+    // In-game report 2026-12-24: the left number restarted at every rank-up
+    // beside a cumulative target, so 4,000 points read "0 RP · 7,500 RP".
+    it.each([
+        ['just after a rank-up', 4000, 'Super Rank', '· 4000 RP · 7500 RP for Ultra'],
+        ['mid-tier', 5750, 'Super Rank', '· 5750 RP · 7500 RP for Ultra'],
+        ['at Guildmaster', 36000, 'Guildmaster Rank', null],
+    ])('shows the total rank points beside the total the next rank needs, %s', async (_when, points, rank, line) => {
+        rankPoints = points;
+        const ref = TestBed.inject(DialogService).open(TeamManagementDialogComponent);
+        tick();
+        await settle();
+        const card = (ref.componentRef!.location.nativeElement as HTMLElement).querySelector('.rank-card')!;
+        expect(card.textContent).toContain(rank);
+        expect(card.querySelector('.rank-progress')?.textContent?.trim() ?? null).toBe(line);
+    });
+
+    it.each([
+        // Eevee (mon-0004) can be either, so the row says what the save holds.
+        { species: 'Eevee', gender: 'M', key: 'gender-male' },
+        { species: 'Eevee', gender: 'F', key: 'gender-female' },
+        // Saved before genders were kept: not the same as having none.
+        { species: 'Eevee', gender: undefined, key: 'gender-unrecorded' },
+        { species: 'Magnemite', gender: undefined, key: 'gender-none' },
+        // One possible gender: known even when the save does not hold it.
+        { species: 'Chansey', gender: undefined, key: 'gender-female' },
+        { species: 'Tauros', gender: undefined, key: 'gender-male' },
+        // A species the dex does not know: nothing to claim about it.
+        { species: 'Notamon', gender: undefined, key: 'gender-unrecorded' },
+    ] as const)('says the gender in words on Info: $species, saved as $gender, is $key', async ({ species, gender, key }) => {
+        const member = team.find(e => e.id === 'mon-0004')!;
+        member.species = species;
+        if (gender) member.gender = gender;
+        else delete member.gender;
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const word = enText(`story.register.detail.${key}`);
+        expect(pane().querySelector('.info-head [data-testid="panel-gender"]')!.textContent!.trim()).toBe(
+            enText('story.register.detail.gender').replace('{{gender}}', word),
+        );
     });
 
     it("says an ability's text once on Info: the name in the facts, the sentence in the sheet", async () => {

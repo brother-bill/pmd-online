@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { CafeWeeklyService, type CafeWeeklyStanding } from '../../services/cafe-weekly.service';
@@ -9,6 +8,7 @@ import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { levelUnlocks } from '../../lib/economy/restaurant-records';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { CafeDishArtComponent } from '../dish-art/cafe-dish-art.component';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
 import { WeeklyBoardDialogComponent } from '../dialog/weekly-board/weekly-board-dialog.component';
@@ -43,10 +43,9 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
  * already paid, and a run day says what went into the wallet and, on the
  * day that adds the run's bonus, why that is more than its share.
  *
- * The Weekly Shift's lead with the pay, the week's best and where that best
- * stands with the friends board (§20.3), above the dishes, so no screen
- * hides them under its scroll. The standing changes in place when a send is
- * answered. The board opens on top.
+ * The Weekly Shift's say under the pay where the week's best stands with the
+ * friends board (§20.3), which changes in place when a send is answered. The
+ * board opens on top.
  *
  * Closes with `'continue'` (the lobby; in a run, planning — or back to the
  * lobby once the run is over) or `'leave'` (out of the door; in a run the
@@ -57,78 +56,78 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
     selector: 'app-restaurant-results',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent, LibGameButtonDirective, NgTemplateOutlet, PmdDialogFrameComponent],
+    imports: [CafeDishArtComponent, ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame [label]="title()">
+        <app-pmd-dialog-frame [label]="title()" [pinFooter]="true">
             <div pmdDialogHeader>
                 <p class="cafe-name">{{ cafeName() }}</p>
                 <h2 class="title">{{ title() }}</h2>
             </div>
             <div class="body">
-                <p class="stars">
-                    <span aria-hidden="true" class="glyphs">{{ starGlyphs() }}</span>
-                    <span>{{ t('story.restaurant.results.stars', { stars: s.stars }) }}</span>
-                </p>
-                @if (data.mode === 'weekly') {
-                    <ng-container [ngTemplateOutlet]="pay" />
-                }
-                @if (s.run; as run) {
-                    <p class="ledger">
-                        {{ t('story.restaurant.results.ledger', { served: s.served, lost: s.lost, limit: run.limit }) }}
+                <!-- How it went and what it paid, then what was served; the numbers beside them. -->
+                <div class="feature hero">
+                    <p class="stars">
+                        <span aria-hidden="true" class="glyphs">{{ starGlyphs() }}</span>
+                        <span>{{ t('story.restaurant.results.stars', { stars: s.stars }) }}</span>
                     </p>
-                }
-
-                <table class="dishes">
-                    <caption class="sr-only">{{ t('story.restaurant.results.dishesCaption') }}</caption>
-                    <tbody>
-                        @for (row of s.dishes; track row.nameKey) {
-                            <tr>
-                                <th scope="row">{{ t(row.nameKey) }}</th>
-                                <td>{{ row.count }}</td>
-                            </tr>
+                    @if (s.run; as run) {
+                        <p class="ledger">
+                            {{ t('story.restaurant.results.ledger', { served: s.served, lost: s.lost, limit: run.limit }) }}
+                        </p>
+                    }
+                    <div class="pay" role="status">
+                        @for (line of payLines(); track $index) {
+                            <p>
+                                @if (line.itemId; as itemId) {
+                                    <app-item-icon class="item-icon" [itemId]="itemId" />
+                                }
+                                @if (line.poke) {
+                                    <span class="coin" aria-hidden="true">💰</span>
+                                }
+                                {{ line.text }}
+                            </p>
                         }
-                    </tbody>
-                </table>
+                        @if (standing(); as where) {
+                            <p class="standing">{{ where }}</p>
+                        }
+                    </div>
+                </div>
 
-                <dl class="tally">
-                    <div><dt>{{ t('story.restaurant.results.served') }}</dt><dd>{{ s.served }}</dd></div>
-                    <div><dt>{{ t('story.restaurant.results.lost') }}</dt><dd>{{ s.lost }}</dd></div>
-                    <div><dt>{{ t('story.restaurant.results.burnt') }}</dt><dd>{{ s.burnt }}</dd></div>
-                    <div><dt>{{ t('story.restaurant.results.bestCombo') }}</dt><dd>{{ s.bestCombo }}</dd></div>
-                    <div><dt>{{ t('story.restaurant.results.tips') }}</dt><dd><span class="coin" aria-hidden="true">💰</span>{{ s.tips }}</dd></div>
-                    <div class="total"><dt>{{ t('story.restaurant.results.takings') }}</dt><dd><span class="coin" aria-hidden="true">💰</span>{{ s.takings }}</dd></div>
-                </dl>
+                <div class="panel">
+                    <table class="dishes">
+                        <caption class="sr-only">{{ t('story.restaurant.results.dishesCaption') }}</caption>
+                        <tbody>
+                            @for (row of s.dishes; track row.id) {
+                                <tr>
+                                    <th scope="row">
+                                        <span class="dish"><app-cafe-dish-art [dish]="row.id" />{{ t(row.nameKey) }}</span>
+                                    </th>
+                                    <td>{{ row.count }}</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
 
-                @if (data.mode !== 'weekly') {
-                    <ng-container [ngTemplateOutlet]="pay" />
-                }
-
+                    <dl class="tally">
+                        @if (!s.run) {
+                            <!-- A run's day says both in the line under its stars. -->
+                            <div><dt>{{ t('story.restaurant.results.served') }}</dt><dd>{{ s.served }}</dd></div>
+                            <div><dt>{{ t('story.restaurant.results.lost') }}</dt><dd>{{ s.lost }}</dd></div>
+                        }
+                        <div><dt>{{ t('story.restaurant.results.burnt') }}</dt><dd>{{ s.burnt }}</dd></div>
+                        <div><dt>{{ t('story.restaurant.results.bestCombo') }}</dt><dd>{{ s.bestCombo }}</dd></div>
+                        <div><dt>{{ t('story.restaurant.results.tips') }}</dt><dd><span class="coin" aria-hidden="true">💰</span>{{ s.tips }}</dd></div>
+                        <div class="gold"><dt>{{ t('story.restaurant.results.takings') }}</dt><dd><span class="coin" aria-hidden="true">💰</span>{{ s.takings }}</dd></div>
+                    </dl>
+                </div>
+            </div>
+            <div class="actions" pmdDialogFooter>
                 @if (s.run?.tomorrow; as tomorrow) {
-                    <p class="tomorrow">
+                    <p class="note tomorrow">
                         {{ t('story.restaurant.day.tomorrow', { day: tomorrow.day, title: t(tomorrow.titleKey) }) }}
                     </p>
                 }
-            </div>
-            <ng-template #pay>
-                <div class="pay" role="status">
-                    @for (line of payLines(); track $index) {
-                        <p>
-                            @if (line.itemId; as itemId) {
-                                <app-item-icon class="item-icon" [itemId]="itemId" />
-                            }
-                            @if (line.poke) {
-                                <span class="coin" aria-hidden="true">💰</span>
-                            }
-                            {{ line.text }}
-                        </p>
-                    }
-                    @if (standing(); as where) {
-                        <p class="standing">{{ where }}</p>
-                    }
-                </div>
-            </ng-template>
-            <div class="actions" pmdDialogFooter>
-                <button type="button" libGameBtn variant="secondary" cdkFocusInitial (click)="close('continue')">
+                <button type="button" libGameBtn class="apart" cdkFocusInitial (click)="close('continue')">
                     {{ continueLabel() }}
                 </button>
                 @if (data.mode === 'weekly') {
@@ -144,63 +143,81 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
             </div>
         </app-pmd-dialog-frame>
     `,
+    styleUrl: '../cafe-panel.scss',
     styles: [
         `
             app-pmd-dialog-frame {
-                width: min(460px, calc(94vw * var(--ui-dialog-zoom-inv, 1)));
-            }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip-path: inset(50%);
-                white-space: nowrap;
+                width: min(600px, calc(94vw * var(--ui-dialog-zoom-inv, 1)));
             }
             .cafe-name {
                 margin: 0 0 2px;
-                font-size: 12px;
+                font-size: 0.75rem;
                 line-height: 1.3;
                 letter-spacing: 1px;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .title {
-                margin: 0 0 6px;
-                font-size: 18px;
+                margin: 0;
+                font-size: 1.125rem;
             }
+            /* One column, or on a wide panel two: how it went, and the numbers. */
             .body {
                 display: grid;
-                gap: 8px;
-                font-size: 13px;
-                line-height: 1.4;
+                grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+                gap: var(--ui-space-4);
+                align-items: start;
+                font-size: 0.8125rem;
+                line-height: 1.35;
             }
             p {
                 margin: 0;
             }
+            .hero {
+                display: grid;
+                gap: var(--ui-space-3);
+            }
             .stars {
                 display: flex;
-                gap: 10px;
-                align-items: baseline;
+                flex-wrap: wrap;
+                gap: 2px 10px;
+                align-items: center;
             }
             .glyphs {
-                font-size: 22px;
+                font-size: 1.75rem;
                 line-height: 1;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
                 letter-spacing: 2px;
+            }
+            .pay {
+                display: grid;
+                gap: var(--ui-space-2);
+                font-size: var(--cafe-body);
+            }
+            .pay p:first-child {
+                color: var(--pmd-gold);
+                font-size: 0.9375rem;
             }
             .dishes {
                 width: 100%;
                 border-collapse: collapse;
             }
             .dishes th {
+                padding: 1px 0;
                 text-align: left;
                 font-weight: normal;
+            }
+            .dish {
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-3);
             }
             .dishes td {
                 text-align: right;
             }
             .tally {
-                margin: 0;
+                margin: var(--ui-space-3) 0 0;
+                padding-top: var(--ui-space-3);
+                border-top: 1px solid var(--pmd-hairline, rgb(255 255 255 / 0.18));
                 display: grid;
                 grid-template-columns: 1fr 1fr;
                 gap: 2px 18px;
@@ -212,17 +229,6 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
             .tally dd {
                 margin: 0;
             }
-            .tally .total dd {
-                color: var(--pmd-gold, #f8d030);
-            }
-            .pay p:first-child {
-                color: var(--pmd-gold, #f8d030);
-                font-size: 15px;
-            }
-            /* The shops' Poké icon, beside the word it stands for. */
-            .coin {
-                margin-right: 4px;
-            }
             /* Decoration beside the item's name, on the text's own line. */
             .item-icon {
                 display: inline-flex;
@@ -230,15 +236,6 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
                 height: 18px;
                 margin-right: 4px;
                 vertical-align: middle;
-            }
-            .tomorrow {
-                font-style: italic;
-            }
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 8px;
-                justify-content: flex-end;
             }
         `,
     ],

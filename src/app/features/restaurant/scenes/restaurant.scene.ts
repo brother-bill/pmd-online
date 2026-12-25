@@ -1031,8 +1031,16 @@ export class RestaurantScene extends DistrictScene {
         this.cafeCamera.reframe();
     }
 
-    /** Who the close camera follows: the local chef on shift, the walker in the lobby. */
+    /** Who the close camera follows: the layout editor's cursor while one edits, the local chef on shift, the walker in the lobby. */
     private cameraTarget(): MapPoint | null {
+        const draft = this.planning.draft();
+        if (draft) {
+            const { w } = this.layout;
+            return {
+                x: ((draft.cursor % w) + 0.5) * ROOM_CELL_PX,
+                y: (Math.floor(draft.cursor / w) + 0.5) * ROOM_CELL_PX,
+            };
+        }
         if (this.kitchen && this.view) {
             const at = this.view.bodyAt(this.kitchen.self);
             if (at) return at;

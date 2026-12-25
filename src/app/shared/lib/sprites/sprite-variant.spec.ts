@@ -240,8 +240,45 @@ describe('spriteVariantFor — the roster entry is the one source', () => {
         expect(spriteVariantFor({ species: 'Gimmighoul-Roaming' })).toEqual({ form: '0001' });
         expect(spriteVariantFor({ species: 'Gimmighoul' })).toEqual({});
         expect(speciesFormVariant('Wormadam', { name: 'Wormadam-Trash' })).toBe('0002');
-        // A female forme is a gender variant, never a form.
-        expect(speciesFormVariant('Meowstic-F')).toBeNull();
+    });
+
+    /**
+     * The four female formes of the dex are the base form's female variant,
+     * a whole path. The CDN draws three of them, plain and shiny
+     * (2026-12-24); Oinkologne has the one male sheet.
+     */
+    describe('a female forme', () => {
+        const FEMALE = [
+            v('0000', '0000'),
+            v('0000/0000/0002', 'Female', { is_female: true }),
+            v('0000/0001', 'Shiny', { is_shiny: true }),
+            v('0000/0001/0002', 'Shiny_Female', { is_shiny: true, is_female: true }),
+        ];
+        const drawn = (variants: PokemonVariant[], want: Parameters<typeof drawnVariantId>[1]) =>
+            drawnVariantId(
+                {
+                    default_variant: '0000',
+                    variants: Object.fromEntries(variants.map(variant => [variant.id, { animations: {}, metadata: variant }])),
+                },
+                want,
+            );
+
+        it.each(['Meowstic-F', 'Indeedee-F', 'Basculegion-F'])('%s draws the female sprite, plain and shiny', species => {
+            expect(speciesFormVariant(species)).toBe('0000/0000/0002');
+            expect(drawn(FEMALE, spriteVariantFor({ species }))).toBe('0000/0000/0002');
+            expect(drawn(FEMALE, spriteVariantFor({ species, shiny: true }))).toBe('0000/0001/0002');
+        });
+
+        it('Oinkologne-F, with no female sprite, stays on the sprite there is', () => {
+            expect(drawn([v('0000', '0000')], spriteVariantFor({ species: 'Oinkologne-F' }))).toBe('0000');
+            expect(drawn([v('0000', '0000')], spriteVariantFor({ species: 'Oinkologne-F', shiny: true }))).toBe('0000');
+        });
+
+        it('the male, and a species with no female forme of its own, never draw it', () => {
+            expect(drawn(FEMALE, spriteVariantFor({ species: 'Meowstic' }))).toBe('0000');
+            expect(drawn(FEMALE, spriteVariantFor({ species: 'Meowstic', shiny: true }))).toBe('0000/0001');
+            expect(speciesFormVariant('Pikachu')).toBeNull();
+        });
     });
 
     // Rockruff evolves into the Lycanroc of the hour at the Luminous Spring

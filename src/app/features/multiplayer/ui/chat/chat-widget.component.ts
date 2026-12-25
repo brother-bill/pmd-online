@@ -390,6 +390,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.with-keyboard]="keyboardOpen()"
             [class.resting]="!chat.panelOpen()"
             [class.in-dungeon]="store.dungeonActive()"
+            [class.snug]="phoneLayout.snug()"
+            [class.under-wheel]="phoneLayout.logAway() && !chat.panelOpen()"
             [class.log-folded]="logFolded() && !resizeUnfolded()"
             [class.bar]="logPlacement() === 'left' && logFolded() && !resizeUnfolded()"
             [class.duo]="inDock && twoRows()"
@@ -594,7 +596,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 @for (line of transcript(); track line.id) { @if (line.kind === 'dungeon') {
                 <!-- Doc 69 §5.2: the row, its tone glyph and the battle
                      log's colours are DungeonLogLineComponent's. -->
-                @let view = logView(line.message);
+                @let view = logView(line.message, line.times);
                 <p appDungeonLogLine [view]="view"></p>
                 } @else {
                 <ng-container [ngTemplateOutlet]="chatRow" [ngTemplateOutletContext]="{ $implicit: line.entry }" />
@@ -1851,6 +1853,17 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
              */
             .chat-panel.dock-start:not(.in-dungeon) {
                 width: max(calc(100% - (#{design-em(16px)} - 12px)), min(24em, 40vw));
+            }
+
+            /* The HUD short of room (PhoneLayoutService.snug): the floor's
+               footer at its smallest, the field's 120px and the three icons,
+               which is what lets the bar stand beside the log. */
+            .chat-panel.dock-start.snug {
+                min-width: min(calc(140px + 4.5em), calc(100dvw - 24px));
+            }
+
+            .chat-panel.under-wheel {
+                visibility: hidden;
             }
 
             /* Resting only: composing keeps the base caps (48dvh, and the
@@ -3498,15 +3511,15 @@ export class ChatWidgetComponent {
     }
 
     /** The line as drawn: sentence, tone and segments (doc 69 §5.2). */
-    protected logView(message: TurnMessage): DungeonLogView {
-        return dungeonLogView(message, aprilFoolsTranslate((key, params) => this.t(key, params), this.clock.gameDay()));
+    protected logView(message: TurnMessage, times = 1): DungeonLogView {
+        return dungeonLogView(message, aprilFoolsTranslate((key, params) => this.t(key, params), this.clock.gameDay()), times);
     }
 
     // ─── the dungeon log's place and fold (doc 69 §3 [F], ticket H8) ───
 
     private readonly touch = inject(TouchDeviceService);
     protected readonly uiSettings = inject(UiSettingsService);
-    private readonly phoneLayout = inject(PhoneLayoutService);
+    protected readonly phoneLayout = inject(PhoneLayoutService);
     private readonly inputBindings = inject(InputBindingsService);
 
     /**
@@ -3539,7 +3552,7 @@ export class ChatWidgetComponent {
     protected readonly logFolded = computed(
         () =>
             !this.chat.panelOpen() &&
-            this.uiSettings.dungeonHudPrefs(this.phoneLayout.phone()).log === 'collapsed',
+            this.uiSettings.dungeonHudPrefs(this.phoneLayout.phone(), this.phoneLayout.snug()).log === 'collapsed',
     );
 
     /**
@@ -3921,7 +3934,7 @@ export class ChatWidgetComponent {
     }
 
     protected toggleLogFold(): void {
-        this.uiSettings.toggleDungeonHudFold('log', this.phoneLayout.phone());
+        this.uiSettings.toggleDungeonHudFold('log', this.phoneLayout.phone(), this.phoneLayout.snug());
     }
 
     // ─── the corner arrow, in every state (owner playtest 2026-11-14) ───

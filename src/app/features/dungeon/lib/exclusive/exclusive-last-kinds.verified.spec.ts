@@ -24,6 +24,7 @@ import { createEntityStats } from '../turn-system/entity-stats-factory';
 import type { DungeonEntity, EntityStatus } from '../turn-system/entity-types';
 import { liveTypes } from '../turn-system/live-types';
 import { TurnEngine } from '../turn-system/turn-engine';
+import { specFloorTileAt } from '../../../../../testing/spec-rooms';
 
 /**
  * EX-6g's three kinds in play (doc 88 §8 EX-6): Exp. Points, Poké and a type
@@ -89,7 +90,7 @@ function floor({ leader = 'Rattata', ally = 'Rattata', items = [], roll = 0.99, 
     for (const entity of [hero, partner, enemy, other]) grid.add(entity);
     const placed: { itemKey: string; count: number }[] = [];
     const engine = new TurnEngine(
-        store, grid, { getTileAt: () => ({ type: 1, roomIndex: 0 }) } as never, hero as never,
+        store, grid, { getTileAt: specFloorTileAt } as never, hero as never,
         {
             getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [],
             getBuriedItemLocations: () => [], getTileStateAt: () => undefined,

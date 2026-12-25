@@ -16,8 +16,9 @@ shows two at most: the deepest of Explorer, Expert and Master, and Veteran
 
 Changed after a first look at these pictures:
 
-- The results lead with the pay, your best and where it stands. They were
-  under the dishes, below the scroll on a computer and a sideways phone.
+- The line saying where your best stands is up with the pay, at the top of the
+  café's redrawn results (doc 45 §22.2). It was under the dishes, below the
+  scroll on a computer and a sideways phone.
 - The board says your best once. It was in a line above the table and again
   in your row, and the fifth player did not fit.
 - On a phone, the café's name is inside the title's band.

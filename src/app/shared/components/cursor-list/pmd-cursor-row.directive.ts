@@ -46,6 +46,11 @@ export class PmdCursorRowDirective<T> implements PmdCursorRowLike {
         return this.slot().index;
     }
 
+    holdsFocus(): boolean {
+        const element = this.host.nativeElement;
+        return element.contains(element.ownerDocument.activeElement);
+    }
+
     focus(): void {
         const element = this.host.nativeElement;
         const target = element.matches(FOCUSABLE)

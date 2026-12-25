@@ -21,7 +21,7 @@ import {
     type LibGamePopoverRect,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { AccessoryFit, PlayerReportReason } from '@singularity/pmd-contracts';
+import type { AccessoryFit, PlayerCard, PlayerReportReason } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -40,6 +40,7 @@ import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { registerOriginBadge } from '../../../../shared/lib/roster/register-origin-badge';
 import { loadSpeciesArt, portraitOf, type SpeciesArt } from '../../../../shared/lib/portraits/species-portrait';
+import type { PlayerCardPresence } from '../../services/player-card/player-card-target';
 import { cardBadges, playerBadgesOf } from '../../../../shared/lib/player-badges/player-badges';
 import {
     FriendActionComponent,
@@ -60,6 +61,7 @@ import type { AccessorySlot } from '../../../../shared/lib/sprites/accessory-pos
 import { GuildRollService } from '../../services/guild-roll/guild-roll.service';
 import { GuildEmblemComponent } from '../guild-emblem/guild-emblem.component';
 import { emblemLabel, guildLabel } from '../guild-emblem/guild-emblem-text';
+import { GuildmateHomeService } from '../../services/player-card/guildmate-home.service';
 import { OwnLookService } from '../../services/player-card/own-look.service';
 import { PlayerCardService } from '../../services/player-card/player-card.service';
 import { PlayerReportService } from '../../services/player-card/player-report.service';
@@ -217,6 +219,15 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  * keeps one only while it is live). Once it is in, the existing mute goes on
  * their pseudonym (their ghost and party invites go with it), the card
  * closes, and the page's live region says so.
+ *
+ * ## A guildmate's card (doc 102 §4 idea 1)
+ *
+ * Opened over the Pokémon standing in for them in the hall's Guild corner
+ * (`PlayerCardTarget.guildmate`): their card off the Guild's roster, so
+ * their team, rank, badges and Guild are there with no request. Add friend
+ * goes by account, and Visit home (`GuildmateHomeService`) shows once the
+ * server has said their home is open to this player. They are not on the
+ * map, so nothing that acts on a peer is offered.
  *
  * ## Focus and closing
  *
@@ -408,6 +419,16 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 @if (!reporting() && friendTarget(); as world) {
                 <app-friend-action class="friend" emphasis [world]="world" (outcome)="announce($event)" />
                 }
+                @if (card.target.guildmate; as guildmate) {
+                <app-friend-action class="friend" emphasis [card]="guildmate" (outcome)="announce($event)" />
+                @if (homeOpen()) {
+                <button type="button" libGameBtn variant="secondary" class="visit-home pmd-hud-btn"
+                    [attr.aria-label]="t('story.player-card.visit-home.name', { name: card.target.presence.name })"
+                    (click)="visitHome()">
+                    {{ t('story.player-card.visit-home.label') }}
+                </button>
+                }
+                }
                 @if (!reporting() && messageTo() !== null) {
                 <button type="button" libGameBtn variant="secondary" class="message pmd-hud-btn"
                     [attr.aria-label]="t('story.friends.message.name', { team: card.target.presence.name })"
@@ -518,6 +539,13 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 /* A tap target, not only a click one (WCAG 2.5.8); a coarse
                    pointer still gets the lib's 44px touch floor. */
                 --lib-game-btn-min-height: 24px;
+                /* The strong ring's two widths divide by --ui-scale, for a HUD
+                   drawn inside the scaled box. Nothing scales the card, so
+                   there its dark frame came out up to 13px thick and stood
+                   behind the button's words as a black box (owner
+                   2026-12-24): restated in real px, as every sheet does. */
+                --lib-game-ring-strong-width: 3px;
+                --lib-game-ring-strong-frame: 2px;
                 pointer-events: auto;
                 line-height: 1.2;
             }
@@ -539,8 +567,6 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 --lib-game-popover-radius: 0;
                 /* Rows of 44px or more in the band, whatever the pointer. */
                 --lib-game-btn-min-height: 44px;
-                --lib-game-ring-strong-width: 3px;
-                --lib-game-ring-strong-frame: 2px;
                 position: fixed;
                 top: auto;
                 min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-shoulder-h, 64px));
@@ -758,6 +784,10 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
 
             .friend {
                 margin-right: auto;
+                /* The ring's dark frame is measured from inside the button's
+                   border. This one's is 2px, a whole frame: counted off, or
+                   the frame is twice as thick on its inner side. */
+                --lib-game-ring-frame: 0px;
             }
 
             .close {
@@ -910,6 +940,7 @@ export class PlayerCardComponent {
     private readonly aliases = inject(PlayerAliasService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly looks = inject(OwnLookService);
+    private readonly guildmateHomes = inject(GuildmateHomeService);
     private readonly guilds = inject(GuildRollService);
     private readonly reports = inject(PlayerReportService);
     private readonly chat = inject(ChatService);
@@ -979,7 +1010,7 @@ export class PlayerCardComponent {
 
     protected readonly teamLine = computed(() => {
         const target = this.cardService.target();
-        return target ? playerCardTeamLine(target, this.card()?.card.teamName ?? null) : null;
+        return target ? playerCardTeamLine(target, (target.guildmate ?? this.card()?.card)?.teamName ?? null) : null;
     });
 
     /** Their Guild's emblem and name in words (`playerCardGuild`), or null when the card cannot say. */
@@ -1010,7 +1041,7 @@ export class PlayerCardComponent {
         const target = this.cardService.target();
         if (!target) return [];
         if (target.own) return this.ownBadges(target.presence.helper);
-        return playerBadgesOf(cardBadges(this.card()?.card), target.presence.helper);
+        return playerBadgesOf(cardBadges(target.guildmate ?? this.card()?.card), target.presence.helper);
     });
 
     protected readonly stats = computed(() => playerCardStatRows(this.card()?.stats ?? null, this.lang()));
@@ -1029,6 +1060,10 @@ export class PlayerCardComponent {
         if (!card || !target) return null;
         return { token: card.token, relation: card.relation, requestId: card.requestId, name: target.presence.name };
     });
+
+    /** The opening whose guildmate's home is open to this player. */
+    private readonly homeOpening = signal<number | null>(null);
+    protected readonly homeOpen = computed(() => this.homeOpening() === this.cardService.opening());
 
     // ─── Invite and Mute & hide (doc 50 §7a.2, §10.3, #6461) ───
 
@@ -1148,7 +1183,8 @@ export class PlayerCardComponent {
                 if (target.own) void this.aliases.loadOnce().catch(() => null);
                 // …and so does my Guild, read once a session (the Guild Roll re-reads it on every change).
                 if (target.own && this.guilds.signedIn() && this.guilds.mine() === null) void this.guilds.loadMine();
-                this.loadArt(opening, target.presence.species, target.presence.shiny);
+                if (target.guildmate) this.loadGuildmate(opening, target.guildmate);
+                this.loadArt(opening, target.presence);
                 // Smeargle's studio opens the own card straight into Edit look.
                 if (target.own && this.cardService.opensInLook()) this.toggleLook();
             });
@@ -1247,6 +1283,14 @@ export class PlayerCardComponent {
         if (!this.chat.isMuted(name)) this.chat.toggleMute(name);
         void this.announcer.announce(this.t('story.player-card.muted', { name }), 'polite');
         this.close();
+    }
+
+    /** Visit this guildmate: the card goes, and the player walks home and on to theirs. */
+    protected visitHome(): void {
+        const guildmate = this.cardService.target()?.guildmate;
+        if (!guildmate || !this.homeOpen()) return;
+        this.close();
+        this.guildmateHomes.visit(guildmate).catch(this.crashReports.reportRejection('PlayerCard.visitHome'));
     }
 
     /** Message this friend: the card goes, and the chat opens on them. */
@@ -1511,6 +1555,14 @@ export class PlayerCardComponent {
         });
     }
 
+    /** What a guildmate's card asks for: where we stand as friends, and whether their home is open to me. */
+    private loadGuildmate(opening: number, guildmate: Readonly<PlayerCard>): void {
+        void this.friends.refreshIfStale();
+        void this.guildmateHomes.isOpen(guildmate).then(open => {
+            if (open && this.cardService.opening() === opening) this.homeOpening.set(opening);
+        });
+    }
+
     /** My own badges, with a Helper only presence carries added once. */
     private ownBadges(presenceHelper: boolean) {
         const mine = this.aliases.badges();
@@ -1519,8 +1571,8 @@ export class PlayerCardComponent {
             : mine;
     }
 
-    private loadArt(opening: number, species: string, shiny: boolean): void {
-        void loadSpeciesArt(this.portraits, portraitOf({ species, shiny })).then(
+    private loadArt(opening: number, { species, shiny, looks }: PlayerCardPresence): void {
+        void loadSpeciesArt(this.portraits, portraitOf({ ...looks, species, shiny })).then(
             art => {
                 if (this.cardService.opening() === opening) this.art.set(art);
             },

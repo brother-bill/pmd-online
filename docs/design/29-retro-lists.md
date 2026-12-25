@@ -1378,6 +1378,11 @@ them.
   three over three on a phone. It is the Status sheet's `full` part, so the
   Status panel draws the same. At 1920x1080 they are on Info's first screen,
   which is what its row and section gaps are sized for.
+- **Info says the gender in words** (owner, 2026-12-24), under the
+  name, after the species of a nicknamed one: Male, Female, or None for a
+  species that has none. A Pokémon saved before genders were kept reads "Not
+  recorded", unless its species can only be one. It is not a fact row,
+  because one more row pushes the stats off the first screen at 1920x1080.
 - **Held upright on a phone, the tabs are their own row** (owner,
   2026-12-23). The title line is `data-pmd-frame-split`
   (`PmdDialogFrameComponent`): the title pins beside the X, and the strip

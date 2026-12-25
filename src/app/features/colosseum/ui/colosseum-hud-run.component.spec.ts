@@ -217,6 +217,7 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(panelPhase(m.root)).toBe('start');
         expect(q(m.root, 'colosseum-panel')!.textContent).toContain(`Entry costs ${FEE} P`);
         expect(q(m.root, 'colosseum-panel')!.textContent).toContain('Marowak offers you three Pokémon and you pick one to start');
+        expect(q(m.root, 'colosseum-panel')!.textContent).toContain('you may bring one of your own Pokémon instead');
         expect(q(m.root, 'colosseum-start')!.textContent!.trim()).toBe(`Pay ${FEE} P and enter`);
         expect(q(m.root, 'colosseum-start-short')).toBeNull();
         await enter(m);
@@ -269,7 +270,11 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         const m = await mount();
         await start(m);
         const red = q(m.root, 'colosseum-scout-red')!;
-        const moves = [...red.querySelectorAll<HTMLButtonElement>('[data-move-list] button.move')];
+        // Put away until their Pokémon is pressed.
+        expect(red.querySelector('button.move')).toBeNull();
+        q<HTMLButtonElement>(m.root, 'colosseum-scout-red-0')!.click();
+        await m.settle();
+        const moves = [...red.querySelectorAll<HTMLButtonElement>('button.move')];
         expect(moves.length).toBeGreaterThan(0);
         // The one preview card, drawn over the HUD, names every move button.
         const card = m.root.querySelector<HTMLElement>('app-move-preview')!;

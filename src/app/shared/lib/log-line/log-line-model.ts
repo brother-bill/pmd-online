@@ -86,6 +86,12 @@ export interface LogLine {
      * out.
      */
     readonly tone?: LogTone;
+    /**
+     * Whose damage tick this is, on a line the log may fold into that foe's
+     * earlier ones (`fold-ticks.ts`). Set only by the engine
+     * (`foe-tick-lines.ts`), and never sent to the party.
+     */
+    readonly tickOf?: string;
 }
 
 /** A key resolver — `TranslationService.instant` on the UI side. */

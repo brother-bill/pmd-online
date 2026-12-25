@@ -1409,7 +1409,8 @@ export class LakesideViewComponent {
         if (!this.scene) return;
         if (caught.kind === 'pokemon' && caught.species) {
             const dexId = getPMDSpriteInfo(caught.species).spriteId;
-            void this.scene.showCatch({ kind: 'pokemon', dexId, shiny: caught.shiny });
+            const { form } = spriteVariantFor({ species: caught.species });
+            void this.scene.showCatch({ kind: 'pokemon', dexId, shiny: caught.shiny, ...(form ? { form } : {}) });
         } else if (caught.itemTexture) {
             void this.scene.showCatch({ kind: 'item', url: this.assets.getAssetUrl(`item/${caught.itemTexture}.png`) });
         }
@@ -1540,8 +1541,13 @@ export class LakesideViewComponent {
             // The pond is town: the Town look, the leader unless one is set.
             const leader = (await this.save.getTownLook()).look;
             if (!leader) return;
-            const { spots } = spriteVariantFor(leader);
-            await this.scene?.showLeader({ dexId: String(leader.dexNo), shiny: leader.shiny, ...(spots === undefined ? {} : { spots }) });
+            const { form, spots } = spriteVariantFor(leader);
+            await this.scene?.showLeader({
+                dexId: String(leader.dexNo),
+                shiny: leader.shiny,
+                ...(form ? { form } : {}),
+                ...(spots === undefined ? {} : { spots }),
+            });
         } catch (error) {
             console.error('[Lakeside] leader could not be read', error);
         }

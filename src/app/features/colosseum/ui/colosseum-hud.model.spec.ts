@@ -71,7 +71,7 @@ describe('the strength readout', () => {
 });
 
 describe('the scouting report (owner 2026-10-27: the types, to read the matchups)', () => {
-    it('groups a side by species and names each species\' types, dual types in dex order', () => {
+    it('gives a species one row and names its types, dual types in dex order', () => {
         const groups = scoutSide([
             { species: 'Zubat', level: 12, moves: ['Bite'] },
             { species: 'Squirtle', level: 9, moves: ['Tackle'] },
@@ -80,6 +80,27 @@ describe('the scouting report (owner 2026-10-27: the types, to read the matchups
         expect(groups.map(g => [g.species, g.count, g.levels, g.types])).toEqual([
             ['Squirtle', 2, '7–9', ['Water']],
             ['Zubat', 1, '12', ['Poison', 'Flying']],
+        ]);
+    });
+
+    it('gives each coat its own row and face: a shiny, a mega with its types, and the player\'s own look', () => {
+        const rows = scoutSide([
+            { species: 'Charizard', level: 40, moves: ['Ember'], mega: 'Mega-X' },
+            { species: 'Charizard', level: 40, moves: ['Ember'] },
+            { species: 'Charizard', level: 40, moves: ['Ember'], shiny: true },
+            { species: 'Unown', level: 40, moves: ['Hidden Power'], looks: { id: 'r1', arrivedAs: { id: 'unownb', name: 'Unown-B' } } },
+        ]);
+        expect(rows.map(r => [r.species, r.mega ?? '', r.shiny, r.types])).toEqual([
+            ['Charizard', 'Mega-X', false, ['Fire', 'Dragon']],
+            ['Charizard', '', false, ['Fire', 'Flying']],
+            ['Charizard', '', true, ['Fire', 'Flying']],
+            ['Unown', '', false, ['Psychic']],
+        ]);
+        expect(rows.map(r => [r.portrait.species, r.portrait.shiny, r.portrait.arrivedAs])).toEqual([
+            ['Charizard-Mega-X', false, null],
+            ['Charizard', false, null],
+            ['Charizard', true, null],
+            ['Unown', false, { id: 'unownb', name: 'Unown-B' }],
         ]);
     });
 });
