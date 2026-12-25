@@ -347,7 +347,9 @@ names.
 - **Range:** the canon range, otherwise `front-1`. Targets are locked at the
   first strike.
 - **Calc:** `calculatePMDDamage(…, { hitsOverride: 1, … })` once per strike.
-  The calc never multiplies hits itself.
+  The calc never multiplies hits itself: `pmd-damage.ts` puts the 1 in the
+  move's overrides as its `multihit`, because the calc ignores its own `hits`
+  option for a fixed count (see "Each strike counted once" below).
 - **Replaces:** the dex read in `strikes()` (`combat-resolver.ts` ~481), the
   `hitsOverride: dexMove?.multihit ? 1 : undefined` at ~2131 (the rule's
   `hits.max > 1` is the test), and `rollMultihitCount` (~4010) moves into
@@ -378,6 +380,57 @@ strike at 30 and 25. A hand `pmdPower` on a row with no `damageRule` now
 reaches the calc (`pmd-damage.ts`), as a rank's power already did. Before,
 only a row with a rule handed its power over, and there was no row
 without one.
+
+**Each strike counted once, and one scale for the family (2026-12-25, owner
+w329 and w330).** `@smogon/calc` ignores a request for one strike when the
+dex gives a fixed strike count, so each strike of a two-strike move dealt the
+damage of both, and each of three the damage of all three. A use dealt double
+or triple. Thirteen moves had it: Bonemerang, Double Hit, Double Iron Bash,
+Double Kick, Dragon Darts, Dual Chop, Dual Wingbeat, Gear Grind, Surging
+Strikes, Tachyon Cutter, Triple Dive, Twin Beam and Twineedle. A move that
+strikes 2 to 5 times, or that checks accuracy on each strike in the dex
+(Triple Kick, Triple Axel, Population Bomb), never did. The partner's move
+scoring and the wiki's damage calculator read the same number, so both moved
+with it. A partner's sure-knockout check (`sureDamage`, `enemy-ai.ts`) asked
+for no strike count at all: it took a 2 to 5 strike move for three strikes,
+Population Bomb for ten and Fury Cutter or a rampage for one. It now counts
+the fewest strikes the move makes (`fewestHitCount`).
+
+HP per average use, misses included: a Lv 30 Sandshrew on a Lv 30 Meowth (68
+HP), no types or abilities, where Slash deals 38.4. 2,000 uses a move through
+the combat resolver; the last column is the spec's exact figure.
+
+| Move | Before | After | Times a plain hit of its PP |
+|---|---|---|---|
+| Bonemerang | 93.0 | 46.1 | 1.29 |
+| Double Hit | 65.8 | 32.4 | 0.91 |
+| Double Iron Bash | 123.7 | 61.3 | 1.21 |
+| Double Kick | 64.7 | 31.9 | 0.89 |
+| Dragon Darts | 103.2 | 51.1 | 1.26 |
+| Dual Chop | 76.2 | 37.5 | 1.05 |
+| Dual Wingbeat | 76.2 | 37.5 | 0.93 |
+| Gear Grind | 87.9 | 43.5 | 1.21 |
+| Surging Strikes | 169.5 | 55.5 | 1.09 |
+| Tachyon Cutter | 103.2 | 51.1 | 1.26 |
+| Triple Dive | 138.5 | 45.2 | 1.12 |
+| Twin Beam | 84.6 | 41.6 | 1.03 |
+| Twineedle | 52.0 | 25.5 | 0.63 |
+
+**The rule** every multi-hit move is held to, worked out exactly in
+`multi-hit-family.spec.ts`:
+
+1. An average use deals 0.5 to 1.3 times a plain hit of the same PP (the
+   median of the adjacent moves that strike once, in PP bands 1 to 7, 8 to
+   11, 12 to 15 and 16 up).
+2. A move that confuses its user may reach 1.7 times.
+3. No more than one use in twenty deals over 150% of a same-level target's
+   HP.
+
+Two moves are over it on purpose. The owner took the rule "as long as it makes
+sense and is fair/similar to mainline", and both already have the main games'
+numbers: **Scale Shot** (25 power a strike, 1.40 times, about one Slash a
+use) and **Triple Axel** (20, 40 and 60, 1.49 times). The rampages fit as they
+are.
 
 **The rampages in the original games (read 2026-12-21).** Bulbapedia's
 move pages, read through the Internet Archive because the live site refuses

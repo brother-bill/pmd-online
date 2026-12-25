@@ -374,7 +374,7 @@ export function applyBazaarOffer(
         // that has nothing to give back is refused with the bag untouched.
         const back = bazaarTradeReturn(floorSeed, slot.itemKey, 1);
         // So is one whose return would not fit once the item has left: one off
-        // a stack frees no slot, and the return may be at its bag limit (doc 103).
+        // a stack frees no slot.
         if (!back || !store.hasRoomForSwap(slot.itemKey, back, index)) {
             return { ok: false, messages: [logLine('dungeon.log.bazaar.no-swap')] };
         }

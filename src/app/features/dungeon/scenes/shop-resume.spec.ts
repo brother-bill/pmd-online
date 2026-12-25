@@ -72,6 +72,7 @@ describe('shop state across save/resume', () => {
         const hub = {
             run,
             session: { isActive: () => false },
+            packForRun: vi.fn(async () => undefined),
             settleFloorBoosts: vi.fn(async () => undefined),
             pitPartyReady: async () => true,
             // No story Keeper due here: the resume is not a story descent.

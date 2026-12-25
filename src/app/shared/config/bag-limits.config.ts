@@ -1,12 +1,12 @@
 import { getItemDef } from './item-registry';
 
 /**
- * How many copies of each item the BAG holds (doc 103 §3): the one table.
+ * How many copies of each item one BAG slot holds (doc 104 §3): the one table.
  *
- * - A limit is for the whole bag, loose and stuck copies together, not for a
- *   slot. Held copies are outside the bag and do not count.
+ * - A limit is for a stack, not for the bag (owner 2026-12-25): the next copy
+ *   opens another stack while a slot is free. With none, the bag is full.
  * - The numbers may change one at a time once the owner has read them against
- *   real saves (doc 103 §9), so no other file holds a limit: read one through
+ *   real saves (doc 104 §9), so no other file holds a limit: read one through
  *   `bagLimitFor`. `bag-limits.config.spec.ts` fails when an item that stacks
  *   has no limit, and when one that does not stack has a row.
  * - A lookalike has no row. It reads its original's, because a Reviser Seed
@@ -140,9 +140,8 @@ const BAG_LIMITS: Readonly<Record<string, number>> = {
 export const BAG_LIMIT_IDS: readonly string[] = Object.keys(BAG_LIMITS);
 
 /**
- * How many of this item the whole bag may hold, or undefined for an item that
- * does not stack: each copy of one costs its own slot, and the slots are its
- * only limit.
+ * How many of this item one bag slot holds, or undefined for an item that does
+ * not stack: each copy of one costs its own slot.
  */
 export function bagLimitFor(itemId: string): number | undefined {
     const lookalike = getItemDef(itemId)?.lookalike;

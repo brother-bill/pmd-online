@@ -2221,7 +2221,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     };
 
     it('runs bottom to top in the order styles.scss documents, under CDK\'s dialogs', () => {
-        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'touch-deck', 'wheel', 'banner', 'full-view', 'performance', 'screen-notice', 'view-handover', 'connection', 'dev-tools', 'render-failure', 'boot-notice'];
+        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'hud-menu', 'touch-deck', 'wheel', 'banner', 'full-view', 'performance', 'screen-notice', 'view-handover', 'connection', 'dev-tools', 'render-failure', 'boot-notice'];
         expect([...scale.keys()]).toEqual(order);
         for (let i = 1; i < order.length; i++) {
             expect(z(order[i]), `${order[i]} over ${order[i - 1]}`).toBeGreaterThan(z(order[i - 1]));
@@ -2240,6 +2240,14 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
         // could lift it over the chat log.
         expect(read('src/app/shell/phaser-game/phaser-game.component.html')).toContain('<app-debug-menu>');
         expect(read('src/app/shell/phaser-game/base-ui/base-ui-overlay.component.html')).not.toContain('app-debug-menu');
+    });
+
+    it('puts the open dungeon menu over the log on a touch screen held sideways, under the touch buttons (2026-12-25)', () => {
+        const scss = read('src/app/shell/phaser-game/phaser-game.component.scss');
+        const sideways = scss.slice(scss.lastIndexOf('(orientation: landscape)'));
+        expect(sideways).toMatch(/app-ui-overlay\.menu-open \{\s*z-index: var\(--pmd-z-hud-menu\);/);
+        expect(scss.match(/--pmd-z-hud-menu/g)).toHaveLength(1);
+        expect(read('src/app/shell/phaser-game/phaser-game.component.html')).toContain('[class.menu-open]="dungeon.groundMenuOpen()"');
     });
 
     it('puts the screen notice over the full views it is raised from, under the connection notice and every dialog (owner 2026-11-30)', () => {

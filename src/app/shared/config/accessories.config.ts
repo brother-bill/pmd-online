@@ -8,6 +8,7 @@ import {
 import { DEFAULT_SLOT_SEATS } from '../lib/sprites/accessory-pose';
 import type { AccessoryDefinition, AccessoryFrameRule, AccessorySlot } from '../lib/sprites/accessory-pose';
 import type { Direction8 } from '../types/grid';
+import { BALANCE } from './balance.config';
 import { craftedAccessoryEarnedBy } from './craft-recipes.config';
 
 /** Original, code-authored pixel art. '.' is transparent; no CDN deployment needed. */
@@ -868,6 +869,54 @@ const CRAFTED_ACCESSORIES: readonly AccessoryDefinition[] = [
     ], { earnedBy: craftedAccessoryEarnedBy('bloom_crown') }),
 ];
 
+// ── Colosseum Renown (doc 64 §17) ──
+/**
+ * The two worn looks Renown opens, drawn in code like the café's: the sash
+ * hangs like the bow tie, the laurel sits like the top hat. Each `earnedBy` is
+ * the milestone `RENOWN_MILESTONES` names. They join `ACCESSORIES` only while
+ * `BALANCE.colosseum.renownOpen` is on: the wardrobe lists every piece there,
+ * and until then nobody could earn these.
+ */
+export const RENOWN_ACCESSORIES: readonly AccessoryDefinition[] = [
+    {
+        // Violet edged in gold, slung from one shoulder to a fringe at the hip.
+        // Never red or blue, which say whose side is whose in the pit.
+        id: 'arena-sash', slot: 'neck', anchor: 'body', pivot: { x: 4.5, y: 0 },
+        unlock: 'earned', earnedBy: 'colosseum-sash',
+        placement: { offset: { x: 0, y: 0 }, rotation: 0, layer: 'front', hidden: false },
+        directions: NECK_DIRECTIONS,
+        frameRules: HIDE_PRONE,
+        pixels: [
+            '000......',
+            '02E20....',
+            '02EE20...',
+            '.02EE20..',
+            '..02EE20.',
+            '...02EE20',
+            '....02E20',
+            '....0E0E0',
+            '....00.00',
+        ],
+    },
+    {
+        // A low wreath of upright leaves with gold berries, tallest at the
+        // temples. Its pivot is a row above its foot, so it sits on the brow.
+        id: 'champion-laurel', slot: 'hat', anchor: 'head', pivot: { x: 5.5, y: 4 },
+        unlock: 'earned', earnedBy: 'colosseum-laurel',
+        placement: { offset: { x: 0, y: CAFE_HAT_Y }, rotation: 0, layer: 'front', hidden: false },
+        directions: CAFE_HAT_DIRECTIONS,
+        frameRules: HIDE_PRONE,
+        pixels: [
+            '.0.......0.',
+            '0D0.0.0.0D0',
+            '0DD0D0D0DD0',
+            '0CD2DCD2DC0',
+            '.0DCD2DCD0.',
+            '..0000000..',
+        ],
+    },
+];
+
 /** Art geometry belongs to each definition; renderer/depth tuning lives in BALANCE. */
 export const ACCESSORIES: readonly AccessoryDefinition[] = [
     {
@@ -1062,6 +1111,7 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     },
     ...WARES_ACCESSORIES,
     ...CRAFTED_ACCESSORIES,
+    ...(BALANCE.colosseum.renownOpen ? RENOWN_ACCESSORIES : []),
 ];
 
 /** Earned (or bought) pieces are worn only once owned (doc 45 §16.7); everything else is in every wardrobe. */

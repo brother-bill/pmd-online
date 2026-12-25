@@ -332,7 +332,7 @@ export class TradeLedgerService {
      * refusal puts it back too. `outTaken` is written once all have landed,
      * because the grants that follow may lift one of these stacks again.
      *
-     * With bag limits on (doc 104 §7) a put-back past the item's limit goes to
+     * With bag limits on (doc 104 §7) a put-back the bag has no slot for goes to
      * storage, where the bag's stack no longer tells that it happened. So each
      * is delivered under an id of its own, and a row with one has been refused.
      */

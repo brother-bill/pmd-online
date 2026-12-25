@@ -362,6 +362,8 @@
                 "items": "Items are real: your bag goes in and comes out like any other run.",
                 "picked": "If you chose Pit moves for a team member, its copy enters with those moves instead.",
                 "rest": "Every {{min}} to {{max}} floors there is a rest floor with no wild Pokémon, where Electivire teaches a move for {{cost}} Poké. Moves you can buy in one run: {{moves}}. The wild Pokémon it would have held wait on the next floor.",
+                "restock": "Past floor {{floors}} there is one restock in every {{floors}} floors: on one of the rest floors, Kangaskhan lets you fill each item back up to one stack from your storage and put items in, once.",
+                "resume": "If you save and leave, your Pit run keeps the bag it had. What is in your town bag stays in town when you resume.",
                 "mini_boss": "Every {{interval}} floors a mini boss guards the stairs, on a floor of its own. Each player gets {{poke}} Poké and an item for beating it."
             },
             "first_clear": {
@@ -2209,7 +2211,9 @@
                 "cafe-remix": "Complete a Remix run at Spinda's Café",
                 "wares": "Sold on the Wardrobe shelf at Sudowoodo Wares",
                 "craft": "Craft it under {{station}}, once a recipe scroll teaches you how",
-                "craft-story": "Craft it under {{station}}, once the story teaches you how"
+                "craft-story": "Craft it under {{station}}, once the story teaches you how",
+                "colosseum-sash": "Earn 40 Renown at Marowak's Colosseum",
+                "colosseum-laurel": "Earn 250 Renown at Marowak's Colosseum"
             },
             "knit-beanie": "Knit bobble hat",
             "feather-headband": "Feather headband",
@@ -2297,7 +2301,9 @@
                 "drag_touch": "Drag the picture to move it, or tap an arrow for one pixel.",
                 "drag_keys": "Drag the picture to move it, or press {{enter}} on it and use the arrow keys.",
                 "drag_pad": "Press {{confirm}} on the picture, then use the d-pad."
-            }
+            },
+            "arena-sash": "Arena Sash",
+            "champion-laurel": "Champion's Laurel"
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",
@@ -9049,6 +9055,17 @@
                 "town": "Usable",
                 "town_aria": "usable in town",
                 "held_by": "Held by {{name}}"
+            },
+            "limit": {
+                "stack": "{{max}} a stack",
+                "locked": "{{count}} locked: storage is full.",
+                "moved": {
+                    "title": "Extra items moved to storage",
+                    "intro": "Your bag is out of slots. These are in storage now:",
+                    "set-out": "Only one stack of each item goes into a dungeon. These are in storage now:",
+                    "row": "{{item}} ×{{count}}",
+                    "continue": "Continue"
+                }
             }
         },
         "shop": {
@@ -9258,7 +9275,8 @@
                 "bought": "Bought {{item}}!",
                 "bought_bundle": "Bought {{item}} ×{{count}}!",
                 "sold": "Sold {{item}} for {{price}} Poké.",
-                "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”"
+                "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”",
+                "to_storage": "Your bag is full, so {{count}} went to storage."
             },
             "buyback": {
                 "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"
@@ -13954,6 +13972,37 @@
                 "total": "Paid out",
                 "amount": "{{amount}} P",
                 "plus": "+{{amount}} P"
+            },
+            "renown": {
+                "title": "Renown",
+                "line": "Renown {{points}}. {{look}} at {{at}}.",
+                "lineAll": "Renown {{points}}.",
+                "lineUnreadable": "Your Renown can't be read.",
+                "gain": "+{{points}} Renown",
+                "opened": "New: {{look}}",
+                "said": "{{line}}.",
+                "about": "Every bout you win earns Renown: {{first}} for bout 1, rising to {{last}} for bout {{bout}}, and {{final}} for the Final. Nothing takes it away, and each look it opens is yours for good.",
+                "unreadable": "Your Renown can't be read, so nothing is added to it and no choice can be changed. Nothing was erased; ask for help if this keeps happening.",
+                "open": "Open",
+                "needs": "Opens at {{at}} Renown",
+                "flags": "Flag colors",
+                "flagsText": "Pick the color of the flags around your arena.",
+                "color": {
+                    "painted": "As painted",
+                    "gold": "Gold",
+                    "green": "Green",
+                    "violet": "Violet",
+                    "teal": "Teal"
+                },
+                "fans": "Your starter's fans",
+                "fansText": "A block of your starter's species fills the front seats of your arena.",
+                "fansOn": "Fans: on",
+                "fansOff": "Fans: off",
+                "sashText": "A necklace piece, worn wherever your Pokémon goes.",
+                "laurelText": "A hat, worn wherever your Pokémon goes.",
+                "wear": "Put it on in the Wardrobe.",
+                "later": "A change to your arena shows at your next bout or visit.",
+                "failed": "That choice couldn't be saved. Please try again."
             }
         },
         "loading": {
@@ -19533,6 +19582,34 @@
                 "note": "Homes open to everyone take turns, one a week. The road sign by your home is where you open your door.",
                 "list": "Guildmates' open homes",
                 "changed": "Changed since your last visit"
+            },
+            "lamps": {
+                "heading": "This week's lamps",
+                "count": "{{lit}} of {{size}} lit. A new row goes up on Monday.",
+                "unlit": "Not lit",
+                "you": "You",
+                "past-member": "A past member",
+                "deed": {
+                    "board": "a board job",
+                    "rescue": "a rescue",
+                    "raid": "the raid"
+                },
+                "full": "Every lamp is lit this week!",
+                "yours-lit": "Your lamp is lit. Thank you!",
+                "lit-elsewhere": "You already lit a lamp this week, in another Guild.",
+                "pennant-next": "When the last one is lit, {{boss}}'s pennant goes up under your banner, for good.",
+                "pennant-up": "{{boss}}'s pennant is up under your banner.",
+                "pennant-had": "{{boss}}'s pennant already hangs under your banner.",
+                "how": {
+                    "heading": "Light one yourself",
+                    "board": "Turn in one job from the daily board",
+                    "rescue": "Answer one SOS from the rescue board",
+                    "raid": "Clear this week's raid",
+                    "note": "Any one of these lights your lamp. Each member lights one a week."
+                },
+                "none-alone": "A row of lamps takes two or more. Invite a friend, and yours goes up on the next Monday.",
+                "none-yet": "Your Guild's lamps go up on Monday.",
+                "pennants": "Pennants"
             }
         },
         "playerStories": {
@@ -20298,6 +20375,31 @@
                 "teach": "Teach it: {{cost}} Poké",
                 "other": "Choose another move"
             }
+        },
+        "pit-restock": {
+            "title": "Kangaskhan's Restock",
+            "lede": "Fill each item up to one stack, store what you like, then confirm once. Until then nothing moves, and closing this keeps the restock for later.",
+            "used": "You already restocked here. There is one restock in every {{floors}} floors.",
+            "continue": "Continue",
+            "stored": "{{count}} in storage",
+            "held": "{{count}} in your bag",
+            "taking": "Taking {{count}}",
+            "storing": "Storing {{count}}",
+            "fills": "Fills up to {{max}}",
+            "no-slot": "No free slot",
+            "full-stack": "You have a full stack",
+            "one-stack": "A restock fills an item up to one stack: {{max}}.",
+            "no-more": "That is all there is.",
+            "storage-full": "Storage is full",
+            "found-here": "Picked up on this floor, so it stays in your bag",
+            "fill": "Take as many as fit: {{count}}",
+            "none": "Take none",
+            "fill-store": "Store as many as fit: {{count}}",
+            "none-store": "Store none",
+            "slots": "Free bag slots: {{free}} of {{cap}}",
+            "bag-over": "Free slots your bag still needs: {{count}}. Store more or take less.",
+            "storage-over": "Storage has no room for all of this. Store less or take more.",
+            "confirm": "Confirm"
         }
     },
     "species": {
@@ -21278,7 +21380,10 @@
                 "reinforcement-april-fools": "your taking too long",
                 "rest-floor": "A rest floor. No wild Pokémon come here, and no wind blows.",
                 "mini-boss": "{{name}} is guarding the stairs!",
-                "tutor-refused": "Electivire could not teach that move. Nothing was charged."
+                "tutor-refused": "Electivire could not teach that move. Nothing was charged.",
+                "restocked": "Items taken from your storage: {{count}}.",
+                "restock-stored": "Items put into your storage: {{count}}.",
+                "restock-failed": "The restock did not go through. Your storage and your bag are as they were. Talk to Kangaskhan to try again."
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
@@ -21351,7 +21456,13 @@
                 "move-wait-left": "Still waiting for {{name}} to choose a move. If they stay away, the choice closes in {{seconds}}s.",
                 "move-wait-left-self": "Your party is waiting for you to choose a move. With no input, the choice closes in {{seconds}}s. Press or tap anything to keep it open.",
                 "move-wait-closed": "{{name}} was away too long, so their choice closed by itself. Nothing was spent, and their moves stay the same.",
-                "move-wait-closed-self": "You were away too long, so your choice closed by itself. Nothing was spent, and your moves stay the same."
+                "move-wait-closed-self": "You were away too long, so your choice closed by itself. Nothing was spent, and your moves stay the same.",
+                "restock-wait": "Waiting for {{name}} to finish restocking.",
+                "restock-wait-self": "Your party is waiting for you to finish restocking.",
+                "restock-wait-left": "Still waiting for {{name}} to finish restocking. If they stay away, their restock closes in {{seconds}}s.",
+                "restock-wait-left-self": "Your party is waiting for you to finish restocking. With no input, the restock closes in {{seconds}}s. Press or tap anything to keep it open.",
+                "restock-wait-closed": "{{name}} was away too long, so their restock closed by itself. Nothing was moved.",
+                "restock-wait-closed-self": "You were away too long, so your restock closed by itself. Nothing was moved."
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",

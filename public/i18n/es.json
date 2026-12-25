@@ -360,6 +360,8 @@
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición.",
                 "picked": "Si elegiste movimientos del Pozo para un miembro del equipo, su copia entra con esos movimientos.",
                 "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
+                "restock": "Pasado el piso {{floors}} hay un reabastecimiento cada {{floors}} pisos: en uno de los pisos de descanso, Kangaskhan te deja rellenar cada objeto hasta una pila desde tu almacén y guardar otros, una sola vez.",
+                "resume": "Si guardas y sales, tu expedición del Pozo conserva la bolsa que llevaba. Lo que haya en tu bolsa del pueblo se queda en el pueblo al continuar.",
                 "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras en un piso propio. Cada jugador recibe {{poke}} Poké y un objeto por vencerlo."
             },
             "first_clear": {
@@ -939,7 +941,9 @@
                 "cafe-remix": "Completa una temporada Remix en el Café de Spinda",
                 "wares": "Se vende en el estante de Vestuario del Bazar de Sudowoodo",
                 "craft": "Se fabrica en: {{station}}. Lo enseña un pergamino de receta",
-                "craft-story": "Se fabrica en: {{station}}. Lo enseña la historia"
+                "craft-story": "Se fabrica en: {{station}}. Lo enseña la historia",
+                "colosseum-sash": "Consigue 40 de Renombre en el Coliseo de Marowak",
+                "colosseum-laurel": "Consigue 250 de Renombre en el Coliseo de Marowak"
             },
             "knit-beanie": "Gorro de punto con pompón",
             "feather-headband": "Diadema de pluma",
@@ -1027,7 +1031,9 @@
                 "drag_touch": "Arrastra la imagen para moverlo, o toca una flecha para un píxel.",
                 "drag_keys": "Arrastra la imagen para moverlo, o pulsa {{enter}} en ella y usa las flechas.",
                 "drag_pad": "Pulsa {{confirm}} en la imagen y usa la cruceta."
-            }
+            },
+            "arena-sash": "Banda de la Arena",
+            "champion-laurel": "Laurel de Campeón"
         },
         "bazaar": {
             "purse": "Tienes {{money}} Poké.",
@@ -7200,6 +7206,17 @@
                 "town": "Usable",
                 "town_aria": "se puede usar en el pueblo",
                 "held_by": "Lo lleva {{name}}"
+            },
+            "limit": {
+                "stack": "{{max}} por pila",
+                "locked": "Bloqueados por almacén lleno: {{count}}.",
+                "moved": {
+                    "title": "Objetos de más, al almacén",
+                    "intro": "A tu bolsa no le quedan huecos. Esto ya está en el almacén:",
+                    "set-out": "A una mazmorra solo entra una pila de cada objeto. Esto ya está en el almacén:",
+                    "row": "{{item}} ×{{count}}",
+                    "continue": "Continuar"
+                }
             }
         },
         "shop": {
@@ -7409,7 +7426,8 @@
                 "bought": "¡Has comprado: {{item}}!",
                 "bought_bundle": "¡Has comprado: {{item}} ×{{count}}!",
                 "sold": "Has vendido: {{item}} por {{price}} Pokés.",
-                "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a tus manos por {{price}} Pokés.»"
+                "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a tus manos por {{price}} Pokés.»",
+                "to_storage": "Tu bolsa está llena. Al almacén: {{count}}."
             },
             "buyback": {
                 "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
@@ -12069,6 +12087,37 @@
                 "total": "Total pagado",
                 "amount": "{{amount}} P",
                 "plus": "+{{amount}} P"
+            },
+            "renown": {
+                "title": "Renombre",
+                "line": "Renombre: {{points}}. {{look}} con {{at}}.",
+                "lineAll": "Renombre: {{points}}.",
+                "lineUnreadable": "No se puede leer tu Renombre.",
+                "gain": "+{{points}} de Renombre",
+                "opened": "Nuevo: {{look}}",
+                "said": "{{line}}.",
+                "about": "Cada combate que ganas da Renombre: {{first}} por el combate 1, hasta {{last}} por el combate {{bout}}, y {{final}} por la Final. Nada te lo quita, y cada aspecto que desbloquea es tuyo para siempre.",
+                "unreadable": "No se puede leer tu Renombre, así que no se le suma nada ni se puede cambiar ninguna elección. No se ha borrado nada; pide ayuda si sigue pasando.",
+                "open": "Desbloqueado",
+                "needs": "Se desbloquea con {{at}} de Renombre",
+                "flags": "Colores de las banderas",
+                "flagsText": "Elige el color de las banderas que rodean tu arena.",
+                "color": {
+                    "painted": "Como están pintadas",
+                    "gold": "Dorado",
+                    "green": "Verde",
+                    "violet": "Violeta",
+                    "teal": "Verde azulado"
+                },
+                "fans": "La afición de tu inicial",
+                "fansText": "Un grupo de la especie de tu inicial llena los asientos delanteros de tu arena.",
+                "fansOn": "Afición: sí",
+                "fansOff": "Afición: no",
+                "sashText": "Un accesorio de cuello que tu Pokémon lleva a todas partes.",
+                "laurelText": "Un sombrero que tu Pokémon lleva a todas partes.",
+                "wear": "Póntelo en el Vestuario.",
+                "later": "Los cambios de tu arena se ven en tu próximo combate o visita.",
+                "failed": "No se pudo guardar esa elección. Inténtalo de nuevo."
             }
         },
         "loading": {
@@ -18169,6 +18218,34 @@
                 "note": "Las casas abiertas a todos se turnan, una por semana. Tu puerta se abre en el poste del camino, junto a tu casa.",
                 "list": "Casas abiertas del Gremio",
                 "changed": "Ha cambiado desde tu última visita"
+            },
+            "lamps": {
+                "heading": "Los faroles de la semana",
+                "count": "{{lit}} de {{size}} encendidos. El lunes se cuelga una fila nueva.",
+                "unlit": "Sin encender",
+                "you": "Tú",
+                "past-member": "Antiguo miembro",
+                "deed": {
+                    "board": "un trabajo del tablón",
+                    "rescue": "un rescate",
+                    "raid": "la incursión"
+                },
+                "full": "¡Esta semana están todos encendidos!",
+                "yours-lit": "Tu farol está encendido. ¡Gracias!",
+                "lit-elsewhere": "Esta semana ya encendiste un farol, en otro Gremio.",
+                "pennant-next": "Cuando se encienda el último, el banderín de {{boss}} se colgará bajo vuestro estandarte, para siempre.",
+                "pennant-up": "El banderín de {{boss}} ya cuelga bajo vuestro estandarte.",
+                "pennant-had": "El banderín de {{boss}} ya colgaba bajo vuestro estandarte.",
+                "how": {
+                    "heading": "Enciende uno",
+                    "board": "Entrega un trabajo del tablón diario",
+                    "rescue": "Responde a un SOS del tablón de rescates",
+                    "raid": "Supera la incursión de esta semana",
+                    "note": "Con una sola de estas cosas se enciende tu farol. Cada miembro enciende uno por semana."
+                },
+                "none-alone": "Para una fila de faroles hacen falta al menos dos. Invita a un amigo y la vuestra se colgará el lunes siguiente.",
+                "none-yet": "Los faroles de tu Gremio se cuelgan el lunes.",
+                "pennants": "Banderines"
             }
         },
         "playerStories": {
@@ -18934,6 +19011,31 @@
                 "teach": "Enseñarlo: {{cost}} Poké",
                 "other": "Elegir otro movimiento"
             }
+        },
+        "pit-restock": {
+            "title": "Reabastecimiento de Kangaskhan",
+            "lede": "Llena cada objeto hasta una pila, guarda lo que quieras y confirma una sola vez. Hasta entonces nada se mueve, y si cierras, el reabastecimiento sigue disponible.",
+            "used": "Ya te has reabastecido aquí. Hay un reabastecimiento cada {{floors}} pisos.",
+            "continue": "Continuar",
+            "stored": "{{count}} en el almacén",
+            "held": "{{count}} en tu bolsa",
+            "taking": "Te llevas {{count}}",
+            "storing": "Guardas {{count}}",
+            "fills": "Se llena hasta {{max}}",
+            "no-slot": "Sin huecos libres",
+            "full-stack": "Ya tienes una pila llena",
+            "one-stack": "Un reabastecimiento llena cada objeto hasta una pila: {{max}}.",
+            "no-more": "No hay más.",
+            "storage-full": "El almacén está lleno",
+            "found-here": "Recogido en este piso: se queda en tu bolsa",
+            "fill": "Llevar todos los que quepan: {{count}}",
+            "none": "No llevar ninguno",
+            "fill-store": "Guardar todos los que quepan: {{count}}",
+            "none-store": "No guardar ninguno",
+            "slots": "Huecos libres en la bolsa: {{free}} de {{cap}}",
+            "bag-over": "Huecos que le faltan a tu bolsa: {{count}}. Guarda más o llévate menos.",
+            "storage-over": "En el almacén no cabe tanto. Guarda menos o llévate más.",
+            "confirm": "Confirmar"
         }
     },
     "species": {
@@ -19894,7 +19996,7 @@
         "content": "Contenido del diálogo"
     },
     "list_nav": {
-        "page": "Page {{page}} / {{pages}}",
+        "page": "Página {{page}} / {{pages}}",
         "page_announce": "Page {{page}} of {{pages}}",
         "description": "Page {{page}} of {{pages}}, {{total}} entries",
         "prev_page": "Previous page",
@@ -20711,7 +20813,10 @@
                 "reinforcement-april-fools": "estas tardando demasiado",
                 "rest-floor": "Un piso de descanso. Aquí no llegan Pokémon salvajes ni sopla el viento.",
                 "mini-boss": "¡{{name}} vigila las escaleras!",
-                "tutor-refused": "Electivire no ha podido enseñar ese movimiento. No se ha cobrado nada."
+                "tutor-refused": "Electivire no ha podido enseñar ese movimiento. No se ha cobrado nada.",
+                "restocked": "Objetos sacados de tu almacén: {{count}}.",
+                "restock-stored": "Objetos guardados en tu almacén: {{count}}.",
+                "restock-failed": "No se ha podido completar el reabastecimiento. Tu almacén y tu bolsa están como estaban. Habla con Kangaskhan para volver a intentarlo."
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
@@ -20784,7 +20889,13 @@
                 "move-wait-left": "Aún esperando a que {{name}} elija un movimiento. Si sigue sin responder, la elección se cerrará en {{seconds}} s.",
                 "move-wait-left-self": "Tu grupo está esperando a que elijas un movimiento. Si no haces nada, la elección se cerrará en {{seconds}} s. Pulsa o toca cualquier cosa para mantenerla abierta.",
                 "move-wait-closed": "{{name}} estuvo ausente demasiado tiempo y su elección se cerró sola. No se gastó nada y sus movimientos siguen igual.",
-                "move-wait-closed-self": "Estuviste ausente demasiado tiempo y tu elección se cerró sola. No se gastó nada y tus movimientos siguen igual."
+                "move-wait-closed-self": "Estuviste ausente demasiado tiempo y tu elección se cerró sola. No se gastó nada y tus movimientos siguen igual.",
+                "restock-wait": "Esperando a que {{name}} termine de reabastecerse.",
+                "restock-wait-self": "Tu grupo está esperando a que termines de reabastecerte.",
+                "restock-wait-left": "Aún esperando a que {{name}} termine de reabastecerse. Si sigue sin responder, su reabastecimiento se cerrará en {{seconds}} s.",
+                "restock-wait-left-self": "Tu grupo está esperando a que termines de reabastecerte. Si no haces nada, el reabastecimiento se cerrará en {{seconds}} s. Pulsa o toca cualquier cosa para mantenerlo abierto.",
+                "restock-wait-closed": "{{name}} estuvo ausente demasiado tiempo y su reabastecimiento se cerró solo. No se movió nada.",
+                "restock-wait-closed-self": "Estuviste ausente demasiado tiempo y tu reabastecimiento se cerró solo. No se movió nada."
             },
             "exp": {
                 "gained": "¡{{name}} ganó {{amount}} puntos de Exp.!",

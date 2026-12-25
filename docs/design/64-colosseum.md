@@ -40,7 +40,7 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 Three of them change this design: fights start at 1× (§2.4, built
 2026-12-24), control is open from turn 1 in every bout (§2.2, built
 2026-12-23), and `opponentLevelGap` is tuned again (done 2026-12-23, §9.7, and
-2026-12-24, §9.8 to §9.10).
+2026-12-24 and 2026-12-25, §9.8 to §9.11).
 Each ticket updates the section it changes.
 
 ### The starter pick (2026-10-30)
@@ -264,14 +264,14 @@ What follows from them, decided by this run (each is in its section):
 | Bout | Ladder row (today) | Title | Army | Opponent (cap) | Army level | Opponent level (army + gap) | Pit (tiles) | Prize (Poké) |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 1 | Opening Bell | 1 | 1 | 12 | 13 (+1) | 12 × 8 | 100 |
-| 2 | 3 | — | 2 | 2 | 16 | 17 (+1) | 12 × 8 | 200 |
+| 2 | 3 | — | 2 | 2 | 16 | 16 (+0) | 12 × 8 | 200 |
 | 3 | 4 | — | 3 | 3 | 20 | 23 (+3) | 14 × 8 | 350 |
 | 4 | 6 | Main Card | 4 | 4 | 25 | 30 (+5) | 14 × 10 | 550 |
 | 5 | 7 | Co-Main | 5 | 5 | 30 | 44 (+14) | 16 × 10 | 800 |
 | F | 9 | **The Final** | **6** | **6** | 36 | 42 (+6) | **16 × 10** | **1,500** (the bonus) |
 
 (Army levels as re-tuned on 2026-10-30, §9.5; gaps as re-tuned on
-2026-12-24, §9.10, where §9.9 had +1, +1, +4, +5, +13 and +5. #3137 had the army
+2026-12-25, §9.11, where §9.10 had +1 at bout 2. #3137 had the army
 at 16, 19, 22, 27, 31, 36 against the bank's own levels moved by a shift,
 which put a Lv 16 starter against a Lv 9 opener, §9.4; the draft had the
 army at the band's midpoint, 11, 16, 20, 26, 30, 36, and no shift.)
@@ -1722,30 +1722,35 @@ run.
 - **The Final is at +6, not +5.** Both pass. +6 is the smaller drop from
   bout 5's +14, and makes the Final the biggest step (11.0pp).
 
-### §9.11 Checked again after eight moves changed (2026-12-25)
+### §9.11 Re-tuned after multi-hit strikes counted once (2026-12-25)
 
-#7910 gave eight moves what Explorers of Sky has (doc 83 §3.18), and the
-bank was rebuilt with them (§11.6). Two of the eight do something new in the
-pit: Rapid Spin frees its user, and Feint goes through Protect. No item can
-move there, so Thief, Covet, Knock Off, Bug Bite and Pluck are the hits they
-were. Ten of the 110 rows moved, most by a point or two.
+Double Hit, Double Kick and the other moves that always strike two or three
+times lost half or two thirds of their damage (doc 83 §3.1), so the bank was
+rebuilt (§11.6). On it, §9.10's gaps missed one target: `steady` won bout 3
+more often than bout 2.
 
-**`opponentLevelGap` stays as §9.10 left it.** `COLOSSEUM_ORACLE_RUNS=0 pnpm
-sim:colosseum runs --check` passes every target. `steady` nets 735 Poké a run
-(781 in §9.10). The oracle was not run.
+| Knob | Was | Now |
+|---|---|---|
+| `opponentLevelGap` | +1, +1, +3, +5, +14, +6 | **+1, 0, +3, +5, +14, +6** |
+
+The card now reads Lv 12 against Lv 13, 16 against 16, 20 against 23, 25
+against 30, 30 against 44, and 36 against 42.
+
+**Runs**: `steady`'s win share of the bouts it played, all on the new bank.
 
 | Gaps | Runs | 1 | 2 | 3 | 4 | 5 | F | Final reach | Champion |
 |---|---|---|---|---|---|---|---|---|---|
-| **kept: +1, +1, +3, +5, +14, +6** | 2,000 | 68.9% | 64.8% | 64.6% | 60.4% | 54.5% | 40.0% | 37.6% | 15.0% |
-| the same | 8,000 | 69.7% | 65.3% | 66.5% | 60.5% | 52.0% | 39.7% | 38.4% | 15.2% |
-| +1, +1, +4, +5, +14, +5 | 8,000 | 69.7% | 65.3% | 60.2% | 60.6% | 52.1% | 43.3% | 36.3% | 15.7% |
-| +1, +1, +4, +6, +14, +5 | 8,000 | 69.7% | 65.3% | 60.2% | 55.6% | 52.6% | 43.8% | **34.9%** | 15.3% |
-| +1, +1, +4, +6, +13, +5 | 8,000 | 69.7% | 65.3% | 60.2% | 55.6% | **58.1%** | 43.3% | 36.3% | 15.7% |
+| §9.10's | 2,000 | 67.7% | 60.7% | **65.3%** | 61.1% | 52.3% | 46.8% | 36.1% | 16.9% |
+| **§9.11** | 2,000 | 67.7% | 66.5% | 65.4% | 60.4% | 51.5% | 46.9% | 37.5% | 17.6% |
+| **§9.11** | 8,000 | 67.2% | 66.7% | 65.4% | 60.3% | 52.8% | 44.5% | 37.8% | 16.8% |
 
-- **Two margins are thin.** The Final is won in 15.0% of runs, where 15% is
-  the floor, and over 8,000 runs bout 3 is 1.2pp easier than bout 2 (2pp
-  allowed). The third row only moves that to bouts 3 and 4, and the last two
-  miss a target (in bold).
+`COLOSSEUM_ORACLE_RUNS=0 pnpm sim:colosseum runs --check` passes every
+target on it. `steady` nets 834 Poké a run (794 with §9.10's gaps). The oracle
+was not run.
+
+- **Bout 2 was made easier, not bout 3 harder.** At +4, and at +4 with bout
+  4 at +6, too few runs reach the Final (34.4% and 32.9%, 35% wanted).
+- **Bouts 1 and 2 are nearly even**: 0.5pp apart over 8,000 runs.
 
 ---
 
@@ -2560,12 +2565,14 @@ that a bank ships for it.
   cards 98.5% repeat-free (never more than one repeat), army cards 100%.
   `bank.vc6614ebc.json` is gone; a live army run whose card no longer re-deals
   the same is called off on its next entry, as below. The opponents' levels
-  were tuned again on it (§9.10). On 2026-12-25 eight moves changed (#7910,
-  doc 83 §3.18). The probe fields none of them, so `simVersion` did not move,
-  but some of the bank's fights did, so it was rebuilt under the same name
-  with `--shards 3`: 110 rows, 86608 sims, 330 candidates; exhibition cards
-  98.9% repeat-free (never more than one repeat), army cards 100%. The levels
-  passed the check on it unchanged (§9.11).
+  were tuned again on it (§9.10). On 2026-12-25 moves that always strike two
+  or three times stopped counting every strike twice or three times over (doc
+  83 §3.1). The probe fields none of them, so `simVersion` did not move, but
+  23 of the bank's 110 rows had a fighter with one (Double Hit and Double Kick
+  mostly). It was rebuilt under the same name with `--shards 3`: 110 rows,
+  85872 sims, 326 candidates; exhibition cards 98.2% repeat-free (never more
+  than one repeat), army cards 100%. The levels were tuned again on it
+  (§9.11).
 - It was `c6614ebc` before that (2026-12-21). Two changes share it. Static, Poison
   Point and Flame Body answer a physical hit only, on every body (owner
   2026-12-21, option B on #7240): a special move never sets them off, at any
@@ -2975,7 +2982,7 @@ teamCap: 6,                            // v2.1: 6v6 at most
 armyCap: [1, 2, 3, 4, 5, 6],           // was [3, 6, 9, 13, 17, 21, 25, 30]
 opponentCap: [1, 2, 3, 4, 5, 6],       // v2.1: N v N
 armyLevel: [12, 16, 20, 25, 30, 36],   // 2026-10-30 (§9.5); #3137 had 16–36, the draft the band midpoints 11–36
-opponentLevelGap: [1, 1, 3, 5, 14, 6],      // 2026-12-24 on the ff55c1c2 bank (§9.10); earlier that day [1, 1, 4, 5, 13, 5] on the bank rebuilt for room moves (§9.9) and [1, 0, 2, 6, 10, 4] (§9.8); 2026-12-23 had [1, 1, 3, 6, 11, 6] (§9.7); 2026-10-31 had [-2, 2, 5, 2, 9, 2] (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
+opponentLevelGap: [1, 0, 3, 5, 14, 6],      // 2026-12-25 on the bank rebuilt for multi-hit moves (§9.11); 2026-12-24 had [1, 1, 3, 5, 14, 6] (§9.10), and earlier that day [1, 1, 4, 5, 13, 5] on the bank rebuilt for room moves (§9.9) and [1, 0, 2, 6, 10, 4] (§9.8); 2026-12-23 had [1, 1, 3, 6, 11, 6] (§9.7); 2026-10-31 had [-2, 2, 5, 2, 9, 2] (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
 pits: [[12, 8], [12, 8], [14, 8], [14, 10], [16, 10], [16, 10]],
 armyStallBefore: [2, 4],               // before bouts 3 and 5
 // draftOffers, draftPicks, draftMinTypes: deleted (v2.1, one random starter)
@@ -2987,9 +2994,9 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
-opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'bee14a2c' }, // the opponents the gaps were last checked on (§13.2)
+opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'ddc181b6' }, // the opponents the gaps were last checked on (§13.2)
 ownPokemonOpen: true, ownPerRun: 1, ownSizeBelow: { small: 340, mid: 470 }, // 2026-12-24, your own Pokémon (§15); switched on the same day (§15.10)
-// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.10)
+// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.11)
 ```
 
 **Removed** by recalibration (#3137), with the v1 code that read them (the
@@ -3075,8 +3082,9 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | ~~median run length~~ | ~~8–12 minutes at 3×~~ reported, not checked: the bouts' own time is measured, the menus' is an assumption (30 s a bout) |
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
-Last measured on 2026-12-25 (§9.11), on `simVersion ff55c1c2` and bank
-`bee14a2c`: every target passes, so `runs --check` exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
+Last measured on 2026-12-25 (§9.11), on `simVersion ff55c1c2`, after
+`opponentLevelGap` was re-tuned: every target passes, so `runs --check`
+exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
 starter rules move.
 
 **After rebuilding the bank** (2026-12-24, finding 5 of the
@@ -3348,10 +3356,10 @@ on earns `owner` 296.0 and `ownerMax` 957.7, against 54.4 and 107.1.
 target passes. `owner` reaches the Final in 34.6% of runs, wins it in 14.4%
 and nets 685; `ownerMax` 98.9%, 79.8% and 3,545. A minute, playing on earns
 `owner` 245.7 and `ownerMax` 1,002.3, against 44.7 and 107.1.
-**And on 2026-12-25, on bank `bee14a2c`** with the same gaps (§9.11): every
-target passes. `owner` reaches the Final in 36.0% of runs, wins it in 11.8%
-and nets 613; `ownerMax` 98.9%, 78.0% and 3,454. A minute, playing on earns
-`owner` 218.6 and `ownerMax` 976.4, against 45.3 and 107.2.
+**And on bank `ddc181b6`** (2026-12-25) with §9.11's gaps (+1, 0, +3, +5, +14,
++6): every target passes. `owner` reaches the Final in 36.1% of runs, wins it
+in 14.0% and nets 687; `ownerMax` 98.8%, 77.8% and 3,442. A minute, playing on
+earns `owner` 245.4 and `ownerMax` 976.5, against 48.7 and 106.3.
 The table above and the notes below are the first measurement's.
 
 - **The farm check passes, by about six times for `owner` and nine for
@@ -3976,8 +3984,8 @@ A hundred letters put into the Bouts column left the table's width as it was.
 ## §17 Renown
 
 _Planned 2026-12-22 for #6471 by fleet job 11247, after the owner unfroze it
-that day ("unfrozen, go ahead. Plan it"). The core is built and switched off
-(§17.7); nothing shows yet. §17.2 holds
+that day ("unfrozen, go ahead. Plan it"). The core (§17.7), the arena's looks
+(§17.8) and the screen (§17.9) are built and switched off, so nothing shows yet. §17.2 holds
 the owner's questions; the rest is written to the recommended answers, and an
 answer that differs wins over the text. §16 is kept for the Daily Card
 (#6469), written on a branch of its own._
@@ -4059,7 +4067,8 @@ Decided by this plan, given the recommended answers:
   between the two writes. Each visit to the arena therefore grants again
   whatever the points say is owed; `grantMilestone` writes nothing when the
   piece is already owned.
-- **The flags** are the koi flags on the north rim only. The gate banners and
+- **The flags** are the koi flags on the north rim, and four more on the
+  pit's north wall once the look is open (§17.8). The gate banners and
   the start lines keep Red and Blue, because they say whose side is whose.
   The 3D view reads each prop's tint from the 2D scene, so it follows.
 - **The fans** are the species, in the coat, of the first Pokémon in the
@@ -4150,6 +4159,50 @@ built.
 - A choice shows only while its look is open, and with the switch off every
   signal says 0 and closed.
 
+### §17.8 As built: the arena (2026-12-25)
+
+- `scenes/colosseum-renown-looks.ts` holds the two rules: a flag's tint, and
+  who the fans are. `ColosseumScene.placeProps` and `castCrowd` ask
+  `ColosseumRenownService`, so a closed look or the switch being off leaves
+  the arena as it was. The 3D view needed no edit.
+- The fans are eight seats side by side in the north stand's front tier, as
+  near its middle as they fit. Where a legend or an aisle breaks every row of
+  eight, the block sits across an aisle. They take nothing from the
+  bout's seed, so everybody else, the legends included, sits where they sat.
+- A new run's starter re-seats the stands even when it meets the same
+  opponent. A run that is over has no fans at the next casting.
+- **Four more of the same flags stand on the pit's north wall** once the look
+  is open, in the chosen color (`renownWallFlags`): one at the foot of the
+  stair either side of the gong, and one on each end of the wall. The owner
+  chose this on 2026-12-25, because the camera leaves the rim out of the
+  picture: in 2D on a 16:9 screen the rim is 4 to 7 tiles above the top of the
+  view, and in 3D only the Final's pit shows any of it. A player who has not
+  opened the look has no flag on the wall.
+- The wall flags are in full view between bouts, while placing, and through a
+  bout in the small pit. While the Final is fought, the top bar covers their
+  upper half.
+
+Pictures (`previews/renown-arena/`): [the wall in the five colors, 2D over
+3D](previews/renown-arena/flag-colors.png), gold flags and a Vibrava's fans in
+the small pit in [2D](previews/renown-arena/small-pit-2d.png) and
+[3D](previews/renown-arena/small-pit-3d.png), and [violet flags and a shiny
+Quilava's fans in the Final's pit](previews/renown-arena/final-3d.png).
+
+### §17.9 As built: the screen (2026-12-25)
+
+- The start panel's line and Renown button sit between the Daily Card and
+  Marowak's line. A record that cannot be read says so in the line's place.
+- The Final's result is the Champion screen, so that is where its "+10
+  Renown" and "New: Champion's Laurel" go, under the payout.
+- The dialog opens with the focus on the flag color in use, or on Close while
+  the flags are closed. The buttons of a closed look are drawn and disabled,
+  so the player sees what is coming. A choice that could not be saved says so.
+- The two worn pieces go by their wardrobe names (`story.wardrobe.arena-sash`,
+  `story.wardrobe.champion-laurel`), and every string of the feature is in,
+  the wardrobe's four rows included.
+- Pictures: `docs/design/previews/colosseum-renown/`, taken with the switch
+  turned on in the served build only.
+
 ---
 
 ## Open items
@@ -4179,7 +4232,8 @@ Checked against the code on 2026-12-12. The #3120 children are built
   (§15.7–§15.10).
 - #6471 **Renown**, cosmetics only, never power (§14 call 5, v1
   §1.5). Unfrozen by the owner and designed 2026-12-22 (§17); the
-  owner approved every recommended answer in §17.2 that day.
+  owner approved every recommended answer in §17.2 that day. The arena
+  looks are built (§17.8).
 - none (dropped, #6472) **Watching a party member's run** (§8 M2). The owner
   said no on 2026-12-22: no player asked for it, and the Colosseum gets polish
   first.

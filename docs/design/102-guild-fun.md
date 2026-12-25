@@ -158,6 +158,22 @@ one gets no lamps, only a line about inviting a friend.
 **Size:** L. **Server:** yes, to count the lamps and keep finished weeks.
 **Migration:** yes, one table with a row for each guild and week.
 
+**As built (game half, 2026-12-25; [pictures](previews/guild-lamps/README.md)):**
+
+- The lamps are the first thing under the Guild's name on its own card: who
+  lit each one and with what, then how to light yours. A dark lamp says only
+  "Not lit". The list of ways goes once your lamp is lit or the row is full.
+- Only members see the lamps. The pennants are on every Guild's card, each
+  with its boss's name.
+- In the hall the lamps hang from the beam over the Guild Roll, and the
+  pennants on two cords of six under the banner. They are scenery: the banner
+  opens the card, which says it all in words.
+- The card names the boss whose pennant this week is for. When that pennant
+  already hangs there from an earlier rotation, the card says so.
+- A lamp lit by somebody who has left stays lit, as "A past member".
+- A Guild of one reads that a row takes two. A Guild founded during the week
+  reads that its lamps go up on Monday.
+
 ### 3. A Guild channel, and who is around
 
 ![Sketch: the chat box with a fourth channel, Guild, and the roster saying where each member is](102-guild-fun/3-chat.png)
@@ -299,7 +315,7 @@ no, as long as a page is worked out from what is already stored.
 The owner approved all of these on 2026-12-24.
 
 - #7803 done (idea 1): the Guild's corner in the hall.
-- #7806, #7807 (idea 2; one migration): five lamps a week.
+- #7806, #7807 (idea 2; one migration): five lamps a week. The game half is built. It shows nothing until api-time sends `lamps` and `pennants`. `guild-lamps.contract.ts` goes when this app's `libs/pmd-shared` pin reaches `37c743e`.
 - #7813, #7808 (idea 3; after Friends chat, #7144): a Guild channel, and who is around.
 - #7804, #7805 (idea 4): guildmates' calls for help first.
 - #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town.

@@ -32,6 +32,7 @@ import {
     decidingPeers,
     isAtStairs,
     isDeciding,
+    isRestocking,
     isDowned,
     isEnemyDefeated,
     isSparring,
@@ -282,14 +283,17 @@ export class FloorHost {
     private orderExitWord(
         state: FloorSimState,
         from: string,
-        { deciding, note, leave }: Extract<FloorIntent, { kind: 'stairsWait' }>,
+        { deciding, restock = false, note, leave }: Extract<FloorIntent, { kind: 'stairsWait' }>,
     ): FloorEvent[] {
         const events: FloorEvent[] = [];
         const about = { kind: 'peerAtStairs', peerId: from, waiting: isAtStairs(state, from) } as const;
         // A note is news each time, but only from somebody the party waits for.
         const said = deciding && state.partyLeave?.go === false ? note : undefined;
-        if (deciding !== undefined && (deciding !== isDeciding(state, from) || said !== undefined)) {
-            events.push(this.emit({ ...about, deciding, ...(said !== undefined ? { note: said } : {}) }));
+        const known = deciding === isDeciding(state, from) && (deciding && restock) === isRestocking(state, from);
+        if (deciding !== undefined && (!known || said !== undefined)) {
+            events.push(this.emit({
+                ...about, deciding, ...(restock ? { restock } : {}), ...(said !== undefined ? { note: said } : {}),
+            }));
         }
         if (leave !== undefined && state.partyLeave?.from !== leave.from) {
             events.push(this.emit({ ...about, leave: { ...leave, go: false } }));
