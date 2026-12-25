@@ -71,6 +71,10 @@ function start(root: THREE.Object3D = room()) {
 }
 
 describe('decorating a room', () => {
+    it('keeps the windows\' beams out of the pass that darkens corners', () => {
+        expect(start().set().hiddenFromAo().map(({ name }) => name)).toContain('pack-room-sun');
+    });
+
     it('reads how the pack holds each piece up', () => {
         const { pack } = start();
         const of = (name: string) => pack.first.find(piece => piece.name === name)!;
