@@ -154,7 +154,7 @@ export class CampLook {
         private readonly look: CampBiome['look'] = campBiome('forest').look,
         terrain = 'forest',
     ) {
-        const air = (this.air = campAtmosphere(terrain));
+        const air = (this.air = look.air ?? campAtmosphere(terrain));
         const initial = campTimeBlend(CAMP_3D.look.defaultTime);
         this.rig = new StageLightRig(scene, campStageRows(look.times, air), {
             order: CAMP_TIMES,

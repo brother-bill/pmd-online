@@ -50,7 +50,9 @@ void main() {
 
 const f = (n: number): string => n.toFixed(3);
 const v2 = ([x, y]: readonly [number, number]): string => `vec2(${f(x)}, ${f(y)})`;
-const { detail, sunPath, reflect, shore } = CAMP_3D_WATER;
+const { caustics, detail, flecks, rings, sunPath, reflect, shore } = CAMP_3D_WATER;
+/** The most falls one body of water answers. */
+const FEET = 4;
 
 const FRAGMENT = /* glsl */ `
 #include <common>
@@ -90,6 +92,18 @@ vec2 detailGrad(vec2 p) {
     vec2 gb = vec2(vnoise(b + vec2(0.1, 0.0)) - nb, vnoise(b + vec2(0.0, 0.1)) - nb) * TURN;
     return ga * ${f(detail.strengths[0] * 10)} + gb * ${f(detail.strengths[1] * 10)};
 }
+uniform vec3 uFeet[${FEET}];
+/** Light bent by the surface onto the bed: a bright net that keeps folding. */
+float caustic(vec2 at) {
+    vec2 p = at * ${f(caustics.scale * 6.2832)};
+    vec2 i = p;
+    float t = uTime * ${f(caustics.speed)};
+    for (int n = 1; n < 4; n++) {
+        float s = t * (1.0 - 1.4 / float(n));
+        i = p + vec2(cos(s - i.x) + sin(s + i.y), sin(s - i.y) + cos(s + i.x));
+    }
+    return pow(abs(sin(i.x) * cos(i.y)), 6.0) + pow(abs(sin(i.x * 0.7 + i.y * 0.7)), 14.0);
+}
 #endif
 void main() {
     vec2 uv = (vWorld.xz - uRect.xy) / uRect.zw;
@@ -99,6 +113,21 @@ void main() {
     float dist = length(cameraPosition - vWorld);
 #ifdef CAMP_WATER_DETAIL
     vec2 g = waves(vWorld.xz).yz + detailGrad(vWorld.xz) * (1.0 - smoothstep(${f(detail.fade.from)}, ${f(detail.fade.to)}, dist));
+    float crest = 0.0;
+    float froth = 0.0;
+    for (int i = 0; i < ${FEET}; i++) {
+        if (uFeet[i].z <= 0.0) continue;
+        vec2 away = vWorld.xz - uFeet[i].xy;
+        float d = length(away);
+        float wobble = vnoise(vWorld.xz * 1.3 + float(i) * 7.0) * 1.6;
+        float phase = d * ${f(rings.density)} - uTime * ${f(rings.speed)} + wobble;
+        float power = exp(-d * ${f(rings.fade)});
+        g += away / max(d, 0.05) * cos(phase) * power * ${f(rings.steep)};
+        crest = max(crest, smoothstep(0.78, 1.0, sin(phase)) * power * smoothstep(0.25, 0.75, vnoise(vWorld.xz * 2.4 - uTime * 0.2)));
+        vec2 run = vec2(atan(away.x, away.y) * 2.2, d - uTime * ${f(flecks.speed)}) * ${f(flecks.scale)};
+        float fleck = smoothstep(${f(flecks.share)}, ${f(flecks.share + 0.1)}, vnoise(run) * 0.62 + vnoise(run * 2.3 + 5.0) * 0.38);
+        froth = max(froth, fleck * (1.0 - smoothstep(0.3, ${f(flecks.reach)}, d)));
+    }
     vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
 #else
     vec3 n = waterNormal(vWorld, dist);
@@ -107,6 +136,9 @@ void main() {
     vec3 col = mix(uShallow, uDeep, smoothstep(0.0, uFullDepth, depth));
     col = mix(col, uShore, (1.0 - smoothstep(0.0, uShoreDepth, depth)) * uShoreTint);
     col *= mix(1.0, uDeepShade, smoothstep(uFullDepth, uFullDepth * 2.0, depth));
+#ifdef CAMP_WATER_DETAIL
+    col += (uShallow + 0.12) * caustic(vWorld.xz + g * 0.35) * ${f(caustics.strength)} * (1.0 - smoothstep(0.05, ${f(caustics.depth)}, depth)) * (0.25 + 0.75 * clamp(uLightColor.g, 0.0, 1.0));
+#endif
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
     float fres = ${f(reflect.base)} + ${f(1 - reflect.base)} * pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 3.0);
@@ -123,6 +155,9 @@ void main() {
     float lap = smoothstep(0.55, 0.9, sin(depth / uLapDepth * 9.0 + uTime * 1.4 + lapN * 3.0) * 0.5 + 0.5);
     lap *= (1.0 - smoothstep(uFoamDepth, uLapDepth, depth)) * smoothstep(0.3, 0.7, lapN);
     foam = max(foam, lap * 0.6);
+#ifdef CAMP_WATER_DETAIL
+    foam = max(foam, max(crest * ${f(rings.foam)}, froth * ${f(flecks.alpha)}));
+#endif
     col = mix(col, uFoam, foam * 0.85);
     float glow = uGlowAt.w > 0.0 ? 1.0 - smoothstep(0.0, uGlowAt.w, length(vWorld.xz - uGlowAt.xy)) : 0.0;
     col += uGlowColor * glow * glow * (0.85 + 0.15 * sin(uTime * 1.3));
@@ -200,6 +235,10 @@ export class CampPond {
     ) {
         const { water } = CAMP_3D;
         const { rect } = body;
+        const feet = Array.from({ length: FEET }, (_, i) => {
+            const at = body.feet?.[i];
+            return at ? new THREE.Vector3(at.x, at.z, 1) : new THREE.Vector3();
+        });
         const baked = bakePondHeights(world, water.heightTexels, rect);
         this.heights = new THREE.DataTexture(baked.data, water.heightTexels, water.heightTexels, THREE.RedFormat, THREE.UnsignedByteType);
         this.heights.magFilter = THREE.LinearFilter;
@@ -211,6 +250,7 @@ export class CampPond {
             uWaveAmp: { value: water.waveAmp },
             uRipple: { value: water.ripple },
             uLightColor: { value: new THREE.Color() },
+            uFeet: { value: feet },
             uFlow: { value: new THREE.Vector2(flow[0], flow[1]) },
             uHeight: { value: null },
             uRect: { value: new THREE.Vector4(rect.x, rect.z, rect.w, rect.h) },

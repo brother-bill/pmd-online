@@ -49,6 +49,12 @@ export const CAMP_3D_WATER = {
         'river-bridge': [0, 0.5],
         'river-east': [0.5, 0],
     } as Readonly<Record<string, readonly [number, number]>>,
+    /** Light moving on the bed: its cells per world unit, its speed, how bright, and the depth it is gone by. */
+    caustics: { scale: 0.62, speed: 0.55, strength: 0.5, depth: 0.85 },
+    /** Rings off a fall's foot: how close together, how fast, how far they carry, how steep, and the foam on their crests. */
+    rings: { density: 8.5, speed: 4.6, fade: 0.62, steep: 0.34, foam: 0.5 },
+    /** Foam flecks carried off by the current, from a fall's foot outward. */
+    flecks: { scale: 2.6, speed: 0.42, share: 0.68, reach: 3.4, alpha: 0.75 },
     sunPath: { squash: 0.45, power: 24, broad: 0.09, sharpPower: 420, sharp: 1.2 },
     reflect: { base: 0.08, strength: 0.42 },
     shore: { softEdge: 0.1, wetDepth: 0.045, wet: 0.3, foamWidth: 0.025 },

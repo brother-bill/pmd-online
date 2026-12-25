@@ -569,7 +569,7 @@ export class Camp3dScene {
                 ...this.ledges.map(p => ({ x0: p.x - p.hx * 0.75, z0: p.z, x1: p.x + p.hx * 0.75, z1: p.z + p.hz * 1.3 })),
             ];
             this.foliage = new CampFoliage(
-                this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome, sceneryStandIns(sceneryPlacements, this.field.worldPerPx),
+                this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome, biome.world.shape ? [] : sceneryStandIns(sceneryPlacements, this.field.worldPerPx),
                 { seed: this.facts.terrainId, keepOut, crowns: options.crowns },
             );
             built.push(this.foliage);

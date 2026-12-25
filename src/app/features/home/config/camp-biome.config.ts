@@ -1,3 +1,4 @@
+import type { CampAtmosphere } from './camp-3d-atmosphere.config';
 import type { GroundCoverLook } from './camp-ground-cover.config';
 import { CAMP_3D } from './camp-3d.config';
 import type { FlowerColour, FlowerSpecies } from '../../../shared/config/flower-genetics';
@@ -57,6 +58,8 @@ export interface CampBiomePool {
     readonly h: number;
     /** The surface's height as a heightmap texel value (0..255, `CAMP_3D.heightWorld` at 255). */
     readonly level: number;
+    /** Where falls land in it, painting px: rings spread and foam drifts off from each (four at most). */
+    readonly feet?: readonly (readonly [number, number])[];
 }
 
 /** The water's colours by day and night, sRGB hex; `glow` lights the surface under a light column. */
@@ -327,6 +330,8 @@ export interface CampBiome {
         readonly drop?: CampBiomeDrop;
         /** A river cut along a line (the Canyon's, §14.8), or none. */
         readonly river?: CampBiomeRiver;
+        /** World units a layout lifts the ground (or digs it, below 0) at a world point (`camp-layout.ts`); never where a walker stands. */
+        readonly shape?: (x: number, z: number, ground: number) => number;
     };
     readonly forest: Widen<typeof CAMP_3D.forest> & {
         /**
@@ -408,6 +413,8 @@ export interface CampBiome {
     readonly look: {
         readonly times: Readonly<Record<CampBiomeTimeOfDay, CampBiomeTime>>;
         readonly fog: Widen<typeof CAMP_3D.look.fog>;
+        /** Its own haze, instead of its terrain's row (`campAtmosphere`). */
+        readonly air?: CampAtmosphere;
     };
 }
 
@@ -693,7 +700,7 @@ const SPRING: CampBiome = {
         rimCameraSide: 0.5,
         pools: [
             // The painting's pool, ledge foot to beach: x 168..432, y 96..312 (dry ground on every side of the box).
-            { id: 'spring-pool', x: 168, y: 96, w: 264, h: 216, level: 104 },
+            { id: 'spring-pool', x: 168, y: 96, w: 264, h: 216, level: 104, feet: [[257, 112], [309, 112], [357, 112]] },
         ],
         hills: { ...CAMP_3D.world.hills, amplitude: 1.8 },
         rim: { ...CAMP_3D.world.rim, height: 9 },

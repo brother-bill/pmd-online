@@ -51,6 +51,8 @@ export interface CampWaterBody {
     readonly waterY: number;
     /** A pool on the camp's own (authored) ground, rather than the world's pond. */
     readonly inCamp: boolean;
+    /** Where falls land in it, world units. */
+    readonly feet?: readonly { readonly x: number; readonly z: number }[];
 }
 
 /**
@@ -276,6 +278,8 @@ export function campWorld(
         if (d >= river.halfWidth) return 0;
         return river.depth * (1 - smoothstep(river.halfWidth - river.bank, river.halfWidth, d));
     };
+    /** What a camp's layout lifts or digs (`camp-layout.ts`). */
+    const { shape } = config;
     /** The authored ground, cut by the river: what the pools fill and the ground mesh draws. */
     const cutField = (x: number, z: number) => fieldHeight(x, z) - riverCutAt(x, z);
 
@@ -292,6 +296,7 @@ export function campWorld(
         rect: { x: p.x * worldPerPx, z: p.y * worldPerPx, w: p.w * worldPerPx, h: p.h * worldPerPx },
         waterY: p.level * perValue,
         inCamp: true,
+        ...(p.feet ? { feet: p.feet.map(([x, y]) => ({ x: x * worldPerPx, z: y * worldPerPx })) } : {}),
     }));
     /** A pool's field at a point: by the ground's depth under its level, inside its rectangle only. */
     const poolField = (x: number, z: number): number => {
@@ -299,7 +304,7 @@ export function campWorld(
         for (const pool of pools) {
             const { rect } = pool;
             if (x < rect.x || z < rect.z || x > rect.x + rect.w || z > rect.z + rect.h) continue;
-            best = Math.min(best, 1 - (pool.waterY - cutField(x, z)) / POOL_SHORE_BAND);
+            best = Math.min(best, 1 - (pool.waterY - (shape ? heightAt(x, z) : cutField(x, z))) / POOL_SHORE_BAND);
         }
         return best;
     };
@@ -312,7 +317,9 @@ export function campWorld(
     };
 
     const pondField = (x: number, z: number): number => {
-        const inPool = pools.length > 0 ? poolField(x, z) : NO_POND;
+        let inPool = pools.length > 0 ? poolField(x, z) : NO_POND;
+        // A laid-out brook has no pool of its own: its bed is its water.
+        if (shape && river) inPool = Math.min(inPool, 1.4 - (riverCutAt(x, z) / river.depth) * 1.1);
         return config.hasPond ? Math.min(inPool, westPondField(x, z)) : inPool;
     };
 
@@ -374,7 +381,10 @@ export function campWorld(
         return lerp(edge, ground, blend);
     };
     /** The ground, fallen past the drop's lip where the biome has one. */
-    const heightAt = (x: number, z: number): number => baseHeight(x, z) - (drop ? fallAt(x, z) : 0) - riverCutAt(x, z);
+    const heightAt = (x: number, z: number): number => {
+        const ground = baseHeight(x, z) - (drop ? fallAt(x, z) : 0);
+        return (shape ? shape(x, z, ground) : ground) - riverCutAt(x, z);
+    };
     const walkHeightAt = (x: number, z: number): number => (campDistance(x, z) === 0 ? fieldHeight(x, z) : heightAt(x, z));
 
     // The camp's own bare trails, in world units.
@@ -493,7 +503,7 @@ export function campWorld(
         // jagged halo), and both are mud under the water.
         const wpf = westPondField(x, z);
         layer(colours.sand, (1 - smoothstep(1.0, 1.25, wpf)) * smoothstep(0.75, 0.95, wpf), 'sand');
-        layer(colours.mud, 1 - smoothstep(0.6, 0.95, pools.length > 0 ? pondField(x, z) : wpf), 'mud');
+        layer(colours.mud, 1 - smoothstep(0.6, 0.95, pools.length > 0 || shape ? pondField(x, z) : wpf), 'mud');
         for (const mark of marks) {
             const d = Math.hypot(x - mark.x, z - mark.z);
             layer(mark.rim, 1 - smoothstep(mark.r - 0.05, mark.r + 0.2, d), 'rock');
