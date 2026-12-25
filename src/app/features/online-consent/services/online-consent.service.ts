@@ -58,8 +58,8 @@ type GateMode = 'ask' | 'quiet' | 'open-room';
  * (`OnlineBanDialogComponent`). `allowedWithoutAsking()` is the same check
  * with no dialog, for what starts on its own (a reload's party rejoin).
  * `askForOpenRoom()` is for a party room that is open already
- * (`OpenRoomConsentService`): a guest who signed in under one, or a notice
- * that changed since it opened.
+ * (`OpenRoomConsentService`): a guest who signed in under one, a notice that
+ * changed since it opened, or a ban that began since.
  *
  * What never asks:
  * - offline play: nothing calls the gate until an online mode is chosen;
@@ -135,11 +135,18 @@ export class OnlineConsentService {
      * buttons answer it: Escape, B and the backdrop do not close it, and one
      * a scene handoff closed is `unanswered`, not declined. `unanswered` too
      * while another gate is asking, whose answer is about that press.
+     *
+     * Refused as `banned` (403 `online_banned`) it reads the standing all the
+     * same, since the ban may have ended before the player could be told; a
+     * standing that cannot be read leaves api-time's refusal as the answer.
      */
-    async askForOpenRoom(): Promise<OnlineGateOutcome> {
+    async askForOpenRoom(refusal: 'consent-required' | 'banned'): Promise<OnlineGateOutcome> {
         if (this.pending && this.pending.mode !== 'quiet') return 'unanswered';
-        this.forgetAllowed();
-        return this.check('open-room');
+        const banned = refusal === 'banned';
+        // A ban says nothing against the acceptance this device remembers.
+        if (banned) this.allowed = null;
+        else this.forgetAllowed();
+        return this.check('open-room', banned);
     }
 
     /** What this page and this device believed about the account's consent is stale. */
@@ -160,19 +167,19 @@ export class OnlineConsentService {
         await this.showBan(standing);
     }
 
-    private check(mode: GateMode): Promise<OnlineGateOutcome> {
+    private check(mode: GateMode, refusedAsBanned = false): Promise<OnlineGateOutcome> {
         // A quiet check behind an asking one waits for its answer; an asking
         // one behind a quiet one still gets to ask.
         const pending = this.pending;
         if (pending && (pending.mode !== 'quiet' || mode === 'quiet')) return pending.outcome;
-        const outcome = this.decide(mode).finally(() => {
+        const outcome = this.decide(mode, refusedAsBanned).finally(() => {
             if (this.pending?.outcome === outcome) this.pending = null;
         });
         this.pending = { mode, outcome };
         return outcome;
     }
 
-    private async decide(mode: GateMode): Promise<OnlineGateOutcome> {
+    private async decide(mode: GateMode, refusedAsBanned: boolean): Promise<OnlineGateOutcome> {
         if (this.allowedNow()) return 'allowed';
         const userId = this.userId();
         this.allowed = null;
@@ -182,6 +189,10 @@ export class OnlineConsentService {
         // `auth` on its own).
         if (read === 'signed-out') return 'allowed';
         if (read === 'unreachable') {
+            if (refusedAsBanned) {
+                await this.showBan(null);
+                return 'banned';
+            }
             if (recordedConsent(userId)) return 'allowed';
             return mode === 'quiet' ? 'declined' : this.ask(mode);
         }

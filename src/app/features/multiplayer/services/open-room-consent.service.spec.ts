@@ -34,6 +34,7 @@ const TURN = '/api/pmd/turn-credentials';
 const STANDING = '/api/pmd/online/standing';
 const CONSENT = '/api/pmd/online/consent';
 const REFUSED: PmdApiAnswer = { status: 403, body: { code: ONLINE_STANDING_ERRORS.consentRequired, message: 'x' } };
+const BANNED: PmdApiAnswer = { status: 403, body: { code: ONLINE_STANDING_ERRORS.banned, message: 'x' } };
 const GUEST_SET = { ...SAMPLE_TURN, ttlSeconds: 900 };
 /** Two quiet looks: when the notice goes up. */
 const QUIET_MS = BALANCE.openRoomConsentCheckMs * 2;
@@ -253,6 +254,77 @@ describe('OpenRoomConsentService', () => {
         await tick(BALANCE.turnCredentialsRetryMs * 10);
         expect(notices).toHaveLength(0);
         expect(leaveParty).not.toHaveBeenCalled();
+    });
+
+    describe('a ban that begins while the party is open', () => {
+        const ban = { since: '2026-12-25T00:00:00.000Z', until: null };
+
+        /** An account's room, whose next refresh is refused for the ban. */
+        async function bannedParty(): Promise<void> {
+            user.set({ id: 7 });
+            const joined = turn.current();
+            await answer('GET', TURN, { body: SAMPLE_TURN });
+            await joined;
+            shareCode.set('PARTY1');
+            turn.watch(set => roomSets.push(set.username));
+            await tick(SAMPLE_TURN.ttlSeconds * 1000 * BALANCE.turnCredentialsRefreshFraction);
+            await answer('GET', TURN, BANNED);
+        }
+
+        it('shows the ban at a quiet moment, leaves the party when it is closed, and asks nothing more', async () => {
+            runActive.set(true);
+            await bannedParty();
+            await tick(BALANCE.turnCredentialsRetryMs * 10);
+            expect(notices).toHaveLength(0);
+            runActive.set(false);
+            await tick(QUIET_MS);
+            await answer('GET', STANDING, { body: standing({ ban }) });
+            expect(notices).toHaveLength(1);
+            expect(notices[0].data).toEqual({ until: null, known: true, appealUrl: null });
+            expect(leaveParty).not.toHaveBeenCalled();
+            notices[0].close();
+            await tick();
+            expect(leaveParty).toHaveBeenCalledTimes(1);
+            await tick(BALANCE.turnCredentialsRetryMs * 10);
+            expect(notices).toHaveLength(1);
+        });
+
+        it('leaves the party when the standing cannot be read', async () => {
+            await bannedParty();
+            await tick(QUIET_MS);
+            await answer('GET', STANDING, { status: 503, body: {} });
+            expect(notices).toHaveLength(1);
+            notices[0].close();
+            await tick();
+            expect(leaveParty).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the party when the ban ended first, and fetches its set', async () => {
+            await bannedParty();
+            await tick(QUIET_MS);
+            await answer('GET', STANDING, { body: standing() });
+            await answer('GET', TURN, { body: { ...SAMPLE_TURN, username: 'after-the-ban' } });
+            expect(roomSets).toEqual(['after-the-ban']);
+            expect(notices).toHaveLength(0);
+            expect(leaveParty).not.toHaveBeenCalled();
+        });
+
+        it('is met in a party whose notice was already answered', async () => {
+            await guestParty();
+            await signIn();
+            await noticeUp();
+            const accepted = notices[0].data.accept();
+            await answer('POST', CONSENT, { body: standing() });
+            await accepted;
+            await answer('GET', TURN, BANNED);
+            notices[0].close('accepted');
+            await tick(QUIET_MS);
+            await answer('GET', STANDING, { body: standing({ ban }) });
+            expect(notices).toHaveLength(2);
+            notices[1].close();
+            await tick();
+            expect(leaveParty).toHaveBeenCalledTimes(1);
+        });
     });
 
     it('fetches after an acceptance made at another gate', async () => {

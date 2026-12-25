@@ -1053,8 +1053,9 @@ export const BALANCE = {
      * for as long as it stays open: TURN is the fallback a pair with no
      * direct route needs, so a room is never left STUN-only for its whole
      * life over one slow answer (Sentry PMD-ONLINE-1S, 2026-12-07). Signed
-     * out, `turn_unconfigured` or refused for the online-play notice, nothing
-     * is retried: another answer would be the same one.
+     * out, `turn_unconfigured` or refused over the account's standing (the
+     * online-play notice, a ban), nothing is retried: another answer would be
+     * the same one.
      */
     turnCredentialsMissingRetryMs: [5_000, 15_000, 30_000] as readonly number[],
     /**
@@ -1068,9 +1069,9 @@ export const BALANCE = {
     onlineStandingTimeoutMs: 8_000,
     onlineStandingFreshMs: 10 * 60_000,
     /**
-     * A party room open without the notice accepted (`OpenRoomConsentService`)
-     * looks this often for a quiet moment, and shows the notice at the second
-     * one in a row, so it never lands between two of the square's own dialogs.
+     * A party room open without the notice accepted, or under a ban
+     * (`OpenRoomConsentService`), looks this often for a quiet moment, and
+     * shows the notice or the ban at the second one in a row, so it never lands between two of the square's own dialogs.
      */
     openRoomConsentCheckMs: 2_000,
     /**

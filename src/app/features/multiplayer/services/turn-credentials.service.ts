@@ -17,6 +17,13 @@ interface CachedSet {
 }
 
 /**
+ * A 403 about the account's online standing (`ONLINE_STANDING_ERRORS`): the
+ * online-play notice is not accepted, or a ban from online play is in force.
+ * Asking again on a timer changes neither.
+ */
+export type TurnStandingRefusal = Extract<MpTurnFetchOutcome, 'consent-required' | 'banned'>;
+
+/**
  * api-time's short-lived TURN credentials (doc 52 §2.4): `GET
  * /pmd/turn-credentials` (`pmdGetTurnCredentials`) with the player's cookie
  * session, or with none for a signed-out player, who gets a short guest set
@@ -47,15 +54,16 @@ interface CachedSet {
  * (Sentry PMD-ONLINE-1S, 2026-12-07). Signed out or `turn_unconfigured`, it
  * asks nothing more: the answer would be the same.
  *
- * Nor does it after a 403 `online_consent_required`: only the player can
- * change that answer, by accepting the online-play notice. `consentRefused`
- * says so, `OpenRoomConsentService` puts the notice in front of them, and
- * `askAgain` is the fetch once they have accepted.
+ * Nor does it after a 403 about the account's standing: only the player can
+ * change an `online_consent_required`, by accepting the online-play notice,
+ * and an `online_banned` stands until the ban ends. `standingRefusal` says
+ * which, `OpenRoomConsentService` puts the notice or the ban in front of
+ * them, and `askAgain` is the fetch once the answer has changed.
  *
  * Every fetch, the join's, a prefetch's and each refresh's, ends in one
  * `turn-creds` entry in the multiplayer event log (doc 52 §4): `ok
  * ttl=3600` (`ok ttl=900 guest` signed out), `unconfigured`, `signed-out`,
- * `consent-required`, `timeout` or `error`. A set served
+ * `consent-required`, `banned`, `timeout` or `error`. A set served
  * from the cache is no fetch and logs nothing.
  */
 @Injectable({ providedIn: 'root' })
@@ -73,12 +81,12 @@ export class TurnCredentialsService {
     private lastFailure: MpTurnFetchOutcome | null = null;
     /** Retries spent since the room last held a usable set (`turnCredentialsMissingRetryMs`). */
     private missingRetries = 0;
-    private readonly _consentRefused = signal(false);
+    private readonly _standingRefusal = signal<TurnStandingRefusal | null>(null);
     /**
-     * api-time refused this account's last fetch because the online-play
-     * notice is not accepted. True until a fetch succeeds or `askAgain`.
+     * Why api-time refused this account a set over its online standing. Kept
+     * until a fetch succeeds or `askAgain`.
      */
-    readonly consentRefused = this._consentRefused.asReadonly();
+    readonly standingRefusal = this._standingRefusal.asReadonly();
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.disarmRefresh());
@@ -193,8 +201,8 @@ export class TurnCredentialsService {
      * nothing is asked; the next join does that itself.
      */
     askAgain(): void {
-        if (this.lastFailure === 'consent-required') this.lastFailure = null;
-        this._consentRefused.set(false);
+        if (isStandingRefusal(this.lastFailure)) this.lastFailure = null;
+        this._standingRefusal.set(null);
         void this.askOnceMore();
     }
 
@@ -222,9 +230,9 @@ export class TurnCredentialsService {
         const fail = (outcome: MpTurnFetchOutcome): null => {
             this.lastFailure = outcome;
             this.eventLog.turnCredentials(outcome);
-            if (outcome === 'consent-required') {
+            if (isStandingRefusal(outcome)) {
                 this.disarmRefresh();
-                this._consentRefused.set(true);
+                this._standingRefusal.set(outcome);
                 return null;
             }
             // A room watching with no usable set asks again (a join's fetch
@@ -256,8 +264,10 @@ export class TurnCredentialsService {
             // An api-time from before guests got TURN refuses one 401: the
             // same answer every time, so it is never asked again.
             if (!signedIn && answer.status === 401) return fail('signed-out');
-            if (signedIn && answer.status === 403 && codeOf(answer.body) === ONLINE_STANDING_ERRORS.consentRequired) {
-                return fail('consent-required');
+            if (signedIn && answer.status === 403) {
+                const code = codeOf(answer.body);
+                if (code === ONLINE_STANDING_ERRORS.consentRequired) return fail('consent-required');
+                if (code === ONLINE_STANDING_ERRORS.banned) return fail('banned');
             }
             return fail(answer.status === 503 && isUnconfigured(answer.body) ? 'unconfigured' : 'error');
         }
@@ -268,7 +278,7 @@ export class TurnCredentialsService {
 
     private store(credentials: TurnCredentials): void {
         this.lastFailure = null;
-        this._consentRefused.set(false);
+        this._standingRefusal.set(null);
         this.missingRetries = 0;
         const now = Date.now();
         const ttlMs = credentials.ttlSeconds * 1000;
@@ -284,7 +294,7 @@ export class TurnCredentialsService {
 
     private armRefresh(): void {
         if (this.refreshTimer !== undefined || this.listeners.size === 0) return;
-        if (this.lastFailure === 'consent-required') return;
+        if (isStandingRefusal(this.lastFailure)) return;
         const delay = this.stillValid() && this.cached
             ? Math.max(0, this.cached.refreshAt - Date.now())
             : this.missingSetDelay();
@@ -297,10 +307,9 @@ export class TurnCredentialsService {
 
     /**
      * No usable set to hand a watcher: when to ask again, or null when
-     * asking cannot help (signed out, the online-play notice not accepted,
-     * an unconfigured deployment, or no
-     * fetch has failed yet: the join's own is still out, and its answer
-     * reaches the watchers either way).
+     * asking cannot help (signed out, refused over the account's standing,
+     * an unconfigured deployment, or no fetch has failed yet: the join's own
+     * is still out, and its answer reaches the watchers either way).
      */
     private missingSetDelay(): number | null {
         if (this.lastFailure !== 'timeout' && this.lastFailure !== 'error') return null;
@@ -318,12 +327,12 @@ export class TurnCredentialsService {
      * A successful fetch re-arms through `store`. A failed one tries again
      * every `turnCredentialsRetryMs` while the old set still works; once
      * there is none, on the missing-set schedule (`missingSetDelay`). One
-     * refused for the online-play notice waits for `askAgain`.
+     * refused over the account's standing waits for `askAgain`.
      */
     private async refresh(): Promise<void> {
         if (await this.fetchShared()) return;
         if (this.listeners.size === 0 || this.refreshTimer !== undefined) return;
-        if (this.lastFailure === 'consent-required') return;
+        if (isStandingRefusal(this.lastFailure)) return;
         if (!this.stillValid()) {
             this.armRefresh();
             return;
@@ -333,6 +342,10 @@ export class TurnCredentialsService {
             void this.refresh();
         }, BALANCE.turnCredentialsRetryMs);
     }
+}
+
+function isStandingRefusal(outcome: MpTurnFetchOutcome | null): outcome is TurnStandingRefusal {
+    return outcome === 'consent-required' || outcome === 'banned';
 }
 
 /** api-time's 503 for a deployment with no TURN server, as opposed to any other 503 on the way. */

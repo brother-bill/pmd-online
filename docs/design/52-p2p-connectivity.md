@@ -371,7 +371,10 @@ same of the deployed image and config, with the quotas and `max-bps`
   room asks for its set at once. A refusal shows the same notice at the next
   quiet moment in town, on a plot or on a region map. Accepting it there or
   at any other gate fetches the set at once, and Stay offline leaves the
-  party, as it leaves Zosma.
+  party, as it leaves Zosma. A 403 `online_banned` is handled the same way:
+  no timer asks again, the ban message the game already has is shown at the
+  next quiet moment, and closing it leaves the party. If the standing no
+  longer holds a ban by then, nothing is shown and the room asks for its set.
 - **Passed as `turnConfig`, not `rtcConfig`.** `turnConfig` is appended to
   Trystero's default STUN servers, while `rtcConfig.iceServers` would REPLACE
   them. Never set `iceTransportPolicy: 'relay'`: ICE picks a direct route
@@ -726,9 +729,10 @@ present, and the last rejoin outcome.
   `ice-route` is the route plus, when relayed, the protocol to the TURN
   server: `relayed tls`. A stats read that fails is `ice-remote unreadable`.
 - `turn-creds`: `unconfigured` is a 503 whose body carries
-  `turn_unconfigured`, and `consent-required` a signed-in player's 403
-  `online_consent_required` (an issue report's `attempts[].turn` says `error`
-  for it, since the report's contract has no such value). Any other failure
+  `turn_unconfigured`; `consent-required` and `banned` are a signed-in
+  player's 403 `online_consent_required` and `online_banned` (an issue
+  report's `attempts[].turn` says `error` for both, since the report's
+  contract has neither value). Any other failure
   status is `error`, and so is a
   body the contract refuses. A set served from the cache is not a fetch and
   logs nothing. The summary's `turn` is whether the room holds credentials:
