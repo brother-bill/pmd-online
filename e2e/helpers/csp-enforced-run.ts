@@ -17,7 +17,7 @@
  */
 import { CSP_REPORT_PATH, describeCspReport } from '../../scripts/e2e-csp.mjs';
 
-const BASE_URL = 'http://localhost:4201';
+const BASE_URL = `http://localhost:${process.env['PMD_E2E_PORT'] || 4201}`;
 
 async function reports(): Promise<unknown[]> {
     const response = await fetch(`${BASE_URL}${CSP_REPORT_PATH}`);
