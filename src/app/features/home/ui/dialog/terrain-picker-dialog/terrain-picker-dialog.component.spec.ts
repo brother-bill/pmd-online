@@ -115,17 +115,12 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
     fixture.detectChanges();
 }
 
-async function press(fixture: ComponentFixture<unknown>, key: string): Promise<void> {
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-    await settle(fixture);
-}
-
 function groundList(host: HTMLElement): HTMLElement {
-    return host.querySelector<HTMLElement>('ul.rows')!;
+    return host.querySelector<HTMLElement>('ul.camps')!;
 }
 
 function focusedCardName(): string | undefined {
-    return document.activeElement?.querySelector('.card-name')?.firstChild?.textContent?.trim();
+    return document.activeElement?.querySelector('.card-name')?.textContent?.trim();
 }
 
 afterEach(() => {
@@ -140,17 +135,13 @@ describe('the terrain picker offers the four camps (owner 2026-11-05)', () => {
         for (const row of component.rows()) expect(FRIEND_AREA_SLUGS as readonly string[]).not.toContain(row.id);
     });
 
-    it('renders one card per camp in a single list', async () => {
+    it('renders all four cards at once, in a single list', async () => {
         const { host } = await render();
         expect(host.querySelectorAll('ul')).toHaveLength(1);
         expect(groundList(host).getAttribute('aria-label')).toBe('story.home.terrain.list');
-        // The list is windowed, so jsdom may draw fewer cards than it holds:
-        // every card drawn is the next camp, and each says it is one of four.
-        const rows = Array.from(groundList(host).querySelectorAll('li.row'));
-        expect(rows.length).toBeGreaterThan(0);
-        const names = rows.map(row => row.querySelector('.card-name')?.firstChild?.textContent?.trim());
-        expect(names).toEqual(CAMPS.slice(0, rows.length).map(camp => camp.nameKey));
-        for (const row of rows) expect(row.getAttribute('aria-setsize')).toBe('4');
+        const names = Array.from(groundList(host).querySelectorAll('li .card-name'), name => name.textContent?.trim());
+        expect(names).toEqual(CAMPS.map(camp => camp.nameKey));
+        expect(host.querySelector('app-pmd-cursor-rail')).toBeNull();
     });
 
     it('says why it is asking, and asks nothing for it, on the free re-pick an old ground is owed', async () => {
@@ -192,27 +183,19 @@ describe('a camp that holds a smaller yard (#6142)', () => {
         }
         expect(component.rows().filter(row => holdsGrand(row.id)).length).toBeGreaterThan(0);
         expect(component.rows().find(row => row.id === 'spring')!.yard).toContain('"lw":"17"');
-        expect(component.yardLines()).toBe(true);
     });
 
-    it('says nothing, and draws no line, where every camp holds the yard', async () => {
+    it('says nothing where every camp holds the yard', async () => {
         const { host } = await render();
         expect(host.querySelector('.card-yard')).toBeNull();
         expect(host.textContent).not.toContain('story.home.terrain.yard-smaller');
     });
 
-    it('puts the note in a smaller camp\'s card, as words in its accessible name, and the line on every card', async () => {
+    it('puts the note in a smaller camp\'s card, as words in its accessible name', async () => {
         const { host } = await render({ yard: grand });
         const cards = Array.from(groundList(host).querySelectorAll<HTMLButtonElement>('button.card'));
-        expect(cards.length).toBeGreaterThan(1);
-        for (const card of cards) {
-            const line = card.querySelector('.card-yard');
-            expect(line).not.toBeNull();
-            const smaller = card.textContent!.includes('story.home.terrain.yard-smaller');
-            const grandCard = CAMPS.some(camp => holdsGrand(camp.id) && card.textContent!.includes(camp.nameKey));
-            if (card.getAttribute('aria-current') === 'true' || grandCard) expect(line!.textContent).toBe('\u00a0');
-            else expect(smaller).toBe(true);
-        }
+        expect(cards.map(card => card.textContent!.includes('story.home.terrain.yard-smaller')))
+            .toEqual(CAMPS.map(camp => camp.id !== 'forest' && !holdsGrand(camp.id)));
     });
 
     it.each([['en', EN], ['es', ES], ['ja', JA]] as const)('%s carries every size and the count', (_language, locale) => {
@@ -282,23 +265,14 @@ describe('the terrain picker keyboard', () => {
         expect(host.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
     });
 
-    it('walks the camps with the arrows and takes Home/End', async () => {
-        const { fixture } = await render({ current: 'forest' });
-        expect(focusedCardName()).toBe(CAMPS[0].nameKey);
-        await press(fixture, 'ArrowDown');
-        expect(focusedCardName()).toBe(CAMPS[1].nameKey);
-        await press(fixture, 'End');
-        expect(focusedCardName()).toBe(CAMPS[CAMPS.length - 1].nameKey);
-        await press(fixture, 'Home');
-        expect(focusedCardName()).toBe(CAMPS[0].nameKey);
-    });
-
     it('Enter on a camp picks it', async () => {
-        const { fixture, choose, close } = await render({ current: 'forest' });
-        await press(fixture, 'End');
+        const { fixture, host, choose, close } = await render({ current: 'forest' });
         const last = CAMPS[CAMPS.length - 1].id;
-        // A button's Enter IS its click; jsdom does not synthesise it.
-        (document.activeElement as HTMLButtonElement).click();
+        // A button's Enter IS its click; jsdom does not synthesise it. The
+        // arrows are the dialog service's, for every dialog.
+        const cards = groundList(host).querySelectorAll<HTMLButtonElement>('button.card');
+        expect(Array.from(cards).every(card => card.tabIndex === 0)).toBe(true);
+        cards[cards.length - 1].click();
         await settle(fixture);
         expect(choose).toHaveBeenCalledExactlyOnceWith(last);
         expect(close).toHaveBeenCalledExactlyOnceWith(last);
@@ -384,7 +358,7 @@ describe.each([['en', EN], ['es', ES], ['ja', JA]] as const)('the %s picker', (_
     });
 
     it.each(CAMPS.map(terrain => [terrain.id, terrain] as const))(
-        '%s has a translated name and blurb, a truthful pond note and is selectable',
+        '%s has a translated name and blurb and is selectable',
         async (id, terrain) => {
             const { component, choose, close } = setup({ locale, current: id === 'forest' ? 'cliff' : 'forest' });
             const row = component.rows().find(candidate => candidate.id === id)!;
@@ -392,10 +366,6 @@ describe.each([['en', EN], ['es', ES], ['ja', JA]] as const)('the %s picker', (_
             expect(row.name).not.toBe(terrain.nameKey);
             expect(row.blurb).toBe(translated(locale, terrain.blurbKey));
             expect(row.blurb).not.toBe(terrain.blurbKey);
-            // A wet camp keeps its pond, so the note is the blank placeholder.
-            expect(row.water).toBe(
-                terrain.water ? '\u00a0' : translated(locale, 'story.home.terrain.pond-elsewhere'),
-            );
             expect(row.current).toBe(false);
             await component.pick(row);
             expect(choose).toHaveBeenCalledExactlyOnceWith(id);

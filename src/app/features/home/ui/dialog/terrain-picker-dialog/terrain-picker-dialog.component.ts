@@ -1,3 +1,5 @@
+import type {
+    ElementRef} from '@angular/core';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -6,15 +8,11 @@ import {
     inject,
     signal,
     untracked,
-    viewChild,
+    viewChildren,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
-import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
-import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { HomeTerrainService } from '../../../services/home-terrain.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
@@ -35,27 +33,19 @@ import type { RoomLayout } from '../../../../../shared/lib/home-layout/placement
  * that it is a Wares row at `BALANCE.terrainRepickPrice`, which is the same
  * dialog with a price on the button.
  *
- * ## What the rows say
+ * It is also the window every save meets once in its own camp
+ * (`TerrainPickerData.welcome`, owner 2026-12-25).
  *
- * A name, a line about what standing there is like, and — on ground with no
- * water — the line that says where the pond went. That last one is not
- * decoration: the pond is a station the player HAS, and picking the forest
- * takes it off their base. A feature that disappears with a choice has to be
- * named in the choice (doc 19 §7), and "Whiscash keeps his pier on the
- * Landing" is a truthful answer rather than a loss.
+ * ## Four cards, all in view
  *
- * ## The four camps (owner 2026-11-05)
- *
- * One list, and only the camps (`HomeTerrainService.options`). It was two
- * linked lists for a while (#2613: habitats on the left, their grounds on
- * the right), because every friend area was offered too and one list put
- * the far end 64 presses away. A base stands only on a camp now — the
- * ground the 3D camp view is built for — so the friend areas are Friend
- * Areas (doc 65) and not grounds, and seven rows need no second list.
- *
- * It opens with the current ground focused. That card is `aria-disabled`
- * rather than `disabled` so it CAN hold focus — a disabled button cannot,
- * and the row would hand focus to the list box.
+ * A pick of one out of four is made by looking from one to the other, so all
+ * four stand side by side with a picture each (two by two on an upright
+ * phone), and nothing is paged. The picture is the camp in this week's
+ * season (`campPicture`); a card whose picture does not load is its words
+ * alone. Arrows and the pad walk the cards as in every dialog
+ * (`DialogService`). It opens with the current camp focused; where staying is
+ * not a pick, that card is `aria-disabled` rather than `disabled` so it CAN
+ * hold focus.
  *
  * ## A camp that holds a smaller yard (#6142)
  *
@@ -63,23 +53,8 @@ import type { RoomLayout } from '../../../../../shared/lib/home-layout/placement
  * onto a camp that holds 15×15 is refused past the camp's square and the
  * pieces out there are kept out of sight (`camp-yard-limit.ts`). Such a card
  * says so before the move, in words: both sizes and how many pieces would
- * be hidden. The line exists only when some card needs it, and then every
- * card carries it (a non-breaking space on the rest), for the same stride
- * reason as the water line.
- *
- * The list is windowed (`pageSize="auto"`, `scroll="none"` on the frame —
- * doc 29 §7a/§7b), and every row is one button, so it is a list and not a
- * grid.
+ * be hidden.
  */
-
-/**
- * The placeholder the water line renders when there is nothing to say.
- *
- * A non-breaking space rather than an empty string: an empty inline box has
- * no line box, so the card would be one line shorter than its neighbours and
- * the measured window would divide the pane by the wrong stride.
- */
-const BLANK_LINE = '\u00a0';
 
 export interface TerrainPickerData {
     /**
@@ -108,8 +83,6 @@ interface TerrainRow {
     id: BaseTerrainId;
     name: string;
     blurb: string;
-    /** The pond note; a non-breaking space on ground that has water. */
-    water: string;
     /** The smaller-yard note (#6142); empty when this camp holds the yard. */
     yard: string;
     current: boolean;
@@ -121,68 +94,42 @@ interface TerrainRow {
     selector: 'app-terrain-picker-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, 
-        PmdDialogFrameComponent,
-        PmdCursorListDirective,
-        PmdCursorRowDirective,
-        PmdCursorRailComponent,
-    ],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <!-- No role/aria-label here: the CDK container carries both, and a
              nested dialog role is the bug dialog-accessible-name.spec audits
              for. The frame's own label input is what hands the name up. -->
-        <app-pmd-dialog-frame [label]="title" scroll="none">
+        <app-pmd-dialog-frame [label]="title">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <p class="intro" pmdDialogHeader role="note">{{ intro() }}</p>
 
-            <div class="pane">
-                <ul
-                    class="rows"
-                    [appPmdCursorList]="rows()"
-                    pageSize="auto"
-                    #groundList="appPmdCursorList"
-                    cdkFocusInitial
-                    [ariaLabel]="t('story.home.terrain.list')">
-                    @for (slot of groundList.window(); track slot.item.id) { @let row = slot.item;
-                    <li class="row" [appPmdCursorRow]="slot">
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="card"
-                            [class.current]="row.current"
-                            [disabled]="busy()"
-                            [attr.aria-disabled]="row.current && !welcome ? 'true' : null"
-                            [attr.aria-current]="row.current ? 'true' : null"
-                            [attr.tabindex]="slot.active ? 0 : -1"
-                            (pointerenter)="groundList.pointTo(slot.index)"
-                            (focus)="groundList.pointTo(slot.index)"
-                            (click)="pick(row)">
-                            <!-- Decorative: the line beside it says what the place is like. -->
-                            @if (row.picture; as picture) {
-                            <img class="card-picture" [src]="picture" alt="" width="480" height="285" (error)="lost(row.id)" />
-                            }
-                            <span class="card-words">
-                            <span class="card-name">
-                                {{ row.name }}
-                                @if (row.current) {
-                                <span class="here">{{ t('story.home.terrain.here') }}</span>
-                                }
-                            </span>
-                            <span class="card-blurb">{{ row.blurb }}</span>
-                            <!-- Always rendered, a non-breaking space when
-                                 this ground HAS water: a window measures ONE
-                                 row stride, and a card a line shorter than
-                                 its neighbours breaks it (doc 29 §3.6). -->
-                            <span class="card-water">{{ row.water }}</span>
-                            @if (yardLines()) {
-                            <span class="card-yard">{{ row.yard || blankLine }}</span>
-                            }
-                            </span>
-                        </button>
-                    </li>
-                    }
-                </ul>
-                <app-pmd-cursor-rail [list]="groundList" />
-            </div>
+            <ul class="camps" [attr.aria-label]="t('story.home.terrain.list')">
+                @for (row of rows(); track row.id) {
+                <li>
+                    <button
+                        #camp
+                        type="button"
+                        libGameBtn variant="card" class="card"
+                        [disabled]="busy()"
+                        [attr.aria-disabled]="row.current && !welcome ? 'true' : null"
+                        [attr.aria-current]="row.current ? 'true' : null"
+                        (click)="pick(row)">
+                        <!-- Decorative: the line under it says what the place is like. -->
+                        @if (row.picture; as picture) {
+                        <img class="card-picture" [src]="picture" alt="" width="480" height="285" (error)="lost(row.id)" />
+                        }
+                        <span class="card-name">{{ row.name }}</span>
+                        @if (row.current) {
+                        <span class="here">{{ t('story.home.terrain.here') }}</span>
+                        }
+                        <span class="card-blurb">{{ row.blurb }}</span>
+                        @if (row.yard) {
+                        <span class="card-yard">{{ row.yard }}</span>
+                        }
+                    </button>
+                </li>
+                }
+            </ul>
 
             <div class="footer" pmdDialogFooter>
                 <p class="notice" role="status">{{ notice() }}</p>
@@ -208,78 +155,66 @@ interface TerrainRow {
                 line-height: 1.35;
             }
 
-            /* Definite, never derived from the rows it measures (doc 29 §3.6). */
-            .pane {
-                display: flex;
-                flex-direction: column;
-                min-width: 0;
-                height: calc(392px * var(--ui-font-scale, 1));
-                max-height: calc(58dvh * var(--ui-dialog-zoom-inv, 0.3333));
-            }
-
-            .rows {
+            .camps {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                flex: 1;
-                min-height: 0;
-                overflow: hidden;
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 8px;
             }
 
-            .row {
-                margin: 0 0 4px;
+            @media (orientation: portrait) {
+                .camps {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
             }
 
-            /* Overrides only — the chrome is the global .lib-game-btn's. */
+            .camps li {
+                display: flex;
+                min-width: 0;
+            }
+
+            /* Overrides only: the chrome is the global .lib-game-btn's. */
             .card {
                 display: flex;
-                align-items: center;
-                gap: 10px;
-                width: 100%;
-                text-align: left;
-                padding: 6px 8px;
-            }
-
-            .card-picture {
-                flex: none;
-                width: 134px;
-                height: 80px;
-                object-fit: cover;
-                border-radius: 4px;
-            }
-
-            .card-words {
-                flex: 1;
-                min-width: 0;
-                display: flex;
                 flex-direction: column;
-                gap: 2px;
+                align-items: stretch;
+                justify-content: flex-start;
+                gap: 3px;
+                width: 100%;
+                min-width: 0;
+                padding: 6px;
+                text-align: left;
+                white-space: normal;
             }
 
             .card[aria-disabled='true'] {
                 cursor: default;
             }
 
+            .card-picture {
+                width: 100%;
+                height: auto;
+                border-radius: 4px;
+            }
+
             .card-name {
                 font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.2;
                 color: var(--pmd-gold-bright);
             }
 
             .here {
-                margin-left: 6px;
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
                 color: var(--pmd-gold);
             }
 
             .card-blurb,
-            .card-water,
             .card-yard {
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
-            }
-
-            .card-water {
-                opacity: 0.8;
             }
 
             .footer {
@@ -306,9 +241,8 @@ export class TerrainPickerDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly terrains = inject(HomeTerrainService);
     private readonly save = inject(SaveService);
-    private readonly document = inject(DOCUMENT);
 
-    private readonly groundList = viewChild<PmdCursorListDirective<TerrainRow>>('groundList');
+    private readonly camps = viewChildren<ElementRef<HTMLButtonElement>>('camp');
 
     private readonly picked = signal(this.terrains.terrain());
     readonly busy = signal(false);
@@ -316,8 +250,6 @@ export class TerrainPickerDialogComponent {
 
     /** The saved yard, once read: what the smaller-yard note measures. */
     private readonly yard = signal<Pick<RoomLayout, 'w' | 'h' | 'placed'> | null>(null);
-
-    readonly blankLine = BLANK_LINE;
 
     private readonly moved = this.data?.moved === true;
     readonly welcome = this.data?.welcome;
@@ -335,17 +267,11 @@ export class TerrainPickerDialogComponent {
             id: terrain.id as BaseTerrainId,
             name: this.t(terrain.nameKey),
             blurb: this.t(terrain.blurbKey),
-            water: terrain.water
-                ? BLANK_LINE
-                : this.t('story.home.terrain.pond-elsewhere'),
             yard: terrain.id === here ? '' : this.yardNote(terrain.id as BaseTerrainId),
             current: terrain.id === here,
             picture: this.noPicture().has(terrain.id) ? null : campPicture(terrain.id, this.today),
         }));
     });
-
-    /** Does any card carry the smaller-yard note? Then every card has the line. */
-    readonly yardLines = computed(() => this.rows().some(row => row.yard !== ''));
 
     readonly intro = computed(() => {
         if (this.moved) {
@@ -363,44 +289,20 @@ export class TerrainPickerDialogComponent {
         ? this.t('story.home.terrain.later', { price: BALANCE.terrainRepickPrice.toLocaleString('en-US') })
         : this.intro()));
 
-    /** Set once focus is parked on the list box, so the card effect runs again. */
-    private readonly parked = signal(false);
-
     constructor() {
         void this.terrains.savedYard().then(
             yard => this.yard.set(yard),
             // No note is the only cost of a save that will not read here.
             () => undefined,
         );
-        // The cursor on the current ground, and focus on its card. After
-        // render, and reading the rows the list is BOUND to: a plain effect
-        // runs before the list's inputs exist. Focus parked on the list box
-        // (the opening, below) goes on to the cursor row from here.
-        afterRenderEffect(() => {
-            const list = this.groundList();
-            if (!list) return;
-            const rows = list.items();
-            this.parked();
-            untracked(() => {
-                list.moveTo(Math.max(0, rows.findIndex(row => row.current)));
-                if (this.document.activeElement === list.element) list.focusCursor();
-            });
-        });
-        // Park focus on the list box once the list exists (in a CDK pane that
-        // is not the first render after construction). A button would be the
-        // WRONG card for a render, and the CDK's own autofocus is pointed at
-        // the same box (cdkFocusInitial), so whichever runs last, the effect
-        // above moves focus from the box to the current ground's card.
-        const opening = afterRenderEffect({
-            write: () => {
-                const list = this.groundList();
-                if (!list) return;
-                untracked(() => {
-                    list.element.focus();
-                    this.parked.set(true);
-                });
-                opening.destroy();
-            },
+        // The cursor on the camp the base stands on. After render: in a CDK
+        // pane the cards are not there on the first one.
+        const opening = afterRenderEffect(() => {
+            const camps = this.camps();
+            if (camps.length === 0) return;
+            const here = untracked(this.rows).findIndex(row => row.current);
+            camps[Math.max(0, here)].nativeElement.focus();
+            opening.destroy();
         });
     }
 

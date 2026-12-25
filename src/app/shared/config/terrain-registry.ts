@@ -34,12 +34,10 @@ import {
  * - `spawn`  — where the square's west road puts you down;
  * - `house`  — the structure's DOOR, i.e. the sprite's bottom-centre cell;
  * - `sign`   — the visiting signpost, at the exit;
- * - `pond`   — only on ground that HAS water: the spring's pool. The rest simply do not have any, and the
- *              honest thing is to say so in the PICKER
- *              (`story.home.terrain.pond-elsewhere`) rather than paint a
- *              puddle in — Whiscash keeps his pier on the Landing, and a
- *              station that vanishes with a choice has to be named in the
- *              choice (doc 19 §7).
+ * - `pond`   — only on ground that HAS water: the spring's pool. The rest have none, and
+ *              the public site says so (`story.home.terrain.pond-elsewhere`)
+ *              rather than paint a puddle in: Whiscash keeps his pier on the
+ *              Landing.
  *
  * A fifth, `wares` (Kecleon's furniture stall), stood here until the owner
  * took it off the base (2026-10-13) and the points were deleted from
