@@ -12,7 +12,7 @@
  * pay again finds its own receipt.
  */
 
-/** `returnLootToBag`'s run key. `where` is the dungeon, or `load:<id>`. */
+/** What a run's loot is owed under. `where` is the activity it is parked as (`SaveService.settleRunBag`). */
 export function runLootKey(where: string, runSeed: number, round = 1): string {
     return `${where}:${runSeed}${round > 1 ? `#${round}` : ''}`;
 }

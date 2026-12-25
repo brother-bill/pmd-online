@@ -447,9 +447,7 @@ describe('the recovery on its own', () => {
             savedRunId: () => DUNGEON.id,
             runSeed: () => SEED,
             getRunState: vi.fn(async () => state),
-            clearRunState: vi.fn(async () => { calls.push('clear'); }),
-            returnLootToBag: vi.fn(async () => { calls.push('return'); }),
-            lootRound: vi.fn(async () => 2),
+            settleBag: vi.fn(async () => { calls.push('settle bag'); }),
             settleCarry: vi.fn(async () => { calls.push('settle'); }),
             resumeSaved: vi.fn(() => { calls.push('resume'); }),
             restart: vi.fn(() => { calls.push('restart'); }),
@@ -490,12 +488,11 @@ describe('the recovery on its own', () => {
         ]);
     });
 
-    it('returns the bag before clearing the run, and never merges a run parked on another seed', async () => {
+    it('ends the saved run with its bag home, and never merges a run parked on another seed', async () => {
         const fresh = fakeHost(saved());
         await new DungeonLoadRecovery('fresh', fresh.host).exit();
-        expect(fresh.calls).toEqual(['return', 'clear', 'end', 'town']);
-        // What has no room is owed under the run, not only its seed
-        expect(fresh.host.returnLootToBag).toHaveBeenCalledWith(expect.anything(), `load:${DUNGEON.id}:${SEED}#2`);
+        expect(fresh.calls).toEqual(['settle bag', 'end', 'town']);
+        expect(fresh.host.settleBag).toHaveBeenCalledWith(saved(), [{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]);
 
         const stranger = fakeHost(saved({ runSeed: SEED + 1 }));
         await new DungeonLoadRecovery('fresh', stranger.host).exit();
@@ -505,9 +502,8 @@ describe('the recovery on its own', () => {
     it('goes to town even when the bag cannot go home, leaving the run saved', async () => {
         const failing = fakeHost(saved());
         const refused = new Error('bag write refused');
-        vi.mocked(failing.host.returnLootToBag).mockRejectedValue(refused);
+        vi.mocked(failing.host.settleBag).mockRejectedValue(refused);
         await new DungeonLoadRecovery('fresh', failing.host).exit();
-        expect(failing.host.clearRunState).not.toHaveBeenCalled();
         expect(failing.host.report).toHaveBeenCalledWith('dungeon/load-exit', refused);
         expect(failing.calls).toEqual(['end', 'town']);
     });

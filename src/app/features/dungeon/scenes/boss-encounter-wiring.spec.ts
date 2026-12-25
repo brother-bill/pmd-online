@@ -211,7 +211,7 @@ describe('boss encounter scene wiring', () => {
             persistLeader: vi.fn(async () => undefined),
             collectPartySummary: () => [],
             dungeonTurnStore: {
-                endReason: () => 'clear', endCause: () => null, inventory: () => [], floorNumber: () => 3,
+                endReason: () => 'clear', endCause: () => null, inventory: () => [], floorNumber: () => 3, belly: () => 100,
                 shopTheftValue: () => 0, runMoney: () => 0,
             },
             progression: { recordClear: vi.fn() },
@@ -224,7 +224,7 @@ describe('boss encounter scene wiring', () => {
             saveService: {
                 earnMoney: vi.fn(), awardRp: vi.fn(),
                 getMissions: vi.fn(async () => []), completeMission: vi.fn(async () => undefined),
-                returnLootToBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [] })),
+                settleRunBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [] })),
                 unstickAll: vi.fn(async () => 0),
             },
             db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
