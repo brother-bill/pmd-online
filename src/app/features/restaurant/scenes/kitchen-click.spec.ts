@@ -210,6 +210,38 @@ describe('KitchenClickControl', () => {
         expect(Math.floor(service.state.chefs[0].y / U)).toBe(2);
     });
 
+    it('waits for a prediction still ahead of a chef that stopped short, then walks the rest (a slow device, e2e 2026-12-24)', () => {
+        const { control, fire, service } = mount(kitchenAt(10, 3));
+        // `predictedOwnChef` replays the last few ticks' held direction, so for
+        // as long after a stop it can stand where the chef never got to.
+        let predicted: { x: number; y: number } | null = null;
+        const applied = () => ({ x: service.state.chefs[0].x, y: service.state.chefs[0].y });
+        (service.link as { ownChef: () => { x: number; y: number } }).ownChef = () => predicted ?? applied();
+        fire('pointerdown', px(1, 1));
+        let ms = 0;
+        for (let step = control.steer(service.link, false, ms); ; step = control.steer(service.link, false, (ms += 50))) {
+            if (step?.kind === 'walk') {
+                service.apply([{ kind: 'mv', d: step.dir, x: 0, y: 0 }]);
+                continue;
+            }
+            service.apply([{ kind: 'mv', d: 0, x: 0, y: 0 }]);
+            break;
+        }
+        predicted = applied();
+        service.state.chefs[0].y += U;
+        for (let frame = 0; frame < 6; frame++) {
+            control.steer(service.link, false, (ms += 50));
+            service.apply([]);
+        }
+        expect(control.trace.filter(line => line.startsWith('short at'))).toEqual([]);
+        predicted = null;
+        // One retry from where the machine has the chef, and it is used.
+        expect(control.steer(service.link, false, (ms += 50))).toBeNull();
+        expect(control.walking).toBe(true);
+        steerOut(control, service);
+        expect(control.pointer.take()).toMatchObject({ interact: true, aimAt: at(1, 1) });
+    });
+
     it("from where the e2e's pace samples left the chef (744, 948), facing left, a click on day 1's steak crate takes a steak", () => {
         // Day 1 of a Solo run in the Open Kitchen cooks steak alone, from one crate.
         const s = initKitchen({

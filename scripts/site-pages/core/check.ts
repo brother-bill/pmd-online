@@ -111,6 +111,12 @@ let parser: DOMParser | null = null;
  * and the check ran out of Node's default heap at ~1,100 pages. This window
  * only parses and never dispatches an event, so its `addEventListener` is a
  * no-op and no listener ever holds a page.
+ *
+ * jsdom also sets a timer for each `<details open>` it parses (for its
+ * `toggle` event), and the timer holds the page. The build reads every page
+ * without a pause, so no timer ran until the end, and the ~750 move pages
+ * kept about 400 MB in each of the check's two passes. Parsing is
+ * synchronous, so timers are off while it runs.
  */
 export function parseHtml(text: string): Document {
     if (!parser) {
@@ -119,7 +125,13 @@ export function parseHtml(text: string): Document {
         window.addEventListener = () => undefined;
         parser = new window.DOMParser();
     }
-    return parser.parseFromString(text, 'text/html');
+    const { setTimeout } = globalThis;
+    globalThis.setTimeout = (() => undefined) as unknown as typeof setTimeout;
+    try {
+        return parser.parseFromString(text, 'text/html');
+    } finally {
+        globalThis.setTimeout = setTimeout;
+    }
 }
 
 /**

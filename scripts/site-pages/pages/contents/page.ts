@@ -1,89 +1,147 @@
 /**
- * `/wiki/contents/` (#5123): the static wiki's contents page. It lists every
- * page that declares `hub`, grouped under the hub above it (a hub whose
- * nearest hub ancestor is none starts a group) and ordered by `hub.order`
- * then label, then the in-game wiki's own sections at `/wiki#<id>`. An
- * ItemList carries the same entries in the same order.
+ * `/wiki/contents/` (#5123): the public wiki's start page, as doc 101 §4's
+ * first sketch draws it. A search form, then the things to look up as tiles
+ * (Moves first and widest), then the seven short groups. Which page is where
+ * comes from the table of groups (`features/wiki/wiki-groups.ts`); each
+ * tile's line is written here (`TILE_LINES`).
  *
- * Hubs come from other tickets' modules, so the list is built from the site
- * at render time; with none landed yet it is just the in-game wiki's list.
+ * A page's own hubs follow it: the move types and item kinds in their tile's
+ * line, Furniture and Base camps under Home. An ItemList carries the same
+ * entries in the same order. A page that does not exist yet is left out.
  */
-import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
+import { MOVE_TYPES, moveFacts } from '../../../../src/app/features/wiki/lib/move-facts.ts';
+import { WIKI_GROUPS, WIKI_LOOK_UP, WIKI_START, wikiEntryPath, type WikiGroupEntry } from '../../../../src/app/features/wiki/wiki-groups.ts';
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
-import type { SiteContext, SitePage } from '../../core/page.ts';
+import { crumbName, searchForm } from '../../core/layout.ts';
+import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
+import { categoryPath, PAGE_CATEGORIES, type PageCategory } from '../items/page.ts';
+import { typePath } from '../moves/page.ts';
 
-export const CONTENTS_PATH = '/wiki/contents/';
+export const CONTENTS_PATH = WIKI_START.page;
 
-/** A hub and the hubs grouped under it. */
-export interface HubNode {
+/** A page as the start page lists it, and the pages listed below it. */
+export interface StartEntry {
     page: SitePage;
-    children: HubNode[];
+    label: string;
+    under: StartEntry[];
 }
 
-const byHubOrder = (a: HubNode, b: HubNode) =>
-    a.page.hub!.order - b.page.hub!.order || a.page.hub!.label.localeCompare(b.page.hub!.label);
+export interface StartGroup {
+    title: string;
+    entries: StartEntry[];
+}
 
-/** The hubs as a forest: each under its nearest ancestor that is also a hub, every level ordered. */
-export function hubTree(site: SiteContext): HubNode[] {
-    const nodes = new Map<string, HubNode>();
+/** The hubs the table does not name, by the path of the nearest hub above each, every list ordered. */
+function hubsBelow(site: SiteContext, placed: ReadonlySet<SitePath>): Map<SitePath, SitePage[]> {
+    const below = new Map<SitePath, SitePage[]>();
     for (const page of site.pages) {
-        if (page.hub && page.path !== CONTENTS_PATH && !nodes.has(page.path)) nodes.set(page.path, { page, children: [] });
-    }
-    const roots: HubNode[] = [];
-    for (const node of nodes.values()) {
-        let parent: HubNode | undefined;
-        const seen = new Set([node.page.path]);
-        for (let up = node.page.parent; up && !seen.has(up) && !parent; up = site.page(up)?.parent) {
-            seen.add(up);
-            parent = nodes.get(up);
+        if (!page.hub || placed.has(page.path) || site.page(page.path) !== page) continue;
+        const seen = new Set([page.path]);
+        let up = page.parent ? site.page(page.parent) : undefined;
+        while (up && !up.hub && !seen.has(up.path)) {
+            seen.add(up.path);
+            up = up.parent ? site.page(up.parent) : undefined;
         }
-        (parent ? parent.children : roots).push(node);
+        if (up?.hub) below.set(up.path, [...(below.get(up.path) ?? []), page]);
     }
-    const sort = (list: HubNode[]) => {
-        list.sort(byHubOrder);
-        for (const node of list) sort(node.children);
+    for (const list of below.values()) {
+        list.sort((a, b) => (a.hub!.order ?? 0) - (b.hub!.order ?? 0) || a.hub!.label.localeCompare(b.hub!.label));
+    }
+    return below;
+}
+
+/** The table's groups over the pages that exist; a group with none of its pages is left out. */
+export function startGroups(site: SiteContext): StartGroup[] {
+    const placed = new Set<SitePath>([CONTENTS_PATH]);
+    const place = (entries: readonly WikiGroupEntry[]): void => {
+        for (const entry of entries) {
+            placed.add(wikiEntryPath(entry));
+            place(entry.under ?? []);
+        }
     };
-    sort(roots);
-    return roots;
+    for (const group of WIKI_GROUPS) place(group.entries);
+    const below = hubsBelow(site, placed);
+    const hubs = (path: SitePath): StartEntry[] =>
+        (below.get(path) ?? []).map(page => ({ page, label: crumbName(page), under: hubs(page.path) }));
+    const listed = (entries: readonly WikiGroupEntry[]): StartEntry[] =>
+        entries.flatMap(entry => {
+            const page = site.page(wikiEntryPath(entry));
+            return page ? [{ page, label: entry.label ?? crumbName(page), under: [...hubs(page.path), ...listed(entry.under ?? [])] }] : [];
+        });
+    return WIKI_GROUPS.map(group => ({ title: group.title, entries: listed(group.entries) })).filter(group => group.entries.length > 0);
 }
 
-/** The hubs in reading order: each group's hub, then its own hubs, depth first. */
-export function flattenHubs(tree: readonly HubNode[]): SitePage[] {
-    return tree.flatMap(node => [node.page, ...flattenHubs(node.children)]);
+/** Entries in reading order, each followed by those below it. */
+export function flattenEntries(entries: readonly StartEntry[]): StartEntry[] {
+    return entries.flatMap(entry => [entry, ...flattenEntries(entry.under)]);
 }
 
-function hubItem(node: HubNode, site: SiteContext): Html {
-    return html`<li>${site.link(node.page.path, node.page.hub!.label)}: ${node.page.description}${
-        node.children.length > 0 &&
-        html`
-<ul>
-${node.children.map(child => hubItem(child, site))}</ul>
-`
-    }</li>
+/** Each item kind as the Items tile's sentence names it. */
+export const KIND_WORDS: Readonly<Record<PageCategory, string>> = {
+    food: 'food',
+    berry: 'berries',
+    drink: 'drinks',
+    seed: 'seeds',
+    orb: 'orbs',
+    held: 'held items',
+    throwable: 'throwing items',
+    tm: 'TMs',
+    key: 'keys',
+    box: 'boxes',
+    material: 'materials',
+    tool: 'tools',
+};
+
+/** `a, b and c`, of links. */
+function sentenceList(parts: readonly Html[]): Html {
+    return html`${parts.map((part, i) => html`${i === 0 ? '' : i === parts.length - 1 ? ' and ' : ', '}${part}`)}`;
+}
+
+/** How many pages sit right under a page. */
+const pagesUnder = (path: SitePath, site: SiteContext): number => site.pages.filter(page => page.parent === path).length;
+
+/** The line under each thing to look up, by its page. */
+export const TILE_LINES: Readonly<Record<SitePath, (site: SiteContext, path: SitePath) => Html>> = {
+    '/wiki/moves/': site => html`All ${moveFacts().length} moves: filter by type, range, category, or the Pokémon that learns it. Or go straight to a type: ${
+        MOVE_TYPES.map((type, i) => html`${i > 0 && ' · '}${site.link(typePath(type), type)}`)
+    }`,
+    '/wiki/pokemon/': (site, path) => html`${pagesUnder(path, site)} Pokémon: where each lives, how it joins, and its moves.`,
+    '/wiki/items/': site => html`By kind: ${sentenceList(PAGE_CATEGORIES.map(kind => site.link(categoryPath(kind), KIND_WORDS[kind])))}. ${
+        site.link('/wiki/exclusive-items/', 'Exclusive items')
+    } too.`,
+    '/wiki/dungeons/': (site, path) => html`${pagesUnder(path, site)} dungeons: floors, level, boss and loot.`,
+    '/wiki/abilities/': () => html`What each ability does here.`,
+    '/wiki/statuses/': () => html`What each one does and how long it lasts.`,
+};
+
+function tile({ page, label }: StartEntry, site: SiteContext): Html {
+    const line = TILE_LINES[page.path];
+    return html`<li><h3>${site.link(page.path, label)}</h3>${line && html`<p>${line(site, page.path)}</p>`}</li>
+`;
+}
+
+function entryList(entries: readonly StartEntry[], site: SiteContext): Html {
+    return html`<ul>
+${entries.map(entry => html`<li>${site.link(entry.page.path, entry.label)}${entry.under.length > 0 && html`
+${entryList(entry.under, site)}`}</li>
+`)}</ul>
 `;
 }
 
 function body(site: SiteContext): Html {
-    const tree = hubTree(site);
-    const groups = tree.map(
-        (node, i) => html`<section aria-labelledby="hub-${i + 1}">
-<h2 id="hub-${i + 1}">${site.link(node.page.path, node.page.hub!.label)}</h2>
-<p>${node.page.description}</p>
-${node.children.length > 0 &&
-            html`<ul>
-${node.children.map(child => hubItem(child, site))}</ul>
-`}</section>
-`,
-    );
-    return html`<p class="site-lede">Everything the PMD Online wiki covers, in one list. PMD Online is a free Pokémon Mystery Dungeon fan game you play in the browser, and every page here is written from the game's own data.</p>
-${groups}<section aria-labelledby="player-wiki">
-<h2 id="player-wiki">How the game works</h2>
-<p>The ${site.link('/wiki', 'player wiki')} explains each part of the game in one long page, with the numbers the game itself uses. Its sections:</p>
-<ul>
-${WIKI_SECTIONS.map(section => html`<li>${site.link(`/wiki#${section.id}`, section.title)}: ${section.summary}</li>
-`)}</ul>
+    const groups = startGroups(site);
+    const lookUp = groups.find(group => group.title === WIKI_LOOK_UP.title);
+    return html`${searchForm(site, 'Search for a move, a Pokémon, an item or a dungeon')}${lookUp && html`<section aria-labelledby="look-it-up">
+<h2 id="look-it-up">${lookUp.title}</h2>
+<ul class="site-tiles">
+${lookUp.entries.map(entry => tile(entry, site))}</ul>
 </section>
+`}<div class="site-groups">
+${groups.filter(group => group !== lookUp).map((group, i) => html`<section aria-labelledby="group-${i + 1}">
+<h2 id="group-${i + 1}">${group.title}</h2>
+${entryList(group.entries, site)}</section>
+`)}</div>
 `;
 }
 
@@ -94,14 +152,14 @@ export function pages(): SitePage[] {
             title: 'PMD Online wiki contents',
             description:
                 'Every guide and reference page of the PMD Online wiki in one list, for the free Pokémon Mystery Dungeon fan game you play in the browser.',
-            h1: 'PMD Online wiki contents',
-            nav: { label: 'Wiki contents', order: 0 },
+            h1: 'PMD Online wiki',
+            ownSearch: true,
             body,
             jsonLd: site => [
-                itemListNode('PMD Online wiki contents', [
-                    ...flattenHubs(hubTree(site)).map(page => ({ name: page.hub!.label, url: site.url(page.path) })),
-                    ...WIKI_SECTIONS.map(section => ({ name: section.title, url: site.url(`/wiki#${section.id}`) })),
-                ]),
+                itemListNode(
+                    'PMD Online wiki contents',
+                    startGroups(site).flatMap(group => flattenEntries(group.entries)).map(({ page, label }) => ({ name: label, url: site.url(page.path) })),
+                ),
             ],
         },
     ];

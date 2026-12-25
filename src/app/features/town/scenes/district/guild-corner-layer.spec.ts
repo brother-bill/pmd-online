@@ -14,7 +14,8 @@ import { GUILD_CORNER_BANNER, GUILD_CORNER_SPOTS, GUILD_HALL_STATIONS } from './
 const EMBLEM: GuildEmblem = { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' };
 const player = (userId: number, leaderSpecies = 'Pikachu') =>
     ({ userId, teamName: `Team ${userId}`, alias: `Player ${userId}`, aliasAvatar: 'Eevee', leaderSpecies, rankTier: 1 }) satisfies PlayerCard;
-const view = (players: ReturnType<typeof player>[], guild: Partial<GuildCard> = {}): GuildCornerView => ({
+const view = (players: ReturnType<typeof player>[], guild: Partial<GuildCard> = {}, weekHome: GuildCornerView['weekHome'] = null): GuildCornerView => ({
+    weekHome,
     guild: { id: 7, name: 'Lamp Bearers', tag: 'LAMP', emblem: EMBLEM, ...guild } as GuildCard,
     guildmates: players.map((card, spot) => ({ spot, player: card })),
 });
@@ -121,19 +122,34 @@ describe('GuildCornerLayer', () => {
         expect(h.layer.guildmateAt(cornerGuildmateKey(3))).toBeNull();
     });
 
-    it('hangs the banner beside the Guild Roll, says the Guild in words, and opens the Roll', async () => {
+    it('hangs the banner beside the Guild Roll, says the Guild in words, and opens the Guild\'s card', async () => {
         const h = setup();
         await h.sync(view([]));
         expect(h.images).toHaveLength(1);
         expect(h.rows.get(GUILD_BANNER_POI)!.def).toMatchObject({
             ...GUILD_CORNER_BANNER.foot,
             label: { key: 'story.guild_roll.guild-label', params: { name: 'Lamp Bearers', tag: 'LAMP' } },
-            response: { kind: 'service', station: 'guildRoll' },
+            response: { kind: 'card' },
         });
         // On the post between the ladder and the Roll's board: neither the board nor the window behind it.
         const roll = GUILD_HALL_STATIONS.find(row => row.key === 'guildRoll')!;
         expect(GUILD_CORNER_BANNER.corner.x + GUILD_BANNER_SIZE.width).toBeLessThan(roll.x - 21);
         expect(GUILD_CORNER_BANNER.corner.x + GUILD_BANNER_SIZE.width / 2).toBe(396.5);
+    });
+
+    it('says whose home is the home of the week under the same banner, and the Guild again when none is', async () => {
+        const h = setup();
+        const label = () => h.rows.get(GUILD_BANNER_POI)!.def.label;
+        const week = { player: player(3), changed: false, own: false };
+        await h.sync(view([]));
+        await h.sync(view([], {}, week));
+        expect(label()).toEqual({ key: 'story.guild-corner.week-home', params: { player: 'Player 3' } });
+        await h.sync(view([], {}, { ...week, own: true }));
+        expect(label()).toEqual({ key: 'story.guild-corner.week-home-own' });
+        await h.sync(view([]));
+        expect(label()).toMatchObject({ key: 'story.guild_roll.guild-label' });
+        // The cloth itself never came down for the words.
+        expect(h.images.map(image => image.destroyed)).toEqual([false]);
     });
 
     it('waits for the emblem\'s art, and asks once when it cannot be drawn', async () => {

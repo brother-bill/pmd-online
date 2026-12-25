@@ -6,6 +6,7 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { exclusiveItemOfKind } from '../exclusive/exclusive-mechanics';
 import { isEnemy, isNeutralToAi } from './entity-queries';
+import { iqGapProber } from './iq-skills';
 import { reachFor } from './movement-corners';
 import { floorMoveReach } from './floor-conditions';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
@@ -419,16 +420,18 @@ export class RangeResolver {
         // (deferred-moves.spec.ts, "a projectile passes the hidden body").
         // A 2-tile move passes its user's own side (`passesOwnSide` below).
         const stopsAtFirstBody = !piercing && SINGLE_TARGET_RANGES.has(move.range);
-        // Slip Scarf and Virtual Bow (doc 88 §8 EX-6f, `allyPassThrough`): a
-        // teammate is not in the way of the holder's line either, and takes
-        // nothing from it, a confused one included. The lines only, as in
-        // Explorers of Sky: its projectile walk is the one place that asks.
-        // A line meant for a teammate still reaches it.
+        // Slip Scarf and Virtual Bow (doc 88 §8 EX-6f, `allyPassThrough`),
+        // and the Gap Prober IQ skill (owner 2026-12-24,
+        // docs/audit/partner-physical-special.md §5.1): a teammate is not in
+        // the way of the holder's line either, and takes nothing from it, a
+        // confused one included. The lines only, as in Explorers of Sky: its
+        // projectile walk is the one place that asks, for the skill and the
+        // items alike. A line meant for a teammate still reaches it.
         const passesTeam =
             LINE_RANGES.has(move.range) &&
             (move.target === 'enemy' || move.target === 'all') &&
             !eitherSide &&
-            exclusiveItemOfKind(attacker.stats, 'allyPassThrough') !== undefined;
+            (iqGapProber(attacker) || exclusiveItemOfKind(attacker.stats, 'allyPassThrough') !== undefined);
         // A 2-tile move aimed at a foe (Quick Attack, Vine Whip) passes a body
         // on its user's own side, whichever side that is, and takes the foe
         // behind it, as in the original games (owner 2026-12-24). A confused

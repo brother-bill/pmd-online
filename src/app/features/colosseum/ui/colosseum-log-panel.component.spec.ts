@@ -2,7 +2,7 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enTranslation } from '../../../../testing/fakes/translation';
-import { ColosseumHudStore } from '../services/colosseum-hud.store';
+import { ColosseumHudStore, type ColosseumWatch } from '../services/colosseum-hud.store';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
 import { LogWriter, logRoster } from './colosseum-log.model';
@@ -25,7 +25,10 @@ const roster = logRoster(
     ]),
 );
 
-function mount() {
+const SIDE = { standing: 1, total: 1, hp: 20, maxHp: 20 };
+const WATCH: ColosseumWatch = { title: 'Bout 1', turn: 1, turnLimit: 40, backed: 'red', red: SIDE, blue: SIDE, speed: 1, exhibition: false };
+
+function mount(watch = WATCH) {
     const announce = vi.fn(() => Promise.resolve());
     TestBed.configureTestingModule({
         imports: [ColosseumLogPanelComponent],
@@ -37,6 +40,7 @@ function mount() {
     const store = TestBed.inject(ColosseumHudStore);
     const writer = new LogWriter(roster);
     store.startBout();
+    store.setWatch(watch);
     store.appendLog([writer.line(1, 'turn', { n: 1 }), writer.line(1, 'hit', { who: 'Machop', move: 'Karate Chop', target: 'Onix', dmg: 9 }, 'red')]);
     const fixture: ComponentFixture<ColosseumLogPanelComponent> = TestBed.createComponent(ColosseumLogPanelComponent);
     fixture.detectChanges();
@@ -63,15 +67,43 @@ describe('ColosseumLogPanelComponent — lines as they land', () => {
         TestBed.resetTestingModule();
     });
 
+    /** Each line's chip and words, once both sides have moved and each has won. */
+    const named = ({ fixture, store, writer, root, hit }: ReturnType<typeof mount>) => {
+        store.appendLog([hit(3), writer.line(3, 'endWin', {}, 'red'), writer.line(3, 'endWin', {}, 'blue')]);
+        // The scoreboard goes when the bout does; the log keeps its names.
+        store.setWatch(null);
+        fixture.detectChanges();
+        const read = (row: HTMLElement, part: string) => row.querySelector(part)?.textContent?.trim();
+        return rows(root).filter(r => r.querySelector('.chip')).map(r => [read(r, '.chip'), read(r, '.text')]);
+    };
+
+    it('calls the sides Your army and Opponent, and says who won in a whole sentence', () => {
+        expect(named(mount())).toEqual([
+            ['Your army', 'Machop used Karate Chop on Onix: 9 damage.'],
+            ['Opponent', 'Onix used Rock Throw on Machop: 3 damage.'],
+            ['Your army', 'Your army wins the bout.'],
+            ['Opponent', 'The opponent wins the bout.'],
+        ]);
+    });
+
+    it('calls them Red and Blue in an exhibition', () => {
+        expect(named(mount({ ...WATCH, backed: null, exhibition: true }))).toEqual([
+            ['Red', 'Machop used Karate Chop on Onix: 9 damage.'],
+            ['Blue', 'Onix used Rock Throw on Machop: 3 damage.'],
+            ['Red', 'Red wins the bout.'],
+            ['Blue', 'Blue wins the bout.'],
+        ]);
+    });
+
     it('names a seed or an orb in the reader\'s language', () => {
         const { fixture, store, writer, root } = mount();
         store.appendLog([
-            writer.line(2, 'item', { side: 'red', item: 'blast_seed' }, 'red'),
+            writer.line(2, 'item', { item: 'blast_seed' }, 'red'),
             writer.line(2, 'itemHit', { who: 'Onix', dmg: 9 }, 'blue'),
         ]);
         fixture.detectChanges();
         expect(rows(root).slice(-2).map(r => r.textContent)).toEqual([
-            expect.stringContaining('Red used the Blast Seed.'),
+            expect.stringContaining('Your army used the Blast Seed.'),
             expect.stringContaining('Onix took 9 damage.'),
         ]);
     });

@@ -2,10 +2,12 @@ import {
     isPitBossFloor,
     isPitMiniBossFloor,
     isPitRestFloor,
+    isPitRestockFloor,
     pitBossLevel,
     pitEnemyLevel,
     pitFloorInBand,
     pitFoeScale,
+    pitRestockStretch,
     pitMiniBossLevel,
     pitSegmentSlot,
     type PitMiniBossRule,
@@ -306,5 +308,54 @@ describe('the Pit\'s rest floors (doc 97 §1)', () => {
                 }
             }
         }
+    });
+});
+
+describe('the Pit\'s restock floors (doc 104 §6)', () => {
+    const REST: PitRestRule = { ...BALANCE.pitRest, enabled: true };
+    const MINI: PitMiniBossRule = { ...BALANCE.pitMiniBoss, enabled: true };
+    const SEEDS = Array.from({ length: 60 }, (_, i) => Math.imul(i + 1, 0x9e3779b1));
+    const LAST = 2500;
+    const restocks = (seed: number, last: number, mini: PitMiniBossRule, every = BALANCE.pitRest.restockEveryFloors) =>
+        Array.from({ length: last }, (_, i) => i + 1).filter(floor => isPitRestockFloor(seed, floor, every, REST, mini));
+
+    it('come every 100 floors', () => {
+        expect(BALANCE.pitRest.restockEveryFloors).toBe(100);
+        expect([1, 100, 101, 200, 201, 2401].map(floor => pitRestockStretch(floor))).toEqual([0, 0, 1, 1, 2, 24]);
+    });
+
+    it.each([['with', true], ['without', false]])('are the first rest floor after every hundred, one each, 1 to 24 floors after it, without end, %s mini bosses', (_, enabled) => {
+        const mini = { ...MINI, enabled };
+        // A long run costs its depth squared to list, so the many seeds are read shallower
+        for (const [i, seed] of SEEDS.entries()) {
+            const last = i < 6 ? LAST : 420;
+            const floors = restocks(seed, last, mini);
+            const hundreds = Array.from({ length: Math.floor(last / 100) }, (_, at) => (at + 1) * 100);
+            // The last hundred's own restock can be past where the list stops
+            expect(floors.map(floor => Math.floor(floor / 100) * 100), `seed ${seed}`)
+                .toEqual(last % 100 === 0 ? hundreds.slice(0, -1) : hundreds.slice(0, floors.length));
+            expect(floors.length).toBeGreaterThanOrEqual(hundreds.length - 1);
+            for (const floor of floors) {
+                expect(isPitRestFloor(seed, floor, REST, mini), `seed ${seed}, floor ${floor}`).toBe(true);
+                expect(floor % 100, `seed ${seed}, floor ${floor}`).toBeGreaterThanOrEqual(1);
+                expect(floor % 100, `seed ${seed}, floor ${floor}`).toBeLessThanOrEqual(24);
+                const hundred = floor - (floor % 100);
+                for (let above = hundred + 1; above < floor; above++) expect(isPitRestFloor(seed, above, REST, mini)).toBe(false);
+            }
+        }
+    });
+
+    it('still come far past any floor a run has reached', () => {
+        for (const seed of SEEDS.slice(0, 4)) {
+            const after = Array.from({ length: 100 }, (_, i) => 9_001 + i).filter(floor => isPitRestockFloor(seed, floor, 100, REST, MINI));
+            expect(after, `seed ${seed}`).toHaveLength(1);
+            expect(after[0]).toBeLessThanOrEqual(9_024);
+        }
+    });
+
+    it('are none before the first hundred, and none while there are no rest floors', () => {
+        for (const seed of SEEDS) expect(restocks(seed, 100, MINI)).toEqual([]);
+        expect(Array.from({ length: 300 }, (_, i) => i + 1)
+            .filter(floor => isPitRestockFloor(SEEDS[0], floor, 100, { ...REST, enabled: false }, MINI))).toEqual([]);
     });
 });

@@ -319,7 +319,13 @@ first), and leaves out attacks whose damage reads no type, such as Night Shade.*
 ![The scoreboard saying Red is pressing while Red has less HP](previews/colosseum-polish/12-scoreboard.jpg)
 
 **Fix:** use "Your army" and "Opponent" everywhere, drop the momentum line, keep
-the header on the bout just fought until Continue, and drop "×1".
+the header on the bout just fought until Continue, and drop "×1". *Built 2026-12-25: the
+sides are "Your army" and "Opponent" on the scoreboard, in the log, the kit, the
+control panel and the spoken labels, still in red and blue; the star that marked
+yours went with the color names. A sentence that names a side has its own line
+("The opponent wins the bout."). An exhibition, where neither side is yours,
+keeps Red and Blue. The momentum line is gone, and the header moves on at
+Continue. "×1" went with both teams side by side (finding 11).*
 
 ## How this was checked
 

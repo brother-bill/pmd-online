@@ -27,7 +27,7 @@ test('one page per registry dungeon, plus the hub under the wiki contents', () =
     const [hub, ...rest] = emitted;
     assert.equal(hub.path, DUNGEONS_PATH);
     assert.equal(hub.parent, '/wiki/contents/');
-    assert.ok(hub.hub && hub.nav);
+    assert.ok(hub.hub);
     assert.deepEqual(rest.map(page => page.path), DUNGEON_REGISTRY.map(dungeon => `/wiki/dungeons/${dungeon.id}/`));
     assert.equal(rest[0].title, 'Tiny Woods: floors, Pokémon, boss | PMD Online Wiki');
     for (const page of rest) assert.ok(page.title.startsWith(page.h1), `${page.path}: the title starts with the dungeon's name`);

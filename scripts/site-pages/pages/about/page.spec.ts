@@ -7,9 +7,9 @@ import { GAME_LANGUAGE_NAMES, GAME_LANGUAGES } from '../../../../src/app/shared/
 import { LIMITS, parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
 import type { SitePage } from '../../core/page.ts';
-import { FOOTER_NOTICE, spaLinkTargets } from '../../core/site.ts';
+import { ABOUT_PATH, FOOTER_NOTICE, spaLinkTargets } from '../../core/site.ts';
 import { fixturePage } from '../../core/spec-fixtures.ts';
-import { ABOUT_PATH, DEVICE_NOTE, DEVICE_RETENTION_DAYS, faqEntries, featureGroups, pages, SOURCE_REPOSITORY } from './page.ts';
+import { DEVICE_NOTE, DEVICE_RETENTION_DAYS, faqEntries, featureGroups, pages, SOURCE_REPOSITORY } from './page.ts';
 
 const [about] = pages();
 
@@ -22,11 +22,10 @@ async function render(extra: SitePage[] = []) {
 
 const text = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
-test('one page at /about/, in the nav as About and on the contents hub, within the length rules', () => {
+test('one page at /about/, on the wiki\'s start page, within the length rules', () => {
     assert.equal(pages().length, 1);
     assert.equal(about.path, ABOUT_PATH);
-    assert.equal(about.nav?.label, 'About');
-    assert.ok(about.hub);
+    assert.equal(about.hub?.label, 'About PMD Online');
     assert.equal(about.parent, undefined, 'directly under PMD Online');
     assert.ok(about.title.length >= LIMITS.title.min && about.title.length <= LIMITS.title.max, about.title);
     assert.ok(

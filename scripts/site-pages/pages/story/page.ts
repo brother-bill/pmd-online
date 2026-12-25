@@ -171,7 +171,7 @@ export function pages(): SitePage[] {
             'What the story of PMD Online, the free Pokémon Mystery Dungeon fan game, is about: the premise and every act, with spoilers kept below a warning.',
         h1: 'The story of PMD Online',
         parent: PARENT_PATH,
-        hub: { label: 'The story', order: -1 },
+        hub: { label: 'The story' },
         ogType: 'article',
         body: () => storyBody(),
         jsonLd: site => [articleNode(page, site.origin)],
